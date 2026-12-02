@@ -15,6 +15,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/mails"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -23,6 +24,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Register: registerMailers,
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -55,6 +57,26 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+func registerMailers(app *laravel.Registrar) error {
+	env := app.Env()
+	if env.String("MAIL_MAILER", "log") != "smtp" {
+		return nil
+	}
+
+	transport := mails.SMTP{
+		Host:       env.String("MAIL_HOST", ""),
+		Port:       env.String("MAIL_PORT", "587"),
+		Encryption: env.String("MAIL_ENCRYPTION", "starttls"),
+		Username:   env.String("MAIL_USERNAME", ""),
+		Password:   env.String("MAIL_PASSWORD", ""),
+	}
+	if err := transport.Validate(); err != nil {
+		return err
+	}
+	app.Mailer("smtp", transport)
+	return nil
 }
 
 func share(r *web.Request) (inertia.Props, error) {
