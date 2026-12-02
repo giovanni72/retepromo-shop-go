@@ -2,7 +2,8 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
-import FlashStatus from '../components/FlashStatus.vue';
+import AppLogo from '../components/AppLogo.vue';
+import Toaster from '../components/Toaster.vue';
 import Icon from '../components/Icon.vue';
 import NavLink from '../components/NavLink.vue';
 import type { NavItem } from '../types/navigation';
@@ -39,12 +40,7 @@ watch(
             ]"
         >
             <div class="flex h-16 items-center justify-between gap-2.5 px-5">
-                <Link href="/admin" class="flex items-center gap-2.5 font-semibold tracking-tight text-white">
-                    <span class="grid size-8 place-items-center rounded-lg bg-brand-500 text-sm font-bold">
-                        {{ page.props.name.charAt(0) }}
-                    </span>
-                    {{ page.props.name }}
-                </Link>
+                <AppLogo href="/admin" inverted />
                 <button
                     type="button"
                     class="grid size-8 place-items-center rounded-lg text-zinc-400 hover:text-white lg:hidden"
@@ -92,7 +88,7 @@ watch(
             </header>
 
             <main class="flex grow flex-col gap-6 p-4 sm:p-6 lg:p-8">
-                <FlashStatus />
+                <Toaster />
                 <slot />
             </main>
         </div>

@@ -48,7 +48,9 @@ import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
                 </template>
             </FormInput>
 
-            <Button type="submit" :disabled="processing">{{ processing ? 'Accesso in corso…' : 'Accedi' }}</Button>
+            <Button type="submit" icon="login" :disabled="processing" :aria-busy="processing">
+                {{ processing ? 'Accesso in corso…' : 'Accedi' }}
+            </Button>
         </Form>
     </AdminAuthLayout>
 </template>

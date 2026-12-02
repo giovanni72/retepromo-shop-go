@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
 import AppLogo from '../components/AppLogo.vue';
-import FlashStatus from '../components/FlashStatus.vue';
+import Toaster from '../components/Toaster.vue';
 import Icon from '../components/Icon.vue';
 import NavLink from '../components/NavLink.vue';
 import type { NavItem } from '../types/navigation';
@@ -67,7 +67,7 @@ watch(
         </header>
 
         <main class="mx-auto flex w-full max-w-6xl grow flex-col gap-6 px-4 py-10 sm:px-6">
-            <FlashStatus />
+            <Toaster />
             <slot />
         </main>
 

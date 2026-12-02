@@ -10,6 +10,7 @@ import DataTable, { type DataTableColumn } from '../../components/DataTable.vue'
 import Dropdown, { type DropdownItem } from '../../components/Dropdown.vue';
 import FormInput from '../../components/FormInput.vue';
 import FormSelect from '../../components/FormSelect.vue';
+import { toast } from '../../components/toast';
 import Tooltip from '../../components/Tooltip.vue';
 
 setLayoutProps({ title: 'Componenti' });
@@ -142,6 +143,21 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
             </template>
         </DataTable>
         <DataTable :columns="orderColumns" :rows="[]" row-key="code" caption="Ordini vuoti" />
+    </Card>
+
+    <Card title="Toast">
+        <div class="flex flex-wrap items-center gap-3">
+            <Button icon="check" @click="toast.success('Modifiche salvate.')"> Successo </Button>
+            <Button variant="cielo" icon="info" @click="toast.info('Nuova promozione disponibile per il weekend.')">
+                Informazione
+            </Button>
+            <Button variant="sabbia" icon="warning" @click="toast.warning('Scorte basse: restano 3 ombrelloni.')">
+                Avviso
+            </Button>
+            <Button variant="secondary" icon="close" @click="toast.error('Impossibile salvare. Riprova tra poco.')">
+                Errore
+            </Button>
+        </div>
     </Card>
 
     <Card title="Badge">

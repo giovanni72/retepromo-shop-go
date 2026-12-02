@@ -23,7 +23,7 @@ Put reusable components in `resources/js/components/`, layouts in `resources/js/
 - `resources/js/app.ts` applies layouts by page name: `Admin/*` → `AdminLayout` (dark sidebar + top bar), `Welcome` and `Error` → none, everything else → `PublicLayout` (header, nav, footer). Override per page with `defineOptions({ layout: ... })`.
 - Set the admin top-bar title from a page with `setLayoutProps({ title: '...' })` (typed in `types/inertia.d.ts`), and the document title with `<Head title="..." />`.
 - Navigation items live in each layout as `NavItem[]` (`types/navigation.ts`); render them with `NavLink` (`variant="top"` or `"side"`), which highlights the active route.
-- The app uses no third-party component library. Before writing markup in a page, reuse a component from `resources/js/components/` (`AppLogo`, `NavLink`, `Icon`, `Card`, `FlashStatus`, …). If one is missing and likely to be reused, create it there as a generic, typed component with slots, styled with Tailwind and the `brand-*` colors from `app.css`.
+- The app uses no third-party component library. Before writing markup in a page, reuse a component from `resources/js/components/` (`AppLogo`, `NavLink`, `Icon`, `Card`, `Toaster`, …). If one is missing and likely to be reused, create it there as a generic, typed component with slots, styled with Tailwind and the `brand-*` colors from `app.css`.
 - Icons: add the SVG path to `components/icons.ts` and use `<Icon name="..." />`.
 - Shared props (`name`, `status`) are typed in `types/inertia.d.ts`; update it when changing `share` in `bootstrap/app.go`.
 
@@ -32,7 +32,7 @@ Put reusable components in `resources/js/components/`, layouts in `resources/js/
 - Render pages from `web` routes using `inertia.Render("Resource/Page", inertia.Props{...})`. Inertia routes must run `inertia.Middleware` (registered on the `web` middleware group in `bootstrap/app.go`).
 - Pass only the props the page needs—avoid exposing sensitive fields (mark secret model fields with `json:"-"`).
 - Use the `Share` function on `inertia.Middleware` in `bootstrap/app.go` for shared props, such as an authenticated user summary or the app name.
-- For a one-time message after a form submission, call `inertia.Flash` before returning the redirect. Read the message from `usePage().flash` and check its type before rendering it, for example with `typeof toast === 'string'`.
+- For a one-time message after a form submission, call `inertia.Flash(r, "toast", ...)` before returning the redirect, with a string or `map[string]string{"type": "success|info|warning|error", "message": ...}`. The `Toaster` in every layout shows it; for client-side messages call `toast.success(...)` etc. from `resources/js/components/toast.ts`.
 - The starter's `props.status` comes from session flash, such as a notice set with `With` on an expired-page redirect. See `inertia.md#expired-pages` in the installed docs for that pattern.
 - Return `web.Redirect(...)` or `web.RedirectRoute(...)` after `POST`/`PUT`/`PATCH`/`DELETE` handlers so Inertia follows the redirect cleanly. Validation errors automatically redirect back with errors attached to the form.
 

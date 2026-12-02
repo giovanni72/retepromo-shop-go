@@ -36,6 +36,23 @@
     --color-sabbia-300: #ead3a3;
     --color-sabbia-700: #9a7436;
     --color-sabbia-900: #4a3517;
+
+    --color-corallo-200: #fbd5cc;
+    --color-corallo-500: #e5674f;
+    --color-corallo-600: #cc4b33;
+    --color-corallo-800: #8a2c1b;
+    --color-corallo-900: #5c1d12;
+
+    --animate-toast-timer: toast-timer linear forwards;
+
+    @keyframes toast-timer {
+        from {
+            transform: scaleX(1);
+        }
+        to {
+            transform: scaleX(0);
+        }
+    }
 }
 
 /* Fields look engraved, the counterpart of the raised buttons: a white inner line gives the double border. */
