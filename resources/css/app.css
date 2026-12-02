@@ -12,9 +12,38 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
 
-    --color-brand-50: oklch(0.962 0.018 272.314);
-    --color-brand-200: oklch(0.87 0.065 274.039);
-    --color-brand-500: oklch(0.585 0.233 277.117);
-    --color-brand-600: oklch(0.511 0.262 276.966);
-    --color-brand-800: oklch(0.398 0.195 277.366);
+    --color-brand-50: #fbf2f6;
+    --color-brand-200: #e6c6d5;
+    --color-brand-500: #8d4568;
+    --color-brand-600: #702e51;
+    --color-brand-800: #4b1f38;
+
+    --color-sand-300: #d4bd96;
+    --color-sand-500: #9a8058;
+    --color-sand-600: #7e6744;
+    --color-sand-800: #544129;
+
+    --color-mare-500: #1a8a9c;
+    --color-mare-600: #0f6f80;
+    --color-mare-800: #0a4756;
+
+    --color-cielo-200: #c9e9fa;
+    --color-cielo-300: #9fd6f3;
+    --color-cielo-700: #2b78a8;
+    --color-cielo-900: #12364f;
+
+    --color-sabbia-200: #f3e4c4;
+    --color-sabbia-300: #ead3a3;
+    --color-sabbia-700: #9a7436;
+    --color-sabbia-900: #4a3517;
+}
+
+/* Fields look engraved, the counterpart of the raised buttons: a white inner line gives the double border. */
+@utility form-field {
+    @apply h-11 w-full rounded-lg border border-sabbia-700/40 bg-sabbia-200/30 px-3 text-base text-zinc-900 shadow-[inset_0_0_0_2px_rgb(255_255_255/0.85),inset_0_3px_4px_-2px_rgb(74_53_23/0.25)] transition-[border-color,background-color,box-shadow] duration-150 outline-none placeholder:text-sabbia-700/60 hover:border-sabbia-700/70 focus:border-mare-600 focus:bg-white focus:ring-4 focus:ring-mare-500/20 aria-invalid:border-red-600 aria-invalid:bg-red-50/60 aria-invalid:focus:ring-red-500/20 disabled:cursor-not-allowed disabled:border-zinc-300 disabled:bg-zinc-100 disabled:text-zinc-500 disabled:shadow-none;
+}
+
+/* Sand frame shared by tables, menus and accordions: the outer half of the double border. */
+@utility surface-frame {
+    @apply rounded-xl border border-mare-800/30 bg-linear-to-b from-sabbia-200 to-sabbia-300/70 p-1 shadow-[0_3px_0_var(--color-sabbia-700),0_8px_16px_-8px_rgb(0_0_0/0.3)];
 }

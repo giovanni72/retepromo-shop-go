@@ -4,12 +4,12 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import AdminLayout from './layouts/AdminLayout.vue';
 import PublicLayout from './layouts/PublicLayout.vue';
 
-const standalonePages = ['Welcome', 'Error'];
+const standalonePages = ['Welcome', 'Error', 'Admin/Login', 'Admin/ForgotPassword', 'Admin/ResetPassword'];
 
 void createInertiaApp({
     serverHead: true,
     progress: {
-        color: '#F53003',
+        color: 'var(--color-brand-600)',
     },
     layout: (name) => {
         if (standalonePages.includes(name)) return null;

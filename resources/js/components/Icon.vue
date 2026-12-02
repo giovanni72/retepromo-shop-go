@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { iconPaths, type IconName } from './icons';
 
-defineProps<{ name: IconName }>();
+withDefaults(defineProps<{ name: IconName; size?: 'sm' | 'md' | 'lg' }>(), { size: 'lg' });
+
+const sizes = { sm: 'size-3.5', md: 'size-4', lg: 'size-5' };
 </script>
 
 <template>
@@ -12,7 +14,8 @@ defineProps<{ name: IconName }>();
         stroke-width="1.5"
         stroke="currentColor"
         aria-hidden="true"
-        class="size-5 shrink-0"
+        class="shrink-0"
+        :class="sizes[size]"
     >
         <path stroke-linecap="round" stroke-linejoin="round" :d="iconPaths[name]" />
     </svg>

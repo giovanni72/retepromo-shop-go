@@ -11,13 +11,8 @@ defineProps<{ title?: string }>();
 
 const navigation: NavItem[] = [
     { label: 'Dashboard', href: '/admin', icon: 'dashboard', exact: true },
-    { label: 'Prodotti', href: '/admin/products', icon: 'box' },
-    { label: 'Promozioni', href: '/admin/promotions', icon: 'tag' },
-    { label: 'Ordini', href: '/admin/orders', icon: 'cart' },
-    { label: 'Clienti', href: '/admin/customers', icon: 'users' },
+    { label: 'Componenti', href: '/admin/components', icon: 'box' },
 ];
-
-const secondary: NavItem[] = [{ label: 'Impostazioni', href: '/admin/settings', icon: 'settings' }];
 
 const page = usePage();
 const sidebarOpen = ref(false);
@@ -63,8 +58,17 @@ watch(
             <nav class="flex grow flex-col gap-1 overflow-y-auto px-3 py-4" aria-label="Navigazione amministrazione">
                 <NavLink v-for="item in navigation" :key="item.href" :item="item" variant="side" />
                 <div class="mt-auto flex flex-col gap-1 border-t border-white/10 pt-4">
-                    <NavLink v-for="item in secondary" :key="item.href" :item="item" variant="side" />
                     <NavLink :item="{ label: 'Vai al sito', href: '/', icon: 'external' }" variant="side" />
+                    <Link
+                        href="/admin/logout"
+                        method="post"
+                        as="button"
+                        type="button"
+                        class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-zinc-400 transition-colors hover:bg-white/5 hover:text-white"
+                    >
+                        <Icon name="logout" />
+                        Esci
+                    </Link>
                 </div>
             </nav>
         </aside>
@@ -82,6 +86,9 @@ watch(
                     <Icon name="menu" />
                 </button>
                 <h1 class="grow truncate text-base font-semibold text-zinc-900">{{ title }}</h1>
+                <span v-if="page.props.admin" class="max-w-[40%] truncate text-sm font-medium text-zinc-600">
+                    {{ page.props.admin.name }}
+                </span>
             </header>
 
             <main class="flex grow flex-col gap-6 p-4 sm:p-6 lg:p-8">

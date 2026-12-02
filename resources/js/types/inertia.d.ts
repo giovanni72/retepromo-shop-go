@@ -5,6 +5,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             status?: string | null;
+            admin?: { name: string };
         };
         layoutProps: {
             title?: string;

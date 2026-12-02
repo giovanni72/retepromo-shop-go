@@ -1,52 +1,55 @@
 <script setup lang="ts">
-import { Head, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link, setLayoutProps, usePage } from '@inertiajs/vue3';
 
 import Card from '../../components/Card.vue';
+import Icon from '../../components/Icon.vue';
+import type { NavItem } from '../../types/navigation';
 
 setLayoutProps({ title: 'Dashboard' });
 
-const stats = [
-    { label: 'Ordini oggi', value: '24' },
-    { label: 'Fatturato mese', value: '€ 12.480' },
-    { label: 'Promozioni attive', value: '7' },
-    { label: 'Nuovi clienti', value: '38' },
-];
-
-const orders = [
-    { id: '#1042', customer: 'Mario Rossi', total: '€ 89,90', status: 'Spedito' },
-    { id: '#1041', customer: 'Laura Bianchi', total: '€ 154,00', status: 'In lavorazione' },
-    { id: '#1040', customer: 'Paolo Verdi', total: '€ 42,50', status: 'Consegnato' },
+const page = usePage();
+const storefront: NavItem[] = [
+    { label: 'Sito pubblico', href: '/', icon: 'home' },
+    { label: 'Promozioni', href: '/promotions', icon: 'tag' },
 ];
 </script>
 
 <template>
     <Head title="Dashboard" />
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card v-for="stat in stats" :key="stat.label">
-            <p class="text-sm text-zinc-500">{{ stat.label }}</p>
-            <p class="text-2xl font-semibold tracking-tight text-zinc-900">{{ stat.value }}</p>
+    <section class="rounded-xl border border-zinc-200 bg-white px-5 py-7 shadow-xs sm:px-7">
+        <p class="text-sm font-semibold text-brand-800">Area amministrativa</p>
+        <h2 class="mt-2 text-3xl font-semibold tracking-tight text-zinc-900">
+            {{ page.props.admin ? `Ciao, ${page.props.admin.name}` : 'Panoramica del negozio' }}
+        </h2>
+    </section>
+
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Card title="Ultimi ordini">
+            <div class="flex items-start gap-4 py-3">
+                <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-zinc-100 text-zinc-600">
+                    <Icon name="cart" />
+                </span>
+                <div class="flex flex-col gap-1">
+                    <p class="text-sm font-medium text-zinc-900">La gestione ordini è in preparazione</p>
+                    <p class="text-sm text-zinc-600">Qui vedrai gli ultimi ordini quando il modulo sarà disponibile.</p>
+                </div>
+            </div>
+        </Card>
+
+        <Card title="Vetrina">
+            <div class="divide-y divide-zinc-100">
+                <Link
+                    v-for="item in storefront"
+                    :key="item.href"
+                    :href="item.href"
+                    class="flex min-h-11 items-center gap-3 px-1 text-sm font-medium text-zinc-700 transition-colors hover:text-brand-800"
+                >
+                    <Icon v-if="item.icon" :name="item.icon" />
+                    <span class="grow">{{ item.label }}</span>
+                    <Icon name="external" size="md" />
+                </Link>
+            </div>
         </Card>
     </div>
-
-    <Card title="Ultimi ordini">
-        <table class="w-full text-left text-sm">
-            <thead class="text-xs text-zinc-400 uppercase">
-                <tr>
-                    <th class="pb-3 font-medium">Ordine</th>
-                    <th class="pb-3 font-medium">Cliente</th>
-                    <th class="pb-3 font-medium">Totale</th>
-                    <th class="pb-3 font-medium">Stato</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-zinc-100">
-                <tr v-for="order in orders" :key="order.id">
-                    <td class="py-3 font-medium text-zinc-900">{{ order.id }}</td>
-                    <td class="py-3">{{ order.customer }}</td>
-                    <td class="py-3">{{ order.total }}</td>
-                    <td class="py-3">{{ order.status }}</td>
-                </tr>
-            </tbody>
-        </table>
-    </Card>
 </template>
