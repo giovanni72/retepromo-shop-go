@@ -13,10 +13,13 @@ import (
 	"app/handlers/admin/components"
 	"app/handlers/admin/customerfields"
 	"app/handlers/admin/dashboard"
+	"app/handlers/admin/mediafiles"
+	"app/handlers/admin/mediafolders"
 	"app/handlers/admin/passwordresetlinks"
 	"app/handlers/admin/passwordresets"
 	"app/handlers/admin/sessions"
 	"app/models"
+	"app/support/media"
 )
 
 func Admin(route *routing.Router, _ *config.Config) {
@@ -46,6 +49,21 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/settings/customer-fields", customerfields.Edit).Name("settings.customer-fields")
 			route.Put("/settings/customer-fields", customerfields.Update)
 			adminCatalog(route)
+			route.Prefix("/media").Group(func(route *routing.Router) {
+				route.Get("/", mediafiles.Index).Name("media")
+				route.Get("/files", mediafiles.List)
+				route.Post("/files", mediafiles.Store).Limits(web.Limits{Uploads: media.MaxBytes + 64<<10, Files: 1})
+				route.Get("/files/{file}", mediafiles.Show)
+				route.Put("/files/{file}", mediafiles.Update)
+				route.Delete("/files/{file}", mediafiles.Destroy)
+				route.Post("/files/{file}/restore", mediafiles.Restore)
+				route.Post("/files/{file}/purge", mediafiles.Purge)
+				route.Get("/files/{file}/preview", mediafiles.Preview)
+				route.Get("/files/{file}/download", mediafiles.Download)
+				route.Post("/folders", mediafolders.Store)
+				route.Put("/folders/{folder}", mediafolders.Update)
+				route.Delete("/folders/{folder}", mediafolders.Destroy)
+			})
 		})
 	})
 }

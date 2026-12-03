@@ -9,6 +9,9 @@ import FormSelect from '../../../components/FormSelect.vue';
 import Tabs, { type TabItem } from '../../../components/Tabs.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import ProductCopy from '../../../components/catalog/ProductCopy.vue';
+import ImageField from '../../../components/media/ImageField.vue';
+import MediaPicker from '../../../components/media/MediaPicker.vue';
+import { imageRef, previewUrl } from '../../../types/media';
 import {
     choiceOptions,
     moneyInput,
@@ -37,6 +40,7 @@ setLayoutProps({ title });
 const productEditor = useTemplateRef<HTMLFormElement>('productEditor');
 const saveError = useTemplateRef<HTMLElement>('saveError');
 const activeTab = ref('general');
+const galleryPicker = ref(false);
 const sections: (TabItem & { fields: string[] })[] = [
     {
         id: 'general',
@@ -51,7 +55,7 @@ const sections: (TabItem & { fields: string[] })[] = [
         fields: ['price', 'stock', 'manage_stock', 'minimum_quantity', 'packs', 'tax_class_id'],
     },
     { id: 'organization', label: 'Organizzazione', icon: 'settings', fields: ['status', 'category_id', 'brand_id'] },
-    { id: 'image', label: 'Immagini', fields: ['image_key', 'gallery'] },
+    { id: 'image', label: 'Immagini', icon: 'image', fields: ['image_key', 'gallery'] },
     { id: 'variants', label: 'Opzioni e varianti', icon: 'cart', fields: ['option_ids'] },
     { id: 'english', label: 'Traduzione inglese', icon: 'pencil', fields: ['english'] },
     { id: 'delete', label: 'Eliminazione', fields: [] },
@@ -76,7 +80,7 @@ const productData = () => ({
     category_id: props.product.category_id,
     brand_id: props.product.brand_id,
     tax_class_id: props.product.tax_class_id,
-    image_key: props.product.image_key ?? '',
+    image_key: imageRef(props.product.media_id, props.product.image_key),
     gallery: [...(props.gallery ?? [])],
     option_ids: Array.from({ length: 3 }, (_, i) => props.optionIds?.[i] ?? 0),
     revision: props.product.revision,
@@ -357,19 +361,18 @@ async function showDeleteError() {
                 </template>
                 <template #panel-image>
                     <Card title="Immagini">
-                        <img
-                            v-if="product.image_key"
-                            :src="product.image_key"
-                            alt="Immagine principale"
-                            class="size-24 rounded-md border border-zinc-200 object-cover"
-                        />
-                        <ModelInput
+                        <ImageField
                             v-model="form.image_key"
-                            id="image_key"
-                            label="Indirizzo dell’immagine principale"
-                            maxlength="2048"
+                            label="Immagine principale"
                             :error="errors.image_key"
+                            :excluded="form.gallery"
                         />
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-3 border-t border-sabbia-400/60 pt-3"
+                        >
+                            <h3 class="font-semibold text-zinc-900">Galleria</h3>
+                            <span class="text-sm text-zinc-600">{{ form.gallery.length }} / 12</span>
+                        </div>
                         <p
                             v-if="errors.gallery"
                             role="alert"
@@ -379,56 +382,77 @@ async function showDeleteError() {
                         >
                             {{ errors.gallery }}
                         </p>
-                        <div
-                            v-for="(_, index) in form.gallery"
-                            :key="index"
-                            class="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"
+                        <ul
+                            v-if="form.gallery.length"
+                            class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]"
                         >
-                            <ModelInput
-                                v-model="form.gallery[index]!"
-                                :id="`gallery-${index}`"
-                                :label="`Immagine galleria ${index + 1}`"
-                                maxlength="2048"
-                                :error="errors[`gallery.${index}`]"
-                                required
-                            />
-                            <div class="flex flex-wrap gap-2 text-sm">
-                                <button
-                                    type="button"
-                                    class="font-medium text-brand-800 enabled:hover:underline disabled:opacity-40"
-                                    :aria-label="`Sposta prima l’immagine ${index + 1}`"
-                                    :disabled="index === 0"
-                                    @click="moveImage(index, -1)"
+                            <li
+                                v-for="(image, index) in form.gallery"
+                                :key="image"
+                                class="min-w-0 overflow-hidden rounded-lg border border-sabbia-500/60 bg-white"
+                            >
+                                <img
+                                    :src="previewUrl(image)"
+                                    :alt="`Immagine galleria ${index + 1}`"
+                                    class="aspect-[4/3] w-full bg-sabbia-100 object-contain"
+                                />
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-2 text-sm">
+                                    <button
+                                        type="button"
+                                        class="font-medium text-mare-800 enabled:hover:underline disabled:opacity-40"
+                                        :aria-label="`Sposta prima l’immagine ${index + 1}`"
+                                        :disabled="index === 0"
+                                        @click="moveImage(index, -1)"
+                                    >
+                                        Prima
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="font-medium text-mare-800 enabled:hover:underline disabled:opacity-40"
+                                        :aria-label="`Sposta dopo l’immagine ${index + 1}`"
+                                        :disabled="index === form.gallery.length - 1"
+                                        @click="moveImage(index, 1)"
+                                    >
+                                        Dopo
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="font-medium text-red-700 hover:underline"
+                                        :aria-label="`Rimuovi l’immagine ${index + 1}`"
+                                        @click="form.gallery.splice(index, 1)"
+                                    >
+                                        Rimuovi
+                                    </button>
+                                </div>
+                                <p
+                                    v-if="errors[`gallery.${index}`]"
+                                    role="alert"
+                                    tabindex="-1"
+                                    data-panel-error
+                                    class="px-2 pb-2 text-sm text-red-700"
                                 >
-                                    Prima
-                                </button>
-                                <button
-                                    type="button"
-                                    class="font-medium text-brand-800 enabled:hover:underline disabled:opacity-40"
-                                    :aria-label="`Sposta dopo l’immagine ${index + 1}`"
-                                    :disabled="index === form.gallery.length - 1"
-                                    @click="moveImage(index, 1)"
-                                >
-                                    Dopo
-                                </button>
-                                <button
-                                    type="button"
-                                    class="font-medium text-red-700 hover:underline"
-                                    :aria-label="`Rimuovi l’immagine ${index + 1}`"
-                                    @click="form.gallery.splice(index, 1)"
-                                >
-                                    Rimuovi
-                                </button>
-                            </div>
-                        </div>
+                                    {{ errors[`gallery.${index}`] }}
+                                </p>
+                            </li>
+                        </ul>
                         <Button
                             v-if="form.gallery.length < 12"
                             class="self-start"
                             variant="cielo"
                             icon="plus"
-                            @click="form.gallery.push('')"
-                            >Aggiungi alla galleria</Button
+                            @click="galleryPicker = true"
+                            >Aggiungi dalla libreria</Button
                         >
+                        <MediaPicker
+                            v-if="galleryPicker"
+                            :limit="12 - form.gallery.length"
+                            :excluded="[form.image_key, ...form.gallery]"
+                            @close="galleryPicker = false"
+                            @select="
+                                form.gallery.push(...$event);
+                                galleryPicker = false;
+                            "
+                        />
                     </Card>
                 </template>
                 <template #panel-variants>

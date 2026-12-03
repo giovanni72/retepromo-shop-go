@@ -20,4 +20,6 @@ var All = []db.Migration{
 	{Name: "2026_12_03_000010_create_catalog_products", Run: createCatalogProducts},
 	{Name: "2026_12_03_000011_create_catalog_options", Run: createCatalogOptions},
 	{Name: "2026_12_03_000012_create_catalog_variants", Run: createCatalogVariants},
+	{Name: "2026_12_03_000013_create_media_library", Run: createMediaLibrary},
+	{Name: "2026_12_03_000014_link_catalog_media", Run: linkCatalogMedia},
 }

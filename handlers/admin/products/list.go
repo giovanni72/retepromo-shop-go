@@ -40,6 +40,7 @@ type productRow struct {
 	ID           int64     `json:"id"`
 	Name         string    `json:"name"`
 	Model        string    `json:"model"`
+	MediaID      *int64    `json:"media_id"`
 	ImageKey     *string   `json:"image_key"`
 	Category     *string   `json:"category"`
 	Brand        *string   `json:"brand"`
@@ -92,7 +93,7 @@ func productList(f filters) *db.Query {
 	query := db.Table("catalog_products AS p").
 		LeftJoin("catalog_categories AS c", "c.id", "=", "p.category_id").
 		LeftJoin("catalog_brands AS b", "b.id", "=", "p.brand_id").
-		Select("p.id", "p.name", "p.model", "p.image_key", "p.status", "p.manage_stock", "p.updated_at").
+		Select("p.id", "p.name", "p.model", "p.image_key", "p.media_id", "p.status", "p.manage_stock", "p.updated_at").
 		SelectRaw("c.name AS category, b.name AS brand, lower(p.name) AS sort_name").
 		SelectRaw(hasOptions + " AS has_options").
 		SelectRaw("(SELECT count(*) FROM catalog_variants v WHERE v.product_id = p.id) AS variant_count").

@@ -12,18 +12,19 @@ import (
 
 	"app/models"
 	"app/support/catalog"
+	"app/support/media"
 )
 
 var variants = db.Table("catalog_variants")
 
 type variantForm struct {
-	SKU      string  `json:"sku" transform:"uppercase"`
-	Price    string  `json:"price"`
-	Stock    int     `json:"stock"`
-	Active   bool    `json:"active"`
-	ImageKey *string `json:"image_key"`
-	ValueIDs []int64 `json:"value_ids"`
-	Revision *int64  `json:"revision"`
+	SKU      string                        `json:"sku" transform:"uppercase"`
+	Price    string                        `json:"price"`
+	Stock    int                           `json:"stock"`
+	Active   bool                          `json:"active"`
+	ImageKey validation.Sometimes[*string] `json:"image_key"`
+	ValueIDs []int64                       `json:"value_ids"`
+	Revision *int64                        `json:"revision"`
 }
 
 type variantFilters struct {
@@ -129,9 +130,20 @@ func save(r *web.Request, variantID int64) *web.Response {
 		if err != nil {
 			return err
 		}
+		image := media.Reference{ImageKey: existing.ImageKey, MediaID: existing.MediaID}
+		if form.ImageKey.Present {
+			var valid bool
+			image, valid = media.ParseReference(form.ImageKey.Value, catalog.ValidImage)
+			if !valid {
+				return catalog.Invalid("image_key", "Scegli un’immagine valida dalla libreria.")
+			}
+		}
+		if err := media.CheckReferences(ctx, map[string]media.Reference{"image_key": image}); err != nil {
+			return err
+		}
 		values := db.Values{
 			"sku": form.SKU, "price_cents": price, "stock": stock, "active": form.Active,
-			"image_key": form.ImageKey, "value_ids": db.NewJSON(form.ValueIDs), "updated_at": date.Now(ctx),
+			"image_key": image.ImageKey, "media_id": image.MediaID, "value_ids": db.NewJSON(form.ValueIDs), "updated_at": date.Now(ctx),
 		}
 		if variantID == 0 {
 			values["product_id"] = productID
@@ -184,9 +196,6 @@ func (f *variantForm) validated(ctx context.Context, productID int64, stock int)
 	}
 	if stock < 0 || stock > catalog.MaxQuantity {
 		invalid.Add("stock", "Inserisci una giacenza da 0 a 999999.")
-	}
-	if f.ImageKey != nil && !catalog.ValidImage(*f.ImageKey) {
-		invalid.Add("image_key", "Inserisci un URL HTTP(S) o un percorso pubblico valido.")
 	}
 	optionIDs, err := catalog.OptionIDs(ctx, productID)
 	if err != nil {

@@ -17,6 +17,16 @@ account risiedono in `customers` e `users`. Con `SESSION_DRIVER=database` e
 browser usa cookie di sessione distinti e quello amministrativo vale per
 `/admin`. La coda email è condivisa e richiede un worker per le consegne.
 
+## Libreria immagini del catalogo
+
+La libreria amministrativa è disponibile in `/admin/media`. Gli originali e
+le miniature risiedono in `storage/app/private/catalog-media`. Puoi usare una
+directory o un volume persistente tramite `CATALOG_MEDIA_ROOT`. Il backup
+del catalogo comprende sia il database sia questa directory.
+
+Puoi caricare JPEG, PNG e WebP fino a 8 MB e 16 megapixel per file. Usa la
+libreria dalla scheda Immagini del prodotto o dal form della variante.
+
 ## About Laravel
 
 Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:

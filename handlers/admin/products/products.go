@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -16,6 +15,7 @@ import (
 
 	"app/models"
 	"app/support/catalog"
+	"app/support/media"
 )
 
 var products = db.Table("catalog_products")
@@ -29,22 +29,22 @@ type Translation struct {
 
 type productForm struct {
 	Translation
-	Model           string       `json:"model" transform:"uppercase"`
-	Slug            string       `json:"slug" transform:"lowercase"`
-	Price           string       `json:"price"`
-	Stock           int          `json:"stock"`
-	ManageStock     bool         `json:"manage_stock"`
-	Status          string       `json:"status"`
-	CategoryID      *int64       `json:"category_id"`
-	BrandID         *int64       `json:"brand_id"`
-	TaxClassID      *int64       `json:"tax_class_id"`
-	ImageKey        *string      `json:"image_key"`
-	MinimumQuantity int          `json:"minimum_quantity"`
-	Packs           int          `json:"packs"`
-	Revision        *int64       `json:"revision"`
-	OptionIDs       *[]int64     `json:"option_ids"`
-	Gallery         *[]string    `json:"gallery"`
-	English         *Translation `json:"english"`
+	Model           string                        `json:"model" transform:"uppercase"`
+	Slug            string                        `json:"slug" transform:"lowercase"`
+	Price           string                        `json:"price"`
+	Stock           int                           `json:"stock"`
+	ManageStock     bool                          `json:"manage_stock"`
+	Status          string                        `json:"status"`
+	CategoryID      *int64                        `json:"category_id"`
+	BrandID         *int64                        `json:"brand_id"`
+	TaxClassID      *int64                        `json:"tax_class_id"`
+	ImageKey        validation.Sometimes[*string] `json:"image_key"`
+	MinimumQuantity int                           `json:"minimum_quantity"`
+	Packs           int                           `json:"packs"`
+	Revision        *int64                        `json:"revision"`
+	OptionIDs       *[]int64                      `json:"option_ids"`
+	Gallery         *[]string                     `json:"gallery"`
+	English         *Translation                  `json:"english"`
 }
 
 func Create(r *web.Request) *web.Response {
@@ -84,8 +84,7 @@ func renderEditor(r *web.Request, product models.CatalogProduct) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		gallery, err = db.Table("catalog_product_images").WhereEq("product_id", product.ID).
-			OrderBy("position").Pluck[string](r, "image_key")
+		gallery, err = productGallery(r, product.ID)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -151,6 +150,13 @@ func save(r *web.Request, id int64) *web.Response {
 		if err != nil {
 			return err
 		}
+		images, err := form.validateImages(ctx, existing)
+		if err != nil {
+			return err
+		}
+		for key, value := range images["image_key"].Columns() {
+			values[key] = value
+		}
 		values["updated_at"] = date.Now(ctx)
 		if id == 0 {
 			values["created_at"] = values["updated_at"]
@@ -170,7 +176,7 @@ func save(r *web.Request, id int64) *web.Response {
 				return err
 			}
 		}
-		return saveContent(ctx, productID, form.English, form.Gallery)
+		return saveContent(ctx, productID, form.English, form.Gallery, images)
 	})
 	if err != nil {
 		switch catalog.Constraint(err) {
@@ -206,15 +212,11 @@ func (f *productForm) validated(ctx context.Context, id int64, variable, wasVari
 	if f.Status != models.CatalogDraft && f.Status != models.CatalogPublished {
 		invalid.Add("status", "Scegli Bozza o Pubblicato.")
 	}
-	if f.ImageKey != nil && !catalog.ValidImage(*f.ImageKey) {
-		invalid.Add("image_key", "Inserisci un URL HTTP(S) o un percorso pubblico valido.")
-	}
-	checkGallery(&invalid, f.Gallery, f.ImageKey)
 	values := db.Values{
 		"name": f.Name, "model": f.Model, "slug": f.Slug, "description": f.Description,
 		"seo_title": f.SEOTitle, "seo_description": f.SEODescription, "manage_stock": f.ManageStock,
 		"status": f.Status, "minimum_quantity": f.MinimumQuantity, "packs": f.Packs,
-		"category_id": f.CategoryID, "brand_id": f.BrandID, "tax_class_id": f.TaxClassID, "image_key": f.ImageKey,
+		"category_id": f.CategoryID, "brand_id": f.BrandID, "tax_class_id": f.TaxClassID,
 	}
 	if !variable && !wasVariable {
 		price, valid := catalog.PriceCents(f.Price)
@@ -258,24 +260,49 @@ func checkTranslation(errors *validation.Errors, prefix string, value Translatio
 	catalog.CheckText(errors, prefix+"seo_description", value.SEODescription, 320, false, false)
 }
 
-func checkGallery(errors *validation.Errors, gallery *[]string, primary *string) {
-	if gallery == nil {
-		return
+func productGallery(ctx context.Context, id int64) ([]string, error) {
+	return db.Table("catalog_product_images").WhereEq("product_id", id).OrderBy("position").
+		SelectRaw("COALESCE('media:' || media_id, image_key)").Get[string](ctx)
+}
+
+func (f *productForm) validateImages(ctx context.Context, existing models.CatalogProduct) (map[string]media.Reference, error) {
+	main := media.Reference{ImageKey: existing.ImageKey, MediaID: existing.MediaID}
+	valid := true
+	if f.ImageKey.Present {
+		main, valid = media.ParseReference(f.ImageKey.Value, catalog.ValidImage)
 	}
-	if len(*gallery) > 12 {
-		errors.Add("gallery", "La galleria può contenere fino a 12 immagini.")
-		return
+	if !valid {
+		return nil, catalog.Invalid("image_key", "Scegli un’immagine valida dalla libreria.")
 	}
-	seen := map[string]bool{}
-	if primary != nil {
-		seen[*primary] = true
-	}
-	for i, image := range *gallery {
-		if image == "" || !catalog.ValidImage(image) || seen[image] {
-			errors.Add(fmt.Sprintf("gallery.%d", i), "Inserisci un indirizzo immagine valido e diverso dagli altri.")
+	images := map[string]media.Reference{"image_key": main}
+	var gallery []string
+	if f.Gallery != nil {
+		gallery = *f.Gallery
+	} else if existing.ID != 0 && main.Value() != "" {
+		var err error
+		gallery, err = productGallery(ctx, existing.ID)
+		if err != nil {
+			return nil, err
 		}
-		seen[image] = true
 	}
+	if len(gallery) > 12 {
+		return nil, catalog.Invalid("gallery", "La galleria può contenere fino a 12 immagini.")
+	}
+	seen := map[string]bool{main.Value(): true}
+	var invalid validation.Errors
+	for i, value := range gallery {
+		field := fmt.Sprintf("gallery.%d", i)
+		ref, valid := media.ParseReference(&value, catalog.ValidImage)
+		if !valid || ref.Value() == "" || seen[ref.Value()] {
+			invalid.Add(field, "Scegli un’immagine valida e diversa dalle altre.")
+		}
+		seen[ref.Value()] = true
+		images[field] = ref
+	}
+	if len(invalid) != 0 {
+		return nil, &web.InputError{Fields: invalid}
+	}
+	return images, media.CheckReferences(ctx, images)
 }
 
 func validateReferences(ctx context.Context, f *productForm, published bool) error {
@@ -345,7 +372,7 @@ func saveOptions(ctx context.Context, id int64, optionIDs []int64) error {
 	return options.Insert(ctx, rows...)
 }
 
-func saveContent(ctx context.Context, id int64, english *Translation, gallery *[]string) error {
+func saveContent(ctx context.Context, id int64, english *Translation, gallery *[]string, images map[string]media.Reference) error {
 	if english != nil {
 		translations := db.Table("catalog_products_translations")
 		if *english == (Translation{}) {
@@ -374,8 +401,10 @@ func saveContent(ctx context.Context, id int64, english *Translation, gallery *[
 		return nil
 	}
 	rows := make([]db.Values, len(*gallery))
-	for i, image := range *gallery {
-		rows[i] = db.Values{"product_id": id, "image_key": strings.TrimSpace(image), "position": i + 1}
+	for i := range *gallery {
+		row := images[fmt.Sprintf("gallery.%d", i)].Columns()
+		row["product_id"], row["position"] = id, i+1
+		rows[i] = row
 	}
 	return table.Insert(ctx, rows...)
 }

@@ -24,6 +24,7 @@ type CatalogProduct struct {
 	CategoryID      *int64    `json:"category_id"`
 	BrandID         *int64    `json:"brand_id"`
 	TaxClassID      *int64    `json:"tax_class_id"`
+	MediaID         *int64    `json:"media_id"`
 	ImageKey        *string   `json:"image_key"`
 	SEOTitle        string    `json:"seo_title"`
 	SEODescription  string    `json:"seo_description"`
@@ -43,6 +44,7 @@ type CatalogVariant struct {
 	PriceCents    int64            `json:"price_cents"`
 	Stock         int              `json:"stock"`
 	Active        bool             `json:"active"`
+	MediaID       *int64           `json:"media_id"`
 	ImageKey      *string          `json:"image_key"`
 	StockRevision int64            `json:"stock_revision"`
 	Revision      int64            `json:"revision"`

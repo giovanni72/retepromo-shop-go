@@ -7,6 +7,7 @@ ignore ./node_modules
 require (
 	github.com/jackc/pgx/v5 v5.12.0
 	go.laravel.com v0.1.0
+	golang.org/x/image v0.48.0
 )
 
 require (

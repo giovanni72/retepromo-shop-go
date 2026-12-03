@@ -18,6 +18,7 @@ export type Product = Translation & {
     brand_id: number | null;
     tax_class_id: number | null;
     image_key: string | null;
+    media_id: number | null;
     minimum_quantity: number;
     packs: number;
     revision: number;
@@ -31,6 +32,7 @@ export type Variant = {
     stock: number;
     active: boolean;
     image_key: string | null;
+    media_id: number | null;
     revision: number;
 };
 

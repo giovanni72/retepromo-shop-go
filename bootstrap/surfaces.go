@@ -29,6 +29,7 @@ func ShopOptions() laravel.Options {
 	app := options()
 	app.Users = []laravel.UserProvider{laravel.Users[models.Customer](models.CustomerUsers{})}
 	app.Configure = func(cfg *config.Config, env *config.Env) {
+		configureMediaDisk(cfg, env)
 		cfg.App.PreviousKeys = nil
 		cfg.App.Key = env.String("SHOP_APP_KEY", "")
 		cfg.Session.Cookie = "retepromo_shop_session"
@@ -93,7 +94,8 @@ func RouteListOptions() laravel.Options {
 
 func AdminOptions() laravel.Options {
 	app := options()
-	app.Configure = func(cfg *config.Config, _ *config.Env) {
+	app.Configure = func(cfg *config.Config, env *config.Env) {
+		configureMediaDisk(cfg, env)
 		cfg.Session.Cookie = "retepromo_admin_session"
 		cfg.Session.Domain = ""
 		cfg.Session.Path = "/admin"
@@ -117,4 +119,10 @@ func AdminOptions() laravel.Options {
 		return props, nil
 	})
 	return app
+}
+
+func configureMediaDisk(cfg *config.Config, env *config.Env) {
+	cfg.Filesystems.Disks["catalog_media"] = config.LocalDisk{
+		Root: env.String("CATALOG_MEDIA_ROOT", "storage/app/private/catalog-media"),
+	}
 }

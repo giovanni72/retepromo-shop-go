@@ -10,11 +10,13 @@ import FormSelect from '../../../components/FormSelect.vue';
 import Icon from '../../../components/Icon.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
+import { imageRef, previewUrl } from '../../../types/media';
 import { choiceOptions, money, statuses, type CatalogReferences, type Page, type Status } from '../../../types/catalog';
 
 type Row = {
     id: number;
     image_key: string | null;
+    media_id: number | null;
     name: string;
     model: string;
     category: string | null;
@@ -169,8 +171,8 @@ function search() {
                     class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md border border-zinc-200 bg-zinc-50 text-zinc-400"
                 >
                     <img
-                        v-if="row.image_key"
-                        :src="row.image_key"
+                        v-if="row.media_id || row.image_key"
+                        :src="previewUrl(imageRef(row.media_id, row.image_key))"
                         alt=""
                         loading="lazy"
                         class="size-full object-cover"

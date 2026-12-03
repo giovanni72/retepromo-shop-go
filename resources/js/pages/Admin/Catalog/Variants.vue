@@ -7,6 +7,8 @@ import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import FormSelect from '../../../components/FormSelect.vue';
+import ImageField from '../../../components/media/ImageField.vue';
+import { imageRef, previewUrl } from '../../../types/media';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { money, moneyInput, type CatalogOption, type Page, type Product, type Variant } from '../../../types/catalog';
@@ -28,6 +30,7 @@ const statusOptions = [
 ];
 const columns: DataTableColumn<Variant>[] = [
     { key: 'value_ids', label: 'Combinazione' },
+    { key: 'image_key', label: 'Immagine' },
     { key: 'sku', label: 'SKU' },
     { key: 'price_cents', label: 'Prezzo', align: 'right' },
     { key: 'stock', label: 'Giacenza', align: 'right' },
@@ -69,7 +72,7 @@ function open(variant?: Variant) {
             revision: variant.revision,
             value_ids: [...variant.value_ids],
             price: moneyInput(variant.price_cents),
-            image_key: variant.image_key ?? '',
+            image_key: imageRef(variant.media_id, variant.image_key),
         });
         deletion.revision = variant.revision;
     }
@@ -154,13 +157,7 @@ function remove() {
                     required
                 />
             </div>
-            <ModelInput
-                v-model="form.image_key"
-                id="image_key"
-                label="Indirizzo dell’immagine variante"
-                maxlength="2048"
-                :error="form.errors.image_key"
-            />
+            <ImageField v-model="form.image_key" label="Immagine variante" :error="form.errors.image_key" />
             <label class="flex w-fit items-center gap-2 text-sm"
                 ><input v-model="form.active" type="checkbox" class="size-4 accent-brand-800" /> Variante attiva</label
             >
@@ -212,6 +209,16 @@ function remove() {
         caption="Varianti del prodotto"
         empty="Nessuna variante da mostrare."
     >
+        <template #cell-image_key="{ row }">
+            <img
+                v-if="row.media_id || row.image_key"
+                :src="previewUrl(imageRef(row.media_id, row.image_key))"
+                alt=""
+                loading="lazy"
+                class="size-10 rounded border border-zinc-200 object-contain"
+            />
+            <span v-else class="text-zinc-500">—</span>
+        </template>
         <template #cell-value_ids="{ row }"><span class="font-medium">{{ label(row) }}</span></template>
         <template #cell-price_cents="{ row }">{{ money(row.price_cents) }}</template>
         <template #cell-stock="{ row }">{{ product.manage_stock ? row.stock : 'Non gestita' }}</template>
