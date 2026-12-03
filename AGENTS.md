@@ -28,6 +28,12 @@ This is a full-stack Laravel for Go application with an Inertia + Vue 3 + TypeSc
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 
+## Git Updates
+
+During early development, `git update` and `git update senza versione` both commit and push the branch without a version bump or tag, including on `main`. Use `git push --no-follow-tags` in this mode so the push only publishes the branch.
+
+Create and publish a version tag when the user explicitly requests a release or a version bump.
+
 ## Conventions
 
 - Check the installed framework docs first. Never guess Laravel for Go APIs from Laravel PHP or other Go frameworks—use the `writing-laravel-go-apps` skill to locate and read the exact Markdown docs for the installed `go.laravel.com` version.
