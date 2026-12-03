@@ -12,6 +12,8 @@ import (
 
 	"app/handlers/home"
 	"app/handlers/promotions"
+	"app/handlers/shop/customeraddresses"
+	"app/handlers/shop/customerbilling"
 	"app/handlers/shop/customers"
 	"app/handlers/shop/passwordresetlinks"
 	"app/handlers/shop/passwordresets"
@@ -47,8 +49,19 @@ func Shop(route *routing.Router, _ *config.Config) {
 				web.MiddlewareFunc(privateCustomerPage))
 		route.Post("/verify-email", verification.Resend).
 			Middleware(middleware.ThrottlePerMinute(3).WithBucket("shop-email-verification-link"))
-		route.Get("/account", customers.Show).Name("dashboard").
-			Middleware(auth.RequireVerifiedEmail{}, web.MiddlewareFunc(privateCustomerPage))
+		route.Prefix("/account").Middleware(auth.RequireVerifiedEmail{}, web.MiddlewareFunc(privateCustomerPage)).Group(func(route *routing.Router) {
+			route.Get("/", customers.Show).Name("dashboard")
+			route.Get("/profile", customers.Edit)
+			route.Put("/profile", customers.Update)
+			route.Get("/addresses", customeraddresses.Index).Name("customer.addresses")
+			route.Get("/addresses/create", customeraddresses.Create)
+			route.Post("/addresses", customeraddresses.Store)
+			route.Get("/addresses/{address}/edit", customeraddresses.Edit)
+			route.Put("/addresses/{address}", customeraddresses.Update)
+			route.Delete("/addresses/{address}", customeraddresses.Destroy)
+			route.Get("/billing", customerbilling.Edit)
+			route.Put("/billing", customerbilling.Update)
+		})
 	})
 
 	route.Fallback(func(*web.Request) *web.Response { return web.Abort(http.StatusNotFound) })

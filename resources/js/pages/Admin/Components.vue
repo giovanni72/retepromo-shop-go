@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, setLayoutProps } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import Accordion, { type AccordionItem } from '../../components/Accordion.vue';
 import Badge from '../../components/Badge.vue';
@@ -10,6 +10,7 @@ import DataTable, { type DataTableColumn } from '../../components/DataTable.vue'
 import Dropdown, { type DropdownItem } from '../../components/Dropdown.vue';
 import FormInput from '../../components/FormInput.vue';
 import FormSelect from '../../components/FormSelect.vue';
+import Tabs, { type TabItem } from '../../components/Tabs.vue';
 import { toast } from '../../components/toast';
 import Tooltip from '../../components/Tooltip.vue';
 
@@ -74,6 +75,25 @@ const faq: AccordionItem[] = [
     },
     { id: 'pagamenti', title: 'Quali pagamenti accettate?' },
 ];
+const productTab = ref('general');
+const initialProductName = 'Shopper in cotone';
+const productName = ref(initialProductName);
+const productPrice = ref('6,90');
+const productStatus = ref('draft');
+const productCheck = ref('');
+const productVariants = ['Cotone naturale', 'Blu mare'];
+const productTabs = computed<TabItem[]>(() => [
+    {
+        id: 'general',
+        label: 'Generale',
+        icon: 'box',
+        indicator: productName.value === initialProductName ? undefined : 'changes',
+    },
+    { id: 'commerce', label: 'Prezzo e disponibilità', icon: 'tag' },
+    { id: 'organization', label: 'Organizzazione', icon: 'settings' },
+    { id: 'variants', label: 'Varianti', icon: 'cart', count: productVariants.length },
+    { id: 'delete', label: 'Eliminazione', disabled: true },
+]);
 const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 </script>
 
@@ -202,6 +222,65 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
             <p v-if="dropdownStatus" role="status" class="text-sm text-zinc-600">{{ dropdownStatus }}</p>
         </Card>
     </div>
+
+    <Card id="tabs" title="Navigazione a schede">
+        <form
+            class="flex min-w-0 flex-col gap-4"
+            @input="productCheck = ''"
+            @submit.prevent="productCheck = 'I campi dell’esempio sono validi.'"
+        >
+            <Tabs v-model="productTab" label="Sezioni del prodotto di esempio" :items="productTabs">
+                <template #panel-general>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <FormInput
+                            id="tab-product-name"
+                            label="Nome prodotto"
+                            :value="productName"
+                            required
+                            @input="productName = ($event.target as HTMLInputElement).value"
+                        />
+                        <FormInput id="tab-product-code" label="Modello" value="SHOPPER-COTONE" readonly />
+                    </div>
+                </template>
+                <template #panel-commerce>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <FormInput
+                            id="tab-product-price"
+                            label="Prezzo unitario (€)"
+                            :value="productPrice"
+                            inputmode="decimal"
+                            required
+                            @input="productPrice = ($event.target as HTMLInputElement).value"
+                        />
+                        <FormInput id="tab-product-stock" label="Giacenza" type="number" value="42" min="0" required />
+                    </div>
+                </template>
+                <template #panel-organization>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <FormInput id="tab-product-category" label="Categoria" value="Accessori" readonly />
+                        <FormSelect
+                            id="tab-product-status"
+                            v-model="productStatus"
+                            label="Stato"
+                            :options="[
+                                { value: 'draft', label: 'Bozza' },
+                                { value: 'published', label: 'Pubblicato' },
+                            ]"
+                        />
+                    </div>
+                </template>
+                <template #panel-variants>
+                    <ul class="divide-y divide-zinc-100 text-sm text-zinc-800">
+                        <li v-for="variant in productVariants" :key="variant" class="py-2">{{ variant }}</li>
+                    </ul>
+                </template>
+            </Tabs>
+            <div class="flex flex-wrap items-center gap-3">
+                <Button type="submit" variant="cielo">Verifica esempio</Button>
+                <p v-if="productCheck" role="status" class="text-sm text-zinc-600">{{ productCheck }}</p>
+            </div>
+        </form>
+    </Card>
 
     <Card title="Accordion">
         <Accordion :items="faq" exclusive>

@@ -27,6 +27,7 @@ func MountAdmin(app *laravel.Options, admin http.Handler) {
 
 func ShopOptions() laravel.Options {
 	app := options()
+	app.Users = []laravel.UserProvider{laravel.Users[models.Customer](models.CustomerUsers{})}
 	app.Configure = func(cfg *config.Config, env *config.Env) {
 		cfg.App.PreviousKeys = nil
 		cfg.App.Key = env.String("SHOP_APP_KEY", "")
@@ -56,8 +57,8 @@ func ShopOptions() laravel.Options {
 	}
 	app.Middleware = inertiaMiddleware[models.Customer](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
-		if customer := models.CurrentCustomer(r); customer != nil {
-			props["customer"] = map[string]string{"firstName": customer.FirstName}
+		if models.CurrentCustomer(r) != nil {
+			props["customer"] = true
 		}
 		return props, nil
 	})

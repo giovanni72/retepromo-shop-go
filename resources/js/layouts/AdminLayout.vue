@@ -12,6 +12,8 @@ defineProps<{ title?: string }>();
 
 const navigation: NavItem[] = [
     { label: 'Dashboard', href: '/admin', icon: 'dashboard', exact: true },
+    { label: 'Prodotti', href: '/admin/catalog/products', icon: 'tag' },
+    { label: 'Campi cliente', href: '/admin/settings/customer-fields', icon: 'settings' },
     { label: 'Componenti', href: '/admin/components', icon: 'box' },
 ];
 

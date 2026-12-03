@@ -1,10 +1,23 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
 import AuthCard from '../../../components/AuthCard.vue';
 import Button from '../../../components/Button.vue';
-import FormInput from '../../../components/FormInput.vue';
+import FormSelect from '../../../components/FormSelect.vue';
 import PasswordFields from '../../../components/PasswordFields.vue';
+import CustomerFields from '../../../components/customer/CustomerFields.vue';
+import {
+    customerTypes,
+    type CustomerField,
+    type CustomerFieldChoices,
+    type CustomerType,
+} from '../../../types/customer-fields';
+
+defineProps<{ fields: CustomerField[]; choices: CustomerFieldChoices }>();
+
+const customerType = ref<CustomerType>('private');
+const values = ref<Record<string, string>>({});
 </script>
 
 <template>
@@ -18,47 +31,17 @@ import PasswordFields from '../../../components/PasswordFields.vue';
             class="flex flex-col gap-5"
             v-slot="{ errors, processing }"
         >
-            <div class="grid gap-4 sm:grid-cols-2">
-                <FormInput
-                    id="first_name"
-                    label="Nome"
-                    name="first_name"
-                    autocomplete="given-name"
-                    maxlength="100"
-                    :error="errors.first_name"
-                    required
-                    autofocus
-                />
-                <FormInput
-                    id="last_name"
-                    label="Cognome"
-                    name="last_name"
-                    autocomplete="family-name"
-                    maxlength="100"
-                    :error="errors.last_name"
-                    required
-                />
-            </div>
-            <FormInput
-                id="email"
-                label="Email"
-                name="email"
-                type="email"
-                autocomplete="username"
-                autocapitalize="none"
-                maxlength="254"
-                :error="errors.email"
+            <FormSelect
+                id="customer_type"
+                name="customer_type"
+                label="Tipo di cliente"
+                :model-value="customerType"
+                :options="customerTypes"
+                :error="errors.customer_type"
                 required
+                @update:model-value="customerType = $event === 'business' ? 'business' : 'private'"
             />
-            <FormInput
-                id="phone"
-                label="Telefono (facoltativo)"
-                name="phone"
-                type="tel"
-                autocomplete="tel"
-                maxlength="32"
-                :error="errors.phone"
-            />
+            <CustomerFields v-model="values" :fields="fields" :modes="choices[customerType]" :errors="errors" />
             <PasswordFields :error="errors.password" />
 
             <Button type="submit" :disabled="processing" :aria-busy="processing">

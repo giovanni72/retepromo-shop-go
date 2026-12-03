@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/admin/components"
+	"app/handlers/admin/customerfields"
 	"app/handlers/admin/dashboard"
 	"app/handlers/admin/passwordresetlinks"
 	"app/handlers/admin/passwordresets"
@@ -42,6 +43,9 @@ func AdminEndpoints(route *routing.Router) {
 		route.Middleware(auth.Authenticate{}, web.MiddlewareFunc(requireAdmin)).Group(func(route *routing.Router) {
 			route.Get("/", dashboard.Show).Name("dashboard")
 			route.Get("/components", components.Index).Name("components")
+			route.Get("/settings/customer-fields", customerfields.Edit).Name("settings.customer-fields")
+			route.Put("/settings/customer-fields", customerfields.Update)
+			adminCatalog(route)
 		})
 	})
 }

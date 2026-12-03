@@ -1,0 +1,51 @@
+package models
+
+import (
+	"time"
+
+	"go.laravel.com/db"
+)
+
+const (
+	CatalogDraft     = "draft"
+	CatalogPublished = "published"
+)
+
+type CatalogProduct struct {
+	ID              int64     `json:"id"`
+	Name            string    `json:"name"`
+	Model           string    `json:"model"`
+	Slug            string    `json:"slug"`
+	Description     string    `json:"description"`
+	PriceCents      int64     `json:"price_cents"`
+	Stock           int       `json:"stock"`
+	ManageStock     bool      `json:"manage_stock"`
+	Status          string    `json:"status"`
+	CategoryID      *int64    `json:"category_id"`
+	BrandID         *int64    `json:"brand_id"`
+	TaxClassID      *int64    `json:"tax_class_id"`
+	ImageKey        *string   `json:"image_key"`
+	SEOTitle        string    `json:"seo_title"`
+	SEODescription  string    `json:"seo_description"`
+	MinimumQuantity int       `json:"minimum_quantity"`
+	Packs           int       `json:"packs"`
+	StockRevision   int64     `json:"stock_revision"`
+	Revision        int64     `json:"revision"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+type CatalogVariant struct {
+	ID            int64            `json:"id"`
+	ProductID     int64            `json:"product_id"`
+	ValueIDs      db.JSON[[]int64] `json:"value_ids" db:"value_ids"`
+	SKU           string           `json:"sku"`
+	PriceCents    int64            `json:"price_cents"`
+	Stock         int              `json:"stock"`
+	Active        bool             `json:"active"`
+	ImageKey      *string          `json:"image_key"`
+	StockRevision int64            `json:"stock_revision"`
+	Revision      int64            `json:"revision"`
+	CreatedAt     time.Time        `json:"created_at"`
+	UpdatedAt     time.Time        `json:"updated_at"`
+}

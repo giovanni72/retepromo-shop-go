@@ -1,0 +1,156 @@
+package catalog
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"go.laravel.com/db"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+const (
+	MaxQuantity = 999999
+	MaxPrice    = 999999999999
+)
+
+var (
+	codePattern  = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._/+\-]{0,63}$`)
+	slugPattern  = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	pricePattern = regexp.MustCompile(`^[0-9]{1,10}([.,][0-9]{1,2})?$`)
+)
+
+func ValidCode(code string) bool { return codePattern.MatchString(code) }
+func ValidSlug(slug string) bool { return len(slug) <= 160 && slugPattern.MatchString(slug) }
+
+func PriceCents(value string) (int64, bool) {
+	if !pricePattern.MatchString(value) {
+		return 0, false
+	}
+	whole, fraction, _ := strings.Cut(strings.Replace(value, ",", ".", 1), ".")
+	euros, _ := strconv.ParseInt(whole, 10, 64)
+	cents, _ := strconv.ParseInt((fraction + "00")[:2], 10, 64)
+	return euros*100 + cents, euros*100+cents <= MaxPrice
+}
+
+func ValidImage(value string) bool {
+	if value == "" {
+		return true
+	}
+	if len(value) > 2048 || strings.ContainsAny(value, "\\ \t\r\n") || strings.ContainsFunc(value, unicode.IsControl) {
+		return false
+	}
+	u, err := url.Parse(value)
+	if err != nil || u.User != nil {
+		return false
+	}
+	if u.Scheme == "" {
+		return strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//") && u.Host == ""
+	}
+	return (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != ""
+}
+
+func CheckText(errors *validation.Errors, field, value string, max int, required, multiline bool) {
+	if required && value == "" {
+		errors.Add(field, "Compila questo campo.")
+	} else if utf8.RuneCountInString(value) > max {
+		errors.Add(field, fmt.Sprintf("Usa al massimo %d caratteri.", max))
+	} else if strings.ContainsFunc(value, func(r rune) bool {
+		return unicode.IsControl(r) && !(multiline && (r == '\n' || r == '\r' || r == '\t'))
+	}) {
+		errors.Add(field, "Rimuovi i caratteri non validi.")
+	}
+}
+
+func Invalid(field, message string) error {
+	var invalid validation.Errors
+	invalid.Add(field, message)
+	return &web.InputError{Fields: invalid}
+}
+
+func Constraint(err error) string {
+	if failure, ok := errors.AsType[*pgconn.PgError](err); ok {
+		return failure.ConstraintName
+	}
+	return ""
+}
+
+func ProductForUpdate(ctx context.Context, id int64) (models.CatalogProduct, error) {
+	return db.Table("catalog_products").LockForUpdate().Find[models.CatalogProduct](ctx, id)
+}
+
+func OptionIDs(ctx context.Context, productID int64) ([]int64, error) {
+	return db.Table("catalog_product_options").WhereEq("product_id", productID).OrderBy("position").Pluck[int64](ctx, "option_id")
+}
+
+type Choice struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
+}
+
+func Choices(ctx context.Context) (map[string][]Choice, error) {
+	choices := make(map[string][]Choice, 3)
+	for key, table := range map[string]string{
+		"categories": "catalog_categories", "brands": "catalog_brands", "taxClasses": "catalog_tax_classes",
+	} {
+		rows, err := db.Table(table).Select("id", "name", "active").OrderBy("name").OrderBy("id").Get[Choice](ctx)
+		if err != nil {
+			return nil, err
+		}
+		choices[key] = rows
+	}
+	return choices, nil
+}
+
+type Option struct {
+	ID        int64         `json:"id"`
+	Name      string        `json:"name"`
+	SortOrder int           `json:"sort_order"`
+	Values    []OptionValue `json:"values" db:"-"`
+}
+
+type OptionValue struct {
+	ID        int64  `json:"id"`
+	OptionID  int64  `json:"option_id"`
+	Name      string `json:"name"`
+	SortOrder int    `json:"sort_order"`
+}
+
+func Options(ctx context.Context, ids []int64, withValues bool) ([]Option, error) {
+	query := db.Table("catalog_options")
+	if ids != nil {
+		query = query.WhereIn("id", ids)
+	}
+	options, err := query.OrderBy("sort_order").OrderBy("name").OrderBy("id").Get[Option](ctx)
+	if err != nil || !withValues || len(options) == 0 {
+		return options, err
+	}
+	ids = make([]int64, len(options))
+	for i, option := range options {
+		ids[i] = option.ID
+	}
+	values, err := db.Table("catalog_option_values").WhereIn("option_id", ids).
+		OrderBy("sort_order").OrderBy("name").OrderBy("id").Get[OptionValue](ctx)
+	if err != nil {
+		return nil, err
+	}
+	byOption := make(map[int64][]OptionValue)
+	for _, v := range values {
+		byOption[v.OptionID] = append(byOption[v.OptionID], v)
+	}
+	for i := range options {
+		options[i].Values = byOption[options[i].ID]
+	}
+	return options, nil
+}
