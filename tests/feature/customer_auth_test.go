@@ -1,0 +1,153 @@
+package feature_test
+
+import (
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/mailtest"
+	"go.laravel.com/model"
+
+	"app/mails"
+	"app/models"
+	"app/tests"
+)
+
+func TestCustomersRegisterVerifyLogInAndOut(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	const email = "customer@example.test"
+	const password = "A-password-for-the-customer"
+
+	client.Get("/account").AssertRedirect("/login")
+	client.Get("/login").AssertOK().AssertInertia("Shop/Auth/Login")
+	client.Get("/register").AssertOK().AssertInertia("Shop/Auth/Register")
+	registration := url.Values{
+		"first_name": {"Ada"}, "last_name": {"Rossi"}, "email": {strings.ToUpper(email)},
+		"password": {password}, "password_confirmation": {"mismatch"},
+	}
+	client.From("/register").Post("/register", registration).
+		AssertRedirectBackWithErrors("password").AssertSessionMissingInput("password")
+	registration.Set("password_confirmation", password)
+	client.Post("/register", registration).AssertRedirect("/verify-email").AssertAuthenticated()
+	client.AssertDatabaseHas("customers", db.Values{"email": email, "first_name": "Ada", "phone": nil})
+	client.AssertDatabaseMissing("customers", db.Values{"email": email, "password": password})
+	client.AssertDatabaseMissing("users", db.Values{"email": email})
+	client.Get("/account").AssertRedirect("/verify-email")
+	client.Get("/verify-email").AssertOK().AssertInertia("Shop/Auth/VerifyEmail").AssertProp("email", email)
+
+	queued := emails.Queued[mails.CustomerVerification]()
+	if len(queued) != 1 || !queued[0].Email.HasTo(email) {
+		t.Fatal("attesa una conferma email al cliente")
+	}
+	link := mustParseLink(t, queued[0].Mailable.URL)
+	client.Get(link.RequestURI() + "&extra=changed").AssertForbidden()
+	client.Get(link.RequestURI()).AssertRedirect("/account")
+	client.Get("/account").AssertOK().AssertHeader("Cache-Control", "no-store").
+		AssertInertia("Shop/Account").AssertProp("profile.firstName", "Ada").
+		AssertProp("profile.email", email).AssertPropMissing("profile.password")
+	client.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
+	client.Get("/account").AssertRedirect("/login")
+	client.Post("/login", credentials(email, password)).AssertRedirect("/account").AssertAuthenticated()
+	client.Post("/logout", nil).AssertGuest()
+	client.From("/register").Post("/register", registration).AssertRedirectBackWithErrors("email").AssertGuest()
+}
+
+func TestCustomerAndAdminAuthAreIsolatedOnSharedDatabase(t *testing.T) {
+	stores := laraveltest.Env(map[string]string{"CACHE_STORE": "database", "SESSION_DRIVER": "database"})
+	shop := tests.New(t, stores)
+	admin := tests.AdminOnSharedDatabase(t, shop, stores)
+	shopMail := mailtest.New(shop)
+	adminMail := mailtest.New(admin)
+
+	const email = "shared@example.test"
+	const customerPassword = "A-password-for-the-customer"
+	const adminPassword = "A-different-admin-password"
+	customerHash, err := hash.Make(shop.Context(), customerPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	customer := models.Customer{
+		FirstName: "Ada", LastName: "Rossi", Email: email, Password: customerHash,
+		EmailVerifiedAt: new(time.Now()),
+	}
+	if err := model.Create(shop.Context(), &customer); err != nil {
+		t.Fatal(err)
+	}
+	adminHash, err := hash.Make(admin.Context(), adminPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := models.User{ID: customer.ID, Name: "Paolo", Email: email, Password: adminHash, IsAdmin: true}
+	if err := model.Create(admin.Context(), &user); err != nil {
+		t.Fatal(err)
+	}
+
+	shop.Get("/admin/login").AssertNotFound()
+	admin.Get("/login").AssertNotFound()
+	shop.From("/login").Post("/login", credentials(email, adminPassword)).AssertRedirectBackWithErrors("email")
+	admin.From("/admin/login").Post("/admin/login", credentials(email, customerPassword)).AssertRedirectBackWithErrors("email")
+
+	shopCookie := shop.Post("/login", credentials(email, customerPassword)).
+		AssertRedirect("/account").AssertAuthenticatedAs(&customer).AssertCookiePresent("retepromo_shop_session").
+		Cookie("retepromo_shop_session")
+	adminCookie := admin.Post("/admin/login", credentials(email, adminPassword)).
+		AssertRedirect("/admin").AssertAuthenticatedAs(&user).AssertCookiePresent("retepromo_admin_session").
+		Cookie("retepromo_admin_session")
+	if shopCookie.Domain != "" || adminCookie.Domain != "" || shopCookie.Path != "/" || adminCookie.Path != "/admin" || !shopCookie.HttpOnly || !adminCookie.HttpOnly {
+		t.Fatal("i cookie di sessione devono essere host-only e HttpOnly")
+	}
+	admin.NewBrowser().WithCookie(adminCookie.Name, shopCookie.Value).Get("/admin").AssertRedirect("/admin/login")
+	shop.NewBrowser().WithCookie(shopCookie.Name, adminCookie.Value).Get("/account").AssertRedirect("/login")
+
+	shopGuest := shop.NewBrowser()
+	adminGuest := admin.NewBrowser()
+	shopGuest.Get("/forgot-password").AssertOK().AssertInertia("Shop/Auth/ForgotPassword")
+	shopGuest.Post("/forgot-password", url.Values{"email": {email}}).AssertRedirect("/forgot-password")
+	adminGuest.Post("/admin/forgot-password", url.Values{"email": {email}}).AssertRedirect("/admin/forgot-password")
+	customerEmails := shopMail.Queued[mails.CustomerPasswordReset]()
+	adminEmails := adminMail.Queued[mails.AdminPasswordReset]()
+	if len(customerEmails) != 1 || len(adminEmails) != 1 {
+		t.Fatal("atteso un link di recupero per ciascun account, anche a parità di ID")
+	}
+	customerLink := mustParseLink(t, customerEmails[0].Mailable.URL)
+	adminLink := mustParseLink(t, adminEmails[0].Mailable.URL)
+	customerToken := strings.TrimPrefix(customerLink.Path, "/reset-password/")
+	adminToken := strings.TrimPrefix(adminLink.Path, "/admin/reset-password/")
+	shopGuest.Get("/reset-password/" + adminToken + "?" + adminLink.RawQuery).AssertOK().AssertInertia("Shop/Auth/ResetPassword").AssertPropMissing("token")
+	adminGuest.Get("/admin/reset-password/" + customerToken + "?" + customerLink.RawQuery).AssertOK().AssertInertia("Admin/ResetPassword").AssertPropMissing("token")
+	shopGuest.Get(customerLink.RequestURI()).AssertOK().AssertInertia("Shop/Auth/ResetPassword").AssertProp("token", customerToken)
+	adminGuest.Get(adminLink.RequestURI()).AssertOK().AssertInertia("Admin/ResetPassword").AssertProp("token", adminToken)
+
+	const newPassword = "A-new-password-for-the-customer"
+	reset := url.Values{"email": {email}, "token": {customerToken}, "password": {newPassword}, "password_confirmation": {newPassword}}
+	shopGuest.Post("/reset-password", reset).AssertRedirect("/login").AssertGuest()
+	shopGuest.Get(customerLink.RequestURI()).AssertOK().AssertInertia("Shop/Auth/ResetPassword").AssertPropMissing("token")
+	shop.Get("/account").AssertRedirect("/login")
+	shopGuest.From("/login").Post("/login", credentials(email, customerPassword)).AssertRedirectBackWithErrors("email")
+	shopGuest.Post("/login", credentials(email, newPassword)).AssertRedirect("/account").AssertAuthenticatedAs(&customer)
+	admin.Get("/admin").AssertOK().AssertInertia("Admin/Dashboard")
+
+	shopGuest.Post("/logout", nil).AssertGuest()
+	admin.Get("/admin").AssertOK()
+	shop.Post("/login", credentials(email, newPassword)).AssertRedirect("/account")
+	admin.Post("/admin/logout", nil).AssertGuest()
+	shop.Get("/account").AssertOK()
+}
+
+func credentials(email, password string) url.Values {
+	return url.Values{"email": {email}, "password": {password}}
+}
+
+func mustParseLink(t *testing.T, rawURL string) *url.URL {
+	t.Helper()
+	link, err := url.Parse(rawURL)
+	if err != nil || link.Host == "" || link.Path == "" {
+		t.Fatal("atteso un link assoluto nell’email")
+	}
+	return link
+}

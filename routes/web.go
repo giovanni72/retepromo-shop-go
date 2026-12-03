@@ -15,15 +15,17 @@ import (
 	"app/handlers/admin/passwordresetlinks"
 	"app/handlers/admin/passwordresets"
 	"app/handlers/admin/sessions"
-	"app/handlers/promotions"
-	"app/handlers/welcome"
 	"app/models"
 )
 
-func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", welcome.Show)
-	route.Get("/promotions", promotions.Index)
+func Admin(route *routing.Router, _ *config.Config) {
+	AdminEndpoints(route)
+	route.Fallback(func(*web.Request) *web.Response {
+		return web.Abort(http.StatusNotFound)
+	})
+}
 
+func AdminEndpoints(route *routing.Router) {
 	route.Prefix("/admin").Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store).
@@ -36,15 +38,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/reset-password", passwordresets.Store).
 				Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-password-reset"))
 		})
-		route.Post("/logout", sessions.Destroy).Middleware(auth.Authenticate{}).Name("admin.logout")
+		route.Post("/logout", sessions.Destroy).Middleware(auth.Authenticate{}).Name("logout")
 		route.Middleware(auth.Authenticate{}, web.MiddlewareFunc(requireAdmin)).Group(func(route *routing.Router) {
 			route.Get("/", dashboard.Show).Name("dashboard")
-			route.Get("/components", components.Index).Name("admin.components")
+			route.Get("/components", components.Index).Name("components")
 		})
-	})
-
-	route.Fallback(func(*web.Request) *web.Response {
-		return web.Abort(http.StatusNotFound)
 	})
 }
 

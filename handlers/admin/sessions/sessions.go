@@ -3,27 +3,11 @@ package sessions
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
-	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/authforms"
 	"app/models"
 )
-
-type Login struct {
-	Email    string `json:"email" transform:"lowercase"`
-	Password string `json:"password"`
-}
-
-func (f *Login) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.Email,
-			rule.Required.Message("Inserisci l’indirizzo email."),
-			rule.Email.Message("Inserisci un indirizzo email valido."),
-		),
-		rule.Field(&f.Password, rule.Required.Message("Inserisci la password.")),
-	)
-}
 
 func Create(r *web.Request) *web.Response {
 	if user := models.CurrentUser(r); user != nil && user.IsAdmin {
@@ -34,7 +18,7 @@ func Create(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	form, err := r.Validate[Login]()
+	form, err := r.Validate[authforms.Login]()
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -13,7 +13,7 @@ import (
 )
 
 func TestAdminCanLogInAndOut(t *testing.T) {
-	client := tests.New(t)
+	client := tests.NewAdmin(t)
 	const email = "admin@example.test"
 	const password = "A-password-for-the-feature-test"
 
@@ -42,7 +42,7 @@ func TestAdminCanLogInAndOut(t *testing.T) {
 }
 
 func TestRegularUserCannotAccessAdmin(t *testing.T) {
-	client := tests.New(t)
+	client := tests.NewAdmin(t)
 	user := client.Create(factories.User)
 
 	client.From("/admin/login").Post("/admin/login", url.Values{
@@ -55,7 +55,7 @@ func TestRegularUserCannotAccessAdmin(t *testing.T) {
 }
 
 func TestAdminLoginValidatesInputAndLimitsRepeatedAttempts(t *testing.T) {
-	client := tests.New(t)
+	client := tests.NewAdmin(t)
 	login := client.From("/admin/login")
 	login.Post("/admin/login", url.Values{}).AssertRedirectBackWithErrors("email", "password")
 

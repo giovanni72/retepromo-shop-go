@@ -11,6 +11,7 @@ declare module '@inertiajs/core' {
             name: string;
             status?: string | null;
             admin?: { name: string };
+            customer?: { firstName: string };
         };
         layoutProps: {
             title?: string;

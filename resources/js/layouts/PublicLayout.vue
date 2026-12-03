@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import AppLogo from '../components/AppLogo.vue';
 import Toaster from '../components/Toaster.vue';
@@ -16,6 +16,9 @@ const navigation: NavItem[] = [
 ];
 
 const page = usePage();
+const accountLink = computed(() =>
+    page.props.customer ? { label: 'Il mio account', href: '/account' } : { label: 'Accedi', href: '/login' },
+);
 const menuOpen = ref(false);
 const year = new Date().getFullYear();
 
@@ -37,10 +40,10 @@ watch(
 
                 <div class="flex items-center gap-2">
                     <Link
-                        href="/admin"
+                        :href="accountLink.href"
                         class="hidden rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 sm:inline-flex"
                     >
-                        Area riservata
+                        {{ accountLink.label }}
                     </Link>
                     <button
                         type="button"
@@ -62,7 +65,7 @@ watch(
                 aria-label="Navigazione mobile"
             >
                 <NavLink v-for="item in navigation" :key="item.href" :item="item" />
-                <NavLink :item="{ label: 'Area riservata', href: '/admin' }" />
+                <NavLink :item="accountLink" />
             </nav>
         </header>
 

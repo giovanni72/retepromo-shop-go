@@ -1,12 +1,15 @@
 package bootstrap
 
 import (
+	"net/url"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -16,31 +19,22 @@ import (
 	"app/jobs"
 	"app/listeners"
 	"app/mails"
-	"app/models"
 	"app/resources"
 	"app/routes"
 	"app/services"
 )
 
-func Options() laravel.Options {
+func options() laravel.Options {
 	return laravel.Options{
-		Register: registerMailers,
+		Register:   registerMailers,
+		LogHandler: redactPasswordResetLogs,
 		Routes: laravel.Routes{
-			Web:      routes.Web,
+			Web:      routes.Shop,
 			API:      routes.API,
 			Channels: routes.Channels,
 			Health:   "/up",
 		},
-		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
-			m.Web.Append(auth.Session[models.User]{})
-
-			m.Web.Append(inertia.Middleware{
-				Share:     share,
-				ErrorPage: "Error",
-			})
-		},
 		Views: resources.Views,
-		Users: []laravel.UserProvider{laravel.Users[models.User](models.AdminUsers{})},
 		Errors: web.Errors{
 			DontFlash: []string{"token"},
 		},
@@ -79,14 +73,18 @@ func registerMailers(app *laravel.Registrar) error {
 	return nil
 }
 
-func share(r *web.Request) (inertia.Props, error) {
-	props := inertia.Props{
+func inertiaMiddleware[U any](share func(*web.Request) (inertia.Props, error)) func(*laravel.Middleware, *config.Config) {
+	return func(m *laravel.Middleware, cfg *config.Config) {
+		if appURL, err := url.Parse(cfg.App.URL); err == nil && appURL.Hostname() != "" {
+			m.Replace(middleware.TrustHosts{Hosts: []string{appURL.Hostname()}})
+		}
+		m.Web.Append(auth.Session[U]{}, inertia.Middleware{Share: share, ErrorPage: "Error"})
+	}
+}
+
+func sharedProps(r *web.Request) inertia.Props {
+	return inertia.Props{
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
 	}
-	if user := models.CurrentUser(r); user != nil && user.IsAdmin {
-		props["admin"] = map[string]string{"name": user.Name}
-	}
-
-	return props, nil
 }

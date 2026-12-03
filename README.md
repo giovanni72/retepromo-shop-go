@@ -1,5 +1,22 @@
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
+## Shop e amministrazione
+
+In locale, `npm run dev` avvia un solo server Go per lo shop e il pannello
+amministrativo, oltre a Vite e al worker delle email. Visita
+`http://localhost:8000/` per lo shop e `http://localhost:8000/admin` per il
+pannello.
+
+Per una nuova installazione, configura PostgreSQL in `.env`, esegui
+`go run . key:generate` e `go run . migrate`. Crea un amministratore, se
+necessario, con `go run . admin:create`.
+
+Lo shop e il pannello usano lo stesso indirizzo configurato in `APP_URL`. Gli
+account risiedono in `customers` e `users`. Con `SESSION_DRIVER=database` e
+`CACHE_STORE=database`, lo shop usa i propri archivi per sessioni e reset. Il
+browser usa cookie di sessione distinti e quello amministrativo vale per
+`/admin`. La coda email è condivisa e richiede un worker per le consegne.
+
 ## About Laravel
 
 Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:

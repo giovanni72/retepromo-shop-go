@@ -18,7 +18,7 @@ const passwordRequestPath = "/admin/forgot-password"
 const passwordRequestStatus = "Se l’indirizzo è associato a un amministratore, riceverai un’email per reimpostare la password."
 
 func TestAdminCanResetPasswordFromEmail(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(map[string]string{
+	client := tests.NewAdmin(t, laraveltest.Env(map[string]string{
 		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
 	}))
 	emails := mailtest.New(client)
@@ -78,7 +78,7 @@ func TestAdminCanResetPasswordFromEmail(t *testing.T) {
 }
 
 func TestAdminPasswordResetDoesNotDiscloseAccounts(t *testing.T) {
-	client := tests.New(t)
+	client := tests.NewAdmin(t)
 	emails := mailtest.New(client)
 	user := client.Create(factories.User)
 
@@ -92,7 +92,7 @@ func TestAdminPasswordResetDoesNotDiscloseAccounts(t *testing.T) {
 }
 
 func TestAdminPasswordResetLinkExpires(t *testing.T) {
-	client := tests.New(t)
+	client := tests.NewAdmin(t)
 	emails := mailtest.New(client)
 	admin := client.Create(factories.User.State(factories.Admin))
 

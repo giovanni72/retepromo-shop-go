@@ -6,31 +6,19 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
-	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/authforms"
 	"app/mails"
 	"app/models"
 )
-
-type RequestLink struct {
-	Email string `json:"email" transform:"lowercase"`
-}
-
-func (f *RequestLink) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Email,
-		rule.Required.Message("Inserisci l’indirizzo email."),
-		rule.Email.Message("Inserisci un indirizzo email valido."),
-	))
-}
 
 func Create(r *web.Request) *web.Response {
 	return inertia.Render("Admin/ForgotPassword")
 }
 
 func Store(r *web.Request) *web.Response {
-	form, err := r.Validate[RequestLink]()
+	form, err := r.Validate[authforms.RequestLink]()
 	if err != nil {
 		return web.Fail(err)
 	}

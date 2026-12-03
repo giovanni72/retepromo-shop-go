@@ -5,36 +5,12 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
-	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/authforms"
 	"app/models"
 )
-
-type NewPassword struct {
-	Email    string `json:"email" transform:"lowercase"`
-	Token    string `json:"token"`
-	Password string `json:"password"`
-}
-
-func (f *NewPassword) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.Email,
-			rule.Required.Message("Il link di recupero non è valido."),
-			rule.Email.Message("Il link di recupero non è valido."),
-		),
-		rule.Field(&f.Token, rule.Required.Message("Il link di recupero non è valido.")),
-		rule.Field(&f.Password,
-			rule.Required.Message("Inserisci la nuova password."),
-			rule.Min(12).Message("Usa almeno 12 caratteri."),
-			rule.Message(hash.Password, "La password non può superare :max byte."),
-			rule.Confirmed.Message("Le password non coincidono."),
-		),
-	)
-}
 
 func Create(r *web.Request) *web.Response {
 	token := r.PathValue("token")
@@ -56,7 +32,7 @@ func Create(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	form, err := r.Validate[NewPassword]()
+	form, err := r.Validate[authforms.NewPassword]()
 	if err != nil {
 		return web.Fail(err)
 	}
