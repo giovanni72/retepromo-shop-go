@@ -17,12 +17,16 @@ import (
 	"app/handlers/shop/customers"
 	"app/handlers/shop/passwordresetlinks"
 	"app/handlers/shop/passwordresets"
+	"app/handlers/shop/products"
 	"app/handlers/shop/sessions"
 	"app/handlers/shop/verification"
 )
 
 func Shop(route *routing.Router, _ *config.Config) {
 	route.Get("/", home.Show).Name("home")
+	route.Get("/products", products.Index)
+	route.Get("/products/{slug}", products.Show)
+	route.Get("/catalog-media/{file}/{size}", products.Image)
 	route.Get("/promotions", promotions.Index)
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
