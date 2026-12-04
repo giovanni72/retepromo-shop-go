@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="it">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Negozio in manutenzione</title>
+        <link rel="icon" href="data:," />
+        <style>
+            :root {
+                color-scheme: light;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                min-height: 100vh;
+                display: grid;
+                place-items: center;
+                padding: 24px;
+                background: #f8f6f1;
+                color: #242321;
+                font:
+                    16px/1.5 system-ui,
+                    sans-serif;
+            }
+            main {
+                width: min(100%, 520px);
+                padding: clamp(24px, 6vw, 48px);
+                background: #fff;
+                border: 1px solid #e5dfd3;
+                border-radius: 16px;
+            }
+            h1 {
+                font-size: clamp(26px, 5vw, 36px);
+                line-height: 1.15;
+                letter-spacing: -0.03em;
+            }
+            h2 {
+                font-size: 18px;
+            }
+            h1,
+            h2,
+            p {
+                margin: 0;
+            }
+            p {
+                margin-top: 8px;
+                color: #514e47;
+            }
+            section {
+                margin-top: 24px;
+                padding-top: 20px;
+                border-top: 1px solid #e5dfd3;
+            }
+            .actions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 12px;
+                margin-top: 28px;
+            }
+            a {
+                display: inline-flex;
+                min-height: 44px;
+                align-items: center;
+                padding: 8px 14px;
+                border: 1px solid #514e47;
+                border-radius: 8px;
+                color: #242321;
+                font-weight: 600;
+            }
+            a:hover {
+                background: #f8f6f1;
+            }
+            a:focus-visible {
+                outline: 2px solid #242321;
+                outline-offset: 3px;
+            }
+            #maintenance-status {
+                font-size: 14px;
+            }
+            #maintenance-status:empty {
+                display: none;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>Negozio in manutenzione</h1>
+            <p>Riprova tra qualche minuto.</p>
+            <section lang="en">
+                <h2>Store under maintenance</h2>
+                <p>Please try again in a few minutes.</p>
+            </section>
+            <div class="actions">
+                <a href="">Ricarica / <span lang="en">Reload</span></a>
+                <p id="maintenance-status" role="status"></p>
+            </div>
+        </main>
+        <script>
+            (() => {
+                const status = document.getElementById('maintenance-status');
+
+                async function check() {
+                    const controller = new AbortController();
+                    const timeout = setTimeout(() => controller.abort(), 5000);
+                    try {
+                        const response = await fetch('/maintenance/status', {
+                            cache: 'no-store',
+                            credentials: 'omit',
+                            referrerPolicy: 'no-referrer',
+                            redirect: 'error',
+                            signal: controller.signal,
+                        });
+                        if (response.status === 204) {
+                            status.textContent = 'Vetrina riaperta / Store reopened';
+                            location.replace(location.href.split('#')[0]);
+                            return;
+                        }
+                    } catch {
+                        // A restart can temporarily make the status endpoint unreachable.
+                    } finally {
+                        clearTimeout(timeout);
+                    }
+                    setTimeout(check, 15000);
+                }
+
+                status.textContent = 'Controllo automatico / Checking automatically';
+                setTimeout(check, 15000);
+            })();
+        </script>
+    </body>
+</html>

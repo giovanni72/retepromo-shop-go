@@ -1,42 +1,53 @@
 <script setup lang="ts">
-import FormField from '../FormField.vue';
+import { useAdminLanguage } from '../../composables/adminLanguage';
+import RichEditor from '../admin/RichEditor.vue';
 import ModelInput from './ModelInput.vue';
 import type { Translation } from '../../types/catalog';
 
-defineProps<{ prefix: string; required?: boolean; errors: Record<string, string | undefined> }>();
+const props = defineProps<{ prefix: string; required?: boolean; errors: Record<string, string | undefined> }>();
+function fieldName(name: string) {
+    return props.prefix ? props.prefix.slice(0, -1) + '[' + name + ']' : name;
+}
 const copy = defineModel<Translation>({ required: true });
+const { t } = useAdminLanguage();
 </script>
 
 <template>
     <ModelInput
         v-model="copy.name"
         :id="`${prefix}name`"
+        :name="fieldName('name')"
         label="Nome prodotto"
         :error="errors[`${prefix}name`]"
         maxlength="120"
         :required="required"
     />
     <slot name="identity" />
-    <FormField
-        :id="`${prefix}description`"
-        label="Descrizione"
-        :error="errors[`${prefix}description`]"
-        v-slot="{ describedBy }"
-    >
-        <textarea
-            :id="`${prefix}description`"
-            v-model="copy.description"
-            rows="5"
-            maxlength="4000"
-            :aria-invalid="errors[`${prefix}description`] ? true : undefined"
-            :aria-describedby="describedBy"
-            class="form-field min-h-28 resize-y py-2"
+    <label class="flex items-center gap-2 text-sm"
+        ><input
+            v-model="copy.description_rich"
+            :name="fieldName('description_rich')"
+            value="true"
+            type="checkbox"
+            class="accent-brand-800"
         />
-    </FormField>
+        {{ t('Descrizione in HTML', 'HTML description') }}</label
+    >
+    <RichEditor
+        :id="`${prefix}description`"
+        :name="fieldName('description')"
+        v-model="copy.description"
+        :label="t('Descrizione', 'Description')"
+        :error="errors[`${prefix}description`]"
+        :rich="!!copy.description_rich"
+        :rows="5"
+        :limit="16000"
+    />
     <div class="grid gap-3 md:grid-cols-2">
         <ModelInput
             v-model="copy.seo_title"
             :id="`${prefix}seo_title`"
+            :name="fieldName('seo_title')"
             label="Titolo SEO"
             maxlength="120"
             :error="errors[`${prefix}seo_title`]"
@@ -44,6 +55,7 @@ const copy = defineModel<Translation>({ required: true });
         <ModelInput
             v-model="copy.seo_description"
             :id="`${prefix}seo_description`"
+            :name="fieldName('seo_description')"
             label="Descrizione SEO"
             maxlength="320"
             :error="errors[`${prefix}seo_description`]"

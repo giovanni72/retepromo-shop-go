@@ -1,12 +1,33 @@
+import type { PhotoPresentation } from '../components/catalog/photos';
+
 export type Status = 'draft' | 'published';
 
 export type Choice = { id: number; name: string; active: boolean };
+export type PublicTaxonomy = {
+    name: string;
+    slug: string;
+    description: string;
+};
+export type PublicBrand = PublicTaxonomy & {
+    logo: string;
+    logo_photo?: PhotoPresentation;
+};
+export type TaxonomyChoice = { name: string; slug: string; depth: number; parent_slug?: string };
+export type StoreNavigation = { categories: TaxonomyChoice[]; brands: PublicBrand[]; more_brands: boolean };
 export type CatalogReferences = { categories: Choice[]; brands: Choice[]; taxClasses: Choice[] };
+export type CatalogFilters = { q: string; category: string; brand: string; available: boolean };
 export type OptionValue = { id: number; name: string; sort_order: number };
 export type CatalogOption = { id: number; name: string; sort_order: number; values: OptionValue[] | null };
-export type Translation = { name: string; description: string; seo_title: string; seo_description: string };
+export type Translation = {
+    name: string;
+    description: string;
+    description_rich?: boolean;
+    seo_title: string;
+    seo_description: string;
+};
 
 export type Product = Translation & {
+    related_mode: string;
     id: number;
     model: string;
     slug: string;
@@ -21,6 +42,7 @@ export type Product = Translation & {
     media_id: number | null;
     minimum_quantity: number;
     packs: number;
+    stock_revision: number;
     revision: number;
 };
 
@@ -39,6 +61,7 @@ export type Variant = {
 export type PageInfo = {
     current_page: number;
     last_page: number;
+    per_page: number;
     from: number | null;
     to: number | null;
     total: number;
@@ -47,8 +70,25 @@ export type PageInfo = {
 };
 export type Page<T> = PageInfo & { data: T[] };
 
-const euros = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
-export const money = (cents: number) => euros.format(cents / 100);
+const formatters = new Map<string, Intl.NumberFormat>();
+
+export function minorMoney(value: string | number, currency = 'EUR', locale = 'it-IT') {
+    const cents = BigInt(value);
+    const key = `${locale}:${currency}`;
+    const stored = formatters.get(key);
+    const formatter =
+        stored ??
+        new Intl.NumberFormat(locale, {
+            style: 'currency',
+            currency,
+            currencyDisplay: currency === 'EUR' ? 'symbol' : 'code',
+        });
+    if (!stored) formatters.set(key, formatter);
+    return formatter
+        .formatToParts(cents / 100n)
+        .map((part) => (part.type === 'fraction' ? String(cents % 100n).padStart(2, '0') : part.value))
+        .join('');
+}
 export const moneyInput = (cents: number) => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
 
 export const statuses = [
@@ -62,3 +102,24 @@ export const choiceOptions = (choices: Choice[], empty = 'Nessuno') => [
         label: `${choice.name}${choice.active ? '' : ' (inattivo)'}`,
     })),
 ];
+
+export type CatalogCard = {
+    slug: string;
+    name: string;
+    image: string;
+    photo?: PhotoPresentation;
+    configured: boolean;
+    available: boolean;
+    price_cents: number;
+};
+export type AttributeGroup = { id: number; name: string; name_en: string; sort_order: number };
+export type AttributeDefinition = AttributeGroup & { group_id: number };
+export type AttributeValue = { attribute_id: number; value: string; value_en: string; sort_order: number | null };
+export type Specification = AttributeValue & {
+    name: string;
+    name_en: string;
+    group_id: number;
+    group_name: string;
+    group_name_en: string;
+};
+export type ProductChoice = { id: number; name: string; model: string };

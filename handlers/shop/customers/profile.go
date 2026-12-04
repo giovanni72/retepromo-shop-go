@@ -1,6 +1,8 @@
 package customers
 
 import (
+	"net/http"
+
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -8,8 +10,11 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/authforms"
 	"app/models"
 	"app/support/customerfields"
+	"app/support/customerrecords"
+	"app/support/shoplocale"
 )
 
 func Show(r *web.Request) *web.Response {
@@ -18,12 +23,13 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	profile := publicProfile(policy, customer)
+	profile := publicProfile(policy, customer, customer.CustomerType)
 	var phone *string
 	if value := profile["account_phone"]; value != "" {
 		phone = &value
 	}
 	return inertia.Render("Shop/Account", inertia.Props{
+		"csrfToken": r.Session().Token(),
 		"profile": map[string]any{
 			"firstName": profile["first_name"],
 			"lastName":  profile["last_name"],
@@ -77,11 +83,33 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	kind := customer.CustomerType
+	switch old := models.CustomerType(authforms.OldText(r, "customer_type")); old {
+	case models.PrivateCustomer, models.BusinessCustomer:
+		kind = old
+	}
+	values := customerrecords.RestoreValues(r, "", publicProfile(policy, customer, kind))
+	values["email"] = customer.Email
 	return inertia.Render("Shop/Customer/Profile", inertia.Props{
-		"customerType": customer.CustomerType, "revision": customer.Revision,
+		"customerType": kind, "revision": customerrecords.FormRevision(r, &customer.Revision),
 		"fields": customerfields.Fields(customerfields.Account), "choices": policy.Choices(customerfields.Account),
-		"profile": publicProfile(policy, customer),
+		"profile": values, "csrfToken": r.Session().Token(),
 	})
+}
+
+func RefreshProfileFields(r *web.Request) *web.Response {
+	form, err := r.Bind[ProfileForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	old := map[string]any{"customer_type": form.CustomerType, "revision": form.Revision}
+	for field, value := range form.profileValues("") {
+		if field != "email" {
+			old[field] = value
+		}
+	}
+	r.Session().FlashInput(old)
+	return shoplocale.Redirect(r, "customer.profile").WithStatus(http.StatusSeeOther)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -118,15 +146,15 @@ func Update(r *web.Request) *web.Response {
 		return web.Invalid("revision", "I tuoi dati sono cambiati. Ricarica la pagina prima di riprovare.")
 	}
 	inertia.Flash(r, "toast", "Dati del profilo salvati.")
-	return web.RedirectRoute("dashboard")
+	return shoplocale.Redirect(r, "dashboard")
 }
 
-func publicProfile(policy customerfields.Policy, customer *models.Customer) map[string]string {
+func publicProfile(policy customerfields.Policy, customer *models.Customer, kind models.CustomerType) map[string]string {
 	stored := map[string]any{
 		"first_name": customer.FirstName, "last_name": customer.LastName, "email": customer.Email,
 	}
 	if customer.Phone != nil {
 		stored["account_phone"] = *customer.Phone
 	}
-	return policy.Visible(customerfields.Account, customer.CustomerType, stored)
+	return policy.Visible(customerfields.Account, kind, stored)
 }

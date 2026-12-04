@@ -1,0 +1,252 @@
+package koalaimport
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"errors"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/services"
+	"app/support/adminaccess"
+	"app/support/catalog"
+	"app/support/catalogimport"
+	"app/support/fiscal"
+	"app/support/koalasource"
+)
+
+var requests = db.Table("koala_import_requests")
+
+type Selection struct {
+	BrandID         int64  `json:"brand_id"`
+	TargetBrandID   int64  `json:"target_brand_id"`
+	CategoryID      *int64 `json:"category_id"`
+	TaxClassID      int64  `json:"tax_class_id"`
+	SourcePriceMode string `json:"source_price_mode"`
+	ImportImages    bool   `json:"import_images"`
+}
+
+type Request struct {
+	BrandID         int64   `json:"brand_id"`
+	TargetBrandID   int64   `json:"target_brand_id"`
+	CategoryID      *int64  `json:"category_id"`
+	SourcePriceMode string  `json:"source_price_mode"`
+	JobID           int64   `json:"job_id"`
+	LanguageID      int64   `json:"language_id"`
+	Cursor          int64   `json:"cursor"`
+	LeaseToken      *string `json:"-"`
+	FTPKey          *string `json:"-"`
+}
+
+func Start(ctx context.Context, actor *models.User, source koalasource.Settings, brand koalasource.Brand, selection Selection) (int64, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (int64, error) {
+		role, err := adminaccess.LockActor(ctx, actor, adminaccess.ProductsWrite)
+		if err != nil {
+			return 0, err
+		}
+		var ftpKey *string
+		if selection.ImportImages {
+			if !role.Has(adminaccess.MediaWrite) {
+				return 0, catalog.Invalid("import_images", "Serve il permesso di modifica della libreria immagini.")
+			}
+			ftp, err := services.From(ctx).Koala.FTP(ctx)
+			if errors.Is(err, koalasource.ErrNotConfigured) || errors.Is(err, koalasource.ErrKey) {
+				return 0, catalog.Invalid("import_images", "Configura la sorgente FTPS prima di importare le immagini.")
+			}
+			if err != nil {
+				return 0, err
+			}
+			ftpKey = new(ftp.Key())
+		}
+		current, err := services.From(ctx).Koala.View(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if !current.Configured || current.Revision != source.Revision {
+			return 0, catalog.Invalid("brand_id", "La sorgente Koala è cambiata. Ricarica i marchi.")
+		}
+		settings, err := fiscal.Lock(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if settings.Currency != source.Currency {
+			return 0, catalog.Invalid("brand_id", "La valuta della sorgente Koala differisce da quella del negozio.")
+		}
+		fields := catalog.ProductFields{BrandID: &selection.TargetBrandID, CategoryID: selection.CategoryID, TaxClassID: &selection.TaxClassID}
+		if err := catalog.ValidateProductReferences(ctx, &fields, true); err != nil {
+			if selection.TargetBrandID > 0 {
+				var reason *web.InputError
+				if errors.As(err, &reason) && len(reason.Fields) > 0 && reason.Fields[0].Field == "brand_id" {
+					return 0, catalog.Invalid("target_brand_id", "Scegli un marchio locale attivo.")
+				}
+			}
+			return 0, err
+		}
+		rate, err := catalogimport.BaseTaxRate(ctx, selection.TaxClassID)
+		if err != nil {
+			return 0, err
+		}
+		key := source.Key()
+		existing, err := requests.Join("catalog_import_jobs AS j", "j.id", "=", "koala_import_requests.job_id").
+			WhereEq("j.source", key).WhereEq("koala_import_requests.brand_id", brand.ID).
+			WhereIn("j.state", []string{"queued", "running"}).Exists(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if existing {
+			return 0, catalog.Invalid("brand_id", "Esiste già un lotto attivo per questo marchio Koala.")
+		}
+		jobID, err := catalogimport.CreateExternal(ctx, key, "Koala · "+brand.Name, actor.ID, settings, selection.TaxClassID, rate, selection.ImportImages)
+		if err != nil {
+			return 0, err
+		}
+		err = requests.Insert(ctx, db.Values{"job_id": jobID, "brand_id": brand.ID, "target_brand_id": selection.TargetBrandID,
+			"category_id": selection.CategoryID, "ftp_key": ftpKey,
+			"source_price_mode": selection.SourcePriceMode, "language_id": source.LanguageID})
+		return jobID, err
+	})
+}
+
+type claim struct {
+	job     catalogimport.Job
+	request Request
+	source  koalasource.Source
+	token   string
+}
+
+func Run(ctx context.Context) error {
+	for range 3 {
+		reserved, err := claimPage(ctx)
+		if err != nil || reserved.job.ID == 0 {
+			return err
+		}
+		if reserved.token == "" {
+			continue
+		}
+		page, sourceErr := reserved.source.Page(ctx, reserved.request.BrandID, reserved.request.Cursor, reserved.job.ImportsMedia)
+		items := make([]catalogimport.ExternalItem, 0, len(page))
+		cursor := reserved.request.Cursor
+		for _, raw := range page {
+			items = append(items, normalize(raw, reserved.job, reserved.request))
+			cursor = raw.ID
+		}
+		if err := commitPage(ctx, reserved, items, cursor, len(page) == koalasource.PageSize, sourceErr); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func claimPage(ctx context.Context) (claim, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (claim, error) {
+		var current claim
+		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
+			return current, err
+		}
+		now := date.Now(ctx)
+		job, err := catalogimport.Jobs.WhereEq("source_pending", true).WhereIn("state", []string{"queued", "running"}).
+			WhereNotExists(catalogimport.Items.WhereEq("state", "pending").WhereColumn("catalog_import_items.job_id", "=", "catalog_import_jobs.id")).
+			WhereExists(requests.WhereColumn("koala_import_requests.job_id", "=", "catalog_import_jobs.id").
+				WhereGroup(func(q *db.Query) *db.Query {
+					return q.WhereNull("lease_until").OrWhere("lease_until", "<=", now)
+				})).
+			OrderBy("updated_at").OrderBy("id").LockForUpdate().First[catalogimport.Job](ctx)
+		if errors.Is(err, sql.ErrNoRows) {
+			return current, nil
+		}
+		if err != nil {
+			return current, err
+		}
+		current.job = job
+		current.request, err = requests.WhereEq("job_id", job.ID).First[Request](ctx)
+		if err != nil {
+			return current, err
+		}
+		source, reason, err := verifyRequest(ctx, job, current.request)
+		if err != nil {
+			return current, err
+		}
+		if reason != "" {
+			return current, catalogimport.PauseJob(ctx, job, reason)
+		}
+		current.source, current.token = source, rand.Text()
+		_, err = requests.WhereEq("job_id", job.ID).Update(ctx, db.Values{"lease_token": current.token, "lease_until": now.Add(90 * time.Second)})
+		return current, err
+	})
+}
+
+func commitPage(ctx context.Context, reserved claim, items []catalogimport.ExternalItem, cursor int64, more bool, sourceErr error) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
+			return err
+		}
+		job, err := catalogimport.Jobs.LockForUpdate().Find[catalogimport.Job](ctx, reserved.job.ID)
+		if err != nil {
+			return err
+		}
+		row := requests.WhereEq("job_id", job.ID).WhereEq("lease_token", reserved.token)
+		released, err := row.Update(ctx, db.Values{"lease_token": nil, "lease_until": nil})
+		if err != nil || released == 0 || !job.SourcePending || job.Generation != reserved.job.Generation ||
+			(job.State != "queued" && job.State != "running") {
+			return err
+		}
+		_, reason, err := verifyRequest(ctx, job, reserved.request)
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			return catalogimport.PauseJob(ctx, job, reason)
+		}
+		if sourceErr != nil {
+			if errors.Is(sourceErr, koalasource.ErrLanguages) {
+				return catalogimport.PauseJob(ctx, job, "source_language")
+			}
+			return catalogimport.PauseJob(ctx, job, "source_read")
+		}
+		if err := catalogimport.AppendExternal(ctx, job, items, more); err != nil {
+			return err
+		}
+		_, err = requests.WhereEq("job_id", job.ID).Update(ctx, db.Values{"cursor": cursor})
+		return err
+	})
+}
+
+func verifyRequest(ctx context.Context, job catalogimport.Job, req Request) (koalasource.Source, string, error) {
+	allowed, err := catalogimport.CheckWorker(ctx, job)
+	if err != nil || !allowed {
+		return koalasource.Source{}, "permission", err
+	}
+	settings, err := fiscal.Lock(ctx)
+	if err != nil {
+		return koalasource.Source{}, "", err
+	}
+	matches, err := catalogimport.CheckPricing(ctx, job, settings)
+	if err != nil || !matches {
+		return koalasource.Source{}, "pricing", err
+	}
+	source, err := services.From(ctx).Koala.Source(ctx)
+	if errors.Is(err, koalasource.ErrNotConfigured) || errors.Is(err, koalasource.ErrKey) ||
+		(err == nil && (source.Key() != job.Source || source.LanguageID != req.LanguageID || source.Currency != job.Currency)) {
+		return koalasource.Source{}, "source", nil
+	}
+	if err == nil && req.FTPKey != nil {
+		if _, reason, err := jobFTP(ctx, req); err != nil || reason != "" {
+			return koalasource.Source{}, reason, err
+		}
+	}
+	return source, "", err
+}
+
+func jobFTP(ctx context.Context, req Request) (koalasource.FTP, string, error) {
+	ftp, err := services.From(ctx).Koala.FTP(ctx)
+	if errors.Is(err, koalasource.ErrNotConfigured) || errors.Is(err, koalasource.ErrKey) ||
+		(err == nil && (req.FTPKey == nil || ftp.Key() != *req.FTPKey)) {
+		return koalasource.FTP{}, "ftp_source", nil
+	}
+	return ftp, "", err
+}

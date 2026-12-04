@@ -1,8 +1,12 @@
 <script setup lang="ts" generic="Row extends Record<string, unknown>">
+import { Link } from '@inertiajs/vue3';
+import Icon from './Icon.vue';
+
 export interface DataTableColumn<Row> {
     key: keyof Row & string;
     label: string;
     align?: 'left' | 'center' | 'right';
+    sort?: { href: string; direction?: 'ascending' | 'descending' };
 }
 
 withDefaults(
@@ -27,7 +31,12 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
 
 <template>
     <div class="surface-frame">
-        <div class="overflow-x-auto rounded-lg border border-sabbia-700/30 bg-white">
+        <div
+            class="relative overflow-x-auto rounded-lg border border-sabbia-700/30 bg-white focus-visible:outline-2 focus-visible:outline-brand-800"
+            :role="caption ? 'region' : undefined"
+            :aria-label="caption"
+            :tabindex="caption ? 0 : undefined"
+        >
             <table class="w-full border-separate border-spacing-0 text-sm text-zinc-800">
                 <caption v-if="caption" class="sr-only">
                     {{ caption }}
@@ -40,10 +49,25 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
                             v-for="column in columns"
                             :key="column.key"
                             scope="col"
+                            :aria-sort="column.sort?.direction"
                             class="border-b-[3px] border-sabbia-700 px-4 py-3 text-xs font-semibold tracking-wider whitespace-nowrap uppercase"
                             :class="alignments[column.align ?? 'left']"
                         >
-                            {{ column.label }}
+                            <Link
+                                v-if="column.sort"
+                                :href="column.sort.href"
+                                preserve-scroll
+                                class="inline-flex items-center gap-1 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                            >
+                                {{ column.label }}
+                                <Icon
+                                    v-if="column.sort.direction"
+                                    name="chevron-down"
+                                    size="sm"
+                                    :class="{ 'rotate-180': column.sort.direction === 'ascending' }"
+                                />
+                            </Link>
+                            <template v-else>{{ column.label }}</template>
                         </th>
                         <th
                             v-if="$slots.actions"

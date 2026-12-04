@@ -1,0 +1,60 @@
+package informationpages
+
+import (
+	"net/http"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/support/catalog"
+	"app/support/shoplocale"
+	"app/support/storecontent"
+	"app/support/storefront"
+)
+
+func Show(r *web.Request) *web.Response {
+	slug := r.PathValue("slug")
+	if !catalog.ValidSlug(slug) {
+		return web.Abort(404)
+	}
+	page, err := storecontent.Pages.WhereEq("published", true).
+		WhereIn("id", storecontent.Slugs.WhereEq("slug", slug).Select("page_id")).First[storecontent.Page](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	languages, language := shoplocale.For(r), storefront.Locale(r)
+	english := language == "en"
+	if slug != page.Slug {
+		return web.Redirect(languages.Path(language, "/pages/"+page.Slug)).WithStatus(http.StatusMovedPermanently)
+	}
+	name, body, rich, seoTitle, seoDescription := page.Name, page.Body, page.Rich, page.SEOTitle, page.SEODescription
+	bodyLocale := "it"
+	hasEnglish := page.HasEnglish()
+	if english || languages.Primary == "en" {
+		if page.NameEN != "" && (english || name == "") {
+			name = page.NameEN
+		}
+		if page.BodyEN != "" && (english || body == "") {
+			body, rich = page.BodyEN, page.RichEN
+			bodyLocale = "en"
+		}
+		if page.SEOTitleEN != "" && (english || seoTitle == "") {
+			seoTitle = page.SEOTitleEN
+		}
+		if page.SEODescriptionEN != "" && (english || seoDescription == "") {
+			seoDescription = page.SEODescriptionEN
+		}
+	}
+	if rich {
+		body, err = storecontent.RenderPageHTML(r, page.ID, bodyLocale, body)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	response := inertia.Render("Shop/Content/Page", inertia.Props{"slug": page.Slug, "name": name, "body": body, "rich": rich,
+		"seoTitle": seoTitle, "seoDescription": seoDescription, "language": language, "hasEnglish": hasEnglish, "publicOrigin": storefront.Origin(r)})
+	if english && language != languages.Primary && !hasEnglish {
+		response.WithHeader("X-Robots-Tag", storefront.NoIndex)
+	}
+	return response
+}

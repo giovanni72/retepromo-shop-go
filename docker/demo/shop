@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+key=/data/app-key
+if [ "${1:-}" = migrate ] && [ ! -s "$key" ]; then
+    umask 077
+    draft=$(mktemp /data/.app-key.XXXXXX)
+    trap 'rm -f "$draft"' EXIT
+    openssl rand -base64 32 > "$draft"
+    mv "$draft" "$key"
+    trap - EXIT
+fi
+
+if [ ! -s "$key" ]; then
+    echo 'La chiave della demo non è disponibile. Avvia il servizio migrate.' >&2
+    exit 1
+fi
+APP_KEY="base64:$(cat "$key")"
+export APP_KEY
+exec /usr/local/bin/retepromo "$@"

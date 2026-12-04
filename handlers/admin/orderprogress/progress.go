@@ -1,0 +1,49 @@
+package orderprogress
+
+import (
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/checkout"
+)
+
+func Index(r *web.Request) *web.Response {
+	id, err := r.PathInt("order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := checkout.Orders.WhereEq("id", id).Value[int64](r, "id"); err != nil {
+		return web.Fail(err)
+	}
+	history, err := checkout.OrderStatusHistory.WhereEq("order_id", id).OrderByDesc("revision").
+		Paginate[checkout.StatusHistoryEntry](r, r.Page(20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Orders/StatusHistory", inertia.Props{"orderID": id, "history": history})
+}
+
+func Update(r *web.Request) *web.Response {
+	id, err := r.PathInt("order")
+	if err != nil {
+		return web.Fail(err)
+	}
+	var input struct {
+		StatusID int64  `json:"status_id"`
+		Revision *int64 `json:"status_revision"`
+	}
+	if err := r.BindInto(&input); err != nil {
+		return web.Fail(err)
+	}
+	if input.Revision == nil {
+		return web.Invalid("status_revision", "Ricarica l’ordine prima di modificare lo stato.")
+	}
+	user := models.CurrentUser(r)
+	actor := checkout.EventActor{ID: user.ID, Name: user.Name}
+	if err := checkout.SetOrderStatus(r, id, input.StatusID, *input.Revision, actor); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Stato dell’ordine aggiornato.")
+	return web.RedirectRoute("orders.show", "order", id)
+}

@@ -1,88 +1,170 @@
 package products
 
 import (
+	"database/sql"
+	"errors"
+	"io/fs"
+
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/support/cart"
 	"app/support/catalog"
+	"app/support/fiscal"
 	"app/support/media"
+	"app/support/shoplocale"
+	"app/support/storecontent"
+	"app/support/storefront"
 )
 
-var published = db.Table("catalog_products").WhereEq("status", models.CatalogPublished)
-
-type card struct {
-	Name  string `json:"name"`
-	Slug  string `json:"slug"`
-	Image string `json:"image"`
-}
-
-// Legacy public URLs and managed files share one presentation format.
-const imageColumn = "COALESCE('/catalog-media/' || media_id || '/original', image_key, '') AS image"
-
-func Index(r *web.Request) *web.Response {
-	page, err := published.Select("slug", "name").SelectRaw(imageColumn).OrderBy("name").OrderBy("id").Paginate[card](r, r.Page(24))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return inertia.Render("Shop/Products/Index", inertia.Props{"products": page})
-}
+var published = catalog.PublicProducts
 
 type product struct {
-	ID              int64  `json:"-"`
-	Name            string `json:"name"`
-	Model           string `json:"model"`
-	Description     string `json:"description"`
-	Image           string `json:"image"`
-	PriceCents      int64  `json:"price_cents"`
-	Stock           int    `json:"-"`
-	ManageStock     bool   `json:"-"`
-	MinimumQuantity int    `json:"-"`
-	Packs           int    `json:"-"`
-	Available       bool   `json:"available" db:"-"`
-	SEOTitle        string `json:"seo_title"`
-	SEODescription  string `json:"seo_description"`
+	DescriptionRich bool          `json:"description_rich" db:"description_rich"`
+	CategoryID      *int64        `json:"-" db:"category_id"`
+	BrandID         *int64        `json:"-" db:"brand_id"`
+	RelatedMode     string        `json:"-" db:"related_mode"`
+	ID              int64         `json:"id"`
+	Slug            string        `json:"slug"`
+	Name            string        `json:"name"`
+	Model           string        `json:"model"`
+	Description     string        `json:"description"`
+	Image           string        `json:"image"`
+	PriceCents      int64         `json:"-"`
+	TaxClassID      int64         `json:"-" db:"tax_class_id"`
+	Totals          fiscal.Totals `json:"totals" db:"-"`
+	Stock           int           `json:"-"`
+	ManageStock     bool          `json:"-"`
+	MinimumQuantity int           `json:"-"`
+	Packs           int           `json:"-"`
+	Available       bool          `json:"available" db:"-"`
+	SEOTitle        string        `json:"seo_title"`
+	SEODescription  string        `json:"seo_description"`
 }
 
 type variant struct {
+	ID         int64            `json:"id"`
 	SKU        string           `json:"sku"`
 	ValueIDs   db.JSON[[]int64] `json:"value_ids" db:"value_ids"`
 	Image      string           `json:"image"`
-	PriceCents int64            `json:"price_cents"`
+	PriceCents int64            `json:"-"`
+	Totals     fiscal.Totals    `json:"totals" db:"-"`
 	Stock      int              `json:"-"`
 	Available  bool             `json:"available" db:"-"`
+}
+
+type publicAxis struct {
+	ID       int64                 `json:"id"`
+	Name     string                `json:"name"`
+	Position int                   `json:"position"`
+	Values   []catalog.OptionValue `json:"values" db:"-"`
 }
 
 func (p product) available(stock int) bool {
 	if !p.ManageStock {
 		stock = catalog.MaxQuantity
 	}
-	firstQuantity := ((p.MinimumQuantity + p.Packs - 1) / p.Packs) * p.Packs
+	firstQuantity := catalog.FirstQuantity(p.MinimumQuantity, p.Packs)
 	return stock >= firstQuantity
 }
 
 func Show(r *web.Request) *web.Response {
-	item, err := published.WhereEq("slug", r.PathValue("slug")).Select("id", "name", "model", "description", "price_cents", "stock", "manage_stock", "minimum_quantity", "packs", "seo_title", "seo_description").SelectRaw(imageColumn).First[product](r)
+	var filter selectionQuery
+	if err := r.QueryInto(&filter); err != nil {
+		return web.Fail(err)
+	}
+	if filter.Country != "" && !fiscal.ValidCountry(filter.Country) {
+		return web.Abort(400)
+	}
+	if filter.Value1 < 0 || filter.Value2 < 0 || filter.Value3 < 0 ||
+		(filter.Quantity != nil && (*filter.Quantity < 1 || *filter.Quantity > catalog.MaxQuantity)) {
+		return web.Abort(400)
+	}
+	item, err := published.WhereEq("slug", r.PathValue("slug")).Select("id", "slug", "name", "model", "description", "description_rich", "price_cents", "tax_class_id", "stock", "manage_stock", "minimum_quantity", "packs", "category_id", "brand_id", "related_mode", "seo_title", "seo_description").SelectRaw(storefront.ImageColumn).First[product](r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	photos, err := db.Table("catalog_product_images").WhereEq("product_id", item.ID).SelectRaw(imageColumn).OrderBy("position").Get[string](r)
+	locale := storefront.Locale(r)
+	if locale == "en" || shoplocale.For(r).Primary == "en" {
+		if err := translateProduct(r, &item, locale == "en"); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if item.DescriptionRich {
+		item.Description, err = storecontent.SanitizeHTML(item.Description)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	var brand *catalog.PublicBrand
+	if item.BrandID != nil {
+		brand, err = catalog.ReadPublicBrand(r, catalog.ActiveBrands.WhereEq("id", *item.BrandID), locale)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	photos, err := db.Table("catalog_product_images").WhereEq("product_id", item.ID).SelectRaw(storefront.ImageColumn).OrderBy("position").Get[string](r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	axes, err := db.Table("catalog_product_options AS po").Join("catalog_options AS o", "po.option_id", "=", "o.id").WhereEq("po.product_id", item.ID).Select("o.id", "o.name").OrderBy("po.position").Get[catalog.Option](r)
+	english := locale == "en"
+	// The stored position still identifies values in existing links and variants.
+	axes, err := db.Table("catalog_product_options AS po").Join("catalog_options AS o", "po.option_id", "=", "o.id").
+		WhereEq("po.product_id", item.ID).Select("o.id", "po.position").
+		SelectRaw("CASE WHEN ? AND o.name_en <> '' THEN o.name_en ELSE o.name END AS name", english).
+		OrderBy("o.sort_order").OrderBy("po.position").Get[publicAxis](r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	variants, err := db.Table("catalog_variants").WhereEq("product_id", item.ID).WhereEq("active", true).Select("sku", "value_ids", "stock", "price_cents").SelectRaw(imageColumn).OrderBy("sku").Get[variant](r)
+	variants := []variant{}
+	if len(axes) > 0 {
+		variants, err = db.Table("catalog_variants").WhereEq("product_id", item.ID).WhereEq("active", true).
+			Select("id", "sku", "value_ids", "stock", "price_cents").SelectRaw(storefront.ImageColumn).OrderBy("sku").Get[variant](r)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	values, selected := selectedValues(variants, axes, [3]int64{filter.Value1, filter.Value2, filter.Value3})
+	var selectedImage string
+	if selected != nil {
+		selectedImage = selected.Image
+	}
+	urls := make([]string, 0, len(photos)+len(variants)+1)
+	urls = append(urls, item.Image)
+	urls = append(urls, photos...)
+	for _, v := range variants {
+		urls = append(urls, v.Image)
+	}
+	photoKeys := productPhotoKeys(urls)
+	if !allowedPhoto(filter.Photo, photoKeys, photos, item.Image, selectedImage) {
+		return web.Abort(404)
+	}
+	tariff, err := fiscal.Resolve(r, item.TaxClassID, filter.Country)
 	if err != nil {
 		return web.Fail(err)
 	}
-	item.Available = item.available(item.Stock)
+	countries, err := fiscal.Destinations(r, item.TaxClassID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	settings, err := fiscal.Load(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(axes) == 0 {
+		item.Totals = tariff.Line(item.PriceCents, 1)
+		item.Available = item.available(item.Stock)
+	}
 	for i := range variants {
+		variants[i].Totals = tariff.Line(variants[i].PriceCents, 1)
 		variants[i].Available = item.available(variants[i].Stock)
+		if i == 0 || variants[i].Totals.Gross < item.Totals.Gross {
+			item.Totals = variants[i].Totals
+		}
+		item.Available = item.Available || variants[i].Available
 	}
 	if len(variants) > 0 {
 		ids := map[int64]bool{}
@@ -95,7 +177,10 @@ func Show(r *web.Request) *web.Response {
 		for id := range ids {
 			values = append(values, id)
 		}
-		choices, err := db.Table("catalog_option_values").WhereIn("id", values).OrderBy("sort_order").OrderBy("name").OrderBy("id").Get[catalog.OptionValue](r)
+		const label = "CASE WHEN ? AND name_en <> '' THEN name_en ELSE name END"
+		choices, err := db.Table("catalog_option_values").WhereIn("id", values).Select("id", "option_id", "sort_order").
+			SelectRaw(label+" AS name", english).OrderBy("sort_order").OrderByRaw("lower("+label+")", english).
+			OrderBy("id").Get[catalog.OptionValue](r)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -107,7 +192,83 @@ func Show(r *web.Request) *web.Response {
 			}
 		}
 	}
-	return inertia.Render("Shop/Products/Show", inertia.Props{"product": item, "gallery": photos, "axes": axes, "variants": variants})
+	specifications, err := catalog.Specifications(r, item.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	related := []storefront.Card{}
+	query, err := catalog.PublicRelated(r, models.CatalogProduct{ID: item.ID, CategoryID: item.CategoryID, BrandID: item.BrandID, RelatedMode: item.RelatedMode})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if query != nil {
+		related, err = storefront.Cards(query, storefront.Locale(r)).Get[storefront.Card](r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := storefront.PrepareCards(r, related, tariff.Country); err != nil {
+			return web.Fail(err)
+		}
+	}
+	presentations, err := media.Presentations(r, urls)
+	if err != nil {
+		return web.Fail(err)
+	}
+	firstQuantity := catalog.FirstQuantity(item.MinimumQuantity, item.Packs)
+	quantity := firstQuantity
+	if filter.Quantity != nil {
+		quantity = *filter.Quantity
+	}
+	owner := cart.RequestOwner(r)
+	group, err := owner.QuantitySchedule(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var preview *unitPreview
+	if len(axes) == 0 || selected != nil {
+		var variantID int64
+		unit := item.PriceCents
+		if selected != nil {
+			variantID, unit = selected.ID, selected.PriceCents
+		}
+		totals, err := owner.PreviewUnit(r, group, item.ID, quantity, unit, tariff)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if totals != nil {
+			preview = &unitPreview{VariantID: variantID, Country: tariff.Country, Quantity: quantity, Totals: *totals}
+		}
+	}
+	return inertia.Render("Shop/Products/Show", inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
+		"axes": axes, "variants": variants, "selection": detailSelection{Values: values, Photo: filter.Photo, Quantity: quantity}, "unitPreview": preview,
+		"quantityPricing": len(group.Tiers) > 0,
+		"tariff":          tariff, "taxCountries": countries, "defaultTaxCountry": settings.Country, "specifications": specifications, "related": related,
+		"firstQuantity": firstQuantity, "packs": item.Packs, "publicOrigin": storefront.Origin(r),
+		"csrfToken": r.Session().Token()}).WithHeader("Cache-Control", "private, no-store")
+}
+
+func translateProduct(r *web.Request, item *product, preferEnglish bool) error {
+	english, err := db.Table("catalog_products_translations").WhereEq("entity_id", item.ID).WhereEq("locale", "en").First[catalog.Translation](r)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if english.Name != "" && (preferEnglish || item.Name == "") {
+		item.Name = english.Name
+	}
+	if english.Description != "" && (preferEnglish || item.Description == "") {
+		item.Description = english.Description
+		item.DescriptionRich = english.DescriptionRich != nil && *english.DescriptionRich
+	}
+	if english.SEOTitle != "" && (preferEnglish || item.SEOTitle == "") {
+		item.SEOTitle = english.SEOTitle
+	}
+	if english.SEODescription != "" && (preferEnglish || item.SEODescription == "") {
+		item.SEODescription = english.SEODescription
+	}
+	return nil
 }
 
 func Image(r *web.Request) *web.Response {
@@ -116,20 +277,34 @@ func Image(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	size := r.PathValue("size")
-	if size != "original" && size != "thumbnail" {
+	if !media.ValidProfile(size) {
 		return web.Abort(404)
 	}
 	productIDs := published.Select("id")
 	visible := published.Select("media_id").WhereEq("media_id", id).
 		UnionAll(db.Table("catalog_product_images").Select("media_id").WhereEq("media_id", id).WhereIn("product_id", productIDs)).
 		UnionAll(db.Table("catalog_variants").Select("media_id").WhereEq("media_id", id).WhereEq("active", true).WhereIn("product_id", productIDs))
-	file, err := media.Files.WhereNull("trashed_at").WhereIn("id", visible).Find[media.File](r, id)
+	visible = visible.UnionAll(storecontent.Banners.Select("media_id").WhereEq("active", true).WhereEq("media_id", id)).
+		UnionAll(catalog.ActiveBrands.Select("logo_media_id AS media_id").WhereEq("logo_media_id", id)).
+		UnionAll(storecontent.IdentityTable.Select("logo_media_id AS media_id").WhereEq("logo_media_id", id)).
+		UnionAll(storecontent.IdentityTable.Select("favicon_media_id AS media_id").WhereEq("favicon_media_id", id)).
+		UnionAll(media.PageImages.Select("media_id").WhereEq("media_id", id).
+			WhereIn("page_id", storecontent.Pages.WhereEq("published", true).Select("id")))
+	file, err := media.Images.WhereNull("trashed_at").WhereEq("purging", false).WhereIn("id", visible).Find[media.File](r, id)
 	if err != nil {
 		return web.Fail(err)
 	}
-	path, kind := file.Original(), file.ContentType
-	if size == "thumbnail" {
-		path, kind = file.Thumbnail(), "image/png"
+	path, kind, etag, err := file.Representation(r, size)
+	if errors.Is(err, fs.ErrNotExist) {
+		return web.Abort(404)
 	}
-	return web.DiskFile(storage.Use(media.Disk), path).WithHeader("Content-Type", kind).WithHeader("Cache-Control", "no-cache")
+	if err != nil {
+		return web.Fail(err)
+	}
+	cache := "public, max-age=0, must-revalidate"
+	if size == "original" || size == "thumbnail" {
+		cache = "no-cache"
+	}
+	return web.DiskFile(storage.Use(media.Disk), path).WithHeader("Content-Type", kind).
+		WithHeader("ETag", etag).WithHeader("Cache-Control", cache)
 }

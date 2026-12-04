@@ -1,0 +1,124 @@
+package paymentgateways
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"strings"
+	"time"
+)
+
+var ErrInvalidEvent = errors.New("invalid payment webhook")
+
+func ValidHostedURL(raw string) bool {
+	hosted, err := url.Parse(raw)
+	return err == nil && hosted.Scheme == "https" && hosted.Hostname() != "" && hosted.User == nil && hosted.Opaque == ""
+}
+
+type Gateway interface {
+	Scope() string
+	Allows(currency string, cents int64) bool
+	AllowsReturnURL(string) bool
+	Create(context.Context, Charge) (Session, error)
+	Inspect(context.Context, string) (Session, error)
+	Expire(context.Context, string, string) (Session, error)
+	CreateRefund(ctx context.Context, intent string, cents int64, reference string) (Refund, error)
+	InspectRefund(context.Context, string) (Refund, error)
+	ListRefunds(context.Context, string) (RefundList, error)
+	Event(body []byte, signature string, now time.Time) (Event, error)
+}
+
+type ElementsGateway interface {
+	ElementsKey() string
+	InspectElements(context.Context, string) (Session, string, error)
+}
+
+type CurrencySupport interface {
+	SupportsCurrency(string) bool
+}
+
+type CheckoutLocaleSupport interface {
+	SupportsCheckoutLocale() bool
+}
+
+type Charge struct {
+	Reference    string
+	ReturnURL    string
+	Label        string
+	Currency     string
+	Cents        int64
+	ExpiresAt    time.Time
+	Presentation string `json:",omitempty"`
+	Email        string `json:",omitempty"`
+	Locale       string `json:",omitempty"`
+}
+
+type AmountRange struct {
+	Minimum int64 `json:"minimum"`
+	Maximum int64 `json:"maximum"`
+}
+
+func (r AmountRange) Valid() bool {
+	return r.Minimum > 0 && r.Maximum >= r.Minimum
+}
+
+func (r AmountRange) Allows(cents int64) bool {
+	return r.Valid() && cents >= r.Minimum && cents <= r.Maximum
+}
+
+type Session struct {
+	ID           string
+	Intent       string
+	Reference    string
+	URL          string
+	Currency     string
+	Cents        int64
+	State        string
+	Presentation string `json:",omitempty"`
+}
+
+const (
+	HostedPresentation   = "hosted"
+	ElementsPresentation = "elements"
+)
+
+func ValidElementsKey(key string) bool {
+	if len(key) > 256 {
+		return false
+	}
+	mode, value, ok := strings.Cut(strings.TrimPrefix(key, "pk_"), "_")
+	return strings.HasPrefix(key, "pk_") && ok && (mode == "test" || mode == "live") && value != "" &&
+		!strings.ContainsFunc(value, func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_')
+		})
+}
+
+type Event struct {
+	ID        string
+	SessionID string
+	Reference string
+	IntentID  string
+}
+
+type Refund struct {
+	ID       string
+	IntentID string
+	Currency string
+	Cents    int64
+	State    string
+}
+
+type RefundList struct {
+	Items []Refund
+	More  bool
+}
+
+const (
+	Open            = "open"
+	Processing      = "processing"
+	Paid            = "paid"
+	Expired         = "expired"
+	RefundPending   = "pending"
+	RefundSucceeded = "succeeded"
+	RefundFailed    = "failed"
+)

@@ -4,7 +4,14 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import AdminLayout from './layouts/AdminLayout.vue';
 import PublicLayout from './layouts/PublicLayout.vue';
 
-const standalonePages = ['Error', 'Admin/Login', 'Admin/ForgotPassword', 'Admin/ResetPassword'];
+const standalonePages = [
+    'Error',
+    'Admin/Login',
+    'Admin/ForgotPassword',
+    'Admin/ResetPassword',
+    'Admin/AssistedReset',
+    'Admin/Setup',
+];
 
 void createInertiaApp({
     serverHead: true,

@@ -1,20 +1,37 @@
 package sessions
 
 import (
+	"errors"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/handlers/authforms"
 	"app/models"
+	"app/support/adminaccess"
+	"app/support/adminsetup"
 )
 
 func Create(r *web.Request) *web.Response {
-	if user := models.CurrentUser(r); user != nil && user.IsAdmin {
-		return web.RedirectRoute("dashboard")
+	if user := models.CurrentUser(r); user.CanAccessAdmin() {
+		if adminaccess.CurrentSession(r, user) {
+			return web.RedirectRoute("dashboard")
+		}
+		if err := auth.Logout(r); err != nil {
+			return web.Fail(err)
+		}
+		inertia.ClearHistory(r)
 	}
 
-	return inertia.Render("Admin/Login")
+	available, err := adminsetup.Available(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if available {
+		return web.RedirectRoute("setup")
+	}
+	return authforms.Page(r, "Admin/Login", inertia.Props{"oldEmail": authforms.OldText(r, "email")})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -24,18 +41,19 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	user, err := auth.Validate[models.User](r, form.Email, form.Password)
+	if errors.Is(err, models.ErrAdminCredentialsChanged) || (err == nil && !user.CanAccessAdmin()) {
+		return web.Invalid("email", adminaccess.Text(r, "Email o password non valide.", "The email or password is incorrect."))
+	}
 	if err != nil {
 		return web.Fail(err)
-	}
-	if user == nil || !user.IsAdmin {
-		return web.Invalid("email", "Email o password non valide.")
 	}
 
 	if err := auth.Login(r, user, false); err != nil {
 		return web.Fail(err)
 	}
+	r.Session().Put(adminaccess.SessionVersionKey, user.AdminAccessVersion)
 
-	return auth.RedirectIntendedRoute("dashboard")
+	return auth.RedirectIntendedRoute("dashboard").WithCookie(adminaccess.LocaleCookie(user.AdminLocale))
 }
 
 func Destroy(r *web.Request) *web.Response {

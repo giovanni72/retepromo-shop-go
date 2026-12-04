@@ -2,12 +2,15 @@ package feature_test
 
 import (
 	"fmt"
+	"net/url"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
 
 	"app/database/factories"
+	"app/models"
 	"app/tests"
 )
 
@@ -24,7 +27,7 @@ func TestCatalogSimpleProductCanBeEditedAndFound(t *testing.T) {
 	admin.PostJSON("/admin/catalog/references/categories", map[string]any{"name": "Abbigliamento"}).
 		AssertRedirect("/admin/catalog/references")
 	categoryID := catalogID(t, admin, "catalog_categories", "slug", "abbigliamento")
-	taxID := catalogID(t, admin, "catalog_tax_classes", "basis_points", 2200)
+	taxID := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
 
 	input := catalogProductData("borsa-tela", "bt-10")
 	input["name"] = "Borsa in tela"
@@ -37,6 +40,9 @@ func TestCatalogSimpleProductCanBeEditedAndFound(t *testing.T) {
 	input["english"] = map[string]string{"name": "Canvas bag", "description": "Cotton bag", "seo_title": "Buy a canvas bag"}
 	admin.PostJSON(productsPath, input).AssertUnprocessable()
 	input["tax_class_id"] = taxID
+	input["price_mode"] = "exclusive"
+	admin.PostJSON(productsPath, input).AssertUnprocessable().AssertJSONPath("errors.price_mode.0", "La modalità IVA dei prezzi è cambiata. Ricarica la scheda e ricontrolla l’importo.")
+	input["price_mode"] = "inclusive"
 	admin.WithoutRedirects().PostJSON(productsPath, input).AssertStatus(302)
 	id := catalogID(t, admin, "catalog_products", "slug", "borsa-tela")
 	url := fmt.Sprintf("%s/%d", productsPath, id)
@@ -50,6 +56,10 @@ func TestCatalogSimpleProductCanBeEditedAndFound(t *testing.T) {
 	admin.Get(productsPath+"?q=Canvas&type=simple&status=published&sort=price&direction=desc").
 		AssertInertia("Admin/Catalog/Products").AssertProp("products.total", 1).AssertProp("products.data.0.category", "Abbigliamento").
 		AssertProp("products.data.0.display_price", 1240).AssertProp("products.data.0.display_stock", 25)
+	admin.Get(productsPath+"?q=borsa-tela&model=bt-10&price=12%2C40&stock=24&stock_op=gt").
+		AssertProp("products.total", 1).AssertProp("products.data.0.id", id)
+	admin.Get(productsPath+"?q=borsa-tela&model=incompatibile").AssertProp("products.total", 0)
+	admin.Get(productsPath+"?price_op=lt&price=12.40").AssertProp("products.total", 0)
 	admin.PostJSON(productsPath, input).AssertUnprocessable()
 	input["revision"] = 0
 	input["stock"] = 32
@@ -60,7 +70,8 @@ func TestCatalogSimpleProductCanBeEditedAndFound(t *testing.T) {
 	input["manage_stock"] = false
 	input["stock"] = 0
 	admin.PutJSON(url, input).AssertRedirect(url)
-	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "manage_stock": false, "stock": 32, "stock_revision": 1})
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "manage_stock": false, "stock": 32, "stock_revision": 2})
+	admin.Get(productsPath+"?stock=32").AssertProp("products.total", 1).AssertProp("products.data.0.display_stock", nil)
 	admin.DeleteJSON(url, map[string]any{"confirm": false, "revision": 1}).AssertUnprocessable()
 	admin.DeleteJSON(url, map[string]any{"confirm": true, "revision": 2}).AssertRedirect(productsPath)
 	admin.AssertDatabaseMissing("catalog_products_translations", db.Values{"entity_id": id})
@@ -92,9 +103,10 @@ func TestCatalogVariantsOwnPriceStockAndOptionCombinations(t *testing.T) {
 	variantsURL := url + "/variants"
 	admin.Get(variantsURL).AssertInertia("Admin/Catalog/Variants").AssertProp("axes.0.name", "Colore").AssertProp("axes.1.name", "Taglia")
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "price_cents": 0, "stock": 0})
+	admin.Get(url).AssertProp("variantCommerce.minimum_price", nil).AssertProp("variantCommerce.stock", 0)
 
 	input["status"] = "published"
-	input["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "basis_points", 2200)
+	input["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
 	input["revision"] = 0
 	admin.PutJSON(url, input).AssertUnprocessable()
 	first := map[string]any{"sku": "polo-verde-s", "price": "14,95", "stock": 12, "active": true, "value_ids": []int64{small, green}}
@@ -116,6 +128,12 @@ func TestCatalogVariantsOwnPriceStockAndOptionCombinations(t *testing.T) {
 		AssertProp("variants.total", 1).AssertProp("variants.data.0.value_ids", []int64{blue, small})
 	admin.Get(productsPath+"?type=variable&q=POLO-BLU&sort=stock").AssertInertia("Admin/Catalog/Products").
 		AssertProp("products.data.0.display_price", 1495).AssertProp("products.data.0.display_stock", 12).AssertProp("products.data.0.variant_count", 2)
+	admin.Get(productsPath+"?type=variable&price_op=gt&price=10&stock=12").
+		AssertProp("products.total", 1).AssertProp("products.data.0.id", id)
+	admin.Get(productsPath+"?type=variable&price=0.01").AssertProp("products.total", 0)
+	admin.Get(productsPath+"?type=variable&stock_op=gt&stock=12").AssertProp("products.total", 0)
+	admin.Get(url).AssertProp("variantCommerce.minimum_price", 1495).AssertProp("variantCommerce.maximum_price", 1495).
+		AssertProp("variantCommerce.stock", 12)
 
 	input["revision"] = 2
 	input["option_ids"] = []int64{size, color}
@@ -141,6 +159,75 @@ func TestCatalogVariantsOwnPriceStockAndOptionCombinations(t *testing.T) {
 	admin.PutJSON(url, input).AssertRedirect(url)
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "status": "draft", "price_cents": 0})
 	admin.Get(productsPath+"?type=simple&q=POLO").AssertInertia("Admin/Catalog/Products").AssertProp("products.total", 1)
+}
+
+func TestCatalogProductListFiltersByLocalChangeDayAndSupportsFullPageBulk(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	taxClass := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(admin.Context(), `
+		INSERT INTO catalog_products (name, model, slug, tax_class_id, price_cents, stock, status, created_at, updated_at)
+		SELECT 'Campione '||lpad(n::text,3,'0'), 'BATCH-'||n, 'campione-admin-'||n, ?, 1200, 5, 'draft', now(), now()
+		FROM generate_series(1,501) n`, taxClass); err != nil {
+		t.Fatal(err)
+	}
+	product := catalogID(t, admin, "catalog_products", "slug", "campione-admin-1")
+	if err := db.Table("operation_events").Insert(admin.Context(), db.Values{"area": "catalog",
+		"resource": "catalog_products_translations", "resource_key": fmt.Sprint(product), "action": "UPDATE",
+		"created_at": "2099-12-30T23:30:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(productsPath+"?modified_date=2099-12-31").AssertProp("products.total", 1).AssertProp("products.data.0.id", product)
+	admin.Get(productsPath+"?modified_date=2099-12-30").AssertProp("products.total", 0)
+	admin.Get(productsPath+"?sort=updated_at&direction=desc").AssertProp("products.data.0.id", product)
+	for _, invalid := range []string{"modified_date=2099-02-29", "price=12.345", "stock=-1", "stock_op=invalid", "stock=9223372036854775808"} {
+		admin.Get(productsPath + "?" + invalid).AssertStatus(400)
+	}
+	const listing = productsPath + "?per_page=500&price=12&stock=5"
+	const preference = "retepromo_admin_product_page_size"
+	page := admin.Get(listing).AssertCookie(preference, "500").AssertProp("products.total", 501).AssertProp("products.to", 500)
+	next, err := url.Parse(page.Prop[string]("products.next_page_url"))
+	if err != nil || next.Query().Get("per_page") != "500" || next.Query().Get("price") != "12" || next.Query().Get("stock") != "5" {
+		t.Fatalf("filtri della seconda pagina persi: %v, %v", next, err)
+	}
+	admin.Get(productsPath+"?page=999").AssertProp("products.per_page", 500).AssertProp("products.current_page", 2).AssertProp("products.from", 501)
+	selection := page.Prop[[]struct {
+		ID       int64 `json:"id"`
+		Revision int64 `json:"revision"`
+	}]("products.data")
+	const bulk = productsPath + "/bulk"
+	review := admin.WithoutRedirects().PostJSON(bulk, map[string]any{"products": selection, "return_to": listing}).
+		AssertRedirectContains(bulk + "?preview=").Header.Get("Location")
+	preview := admin.Get(review).AssertProp("count", 500).Prop[string]("preview")
+	admin.PutJSON(bulk, map[string]any{"preview": preview, "status": "published", "confirm": true}).AssertRedirect(listing)
+	admin.Get(listing+"&status=published").AssertProp("products.total", 500)
+	admin.Get(listing+"&status=draft").AssertProp("products.total", 1)
+}
+
+func TestCatalogProductColumnsArePersonalToEachReader(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	const roles = "/admin/settings/roles"
+	admin.PostJSON(roles, map[string]any{"name": "Lettore prodotti", "permissions": []string{"products.read"}}).AssertRedirect(roles)
+	role := catalogID(t, admin, "admin_roles", "name", "Lettore prodotti")
+	reader := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
+	}))
+	browser := admin.NewBrowser().ActingAs(&reader)
+	const columns = productsPath + "/columns"
+	const listing = productsPath + "?q=borsa&sort=name"
+	admin.NewBrowser().PutJSON(columns, map[string]any{"hidden": []string{"image_key"}}).AssertUnauthorized()
+	browser.Get(listing).AssertProp("hiddenColumns", []string{})
+	for _, invalid := range [][]string{{"actions"}, {"brand", "brand"}, {"unknown"}} {
+		browser.PutJSON(columns, map[string]any{"hidden": invalid}).AssertUnprocessable()
+	}
+	browser.From(listing).PutJSON(columns, map[string]any{"hidden": []string{"brand", "image_key"}, "user_id": owner.ID}).AssertRedirect(listing)
+	browser.NewBrowser().ActingAs(&reader).Get(listing).AssertProp("hiddenColumns", []string{"image_key", "brand"})
+	admin.Get(listing).AssertProp("hiddenColumns", []string{})
+	browser.From(listing).PutJSON(columns, map[string]any{"hidden": []string{}}).AssertRedirect(listing)
+	browser.Get(listing).AssertProp("hiddenColumns", []string{})
 }
 
 func catalogProductData(slug, model string) map[string]any {

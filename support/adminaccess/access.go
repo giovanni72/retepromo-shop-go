@@ -1,0 +1,226 @@
+package adminaccess
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/catalog"
+)
+
+type Permission string
+
+const (
+	OverviewRead    Permission = "overview.read"
+	OperationsRead  Permission = "operations.read"
+	SettingsRead    Permission = "settings.read"
+	SettingsWrite   Permission = "settings.write"
+	UsersRead       Permission = "users.read"
+	UsersWrite      Permission = "users.write"
+	RolesRead       Permission = "roles.read"
+	RolesWrite      Permission = "roles.write"
+	CategoriesRead  Permission = "categories.read"
+	CategoriesWrite Permission = "categories.write"
+	BrandsRead      Permission = "brands.read"
+	BrandsWrite     Permission = "brands.write"
+	TaxesRead       Permission = "taxes.read"
+	TaxesWrite      Permission = "taxes.write"
+	ProductsRead    Permission = "products.read"
+	ProductsWrite   Permission = "products.write"
+	MediaRead       Permission = "media.read"
+	MediaWrite      Permission = "media.write"
+	PagesRead       Permission = "pages.read"
+	PagesWrite      Permission = "pages.write"
+	CustomersRead   Permission = "customers.read"
+	CustomersWrite  Permission = "customers.write"
+	OrdersRead      Permission = "orders.read"
+	OrdersWrite     Permission = "orders.write"
+	EmailRead       Permission = "email.read"
+	EmailWrite      Permission = "email.write"
+)
+
+const SessionVersionKey = "admin.access_version"
+
+type Area struct {
+	Label string     `json:"label"`
+	Read  Permission `json:"read"`
+	Write Permission `json:"write,omitempty"`
+}
+
+var Areas = []Area{
+	{"Dashboard", OverviewRead, ""},
+	{"Strumenti amministrativi", OperationsRead, ""},
+	{"Impostazioni e promozioni", SettingsRead, SettingsWrite},
+	{"Amministratori", UsersRead, UsersWrite},
+	{"Ruoli", RolesRead, RolesWrite},
+	{"Categorie", CategoriesRead, CategoriesWrite},
+	{"Marchi", BrandsRead, BrandsWrite},
+	{"Fiscalità", TaxesRead, TaxesWrite},
+	{"Prodotti e attributi", ProductsRead, ProductsWrite},
+	{"Libreria media", MediaRead, MediaWrite},
+	{"Pagine e banner", PagesRead, PagesWrite},
+	{"Clienti e gruppi", CustomersRead, CustomersWrite},
+	{"Ordini e pagamenti", OrdersRead, OrdersWrite},
+	{"Email e registro invii", EmailRead, EmailWrite},
+}
+
+var Roles = db.Table("admin_roles")
+var Users = db.Table("users")
+
+type Role struct {
+	ID          int64                 `json:"id"`
+	Name        string                `json:"name"`
+	Permissions db.JSON[[]Permission] `json:"permissions"`
+	Revision    int64                 `json:"revision"`
+}
+
+func (role Role) Owner() bool { return role.ID == models.OwnerRoleID }
+
+func (role Role) Has(permission Permission) bool {
+	return role.Owner() || slices.Contains(role.Permissions.V, permission)
+}
+
+func (role Role) MayGrant(target Role) bool {
+	if role.Owner() {
+		return true
+	}
+	if target.Owner() {
+		return false
+	}
+	for _, permission := range target.Permissions.V {
+		if !role.Has(permission) {
+			return false
+		}
+	}
+	return true
+}
+
+func (role Role) Keys() []Permission {
+	if !role.Owner() {
+		return slices.Clone(role.Permissions.V)
+	}
+	keys := make([]Permission, 0, len(Areas)*2)
+	for _, area := range Areas {
+		keys = append(keys, area.Read)
+		if area.Write != "" {
+			keys = append(keys, area.Write)
+		}
+	}
+	return keys
+}
+
+func NormalizePermissions(input []Permission) ([]Permission, error) {
+	selected := make(map[Permission]bool, len(Areas)*2)
+	for _, permission := range input {
+		if !slices.ContainsFunc(Areas, func(area Area) bool {
+			return area.Read == permission || (area.Write != "" && area.Write == permission)
+		}) {
+			return nil, catalog.Invalid("permissions", "Scegli permessi disponibili.")
+		}
+		selected[permission] = true
+		if strings.HasSuffix(string(permission), ".write") {
+			selected[Permission(strings.TrimSuffix(string(permission), ".write")+".read")] = true
+		}
+	}
+	result := make([]Permission, 0, len(selected))
+	for key := range selected {
+		result = append(result, key)
+	}
+	slices.Sort(result)
+	return result, nil
+}
+
+type contextKey struct{}
+
+func WithRole(ctx context.Context, role Role) context.Context {
+	return context.WithValue(ctx, contextKey{}, role)
+}
+
+func Current(ctx context.Context) Role {
+	role, _ := ctx.Value(contextKey{}).(Role)
+	return role
+}
+
+func Load(ctx context.Context, user *models.User) (Role, error) {
+	if !user.CanAccessAdmin() {
+		return Role{}, auth.Allow(false)
+	}
+	return Roles.Find[Role](ctx, *user.AdminRoleID)
+}
+
+func Require(ctx context.Context, permissions ...Permission) error {
+	role := Current(ctx)
+	return auth.Allow(slices.ContainsFunc(permissions, role.Has))
+}
+
+func RequireAny(permissions ...Permission) web.Middleware {
+	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		if err := Require(r, permissions...); err != nil {
+			return web.Fail(err)
+		}
+		return next(r)
+	})
+}
+
+func RequireOwner(r *web.Request, next web.Next) *web.Response {
+	if err := auth.Allow(Current(r).Owner()); err != nil {
+		return web.Fail(err)
+	}
+	return next(r)
+}
+
+func CurrentSession(r *web.Request, user *models.User) bool {
+	version, _ := r.Session().Value[int64](SessionVersionKey)
+	return version == user.AdminAccessVersion
+}
+
+func LockActor(ctx context.Context, user *models.User, required Permission) (Role, error) {
+	return authorizeActor(ctx, user, required, true)
+}
+
+// CheckActor must run inside the write transaction so role and session changes wait for it to finish.
+func CheckActor(ctx context.Context, required Permission) (Role, error) {
+	return authorizeActor(ctx, models.CurrentUser(ctx), required, false)
+}
+
+func authorizeActor(ctx context.Context, user *models.User, required Permission, exclusive bool) (Role, error) {
+	fresh, err := lockedAccount(ctx, user, exclusive)
+	if err != nil {
+		return Role{}, err
+	}
+	role, err := Load(ctx, &fresh)
+	if err != nil {
+		return Role{}, err
+	}
+	return role, auth.Allow(role.Has(required))
+}
+
+func lockAccount(ctx context.Context, user *models.User) (models.User, error) {
+	return lockedAccount(ctx, user, true)
+}
+
+func lockedAccount(ctx context.Context, user *models.User, exclusive bool) (models.User, error) {
+	if user == nil {
+		return models.User{}, auth.Allow(false)
+	}
+	roles, users := Roles.SharedLock(), Users.SharedLock()
+	if exclusive {
+		roles, users = Roles.LockForUpdate(), Users.LockForUpdate()
+	}
+	if _, err := roles.Find[Role](ctx, models.OwnerRoleID); err != nil {
+		return models.User{}, err
+	}
+	fresh, err := users.Find[models.User](ctx, user.ID)
+	if err != nil {
+		return models.User{}, err
+	}
+	if !fresh.CanAccessAdmin() || fresh.AdminAccessVersion != user.AdminAccessVersion {
+		return models.User{}, auth.Allow(false)
+	}
+	return fresh, nil
+}

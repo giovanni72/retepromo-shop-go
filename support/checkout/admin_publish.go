@@ -1,0 +1,331 @@
+package checkout
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/mails"
+	"app/support/adminaccess"
+	"app/support/cart"
+	"app/support/catalog"
+	"app/support/coupons"
+	"app/support/fiscal"
+	"app/support/operationlog"
+)
+
+type AdminReview struct {
+	DraftID   int64
+	Revision  int64
+	AdminID   int64
+	Digest    string
+	ExpiresAt time.Time
+}
+
+type StockChange struct {
+	cart.ItemKey
+	Delta int `json:"delta"`
+}
+
+type CommercialRevision struct {
+	AdminID   *int64                 `json:"admin_id"`
+	Previous  *db.JSON[Snapshot]     `json:"previous"`
+	Snapshot  db.JSON[Snapshot]      `json:"snapshot"`
+	Stock     db.JSON[[]StockChange] `json:"stock_changes" db:"stock_changes"`
+	Reason    string                 `json:"reason"`
+	Revision  int64                  `json:"revision"`
+	CreatedAt time.Time              `json:"created_at"`
+}
+
+func PreviewAdminDraft(ctx context.Context, draft AdminDraft) (Snapshot, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (Snapshot, error) {
+		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		order, err := previousOrder(ctx, draft, false)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		if order.ID == 0 && draft.Details.V.CustomerID != nil {
+			if err := adminaccess.Require(ctx, adminaccess.CustomersRead); err != nil {
+				return Snapshot{}, err
+			}
+		}
+		debits, err := orderStockDebits(ctx, order, false)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		return draftSnapshot(ctx, draft.Details.V, order, settings, debits)
+	})
+}
+
+func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, emailCustomer bool) (int64, error) {
+	return retryCommercialTransaction(ctx, operationlog.TransactionValue, func(ctx context.Context) (int64, error) {
+		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
+		if err != nil {
+			return 0, err
+		}
+		draft, err := AdminDrafts.LockForUpdate().Find[AdminDraft](ctx, review.DraftID)
+		if err != nil {
+			return 0, err
+		}
+		if draft.PublishedOrderID != nil {
+			return *draft.PublishedOrderID, nil
+		}
+		if draft.Revision != review.Revision || !date.Now(ctx).Before(review.ExpiresAt) {
+			return 0, invalidDraft()
+		}
+		order, err := previousOrder(ctx, draft, true)
+		if err != nil {
+			return 0, err
+		}
+		details := draft.Details.V
+		if order.ID == 0 && details.CustomerID != nil {
+			if err := adminaccess.Require(ctx, adminaccess.CustomersRead); err != nil {
+				return 0, err
+			}
+			_, err := db.Table("customers").WhereEq("active", true).WhereEq("id", *details.CustomerID).SharedLock().Value[int64](ctx, "id")
+			if errors.Is(err, sql.ErrNoRows) {
+				return 0, catalog.Invalid("details.customer_id", "Il cliente selezionato non è più attivo.")
+			}
+			if err != nil {
+				return 0, err
+			}
+		}
+		debits, err := orderStockDebits(ctx, order, true)
+		if err != nil {
+			return 0, err
+		}
+		if err := lockDraftProducts(ctx, details.Lines, debits); err != nil {
+			return 0, err
+		}
+		if order.ID == 0 && details.CouponCode != "" {
+			if _, err := coupons.Coupons.WhereEq("code", details.CouponCode).LockForUpdate().Value[int64](ctx, "id"); err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return 0, err
+			}
+		}
+		snapshot, err := draftSnapshot(ctx, details, order, settings, debits)
+		if err != nil {
+			return 0, err
+		}
+		digest, err := snapshot.Digest()
+		if err != nil {
+			return 0, err
+		}
+		if digest != review.Digest {
+			return 0, staleReview(ctx)
+		}
+		nextRevision, source := int64(0), stockConfirmed
+		if order.ID != 0 {
+			nextRevision, source = order.CommercialRevision+1, stockRevised
+		}
+		changes, movements, err := applyOrderStock(ctx, debits, snapshot.Lines, nextRevision, source)
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, catalog.Invalid("review", "La giacenza di una riga non può essere aggiornata. Controlla il catalogo.")
+		}
+		if err != nil {
+			return 0, err
+		}
+		id, revision, err := saveCommercialOrder(ctx, order, details.CustomerID, snapshot, review.AdminID)
+		if err != nil {
+			return 0, err
+		}
+		if err := writeStockMovements(ctx, id, movements); err != nil {
+			return 0, err
+		}
+		now := date.Now(ctx)
+		history := db.Values{"order_id": id, "draft_id": draft.ID, "admin_id": review.AdminID, "revision": revision, "reason": reason,
+			"snapshot": db.NewJSON(snapshot), "stock_changes": db.NewJSON(changes), "created_at": now}
+		if order.ID != 0 {
+			history["previous"] = order.Snapshot
+		}
+		if err := CommercialHistory.Insert(ctx, history); err != nil {
+			return 0, err
+		}
+		if err := updateCommercialNotices(ctx, id, revision, emailCustomer); err != nil {
+			return 0, err
+		}
+		if order.ID == 0 {
+			created, err := Orders.Find[Order](ctx, id)
+			if err != nil {
+				return 0, err
+			}
+			if err := queueOrderNotices(ctx, created, mails.StaffOrder); err != nil {
+				return 0, err
+			}
+		}
+		_, err = AdminDrafts.WhereEq("id", draft.ID).Update(ctx, db.Values{"published_order_id": id, "updated_at": now})
+		return id, err
+	})
+}
+
+func previousOrder(ctx context.Context, draft AdminDraft, lock bool) (Order, error) {
+	if draft.OrderID == nil {
+		return Order{}, nil
+	}
+	query := Orders
+	if lock {
+		query = query.LockForUpdate()
+	}
+	order, err := query.Find[Order](ctx, *draft.OrderID)
+	if err != nil {
+		return Order{}, err
+	}
+	if !order.Revisable() || order.CommercialRevision != draft.BaseRevision {
+		return Order{}, catalog.Invalid("review", "L’ordine è cambiato o non è più modificabile. Apri una nuova bozza dall’ordine.")
+	}
+	return order, nil
+}
+
+func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, settings fiscal.Settings, debits []StockMovement) (Snapshot, error) {
+	if draft.PriceMode != settings.PriceMode {
+		return Snapshot{}, catalog.Invalid("review", "Il regime di inserimento prezzi è cambiato. Apri una nuova bozza per continuare.")
+	}
+	if err := draft.check(ctx); err != nil {
+		return Snapshot{}, err
+	}
+	details, err := draft.Customer.Validated(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	terms := cart.QuoteTerms{CustomerID: draft.CustomerID, Prices: map[cart.ItemKey]cart.LinePrice{}, StockCredits: map[cart.ItemKey]int{}}
+	snapshot := order.Snapshot.V
+	prior := make(map[cart.ItemKey]cart.Line, len(snapshot.Lines))
+	for _, line := range snapshot.Lines {
+		prior[line.Key()] = line
+	}
+	for _, debit := range debits {
+		terms.StockCredits[debit.ItemKey] += debit.Quantity
+	}
+	if snapshot.Coupon != nil {
+		coupon, err := retainedCoupon(ctx, *snapshot.Coupon)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		terms.RetainedCoupon = &coupon
+	} else if draft.CouponCode != "" {
+		terms.CouponCode = &draft.CouponCode
+	}
+	items := make([]cart.Item, len(draft.Lines))
+	for i, line := range draft.Lines {
+		items[i] = cart.Item{ID: int64(i + 1), ProductID: line.ProductID, VariantID: line.VariantID, Quantity: line.Quantity}
+		if line.Price == "" {
+			continue
+		}
+		unit, _ := catalog.PriceCents(line.Price)
+		price := cart.LinePrice{UnitCents: unit, OriginalUnitCents: unit}
+		old, found := prior[line.ItemKey]
+		if found && unit == convertPrice(old.UnitCents, old.BasisPoints, snapshot.PriceMode, settings.PriceMode) {
+			price.OriginalUnitCents = convertPrice(old.OriginalUnitCents, old.BasisPoints, snapshot.PriceMode, settings.PriceMode)
+			price.BasisPoints, price.GroupName = old.GroupBasisPoints, snapshot.GroupName
+		}
+		terms.Prices[line.ItemKey] = price
+	}
+	merchandise, err := cart.QuoteItems(ctx, items, details.Shipping["shipping_country"], terms)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	for i, line := range merchandise.Lines {
+		if line.Issue != "" {
+			return Snapshot{}, catalog.Invalid("details.lines", fmt.Sprintf("Riga %d: %s", i+1, line.Issue))
+		}
+	}
+	quote := Quote{PriceMode: settings.PriceMode, Cart: merchandise}
+	pricing := methodPricing{Selection: Selection{ShippingID: draft.ShippingID, PaymentID: draft.PaymentID},
+		shippingFee: optionalPrice(draft.ShippingFee), paymentFee: optionalPrice(draft.PaymentFee), offlineOnly: true}
+	if err := priceMethods(ctx, &quote, settings, pricing); err != nil {
+		return Snapshot{}, err
+	}
+	if quote.Issue != "" {
+		return Snapshot{}, catalog.Invalid("review", quote.Issue)
+	}
+	result, err := SnapshotFromDraft(ctx, details, Selection{ShippingID: draft.ShippingID, PaymentID: draft.PaymentID}, quote)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if !IsPayment(result.Payment.Kind) {
+		return Snapshot{}, catalog.Invalid("review", "Scegli bonifico o contrassegno per un ordine amministrativo.")
+	}
+	result.Locale = draft.Locale
+	if result.Locale == "" {
+		result.Locale = snapshot.Locale
+	}
+	if order.ID != 0 && result.Payment.ID == snapshot.Payment.ID && result.Payment.Kind == BankTransfer {
+		result.Payment.Bank = snapshot.Payment.Bank
+		result.Payment.Instructions = snapshot.Payment.Instructions
+		result.Payment.InstructionsEN = snapshot.Payment.InstructionsEN
+	}
+	return result, nil
+}
+
+func retainedCoupon(ctx context.Context, terms coupons.Applied) (coupons.Coupon, error) {
+	if terms.Kind != "" && terms.Value > 0 {
+		return coupons.Coupon{ID: terms.ID, Code: terms.Code, Revision: terms.Revision, Kind: terms.Kind, Value: terms.Value}, nil
+	}
+	coupon, err := coupons.Coupons.WhereEq("revision", terms.Revision).Find[coupons.Coupon](ctx, terms.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return coupons.Coupon{}, catalog.Invalid("review", "Le condizioni originali del coupon non sono disponibili per questa revisione.")
+	}
+	return coupon, err
+}
+
+func optionalPrice(input string) *int64 {
+	if input == "" {
+		return nil
+	}
+	cents, _ := catalog.PriceCents(input)
+	return &cents
+}
+
+func lockDraftProducts(ctx context.Context, current []DraftLine, previous []StockMovement) error {
+	var ids []int64
+	for _, line := range current {
+		ids = append(ids, line.ProductID)
+	}
+	for _, line := range previous {
+		ids = append(ids, line.ProductID)
+	}
+	slices.Sort(ids)
+	for _, id := range slices.Compact(ids) {
+		if _, err := catalog.ProductForUpdate(ctx, id); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	return nil
+}
+
+func compareMerchandise(a, b cart.ItemKey) int {
+	if a.ProductID < b.ProductID || (a.ProductID == b.ProductID && a.VariantID < b.VariantID) {
+		return -1
+	}
+	if a == b {
+		return 0
+	}
+	return 1
+}
+
+func saveCommercialOrder(ctx context.Context, order Order, customerID *int64, snapshot Snapshot, adminID int64) (id, revision int64, err error) {
+	values := db.Values{"gross_cents": snapshot.Totals.Gross, "snapshot": db.NewJSON(snapshot)}
+	if order.ID != 0 {
+		revision = order.CommercialRevision + 1
+		values["commercial_revision"] = revision
+		_, err = Orders.WhereEq("id", order.ID).Update(ctx, values)
+		return order.ID, revision, err
+	}
+	values["customer_id"], values["created_at"] = customerID, date.Now(ctx)
+	id, err = insertOrder(ctx, values, snapshot.Payment, &adminID)
+	if err != nil {
+		return 0, 0, err
+	}
+	if snapshot.Coupon != nil {
+		err = coupons.Uses.Insert(ctx, db.Values{"order_id": id, "coupon_id": snapshot.Coupon.ID})
+	}
+	return id, 0, err
+}

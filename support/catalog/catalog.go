@@ -93,6 +93,8 @@ func OptionIDs(ctx context.Context, productID int64) ([]int64, error) {
 	return db.Table("catalog_product_options").WhereEq("product_id", productID).OrderBy("position").Pluck[int64](ctx, "option_id")
 }
 
+const ProductBatchLimit = 500
+
 type Choice struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
@@ -116,6 +118,7 @@ func Choices(ctx context.Context) (map[string][]Choice, error) {
 type Option struct {
 	ID        int64         `json:"id"`
 	Name      string        `json:"name"`
+	NameEN    string        `json:"name_en"`
 	SortOrder int           `json:"sort_order"`
 	Values    []OptionValue `json:"values" db:"-"`
 }
@@ -124,6 +127,7 @@ type OptionValue struct {
 	ID        int64  `json:"id"`
 	OptionID  int64  `json:"option_id"`
 	Name      string `json:"name"`
+	NameEN    string `json:"name_en"`
 	SortOrder int    `json:"sort_order"`
 }
 
@@ -153,4 +157,9 @@ func Options(ctx context.Context, ids []int64, withValues bool) ([]Option, error
 		options[i].Values = byOption[options[i].ID]
 	}
 	return options, nil
+}
+
+// FirstQuantity returns the smallest whole pack that meets the product minimum.
+func FirstQuantity(minimum, packs int) int {
+	return ((minimum + packs - 1) / packs) * packs
 }

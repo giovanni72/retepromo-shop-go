@@ -1,0 +1,168 @@
+package storefront
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/internal/maintenance"
+	"app/internal/releaseproxy"
+	"app/internal/shopmodules"
+
+	"app/support/shoplocale"
+	"app/support/storecontent"
+)
+
+const (
+	index     = "index, follow"
+	NoIndex   = "noindex, nofollow"
+	robotsTag = "X-Robots-Tag"
+)
+
+type Controls struct {
+	IndexingEnabled    bool
+	MaintenanceEnabled bool
+}
+
+type identityKey struct{}
+
+func Current(r *web.Request) Controls {
+	identity, _ := r.Value(identityKey{}).(storecontent.Identity)
+	return Controls{IndexingEnabled: identity.IndexingEnabled != nil && *identity.IndexingEnabled,
+		MaintenanceEnabled: identity.MaintenanceEnabled != nil && *identity.MaintenanceEnabled}
+}
+
+func Identity(ctx context.Context) (storecontent.Identity, error) {
+	if identity, ok := ctx.Value(identityKey{}).(storecontent.Identity); ok {
+		return identity, nil
+	}
+	return storecontent.LoadIdentity(ctx)
+}
+
+func Locale(r *web.Request) string {
+	return shoplocale.Current(r)
+}
+
+func Origin(ctx context.Context) string {
+	u, err := url.Parse(config.From(ctx).App.URL)
+	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
+		return ""
+	}
+	return (&url.URL{Scheme: u.Scheme, Host: u.Host}).String()
+}
+
+func AdminPolicy(r *web.Request, next web.Next) *web.Response {
+	return next(r).WithHeader(robotsTag, NoIndex).WithHeader("Cache-Control", "no-store")
+}
+
+func Policy(r *web.Request, next web.Next) *web.Response {
+	path := r.URL.Path
+	if path == "/setup" || path == "/admin" || strings.HasPrefix(path, "/admin/") {
+		return AdminPolicy(r, next)
+	}
+	if paymentWebhook(path) || path == "/health/live" || path == "/health/ready" || path == maintenance.StatusPath {
+		return next(r).WithHeader(robotsTag, NoIndex).WithHeader("Cache-Control", "no-store")
+	}
+	if path == "/favicon.ico" || strings.HasPrefix(path, "/build/") || path == "/up" {
+		return next(r).WithHeader(robotsTag, NoIndex)
+	}
+	identity, err := Identity(db.Writer(r))
+	if err != nil {
+		return web.Fail(err).WithHeader(robotsTag, NoIndex).WithHeader("Cache-Control", "no-store")
+	}
+	r = r.WithContext(context.WithValue(shoplocale.With(r.Context(), identity.Languages, path), identityKey{}, identity))
+	controls := Current(r)
+	if controls.MaintenanceEnabled && path != "/robots.txt" {
+		return maintenanceResponse(r)
+	}
+	res := next(r)
+	enabled := controls.IndexingEnabled && Origin(r) != ""
+	eligible := res.Status == http.StatusOK || res.Status == http.StatusNotModified
+	if enabled && eligible && indexable(r) && res.Header.Get(robotsTag) == "" {
+		return res.WithHeader(robotsTag, index)
+	}
+	return res.WithHeader(robotsTag, NoIndex)
+}
+
+func paymentWebhook(path string) bool {
+	if tail, ok := strings.CutPrefix(path, "/api/payments/"); ok {
+		provider, matches := strings.CutSuffix(tail, "/webhook")
+		return matches && shopmodules.Capability(provider) == shopmodules.PaymentGateway
+	}
+	return false
+}
+
+func maintenanceResponse(r *web.Request) *web.Response {
+	policy, err := maintenance.ContentSecurityPolicy()
+	if err != nil {
+		return web.Fail(err).WithHeader("Cache-Control", "no-store").WithHeader(robotsTag, NoIndex)
+	}
+	body := maintenance.Page
+	if r.Method == http.MethodHead {
+		body = ""
+	}
+	response := web.HTML(body).WithStatus(http.StatusServiceUnavailable).
+		WithHeader("Content-Security-Policy", policy).WithHeader("Referrer-Policy", "no-referrer")
+	if r.Header.Get("X-Inertia") != "" {
+		target := r.URL.RequestURI()
+		if (r.Method != http.MethodGet && r.Method != http.MethodHead) || !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") {
+			target = shoplocale.For(r).Path(Locale(r), "/")
+		}
+		response = inertia.Location(target)
+	}
+	return response.WithHeader("Retry-After", maintenance.RetryAfter).WithHeader("Cache-Control", "no-store").
+		WithHeader("Vary", "X-Inertia").WithHeader(robotsTag, NoIndex).
+		WithHeader(releaseproxy.StoreStateHeader, releaseproxy.StoreMaintenance)
+}
+
+func Localized(r *web.Request, next web.Next) *web.Response {
+	languages := shoplocale.For(r)
+	locale := Locale(r)
+	prefix, path := shoplocale.Split(r.URL.Path)
+	// A verification URL is signed over its exact path, including any former language prefix.
+	signed := strings.HasPrefix(path, "/verify-email/")
+	if !signed && prefix != "" && !(languages.Enabled(prefix) && prefix != languages.Primary) && !languages.PublishedPrefix(prefix) {
+		return web.Abort(http.StatusNotFound).WithHeader("Content-Language", locale)
+	}
+	if !signed && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		target := url.URL{Path: languages.Path(locale, path), RawQuery: r.URL.RawQuery, ForceQuery: r.URL.ForceQuery}
+		if strings.HasPrefix(path, "/search/") {
+			_, escaped := shoplocale.Split(r.URL.EscapedPath())
+			target.RawPath = languages.Path(locale, escaped)
+		}
+		canonical := target.RequestURI()
+		if canonical != r.URL.RequestURI() {
+			if r.Header.Get("X-Inertia") != "" {
+				return inertia.Location(canonical).WithHeader("Cache-Control", "no-store").WithHeader("Content-Language", locale)
+			}
+			return web.Redirect(canonical).WithStatus(http.StatusMovedPermanently).
+				WithHeader("Cache-Control", "no-store").WithHeader("Content-Language", locale)
+		}
+	}
+	return next(r).WithHeader("Content-Language", locale)
+}
+
+func indexable(r *web.Request) bool {
+	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || r.Header.Get("X-Inertia") != "" {
+		return false
+	}
+	_, route := shoplocale.Split(r.Route().URI)
+	switch route {
+	case "/catalog-media/{file}/{size}":
+		// ServeContent determines range and precondition failures when writing.
+		return r.Header.Get("Range") == "" && r.Header.Get("If-Match") == "" && r.Header.Get("If-Unmodified-Since") == ""
+	case "/sitemap-products.xml":
+		return true
+	case "/", "/products", "/products/{slug}", "/catalog/{slug}", "/brands", "/brands/{slug}",
+		"/pages/{slug}", "/robots.txt", "/sitemap.xml", "/sitemap-catalog.xml":
+		return r.URL.RawQuery == "" && !r.URL.ForceQuery
+	default:
+		return false
+	}
+}

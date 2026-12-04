@@ -2,10 +2,13 @@ package models
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 )
@@ -18,20 +21,23 @@ const (
 )
 
 type Customer struct {
-	ID              int64        `json:"id"`
-	FirstName       string       `json:"first_name"`
-	LastName        string       `json:"last_name"`
-	Email           string       `json:"email"`
-	Phone           *string      `json:"phone"`
-	CustomerType    CustomerType `json:"customer_type" db:",default"`
-	Active          bool         `json:"-" db:",default"`
-	Revision        int64        `json:"-" db:",default"`
-	GroupID         int64        `json:"-" db:",default"`
-	EmailVerifiedAt *time.Time   `json:"email_verified_at"`
-	Password        string       `json:"-"`
-	RememberToken   *string      `json:"-"`
-	CreatedAt       time.Time    `json:"created_at"`
-	UpdatedAt       time.Time    `json:"updated_at"`
+	ID                      int64        `json:"id"`
+	FirstName               string       `json:"first_name"`
+	LastName                string       `json:"last_name"`
+	Email                   string       `json:"email"`
+	Phone                   *string      `json:"phone"`
+	CustomerType            CustomerType `json:"customer_type" db:",default"`
+	Active                  bool         `json:"-" db:",default"`
+	Revision                int64        `json:"-" db:",default"`
+	AccessVersion           int64        `json:"-" db:",default"`
+	BillingRevisionFloor    int64        `json:"-" db:",default"`
+	GroupID                 int64        `json:"-" db:",default"`
+	EmailVerifiedAt         *time.Time   `json:"email_verified_at"`
+	EmailVerificationExempt bool         `json:"-" db:",default"`
+	Password                string       `json:"-"`
+	RememberToken           *string      `json:"-"`
+	CreatedAt               time.Time    `json:"created_at"`
+	UpdatedAt               time.Time    `json:"updated_at"`
 }
 
 func CurrentCustomer(ctx context.Context) *Customer {
@@ -40,6 +46,10 @@ func CurrentCustomer(ctx context.Context) *Customer {
 
 func (c *Customer) MailAddress() mail.Address {
 	return mail.Address{Name: strings.TrimSpace(c.FirstName + " " + c.LastName), Email: c.Email}
+}
+
+func (c *Customer) CanUseAccount() bool {
+	return c != nil && (c.EmailVerifiedAt != nil || c.EmailVerificationExempt)
 }
 
 type CustomerUsers struct {
@@ -54,4 +64,47 @@ func (CustomerUsers) Find(ctx context.Context, id string) (*Customer, error) {
 func (CustomerUsers) FindForLogin(ctx context.Context, email string) (*Customer, error) {
 	customer, err := model.Query[Customer]().WhereEq("active", true).WhereEq("email", email).First(ctx)
 	return auth.Found(&customer, err)
+}
+
+type passwordVersionKey struct{}
+
+var ErrCustomerAccessChanged = errors.New("customer access changed")
+
+func WithCustomerPasswordVersion(ctx context.Context, version int64) context.Context {
+	return context.WithValue(ctx, passwordVersionKey{}, version)
+}
+
+func (CustomerUsers) UpdatePassword(ctx context.Context, customer *Customer, hashed string) error {
+	if expected, ok := ctx.Value(passwordVersionKey{}).(int64); ok && expected != customer.AccessVersion {
+		return ErrCustomerAccessChanged
+	}
+	count, err := db.Table("customers").WhereEq("id", customer.ID).WhereEq("active", true).
+		WhereEq("access_version", customer.AccessVersion).WhereEq("password", customer.Password).Update(ctx, db.Values{
+		"password": hashed, "remember_token": nil, "updated_at": date.Now(ctx),
+		"access_version": customer.AccessVersion + 1, "revision": db.Raw("revision + 1"),
+	})
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return ErrCustomerAccessChanged
+	}
+	customer.Password, customer.RememberToken = hashed, nil
+	customer.AccessVersion++
+	return nil
+}
+
+func (CustomerUsers) MarkEmailAsVerified(ctx context.Context, customer *Customer) error {
+	now := date.Now(ctx)
+	count, err := db.Table("customers").WhereEq("id", customer.ID).WhereEq("active", true).
+		WhereEq("email", customer.Email).WhereEq("access_version", customer.AccessVersion).
+		Update(ctx, db.Values{"email_verified_at": now, "updated_at": now})
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return auth.ErrInvalidVerificationLink
+	}
+	customer.EmailVerifiedAt, customer.UpdatedAt = &now, now
+	return nil
 }

@@ -1,0 +1,310 @@
+package storesettings
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"app/handlers/admin/checkoutmethods"
+	"app/handlers/admin/regionalsettings"
+	"app/handlers/admin/storeidentity"
+	"app/handlers/admin/storelanguages"
+	"app/handlers/admin/storepresentation"
+	"app/handlers/admin/taxes"
+	"app/models"
+	"app/support/adminaccess"
+	"app/support/catalog"
+	"app/support/checkout"
+	"app/support/customerfields"
+	"app/support/fiscal"
+	"app/support/media"
+	"app/support/moduleinstall"
+	"app/support/operationlog"
+	"app/support/regional"
+	"app/support/storecontent"
+	"app/support/storefront"
+)
+
+type settingsForm struct {
+	Identity      *storecontent.Identity          `json:"identity,omitempty"`
+	Presentation  *storecontent.Presentation      `json:"presentation,omitempty"`
+	Languages     *storelanguages.Input           `json:"languages,omitempty"`
+	Regional      *regionalsettings.Input         `json:"regional,omitempty"`
+	Taxes         *taxes.PreferencesInput         `json:"taxes,omitempty"`
+	Destinations  *checkoutmethods.CountriesInput `json:"destinations,omitempty"`
+	ModuleInstall *moduleinstall.Input            `json:"module_install,omitempty"`
+	Section       string                          `json:"section,omitempty"`
+	SearchImage   bool                            `json:"search_image,omitempty"`
+	ImageQuery    string                          `json:"image_query,omitempty"`
+}
+
+func Edit(r *web.Request) *web.Response {
+	return render(r, settingsForm{Section: r.URL.Query().Get("section")}, nil)
+}
+
+func Update(r *web.Request) *web.Response {
+	var input settingsForm
+	err := r.BindInto(&input)
+	if err == nil && input.SearchImage {
+		role := adminaccess.Current(r)
+		if !role.Has(adminaccess.SettingsWrite) || !role.Has(adminaccess.MediaRead) ||
+			(input.Taxes != nil && !role.Has(adminaccess.TaxesWrite)) || (input.ModuleInstall != nil && !role.Owner()) {
+			return web.Fail(auth.Allow(false))
+		}
+		var invalid validation.Errors
+		input.ImageQuery = strings.TrimSpace(input.ImageQuery)
+		catalog.CheckText(&invalid, "identity.image_query", input.ImageQuery, 180, false, false)
+		if len(invalid) != 0 {
+			input.ImageQuery = ""
+		}
+		input.Section = "general"
+		return render(r, input, invalid)
+	}
+	if err == nil {
+		err = input.save(r)
+	}
+	if invalid, ok := errors.AsType[*web.InputError](err); ok {
+		return render(r, input, invalid.Fields)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	path := "/admin/settings"
+	if input.Section != "" {
+		path += "?" + url.Values{"section": {input.Section}}.Encode()
+	}
+	return web.Redirect(path).With("settings_notice", "Impostazioni del negozio salvate.")
+}
+
+func (input settingsForm) save(r *web.Request) error {
+	general := input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
+		input.Languages != nil || input.Destinations != nil || input.ModuleInstall != nil
+	if !general && input.Taxes == nil {
+		return catalog.Invalid("settings", "Scegli le impostazioni da salvare.")
+	}
+	permission := adminaccess.TaxesWrite
+	if general {
+		permission = adminaccess.SettingsWrite
+	}
+	return operationlog.Transaction(r, func(ctx context.Context) error {
+		role, err := adminaccess.LockActor(ctx, models.CurrentUser(r), permission)
+		if err != nil {
+			return err
+		}
+		if (input.Taxes != nil && !role.Has(adminaccess.TaxesWrite)) || (input.ModuleInstall != nil && !role.Owner()) {
+			return auth.Allow(false)
+		}
+		return input.apply(ctx, models.CurrentUser(r))
+	})
+}
+
+func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
+	var current fiscal.Settings
+	if input.Taxes != nil || input.Destinations != nil || input.Regional != nil {
+		var err error
+		current, err = fiscal.Lock(ctx)
+		if err != nil {
+			return err
+		}
+	}
+	if input.Taxes != nil {
+		if err := current.CheckRevision(input.Taxes.FiscalRevision); err != nil {
+			return inSection("taxes", err)
+		}
+	}
+	if input.Destinations != nil {
+		if err := current.CheckRevision(input.Destinations.FiscalRevision); err != nil {
+			return inSection("destinations", err)
+		}
+	}
+	if input.Identity != nil {
+		if err := storeidentity.Save(ctx, *input.Identity); err != nil {
+			return inSection("identity", err)
+		}
+	}
+	if input.Presentation != nil {
+		if err := storepresentation.Save(ctx, *input.Presentation); err != nil {
+			return inSection("presentation", err)
+		}
+	}
+	if input.Languages != nil {
+		if err := storelanguages.Save(ctx, *input.Languages); err != nil {
+			return inSection("languages", err)
+		}
+	}
+	if input.Regional != nil {
+		if err := regionalsettings.Save(ctx, *input.Regional); err != nil {
+			return inSection("regional", err)
+		}
+	}
+	if input.Taxes != nil {
+		if err := taxes.ApplyPreferences(ctx, current, *input.Taxes); err != nil {
+			return inSection("taxes", err)
+		}
+	}
+	if input.Destinations != nil {
+		if err := checkoutmethods.StoreCountries(ctx, input.Destinations.Countries); err != nil {
+			return inSection("destinations", err)
+		}
+	}
+	if input.ModuleInstall != nil {
+		if err := moduleinstall.Save(ctx, actor, *input.ModuleInstall); err != nil {
+			return inSection("module_install", err)
+		}
+	}
+	return nil
+}
+
+func inSection(section string, err error) error {
+	invalid, ok := errors.AsType[*web.InputError](err)
+	if !ok {
+		return err
+	}
+	fields := make(validation.Errors, 0, len(invalid.Fields))
+	for _, field := range invalid.Fields {
+		field.Field = section + "." + field.Field
+		fields = append(fields, field)
+	}
+	return &web.InputError{Fields: fields}
+}
+
+func render(r *web.Request, pending settingsForm, issues validation.Errors) *web.Response {
+	role := adminaccess.Current(r)
+	props, err := db.TransactionValue(db.Writer(r), func(ctx context.Context) (inertia.Props, error) {
+		return snapshot(ctx, role, pending)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	// Draft values can only be returned for sections the caller could edit.
+	if !role.Has(adminaccess.SettingsWrite) {
+		pending.Identity, pending.Presentation, pending.Languages, pending.Regional, pending.Destinations = nil, nil, nil, nil, nil
+	}
+	if !role.Has(adminaccess.TaxesWrite) {
+		pending.Taxes = nil
+	}
+	if !role.Owner() {
+		pending.ModuleInstall = nil
+	} else if pending.ModuleInstall != nil {
+		pending.ModuleInstall.Password = ""
+	}
+	props["allowGeneral"], props["allowTaxes"] = role.Has(adminaccess.SettingsWrite), role.Has(adminaccess.TaxesWrite)
+	props["canUseMedia"] = role.Has(adminaccess.MediaRead)
+	props["publicOrigin"], props["csrfToken"] = storefront.Origin(r), r.Session().Token()
+	props["notice"], props["pending"] = r.Session().Get("settings_notice"), pending
+	if len(issues) != 0 {
+		props["issues"] = issues
+		return inertia.Render("Admin/Settings/Index", props).WithStatus(http.StatusUnprocessableEntity)
+	}
+	return inertia.Render("Admin/Settings/Index", props)
+}
+
+func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) (inertia.Props, error) {
+	settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
+	if err != nil {
+		return nil, err
+	}
+	current := settingsForm{}
+	props := inertia.Props{"current": &current, "countries": customerfields.Countries()}
+	revision := fiscal.RevisionInput{FiscalRevision: &settings.Revision}
+	if role.Has(adminaccess.SettingsRead) {
+		identity, err := storecontent.IdentityTable.SharedLock().Find[storecontent.Identity](ctx, 1)
+		if err != nil {
+			return nil, err
+		}
+		current.Identity, current.Presentation = &identity, &identity.Presentation
+		if role.Has(adminaccess.MediaRead) && role.Has(adminaccess.SettingsWrite) {
+			search := ""
+			if pending.SearchImage {
+				search = pending.ImageQuery
+			}
+			images, err := brandingImages(ctx, &identity, pending.Identity, search)
+			if err != nil {
+				return nil, err
+			}
+			props["images"] = images
+		}
+		current.Languages = &storelanguages.Input{Languages: identity.Languages, Revision: &identity.LocaleRevision}
+		region, err := regional.Load(ctx)
+		if err != nil {
+			return nil, err
+		}
+		current.Regional = &regionalsettings.Input{TimeZone: region.TimeZone, DateFormat: region.DateFormat, Revision: &region.Revision}
+		props["timeZones"], err = regional.TimeZones(ctx)
+		if err != nil {
+			return nil, err
+		}
+		countries, err := checkout.AllowedCountries.OrderBy("country").Pluck[string](ctx, "country")
+		if err != nil {
+			return nil, err
+		}
+		current.Destinations = &checkoutmethods.CountriesInput{RevisionInput: revision, Countries: countries}
+	}
+	if role.Has(adminaccess.TaxesRead) {
+		current.Taxes = &taxes.PreferencesInput{RevisionInput: revision, Country: settings.Country, Currency: settings.Currency,
+			PriceMode: settings.PriceMode, DefaultClassID: settings.DefaultClassID, ExpectedCurrency: settings.Currency}
+		classes, err := fiscal.Classes.WhereEq("active", true).OrderBy("name").OrderBy("id").Select("id", "name").Get[struct {
+			ID   int64  `json:"id"`
+			Name string `json:"name"`
+		}](ctx)
+		if err != nil {
+			return nil, err
+		}
+		props["taxClasses"], props["currencies"] = classes, fiscal.Currencies()
+		props["currencyLocked"], err = fiscal.CurrencyLocked(ctx)
+		if err != nil {
+			return nil, err
+		}
+		props["priceModeLocked"], err = db.Table("catalog_products").Exists(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if role.Owner() {
+		installation, err := moduleinstall.Load(ctx)
+		if err != nil {
+			return nil, err
+		}
+		current.ModuleInstall = &moduleinstall.Input{Mode: installation.Mode, Revision: &installation.Revision}
+	}
+	return props, nil
+}
+
+type imageChoice struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func brandingImages(ctx context.Context, identity, pending *storecontent.Identity, search string) ([]imageChoice, error) {
+	query := media.Images.WhereNull("trashed_at").WhereEq("purging", false).Select("id", "name")
+	options := query
+	if search != "" {
+		options = options.WhereRaw("strpos(lower(name), lower(?)) > 0", search)
+	}
+	choices, err := options.OrderByDesc("id").Limit(40).Get[imageChoice](ctx)
+	if err != nil {
+		return nil, err
+	}
+	extra := []int64{}
+	if pending == nil {
+		pending = identity
+	}
+	for _, id := range []*int64{identity.LogoMediaID, identity.FaviconMediaID, pending.LogoMediaID, pending.FaviconMediaID} {
+		if id != nil {
+			extra = append(extra, *id)
+		}
+	}
+	if len(extra) == 0 {
+		return choices, nil
+	}
+	selected, err := query.WhereIn("id", extra).Get[imageChoice](ctx)
+	return append(choices, selected...), err
+}

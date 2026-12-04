@@ -1,0 +1,47 @@
+package adminaccess
+
+import (
+	"context"
+	"net/http"
+
+	"go.laravel.com/cookie"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/adminlocale"
+)
+
+const localeCookie = "retepromo_admin_locale"
+
+func LocaleMiddleware(r *web.Request, next web.Next) *web.Response {
+	locale := r.CookieValue(localeCookie)
+	if user := models.CurrentUser(r); user.CanAccessAdmin() && CurrentSession(r, user) {
+		locale = user.AdminLocale
+	}
+	return next(r.WithContext(adminlocale.With(r.Context(), locale)))
+}
+
+func Locale(ctx context.Context) string {
+	return adminlocale.Current(ctx)
+}
+
+func Text(ctx context.Context, italian, english string) string {
+	return adminlocale.Text(ctx, italian, english)
+}
+
+func LocaleCookie(locale string) *http.Cookie {
+	if locale != "en" {
+		locale = "it"
+	}
+	c := cookie.Forever(localeCookie, locale)
+	c.Path = "/admin"
+	c.HttpOnly = true
+	return c
+}
+
+func AvatarURL(user *models.User) string {
+	if user.AdminAvatarVersion == nil {
+		return ""
+	}
+	return "/admin/account/avatar?v=" + *user.AdminAvatarVersion
+}

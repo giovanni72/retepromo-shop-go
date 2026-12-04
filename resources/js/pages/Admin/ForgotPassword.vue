@@ -1,24 +1,42 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 
+import AuthForm from '../../components/AuthForm.vue';
 import Button from '../../components/Button.vue';
 import FormInput from '../../components/FormInput.vue';
+import { useAdminLanguage } from '../../composables/adminLanguage';
 import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
+
+defineProps<{ csrfToken: string; oldEmail: string }>();
+const { t } = useAdminLanguage();
 </script>
 
 <template>
-    <Head title="Recupera password" />
+    <Head :title="t('Recupera password', 'Forgot password')" />
 
     <AdminAuthLayout
-        title="Recupera password"
-        description="Inserisci l’indirizzo email del tuo account amministratore."
-        :return-link="{ label: 'Torna all’accesso', href: '/admin/login' }"
+        access-target="forgot"
+        :csrf-token="csrfToken"
+        :title="t('Recupera password', 'Forgot password')"
+        :description="
+            t(
+                'Inserisci l’indirizzo email del tuo account amministratore.',
+                'Enter the email address for your administrator account.',
+            )
+        "
+        :return-link="{ label: t('Torna all’accesso', 'Back to sign-in'), href: '/admin/login' }"
     >
-        <Form action="/admin/forgot-password" method="post" class="flex flex-col gap-5" v-slot="{ errors, processing }">
+        <AuthForm
+            action="/admin/forgot-password"
+            :csrf-token="csrfToken"
+            class="flex flex-col gap-5"
+            v-slot="{ errors, processing }"
+        >
             <FormInput
                 id="email"
                 label="Email"
                 name="email"
+                :value="oldEmail"
                 type="email"
                 autocomplete="username"
                 autocapitalize="none"
@@ -27,8 +45,15 @@ import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
             />
 
             <Button type="submit" icon="envelope" :disabled="processing">
-                {{ processing ? 'Richiesta in corso…' : 'Invia link di recupero' }}
+                {{
+                    processing
+                        ? t('Richiesta in corso…', 'Sending request…')
+                        : t('Invia link di recupero', 'Send reset link')
+                }}
             </Button>
-        </Form>
+        </AuthForm>
+        <Link href="/admin/reset" class="w-fit text-sm font-medium text-brand-800 hover:underline">
+            {{ t('Usa un codice di recupero', 'Use a recovery code') }}
+        </Link>
     </AdminAuthLayout>
 </template>

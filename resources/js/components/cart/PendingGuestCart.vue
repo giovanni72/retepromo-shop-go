@@ -1,0 +1,148 @@
+<script setup lang="ts">
+import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { ref, watch } from 'vue';
+
+import Button from '../Button.vue';
+import Card from '../Card.vue';
+import ModelInput from '../catalog/ModelInput.vue';
+import { useStoreLanguage } from '../../composables/storeLanguage';
+import { cartProductPath, type CartLine, type PendingGuestCart } from '../../types/cart';
+
+const props = defineProps<{ cart: PendingGuestCart; country: string; csrfToken: string }>();
+const { locale, path, text } = useStoreLanguage();
+const page = usePage();
+const quantities = ref<Record<number, number | null>>({});
+watch(
+    () => props.cart.lines,
+    (lines, previous) => {
+        const old = new Map(previous?.map((line) => [line.id, line.quantity]));
+        quantities.value = Object.fromEntries(
+            lines.map((line) => [
+                line.id,
+                old.get(line.id) === line.quantity ? (quantities.value[line.id] ?? line.quantity) : line.quantity,
+            ]),
+        );
+    },
+    { immediate: true },
+);
+const item = useForm({ quantity: null as number | null, revision: props.cart.revision, country: props.country });
+const merger = useForm({ guest_revision: props.cart.revision, country: props.country });
+
+function save(line: CartLine, remove = false) {
+    item.revision = props.cart.revision;
+    item.country = props.country;
+    item.quantity = quantities.value[line.id] ?? null;
+    merger.clearErrors();
+    const url = path(`/cart/items/${line.id}?scope=guest`);
+    if (remove) item.delete(url, { preserveScroll: true });
+    else item.put(url, { preserveScroll: true });
+}
+
+function merge() {
+    item.clearErrors();
+    merger.guest_revision = props.cart.revision;
+    merger.country = props.country;
+    merger.post(path('/cart/merge'), { preserveScroll: true });
+}
+</script>
+
+<template>
+    <Card
+        id="unione-carrelli"
+        class="scroll-mt-24"
+        :title="text('Articoli ospite da unire', 'Guest items waiting to be merged')"
+    >
+        <p class="text-sm text-zinc-700">
+            {{
+                text(
+                    'Insieme, i carrelli superano il limite di 100 righe o 999.999 pezzi per riga. Puoi modificare entrambi i carrelli per completare l’unione.',
+                    'Together, the carts exceed the limit of 100 lines or 999,999 units per line. You can edit either cart to complete the merge.',
+                )
+            }}
+        </p>
+        <p
+            v-if="item.hasErrors || merger.hasErrors || page.props.errors?.merge"
+            role="alert"
+            class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800"
+        >
+            {{
+                item.errors.quantity ||
+                item.errors.revision ||
+                item.errors.country ||
+                Object.values(merger.errors)[0] ||
+                page.props.errors?.merge
+            }}
+        </p>
+        <ul v-if="cart.lines.length" class="divide-y divide-zinc-200">
+            <li
+                v-for="line in cart.lines"
+                :key="line.id"
+                class="flex flex-col gap-3 py-3 sm:flex-row sm:items-end sm:justify-between"
+            >
+                <div class="min-w-0">
+                    <Link
+                        v-if="line.slug"
+                        :href="path(cartProductPath(line, country))"
+                        class="break-words font-semibold text-brand-800 hover:underline"
+                        >{{ locale === 'en' ? line.name_en || line.name : line.name }}</Link
+                    >
+                    <p v-else class="break-words font-semibold text-zinc-900">{{ line.name }}</p>
+                    <p class="break-words text-sm text-zinc-600">
+                        {{ line.code }} · {{ text('Qtà', 'Qty') }} {{ line.quantity }}
+                    </p>
+                    <p v-if="line.issue" class="text-sm text-red-800">{{ line.issue }}</p>
+                </div>
+                <div class="flex shrink-0 flex-wrap items-end gap-2">
+                    <form
+                        v-if="line.slug"
+                        class="flex flex-wrap items-end gap-2"
+                        method="post"
+                        :action="path(`/cart/items/${line.id}?scope=guest`)"
+                        @submit.prevent="save(line)"
+                    >
+                        <input type="hidden" name="_method" value="PUT" />
+                        <input type="hidden" name="_token" :value="csrfToken" />
+                        <input type="hidden" name="revision" :value="cart.revision" />
+                        <input type="hidden" name="country" :value="country" />
+                        <ModelInput
+                            :id="'guest-quantity-' + line.id"
+                            v-model="quantities[line.id]"
+                            name="quantity"
+                            :label="text('Quantità ospite', 'Guest quantity')"
+                            type="number"
+                            :min="line.first_quantity"
+                            :step="line.packs"
+                            max="999999"
+                            class="w-28"
+                            required
+                        />
+                        <Button variant="sabbia" type="submit" :disabled="item.processing || merger.processing">
+                            {{ text('Aggiorna', 'Update') }}
+                        </Button>
+                    </form>
+                    <form
+                        method="post"
+                        :action="path(`/cart/items/${line.id}?scope=guest`)"
+                        @submit.prevent="save(line, true)"
+                    >
+                        <input type="hidden" name="_method" value="DELETE" />
+                        <input type="hidden" name="_token" :value="csrfToken" />
+                        <input type="hidden" name="revision" :value="cart.revision" />
+                        <input type="hidden" name="country" :value="country" />
+                        <Button variant="sabbia" type="submit" :disabled="item.processing || merger.processing">
+                            {{ text('Rimuovi', 'Remove') }}
+                        </Button>
+                    </form>
+                </div>
+            </li>
+        </ul>
+        <form method="post" :action="path('/cart/merge')" @submit.prevent="merge">
+            <input type="hidden" name="_token" :value="csrfToken" />
+            <input type="hidden" name="guest_revision" :value="cart.revision" />
+            <input type="hidden" name="country" :value="country" />
+            <Button type="submit" :disabled="item.processing || merger.processing">
+                {{ text('Riprova unione', 'Retry merge') }}
+            </Button>
+        </form>
+    </Card>
+</template>

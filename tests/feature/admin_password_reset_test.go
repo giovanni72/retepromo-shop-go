@@ -54,6 +54,14 @@ func TestAdminCanResetPasswordFromEmail(t *testing.T) {
 	client.Get(link.RequestURI()).AssertOK().AssertInertia("Admin/ResetPassword").
 		AssertProp("email", admin.Email).AssertProp("token", token)
 
+	client.From(link.RequestURI()).Post("/admin/language", url.Values{
+		"target": {"reset"}, "locale": {"en"}, "email": {admin.Email}, "token": {token},
+	}).AssertRedirect(link.RequestURI())
+	client.Get(link.RequestURI()).AssertProp("adminLocale", "en").AssertProp("token", token)
+	client.From(link.RequestURI()).Post("/admin/language", url.Values{
+		"target": {"reset"}, "locale": {"it"}, "email": {admin.Email}, "token": {token},
+	}).AssertRedirect(link.RequestURI())
+
 	const newPassword = "A-new-password-for-the-admin"
 	form := url.Values{
 		"token": {token}, "email": {admin.Email}, "password": {newPassword}, "password_confirmation": {"mismatch"},

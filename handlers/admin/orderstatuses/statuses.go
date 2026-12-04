@@ -1,0 +1,193 @@
+package orderstatuses
+
+import (
+	"context"
+	"strings"
+
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/adminaccess"
+	"app/support/catalog"
+	"app/support/checkout"
+	"app/support/fiscal"
+	"app/support/operationlog"
+)
+
+const path = "/admin/settings/order-statuses"
+const systemStatus = "Lo stato è associato a un’operazione del negozio."
+
+func Index(r *web.Request) *web.Response {
+	page, err := checkout.OrderStatuses.OrderBy("sort_order").OrderBy("id").Paginate[checkout.OrderStatus](r, r.Page(20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Orders/Statuses", inertia.Props{
+		"statuses": page.WithQueryString(), "canWrite": adminaccess.Current(r).Has(adminaccess.SettingsWrite),
+		"notice": r.Session().Get("order_status_notice"),
+	})
+}
+
+type settingsInput struct {
+	NameIT          string `json:"name_it"`
+	NameEN          string `json:"name_en"`
+	Color           string `json:"color"`
+	SortOrder       int    `json:"sort_order"`
+	Revision        *int64 `json:"revision"`
+	PaymentRevision *int64 `json:"payment_revision"`
+}
+
+type deleteInput struct {
+	Revision        *int64 `json:"revision"`
+	PaymentRevision *int64 `json:"payment_revision"`
+	Confirm         bool   `json:"confirm"`
+}
+
+func Store(r *web.Request) *web.Response { return saveLegacy(r, 0) }
+
+func Update(r *web.Request) *web.Response {
+	id, ok := statusID(r)
+	if !ok {
+		return web.Abort(404)
+	}
+	return saveLegacy(r, id)
+}
+
+func Destroy(r *web.Request) *web.Response {
+	id, ok := statusID(r)
+	if !ok {
+		return web.Abort(404)
+	}
+	form, err := r.Bind[deleteInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	return saved(r, destroy(r, id, form, false))
+}
+
+func saveLegacy(r *web.Request, id int64) *web.Response {
+	form, err := r.Bind[settingsInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	_, err = save(r, id, form, false)
+	return saved(r, err)
+}
+
+func save(r *web.Request, id int64, input settingsInput, native bool) (int64, error) {
+	input.Color = strings.ToLower(input.Color)
+	var invalid validation.Errors
+	catalog.CheckText(&invalid, "name_it", input.NameIT, 120, true, false)
+	catalog.CheckText(&invalid, "name_en", input.NameEN, 120, true, false)
+	if !checkout.ValidStatusColor(input.Color) {
+		invalid.Add("color", "Usa un colore esadecimale a sei cifre.")
+	}
+	if input.SortOrder < 0 || input.SortOrder > 9999 {
+		invalid.Add("sort_order", "Inserisci una posizione da 0 a 9999.")
+	}
+	if len(invalid) > 0 {
+		return 0, &web.InputError{Fields: invalid}
+	}
+
+	savedID, err := operationlog.TransactionValue(r, func(ctx context.Context) (int64, error) {
+		if err := lockConfiguration(ctx, models.CurrentUser(r), input.PaymentRevision, native); err != nil {
+			return 0, err
+		}
+		values := db.Values{"name_it": input.NameIT, "name_en": input.NameEN, "color": input.Color, "sort_order": input.SortOrder}
+		if id == 0 {
+			count, err := checkout.OrderStatuses.Count(ctx)
+			if err != nil {
+				return 0, err
+			}
+			if count >= 1000 {
+				return 0, catalog.Invalid("name_it", "È stato raggiunto il limite di 1000 stati ordine.")
+			}
+			return checkout.OrderStatuses.InsertGetID(ctx, values)
+		}
+		current, err := lockStatus(ctx, id, input.Revision)
+		if err != nil {
+			return 0, err
+		}
+		values["revision"] = current.Revision + 1
+		_, err = checkout.OrderStatuses.WhereEq("id", id).Update(ctx, values)
+		return id, err
+	})
+	switch catalog.Constraint(err) {
+	case "shop_order_status_name_it":
+		err = catalog.Invalid("name_it", "Esiste già uno stato con questo nome italiano.")
+	case "shop_order_status_name_en":
+		err = catalog.Invalid("name_en", "Esiste già uno stato con questo nome inglese.")
+	}
+	return savedID, err
+}
+
+func destroy(r *web.Request, id int64, input deleteInput, native bool) error {
+	if !input.Confirm {
+		return catalog.Invalid("confirm", "Conferma l’eliminazione dello stato.")
+	}
+	err := operationlog.Transaction(r, func(ctx context.Context) error {
+		if err := lockConfiguration(ctx, models.CurrentUser(r), input.PaymentRevision, native); err != nil {
+			return err
+		}
+		status, err := lockStatus(ctx, id, input.Revision)
+		if err != nil {
+			return err
+		}
+		if status.Role != checkout.StatusCustom {
+			return catalog.Invalid("confirm", systemStatus)
+		}
+		_, err = checkout.OrderStatuses.WhereEq("id", id).Delete(ctx)
+		return err
+	})
+	if db.FailureOf(err) == db.ForeignKeyViolation {
+		return catalog.Invalid("confirm", "Lo stato è usato da un metodo di pagamento o nello storico degli ordini.")
+	}
+	return err
+}
+
+func lockConfiguration(ctx context.Context, user *models.User, revision *int64, required bool) error {
+	if _, err := adminaccess.LockActor(ctx, user, adminaccess.SettingsWrite); err != nil {
+		return err
+	}
+	if _, err := fiscal.Lock(ctx); err != nil {
+		return err
+	}
+	if !required && revision == nil {
+		return nil
+	}
+	revisions, err := checkout.LoadMethodRevisions(ctx)
+	if err != nil {
+		return err
+	}
+	if revision == nil || *revision != revisions.Payment {
+		return catalog.Invalid("payment_revision", "Gli stati ordine o i metodi di pagamento sono cambiati. Riapri la scheda prima di salvare.")
+	}
+	return nil
+}
+
+func lockStatus(ctx context.Context, id int64, revision *int64) (checkout.OrderStatus, error) {
+	status, err := checkout.OrderStatuses.LockForUpdate().Find[checkout.OrderStatus](ctx, id)
+	if err != nil {
+		return status, err
+	}
+	if revision == nil || *revision != status.Revision {
+		return status, catalog.Invalid("revision", "Lo stato è cambiato. Riapri la scheda prima di salvare.")
+	}
+	return status, nil
+}
+
+func statusID(r *web.Request) (int64, bool) {
+	id, err := r.PathInt("status")
+	return id, err == nil && id > 0
+}
+
+func saved(r *web.Request, err error) *web.Response {
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Stati ordine aggiornati.")
+	return web.RedirectRoute("settings.order-statuses")
+}

@@ -1,21 +1,25 @@
 <script setup lang="ts">
-import { Form, Head, Link } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 
 import AuthCard from '../../../components/AuthCard.vue';
+import AuthForm from '../../../components/AuthForm.vue';
 import Button from '../../../components/Button.vue';
 import FormInput from '../../../components/FormInput.vue';
 import PasswordFields from '../../../components/PasswordFields.vue';
+import { useStoreLanguage } from '../../../composables/storeLanguage';
 
-defineProps<{ email?: string; token?: string }>();
+const { path, text } = useStoreLanguage();
+
+defineProps<{ email?: string; token?: string; csrfToken: string }>();
 </script>
 
 <template>
-    <Head title="Reimposta password" />
+    <Head :title="text('Reimposta password', 'Reset password')" />
 
-    <AuthCard v-if="email && token" title="Reimposta password">
-        <Form
-            action="/reset-password"
-            method="post"
+    <AuthCard v-if="email && token" :title="text('Reimposta password', 'Reset password')">
+        <AuthForm
+            :action="path('/reset-password')"
+            :csrf-token="csrfToken"
             :reset-on-error="['password', 'password_confirmation']"
             class="flex flex-col gap-5"
             v-slot="{ errors, processing }"
@@ -32,20 +36,29 @@ defineProps<{ email?: string; token?: string }>();
                 readonly
             />
             <p v-if="errors.token" role="alert" class="text-sm text-red-700">{{ errors.token }}</p>
-            <PasswordFields label="Nuova password" :error="errors.password" />
+            <PasswordFields :label="text('Nuova password', 'New password')" :error="errors.password" />
             <Button type="submit" :disabled="processing">
-                {{ processing ? 'Salvataggio in corso…' : 'Salva nuova password' }}
+                {{
+                    processing
+                        ? text('Salvataggio in corso…', 'Saving…')
+                        : text('Salva nuova password', 'Save new password')
+                }}
             </Button>
-        </Form>
+        </AuthForm>
     </AuthCard>
 
     <AuthCard
         v-else
-        title="Link di recupero non valido"
-        description="Il link potrebbe essere scaduto o già utilizzato."
+        :title="text('Link di recupero non valido', 'Invalid password reset link')"
+        :description="
+            text(
+                'Il link potrebbe essere scaduto o già utilizzato.',
+                'This link may have expired or already been used.',
+            )
+        "
     >
-        <Link href="/forgot-password" class="w-fit text-sm font-medium text-brand-800 hover:underline">
-            Richiedi un nuovo link
+        <Link :href="path('/forgot-password')" class="w-fit text-sm font-medium text-brand-800 hover:underline">
+            {{ text('Richiedi un nuovo link', 'Request a new link') }}
         </Link>
     </AuthCard>
 </template>

@@ -1,0 +1,39 @@
+package fiscal
+
+import (
+	"context"
+	"slices"
+
+	"go.laravel.com/db"
+
+	"app/support/catalog"
+)
+
+var currencies = []string{"EUR", "USD", "GBP", "CHF", "CAD", "AUD", "NZD", "SEK", "NOK", "DKK", "PLN", "CZK", "RON"}
+
+func Currencies() []string { return slices.Clone(currencies) }
+
+func ValidCurrency(code string) bool { return slices.Contains(currencies, code) }
+
+func (s Settings) CheckCurrency(entered string) error {
+	if entered != "" && entered != s.Currency {
+		return catalog.Invalid("currency", "La valuta del negozio è cambiata. Ricarica la pagina e ricontrolla gli importi.")
+	}
+	return nil
+}
+
+func CurrencyLocked(ctx context.Context) (bool, error) {
+	for _, query := range []*db.Query{
+		db.Table("catalog_products"),
+		db.Table("shop_orders"),
+		db.Table("shop_order_drafts"),
+		db.Table("shop_checkout_methods").WhereRaw("threshold_cents > 0 OR (fee_kind = 'fixed' AND fee_value > 0)"),
+		db.Table("shop_coupons").WhereEq("kind", "fixed"),
+	} {
+		found, err := query.Exists(ctx)
+		if found || err != nil {
+			return found, err
+		}
+	}
+	return false, nil
+}

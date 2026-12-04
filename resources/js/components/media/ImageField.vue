@@ -6,7 +6,7 @@ import Icon from '../Icon.vue';
 import MediaPicker from './MediaPicker.vue';
 import { previewUrl } from '../../types/media';
 
-defineProps<{ label: string; error?: string; excluded?: string[] }>();
+defineProps<{ label: string; error?: string; excluded?: string[]; previewOnly?: boolean }>();
 const value = defineModel<string>({ required: true });
 const open = ref(false);
 const title = useId();
@@ -27,7 +27,7 @@ function assign(files: string[]) {
                 <img v-if="value" :src="previewUrl(value)" :alt="label" class="h-full w-full object-contain" />
                 <Icon v-else name="image" class="text-sabbia-800" />
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div v-if="!previewOnly" class="flex flex-wrap gap-2">
                 <Button icon="image" variant="cielo" :aria-invalid="error ? true : undefined" @click="open = true">{{
                     value ? 'Sostituisci dalla libreria' : 'Scegli dalla libreria'
                 }}</Button>

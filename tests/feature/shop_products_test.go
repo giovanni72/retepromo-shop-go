@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"fmt"
+	"net/url"
 	"testing"
 
 	"app/support/media"
@@ -29,13 +30,16 @@ func TestShopProductVisibilityAndVariantMedia(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	id := insert("catalog_products", db.Values{"name": "Polo", "model": "TEST", "slug": "polo", "minimum_quantity": 5, "packs": 3, "stock": 5, "tax_class_id": catalogID(t, shop, "catalog_tax_classes", "basis_points", 2200), "created_at": now, "updated_at": now})
+	id := insert("catalog_products", db.Values{"name": "Polo", "model": "TEST", "slug": "polo", "minimum_quantity": 5, "packs": 3, "stock": 5, "tax_class_id": catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT"), "created_at": now, "updated_at": now})
 	axis := insert("catalog_options", db.Values{"name": "Colore"})
 	val := insert("catalog_option_values", db.Values{"name": "Nero", "option_id": axis})
 	if err := db.Table("catalog_product_options").Insert(ctx, db.Values{"option_id": axis, "product_id": id, "position": 1}); err != nil {
 		t.Fatal(err)
 	}
 	v := insert("catalog_variants", db.Values{"product_id": id, "sku": "NER", "price_cents": 1200, "stock": 6, "media_id": file, "value_ids": db.NewJSON([]int64{val}), "created_at": now, "updated_at": now})
+	inactiveValue := insert("catalog_option_values", db.Values{"name": "Bianco", "option_id": axis})
+	insert("catalog_variants", db.Values{"product_id": id, "sku": "NASCOSTO-129", "active": false, "price_cents": 1500,
+		"value_ids": db.NewJSON([]int64{inactiveValue}), "created_at": now, "updated_at": now})
 	original := fmt.Sprintf("/catalog-media/%d/original", file)
 	thumb := fmt.Sprintf("/catalog-media/%d/thumbnail", file)
 	shop.Get("/products/polo").AssertNotFound()
@@ -45,21 +49,86 @@ func TestShopProductVisibilityAndVariantMedia(t *testing.T) {
 		t.Fatal(err)
 	}
 	shop.Get("/products").AssertProp("products.total", 1)
-	shop.Get("/products/polo").AssertInertia("Shop/Products/Show").AssertProp("axes.0.values.0.name", "Nero").AssertProp("variants.0.value_ids.0", val).AssertProp("variants.0.image", original).AssertProp("product.available", false).AssertProp("variants.0.available", true)
+	shop.Get("/products/polo").AssertInertia("Shop/Products/Show").AssertProp("axes.0.values.0.name", "Nero").AssertProp("variants.0.value_ids.0", val).AssertProp("variants.0.image", original).AssertProp("product.available", true).AssertProp("variants.0.available", true).AssertProp("variants.0.totals.gross", 1200).AssertProp("variants.0.totals.net", 984).AssertProp("variants.0.totals.tax", 216)
 	if _, err := db.Table("catalog_variants").WhereEq("id", v).Update(ctx, db.Values{"stock": 4}); err != nil {
 		t.Fatal(err)
 	}
-	shop.Get("/products/polo").AssertProp("variants.0.available", false)
+	shop.Get("/products/polo").AssertProp("product.available", false).AssertProp("variants.0.available", false)
 	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"manage_stock": false}); err != nil {
 		t.Fatal(err)
 	}
 	shop.Get("/products/polo").AssertProp("product.available", true).AssertProp("variants.0.available", true)
 	shop.Get(original).AssertOK().AssertHeader("Content-Type", "image/png")
 	shop.Get(thumb).AssertOK()
+	parent := insert("catalog_categories", db.Values{"name": "Abbigliamento", "slug": "abbigliamento"})
+	child := insert("catalog_categories", db.Values{"name": "Polo e maglie", "slug": "maglie", "parent_id": parent})
+	brand := insert("catalog_brands", db.Values{"name": "Marca demo", "slug": "marca-demo"})
+	insert("catalog_brands", db.Values{"name": "Marchio estraneo", "slug": "marchio-estraneo"})
+	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"category_id": child, "brand_id": brand}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/products?q=polo&category=abbigliamento&brand=marca-demo&available=true").
+		AssertProp("products.data.0.price_cents", 1200).AssertProp("categories.1.depth", 1)
+	bridge := insert("catalog_categories", db.Values{"name": "Intermedia nascosta", "slug": "intermedia", "parent_id": parent, "active": false})
+	if _, err := db.Table("catalog_categories").WhereEq("id", child).Update(ctx, db.Values{"parent_id": bridge}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/products?q=nEr&category=abbigliamento&available=true").
+		AssertProp("products.total", 1).AssertProp("products.data.0.slug", "polo").
+		AssertProp("brands.0.slug", "marca-demo").AssertPropMissing("brands.1").AssertPropMissing("categories.1")
+	shop.Get("/products?category=maglie").AssertProp("products.total", 1).AssertProp("categories.1.name", "Polo e maglie")
+	shop.Get("/products?category=intermedia").AssertProp("products.total", 0)
+	shop.Get("/products?q=%25").AssertProp("products.total", 0)
+	shop.Get("/products?q=NASCOSTO-129").AssertProp("products.total", 0)
+	shop.Get("/products?brand=assente").AssertProp("products.total", 0)
+	if _, err := db.Table("catalog_brands").WhereEq("id", brand).Update(ctx, db.Values{"active": false}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/products").AssertProp("products.total", 0)
+	shop.Get("/products/polo").AssertNotFound()
+	shop.Get(original).AssertNotFound()
+	if _, err := db.Table("catalog_brands").WhereEq("id", brand).Update(ctx, db.Values{"active": true}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Table("catalog_variants").WhereEq("id", v).Update(ctx, db.Values{"active": false}); err != nil {
 		t.Fatal(err)
 	}
-	shop.Get("/products/polo").AssertProp("variants", []any{})
+	shop.Get("/products/polo").AssertNotFound()
+	shop.Get("/products?q=nEr").AssertProp("products.total", 0)
 	shop.Get(original).AssertNotFound()
 	shop.Get(thumb).AssertNotFound()
+}
+
+func TestShopCatalogPageSizeAndFilteredPageLinks(t *testing.T) {
+	shop := tests.New(t)
+	taxClass := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(shop.Context(), `
+		INSERT INTO catalog_products (name, model, slug, tax_class_id, price_cents, stock, status, created_at, updated_at)
+		SELECT 'Campione ' || lpad(n::text,2,'0'), 'PAGE-' || n, 'campione-' || n, ?, 1000, 5, 'published', now(), now()
+		FROM generate_series(1,47) n`, taxClass); err != nil {
+		t.Fatal(err)
+	}
+	const listing = "/products?q=campione&available=true"
+	const preference = "retepromo_catalog_page_size"
+	shop.Get(listing).AssertProp("products.per_page", 21).AssertProp("products.to", 21)
+	page := shop.Get(listing+"&per_page=42").AssertCookie(preference, "42").
+		AssertProp("products.total", 47).AssertProp("products.per_page", 42).AssertProp("products.to", 42)
+	next, err := url.Parse(page.Prop[string]("products.next_page_url"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	params := next.Query()
+	if next.Path != "/products" || params.Get("per_page") != "42" || params.Get("page") != "2" ||
+		params.Get("q") != "campione" || params.Get("available") != "true" {
+		t.Fatalf("link di pagina privo dei filtri: %s", next)
+	}
+	shop.Get(next.RequestURI()).AssertProp("products.from", 43).AssertProp("products.to", 47).
+		AssertProp("products.data.0.slug", "campione-43")
+	shop.Get(listing+"&page=999").AssertProp("products.current_page", 2).AssertProp("products.from", 43).
+		AssertProp("products.per_page", 42).AssertCookieMissing(preference)
+	shop.Get("/products?q=assente&page=999").AssertProp("products.current_page", 1).
+		AssertProp("products.total", 0).AssertProp("products.data", []any{})
+	shop.Get(listing + "&per_page=43").AssertStatus(400)
+	shop.Get(listing + "&per_page=abc").AssertStatus(400)
+	shop.NewBrowser().WithCookie(preference, "500").Get(listing).AssertProp("products.per_page", 21)
 }

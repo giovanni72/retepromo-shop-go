@@ -1,0 +1,115 @@
+name: retepromo-shop-demo
+
+x-shop: &shop
+    image: retepromo-shop-demo:local
+    pull_policy: never
+    environment:
+        APP_NAME: RetePromo Shop
+        APP_ENV: local
+        APP_DEBUG: 'false'
+        APP_URL: http://127.0.0.1:${RETEPROMO_DEMO_PORT:-3300}
+        SERVER_HOST: 127.0.0.1
+        SERVER_PORT: '8000'
+        DATABASE_URL: postgres://retepromo_demo:local-demo-only@postgres:5432/retepromo_demo?sslmode=disable
+        CACHE_STORE: database
+        SESSION_DRIVER: database
+        QUEUE_CONNECTION: database
+        MAIL_MAILER: log
+        CATALOG_MEDIA_ROOT: /data/media
+        ERROR_JOURNAL_ROOT: /data/error-journal
+        INERTIA_SSR: 'true'
+        OTEL_SDK_DISABLED: 'true'
+    volumes:
+        - app-data:/data
+
+x-migrated: &migrated
+    migrate:
+        condition: service_completed_successfully
+
+services:
+    postgres:
+        image: postgres:17-alpine
+        environment:
+            POSTGRES_USER: retepromo_demo
+            POSTGRES_PASSWORD: local-demo-only
+            POSTGRES_DB: retepromo_demo
+        volumes:
+            - postgres-data:/var/lib/postgresql/data
+        healthcheck:
+            test: [CMD, pg_isready, -h, 127.0.0.1, -U, retepromo_demo, -d, retepromo_demo]
+            interval: 2s
+            timeout: 3s
+            retries: 30
+
+    migrate:
+        <<: *shop
+        build:
+            context: .
+            dockerfile: docker/demo/Dockerfile
+        command: [migrate]
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    app:
+        <<: *shop
+        command: [serve]
+        depends_on: *migrated
+        ports:
+            - '127.0.0.1:${RETEPROMO_DEMO_PORT:-3300}:8080'
+        healthcheck:
+            test: [CMD, curl, --fail, --silent, http://127.0.0.1:8000/health/ready]
+            interval: 3s
+            timeout: 3s
+            retries: 30
+        stop_grace_period: 30s
+
+    ssr:
+        image: retepromo-shop-demo:local
+        pull_policy: never
+        entrypoint: [node, bootstrap/ssr/app.js]
+        network_mode: service:app
+        depends_on:
+            app:
+                condition: service_started
+                restart: true
+        healthcheck:
+            test: [CMD, curl, --fail, --silent, http://127.0.0.1:13714/health]
+            interval: 3s
+            timeout: 3s
+            retries: 30
+
+    queue:
+        <<: *shop
+        command: [queue:work]
+        depends_on: *migrated
+        stop_grace_period: 30s
+
+    scheduler:
+        <<: *shop
+        command: [schedule:work]
+        depends_on: *migrated
+        stop_grace_period: 30s
+
+    proxy:
+        image: nginx:stable-alpine
+        user: '101:101'
+        entrypoint: [nginx, -g, 'daemon off;']
+        network_mode: service:app
+        depends_on:
+            app:
+                condition: service_healthy
+                restart: true
+            ssr:
+                condition: service_healthy
+        volumes:
+            - ./docker/demo/nginx.conf:/etc/nginx/nginx.conf:ro
+        healthcheck:
+            test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/health/ready]
+            interval: 3s
+            timeout: 3s
+            retries: 30
+
+volumes:
+    app-data:
+    postgres-data:

@@ -46,6 +46,7 @@ Create and publish a version tag when the user explicitly requests a release or 
 
 Load the relevant skill under `.agents/skills/` when working on these areas:
 
+- `upgrading-laravel-go` — Upgrading `go.laravel.com`, applying the installed release's upgrade guide, and verifying the application.
 - `writing-laravel-go-apps` — Locating version-matched framework docs, application structure, resource handlers, action functions, and Go style.
 - `database-and-models` — Models, queries, relationships, forward-only migrations, schema builder, and factories.
 - `validation-and-input` — Typed request bodies (`r.Validate`), query structs (`r.Query`), `validation.For` rules, and custom rules.

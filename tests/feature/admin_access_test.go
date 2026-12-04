@@ -1,0 +1,117 @@
+package feature_test
+
+import (
+	"fmt"
+	"net/url"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/factory"
+
+	"app/database/factories"
+	"app/models"
+	"app/tests"
+)
+
+func TestAdministratorRolesProtectRoutesAndRevokeSessions(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	const roles = "/admin/settings/roles"
+	const staff = "/admin/settings/administrators"
+	const password = "Una-password-di-prova-2026"
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	admin.AssertDatabaseHas("users", db.Values{"id": owner.ID, "admin_role_id": models.OwnerRoleID, "admin_active": true})
+	admin.Get(roles).AssertInertia("Admin/Access/Roles").AssertProp("roles.0.protected", true)
+	admin.Get(staff).AssertInertia("Admin/Access/Administrators").AssertProp("administrators.total", 1)
+
+	ordersRole := map[string]any{"name": "Lettura ordini", "permissions": []string{"overview.read", "orders.read"}}
+	admin.PostJSON(roles, ordersRole).AssertRedirect(roles)
+	orderRoleID := catalogID(t, admin, "admin_roles", "name", "Lettura ordini")
+	admin.PostJSON(roles, map[string]any{"name": "Sconosciuto", "permissions": []string{"unknown.write"}}).AssertUnprocessable()
+	admin.PostJSON(roles, map[string]any{"name": "lettura ordini", "permissions": []string{}}).AssertUnprocessable()
+	ownerRoleURL := fmt.Sprintf("%s/%d", roles, models.OwnerRoleID)
+	admin.PutJSON(ownerRoleURL, map[string]any{"name": "Altro", "permissions": []string{}, "revision": 0}).AssertForbidden()
+	admin.DeleteJSON(ownerRoleURL, map[string]any{"revision": 0}).AssertForbidden()
+	admin.PutJSON(fmt.Sprintf("%s/%d", staff, owner.ID), map[string]any{
+		"role_id": orderRoleID, "active": true, "revision": 0,
+	}).AssertUnprocessable().AssertJSONPath("errors.active.0", "Deve rimanere almeno un proprietario attivo.")
+
+	email := "lettore-ordini@example.test"
+	admin.PostJSON(staff, map[string]any{"name": "Ada", "email": email, "password": password, "role_id": orderRoleID}).AssertRedirect(staff)
+	staffID := catalogID(t, admin, "users", "email", email)
+	staffURL := fmt.Sprintf("%s/%d", staff, staffID)
+	roleURL := fmt.Sprintf("%s/%d", roles, orderRoleID)
+	admin.DeleteJSON(roleURL, map[string]any{"revision": 0}).AssertUnprocessable()
+	reader := admin.NewBrowser()
+	reader.Post("/admin/login", credentials(email, password)).AssertRedirect("/admin")
+	reader.Get("/admin").AssertProp("adminPermissions", []string{"orders.read", "overview.read"}).
+		AssertProp("overview.orders.total", 0).AssertProp("sales.metric", "amount")
+	reader.Get("/admin/orders").AssertOK()
+	for _, path := range []string{
+		"/admin/catalog/products", "/admin/catalog/customers", "/admin/media", "/admin/catalog/taxes",
+		"/admin/settings/regional", "/admin/content/pages", "/admin/orders/drafts", "/admin/diagnostics", roles, staff,
+	} {
+		reader.Get(path).AssertForbidden()
+	}
+	reader.PostJSON("/admin/orders/1/events", map[string]any{"action": "payment"}).AssertForbidden()
+	reader.PostJSON("/admin/orders/1/payment/refund", nil).AssertForbidden()
+	reader.PutJSON("/admin/orders/1/status/current", nil).AssertForbidden()
+	reader.PostJSON(staff, map[string]any{"role_id": models.OwnerRoleID}).AssertForbidden()
+
+	ordersRole["revision"], ordersRole["permissions"] = 0, []string{"overview.read", "orders.write"}
+	admin.PutJSON(roleURL, ordersRole).AssertRedirect(roles)
+	admin.PutJSON(roleURL, ordersRole).AssertUnprocessable()
+	reader.Get("/admin/orders").AssertRedirect("/admin/login")
+	reader.Post("/admin/login", credentials(email, password)).AssertRedirect("/admin")
+	reader.Get("/admin").AssertProp("adminPermissions", []string{"orders.read", "orders.write", "overview.read"})
+	reader.WithoutRedirects().PostJSON("/admin/orders/drafts", map[string]any{}).AssertStatus(302)
+	reader.Get("/admin/orders/drafts/customers?q=ada").AssertForbidden()
+	reader.Get("/admin/orders/drafts/customers/1").AssertForbidden()
+	draftID := catalogID(t, admin, "shop_order_drafts", "admin_id", staffID)
+	draftURL := fmt.Sprintf("/admin/orders/drafts/%d", draftID)
+	reader.PutJSON(draftURL, map[string]any{
+		"revision": 0, "details": map[string]any{"customer_id": 1},
+	}).AssertForbidden()
+	for _, action := range []string{"customers", "customer:1"} {
+		reader.Post(draftURL, url.Values{
+			"_method": {"PUT"}, "native": {"true"}, "revision": {"0"}, "action": {action},
+		}).AssertForbidden()
+	}
+
+	admin.PutJSON(staffURL, map[string]any{"role_id": orderRoleID, "active": false, "revision": 1}).AssertRedirect(staff)
+	admin.PutJSON(staffURL, map[string]any{"role_id": orderRoleID, "active": true, "revision": 2}).AssertRedirect(staff)
+	reader.Get("/admin/orders").AssertRedirect("/admin/login")
+	admin.PutJSON(staffURL, map[string]any{"role_id": orderRoleID, "active": false, "revision": 3}).AssertRedirect(staff)
+	reader.From("/admin/login").Post("/admin/login", credentials(email, password)).AssertRedirectBackWithErrors("email")
+}
+
+func TestDelegatedAdministratorCannotGrantOrChangeHigherPermissions(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	const roles = "/admin/settings/roles"
+	const staff = "/admin/settings/administrators"
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	admin.PostJSON(roles, map[string]any{"name": "Delegato", "permissions": []string{"roles.write", "users.write", "brands.read"}}).AssertRedirect(roles)
+	roleID := catalogID(t, admin, "admin_roles", "name", "Delegato")
+	delegate := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &roleID
+	}))
+	operator := admin.NewBrowser().ActingAs(&delegate)
+	operator.Get("/admin").AssertInertia("Admin/Dashboard").
+		AssertProp("adminPermissions", []string{"brands.read", "roles.read", "roles.write", "users.read", "users.write"})
+	operator.Get("/admin/catalog/references").AssertOK().AssertProp("entries.categories", []any{})
+	operator.PostJSON("/admin/catalog/references/brands", map[string]any{"name": "Prova"}).AssertForbidden()
+	operator.PostJSON("/admin/catalog/references/categories", map[string]any{"name": "Prova"}).AssertForbidden()
+	operator.PostJSON(roles, map[string]any{"name": "Indebito", "permissions": []string{"orders.write"}}).AssertForbidden()
+	operator.PutJSON(fmt.Sprintf("%s/%d", staff, owner.ID), map[string]any{"role_id": roleID, "active": false, "revision": 0}).AssertForbidden()
+	operator.PostJSON(staff, map[string]any{
+		"name": "Proprietario indebito", "email": "non-creato@example.test",
+		"password": "Una-password-di-prova-2026", "role_id": models.OwnerRoleID,
+	}).AssertForbidden()
+	operator.PostJSON(roles, map[string]any{"name": "Lettura marchi", "permissions": []string{"brands.read"}}).AssertRedirect(roles)
+	subordinate := catalogID(t, admin, "admin_roles", "name", "Lettura marchi")
+	operator.PostJSON(staff, map[string]any{
+		"name": "Lettore marchi", "email": "lettore-marchi@example.test",
+		"password": "Una-password-di-prova-2026", "role_id": subordinate,
+	}).AssertRedirect(staff)
+}

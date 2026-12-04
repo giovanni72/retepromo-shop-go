@@ -1,10 +1,97 @@
 package dashboard
 
 import (
+	"context"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
+
+	"app/support/adminaccess"
+	"app/support/checkout"
 )
 
 func Show(r *web.Request) *web.Response {
-	return inertia.Render("Admin/Dashboard")
+	actor := adminaccess.Current(r)
+	props := inertia.Props{}
+	if !actor.Has(adminaccess.OverviewRead) {
+		return inertia.Render("Admin/Dashboard", props)
+	}
+	props["overview"] = inertia.Lazy(func(ctx context.Context) (overview, error) {
+		return loadOverview(ctx, actor)
+	})
+	if !actor.Has(adminaccess.OrdersRead) {
+		return inertia.Render("Admin/Dashboard", props)
+	}
+	filters := salesFilter{Period: "30d", Metric: "amount"}
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+	filters.Statuses = r.URL.Query()["status"]
+	period, ok := salesPeriods[filters.Period]
+	if !ok || (filters.Metric != "amount" && filters.Metric != "orders") {
+		return web.Abort(400)
+	}
+	props["sales"] = inertia.Lazy(func(ctx context.Context) (salesHistory, error) {
+		return loadSales(ctx, filters, period)
+	})
+	props["recentOrders"] = inertia.Lazy(recentOrders)
+	return inertia.Render("Admin/Dashboard", props)
+}
+
+type overview struct {
+	Orders            checkout.OrderCounts `json:"orders"`
+	Customers         int64                `json:"customers"`
+	RecentCustomers   int64                `json:"recent_customers"`
+	Products          int64                `json:"products"`
+	PublishedProducts int64                `json:"published_products"`
+	PublishedPages    int64                `json:"published_pages"`
+}
+
+func loadOverview(ctx context.Context, actor adminaccess.Role) (overview, error) {
+	query := db.Table("store_regional_settings").WhereEq("id", 1)
+	customers, products, pages := actor.Has(adminaccess.CustomersRead), actor.Has(adminaccess.ProductsRead), actor.Has(adminaccess.PagesRead)
+	if customers {
+		query = query.SelectRaw("(SELECT count(*) FROM customers) AS customers").
+			SelectRaw("(SELECT count(*) FROM customers WHERE created_at >= ?) AS recent_customers", date.Now(ctx).UTC().AddDate(0, 0, -30))
+	}
+	if products {
+		query = query.SelectRaw("(SELECT count(*) FROM catalog_products) AS products").
+			SelectRaw("(SELECT count(*) FROM catalog_products WHERE status = 'published') AS published_products")
+	}
+	if pages {
+		query = query.SelectRaw("(SELECT count(*) FROM store_pages WHERE published) AS published_pages")
+	}
+	var result overview
+	var err error
+	if customers || products || pages {
+		result, err = query.First[overview](ctx)
+		if err != nil {
+			return result, err
+		}
+	}
+	if actor.Has(adminaccess.OrdersRead) {
+		result.Orders, err = checkout.CountOrders(ctx)
+	}
+	return result, err
+}
+
+type recentOrder struct {
+	ID            int64                         `json:"id"`
+	Reference     string                        `json:"reference"`
+	CustomerName  string                        `json:"customer_name"`
+	Status        string                        `json:"status"`
+	DisplayStatus db.JSON[checkout.OrderStatus] `json:"display_status"`
+	Currency      string                        `json:"currency"`
+	GrossCents    int64                         `json:"gross_cents,string"`
+	CreatedAt     time.Time                     `json:"created_at"`
+}
+
+func recentOrders(ctx context.Context) ([]recentOrder, error) {
+	return checkout.WithStatus(checkout.Orders.Select("id", "reference", "status", "gross_cents", "created_at")).
+		SelectRaw("coalesce(snapshot->>'name', '') AS customer_name").
+		WhereLe("created_at", date.Now(ctx).UTC()).
+		OrderByDesc("created_at").OrderByDesc("id").Limit(6).Get[recentOrder](ctx)
 }

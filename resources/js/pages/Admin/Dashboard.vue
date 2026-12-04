@@ -1,40 +1,171 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps, usePage } from '@inertiajs/vue3';
+import { useAdminPermissions } from '../../composables/adminPermissions';
+import { useRegionalDate } from '../../composables/regionalDate';
+import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 import Card from '../../components/Card.vue';
 import Icon from '../../components/Icon.vue';
-import type { NavItem } from '../../types/navigation';
+import SalesHistory, { type SalesHistory as SalesData } from '../../components/dashboard/SalesHistory.vue';
+import type { IconName } from '../../components/icons';
+import StatusLabel from '../../components/orders/StatusLabel.vue';
+import { minorMoney } from '../../types/catalog';
+import { orderStatus, type Order } from '../../types/orders';
 
+const props = defineProps<{
+    overview?: {
+        orders: { total: number; payment: number; shipment: number };
+        customers: number;
+        recent_customers: number;
+        products: number;
+        published_products: number;
+        published_pages: number;
+    };
+    sales?: SalesData;
+    recentOrders?: (Pick<
+        Order,
+        'id' | 'reference' | 'status' | 'display_status' | 'currency' | 'gross_cents' | 'created_at'
+    > & {
+        customer_name: string;
+    })[];
+}>();
 setLayoutProps({ title: 'Dashboard' });
-
-const page = usePage();
-const storefront: NavItem[] = [
-    { label: 'Sito pubblico', href: '/', icon: 'home' },
-    { label: 'Promozioni', href: '/promotions', icon: 'tag' },
+type Metric = { label: string; value: number; href: string; attention?: boolean };
+type Group = { title: string; icon: IconName; permission: string; metrics: Metric[] };
+const can = useAdminPermissions();
+const groups = computed<Group[]>(() => {
+    const overview = props.overview;
+    if (!overview) return [];
+    const groups: Group[] = [
+        {
+            title: 'Ordini',
+            permission: 'orders.read',
+            icon: 'cart',
+            metrics: [
+                { label: 'Totale ordini', value: overview.orders.total, href: '/admin/orders' },
+                {
+                    label: 'Da incassare',
+                    value: overview.orders.payment,
+                    href: '/admin/orders?work=payment',
+                    attention: true,
+                },
+                {
+                    label: 'Da evadere',
+                    value: overview.orders.shipment,
+                    href: '/admin/orders?work=shipment',
+                    attention: true,
+                },
+            ],
+        },
+        {
+            title: 'Clienti',
+            permission: 'customers.read',
+            icon: 'users',
+            metrics: [
+                { label: 'Clienti registrati', value: overview.customers, href: '/admin/catalog/customers' },
+                { label: 'Nuovi in 30 giorni', value: overview.recent_customers, href: '/admin/catalog/customers' },
+            ],
+        },
+        {
+            title: 'Catalogo',
+            permission: 'products.read',
+            icon: 'box',
+            metrics: [
+                { label: 'Prodotti totali', value: overview.products, href: '/admin/catalog/products' },
+                {
+                    label: 'Prodotti pubblicati',
+                    value: overview.published_products,
+                    href: '/admin/catalog/products?status=published',
+                },
+            ],
+        },
+        {
+            title: 'Contenuti',
+            permission: 'pages.read',
+            icon: 'folder',
+            metrics: [{ label: 'Pagine pubblicate', value: overview.published_pages, href: '/admin/content/pages' }],
+        },
+    ];
+    return groups.filter((group) => can(group.permission));
+});
+const integer = new Intl.NumberFormat('it-IT');
+const storefront = [
+    { label: 'Sito pubblico', href: '/', icon: 'home' as const },
+    { label: 'Promozioni', href: '/promotions', icon: 'tag' as const },
 ];
+const regionalDate = useRegionalDate();
 </script>
 
 <template>
     <Head title="Dashboard" />
 
-    <section class="rounded-xl border border-zinc-200 bg-white px-5 py-7 shadow-xs sm:px-7">
-        <p class="text-sm font-semibold text-brand-800">Area amministrativa</p>
-        <h2 class="mt-2 text-3xl font-semibold tracking-tight text-zinc-900">
-            {{ page.props.admin ? `Ciao, ${page.props.admin.name}` : 'Panoramica del negozio' }}
-        </h2>
-    </section>
+    <div v-if="groups.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section
+            v-for="group in groups"
+            :key="group.title"
+            class="rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-xs"
+        >
+            <h2 class="flex items-center gap-2 pb-2 text-sm font-semibold text-zinc-900">
+                <Icon :name="group.icon" size="sm" class="text-brand-800" /> {{ group.title }}
+            </h2>
+            <dl class="divide-y divide-zinc-100">
+                <div
+                    v-for="metric in group.metrics"
+                    :key="metric.label"
+                    class="flex items-baseline justify-between gap-2 py-2 text-sm"
+                >
+                    <dt>
+                        <Link :href="metric.href" class="text-zinc-700 hover:text-brand-800 hover:underline">{{
+                            metric.label
+                        }}</Link>
+                    </dt>
+                    <dd
+                        class="font-semibold tabular-nums"
+                        :class="metric.attention && metric.value ? 'text-amber-800' : 'text-zinc-950'"
+                    >
+                        {{ integer.format(metric.value) }}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+    </div>
+
+    <SalesHistory v-if="sales" :sales="sales" />
 
     <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Card title="Ultimi ordini">
-            <div class="flex items-start gap-4 py-3">
-                <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-zinc-100 text-zinc-600">
-                    <Icon name="cart" />
-                </span>
-                <div class="flex flex-col gap-1">
-                    <p class="text-sm font-medium text-zinc-900">La gestione ordini è in preparazione</p>
-                    <p class="text-sm text-zinc-600">Qui vedrai gli ultimi ordini quando il modulo sarà disponibile.</p>
-                </div>
-            </div>
+        <Card v-if="recentOrders" title="Ultimi ordini">
+            <template #actions>
+                <Link
+                    href="/admin/orders"
+                    class="text-sm font-semibold whitespace-nowrap text-brand-800 hover:underline"
+                >
+                    Tutti gli ordini
+                </Link>
+            </template>
+            <p v-if="!recentOrders.length" class="text-sm text-zinc-600">Nessun ordine registrato.</p>
+            <ul v-else class="divide-y divide-zinc-100">
+                <li
+                    v-for="order in recentOrders"
+                    :key="order.id"
+                    class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                >
+                    <div class="min-w-0">
+                        <Link :href="'/admin/orders/' + order.id" class="font-semibold text-brand-800 hover:underline">
+                            {{ order.reference }}<span v-if="order.customer_name"> · {{ order.customer_name }}</span>
+                        </Link>
+                        <p class="text-xs text-zinc-600">{{ regionalDate(order.created_at) }}</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <StatusLabel
+                            :name="order.display_status?.name_it ?? orderStatus[order.status]"
+                            :color="order.display_status?.color"
+                        />
+                        <span class="font-semibold tabular-nums text-zinc-950">{{
+                            minorMoney(order.gross_cents, order.currency)
+                        }}</span>
+                    </div>
+                </li>
+            </ul>
         </Card>
 
         <Card title="Vetrina">
@@ -43,9 +174,9 @@ const storefront: NavItem[] = [
                     v-for="item in storefront"
                     :key="item.href"
                     :href="item.href"
-                    class="flex min-h-11 items-center gap-3 px-1 text-sm font-medium text-zinc-700 transition-colors hover:text-brand-800"
+                    class="flex min-h-11 items-center gap-3 px-1 text-sm font-medium text-zinc-700 hover:text-brand-800"
                 >
-                    <Icon v-if="item.icon" :name="item.icon" />
+                    <Icon :name="item.icon" />
                     <span class="grow">{{ item.label }}</span>
                     <Icon name="external" size="md" />
                 </Link>

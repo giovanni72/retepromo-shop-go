@@ -1,17 +1,43 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { watchEffect } from 'vue';
 
 import AppLogo from '../components/AppLogo.vue';
+import AuthForm from '../components/AuthForm.vue';
+import Button from '../components/Button.vue';
+import FormSelect from '../components/FormSelect.vue';
 import Toaster from '../components/Toaster.vue';
 import Icon from '../components/Icon.vue';
+import { useAdminLanguage } from '../composables/adminLanguage';
 import type { NavItem } from '../types/navigation';
 
-defineProps<{ title: string; description: string; returnLink: NavItem }>();
+defineProps<{
+    title: string;
+    description: string;
+    returnLink: NavItem;
+    wide?: boolean;
+    csrfToken: string;
+    accessTarget: 'login' | 'forgot' | 'reset' | 'setup' | 'assisted';
+    resetAccess?: { email: string; token: string };
+}>();
+
+const { locale, t } = useAdminLanguage();
+const languages = [
+    { value: 'it', label: 'Italiano' },
+    { value: 'en', label: 'English' },
+];
+
+watchEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.lang = locale.value;
+});
 </script>
 
 <template>
     <div class="flex min-h-screen items-center justify-center bg-zinc-100 px-4 py-8 font-sans text-zinc-900">
-        <main class="w-full max-w-md overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
+        <main
+            class="w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm"
+            :class="wide ? 'max-w-2xl' : 'max-w-md'"
+        >
             <div class="flex items-center bg-zinc-900 px-6 py-5 sm:px-8">
                 <AppLogo href="/admin/login" inverted />
             </div>
@@ -24,6 +50,29 @@ defineProps<{ title: string; description: string; returnLink: NavItem }>();
 
                 <Toaster />
                 <slot />
+
+                <AuthForm
+                    action="/admin/language"
+                    :csrf-token="csrfToken"
+                    class="flex flex-wrap items-end gap-3 border-t border-zinc-200 pt-4"
+                    v-slot="{ errors, processing }"
+                >
+                    <input type="hidden" name="target" :value="accessTarget" />
+                    <template v-if="resetAccess">
+                        <input type="hidden" name="email" :value="resetAccess.email" />
+                        <input type="hidden" name="token" :value="resetAccess.token" />
+                    </template>
+                    <FormSelect
+                        id="access-language"
+                        name="locale"
+                        :label="t('Lingua del pannello', 'Admin language')"
+                        :model-value="locale"
+                        :options="languages"
+                        :error="errors.locale ?? errors.target"
+                        class="grow"
+                    />
+                    <Button type="submit" variant="sabbia" :disabled="processing">{{ t('Applica', 'Apply') }}</Button>
+                </AuthForm>
 
                 <Link
                     :href="returnLink.href"

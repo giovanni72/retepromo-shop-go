@@ -1,31 +1,193 @@
 package routes
 
 import (
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
+	"app/handlers/admin/catalogattributes"
+	"app/handlers/admin/catalogimportjobs"
 	"app/handlers/admin/catalogoptions"
 	"app/handlers/admin/catalogoptionvalues"
 	"app/handlers/admin/catalogreferences"
+	"app/handlers/admin/checkoutmethods"
+	"app/handlers/admin/coupons"
+	"app/handlers/admin/customerdirectory"
+	"app/handlers/admin/customergroups"
+	"app/handlers/admin/koalaimports"
+	"app/handlers/admin/koalataxonomy"
+	"app/handlers/admin/productattributes"
+	"app/handlers/admin/productbatches"
+	"app/handlers/admin/productcolumns"
 	"app/handlers/admin/products"
 	"app/handlers/admin/productvariants"
+	"app/handlers/admin/taxes"
+	"app/support/adminaccess"
 )
 
 func adminCatalog(route *routing.Router) {
+	checkoutRead := adminaccess.RequireAny(adminaccess.SettingsRead)
+	checkoutWrite := adminaccess.RequireAny(adminaccess.SettingsWrite)
+	route.Get("/settings/coupons", coupons.Index).Middleware(checkoutRead)
+	route.Get("/settings/coupons/new", coupons.Create).Middleware(checkoutWrite)
+	route.Post("/settings/coupons/new", coupons.StoreFromEditor).Middleware(checkoutWrite)
+	route.Get("/settings/coupons/{coupon}", coupons.Edit).Middleware(checkoutRead)
+	route.Put("/settings/coupons/{coupon}", coupons.UpdateFromEditor).Middleware(checkoutWrite)
+	route.Get("/settings/countries", checkoutmethods.Countries).Middleware(checkoutRead)
+	route.Put("/settings/countries", checkoutmethods.SaveCountries).Middleware(checkoutWrite)
+	for _, family := range []checkoutmethods.Family{checkoutmethods.Shipping, checkoutmethods.Payments} {
+		path := "/settings/" + string(family)
+		route.Get(path, family.Index).Middleware(checkoutRead)
+		route.Get(path+"/new", family.Create).Middleware(checkoutWrite)
+		route.Post(path+"/new", family.Store).Middleware(checkoutWrite)
+		route.Get(path+"/{method}", family.Edit).Middleware(checkoutRead)
+		route.Put(path+"/{method}", family.Update).Middleware(checkoutWrite)
+		route.Delete(path+"/{method}", family.Destroy).Middleware(checkoutWrite)
+	}
+	taxRead := adminaccess.RequireAny(adminaccess.TaxesRead)
+	taxWrite := adminaccess.RequireAny(adminaccess.TaxesWrite)
+	route.Get("/settings/taxes", taxes.Preferences).Middleware(taxRead)
+	route.Put("/settings/taxes", taxes.SavePreferences).Middleware(taxWrite)
+	route.Put("/settings/taxes/charge-classes", taxes.SaveChargeClasses).Middleware(taxWrite)
+	route.Get("/settings/taxes/preview", taxes.Preview).Middleware(taxRead)
+	route.Get("/settings/taxes/coverage", taxes.Coverage).Middleware(taxRead)
+	for _, directory := range []taxes.Directory{taxes.Rates, taxes.Classes, taxes.Zones} {
+		path := "/settings/taxes/" + string(directory)
+		route.Get(path, directory.Index).Middleware(taxRead)
+		route.Get(path+"/new", directory.Create).Middleware(taxWrite)
+		route.Post(path+"/new", directory.Store).Middleware(taxWrite)
+		route.Get(path+"/{entry}", directory.Edit).Middleware(taxRead)
+		route.Put(path+"/{entry}", directory.Update).Middleware(taxWrite)
+		route.Delete(path+"/{entry}", directory.Destroy).Middleware(taxWrite)
+	}
 	route.Prefix("/catalog").Group(func(route *routing.Router) {
-		route.Get("/products", products.Index).Name("catalog.products")
-		route.Get("/products/new", products.Create)
-		route.Post("/products", products.Store)
-		route.Get("/products/{product}", products.Edit).Name("catalog.products.edit")
-		route.Put("/products/{product}", products.Update)
-		route.Delete("/products/{product}", products.Destroy)
-		route.Get("/products/{product}/variants", productvariants.Index).Name("catalog.variants")
-		route.Post("/products/{product}/variants", productvariants.Store)
-		route.Put("/products/{product}/variants/{variant}", productvariants.Update)
-		route.Delete("/products/{product}/variants/{variant}", productvariants.Destroy)
-		route.Get("/options", catalogoptions.Index).Name("catalog.options")
-		route.Post("/options", catalogoptions.Store)
-		route.Post("/options/{option}/values", catalogoptionvalues.Store)
-		route.Get("/references", catalogreferences.Index).Name("catalog.references")
+		route.Get("/products", products.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead)).Name("catalog.products")
+		route.Get("/products/new", products.Create).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Get("/products/import", products.ImportPage).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Post("/products/import/preview", products.ImportPreview).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite)).Limits(web.Limits{Body: 8 * products.ImportLimit})
+		route.Post("/products/import", products.ImportStore).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite)).Limits(web.Limits{Body: 8 * products.ImportLimit})
+		route.Get("/products/import/koala", koalaimports.Create).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Post("/products/import/koala/brands", koalaimports.Brands).
+			Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite), middleware.ThrottlePerMinute(8).WithBucket("koala-source-brands"))
+		route.Post("/products/import/koala", koalaimports.Store).
+			Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite), middleware.ThrottlePerMinute(6).WithBucket("koala-source-import"))
+		importAccess := adminaccess.RequireAny(adminaccess.ProductsWrite, adminaccess.CategoriesWrite, adminaccess.BrandsWrite)
+		route.Get("/products/import/jobs", catalogimportjobs.Index).Middleware(importAccess).Name("catalog.import.jobs")
+		route.Get("/products/import/jobs/{job}", catalogimportjobs.Show).Middleware(importAccess).Name("catalog.import.jobs.show")
+		route.Put("/products/import/jobs/{job}", catalogimportjobs.Update).Middleware(importAccess)
+		route.Get("/products/related-candidates", products.Related).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead))
+		route.Post("/products", products.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		batchAccess := adminaccess.RequireAny(adminaccess.ProductsWrite)
+		route.Post("/products/bulk", productbatches.Store).Middleware(batchAccess).Limits(web.Limits{Fields: productbatches.FieldLimit})
+		route.Get("/products/bulk", productbatches.Show).Middleware(batchAccess)
+		route.Put("/products/bulk", productbatches.Update).Middleware(batchAccess).Limits(web.Limits{Fields: productbatches.FieldLimit})
+		route.Put("/products/columns", productcolumns.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead))
+		route.Get("/products/{product}", products.Edit).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead)).Name("catalog.products.edit")
+		route.Put("/products/{product}", products.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Delete("/products/{product}", products.Destroy).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Get("/products/{product}/variants", productvariants.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead)).Name("catalog.variants")
+		route.Get("/products/{product}/variants/new", productvariants.Create).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Get("/products/{product}/variants/{variant}", productvariants.Edit).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead))
+		route.Post("/products/{product}/variants", productvariants.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Put("/products/{product}/variants/{variant}", productvariants.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Delete("/products/{product}/variants/{variant}", productvariants.Destroy).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		attributeRead := adminaccess.RequireAny(adminaccess.ProductsRead)
+		attributeWrite := adminaccess.RequireAny(adminaccess.ProductsWrite)
+		route.Get("/attributes", catalogattributes.Items.Index).Middleware(attributeRead).Name("catalog.attributes")
+		route.Get("/attribute-groups", catalogattributes.Groups.Index).Middleware(attributeRead)
+		for _, resource := range []struct {
+			path      string
+			directory catalogattributes.Directory
+		}{{"/attributes", catalogattributes.Items}, {"/attribute-groups", catalogattributes.Groups}} {
+			route.Get(resource.path+"/new", resource.directory.Create).Middleware(attributeWrite)
+			route.Post(resource.path+"/new", resource.directory.Store).Middleware(attributeWrite)
+			route.Get(resource.path+"/{entry}", resource.directory.Edit).Middleware(attributeRead)
+			route.Put(resource.path+"/{entry}", resource.directory.Update).Middleware(attributeWrite)
+			route.Delete(resource.path+"/{entry}", resource.directory.Destroy).Middleware(attributeWrite)
+		}
+		route.Get("/products/{product}/attributes/new", productattributes.Create).Middleware(attributeWrite)
+		route.Post("/products/{product}/attributes/new", productattributes.Store).Middleware(attributeWrite)
+		route.Get("/products/{product}/attributes/{attribute}", productattributes.Edit).Middleware(attributeRead)
+		route.Put("/products/{product}/attributes/{attribute}", productattributes.Update).Middleware(attributeWrite)
+		route.Delete("/products/{product}/attributes/{attribute}", productattributes.Destroy).Middleware(attributeWrite)
+		route.Post("/attributes/{kind}", catalogattributes.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Put("/attributes/{kind}/{entry}", catalogattributes.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Delete("/attributes/{kind}/{entry}", catalogattributes.Destroy).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Get("/options", catalogoptions.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead)).Name("catalog.options")
+		route.Post("/options", catalogoptions.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Get("/options/{option}", catalogoptions.Edit).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead))
+		route.Put("/options/{option}", catalogoptions.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Delete("/options/{option}", catalogoptions.Destroy).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Post("/options/{option}/values", catalogoptionvalues.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Put("/options/{option}/values/{value}", catalogoptionvalues.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Delete("/options/{option}/values/{value}", catalogoptionvalues.Destroy).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Get("/references", catalogreferences.Index).Middleware(adminaccess.RequireAny(adminaccess.CategoriesRead, adminaccess.BrandsRead)).Name("catalog.references")
+		taxonomyAccess := adminaccess.RequireAny(adminaccess.CategoriesWrite, adminaccess.BrandsWrite)
+		route.Get("/references/import/koala", koalataxonomy.Create).Middleware(taxonomyAccess)
+		route.Post("/references/import/koala", koalataxonomy.Store).
+			Middleware(taxonomyAccess, middleware.ThrottlePerMinute(6).WithBucket("koala-taxonomy"))
 		route.Post("/references/{kind}", catalogreferences.Store)
+		route.Put("/references/{kind}/{reference}", catalogreferences.Update)
+		route.Delete("/references/{kind}/{reference}", catalogreferences.Destroy)
+		for _, directory := range []catalogreferences.Directory{catalogreferences.Categories, catalogreferences.Brands} {
+			path := "/" + string(directory)
+			route.Get(path, directory.Index)
+			route.Get(path+"/new", directory.Create)
+			route.Post(path+"/new", directory.Store)
+			route.Get(path+"/{reference}", directory.Edit)
+			route.Post(path+"/{reference}", directory.Update)
+			route.Delete(path+"/{reference}", directory.Destroy)
+		}
+		route.Get("/customers", customerdirectory.Index).Middleware(adminaccess.RequireAny(adminaccess.CustomersRead)).Name("catalog.customers")
+		route.Get("/customers/new", customerdirectory.Create).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Post("/customers", customerdirectory.Store).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Get("/customers/{customer}", customerdirectory.Edit).Middleware(adminaccess.RequireAny(adminaccess.CustomersRead)).Name("catalog.customers.edit")
+		route.Put("/customers/{customer}", customerdirectory.Update).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Get("/customers/{customer}/addresses/new", customerdirectory.Address).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Get("/customers/{customer}/addresses/{address}", customerdirectory.Address).Middleware(adminaccess.RequireAny(adminaccess.CustomersRead))
+		route.Post("/customers/{customer}/addresses", customerdirectory.StoreAddress).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Put("/customers/{customer}/addresses/{address}", customerdirectory.UpdateAddress).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Delete("/customers/{customer}/addresses/{address}", customerdirectory.DeleteAddress).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Put("/customers/{customer}/billing", customerdirectory.UpdateBilling).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Delete("/customers/{customer}/billing", customerdirectory.DeleteBilling).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Post("/customers/{customer}/access", customerdirectory.Revoke).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Get("/customers/{customer}/recovery", customerdirectory.CreateRecovery).
+			Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Post("/customers/{customer}/recovery", customerdirectory.StoreRecovery).
+			Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Get("/customer-groups", customergroups.Index).Middleware(adminaccess.RequireAny(adminaccess.CustomersRead)).Name("catalog.customer-groups")
+		route.Get("/customer-groups/new", customergroups.Create).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Post("/customer-groups/new", customergroups.StoreFromEditor).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Post("/customer-groups", customergroups.Store).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Put("/customer-groups/guest", customergroups.UpdateGuest).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Get("/customer-groups/{group}", customergroups.Edit).Middleware(adminaccess.RequireAny(adminaccess.CustomersRead))
+		route.Post("/customer-groups/{group}", customergroups.UpdateFromEditor).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Post("/customer-groups/{group}/delete", customergroups.Destroy).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Put("/customer-groups/{group}", customergroups.Update).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Get("/coupons", coupons.Index).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("catalog.coupons")
+		route.Post("/coupons", coupons.Store).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+		route.Put("/coupons/{coupon}", coupons.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+		route.Get("/checkout-methods", checkoutmethods.Index).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("catalog.checkout-methods")
+		route.Post("/checkout-methods", checkoutmethods.Store).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+		route.Put("/checkout-methods/settings", checkoutmethods.UpdateSettings).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+		route.Put("/checkout-methods/{method}", checkoutmethods.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+		route.Delete("/checkout-methods/{method}", checkoutmethods.Destroy).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+		route.Prefix("/taxes").Group(func(route *routing.Router) {
+			route.Get("/", taxes.Index).Middleware(adminaccess.RequireAny(adminaccess.TaxesRead)).Name("catalog.taxes")
+			route.Put("/settings", taxes.UpdateSettings).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Put("/charge-classes", taxes.UpdateChargeClasses).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Post("/rates", taxes.StoreRate).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Put("/rates/{rate}", taxes.UpdateRate).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Delete("/rates/{rate}", taxes.DestroyRate).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Post("/classes", taxes.StoreClass).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Put("/classes/{class}", taxes.UpdateClass).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Delete("/classes/{class}", taxes.DestroyClass).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Post("/rules", taxes.StoreRule).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Delete("/rules/{rule}", taxes.DestroyRule).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Post("/zones", taxes.StoreZone).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Put("/zones/{zone}", taxes.UpdateZone).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+			route.Delete("/zones/{zone}", taxes.DestroyZone).Middleware(adminaccess.RequireAny(adminaccess.TaxesWrite))
+		})
+
 	})
 }

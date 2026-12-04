@@ -11,10 +11,12 @@ import (
 	"app/handlers/authforms"
 	"app/mails"
 	"app/models"
+	"app/support/customerrecords"
+	"app/support/shoplocale"
 )
 
 func Create(r *web.Request) *web.Response {
-	return inertia.Render("Shop/Auth/ForgotPassword")
+	return authforms.Page(r, "Shop/Auth/ForgotPassword", inertia.Props{"oldEmail": authforms.OldText(r, "email")})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -27,10 +29,15 @@ func Store(r *web.Request) *web.Response {
 		r.Report(err)
 	}
 
-	return web.RedirectRoute("password.request").With("status",
-		"Se l’indirizzo è associato a un account, riceverai un’email per reimpostare la password.")
+	return shoplocale.Redirect(r, "password.request").With("status",
+		shoplocale.Text(r, "Se l’indirizzo è associato a un account, riceverai un’email per reimpostare la password.",
+			"If the address is associated with an account, you’ll receive an email to reset your password."))
 }
 
 func queueResetEmail(ctx context.Context, user *models.Customer, link string) error {
-	return mail.To(user).Queue(ctx, mails.CustomerPasswordReset{URL: link})
+	link, err := customerrecords.ScopeSelfReset(ctx, user, link)
+	if err != nil {
+		return err
+	}
+	return mail.To(user).Queue(ctx, mails.CustomerPasswordReset{URL: link, English: shoplocale.Current(ctx) == "en"})
 }

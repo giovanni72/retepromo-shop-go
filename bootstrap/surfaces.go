@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -14,19 +15,41 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/internal/buildidentity"
+	"app/internal/releaseproxy"
 	"app/models"
 	"app/routes"
+	"app/services"
+	"app/support/adminaccess"
+	"app/support/cart"
+	"app/support/catalog"
+	"app/support/customerrecords"
+	"app/support/storecontent"
+	"app/support/storefront"
 )
 
 func MountAdmin(app *laravel.Options, admin http.Handler) {
-	app.Routes.Bare = func(route *routing.Router, _ *config.Config) {
+	bare := app.Routes.Bare
+	app.Routes.Bare = func(route *routing.Router, cfg *config.Config) {
+		if bare != nil {
+			bare(route, cfg)
+		}
 		route.Handle("/admin", admin)
 		route.Handle("/admin/{path...}", admin)
 	}
 }
 
+func TrustReleaseProxy(app *laravel.Options) {
+	configure := app.Middleware
+	app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
+		configure(m, cfg)
+		m.Proxies = []string{"127.0.0.1", "::1"}
+	}
+}
+
 func ShopOptions() laravel.Options {
 	app := options()
+	app.Routes.Bare = routes.ShopBare
 	app.Users = []laravel.UserProvider{laravel.Users[models.Customer](models.CustomerUsers{})}
 	app.Configure = func(cfg *config.Config, env *config.Env) {
 		configureMediaDisk(cfg, env)
@@ -56,14 +79,75 @@ func ShopOptions() laravel.Options {
 		}
 		return registerMailers(registrar)
 	}
-	app.Middleware = inertiaMiddleware[models.Customer](func(r *web.Request) (inertia.Props, error) {
+	configureMiddleware := inertiaMiddleware[models.Customer](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
+		props["storeBuildVersion"] = inertia.Lazy(func(context.Context) (string, error) {
+			build, err := buildidentity.Current()
+			if err != nil {
+				return "", nil
+			}
+			return build.DisplayVersion(), nil
+		})
 		if models.CurrentCustomer(r) != nil {
 			props["customer"] = true
 		}
+		props["cartQuantity"] = inertia.Lazy(func(ctx context.Context) (int64, error) { return cart.RequestQuantity(ctx, r) })
+		navigation, err := storecontent.Navigation(r)
+		if err != nil {
+			return nil, err
+		}
+		identity, err := storefront.Identity(r)
+		if err != nil {
+			return nil, err
+		}
+		if identity.Name != "" {
+			props["name"] = identity.Name
+		}
+		branding, err := identity.Branding(r)
+		if err != nil {
+			return nil, err
+		}
+		props["storeBranding"] = branding
+		props["storeStyle"] = identity.Style()
+		props["storeLocale"] = storefront.Locale(r)
+		props["catalogNavigation"] = inertia.Lazy(func(ctx context.Context) (catalog.StoreNavigation, error) {
+			return catalog.LoadNavigation(ctx, storefront.Locale(r))
+		})
+		props["storeLanguages"] = identity.Languages
+		props["storeContact"] = map[string]string{"legalName": identity.LegalName, "email": identity.ContactEmail, "phone": identity.Phone,
+			"address": identity.Address, "postalCode": identity.PostalCode, "city": identity.City, "region": identity.Region, "country": identity.Country}
+		props["contentNavigation"] = navigation
 		return props, nil
-	})
+	}, web.MiddlewareFunc(customerrecords.CheckAccess))
+	app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
+		configureMiddleware(m, cfg)
+		m.Web.Append(web.MiddlewareFunc(cart.GuestCookies))
+		m.Web.Append(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+			inertia.ViewData(r, "locale", storefront.Locale(r))
+			response := next(r)
+			guest := cart.GuestToken(r)
+			if (guest != "" || models.CurrentCustomer(r) != nil) && response.Header.Get("Cache-Control") == "" {
+				response.WithHeader("Cache-Control", "private, no-store")
+			}
+			return response
+		}))
+		m.Global.Append(web.MiddlewareFunc(attestProxyProbe), web.MiddlewareFunc(storefront.Policy))
+	}
 	return app
+}
+
+func attestProxyProbe(r *web.Request, next web.Next) *web.Response {
+	response := next(r)
+	challenge := r.Header.Get(releaseproxy.ChallengeHeader)
+	if !releaseproxy.AttestsRequest(r.Method, r.URL.Path, r.RemoteAddr, challenge) {
+		return response
+	}
+	running, err := buildidentity.Current()
+	if err != nil {
+		return response
+	}
+	return response.WithHeader(releaseproxy.ProofHeader, releaseproxy.Proof(running.SHA256, challenge)).
+		WithHeader("Cache-Control", "no-store")
 }
 
 func QueueWorkerOptions() laravel.Options {
@@ -111,13 +195,35 @@ func AdminOptions() laravel.Options {
 	}
 	app.Routes.Web = routes.Admin
 	app.Users = []laravel.UserProvider{laravel.Users[models.User](models.AdminUsers{})}
-	app.Middleware = inertiaMiddleware[models.User](func(r *web.Request) (inertia.Props, error) {
+	configureMiddleware := inertiaMiddleware[models.User](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
-		if user := models.CurrentUser(r); user != nil && user.IsAdmin {
-			props["admin"] = map[string]string{"name": user.Name}
+		props["adminLocale"] = adminaccess.Locale(r)
+		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {
+			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}
+			props["adminCsrfToken"] = r.Session().Token()
+			props["errorJournalEnabled"] = services.From(r).ErrorJournal.Enabled()
+			props["adminPermissions"] = inertia.Lazy(func(ctx context.Context) ([]adminaccess.Permission, error) {
+				role := adminaccess.Current(ctx)
+				if role.ID == 0 {
+					var err error
+					role, err = adminaccess.Load(ctx, user)
+					if err != nil {
+						return nil, err
+					}
+				}
+				return role.Keys(), nil
+			})
 		}
 		return props, nil
-	})
+	}, web.MiddlewareFunc(adminaccess.LocaleMiddleware))
+	app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
+		configureMiddleware(m, cfg)
+		m.Web.Append(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+			inertia.ViewData(r, "locale", adminaccess.Locale(r))
+			return next(r)
+		}))
+		m.Global.Prepend(web.MiddlewareFunc(storefront.AdminPolicy))
+	}
 	return app
 }
 

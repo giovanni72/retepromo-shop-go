@@ -5,56 +5,144 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
+	"io"
+	"path"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/pagination"
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
+	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/media"
 )
 
-func Index(r *web.Request) *web.Response {
-	return inertia.Render("Admin/Media/Index", inertia.Props{})
+type libraryFilter struct {
+	Folder     *int64 `json:"folder"`
+	Search     string `json:"q"`
+	Trash      bool   `json:"trash"`
+	All        bool   `json:"all"`
+	ImagesOnly bool   `json:"images_only"`
+	Format     string `json:"format"`
+	Usage      string `json:"usage"`
+	Sort       string `json:"sort"`
 }
 
-func List(r *web.Request) *web.Response {
-	var filter struct {
-		Folder int64  `json:"folder"`
-		Search string `json:"q"`
-		Trash  bool   `json:"trash"`
-	}
+type libraryListing struct {
+	Files   *pagination.Paginator[media.File] `json:"files"`
+	Folders []media.Folder                    `json:"folders"`
+	RootID  int64                             `json:"root_id"`
+}
+
+func Index(r *web.Request) *web.Response {
+	var filter libraryFilter
 	if err := r.QueryInto(&filter); err != nil {
 		return web.Fail(err)
 	}
-	if filter.Folder == 0 {
-		filter.Folder = media.RootFolder
+	filter.ImagesOnly = false
+	filter.All = filter.Folder == nil || *filter.Folder == 0
+	list, failure := loadListing(r, filter)
+	if failure != nil {
+		return failure
 	}
-	folders, err := media.Folders.OrderBy("name").OrderBy("id").Get[media.Folder](r)
-	if err != nil {
+	personal := media.LibraryOwner(r) != 0
+	props := inertia.Props{"personal": personal, "listing": list, "filter": filter, "csrfToken": r.Session().Token()}
+	if personal || adminaccess.Current(r).Has(adminaccess.MediaWrite) {
+		maintenance, err := media.LatestMaintenance(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["maintenance"] = maintenance
+	}
+	return inertia.Render("Admin/Media/Index", props)
+}
+
+func List(r *web.Request) *web.Response {
+	var filter libraryFilter
+	if err := r.QueryInto(&filter); err != nil {
 		return web.Fail(err)
 	}
-	search := strings.ToLower(strings.TrimSpace(filter.Search))
-	query := media.Files
-	switch {
-	case filter.Trash:
+	list, failure := loadListing(r, filter)
+	if failure != nil {
+		return failure
+	}
+	return web.JSON(list)
+}
+
+func loadListing(r *web.Request, filter libraryFilter) (libraryListing, *web.Response) {
+	search := strings.TrimSpace(filter.Search)
+	if utf8.RuneCountInString(search) > 180 || strings.ContainsRune(search, 0) || (filter.Folder != nil && *filter.Folder < 0) {
+		return libraryListing{}, web.Abort(400)
+	}
+	if filter.Folder != nil && *filter.Folder == 0 {
+		filter.Folder = nil
+	}
+	root, err := media.LibraryRoot(r, false)
+	if err != nil {
+		return libraryListing{}, web.Fail(err)
+	}
+	query := media.LibraryFiles(r)
+	if filter.ImagesOnly {
+		query = query.WhereGt("width", 0).WhereGt("height", 0)
+	}
+	if filter.Trash {
 		query = query.WhereNotNull("trashed_at")
-	case search != "":
+	} else {
 		query = query.WhereNull("trashed_at")
-	default:
-		query = query.WhereNull("trashed_at").WhereEq("folder_id", filter.Folder)
+		if !filter.All {
+			switch {
+			case filter.Folder != nil:
+				query = query.WhereEq("folder_id", *filter.Folder)
+			case search == "":
+				query = query.WhereEq("folder_id", root)
+			}
+		}
 	}
 	if search != "" {
-		query = query.WhereRaw("strpos(lower(name), ?) > 0", search)
+		query = query.WhereRaw("strpos(lower(name), lower(?)) > 0", search)
 	}
-	files, err := query.OrderByDesc("id").Paginate[media.File](r, r.Page(36))
+	switch filter.Format {
+	case "":
+	case "png", "jpeg", "webp":
+		query = query.WhereEq("content_type", "image/"+filter.Format)
+	case "document":
+		query = query.WhereEq("width", 0).WhereEq("height", 0)
+	default:
+		return libraryListing{}, web.Abort(400)
+	}
+	switch filter.Usage {
+	case "":
+	case "used", "unused":
+		query = media.WithUsage(query, filter.Usage == "used")
+	default:
+		return libraryListing{}, web.Abort(400)
+	}
+	switch filter.Sort {
+	case "", "newest":
+		query = query.OrderByDesc("id")
+	case "name":
+		query = query.OrderByRaw("lower(name)").OrderBy("id")
+	case "size":
+		query = query.OrderByDesc("byte_size").OrderBy("id")
+	case "dimensions":
+		query = query.OrderByRaw("width::bigint * height DESC").OrderBy("id")
+	default:
+		return libraryListing{}, web.Abort(400)
+	}
+	folders, err := media.LibraryFolders(r).OrderBy("name").OrderBy("id").Get[media.Folder](r)
 	if err != nil {
-		return web.Fail(err)
+		return libraryListing{}, web.Fail(err)
 	}
-	return web.JSON(map[string]any{"files": files, "folders": folders})
+	files, err := query.Paginate[media.File](r, r.Page(36))
+	if err != nil {
+		return libraryListing{}, web.Fail(err)
+	}
+	return libraryListing{Files: files.WithQueryString(), Folders: folders, RootID: root}, nil
 }
 
 func Show(r *web.Request) *web.Response {
@@ -66,66 +154,97 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(map[string]any{"file": file, "uses": uses})
+	actor := adminaccess.Current(r)
+	visible := make([]media.Usage, 0, len(uses))
+	for _, use := range uses {
+		switch {
+		case use.ProductID > 0 && actor.Has(adminaccess.ProductsRead):
+			visible = append(visible, use)
+		case use.AdminURL != nil && *use.AdminURL == "/admin/content/banners" && actor.Has(adminaccess.PagesRead):
+			visible = append(visible, use)
+		case use.AdminURL != nil && strings.HasPrefix(*use.AdminURL, "/admin/content/pages/") && actor.Has(adminaccess.PagesRead):
+			visible = append(visible, use)
+		case use.AdminURL != nil && *use.AdminURL == "/admin/content/identity" && actor.Has(adminaccess.SettingsRead):
+			visible = append(visible, use)
+		case use.AdminURL != nil && *use.AdminURL == "/admin/catalog/references" && actor.Has(adminaccess.BrandsRead):
+			visible = append(visible, use)
+		}
+	}
+	return web.JSON(map[string]any{"file": file, "uses": visible, "in_use": len(uses) != 0})
 }
 
 func Store(r *web.Request) *web.Response {
 	var input struct {
 		FolderID int64       `json:"folder_id"`
 		Image    *web.Upload `json:"image"`
+		File     *web.Upload `json:"file"`
 	}
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)
 	}
-	if input.Image == nil || input.Image.Size == 0 || input.Image.Size > media.MaxBytes {
-		return web.Invalid("image", "Seleziona un’immagine fino a 8 MB.")
+	if input.Image != nil && input.File != nil {
+		return web.Invalid("file", adminaccess.Text(r, "Carica un solo file per volta.", "Upload one file at a time."))
 	}
-	name := strings.TrimSpace(input.Image.Name)
-	if err := checkName(name); err != nil {
+	upload := input.File
+	if input.Image != nil {
+		upload = input.Image
+	}
+	if input.Image != nil && (input.Image.Size == 0 || input.Image.Size > media.MaxBytes) {
+		return web.Invalid("image", adminaccess.Text(r, "Seleziona un’immagine fino a 8 MB.", "Choose an image up to 8 MB."))
+	}
+	if upload == nil || upload.Size == 0 || upload.Size > media.MaxDocumentBytes {
+		return web.Invalid("file", adminaccess.Text(r, "Seleziona un file fino a 10 MB.", "Choose a file up to 10 MB."))
+	}
+	name := strings.TrimSpace(upload.Name)
+	if err := media.CheckFileName(r, name); err != nil {
 		return web.Fail(err)
 	}
-	if input.FolderID == 0 {
-		input.FolderID = media.RootFolder
-	}
-	file, thumbnail, err := media.Inspect(r, input.Image)
+	source, err := upload.Open()
 	if err != nil {
-		return web.Invalid("image", "Usa un file JPEG, PNG o WebP valido, fino a 16 megapixel.")
+		return web.Fail(err)
+	}
+	defer source.Close()
+	var file media.File
+	var copies media.Copies
+	if input.Image != nil {
+		file, copies, err = media.InspectImage(r, source, upload.Size)
+		if err != nil {
+			return web.Invalid("image", adminaccess.Text(r, "Usa un file JPEG, PNG o WebP valido, fino a 16 megapixel.", "Choose a valid JPEG, PNG or WebP image up to 16 megapixels."))
+		}
+	} else {
+		file, copies, err = media.InspectFile(r, name, source, upload.Size)
+		if err != nil {
+			return web.Invalid("file", adminaccess.Text(r, "Usa un’immagine JPEG, PNG o WebP valida fino a 8 MB e 16 megapixel, oppure un documento compatibile fino a 10 MB.", "Choose a valid JPEG, PNG or WebP image up to 8 MB and 16 megapixels, or a supported document up to 10 MB."))
+		}
+	}
+	if _, err := source.Seek(0, io.SeekStart); err != nil {
+		return web.Fail(err)
 	}
 	file.FolderID, file.Name, file.StorageKey, file.CreatedAt = input.FolderID, name, rand.Text(), date.Now(r)
-	disk := storage.Use(media.Disk)
+	authorize := adminaccess.MediaWriteGuard(r)
 	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := authorize(ctx); err != nil {
+			return err
+		}
+		if file.FolderID == 0 {
+			root, err := media.LibraryRoot(ctx, true)
+			if err != nil {
+				return err
+			}
+			file.FolderID = root
+		}
 		if err := checkFolder(ctx, file.FolderID); err != nil {
 			return err
 		}
-		if err := disk.Put(ctx, file.Thumbnail(), thumbnail); err != nil {
-			return err
-		}
-		source, err := input.Image.Open()
-		if err != nil {
-			return err
-		}
-		defer source.Close()
-		if err := disk.WriteStream(ctx, file.Original(), source); err != nil {
-			return err
-		}
-		file.ID, err = media.Files.InsertGetID(ctx, db.Values{
-			"folder_id": file.FolderID, "name": file.Name, "storage_key": file.StorageKey,
-			"width": file.Width, "height": file.Height, "byte_size": file.ByteSize,
-			"content_type": file.ContentType, "created_at": file.CreatedAt,
-		})
-		return err
+		return file.Register(ctx, source, copies)
 	})
 	if err != nil {
-		cleanup := context.WithoutCancel(r)
-		exists, checkErr := media.Files.WhereEq("storage_key", file.StorageKey).Exists(cleanup)
-		if checkErr == nil && !exists {
-			if cleanupErr := file.DeleteContent(cleanup); cleanupErr != nil {
-				r.Report(cleanupErr)
-			}
+		if cleanupErr := file.RemoveUnregistered(r); cleanupErr != nil {
+			r.Report(cleanupErr)
 		}
 		return web.Fail(err)
 	}
-	return web.Created(file)
+	return adminaccess.MediaOperationResponse(r, web.Created(file))
 }
 
 func Update(r *web.Request) *web.Response {
@@ -136,17 +255,20 @@ func Update(r *web.Request) *web.Response {
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)
 	}
-	if err := checkName(input.Name); err != nil {
+	if err := media.CheckFileName(r, input.Name); err != nil {
 		return web.Fail(err)
 	}
 	return change(r, func(ctx context.Context, file media.File) error {
 		if file.TrashedAt != nil {
-			return catalog.Invalid("name", "Ripristina l’immagine prima di modificarla.")
+			return catalog.Invalid("name", adminaccess.Text(ctx, "Ripristina prima il file.", "Restore the file first."))
+		}
+		if !file.IsImage() && !strings.EqualFold(path.Ext(file.Name), path.Ext(input.Name)) {
+			return catalog.Invalid("name", adminaccess.Text(ctx, "Mantieni l’estensione del documento.", "Keep the document extension."))
 		}
 		if err := checkFolder(ctx, input.FolderID); err != nil {
 			return err
 		}
-		_, err := media.Files.WhereEq("id", file.ID).Update(ctx, db.Values{"name": input.Name, "folder_id": input.FolderID})
+		_, err := media.LibraryFiles(ctx).WhereEq("id", file.ID).Update(ctx, db.Values{"name": input.Name, "folder_id": input.FolderID})
 		return err
 	})
 }
@@ -159,7 +281,7 @@ func Destroy(r *web.Request) *web.Response {
 		if err := requireUnused(ctx, file.ID); err != nil {
 			return err
 		}
-		_, err := media.Files.WhereEq("id", file.ID).Update(ctx, db.Values{"trashed_at": date.Now(ctx)})
+		_, err := media.LibraryFiles(ctx).WhereEq("id", file.ID).Update(ctx, db.Values{"trashed_at": date.Now(ctx)})
 		return err
 	})
 }
@@ -167,9 +289,9 @@ func Destroy(r *web.Request) *web.Response {
 func Restore(r *web.Request) *web.Response {
 	return change(r, func(ctx context.Context, file media.File) error {
 		if file.Purging {
-			return catalog.Invalid("file", "Completa l’eliminazione definitiva già avviata.")
+			return catalog.Invalid("file", adminaccess.Text(ctx, "Completa l’eliminazione definitiva già avviata.", "Complete the permanent deletion already in progress."))
 		}
-		_, err := media.Files.WhereEq("id", file.ID).Update(ctx, db.Values{"trashed_at": nil})
+		_, err := media.LibraryFiles(ctx).WhereEq("id", file.ID).Update(ctx, db.Values{"trashed_at": nil})
 		return err
 	})
 }
@@ -182,34 +304,24 @@ func Purge(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !confirmation.Confirm {
-		return web.Invalid("confirm", "Conferma l’eliminazione definitiva.")
+		return web.Invalid("confirm", adminaccess.Text(r, "Conferma l’eliminazione definitiva.", "Confirm permanent deletion."))
 	}
-	var target media.File
-	err := withLockedFile(r, func(ctx context.Context, file media.File) error {
-		if file.TrashedAt == nil {
-			return catalog.Invalid("file", "Sposta prima l’immagine nel cestino.")
-		}
-		if err := requireUnused(ctx, file.ID); err != nil {
-			return err
-		}
-		_, err := media.Files.WhereEq("id", file.ID).Update(ctx, db.Values{"purging": true})
-		if err == nil {
-			target = file
-		}
-		return err
-	})
+	id, err := r.PathInt("file")
 	if err != nil {
 		return web.Fail(err)
 	}
-	// A failed disk removal can be retried from the trash without offering a broken restore.
-	if err := target.DeleteContent(r); err != nil {
+	switch err := media.PurgeTrashed(r, id, adminaccess.MediaWriteGuard(r)); {
+	case errors.Is(err, media.ErrNotInTrash):
+		return web.Invalid("file", adminaccess.Text(r, "Sposta prima il file nel cestino.", "Move the file to the trash first."))
+	case errors.Is(err, media.ErrInUse):
+		return web.Invalid("file", adminaccess.Text(r, "L’immagine è in uso. Rimuovi prima le assegnazioni.", "The image is in use. Remove its assignments first."))
+	case errors.Is(err, media.ErrPurgeDisk):
 		r.Report(err)
-		return web.Invalid("file", "Eliminazione incompleta. Riprova dal cestino.")
-	}
-	if _, err := media.Files.WhereEq("id", target.ID).WhereEq("purging", true).Delete(r); err != nil {
+		return web.Invalid("file", adminaccess.Text(r, "Eliminazione incompleta. Riprova dal cestino.", "Deletion is incomplete. Try again from the trash."))
+	case err != nil:
 		return web.Fail(err)
 	}
-	return web.NoContent()
+	return adminaccess.MediaOperationResponse(r, web.NoContent())
 }
 
 func Preview(r *web.Request) *web.Response {
@@ -217,7 +329,7 @@ func Preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if file.Purging {
+	if file.Purging || !file.IsImage() {
 		return web.Abort(404)
 	}
 	var input struct {
@@ -251,14 +363,14 @@ func findFile(r *web.Request) (media.File, error) {
 	if err != nil {
 		return media.File{}, err
 	}
-	return media.Files.Find[media.File](r, id)
+	return media.LibraryFiles(r).Find[media.File](r, id)
 }
 
 func change(r *web.Request, update func(context.Context, media.File) error) *web.Response {
 	if err := withLockedFile(r, update); err != nil {
 		return web.Fail(err)
 	}
-	return web.NoContent()
+	return adminaccess.MediaOperationResponse(r, web.NoContent())
 }
 
 func withLockedFile(r *web.Request, update func(context.Context, media.File) error) error {
@@ -266,8 +378,12 @@ func withLockedFile(r *web.Request, update func(context.Context, media.File) err
 	if err != nil {
 		return err
 	}
+	authorize := adminaccess.MediaWriteGuard(r)
 	return db.Transaction(r, func(ctx context.Context) error {
-		file, err := media.Files.LockForUpdate().Find[media.File](ctx, id)
+		if err := authorize(ctx); err != nil {
+			return err
+		}
+		file, err := media.LibraryFiles(ctx).LockForUpdate().Find[media.File](ctx, id)
 		if err != nil {
 			return err
 		}
@@ -281,25 +397,15 @@ func requireUnused(ctx context.Context, id int64) error {
 		return err
 	}
 	if used {
-		return catalog.Invalid("file", "L’immagine è in uso. Rimuovi prima le assegnazioni indicate nel dettaglio.")
-	}
-	return nil
-}
-
-func checkName(name string) error {
-	if name == "" || strings.ContainsAny(name, "/\\") || name == "." || name == ".." {
-		return catalog.Invalid("name", "Inserisci un nome valido.")
-	}
-	if len([]rune(name)) > 180 || strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == 127 }) {
-		return catalog.Invalid("name", "Usa fino a 180 caratteri senza caratteri di controllo.")
+		return catalog.Invalid("file", adminaccess.Text(ctx, "L’immagine è in uso. Rimuovi prima le assegnazioni.", "The image is in use. Remove its assignments first."))
 	}
 	return nil
 }
 
 func checkFolder(ctx context.Context, id int64) error {
-	_, err := media.Folders.SharedLock().Find[media.Folder](ctx, id)
+	_, err := media.LibraryFolders(ctx).SharedLock().Find[media.Folder](ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return catalog.Invalid("folder_id", "Seleziona una cartella esistente.")
+		return catalog.Invalid("folder_id", adminaccess.Text(ctx, "Seleziona una cartella esistente.", "Choose an existing folder."))
 	}
 	return err
 }

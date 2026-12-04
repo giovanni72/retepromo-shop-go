@@ -2,17 +2,24 @@ package catalogoptions
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"strings"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/support/adminaccess"
 	"app/support/catalog"
+	"app/support/operationlog"
 )
 
 func Index(r *web.Request) *web.Response {
-	options, err := catalog.Options(r, nil, true)
+	options, err := db.Table("catalog_options").OrderBy("sort_order").OrderByRaw("lower(name)").OrderBy("id").
+		Paginate[catalog.Option](r, r.Page(25))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -20,42 +27,160 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	var input struct {
-		Name      string   `json:"name"`
-		SortOrder int      `json:"sort_order"`
-		Values    []string `json:"values"`
+	return save(r, 0)
+}
+
+func Edit(r *web.Request) *web.Response {
+	id, err := r.PathInt("option")
+	if err != nil || id < 1 {
+		return web.Abort(404)
 	}
-	if err := r.BindInto(&input); err != nil {
+	filter, err := r.Query[catalog.OptionValueFilter]()
+	if err != nil {
 		return web.Fail(err)
 	}
+	if !filter.Valid() {
+		return web.Abort(400)
+	}
+	option, err := db.Table("catalog_options").Find[catalog.Option](r, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	values, err := catalog.OptionValues(id, filter.Search).Select("*").
+		SelectRaw("EXISTS (SELECT 1 FROM catalog_variant_values WHERE value_id = catalog_option_values.id) AS in_use").
+		Paginate[struct {
+		catalog.OptionValue
+		InUse bool `json:"in_use"`
+	}](r, r.Page(catalog.OptionValuesPerPage))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if values.CurrentPage() > values.LastPage() {
+		return web.Redirect(catalog.OptionEditURL(id, filter.Search, values.LastPage()))
+	}
+	nextOrder, err := db.Table("catalog_option_values").WhereEq("option_id", id).
+		SelectRaw("least(coalesce(max(sort_order) + 1, 0), 9999)").First[int](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	inUse, err := db.Table("catalog_product_options").WhereEq("option_id", id).Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Catalog/OptionForm", inertia.Props{
+		"option": option, "values": values.WithQueryString(), "search": filter.Search,
+		"nextOrder": nextOrder, "inUse": inUse,
+	})
+}
+
+func Update(r *web.Request) *web.Response {
+	id, err := r.PathInt("option")
+	if err != nil || id < 1 {
+		return web.Abort(404)
+	}
+	return save(r, id)
+}
+
+func Destroy(r *web.Request) *web.Response {
+	id, err := r.PathInt("option")
+	if err != nil || id < 1 {
+		return web.Abort(404)
+	}
+	input, err := r.Bind[struct {
+		Confirm bool `json:"confirm"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !input.Confirm {
+		return web.Invalid("confirm", "Conferma l’eliminazione dell’opzione.")
+	}
+	err = operationlog.Transaction(r, func(ctx context.Context) error {
+		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
+			return err
+		}
+		count, err := db.Table("catalog_options").WhereEq("id", id).Delete(ctx)
+		if err == nil && count == 0 {
+			return sql.ErrNoRows
+		}
+		return err
+	})
+	if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" {
+		return web.Invalid("confirm", "L’opzione è assegnata a uno o più prodotti.")
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return web.Abort(404)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Opzione eliminata.")
+	return web.RedirectRoute("catalog.options")
+}
+
+func save(r *web.Request, id int64) *web.Response {
+	var filter catalog.OptionValueFilter
+	if id != 0 {
+		if err := r.QueryInto(&filter); err != nil {
+			return web.Fail(err)
+		}
+		if !filter.Valid() {
+			return web.Abort(400)
+		}
+	}
+	input, err := r.Bind[struct {
+		Name      string   `json:"name"`
+		NameEN    string   `json:"name_en"`
+		SortOrder int      `json:"sort_order"`
+		Values    []string `json:"values"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	input.Name, input.NameEN = strings.TrimSpace(input.Name), strings.TrimSpace(input.NameEN)
 	var invalid validation.Errors
 	catalog.CheckText(&invalid, "name", input.Name, 80, true, false)
-	if input.SortOrder < 0 || input.SortOrder > 9999 {
-		invalid.Add("sort_order", "Inserisci una posizione da 0 a 9999.")
-	}
-	if len(input.Values) == 0 || len(input.Values) > 100 {
-		invalid.Add("values", "Inserisci da 1 a 100 valori iniziali.")
-	}
-	for _, value := range input.Values {
-		catalog.CheckText(&invalid, "values", value, 80, true, false)
+	catalog.CheckText(&invalid, "name_en", input.NameEN, 80, false, false)
+	catalog.CheckOptionPosition(&invalid, "sort_order", input.SortOrder)
+	if id == 0 {
+		if len(input.Values) > 100 {
+			invalid.Add("values", "Inserisci al massimo 100 valori iniziali.")
+		}
+		for i, value := range input.Values {
+			input.Values[i] = strings.TrimSpace(value)
+			catalog.CheckText(&invalid, "values", input.Values[i], 80, true, false)
+		}
 	}
 	if len(invalid) != 0 {
 		return web.InvalidErrors(invalid)
 	}
-	err := db.Transaction(r, func(ctx context.Context) error {
-		id, err := db.Table("catalog_options").InsertGetID(ctx, db.Values{
-			"name": input.Name, "sort_order": input.SortOrder,
-		})
-		if err != nil {
+	fields := db.Values{"name": input.Name, "name_en": input.NameEN, "sort_order": input.SortOrder}
+	err = operationlog.Transaction(r, func(ctx context.Context) error {
+		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
+			return err
+		}
+		options := db.Table("catalog_options")
+		if id != 0 {
+			count, err := options.WhereEq("id", id).Update(ctx, fields)
+			if err == nil && count == 0 {
+				return sql.ErrNoRows
+			}
+			return err
+		}
+		created, err := options.InsertGetID(ctx, fields)
+		if err != nil || len(input.Values) == 0 {
 			return err
 		}
 		rows := make([]db.Values, len(input.Values))
 		for i, value := range input.Values {
-			rows[i] = db.Values{"option_id": id, "name": value, "sort_order": i}
+			rows[i] = db.Values{"option_id": created, "name": value, "sort_order": i}
 		}
 		return db.Table("catalog_option_values").Insert(ctx, rows...)
 	})
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return web.Abort(404)
+		}
 		switch catalog.Constraint(err) {
 		case "catalog_options_unique_name":
 			return web.Invalid("name", "Esiste già un’opzione con questo nome.")
@@ -63,6 +188,10 @@ func Store(r *web.Request) *web.Response {
 			return web.Invalid("values", "I valori dell’opzione devono essere diversi.")
 		}
 		return web.Fail(err)
+	}
+	if id != 0 {
+		inertia.Flash(r, "toast", "Opzione aggiornata.")
+		return web.Redirect(catalog.OptionEditURL(id, filter.Search, filter.Page))
 	}
 	inertia.Flash(r, "toast", "Opzione creata.")
 	return web.RedirectRoute("catalog.options")

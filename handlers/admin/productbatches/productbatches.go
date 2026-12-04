@@ -1,0 +1,186 @@
+package productbatches
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/adminaccess"
+	"app/support/catalog"
+	"app/support/fiscal"
+	"app/support/operationlog"
+)
+
+// JSON counts the array element, ID and revision separately.
+const FieldLimit = 3*catalog.ProductBatchLimit + 6
+
+var products = db.Table("catalog_products")
+
+type selectedProduct struct {
+	ID       int64  `json:"id"`
+	Revision *int64 `json:"revision"`
+}
+
+type bulkForm struct {
+	Products   []selectedProduct `json:"products"`
+	Preview    string            `json:"preview"`
+	Status     string            `json:"status"`
+	CategoryID *int64            `json:"category_id"`
+	Delete     bool              `json:"delete"`
+	Confirm    bool              `json:"confirm"`
+}
+
+func Update(r *web.Request) *web.Response {
+	var form bulkForm
+	if err := r.BindInto(&form); err != nil {
+		return web.Fail(err)
+	}
+	var returnTo string
+	if form.Preview != "" {
+		if len(form.Products) != 0 {
+			return web.Invalid("products", "Usa la selezione del riepilogo.")
+		}
+		preview, found, err := loadPreview(r, form.Preview)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !found {
+			return web.Invalid("products", expiredSelection)
+		}
+		form.Products, returnTo = preview.Products, preview.ReturnTo
+	}
+	if err := form.validateAction(); err != nil {
+		return web.Fail(err)
+	}
+	ids, revisions, err := selection(form.Products)
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = operationlog.Transaction(r, func(ctx context.Context) error {
+		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
+			return err
+		}
+		if _, err := fiscal.Lock(ctx); err != nil {
+			return err
+		}
+		rows, err := products.WhereIn("id", ids).OrderBy("id").LockForUpdate().Get[models.CatalogProduct](ctx)
+		if err != nil {
+			return err
+		}
+		if err := checkSelection(rows, revisions); err != nil {
+			return err
+		}
+		if form.Delete {
+			_, err := products.WhereIn("id", ids).Delete(ctx)
+			return err
+		}
+		for _, row := range rows {
+			if err := applyBulkChange(ctx, form, row); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" && form.Delete {
+			return web.Invalid("action", "Almeno un prodotto selezionato è ancora in uso e non può essere eliminato.")
+		}
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", fmt.Sprintf("Operazione completata su %d prodotti.", len(ids)))
+	if returnTo != "" {
+		return web.Redirect(returnTo)
+	}
+	return web.Back()
+}
+
+func (form bulkForm) validateAction() error {
+	if (form.Delete && (form.Status != "" || form.CategoryID != nil)) || (!form.Delete && form.Status == "" && form.CategoryID == nil) {
+		return catalog.Invalid("action", "Scegli un’operazione. Esegui l’eliminazione separatamente.")
+	}
+	if form.Status != "" && form.Status != models.CatalogDraft && form.Status != models.CatalogPublished {
+		return catalog.Invalid("status", "Scegli uno stato valido.")
+	}
+	if form.CategoryID != nil && *form.CategoryID < 1 {
+		return catalog.Invalid("category_id", "Scegli una categoria esistente.")
+	}
+	if !form.Confirm {
+		return catalog.Invalid("confirm", "Conferma le azioni sui prodotti selezionati.")
+	}
+	return nil
+}
+
+func selection(entries []selectedProduct) ([]int64, map[int64]int64, error) {
+	if len(entries) < 1 || len(entries) > catalog.ProductBatchLimit {
+		return nil, nil, catalog.Invalid("products", fmt.Sprintf("Seleziona da 1 a %d prodotti.", catalog.ProductBatchLimit))
+	}
+	revisions := make(map[int64]int64, len(entries))
+	ids := make([]int64, 0, len(entries))
+	for _, entry := range entries {
+		_, duplicate := revisions[entry.ID]
+		if entry.ID < 1 || entry.Revision == nil || *entry.Revision < 0 || duplicate {
+			return nil, nil, catalog.Invalid("products", "La selezione dei prodotti non è valida.")
+		}
+		ids = append(ids, entry.ID)
+		revisions[entry.ID] = *entry.Revision
+	}
+	slices.Sort(ids)
+	return ids, revisions, nil
+}
+
+func checkSelection(rows []models.CatalogProduct, revisions map[int64]int64) error {
+	if len(rows) != len(revisions) {
+		return catalog.Invalid("products", "Un prodotto selezionato non è più disponibile.")
+	}
+	for _, row := range rows {
+		if revisions[row.ID] != row.Revision {
+			return catalog.Invalid("products", "Il prodotto "+row.Model+" è cambiato. Ricarica l’elenco.")
+		}
+	}
+	return nil
+}
+
+func applyBulkChange(ctx context.Context, form bulkForm, row models.CatalogProduct) error {
+	status, category := row.Status, row.CategoryID
+	if form.Status != "" {
+		status = form.Status
+	}
+	if form.CategoryID != nil {
+		category = form.CategoryID
+	}
+	validationForm := catalog.ProductFields{CategoryID: category, BrandID: row.BrandID, TaxClassID: row.TaxClassID}
+	if err := catalog.ValidateProductReferences(ctx, &validationForm, status == models.CatalogPublished); err != nil {
+		var invalid *web.InputError
+		if errors.As(err, &invalid) && len(invalid.Fields) > 0 && len(invalid.Fields[0].Messages) > 0 {
+			return catalog.Invalid("action", row.Model+" · "+invalid.Fields[0].Messages[0])
+		}
+		return err
+	}
+	if status == models.CatalogPublished {
+		configured, err := db.Table("catalog_product_options").WhereEq("product_id", row.ID).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if configured {
+			if err := catalog.ValidatePublicationVariants(ctx, row.ID); err != nil {
+				var invalid *web.InputError
+				if errors.As(err, &invalid) {
+					return catalog.Invalid("action", row.Model+" · Serve almeno una variante attiva.")
+				}
+				return err
+			}
+		}
+	}
+	if _, err := products.WhereEq("id", row.ID).Update(ctx, db.Values{"category_id": category, "status": status, "revision": row.Revision + 1, "updated_at": date.Now(ctx)}); err != nil {
+		return err
+	}
+	return catalog.SaveSecondaryCategories(ctx, row.ID, category, nil)
+}

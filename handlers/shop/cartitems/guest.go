@@ -1,0 +1,82 @@
+package cartitems
+
+import (
+	"go.laravel.com/crypt"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/cart"
+	"app/support/checkout"
+	"app/support/shoplocale"
+)
+
+func SaveGuest(r *web.Request) *web.Response {
+	if models.CurrentCustomer(r) != nil {
+		return web.Abort(403)
+	}
+	var input detailsInput
+	if err := r.BindInto(&input); err != nil {
+		return web.Fail(err)
+	}
+	currentOwner, _, err := cart.ResolveRequestOwner(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := checkout.SaveDetails(r, currentOwner, input.Value(), input.Revision); err != nil {
+		return web.Fail(err)
+	}
+	return shoplocale.Redirect(r, "checkout")
+}
+
+func PlaceGuest(r *web.Request) *web.Response {
+	if models.CurrentCustomer(r) != nil {
+		return web.Abort(403)
+	}
+	var input struct {
+		ReviewToken string `json:"review_token"`
+		Confirm     bool   `json:"confirm"`
+	}
+	if err := r.BindInto(&input); err != nil {
+		return web.Fail(err)
+	}
+	if !input.Confirm {
+		return web.Invalid("confirm", shoplocale.Text(r, "Conferma di voler effettuare l’ordine.", "Confirm that you want to place the order."))
+	}
+	review, err := crypt.Decrypt[checkout.Review](r, input.ReviewToken)
+	if err != nil {
+		return web.Invalid("review", shoplocale.Text(r, "Ricalcola il preventivo prima di confermare.", "Update the total before confirming the order."))
+	}
+	token := cart.GuestToken(r)
+	if token == "" || review.CustomerID != 0 {
+		return web.Abort(404)
+	}
+	reference, err := checkout.Place(r, review, token)
+	if err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Put("shop_guest_receipt", token)
+	return shoplocale.Redirect(r, "checkout.receipt", "order", reference)
+}
+
+func GuestReceipt(r *web.Request) *web.Response {
+	token, _ := r.Session().Value[string]("shop_guest_receipt")
+	if token == "" {
+		return web.Abort(404)
+	}
+	query := checkout.Orders.WhereEq("guest_token", token).Select("shop_orders.*")
+	order, err := checkout.WithStatus(checkout.OrderByReference(query, r.PathValue("order"))).First[checkout.OrderView](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	payment, err := checkout.OnlineAttempt(r, order.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	refund, err := checkout.LoadOnlineRefund(r, payment)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Shop/Orders/Show", inertia.Props{"order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
+		"csrfToken": r.Session().Token()})
+}

@@ -1,0 +1,193 @@
+package coupons
+
+import (
+	"context"
+	"database/sql"
+	"net/url"
+	"strings"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/adminaccess"
+	"app/support/catalog"
+	"app/support/coupons"
+	"app/support/fiscal"
+	"app/support/operationlog"
+)
+
+const path = "/admin/settings/coupons"
+const maxUsageLimit = 1_000_000_000
+
+type input struct {
+	Code       string `json:"code"`
+	Kind       string `json:"kind"`
+	Value      string `json:"value"`
+	Currency   string `json:"currency"`
+	ExpiresOn  string `json:"expires_on"`
+	UsageLimit *int64 `json:"usage_limit"`
+	Active     bool   `json:"active"`
+	Revision   *int64 `json:"revision"`
+}
+
+type filters struct {
+	Search string `json:"q"`
+	Status string `json:"status"`
+}
+
+func readFilters(r *web.Request) (filters, error) {
+	var filter filters
+	if err := r.QueryInto(&filter); err != nil {
+		return filter, err
+	}
+	filter.Search = strings.TrimSpace(filter.Search)
+	var invalid validation.Errors
+	catalog.CheckText(&invalid, "q", filter.Search, 40, false, false)
+	if filter.Status != "" && filter.Status != "active" && filter.Status != "inactive" {
+		filter.Status = ""
+	}
+	if len(invalid) != 0 {
+		return filter, &web.InputError{Fields: invalid}
+	}
+	return filter, nil
+}
+
+func (filter filters) suffix() string {
+	query := url.Values{}
+	if filter.Search != "" {
+		query.Set("q", filter.Search)
+	}
+	if filter.Status != "" {
+		query.Set("status", filter.Status)
+	}
+	if len(query) == 0 {
+		return ""
+	}
+	return "?" + query.Encode()
+}
+
+func Index(r *web.Request) *web.Response {
+	filter, err := readFilters(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	query := coupons.List().OrderBy("code").OrderBy("id")
+	if filter.Search != "" {
+		query = query.WhereRaw("strpos(code, upper(?)) > 0", filter.Search)
+	}
+	if filter.Status != "" {
+		query = query.WhereEq("active", filter.Status == "active")
+	}
+	currency, err := fiscal.SettingsTable.WhereEq("id", 1).Value[string](r, "currency")
+	if err != nil {
+		return web.Fail(err)
+	}
+	page, err := query.Paginate[coupons.Coupon](r, r.Page(25))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Coupons/Index", inertia.Props{"coupons": page.WithQueryString(),
+		"currency": currency, "filters": filter, "suffix": filter.suffix(), "canWrite": adminaccess.Current(r).Has(adminaccess.SettingsWrite)})
+}
+
+func Store(r *web.Request) *web.Response { return saveLegacy(r, 0) }
+
+func Update(r *web.Request) *web.Response {
+	id, ok := couponID(r)
+	if !ok {
+		return web.Abort(404)
+	}
+	return saveLegacy(r, id)
+}
+
+func saveLegacy(r *web.Request, id int64) *web.Response {
+	form, err := r.Bind[input]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := save(r, id, form, false); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Coupon salvato.")
+	return web.RedirectRoute("catalog.coupons")
+}
+
+func save(r *web.Request, id int64, form input, native bool) (int64, error) {
+	code, value, expires, err := form.validated()
+	if err != nil {
+		return 0, err
+	}
+	err = operationlog.Transaction(r, func(ctx context.Context) error {
+		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.SettingsWrite); err != nil {
+			return err
+		}
+		settings, err := fiscal.Lock(ctx)
+		if err != nil {
+			return err
+		}
+		if native && form.Currency == "" {
+			return catalog.Invalid("currency", "Ricarica la scheda per verificare la valuta del negozio.")
+		}
+		if native || form.Kind == "fixed" {
+			if err := settings.CheckCurrency(form.Currency); err != nil {
+				return err
+			}
+		}
+		values := db.Values{"code": code, "kind": form.Kind, "value": value, "expires_on": expires, "usage_limit": form.UsageLimit, "active": form.Active}
+		if id == 0 {
+			id, err = coupons.Coupons.InsertGetID(ctx, values)
+			return err
+		}
+		entry := coupons.Coupons.WhereEq("id", id)
+		current, err := entry.Value[int64](ctx, "revision")
+		if err != nil {
+			return err
+		}
+		if form.Revision == nil || *form.Revision != current {
+			return catalog.Invalid("revision", "Il coupon è cambiato. Ricarica e riprova.")
+		}
+		values["revision"] = current + 1
+		count, err := entry.WhereEq("revision", current).Update(ctx, values)
+		if err == nil && count != 1 {
+			return sql.ErrNoRows
+		}
+		return err
+	})
+	if db.IsUniqueViolation(err) {
+		return 0, catalog.Invalid("code", "Esiste già un coupon con questo codice.")
+	}
+	return id, err
+}
+
+func (form input) validated() (string, int64, *string, error) {
+	var invalid validation.Errors
+	code, validCode := coupons.Normalize(form.Code)
+	if !validCode {
+		invalid.Add("code", "Usa fino a 40 lettere, numeri, trattini o underscore, iniziando con una lettera o un numero.")
+	}
+	if form.Kind != "fixed" && form.Kind != "percent" {
+		invalid.Add("kind", "Scegli un tipo di sconto.")
+	}
+	value, valid := catalog.PriceCents(form.Value)
+	if !valid || value <= 0 || (form.Kind == "percent" && value > 10000) {
+		invalid.Add("value", "Inserisci un importo positivo o una percentuale fino al 100%.")
+	}
+	var expires *string
+	if form.ExpiresOn != "" {
+		if expiration, err := time.Parse(time.DateOnly, form.ExpiresOn); err != nil || expiration.Year() == 0 {
+			invalid.Add("expires_on", "Inserisci una data valida.")
+		}
+		expires = &form.ExpiresOn
+	}
+	if form.UsageLimit != nil && (*form.UsageLimit <= 0 || *form.UsageLimit > maxUsageLimit) {
+		invalid.Add("usage_limit", "Inserisci un limite da 1 a 1.000.000.000.")
+	}
+	if len(invalid) != 0 {
+		return "", 0, nil, &web.InputError{Fields: invalid}
+	}
+	return code, value, expires, nil
+}

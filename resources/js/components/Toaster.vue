@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { toRaw, watch } from 'vue';
+import { computed, onMounted, ref, toRaw, watch } from 'vue';
 
 import Toast from './Toast.vue';
-import { dismissToast, showToast, toast, toasts, type ToastVariant } from './toast';
+import { dismissToast, showToast, toast, toasts } from './toast';
 
 const page = usePage();
 
@@ -16,34 +16,50 @@ function once(payload: object | undefined, show: () => void) {
     show();
 }
 
-function showFlash(flashed: unknown) {
-    if (typeof flashed === 'string' && flashed) {
-        toast.success(flashed);
-    } else if (flashed && typeof flashed === 'object' && 'message' in flashed && typeof flashed.message === 'string') {
-        const { type } = flashed as { type?: ToastVariant };
-        showToast(type ?? 'success', flashed.message);
-    }
-}
+const mounted = ref(false);
+const flashMessage = computed(() => {
+    const flashed = page.flash?.toast;
+    if (typeof flashed === 'string') return { variant: 'success' as const, message: flashed };
+    if (flashed) return { variant: flashed.type ?? 'success', message: flashed.message };
+});
+const statusMessage = computed(() => (typeof page.props.status === 'string' ? page.props.status : ''));
 
-watch(
-    () => page.flash,
-    (flash) => once(flash, () => showFlash(flash?.toast)),
-    { immediate: true },
-);
-watch(
-    () => page.props,
-    (props) => once(props, () => typeof props.status === 'string' && props.status && toast.info(props.status)),
-    { immediate: true },
-);
+onMounted(() => {
+    mounted.value = true;
+    watch(
+        () => page.flash,
+        (flash) =>
+            once(flash, () => {
+                const message = flashMessage.value;
+                if (message?.message) showToast(message.variant, message.message);
+            }),
+        { immediate: true },
+    );
+    watch(
+        () => page.props,
+        (props) =>
+            once(props, () => {
+                if (statusMessage.value) toast.info(statusMessage.value);
+            }),
+        { immediate: true },
+    );
+});
 </script>
 
 <template>
     <section
         aria-label="Notifiche"
         aria-live="polite"
-        class="pointer-events-none fixed inset-x-4 top-20 z-50 flex flex-col items-end gap-2 sm:right-6 sm:left-auto"
+        :class="
+            mounted
+                ? 'pointer-events-none fixed inset-x-4 top-20 z-50 flex flex-col items-end gap-2 sm:right-6 sm:left-auto'
+                : flashMessage?.message || statusMessage
+                  ? 'flex flex-col items-start gap-2'
+                  : 'hidden'
+        "
     >
         <TransitionGroup
+            v-if="mounted"
             enter-from-class="opacity-0 translate-x-4"
             enter-active-class="transition duration-200 ease-out"
             leave-to-class="opacity-0 translate-x-4"
@@ -52,5 +68,13 @@ watch(
         >
             <Toast v-for="item in toasts" :key="item.id" :toast="item" @dismiss="dismissToast(item.id)" />
         </TransitionGroup>
+        <template v-else>
+            <Toast v-if="flashMessage?.message" :toast="{ ...flashMessage, id: -1, duration: 0 }" static-message />
+            <Toast
+                v-if="statusMessage"
+                :toast="{ variant: 'info', message: statusMessage, id: -2, duration: 0 }"
+                static-message
+            />
+        </template>
     </section>
 </template>

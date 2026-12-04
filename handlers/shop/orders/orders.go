@@ -1,0 +1,65 @@
+package orders
+
+import (
+	"go.laravel.com/crypt"
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/cart"
+	"app/support/checkout"
+	"app/support/shoplocale"
+)
+
+func Store(r *web.Request) *web.Response {
+	var input struct {
+		ReviewToken string `json:"review_token"`
+		Confirm     bool   `json:"confirm"`
+	}
+	if err := r.BindInto(&input); err != nil {
+		return web.Fail(err)
+	}
+	if !input.Confirm {
+		return web.Invalid("confirm", shoplocale.Text(r, "Conferma di voler effettuare l’ordine.", "Confirm that you want to place the order."))
+	}
+	review, err := crypt.Decrypt[checkout.Review](r, input.ReviewToken)
+	if err != nil {
+		return web.Invalid("review", shoplocale.Text(r, "Ricalcola il preventivo prima di confermare.", "Update the total before confirming the order."))
+	}
+	if review.CustomerID != models.CurrentCustomer(r).ID {
+		return web.Abort(404)
+	}
+	reference, err := checkout.Place(r, review, cart.GuestToken(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return shoplocale.Redirect(r, "customer.orders.show", "order", reference)
+}
+
+func Index(r *web.Request) *web.Response {
+	query := checkout.Orders.WhereEq("customer_id", models.CurrentCustomer(r).ID).
+		Select("id", "reference", "status", "payment_status", "fulfillment_status", "gross_cents", "created_at")
+	list, err := checkout.WithStatus(query).OrderByDesc("id").Paginate[checkout.OrderView](r, r.Page(20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Shop/Orders/Index", inertia.Props{"orders": list})
+}
+
+func Show(r *web.Request) *web.Response {
+	query := checkout.Orders.WhereEq("customer_id", models.CurrentCustomer(r).ID).Select("shop_orders.*")
+	order, err := checkout.WithStatus(checkout.OrderByReference(query, r.PathValue("order"))).First[checkout.OrderView](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	payment, err := checkout.OnlineAttempt(r, order.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	refund, err := checkout.LoadOnlineRefund(r, payment)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Shop/Orders/Show", inertia.Props{"order": order.CustomerReceipt(), "onlinePayment": payment, "onlineRefund": refund,
+		"csrfToken": r.Session().Token()})
+}

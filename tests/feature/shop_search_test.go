@@ -1,0 +1,94 @@
+package feature_test
+
+import (
+	"net/url"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+
+	"app/tests"
+)
+
+func TestStorefrontSearchCarriesTheLiteralTermAndFiltersThroughPagination(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	add := func(table string, values db.Values) int64 {
+		t.Helper()
+		id, err := db.Table(table).InsertGetID(ctx, values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	parent := add("catalog_categories", db.Values{"name": "Borse", "slug": "borse"})
+	child := add("catalog_categories", db.Values{"name": "Tessuto", "slug": "tessuto", "parent_id": parent})
+	add("catalog_categories", db.Values{"name": "Categoria vuota", "slug": "vuota"})
+	brand := add("catalog_brands", db.Values{"name": "Marca prova", "slug": "marca-prova"})
+	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(ctx, `
+		INSERT INTO catalog_products (name,model,slug,category_id,brand_id,tax_class_id,price_cents,stock,status,created_at,updated_at)
+		SELECT 'Campione '||lpad(n::text,2,'0'), 'RICERCA-'||n, 'campione-ricerca-'||n, ?, ?, ?, 1200, 5, 'published', now(), now()
+		FROM generate_series(1,45) n`, child, brand, tax); err != nil {
+		t.Fatal(err)
+	}
+	const term = "Caffè & tè / 50% +"
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products_translations (entity_id,locale,description)
+		SELECT id, 'en', ? FROM catalog_products WHERE model LIKE 'RICERCA-%'`, term); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("store_identity").WhereEq("id", 1).Update(ctx, db.Values{"indexing_enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+
+	const start = "/en/search"
+	const search = start + "/Caff%C3%A8%20%26%20t%C3%A8%20%2F%2050%25%20%2B"
+	const filters = "available=true&brand=marca-prova&category=borse&per_page=42"
+	shop.WithoutRedirects().Get(start+"?q="+url.QueryEscape(" "+term+" ")+"&"+filters+"&page=3").
+		AssertStatus(303).AssertRedirect(search+"?"+filters).AssertCookie("retepromo_catalog_page_size", "42")
+	first := shop.Get(search+"?"+filters).AssertInertia("Shop/Products/Index").
+		AssertHeader("Content-Language", "en").AssertHeader("X-Robots-Tag", "noindex, nofollow").
+		AssertProp("scope", "search").AssertProp("basePath", search[len("/en"):]).
+		AssertProp("filters.q", term).AssertProp("products.total", 45).AssertProp("products.to", 42).
+		AssertProp("categories.0.slug", "borse").AssertProp("categories.1.slug", "tessuto").AssertPropMissing("categories.2")
+	next, err := url.Parse(first.Prop[string]("products.next_page_url"))
+	if err != nil || next.EscapedPath() != search || next.Query().Has("q") || next.Query().Get("page") != "2" ||
+		next.Query().Get("per_page") != "42" || next.Query().Get("brand") != "marca-prova" ||
+		next.Query().Get("category") != "borse" || next.Query().Get("available") != "true" {
+		t.Fatalf("il collegamento alla seconda pagina ha perso il contesto della ricerca: %v, %v", next, err)
+	}
+	shop.Get(next.RequestURI()).AssertProp("filters.q", term).AssertProp("products.from", 43).AssertProp("products.to", 45)
+	shop.Get(search+"?"+filters+"&page=999").AssertProp("products.current_page", 2)
+	shop.Get(search+"?q=altro").AssertProp("filters.q", term).AssertProp("products.total", 45)
+	shop.Get("/en/products?q="+url.QueryEscape(term)).AssertProp("products.total", 45)
+	shop.Get(search).AssertHeader("X-Robots-Tag", "noindex, nofollow")
+}
+
+func TestStorefrontSearchValidatesAndRedirectsNativeGetRequests(t *testing.T) {
+	shop := tests.New(t)
+	if _, err := db.Exec(shop.Context(), `
+		INSERT INTO catalog_categories (name,slug,active) VALUES ('Borse','borse',true),('Nascosta','nascosta',false);
+		INSERT INTO catalog_brands (name,slug,active) VALUES ('Marchio prova','marchio-prova',true),('Marchio nascosto','marchio-nascosto',false)`); err != nil {
+		t.Fatal(err)
+	}
+	shop.WithoutRedirects().Get("/search?q=+").AssertStatus(303).AssertRedirect("/products")
+	shop.WithoutRedirects().Get("/en/search?category=borse&brand=marchio-prova&available=true").
+		AssertStatus(303).AssertRedirect("/en/catalog/borse?available=true&brand=marchio-prova")
+	shop.WithoutRedirects().Get("/en/search?category=borse&brand=marchio-prova&scope=brand").
+		AssertStatus(303).AssertRedirect("/en/brands/marchio-prova?category=borse")
+	shop.WithoutRedirects().Get("/search?brand=marchio-prova").AssertStatus(303).AssertRedirect("/brands/marchio-prova")
+	shop.Get("/search?category=nascosta").AssertNotFound()
+	shop.Get("/search?brand=marchio-nascosto").AssertNotFound()
+	for _, invalid := range []string{
+		"/search?q=%00", "/search?q=a%0Ab", "/search?q=" + strings.Repeat("x", 121), "/search?q=a&per_page=43",
+		"/search?q=a&category=due%2Fcategorie", "/search/a?page=0", "/search/a?page=1000001", "/search/%20", "/search/a%00b", "/search/%FF",
+	} {
+		shop.Get(invalid).AssertStatus(400)
+	}
+	for _, pair := range []struct{ term, path string }{
+		{".", "/search/.%20"}, {"..", "/search/..%20"}, {"%2F", "/search/%252F"}, {"a?b#c", "/search/a%3Fb%23c"},
+	} {
+		shop.WithoutRedirects().Get("/search?q=" + url.QueryEscape(pair.term)).AssertStatus(303).AssertRedirect(pair.path)
+		shop.Get(pair.path).AssertProp("filters.q", pair.term).AssertProp("products.data", []any{})
+	}
+}

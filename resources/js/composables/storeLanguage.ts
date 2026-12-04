@@ -1,0 +1,40 @@
+import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+export type StoreLocale = 'it' | 'en';
+export type StoreLanguages = { primary: StoreLocale; italian: boolean; english: boolean; revision: number };
+
+export function withoutLanguage(path: string) {
+    const local = path.replace(/^\/(?:it|en)(?=\/|[?#]|$)/, '');
+    return local.startsWith('/') ? local : '/' + local;
+}
+
+export function useStoreLanguage() {
+    const page = usePage();
+    const locale = computed(() => page.props.storeLocale ?? 'it');
+    const policy = computed<StoreLanguages>(
+        () => page.props.storeLanguages ?? { primary: 'it', italian: true, english: true, revision: 0 },
+    );
+    const primary = computed(() => policy.value.primary);
+    const enabled = computed<StoreLocale[]>(() => [
+        ...(policy.value.italian ? ['it' as const] : []),
+        ...(policy.value.english ? ['en' as const] : []),
+    ]);
+    const text = (italian: string, english: string) => (locale.value === 'en' ? english : italian);
+    const path = (value: string, language = locale.value) => {
+        const local = withoutLanguage(value);
+        const code = enabled.value.includes(language) ? language : primary.value;
+        if (code === primary.value) return local;
+        return '/' + code + local.replace(/^\/(?=[?#]|$)/, '');
+    };
+    const bannerPath = (href: string) => {
+        const base = withoutLanguage(href).split(/[?#]/, 1)[0]!;
+        return href.startsWith('/') &&
+            /^(\/|\/(products|catalog|brands|cart|checkout|promotions|register|login|account)|\/(products|catalog|brands|pages)\/[^/]+)$/.test(
+                base,
+            )
+            ? path(href)
+            : href;
+    };
+    return { locale, primary, enabled, text, path, bannerPath };
+}

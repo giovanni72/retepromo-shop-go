@@ -21,4 +21,6 @@ func Unverified(_ *factory.Faker, user *models.User) {
 
 func Admin(_ *factory.Faker, user *models.User) {
 	user.IsAdmin = true
+	user.AdminActive = true
+	user.AdminRoleID = new(models.OwnerRoleID)
 }

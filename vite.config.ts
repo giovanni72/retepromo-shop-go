@@ -21,10 +21,11 @@ export default defineConfig({
             refresh: false,
             detectTls: false,
         }),
-        inertia(),
+        inertia({ ssr: { host: '127.0.0.1' } }),
         vue(),
         tailwindcss(),
     ]),
+    ssr: { noExternal: true },
     server: {
         host: 'localhost',
         watch: { ignored: ['**/storage/**'] },

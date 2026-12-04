@@ -1,0 +1,38 @@
+package cart
+
+import (
+	"app/support/coupons"
+	"app/support/fiscal"
+)
+
+func applyCoupon(quote *Quote, coupon coupons.Coupon, rates map[int64]fiscal.Tariff, retained bool) {
+	amounts := make([]int64, len(quote.Lines))
+	var base int64
+	for i, line := range quote.Lines {
+		if line.Issue != "" {
+			continue
+		}
+		amounts[i] = line.UnitCents * int64(line.Quantity)
+		base += amounts[i]
+	}
+	discount := coupon.Discount(base)
+	if discount == 0 && !retained {
+		quote.CouponError = "Il coupon non dà diritto a uno sconto su questi articoli."
+		return
+	}
+	shares := coupons.Allocate(amounts, base, discount)
+	quote.Totals = Totals{}
+	for i := range quote.Lines {
+		line := &quote.Lines[i]
+		if line.Issue != "" {
+			continue
+		}
+		line.Discount = shares[i]
+		totals := Totals(rates[line.TaxClassID].Line(amounts[i]-shares[i], 1))
+		line.Totals = &totals
+		quote.Totals.Net += totals.Net
+		quote.Totals.Tax += totals.Tax
+		quote.Totals.Gross += totals.Gross
+	}
+	quote.Coupon = &coupons.Applied{ID: coupon.ID, Code: coupon.Code, Revision: coupon.Revision, Kind: coupon.Kind, Value: coupon.Value, Discount: discount}
+}

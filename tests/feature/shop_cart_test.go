@@ -1,0 +1,130 @@
+package feature_test
+
+import (
+	"fmt"
+	"net/url"
+	"strconv"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+	"go.laravel.com/model"
+
+	"app/database/factories"
+	"app/models"
+	"app/support/cart"
+	"app/tests"
+)
+
+func TestShopCartAcceptsNativeForms(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	data := catalogProductData("merce-carrello-html", "MERCE-CARRELLO-HTML")
+	data["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	data["status"], data["price"], data["stock"], data["minimum_quantity"], data["packs"] = "published", "12,20", 9, 1, 1
+	admin.WithoutRedirects().PostJSON(productsPath, data).AssertStatus(302)
+	product := catalogID(t, admin, "catalog_products", "slug", "merce-carrello-html")
+	admin.PostJSON("/admin/catalog/coupons", map[string]any{
+		"code": "CARRELLO", "kind": "percent", "value": "10", "active": true,
+	}).AssertRedirect("/admin/catalog/coupons")
+
+	const cartPath = "/en/cart?country=IT"
+	shop.Post("/en/cart/items", url.Values{
+		"product_id": {strconv.FormatInt(product, 10)}, "variant_id": {"0"}, "quantity": {"2"}, "country": {"IT"},
+	}).AssertRedirect(cartPath)
+	item := catalogID(t, shop, "shop_cart_items", "product_id", product)
+	itemPath := fmt.Sprintf("/en/cart/items/%d", item)
+	shop.Post(itemPath, url.Values{
+		"_method": {"PUT"}, "revision": {"1"}, "quantity": {"3"}, "country": {"IT"},
+	}).AssertRedirect(cartPath)
+	shop.Get(cartPath).AssertProp("quote.lines.0.quantity", 3)
+
+	shop.NewBrowser().Post(itemPath, url.Values{"_method": {"DELETE"}, "revision": {"2"}}).AssertNotFound()
+	shop.Post("/en/cart/coupon", url.Values{
+		"_method": {"PUT"}, "revision": {"2"}, "country": {"IT"}, "code": {"CARRELLO"},
+	}).AssertRedirect(cartPath)
+	shop.Get(cartPath).AssertProp("quote.coupon.code", "CARRELLO")
+	shop.Post("/en/cart/coupon", url.Values{
+		"_method": {"PUT"}, "revision": {"3"}, "country": {"IT"},
+	}).AssertRedirect(cartPath)
+	shop.Get(cartPath).AssertProp("quote.coupon", nil)
+	shop.Post(itemPath, url.Values{
+		"_method": {"DELETE"}, "revision": {"4"}, "country": {"IT"},
+	}).AssertRedirect(cartPath)
+	shop.Get(cartPath).AssertProp("quote.lines", []any{})
+}
+
+func TestShopCartValidatesQuantitiesRepricesAndMergesOnLogin(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	user := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&user)
+	data := catalogProductData("tazza-carrello", "TAZZA-CARRELLO")
+	data["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	data["status"], data["price"], data["stock"], data["minimum_quantity"], data["packs"] = "published", "12,20", 9, 5, 3
+	admin.WithoutRedirects().PostJSON(productsPath, data).AssertStatus(302)
+	product := catalogID(t, admin, "catalog_products", "slug", "tazza-carrello")
+	const cartPath = "/cart?country=IT"
+	shop.Get("/cart").AssertProp("quote.lines", []any{})
+	add := map[string]any{"product_id": product, "quantity": 5, "price_cents": 1}
+	shop.PostJSON("/cart/items", add).AssertUnprocessable()
+	add["variant_id"], add["quantity"] = 99999, 6
+	shop.PostJSON("/cart/items", add).AssertUnprocessable()
+	delete(add, "variant_id")
+	shop.PostJSON("/cart/items", add).AssertRedirect(cartPath)
+	shop.Get(cartPath).AssertInertia("Shop/Cart/Index").AssertProp("revision", 1).
+		AssertProp("quote.lines.0.quantity", 6).AssertProp("quote.totals.tax", "1320").AssertProp("quote.totals.gross", "7320").
+		AssertPropMissing("quote.changed_price_ids")
+	shop.PostJSON("/cart/items", add).AssertUnprocessable()
+	add["quantity"] = 3
+	shop.PostJSON("/cart/items", add).AssertRedirect(cartPath)
+	item := catalogID(t, shop, "shop_cart_items", "product_id", product)
+	itemURL := fmt.Sprintf("/cart/items/%d", item)
+	stranger := shop.NewBrowser()
+	stranger.PutJSON(itemURL, map[string]any{"quantity": 6, "revision": 2}).AssertNotFound()
+	shop.PutJSON(itemURL, map[string]any{"quantity": 6, "revision": 1}).AssertUnprocessable()
+	shop.PutJSON(itemURL, map[string]any{"quantity": 6, "revision": 2}).AssertRedirect(cartPath)
+	password := "cart-test-password!"
+	digest, err := hash.Make(shop.Context(), password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	customer := models.Customer{FirstName: "Ada", LastName: "Rossi", Email: "cart@example.test", Password: digest}
+	if err := model.Create(shop.Context(), &customer); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(shop.Context(), db.Values{"price_cents": 610, "stock": 3}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Post("/login", credentials(customer.Email, password)).AssertRedirect("/account")
+	shop.Get(cartPath).AssertCookieExpired(cart.GuestCookieName).AssertProp("quote.lines.0.quantity", 6).
+		AssertProp("quote.lines.0.issue", "La quantità supera la giacenza disponibile.").
+		AssertProp("quote.lines.0.totals.gross", "3660").AssertProp("quote.totals.gross", "0").
+		AssertProp("quote.changed_price_ids", []int64{item}).AssertPropMissing("quote.lines.0.price_observation")
+	shop.NewBrowser().ActingAs(&customer).Get(cartPath).AssertProp("quote.changed_price_ids", []int64{item})
+	shop.PutJSON(itemURL, map[string]any{"quantity": 6, "revision": 1}).AssertUnprocessable()
+	shop.Get("/en/cart?view=minicart").AssertJSONPath("quote.changed_price_ids", []int64{item})
+	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(shop.Context(), db.Values{"stock": 9}); err != nil {
+		t.Fatal(err)
+	}
+	shop.PutJSON(itemURL, map[string]any{"quantity": 6, "revision": 1}).AssertRedirect(cartPath)
+	shop.Get(cartPath).AssertPropMissing("quote.changed_price_ids").AssertProp("quote.totals.gross", "3660")
+
+	const taxes = "/admin/catalog/taxes"
+	admin.PostJSON(taxes+"/rates", withFiscalRevision(t, admin, map[string]any{"name": "Aliquota destinazione test", "percentage": "10", "active": true})).AssertRedirect(taxes)
+	rate := catalogID(t, admin, "catalog_tax_rates", "name", "Aliquota destinazione test")
+	admin.PostJSON(taxes+"/rules", withFiscalRevision(t, admin, map[string]any{"class_id": data["tax_class_id"], "rate_id": rate, "country": "DE"})).AssertRedirect(taxes)
+	const germanCart = "/cart?country=DE"
+	shop.Get(germanCart).AssertProp("quote.changed_price_ids", []int64{item}).
+		AssertProp("quote.totals.tax", "333").AssertProp("quote.totals.gross", "3660")
+	if _, err := db.Table("shop_cart_items").WhereEq("id", item).Update(shop.Context(), db.Values{"price_observation": nil}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(germanCart).AssertPropMissing("quote.changed_price_ids").AssertProp("quote.totals.tax", "333")
+	shop.PutJSON(itemURL, map[string]any{"quantity": 6, "revision": 2, "country": "DE"}).AssertRedirect(germanCart)
+	shop.Get(germanCart).AssertPropMissing("quote.changed_price_ids")
+	shop.Get(cartPath).AssertProp("quote.changed_price_ids", []int64{item})
+	shop.DeleteJSON(itemURL, map[string]any{"revision": 3}).AssertRedirect(cartPath)
+	shop.Get(cartPath).AssertProp("quote.lines", []any{})
+}

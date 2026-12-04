@@ -3,17 +3,14 @@ package commands
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"go.laravel.com/console"
-	"go.laravel.com/db"
 	"go.laravel.com/hash"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
-	"app/models"
+	"app/support/adminsetup"
 )
 
 type CreateAdmin struct{}
@@ -59,16 +56,10 @@ func (*CreateAdmin) Run(ctx context.Context, c *console.Console) error {
 		return errors.New(messages[0])
 	}
 
-	hashed, err := hash.Make(ctx, password)
-	if err != nil {
-		return fmt.Errorf("generazione hash della password: %w", err)
-	}
-
-	user := models.User{Name: input.Name, Email: input.Email, Password: hashed, IsAdmin: true}
-	if err := model.Create(ctx, &user); db.IsUniqueViolation(err) {
-		return errors.New("esiste già un utente con questo indirizzo email")
-	} else if err != nil {
-		return fmt.Errorf("creazione amministratore: %w", err)
+	if err := adminsetup.CreateOwnerFromConsole(ctx, adminsetup.Owner{
+		Name: input.Name, Email: input.Email, Password: input.Password,
+	}); err != nil {
+		return err
 	}
 
 	c.Success("Amministratore creato.")

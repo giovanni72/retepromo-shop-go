@@ -10,16 +10,60 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/admin/accesslanguage"
+	"app/handlers/admin/accountavatars"
+	"app/handlers/admin/accountlocales"
+	"app/handlers/admin/accountpasswords"
+	"app/handlers/admin/accounts"
+	"app/handlers/admin/administrators"
+	"app/handlers/admin/assistedresets"
 	"app/handlers/admin/components"
 	"app/handlers/admin/customerfields"
 	"app/handlers/admin/dashboard"
+	"app/handlers/admin/diagnostics"
+	"app/handlers/admin/emailsettings"
+	"app/handlers/admin/errorlogs"
+	"app/handlers/admin/homebanners"
+	"app/handlers/admin/informationpages"
+	"app/handlers/admin/koalaftpsettings"
+	"app/handlers/admin/koalasettings"
+	"app/handlers/admin/mediacopies"
 	"app/handlers/admin/mediafiles"
 	"app/handlers/admin/mediafolders"
+	"app/handlers/admin/mediamaintenance"
+	"app/handlers/admin/moduleoperations"
+	"app/handlers/admin/modulepackageapprovals"
+	"app/handlers/admin/modulepackages"
+	"app/handlers/admin/modulepublishers"
+	"app/handlers/admin/modulereadiness"
+	"app/handlers/admin/moduleretries"
+	"app/handlers/admin/modules"
+	"app/handlers/admin/operationevents"
+	"app/handlers/admin/orderdrafts"
+	"app/handlers/admin/ordernotes"
+	"app/handlers/admin/orderpayments"
+	"app/handlers/admin/orderprogress"
+	"app/handlers/admin/orders"
+	"app/handlers/admin/orderstatuses"
 	"app/handlers/admin/passwordresetlinks"
 	"app/handlers/admin/passwordresets"
+	"app/handlers/admin/regionalsettings"
+	"app/handlers/admin/registrationsettings"
+	"app/handlers/admin/roles"
 	"app/handlers/admin/sessions"
+	"app/handlers/admin/setup"
+	"app/handlers/admin/storeidentity"
+	"app/handlers/admin/storelanguages"
+	"app/handlers/admin/storepresentation"
+	"app/handlers/admin/storesettings"
+	"app/handlers/admin/updatechecks"
+	"app/handlers/admin/updaterequests"
+	"app/handlers/admin/updates"
+	"app/internal/shopmodules"
 	"app/models"
+	"app/support/adminaccess"
 	"app/support/media"
+	"app/support/operationlog"
 )
 
 func Admin(route *routing.Router, _ *config.Config) {
@@ -34,45 +78,198 @@ func AdminEndpoints(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-login"))
+		route.Get("/setup", setup.Create).Name("setup")
+		route.Post("/setup", setup.Store).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-setup"))
 		route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+			route.Post("/language", accesslanguage.Store)
 			route.Get("/forgot-password", passwordresetlinks.Create).Name("password.request")
 			route.Post("/forgot-password", passwordresetlinks.Store).
 				Middleware(middleware.ThrottlePerMinute(5).WithBucket("admin-password-link"))
 			route.Get("/reset-password/{token}", passwordresets.Create).Name("password.reset")
 			route.Post("/reset-password", passwordresets.Store).
 				Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-password-reset"))
+			route.Get("/reset", assistedresets.Create).Name("password.assisted")
+			route.Post("/reset", assistedresets.Store).
+				Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-assisted-reset"))
 		})
 		route.Post("/logout", sessions.Destroy).Middleware(auth.Authenticate{}).Name("logout")
 		route.Middleware(auth.Authenticate{}, web.MiddlewareFunc(requireAdmin)).Group(func(route *routing.Router) {
 			route.Get("/", dashboard.Show).Name("dashboard")
-			route.Get("/components", components.Index).Name("components")
-			route.Get("/settings/customer-fields", customerfields.Edit).Name("settings.customer-fields")
-			route.Put("/settings/customer-fields", customerfields.Update)
+			accountCredentials := middleware.ThrottlePerMinute(6).WithBucket("admin-account-credentials")
+			route.Get("/account", accounts.Edit).Name("account")
+			route.Put("/account", accounts.Update).Middleware(accountCredentials)
+			route.Put("/account/password", accountpasswords.Update).Middleware(accountCredentials)
+			route.Put("/account/language", accountlocales.Update)
+			route.Get("/account/avatar", accountavatars.Show)
+			route.Post("/account/avatar", accountavatars.Store).
+				Limits(web.Limits{Uploads: media.AdminAvatarMaxBytes + 64<<10, Files: 1})
+			route.Post("/account/avatar/media", accountavatars.StoreMedia)
+			route.Delete("/account/avatar", accountavatars.Destroy)
+			route.Get("/settings/administrators", administrators.Index).Middleware(adminaccess.RequireAny(adminaccess.UsersRead)).Name("settings.administrators")
+			route.Post("/settings/administrators", administrators.Store).Middleware(adminaccess.RequireAny(adminaccess.UsersWrite))
+			route.Put("/settings/administrators/{administrator}", administrators.Update).Middleware(adminaccess.RequireAny(adminaccess.UsersWrite))
+			route.Get("/settings/roles", roles.Index).Middleware(adminaccess.RequireAny(adminaccess.RolesRead)).Name("settings.roles")
+			route.Post("/settings/roles", roles.Store).Middleware(adminaccess.RequireAny(adminaccess.RolesWrite))
+			route.Put("/settings/roles/{role}", roles.Update).Middleware(adminaccess.RequireAny(adminaccess.RolesWrite))
+			route.Delete("/settings/roles/{role}", roles.Destroy).Middleware(adminaccess.RequireAny(adminaccess.RolesWrite))
+			route.Get("/components", components.Index).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("components")
+			route.Get("/modules", modules.Index).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("modules")
+			route.Post("/modules/operations", moduleoperations.Store).
+				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-operation"))
+			route.Post("/modules/operations/retry", moduleretries.Store).
+				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-retry"))
+			route.Post("/modules/packages", modulepackages.Store).
+				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(4).WithBucket("admin-module-package")).
+				Limits(web.Limits{Uploads: shopmodules.MaxPackageBytes + 64<<10, Files: 1})
+			route.Post("/modules/packages/approval", modulepackageapprovals.Store).
+				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-approval"))
+			route.Post("/modules/publishers", modulepublishers.Store).
+				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-publisher"))
+			route.Delete("/modules/publishers/{fingerprint}", modulepublishers.Destroy).
+				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-publisher"))
+			route.Put("/modules/readiness", modulereadiness.Update).
+				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-readiness"))
+			route.Get("/diagnostics", diagnostics.Show).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("diagnostics")
+			route.Get("/operations", operationevents.Index).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("operations")
+			route.Get("/error-logs", errorlogs.Index).Middleware(web.MiddlewareFunc(adminaccess.RequireOwner)).Name("error-logs")
+			route.Get("/updates", updates.Show).Middleware(web.MiddlewareFunc(adminaccess.RequireOwner)).Name("updates")
+			route.Post("/updates/checks", updatechecks.Store).
+				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-update-check"))
+			route.Post("/updates/requests", updaterequests.Store).
+				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-update-request"))
+			route.Get("/settings", storesettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead, adminaccess.TaxesRead)).Name("settings.index")
+			route.Put("/settings", storesettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite, adminaccess.TaxesWrite),
+				middleware.ThrottlePerMinute(12).WithBucket("admin-store-settings"))
+			route.Get("/settings/customer-fields", customerfields.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.customer-fields")
+			route.Put("/settings/customer-fields", customerfields.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Put("/settings/customer-fields/registration", registrationsettings.Update).
+				Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/settings/regional", regionalsettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.regional")
+			route.Put("/settings/regional", regionalsettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/settings/storefront", storepresentation.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.storefront")
+			route.Put("/settings/storefront", storepresentation.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Put("/settings/storefront/languages", storelanguages.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/settings/koala", koalasettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.koala")
+			route.Put("/settings/koala", koalasettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Put("/settings/koala/ftp", koalaftpsettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/settings/email", emailsettings.Index).Middleware(adminaccess.RequireAny(adminaccess.EmailRead)).Name("settings.email")
+			route.Put("/settings/email", emailsettings.Update).Middleware(adminaccess.RequireAny(adminaccess.EmailWrite))
+			route.Put("/settings/email/transport", emailsettings.UpdateTransport).Middleware(adminaccess.RequireAny(adminaccess.EmailWrite))
+			route.Post("/settings/email/check", emailsettings.CheckTransport).
+				Middleware(adminaccess.RequireAny(adminaccess.EmailWrite), middleware.ThrottlePerMinute(3).WithBucket("admin-smtp-check"))
+			route.Post("/settings/email/test", emailsettings.SendTest).
+				Middleware(adminaccess.RequireAny(adminaccess.EmailWrite), middleware.ThrottlePerMinute(5).WithBucket("admin-smtp-test"))
+			route.Post("/settings/email/notifications/{notification}/retry", emailsettings.Retry).Middleware(adminaccess.RequireAny(adminaccess.EmailWrite))
+			route.Get("/settings/order-statuses", orderstatuses.Index).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.order-statuses")
+			route.Get("/settings/order-statuses/new", orderstatuses.Create).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Post("/settings/order-statuses/new", orderstatuses.StoreFromEditor).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Post("/settings/order-statuses", orderstatuses.Store).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/settings/order-statuses/{status}", orderstatuses.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead))
+			route.Post("/settings/order-statuses/{status}", orderstatuses.UpdateFromEditor).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Post("/settings/order-statuses/{status}/delete", orderstatuses.DestroyFromEditor).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Put("/settings/order-statuses/{status}", orderstatuses.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Delete("/settings/order-statuses/{status}", orderstatuses.Destroy).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/content/identity", storeidentity.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("content.identity")
+			route.Put("/content/identity", storeidentity.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/content/banners", homebanners.Index).Middleware(adminaccess.RequireAny(adminaccess.PagesRead)).Name("content.banners")
+			route.Get("/content/banners/new", homebanners.Create).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Post("/content/banners/new", homebanners.StoreFromEditor).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Post("/content/banners", homebanners.Store).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Get("/content/banners/{banner}", homebanners.Edit).Middleware(adminaccess.RequireAny(adminaccess.PagesRead))
+			route.Post("/content/banners/{banner}", homebanners.UpdateFromEditor).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Post("/content/banners/{banner}/delete", homebanners.DestroyFromEditor).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Put("/content/banners/{banner}", homebanners.Update).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Delete("/content/banners/{banner}", homebanners.Destroy).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Get("/content/pages", informationpages.Index).Middleware(adminaccess.RequireAny(adminaccess.PagesRead)).Name("content.pages")
+			route.Get("/content/pages/new", informationpages.Create).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Post("/content/pages/new", informationpages.StoreFromEditor).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite)).
+				Limits(web.Limits{Body: 2 << 20})
+			route.Post("/content/pages", informationpages.Store).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Get("/content/pages/{page}", informationpages.Edit).Middleware(adminaccess.RequireAny(adminaccess.PagesRead)).Name("content.pages.edit")
+			route.Post("/content/pages/{page}", informationpages.UpdateFromEditor).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite)).
+				Limits(web.Limits{Body: 2 << 20})
+			route.Post("/content/pages/{page}/delete", informationpages.DestroyFromEditor).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Put("/content/pages/{page}", informationpages.Update).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Delete("/content/pages/{page}", informationpages.Destroy).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			adminCatalog(route)
-			route.Prefix("/media").Group(func(route *routing.Router) {
-				route.Get("/", mediafiles.Index).Name("media")
-				route.Get("/files", mediafiles.List)
-				route.Post("/files", mediafiles.Store).Limits(web.Limits{Uploads: media.MaxBytes + 64<<10, Files: 1})
-				route.Get("/files/{file}", mediafiles.Show)
-				route.Put("/files/{file}", mediafiles.Update)
-				route.Delete("/files/{file}", mediafiles.Destroy)
-				route.Post("/files/{file}/restore", mediafiles.Restore)
-				route.Post("/files/{file}/purge", mediafiles.Purge)
-				route.Get("/files/{file}/preview", mediafiles.Preview)
-				route.Get("/files/{file}/download", mediafiles.Download)
-				route.Post("/folders", mediafolders.Store)
-				route.Put("/folders/{folder}", mediafolders.Update)
-				route.Delete("/folders/{folder}", mediafolders.Destroy)
-			})
+			route.Get("/orders", orders.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead)).Name("orders")
+			route.Get("/orders/drafts", orderdrafts.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite)).Name("orders.drafts")
+			route.Post("/orders/drafts", orderdrafts.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Get("/orders/drafts/items", orderdrafts.Items).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Get("/orders/drafts/customers", orderdrafts.Customers).
+				Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), adminaccess.RequireAny(adminaccess.CustomersRead))
+			route.Get("/orders/drafts/customers/{customer}", orderdrafts.Customer).
+				Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), adminaccess.RequireAny(adminaccess.CustomersRead))
+			route.Get("/orders/drafts/{draft}", orderdrafts.Edit).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite)).Name("orders.drafts.edit")
+			route.Put("/orders/drafts/{draft}", orderdrafts.Update).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Delete("/orders/drafts/{draft}", orderdrafts.Destroy).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Post("/orders/drafts/{draft}/publication", orderdrafts.Publish).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Get("/orders/{order}", orders.Show).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead)).Name("orders.show")
+			route.Post("/orders/{order}/events", orders.StoreEvent).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Post("/orders/{order}/notes", ordernotes.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Post("/orders/{order}/receipt", orders.StoreReceipt).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Get("/orders/{order}/history/{revision}", orders.ShowRevision).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
+			route.Get("/orders/{order}/status/history", orderprogress.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
+			route.Post("/orders/{order}/attempts/{attempt}/session", orderpayments.RecoverSession).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Post("/orders/{order}/payment/reconcile", orderpayments.Update).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Post("/orders/{order}/payment/cancel", orderpayments.Cancel).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Post("/orders/{order}/payment/refund", orderpayments.Refund).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Put("/orders/{order}/status/current", orderprogress.Update).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Prefix("/media").Middleware(adminaccess.RequireAny(adminaccess.MediaRead)).
+				Group(func(route *routing.Router) {
+					mediaRoutes(route, "media", adminaccess.RequireAny(adminaccess.MediaWrite))
+				})
+			route.Prefix("/account/media").Middleware(web.MiddlewareFunc(personalMedia)).
+				Group(func(route *routing.Router) { mediaRoutes(route, "account.media") })
 		})
 	})
+}
+
+func personalMedia(r *web.Request, next web.Next) *web.Response {
+	return next(r.WithContext(media.WithLibraryOwner(r.Context(), models.CurrentUser(r).ID)))
+}
+
+func mediaRoutes(route *routing.Router, name string, write ...web.Middleware) {
+	route.Get("/", mediafiles.Index).Name(name)
+	route.Get("/files", mediafiles.List)
+	route.Get("/maintenance", mediamaintenance.Index).Middleware(write...)
+	route.Post("/maintenance", mediamaintenance.Store).Middleware(write...)
+	route.Post("/files", mediafiles.Store).Middleware(write...).Limits(web.Limits{Uploads: media.MaxDocumentBytes + 64<<10, Files: 1})
+	route.Get("/files/{file}", mediafiles.Show)
+	route.Put("/files/{file}", mediafiles.Update).Middleware(write...)
+	route.Post("/files/{file}/copies", mediacopies.Store).Middleware(write...)
+	route.Delete("/files/{file}", mediafiles.Destroy).Middleware(write...)
+	route.Post("/files/{file}/restore", mediafiles.Restore).Middleware(write...)
+	route.Post("/files/{file}/purge", mediafiles.Purge).Middleware(write...)
+	route.Get("/files/{file}/preview", mediafiles.Preview)
+	route.Get("/files/{file}/download", mediafiles.Download)
+	route.Post("/folders", mediafolders.Store).Middleware(write...)
+	route.Put("/folders/{folder}", mediafolders.Update).Middleware(write...)
+	route.Delete("/folders/{folder}", mediafolders.Destroy).Middleware(write...)
 }
 
 func requireAdmin(r *web.Request, next web.Next) *web.Response {
 	if err := auth.Authorize(r, models.AccessAdmin); err != nil {
 		return web.Fail(err)
 	}
-
+	user := models.CurrentUser(r)
+	if !adminaccess.CurrentSession(r, user) {
+		if err := auth.Logout(r); err != nil {
+			return web.Fail(err)
+		}
+		inertia.ClearHistory(r)
+		if r.ExpectsJSON() {
+			return web.Abort(http.StatusUnauthorized)
+		}
+		return web.RedirectRoute("login")
+	}
+	role, err := adminaccess.Load(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
 	inertia.EncryptHistory(r)
-	return next(r).WithHeader("Cache-Control", "no-store")
+	ctx := adminaccess.WithRole(r.Context(), role)
+	ctx = operationlog.WithActor(ctx, user.ID)
+	return next(r.WithContext(ctx)).WithHeader("Cache-Control", "no-store")
 }

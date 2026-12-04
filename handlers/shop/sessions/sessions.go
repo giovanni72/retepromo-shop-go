@@ -7,10 +7,12 @@ import (
 
 	"app/handlers/authforms"
 	"app/models"
+	"app/support/customerrecords"
+	"app/support/shoplocale"
 )
 
 func Create(r *web.Request) *web.Response {
-	return inertia.Render("Shop/Auth/Login")
+	return authforms.Page(r, "Shop/Auth/Login", inertia.Props{"oldEmail": authforms.OldText(r, "email")})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -24,21 +26,16 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
-		return web.Invalid("email", "Email o password non valide.")
+		return web.Invalid("email", shoplocale.Text(r, "Email o password non valide.", "The email or password is incorrect."))
 	}
 
-	if err := auth.Login(r, user, false); err != nil {
+	if err := customerrecords.Login(r, user); err != nil {
 		return web.Fail(err)
 	}
 
-	return auth.RedirectIntendedRoute("dashboard")
+	return customerrecords.RedirectAfterAccountAccess(r)
 }
 
 func Destroy(r *web.Request) *web.Response {
-	if err := auth.Logout(r); err != nil {
-		return web.Fail(err)
-	}
-
-	inertia.ClearHistory(r)
-	return web.RedirectRoute("login")
+	return customerrecords.Logout(r)
 }

@@ -13,7 +13,7 @@ export interface TabItem {
     disabled?: boolean;
 }
 
-const props = defineProps<{ label: string; items: readonly TabItem[] }>();
+const props = defineProps<{ label: string; items: readonly TabItem[]; expanded?: boolean }>();
 const model = defineModel<string>();
 defineSlots<{ [K in `panel-${string}`]?: () => unknown }>();
 
@@ -124,11 +124,19 @@ onBeforeUnmount(() => {
 });
 watch(() => props.items, measure, { deep: true, flush: 'post' });
 watch([active, overflow], reveal, { flush: 'post' });
+watch(
+    () => props.expanded,
+    () => {
+        measure();
+        reveal();
+    },
+    { flush: 'post' },
+);
 </script>
 
 <template>
     <div class="flex min-w-0 flex-col items-start gap-4">
-        <div ref="rail" class="surface-frame inline-flex max-w-full min-w-0 items-center gap-1">
+        <div v-show="!expanded" ref="rail" class="surface-frame inline-flex max-w-full min-w-0 items-center gap-1">
             <button
                 v-if="overflow"
                 type="button"
@@ -212,10 +220,10 @@ watch([active, overflow], reveal, { flush: 'post' });
             v-for="item in items"
             :id="panelId(item)"
             :key="item.id"
-            role="tabpanel"
-            :aria-labelledby="tabId(item)"
-            :hidden="active?.id !== item.id"
-            tabindex="0"
+            :role="expanded ? undefined : 'tabpanel'"
+            :aria-labelledby="expanded ? undefined : tabId(item)"
+            :hidden="!expanded && active?.id !== item.id"
+            :tabindex="expanded ? undefined : 0"
             class="w-full min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mare-800"
             @invalid.capture="onInvalid($event, item)"
         >

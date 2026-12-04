@@ -1,0 +1,321 @@
+package cart
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"math"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/support/catalog"
+	"app/support/coupons"
+	"app/support/customergroups"
+	"app/support/fiscal"
+	"app/support/shoplocale"
+)
+
+var Carts = db.Table("shop_carts")
+var Items = db.Table("shop_cart_items")
+var CheckoutDrafts = db.Table("shop_checkout_drafts")
+
+const ItemLimit = 100
+
+var ErrUnavailable = errors.New("merchandise unavailable")
+
+type Owner struct {
+	CustomerID int64
+	GuestToken string
+}
+
+type Cart struct {
+	CustomerID *int64     `json:"-"`
+	CouponID   *int64     `json:"-"`
+	CouponCode *string    `json:"-"`
+	GuestToken *string    `json:"-"`
+	ExpiresAt  *time.Time `json:"-"`
+	ID         int64
+	Revision   int64 `json:"revision"`
+}
+
+type Item struct {
+	ID               int64                      `json:"id"`
+	ProductID        int64                      `json:"product_id"`
+	VariantID        int64                      `json:"variant_id"`
+	Quantity         int                        `json:"quantity"`
+	Name             string                     `json:"name"`
+	Code             string                     `json:"code"`
+	PriceObservation *db.JSON[priceObservation] `json:"-"`
+}
+
+type ItemKey struct {
+	ProductID int64 `json:"product_id"`
+	VariantID int64 `json:"variant_id"`
+}
+
+func (item Item) Key() ItemKey { return ItemKey{item.ProductID, item.VariantID} }
+
+type Merchandise struct {
+	ValueIDs        db.JSON[[]int64] `json:"-" db:"value_ids"`
+	Name            string           `json:"name"`
+	NameEN          string           `json:"-"`
+	Code            string           `json:"code"`
+	Slug            string           `json:"slug"`
+	Image           string           `json:"image"`
+	UnitCents       int64            `json:"unit_cents"`
+	Stock           int              `json:"-"`
+	ManageStock     bool             `json:"-"`
+	TaxClassID      int64            `json:"-"`
+	MinimumQuantity int              `json:"minimum_quantity"`
+	Packs           int              `json:"packs"`
+}
+
+func (m Merchandise) CheckQuantity(ctx context.Context, quantity int) string {
+	switch {
+	case quantity < catalog.FirstQuantity(m.MinimumQuantity, m.Packs) || quantity%m.Packs != 0 || quantity > catalog.MaxQuantity:
+		return shoplocale.Text(ctx, "Rispetta la quantità minima e il multiplo di confezione.", "Enter the minimum quantity or a valid pack multiple.")
+	case m.ManageStock && quantity > m.Stock:
+		return shoplocale.Text(ctx, "La quantità supera la giacenza disponibile.", "The quantity exceeds the available stock.")
+	default:
+		return ""
+	}
+}
+
+func Lookup(ctx context.Context, productID, variantID int64) (Merchandise, error) {
+	query := db.Table("catalog_products AS p").WhereEq("p.id", productID).WhereIn("p.id", catalog.PublicProducts.Select("id")).
+		Select("p.name", "p.slug", "p.manage_stock", "p.tax_class_id", "p.minimum_quantity", "p.packs").
+		SelectRaw(`COALESCE((SELECT t.name FROM catalog_products_translations t WHERE t.entity_id=p.id AND t.locale='en'), '') AS name_en`)
+	if variantID == 0 {
+		query = query.WhereNotExists(db.Table("catalog_product_options AS o").WhereColumn("o.product_id", "=", "p.id")).
+			SelectRaw("p.model AS code, p.price_cents AS unit_cents, p.stock").
+			SelectRaw("COALESCE('/catalog-media/' || p.media_id || '/original', NULLIF(p.image_key, ''), '') AS image")
+	} else {
+		query = query.Join("catalog_variants AS v", "v.product_id", "=", "p.id").WhereEq("v.id", variantID).WhereEq("v.active", true).
+			Select("v.value_ids").
+			SelectRaw("v.sku AS code, v.price_cents AS unit_cents, v.stock").
+			SelectRaw("COALESCE('/catalog-media/' || v.media_id || '/original', NULLIF(v.image_key, ''), '/catalog-media/' || p.media_id || '/original', NULLIF(p.image_key, ''), '') AS image")
+	}
+	item, err := query.First[Merchandise](ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return item, ErrUnavailable
+	}
+	return item, err
+}
+
+func (o Owner) values() (string, any) {
+	if o.CustomerID != 0 {
+		return "customer_id", o.CustomerID
+	}
+	return "guest_token", o.GuestToken
+}
+
+func (o Owner) Find(ctx context.Context, forUpdate bool) (Cart, error) {
+	if o.CustomerID == 0 && o.GuestToken == "" {
+		return Cart{}, nil
+	}
+	query := o.carts(ctx)
+	if forUpdate {
+		if o.CustomerID != 0 {
+			_, err := Carts.InsertOrIgnore(ctx, db.Values{"customer_id": o.CustomerID, "updated_at": date.Now(ctx), "expires_at": nil})
+			if err != nil {
+				return Cart{}, err
+			}
+		}
+		query = query.LockForUpdate()
+	}
+	result, err := query.First[Cart](ctx)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && forUpdate && result.expired(ctx)) {
+		return Cart{}, nil
+	}
+	return result, err
+}
+
+func (o Owner) Lock(ctx context.Context, id int64) (Cart, error) {
+	current, err := o.carts(ctx).LockForUpdate().Find[Cart](ctx, id)
+	if err == nil && current.expired(ctx) {
+		return Cart{}, sql.ErrNoRows
+	}
+	return current, err
+}
+
+func (c Cart) expired(ctx context.Context) bool {
+	return c.CustomerID == nil && (c.ExpiresAt == nil || !date.Now(ctx).Before(*c.ExpiresAt))
+}
+
+func (o Owner) carts(ctx context.Context) *db.Query {
+	key, value := o.values()
+	query := Carts.WhereEq(key, value)
+	if o.CustomerID == 0 {
+		return query.Where("expires_at", ">", date.Now(ctx))
+	}
+	return query
+}
+
+func (c Cart) Change(ctx context.Context) error {
+	_, err := Carts.WhereEq("id", c.ID).Update(ctx, db.Values{"revision": c.Revision + 1, "updated_at": date.Now(ctx)})
+	return err
+}
+
+type Totals struct {
+	Net   int64 `json:"net,string"`
+	Tax   int64 `json:"tax,string"`
+	Gross int64 `json:"gross,string"`
+}
+
+type Line struct {
+	NameEN             string `json:"name_en,omitempty"`
+	CatalogueUnitCents int64  `json:"-"`
+	OriginalUnitCents  int64  `json:"original_unit_cents"`
+	GroupBasisPoints   int64  `json:"group_basis_points"`
+	Discount           int64  `json:"discount,string"`
+	Item
+	TaxClassID    int64   `json:"tax_class_id"`
+	BasisPoints   int64   `json:"basis_points"`
+	RateName      string  `json:"rate_name"`
+	ZoneName      string  `json:"zone_name,omitempty"`
+	PriceMode     string  `json:"price_mode"`
+	UnitCents     int64   `json:"unit_cents"`
+	StockManaged  bool    `json:"stock_managed"`
+	Slug          string  `json:"slug"`
+	Image         string  `json:"image,omitempty"`
+	ValueIDs      []int64 `json:"value_ids,omitempty"`
+	FirstQuantity int     `json:"first_quantity"`
+	Packs         int     `json:"packs"`
+	Issue         string  `json:"issue"`
+	*Totals       `json:"totals"`
+}
+
+type Quote struct {
+	ChangedPriceIDs []int64          `json:"changed_price_ids,omitempty"`
+	GroupName       string           `json:"group_name"`
+	GroupDiscount   int64            `json:"group_discount,string"`
+	Coupon          *coupons.Applied `json:"coupon"`
+	CouponError     string           `json:"coupon_error"`
+	CouponCode      *string          `json:"coupon_code"`
+	Lines           []Line           `json:"lines"`
+	Country         string           `json:"country"`
+	Totals          Totals           `json:"totals"`
+}
+
+func (c Cart) Quote(ctx context.Context, country string) (Quote, error) {
+	if c.ID == 0 {
+		return Quote{Lines: []Line{}, Country: country}, nil
+	}
+	items, err := Items.WhereEq("cart_id", c.ID).OrderBy("id").Get[Item](ctx)
+	if err != nil {
+		return Quote{}, err
+	}
+	return QuoteItems(ctx, items, country, QuoteTerms{CustomerID: c.CustomerID, CouponID: c.CouponID, CouponCode: c.CouponCode})
+}
+
+type LinePrice struct {
+	UnitCents, OriginalUnitCents, BasisPoints int64
+	GroupName                                 string
+}
+
+type QuoteTerms struct {
+	CustomerID     *int64
+	CouponID       *int64
+	CouponCode     *string
+	RetainedCoupon *coupons.Coupon
+	Prices         map[ItemKey]LinePrice
+	StockCredits   map[ItemKey]int
+}
+
+func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTerms) (Quote, error) {
+	quote := Quote{Lines: []Line{}, Country: country}
+	rates := map[int64]fiscal.Tariff{}
+	group, err := customergroups.Schedule(ctx, terms.CustomerID)
+	if err != nil {
+		return quote, err
+	}
+	quantityByProduct := map[int64]int64{}
+	for _, item := range items {
+		quantityByProduct[item.ProductID] += int64(item.Quantity)
+	}
+	for _, item := range items {
+		line := Line{Item: item}
+		offer, err := Lookup(ctx, item.ProductID, item.VariantID)
+		if errors.Is(err, ErrUnavailable) {
+			line.Issue = shoplocale.Text(ctx, "Questo articolo non è più disponibile.", "This item is no longer available.")
+			quote.Lines = append(quote.Lines, line)
+			continue
+		}
+		if err != nil {
+			return quote, err
+		}
+		line.Name, line.Code, line.Slug = offer.Name, offer.Code, offer.Slug
+		line.NameEN = offer.NameEN
+		line.Image, line.ValueIDs = offer.Image, offer.ValueIDs.V
+		line.CatalogueUnitCents = offer.UnitCents
+		line.FirstQuantity, line.Packs = catalog.FirstQuantity(offer.MinimumQuantity, offer.Packs), offer.Packs
+		offer.Stock += terms.StockCredits[item.Key()]
+		line.Issue = offer.CheckQuantity(ctx, item.Quantity)
+		tariff, ok := rates[offer.TaxClassID]
+		if !ok {
+			tariff, err = fiscal.Resolve(ctx, offer.TaxClassID, country)
+			if err != nil {
+				return quote, err
+			}
+			rates[offer.TaxClassID] = tariff
+		}
+		tier := group.TierFor(quantityByProduct[item.ProductID])
+		price, overridden := terms.Prices[item.Key()]
+		if !overridden {
+			price = LinePrice{tier.Unit(offer.UnitCents), offer.UnitCents, tier.BasisPoints, group.NameIT}
+		}
+		totals := Totals(tariff.Line(price.UnitCents, item.Quantity))
+		line.Totals = &totals
+		line.TaxClassID, line.BasisPoints, line.RateName, line.PriceMode = offer.TaxClassID, tariff.BasisPoints, tariff.RateName, tariff.PriceMode
+		line.ZoneName = tariff.ZoneName
+		line.UnitCents, line.OriginalUnitCents, line.StockManaged, line.GroupBasisPoints = price.UnitCents, price.OriginalUnitCents, offer.ManageStock, price.BasisPoints
+		if item.PriceObservation != nil && item.PriceObservation.V != offer.observePrice(tariff) {
+			quote.ChangedPriceIDs = append(quote.ChangedPriceIDs, item.ID)
+		}
+		if line.Issue == "" && quote.Totals.Gross > math.MaxInt64-totals.Gross {
+			line.Issue = "Riduci la quantità. Il totale del carrello supera il limite supportato."
+		}
+		if line.Issue == "" {
+			before := tariff.Line(price.OriginalUnitCents, item.Quantity)
+			if before.Gross > totals.Gross {
+				discount := before.Gross - totals.Gross
+				if quote.GroupDiscount <= math.MaxInt64-discount {
+					quote.GroupName = price.GroupName
+					quote.GroupDiscount += discount
+				} else {
+					line.Issue = "Lo sconto supera il limite supportato."
+				}
+			}
+			quote.Totals.Net += totals.Net
+			quote.Totals.Tax += totals.Tax
+			quote.Totals.Gross += totals.Gross
+		}
+		quote.Lines = append(quote.Lines, line)
+	}
+	if terms.RetainedCoupon != nil {
+		applyCoupon(&quote, *terms.RetainedCoupon, rates, true)
+	} else if terms.CouponID != nil || terms.CouponCode != nil {
+		quote.CouponCode = terms.CouponCode
+		var coupon coupons.Coupon
+		var err error
+		if terms.CouponID != nil {
+			coupon, err = coupons.AvailableByID(ctx, *terms.CouponID)
+		} else {
+			coupon, err = coupons.Available(ctx, *terms.CouponCode)
+		}
+		if coupon.Code != "" {
+			quote.CouponCode = &coupon.Code
+		}
+		if errors.Is(err, coupons.ErrUnavailable) {
+			quote.CouponError = shoplocale.Text(ctx, "Il coupon non è disponibile. Sostituiscilo o rimuovilo.", "This coupon is unavailable. Replace it or remove it.")
+			return quote, nil
+		}
+		if err != nil {
+			return quote, err
+		}
+		applyCoupon(&quote, coupon, rates, false)
+	}
+	return quote, nil
+}

@@ -118,7 +118,7 @@ func TestCustomerAddressAndBillingFieldsFollowPolicyAndStayPrivate(t *testing.T)
 		AssertRedirect("/account/addresses")
 	shop.AssertDatabaseHas("customer_addresses", db.Values{"id": id, "is_default": false, "revision": 1})
 	shop.DeleteJSON(addressURL, map[string]any{"revision": 0}).AssertUnprocessable()
-	shop.DeleteJSON(addressURL, map[string]any{"revision": 1}).AssertRedirect("/account/addresses")
+	shop.Post(addressURL, url.Values{"_method": {"DELETE"}, "revision": {"1"}}).AssertRedirect("/account/addresses")
 	shop.AssertDatabaseMissing("customer_addresses", db.Values{"id": id})
 
 	shop.Get("/account/billing").AssertInertia("Shop/Customer/Billing").AssertPropMissing("values.billing_first_name")
@@ -127,7 +127,11 @@ func TestCustomerAddressAndBillingFieldsFollowPolicyAndStayPrivate(t *testing.T)
 		"billing_number": "8", "billing_city": "Milano", "billing_region": "MI", "billing_postal": "20100",
 		"vat_id": "IT12345678903", "recipient_code": "abcdefg", "pec": "contabilita@example.test",
 	}
-	shop.PutJSON("/account/billing", map[string]any{"values": billing}).AssertRedirect("/account")
+	form := url.Values{"_method": {"PUT"}, "revision": {""}}
+	for field, value := range billing {
+		form.Set("values["+field+"]", value)
+	}
+	shop.Post("/account/billing", form).AssertRedirect("/account")
 	shop.AssertDatabaseHas("customer_billing", db.Values{
 		"customer_id": customer.ID, "billing_company": "Example Srl", "billing_first_name": "", "invoice_requested": true,
 		"vat_id": "12345678903", "recipient_code": "ABCDEFG", "pec": "contabilita@example.test",
@@ -135,6 +139,42 @@ func TestCustomerAddressAndBillingFieldsFollowPolicyAndStayPrivate(t *testing.T)
 	shop.Get("/account/billing").AssertInertia("Shop/Customer/Billing").AssertProp("values.billing_company", "Example Srl")
 	shop.NewBrowser().ActingAs(&other).Get("/account/billing").AssertInertia("Shop/Customer/Billing").
 		AssertProp("billing.revision", nil).AssertPropMissing("values.billing_company")
+
+	const billingPath = "/account/billing"
+	form.Set("revision", "0")
+	form.Set("values[billing_city]", "")
+	form.Set("values[billing_street]", "Via da ripristinare")
+	shop.From(billingPath).WithoutRedirects().Post(billingPath, form).AssertRedirectBackWithErrors("billing_city")
+	billing["billing_street"] = "Via aggiornata"
+	shop.NewBrowser().ActingAs(&customer).PutJSON(billingPath, map[string]any{"revision": 0, "values": billing}).
+		AssertRedirect("/account")
+	shop.Get(billingPath).AssertProp("billing.revision", 0).AssertProp("values.billing_street", "Via da ripristinare").
+		AssertProp("values.billing_city", "")
+	form.Set("values[billing_city]", "Milano")
+	shop.From(billingPath).Post(billingPath, form).AssertRedirectBackWithErrors("revision")
+	shop.AssertDatabaseHas("customer_billing", db.Values{"customer_id": customer.ID, "revision": 1, "billing_street": "Via aggiornata"})
+}
+
+func TestNativeProfileFieldRefreshDoesNotSaveAndPreservesTheRevision(t *testing.T) {
+	shop := tests.New(t)
+	customer := createVerifiedCustomer(t, shop, "profilo-html@example.test", models.PrivateCustomer)
+	browser := shop.ActingAs(&customer)
+	const page = "/en/account/profile"
+	form := url.Values{
+		"_method": {"PUT"}, "revision": {"0"}, "customer_type": {"business"}, "first_name": {""}, "last_name": {"Nuovo"},
+	}
+	browser.WithoutRedirects().Post(page+"/fields", form).AssertStatus(303).AssertRedirect(page)
+	browser.Get(page).AssertProp("customerType", "business").AssertProp("revision", 0).
+		AssertProp("profile.first_name", "").AssertProp("profile.last_name", "Nuovo")
+	browser.AssertDatabaseHas("customers", db.Values{"id": customer.ID, "customer_type": "private", "last_name": "Rossi", "revision": 0})
+
+	shop.NewBrowser().ActingAs(&customer).PutJSON(page, map[string]any{
+		"revision": 0, "customer_type": "private", "first_name": "Ada", "last_name": "Aggiornato",
+	}).AssertRedirect("/en/account")
+	form.Set("first_name", "Ada")
+	browser.From(page).WithoutRedirects().Post(page, form).AssertRedirectBackWithErrors("revision")
+	browser.Get(page).AssertProp("revision", 0).AssertProp("profile.last_name", "Nuovo")
+	browser.AssertDatabaseHas("customers", db.Values{"id": customer.ID, "customer_type": "private", "last_name": "Aggiornato", "revision": 1})
 }
 
 func createVerifiedCustomer(t *testing.T, client *laraveltest.Client, email string, kind models.CustomerType) models.Customer {

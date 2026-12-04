@@ -1,0 +1,249 @@
+package shopmodules
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"time"
+
+	"app/internal/koalaprotocol"
+)
+
+const (
+	koalaRequestLimit = 12 << 10
+	koalaRowsLimit    = 256 << 20
+	koalaErrorHeader  = "X-RetePromo-Koala-Error"
+)
+
+type KoalaClient struct {
+	token      string
+	descriptor Descriptor
+	client     *http.Client
+}
+
+type koalaCatalogRequest struct {
+	Database   koalaprotocol.Database `json:"database"`
+	BrandID    int64                  `json:"brand_id,omitempty"`
+	Cursor     int64                  `json:"cursor,omitempty"`
+	WithImages bool                   `json:"with_images,omitempty"`
+}
+
+type koalaImageRequest struct {
+	Server koalaprotocol.FileServer `json:"server"`
+	Path   string                   `json:"path"`
+}
+
+var koalaErrors = map[string]error{
+	"missing_config": koalaprotocol.ErrNotConfigured,
+	"languages":      koalaprotocol.ErrLanguages,
+	"brand_limit":    koalaprotocol.ErrBrandLimit,
+	"category_limit": koalaprotocol.ErrCategoryLimit,
+	"file_missing":   koalaprotocol.ErrFTPFileMissing,
+	"image_invalid":  koalaprotocol.ErrFTPImageInvalid,
+}
+
+func NewKoalaClient(root string, entry Entry) (*KoalaClient, error) {
+	token, err := Token(root, Koala)
+	if err != nil {
+		return nil, err
+	}
+	return &KoalaClient{
+		token:      token,
+		descriptor: Descriptor{ID: Koala, Version: entry.Version, Protocol: Protocol, Capability: CatalogSource},
+		client:     unixClient(Socket(root, Koala), 70*time.Second),
+	}, nil
+}
+
+func (c *KoalaClient) Version() string { return c.descriptor.Version }
+
+func (c *KoalaClient) Ready(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	body, err := c.call(ctx, http.MethodGet, "/health", nil, koalaprotocol.ErrUnavailable)
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	var descriptor Descriptor
+	if decodeJSON(body, 1024, &descriptor) != nil || descriptor != c.descriptor {
+		return koalaprotocol.ErrUnavailable
+	}
+	return nil
+}
+
+func (c *KoalaClient) BrandRows(ctx context.Context, database koalaprotocol.Database, withLogos bool) ([]koalaprotocol.Brand, error) {
+	return koalaRows[koalaprotocol.Brand](ctx, c, "/brands", koalaCatalogRequest{Database: database, WithImages: withLogos}, 1000)
+}
+
+func (c *KoalaClient) Page(ctx context.Context, database koalaprotocol.Database, brand, cursor int64, withImages bool) ([]koalaprotocol.Product, error) {
+	return koalaRows[koalaprotocol.Product](ctx, c, "/products",
+		koalaCatalogRequest{Database: database, BrandID: brand, Cursor: cursor, WithImages: withImages}, koalaprotocol.PageSize)
+}
+
+func (c *KoalaClient) Categories(ctx context.Context, database koalaprotocol.Database) ([]koalaprotocol.Category, error) {
+	return koalaRows[koalaprotocol.Category](ctx, c, "/categories", koalaCatalogRequest{Database: database}, 1000)
+}
+
+func (c *KoalaClient) Download(ctx context.Context, server koalaprotocol.FileServer, path string) ([]byte, error) {
+	body, err := c.call(ctx, http.MethodPost, "/image", koalaImageRequest{Server: server, Path: path}, koalaprotocol.ErrFTPRead)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+	content, err := io.ReadAll(io.LimitReader(body, koalaprotocol.MaxImageBytes+1))
+	if err != nil {
+		return nil, koalaprotocol.ErrFTPRead
+	}
+	if len(content) == 0 || len(content) > koalaprotocol.MaxImageBytes {
+		return nil, koalaprotocol.ErrFTPImageInvalid
+	}
+	return content, nil
+}
+
+func (c *KoalaClient) call(ctx context.Context, method, path string, input any, fallback error) (io.ReadCloser, error) {
+	var body io.Reader
+	if input != nil {
+		data, err := json.Marshal(input)
+		if err != nil {
+			return nil, fallback
+		}
+		body = bytes.NewReader(data)
+	}
+	request, err := http.NewRequestWithContext(ctx, method, "http://module"+path, body)
+	if err != nil {
+		return nil, fallback
+	}
+	request.Header.Set("Authorization", "Bearer "+c.token)
+	request.Header.Set(scopeHeader, c.descriptor.Version)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := c.client.Do(request)
+	if err != nil {
+		return nil, fallback
+	}
+	if response.StatusCode == http.StatusOK {
+		return response.Body, nil
+	}
+	response.Body.Close()
+	if response.StatusCode == http.StatusUnprocessableEntity {
+		if err := koalaErrors[response.Header.Get(koalaErrorHeader)]; err != nil {
+			return nil, err
+		}
+	}
+	return nil, fallback
+}
+
+func koalaRows[T any](ctx context.Context, c *KoalaClient, path string, input koalaCatalogRequest, limit int) ([]T, error) {
+	body, err := c.call(ctx, http.MethodPost, path, input, koalaprotocol.ErrUnavailable)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+	reader := &io.LimitedReader{R: body, N: koalaRowsLimit + 1}
+	decoder := json.NewDecoder(reader)
+	decoder.DisallowUnknownFields()
+	if token, err := decoder.Token(); err != nil || token != json.Delim('[') {
+		return nil, koalaprotocol.ErrUnavailable
+	}
+	rows := []T{}
+	for decoder.More() {
+		var row T
+		if len(rows) == limit || decoder.Decode(&row) != nil {
+			return nil, koalaprotocol.ErrUnavailable
+		}
+		rows = append(rows, row)
+	}
+	if token, err := decoder.Token(); err != nil || token != json.Delim(']') ||
+		decoder.Decode(new(any)) != io.EOF || reader.N == 0 {
+		return nil, koalaprotocol.ErrUnavailable
+	}
+	return rows, nil
+}
+
+func ServeKoala(ctx context.Context, socket, token string, descriptor Descriptor, connector koalaprotocol.Connector) error {
+	if descriptor.ID != Koala || descriptor.Protocol != Protocol || descriptor.Capability != CatalogSource {
+		return errors.New("contratto del modulo Koala non valido")
+	}
+	return serve(ctx, socket, token, koalaHandler(token, descriptor, connector), 67*time.Second, 65*time.Second)
+}
+
+func koalaHandler(token string, descriptor Descriptor, connector koalaprotocol.Connector) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(descriptor)
+	})
+	mux.HandleFunc("POST /brands", serveKoalaRows(func(ctx context.Context, request koalaCatalogRequest) ([]koalaprotocol.Brand, error) {
+		return connector.BrandRows(ctx, request.Database, request.WithImages)
+	}))
+	mux.HandleFunc("POST /products", serveKoalaRows(func(ctx context.Context, request koalaCatalogRequest) ([]koalaprotocol.Product, error) {
+		if request.BrandID <= 0 || request.Cursor < 0 {
+			return nil, koalaprotocol.ErrUnavailable
+		}
+		return connector.Page(ctx, request.Database, request.BrandID, request.Cursor, request.WithImages)
+	}))
+	mux.HandleFunc("POST /categories", serveKoalaRows(func(ctx context.Context, request koalaCatalogRequest) ([]koalaprotocol.Category, error) {
+		return connector.Categories(ctx, request.Database)
+	}))
+	mux.HandleFunc("POST /image", func(w http.ResponseWriter, r *http.Request) {
+		var input koalaImageRequest
+		if decodeJSON(r.Body, koalaRequestLimit, &input) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 63*time.Second)
+		defer cancel()
+		content, err := connector.Download(ctx, input.Server, input.Path)
+		if err != nil {
+			writeKoalaError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = w.Write(content)
+	})
+	return authorizeModule(token, descriptor.Version, mux)
+}
+
+func serveKoalaRows[T any](read func(context.Context, koalaCatalogRequest) ([]T, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var input koalaCatalogRequest
+		if decodeJSON(r.Body, koalaRequestLimit, &input) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		rows, err := read(r.Context(), input)
+		if err != nil {
+			writeKoalaError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if _, err := io.WriteString(w, "["); err != nil {
+			return
+		}
+		encoder := json.NewEncoder(w)
+		for index, row := range rows {
+			if index != 0 {
+				if _, err := io.WriteString(w, ","); err != nil {
+					return
+				}
+			}
+			if err := encoder.Encode(row); err != nil {
+				return
+			}
+		}
+		_, _ = io.WriteString(w, "]")
+	}
+}
+
+func writeKoalaError(w http.ResponseWriter, err error) {
+	for code, known := range koalaErrors {
+		if errors.Is(err, known) {
+			w.Header().Set(koalaErrorHeader, code)
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return
+		}
+	}
+	w.WriteHeader(http.StatusBadGateway)
+}

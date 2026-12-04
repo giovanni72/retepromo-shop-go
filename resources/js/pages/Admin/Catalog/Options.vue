@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { Form, Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { useAdminPermissions } from '../../../composables/adminPermissions';
+import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 
-import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormField from '../../../components/FormField.vue';
-import FormInput from '../../../components/FormInput.vue';
+import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
-import type { CatalogOption } from '../../../types/catalog';
+import type { CatalogOption, Page } from '../../../types/catalog';
 
-defineProps<{ options: CatalogOption[] }>();
+defineProps<{ options: Page<CatalogOption & { name_en: string }> }>();
 setLayoutProps({ title: 'Opzioni prodotto' });
 const path = '/admin/catalog/options';
-const form = useForm({ name: '', sort_order: 0 as number | null, values: '' });
+const form = useForm({ name: '', name_en: '', sort_order: 0 as number | null, values: '' });
 
 function create() {
     form.transform((data) => ({
@@ -23,6 +23,8 @@ function create() {
             .filter(Boolean),
     })).post(path, { preserveScroll: true, onSuccess: () => form.reset() });
 }
+const allowed = useAdminPermissions();
+const canWrite = () => allowed('products.write');
 </script>
 
 <template>
@@ -31,46 +33,33 @@ function create() {
         >Torna ai prodotti</Link
     >
     <div class="grid max-w-6xl gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <div class="flex flex-col gap-4">
-            <p v-if="!options.length" class="text-sm text-zinc-600">
+        <Card title="Opzioni riutilizzabili" class="self-start">
+            <p v-if="!options.data.length" class="text-sm text-zinc-600">
                 Crea un’opzione, ad esempio Taglia o Colore, con i valori che userai nelle varianti.
             </p>
-            <Card v-for="option in options" :key="option.id" :title="option.name">
-                <div class="flex flex-wrap gap-2">
-                    <Badge v-for="value in option.values" :key="value.id">{{ value.name }}</Badge>
-                </div>
-                <Form
-                    :action="`${path}/${option.id}/values`"
-                    method="post"
-                    :options="{ preserveScroll: true }"
-                    reset-on-success
-                    class="flex flex-wrap items-end gap-3"
-                    v-slot="{ errors, processing }"
+            <ul v-else class="divide-y divide-zinc-100">
+                <li
+                    v-for="option in options.data"
+                    :key="option.id"
+                    class="flex items-center justify-between gap-4 py-3"
                 >
-                    <FormInput
-                        :id="`value-${option.id}`"
-                        name="value_name"
-                        label="Nuovo valore"
-                        maxlength="80"
-                        :error="errors.value_name"
-                        required
-                    />
-                    <FormInput
-                        :id="`order-${option.id}`"
-                        name="value_sort_order"
-                        label="Posizione"
-                        type="number"
-                        min="0"
-                        max="9999"
-                        :value="option.values?.length ?? 0"
-                        :error="errors.value_sort_order"
-                        required
-                    />
-                    <Button type="submit" variant="cielo" :disabled="processing">Aggiungi valore</Button>
-                </Form>
-            </Card>
-        </div>
-        <Card title="Nuova opzione" class="self-start">
+                    <div class="min-w-0">
+                        <Link
+                            :href="`${path}/${option.id}`"
+                            class="break-words font-semibold text-brand-800 hover:underline"
+                        >
+                            {{ option.name }}
+                        </Link>
+                        <p v-if="option.name_en" class="break-words text-sm text-zinc-600" lang="en">
+                            {{ option.name_en }}
+                        </p>
+                    </div>
+                    <span class="shrink-0 text-sm text-zinc-600">Posizione {{ option.sort_order }}</span>
+                </li>
+            </ul>
+            <CatalogPager :page="options" label="Pagine delle opzioni" />
+        </Card>
+        <Card v-if="canWrite()" title="Nuova opzione" class="self-start">
             <form class="flex flex-col gap-4" @submit.prevent="create">
                 <ModelInput
                     v-model="form.name"
@@ -80,6 +69,14 @@ function create() {
                     :error="form.errors.name"
                     placeholder="Es. Colore"
                     required
+                />
+                <ModelInput
+                    v-model="form.name_en"
+                    id="name-en"
+                    label="Nome in inglese"
+                    lang="en"
+                    maxlength="80"
+                    :error="form.errors.name_en"
                 />
                 <ModelInput
                     v-model="form.sort_order"
@@ -93,8 +90,8 @@ function create() {
                 />
                 <FormField
                     id="values"
-                    label="Valori"
-                    hint="Un valore per riga"
+                    label="Valori iniziali"
+                    hint="Facoltativi, un valore per riga"
                     :error="form.errors.values"
                     v-slot="{ describedBy }"
                 >
@@ -105,7 +102,6 @@ function create() {
                         maxlength="8100"
                         :aria-describedby="describedBy"
                         class="form-field"
-                        required
                     />
                 </FormField>
                 <Button type="submit" :disabled="form.processing">Crea opzione</Button>

@@ -1,30 +1,48 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 
-import Card from '../../components/Card.vue';
+import CatalogImage from '../../components/catalog/CatalogImage.vue';
+import type { Slide } from '../../components/catalog/StoreBanners.vue';
+import { useStoreLanguage } from '../../composables/storeLanguage';
 
-const promotions = [
-    { title: 'Weekend tech', discount: 20, description: 'Sconti su smartphone e accessori fino a domenica.' },
-    { title: 'Casa e cucina', discount: 15, description: 'Piccoli elettrodomestici a prezzo ridotto.' },
-    { title: 'Back to sport', discount: 30, description: 'Abbigliamento tecnico e attrezzatura fitness.' },
-];
+defineProps<{ promotions: Slide[] }>();
+const { text, path, bannerPath } = useStoreLanguage();
 </script>
 
 <template>
-    <Head title="Promozioni" />
-
-    <div class="flex flex-col gap-2">
-        <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">Promozioni</h1>
-        <p class="text-zinc-500">Le offerte attive questa settimana.</p>
-    </div>
-
-    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <Card v-for="promotion in promotions" :key="promotion.title">
-            <span class="w-fit rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">
-                -{{ promotion.discount }}%
-            </span>
-            <h2 class="text-lg font-semibold text-zinc-900">{{ promotion.title }}</h2>
-            <p class="text-sm text-zinc-500">{{ promotion.description }}</p>
-        </Card>
+    <Head :title="text('Promozioni', 'Promotions')" />
+    <h1 class="store-display text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl">
+        {{ text('Promozioni', 'Promotions') }}
+    </h1>
+    <ul v-if="promotions.length" class="grid gap-5 md:grid-cols-2">
+        <li v-for="promotion in promotions" :key="promotion.id">
+            <component
+                :is="promotion.href.startsWith('/') ? Link : 'a'"
+                :href="bannerPath(promotion.href)"
+                class="group block overflow-hidden rounded-xl border border-zinc-200 bg-white transition-colors hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-800"
+            >
+                <CatalogImage
+                    :url="promotion.image"
+                    :photo="promotion.photo"
+                    slot-size="promotion"
+                    :alt="promotion.alt"
+                    class="aspect-[16/7] w-full object-contain motion-safe:transition-transform motion-safe:group-hover:scale-[1.02]"
+                    loading="lazy"
+                />
+            </component>
+        </li>
+    </ul>
+    <div v-else class="grid justify-items-start gap-4">
+        <p class="text-zinc-600">
+            {{
+                text(
+                    'Al momento non ci sono promozioni pubblicate.',
+                    'There are no published promotions at the moment.',
+                )
+            }}
+        </p>
+        <Link :href="path('/products')" class="font-semibold text-brand-800 hover:underline">
+            {{ text('Sfoglia il catalogo', 'Browse the catalogue') }}
+        </Link>
     </div>
 </template>

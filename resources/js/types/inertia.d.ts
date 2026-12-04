@@ -1,6 +1,11 @@
+import type { PhotoPresentation } from '../components/catalog/photos';
 import '@inertiajs/core';
 
+import type { NavigationPage } from './content';
+import type { StoreNavigation } from './catalog';
 import type { ToastVariant } from '../components/toast';
+import type { RegionalDateOptions } from '../composables/regionalDate';
+import type { StoreLanguages, StoreLocale } from '../composables/storeLanguage';
 
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
@@ -10,8 +15,31 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             status?: string | null;
-            admin?: { name: string };
+            admin?: { name: string; avatar: string; owner: boolean };
+            adminLocale?: 'it' | 'en';
+            adminCsrfToken?: string;
+            errorJournalEnabled?: boolean;
+            adminPermissions?: string[];
             customer?: boolean;
+            cartQuantity?: number;
+            storeRegional?: RegionalDateOptions;
+            contentNavigation?: NavigationPage[];
+            catalogNavigation?: StoreNavigation;
+            storeBranding?: { logo: string; favicon: string; logo_photo?: PhotoPresentation };
+            storeBuildVersion?: string;
+            storeLocale?: StoreLocale;
+            storeLanguages?: StoreLanguages;
+            storeStyle?: { theme_id: string; palette: string; typography: string; density: string };
+            storeContact?: {
+                legalName: string;
+                email: string;
+                phone: string;
+                address: string;
+                postalCode: string;
+                city: string;
+                region: string;
+                country: string;
+            };
         };
         layoutProps: {
             title?: string;

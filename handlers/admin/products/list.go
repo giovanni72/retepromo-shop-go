@@ -1,42 +1,64 @@
 package products
 
 import (
+	"context"
+	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"go.laravel.com/cookie"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/support/adminaccess"
 	"app/support/catalog"
+	"app/support/regional"
 )
+
+const productPageSizeCookie = "retepromo_admin_product_page_size"
+
+var productPageSizes = []int{10, 20, 25, 50, 100, catalog.ProductBatchLimit}
 
 type filters struct {
 	ID         int64  `json:"id"`
 	Search     string `json:"q"`
+	Model      string `json:"model"`
 	Status     string `json:"status"`
 	Type       string `json:"type"`
 	CategoryID int64  `json:"category_id"`
 	BrandID    int64  `json:"brand_id"`
+	Price      string `json:"price"`
+	PriceOp    string `json:"price_op"`
+	Stock      string `json:"stock"`
+	StockOp    string `json:"stock_op"`
+	Modified   string `json:"modified_date"`
 	Sort       string `json:"sort"`
 	Direction  string `json:"direction"`
 	PerPage    int    `json:"per_page"`
+	priceCents int64
+	stockCount int64
 }
 
 func (f *filters) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Search, rule.Max(120)),
+		rule.Field(&f.Model, rule.Max(120)),
 		rule.Field(&f.Status, rule.In(models.CatalogDraft, models.CatalogPublished)),
 		rule.Field(&f.Type, rule.In("simple", "variable")),
 		rule.Field(&f.Direction, rule.In("asc", "desc")),
-		rule.Field(&f.PerPage, rule.In(25, 50, 100)),
+		rule.Field(&f.PerPage, rule.In(10, 20, 25, 50, 100, catalog.ProductBatchLimit)),
 	)
 }
 
 type productRow struct {
+	Revision     int64     `json:"revision"`
 	ID           int64     `json:"id"`
 	Name         string    `json:"name"`
 	Model        string    `json:"model"`
@@ -54,10 +76,12 @@ type productRow struct {
 }
 
 var sortColumns = map[string]string{
-	"id": "p.id", "name": "sort_name", "model": "p.model", "type": "has_options", "category": "category",
-	"brand": "brand", "status": "p.status", "price": "display_price", "stock": "display_stock",
-	"variants": "variant_count", "updated_at": "p.updated_at",
+	"id": "p.id", "name": "sort_name", "model": "lower(p.model)", "type": "has_options", "category": "lower(c.name)",
+	"brand": "lower(b.name)", "status": "p.status", "price": "display_price", "stock": "display_stock",
+	"variants": "variant_count", "updated_at": "updated_at", "image": "(p.media_id IS NOT NULL OR NULLIF(p.image_key, '') IS NOT NULL)",
 }
+
+var comparisons = map[string]string{"": "=", "eq": "=", "gt": ">", "lt": "<"}
 
 func Index(r *web.Request) *web.Response {
 	f, err := r.Query[filters]()
@@ -70,10 +94,18 @@ func Index(r *web.Request) *web.Response {
 	if f.Direction == "" {
 		f.Direction = "asc"
 	}
-	if f.PerPage == 0 {
-		f.PerPage = 25
+	if !f.parseComparisons() {
+		return web.Abort(400)
 	}
-	page, err := productList(f).Paginate[productRow](r, r.Page(f.PerPage))
+	saved := r.CookieValue(productPageSizeCookie)
+	remember := f.PerPage != 0 && strconv.Itoa(f.PerPage) != saved
+	if f.PerPage == 0 {
+		f.PerPage, _ = strconv.Atoi(saved)
+		if !slices.Contains(productPageSizes, f.PerPage) {
+			f.PerPage = 20
+		}
+	}
+	page, err := readProductPage(r, f, r.Page(f.PerPage))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -81,37 +113,130 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Catalog/Products", inertia.Props{
-		"products": page.WithQueryString(), "filters": f, "references": choices,
+	columns, err := adminaccess.HiddenProductColumns(r, models.CurrentUser(r).ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	response := inertia.Render("Admin/Catalog/Products", inertia.Props{
+		"products": page.WithQueryString().Appends(url.Values{"per_page": {strconv.Itoa(f.PerPage)}}),
+		"filters":  f, "references": choices, "hiddenColumns": columns, "pageSizes": productPageSizes,
+	})
+	if remember {
+		preference := cookie.New(productPageSizeCookie, strconv.Itoa(f.PerPage), 180*24*time.Hour)
+		preference.Path = "/admin/catalog/products"
+		return response.WithCookie(preference)
+	}
+	return response
+}
+
+func (f *filters) parseComparisons() bool {
+	if comparisons[f.PriceOp] == "" || comparisons[f.StockOp] == "" ||
+		strings.ContainsRune(f.Search, 0) || strings.ContainsRune(f.Model, 0) {
+		return false
+	}
+	if f.Price != "" {
+		price, ok := catalog.PriceCents(f.Price)
+		if !ok {
+			return false
+		}
+		f.priceCents = price
+	}
+	if f.Stock != "" {
+		if len(f.Stock) > 19 || strings.Trim(f.Stock, "0123456789") != "" {
+			return false
+		}
+		stock, err := strconv.ParseInt(f.Stock, 10, 64)
+		if err != nil {
+			return false
+		}
+		f.stockCount = stock
+	}
+	if f.Modified != "" {
+		day, err := time.Parse(time.DateOnly, f.Modified)
+		return err == nil && day.Year() > 0
+	}
+	return true
+}
+
+func readProductPage(ctx context.Context, f filters, page pagination.Page) (*pagination.Paginator[productRow], error) {
+	nested := db.From(ctx).InTransaction()
+	return db.TransactionValue(ctx, func(ctx context.Context) (*pagination.Paginator[productRow], error) {
+		if !nested {
+			if _, err := db.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"); err != nil {
+				return nil, err
+			}
+		}
+		var zone string
+		if f.Modified != "" {
+			settings, err := regional.Load(ctx)
+			if err != nil {
+				return nil, err
+			}
+			zone = settings.TimeZone
+		}
+		query := productList(f, zone)
+		total, err := query.Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		page.Number = min(max(1, page.Number), max(1, (total+page.Size-1)/page.Size))
+		rows, err := query.Limit(page.Size).Offset(page.Offset()).Get[productRow](ctx)
+		if err != nil {
+			return nil, err
+		}
+		return pagination.New(rows, total, page), nil
 	})
 }
 
-func productList(f filters) *db.Query {
+func productList(f filters, zone string) *db.Query {
 	const hasOptions = "EXISTS (SELECT 1 FROM catalog_product_options a WHERE a.product_id = p.id)"
 	const variantPrice = "(SELECT min(v.price_cents) FROM catalog_variants v WHERE v.product_id = p.id AND v.active)"
 	const variantStock = "(SELECT sum(v.stock) FROM catalog_variants v WHERE v.product_id = p.id AND v.active)"
+	const price = "CASE WHEN " + hasOptions + " THEN " + variantPrice + " ELSE p.price_cents END"
+	const stock = "CASE WHEN " + hasOptions + " THEN " + variantStock + " ELSE p.stock END"
+	const modified = `coalesce((SELECT e.created_at FROM operation_events e
+		WHERE e.area='catalog' AND e.resource IN ('catalog_products','catalog_products_translations') AND e.resource_key=p.id::text
+		ORDER BY e.created_at DESC, e.id DESC LIMIT 1), p.updated_at)`
 	query := db.Table("catalog_products AS p").
 		LeftJoin("catalog_categories AS c", "c.id", "=", "p.category_id").
 		LeftJoin("catalog_brands AS b", "b.id", "=", "p.brand_id").
-		Select("p.id", "p.name", "p.model", "p.image_key", "p.media_id", "p.status", "p.manage_stock", "p.updated_at").
+		Select("p.id", "p.revision", "p.name", "p.model", "p.image_key", "p.media_id", "p.status", "p.manage_stock").
+		SelectRaw(modified + " AS updated_at").
 		SelectRaw("c.name AS category, b.name AS brand, lower(p.name) AS sort_name").
 		SelectRaw(hasOptions + " AS has_options").
 		SelectRaw("(SELECT count(*) FROM catalog_variants v WHERE v.product_id = p.id) AS variant_count").
-		SelectRaw("CASE WHEN " + hasOptions + " THEN " + variantPrice + " ELSE p.price_cents END AS display_price").
+		SelectRaw(price + " AS display_price").
 		SelectRaw("CASE WHEN NOT p.manage_stock THEN NULL WHEN " + hasOptions + " THEN " + variantStock + " ELSE p.stock END AS display_stock")
 	if f.ID > 0 {
 		query = query.WhereEq("p.id", f.ID)
 	}
-	if search := strings.ToLower(strings.TrimSpace(f.Search)); search != "" {
+	if search := strings.TrimSpace(f.Search); search != "" {
 		query = query.WhereGroup(func(q *db.Query) *db.Query {
-			return q.WhereRaw("strpos(lower(p.name), ?) > 0", search).
-				OrWhereRaw("strpos(lower(p.model), ?) > 0", search).
-				OrWhereRaw("EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id = p.id AND strpos(lower(v.sku), ?) > 0)", search).
-				OrWhereRaw("EXISTS (SELECT 1 FROM catalog_products_translations t WHERE t.entity_id = p.id AND strpos(lower(t.name), ?) > 0)", search)
+			return q.WhereRaw("strpos(lower(p.name), lower(?)) > 0", search).
+				OrWhereRaw("strpos(lower(p.model), lower(?)) > 0", search).
+				OrWhereRaw("strpos(p.slug, lower(?)) > 0", search).
+				OrWhereRaw("EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id = p.id AND strpos(lower(v.sku), lower(?)) > 0)", search).
+				OrWhereRaw("EXISTS (SELECT 1 FROM catalog_products_translations t WHERE t.entity_id = p.id AND strpos(lower(t.name), lower(?)) > 0)", search)
 		})
 	}
+	if model := strings.TrimSpace(f.Model); model != "" {
+		query = query.WhereRaw("strpos(lower(p.model), lower(?)) > 0", model)
+	}
+	if f.Price != "" {
+		query = query.WhereRaw("("+price+") "+comparisons[f.PriceOp]+" ?", f.priceCents)
+	}
+	if f.Stock != "" {
+		query = query.WhereRaw("("+stock+") "+comparisons[f.StockOp]+" ?", f.stockCount)
+	}
+	if f.Modified != "" {
+		query = query.WhereRaw("timezone(?, "+modified+" AT TIME ZONE 'UTC')::date = ?::date", zone, f.Modified)
+	}
 	if f.CategoryID > 0 {
-		query = query.WhereEq("p.category_id", f.CategoryID)
+		query = query.WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereEq("p.category_id", f.CategoryID).OrWhereGroup(func(q *db.Query) *db.Query {
+				return q.WhereIn("p.id", catalog.ProductCategories.WhereEq("category_id", f.CategoryID).Select("product_id"))
+			})
+		})
 	}
 	if f.BrandID > 0 {
 		query = query.WhereEq("p.brand_id", f.BrandID)
@@ -125,11 +250,6 @@ func productList(f filters) *db.Query {
 	case "variable":
 		query = query.WhereRaw(hasOptions)
 	}
-	column := sortColumns[f.Sort]
-	if f.Direction == "desc" {
-		query = query.OrderByRaw(column + " DESC NULLS LAST")
-	} else {
-		query = query.OrderBy(column)
-	}
+	query = query.OrderByRaw(sortColumns[f.Sort] + " " + f.Direction + " NULLS LAST")
 	return query.OrderBy("sort_name").OrderBy("p.id")
 }

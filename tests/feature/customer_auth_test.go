@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -16,6 +17,49 @@ import (
 	"app/models"
 	"app/tests"
 )
+
+func TestRegistrationFieldRefreshKeepsProfileWithoutCreatingAnAccount(t *testing.T) {
+	browser := tests.New(t)
+	const registration = "/en/register"
+	browser.Get(registration).AssertHeader("Cache-Control", "no-store").AssertProp("initialType", "private")
+	form := url.Values{
+		"customer_type": {"business"}, "email": {"checkout@example.test"}, "first_name": {"Ada"},
+		"password": {"Ignored-by-refresh!"}, "password_confirmation": {"Ignored-by-refresh!"},
+	}
+	browser.WithoutRedirects().Post(registration+"/fields", form).AssertStatus(http.StatusSeeOther).
+		AssertRedirect(registration).AssertSessionMissingInput("password").AssertSessionMissingInput("password_confirmation")
+	browser.Get(registration).AssertInertia("Shop/Auth/Register").
+		AssertProp("initialType", "business").AssertProp("initialValues.email", "checkout@example.test").
+		AssertProp("initialValues.first_name", "Ada").AssertPropMissing("initialValues.password")
+	browser.AssertDatabaseCount("customers", 0)
+	browser.From(registration).WithoutRedirects().Post(registration, form).
+		AssertRedirectBackWithErrors("last_name").AssertSessionMissingInput("password")
+	browser.Get(registration).AssertProp("initialType", "business").AssertProp("initialValues.first_name", "Ada").
+		AssertPropMissing("initialValues.password")
+}
+
+func TestCustomerAuthValidationUsesStorefrontLanguage(t *testing.T) {
+	shop := tests.New(t)
+	const password = "A-password-for-the-customer"
+	registration := map[string]string{
+		"first_name": "Ada", "last_name": "Rossi", "email": "customer@example.test",
+		"password": password, "password_confirmation": "mismatch",
+	}
+	shop.PostJSON("/en/register", registration).AssertUnprocessable().
+		AssertJSONPath("errors.password.0", "The passwords do not match.")
+	shop.PostJSON("/register", registration).AssertUnprocessable().
+		AssertJSONPath("errors.password.0", "Le password non coincidono.")
+	shop.PostJSON("/en/login", map[string]string{"email": "invalid"}).AssertUnprocessable().
+		AssertJSONPath("errors.email.0", "Enter a valid email address.").
+		AssertJSONPath("errors.password.0", "Enter your password.")
+	shop.PostJSON("/en/forgot-password", map[string]string{"email": "invalid"}).AssertUnprocessable().
+		AssertJSONPath("errors.email.0", "Enter a valid email address.")
+	shop.PostJSON("/en/reset-password", map[string]string{
+		"email": "customer@example.test", "token": "test-token",
+		"password": password, "password_confirmation": "mismatch",
+	}).AssertUnprocessable().AssertJSONPath("errors.password.0", "The passwords do not match.")
+	shop.AssertDatabaseCount("customers", 0)
+}
 
 func TestCustomersRegisterVerifyLogInAndOut(t *testing.T) {
 	client := tests.New(t)
@@ -57,6 +101,52 @@ func TestCustomersRegisterVerifyLogInAndOut(t *testing.T) {
 	client.From("/register").Post("/register", registration).AssertRedirectBackWithErrors("email").AssertGuest()
 }
 
+func TestCustomerChangesPasswordAndRevokesSessionsAndResetLinks(t *testing.T) {
+	stores := laraveltest.Env(map[string]string{"CACHE_STORE": "database", "SESSION_DRIVER": "database"})
+	client := tests.New(t, stores)
+	emails := mailtest.New(client)
+	const email = "change-password@example.test"
+	const current = "Previous-password-2026"
+	const next = "Next-password-2026"
+	digest, err := hash.Make(client.Context(), current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	customer := models.Customer{Email: email, FirstName: "Ada", LastName: "Rossi", Password: digest,
+		EmailVerifiedAt: new(time.Now())}
+	if err := model.Create(client.Context(), &customer); err != nil {
+		t.Fatal(err)
+	}
+	const account = "/en/account"
+	const page = account + "/password"
+	guest, otherDevice := client.NewBrowser(), client.NewBrowser()
+	guest.Get(page).AssertRedirect("/en/login")
+	guest.PostJSON(page, map[string]string{"current_password": current}).AssertUnauthorized()
+	guest.Post("/en/forgot-password", url.Values{"email": {email}}).AssertRedirect("/en/forgot-password")
+	reset := mustParseLink(t, emails.Queued[mails.CustomerPasswordReset]()[0].Mailable.URL)
+	guest.Get(reset.RequestURI()).AssertProp("email", email)
+	for _, browser := range []*laraveltest.Client{client, otherDevice} {
+		browser.Post("/en/login", credentials(email, current)).AssertRedirect(account)
+		browser.Get(page).AssertInertia("Shop/Customer/Password").AssertHeader("Cache-Control", "no-store")
+	}
+	form := url.Values{"current_password": {"Incorrect-current-password"}, "password": {next}, "password_confirmation": {next}}
+	client.From(page).Post(page, form).AssertRedirectBackWithErrors("current_password").
+		AssertSessionMissingInput("current_password").AssertSessionMissingInput("password")
+	otherDevice.Get(account).AssertOK()
+	form.Set("current_password", current)
+	form.Set("password_confirmation", "Different-confirmation")
+	client.From(page).Post(page, form).AssertRedirectBackWithErrors("password").
+		AssertSessionMissingInput("password_confirmation")
+	client.AssertDatabaseHas("customers", db.Values{"id": customer.ID, "access_version": 0, "revision": 0, "password": digest})
+	form.Set("password_confirmation", next)
+	client.Post(page, form).AssertRedirect("/en/login").AssertGuest()
+	otherDevice.Get(account).AssertRedirect("/en/login").AssertGuest()
+	guest.Get(reset.RequestURI()).AssertPropMissing("token")
+	client.AssertDatabaseHas("customers", db.Values{"id": customer.ID, "access_version": 1, "revision": 1})
+	client.From("/en/login").Post("/en/login", credentials(email, current)).AssertRedirectBackWithErrors("email")
+	client.Post("/en/login", credentials(email, next)).AssertRedirect(account).AssertAuthenticated()
+}
+
 func TestCustomerAndAdminAuthAreIsolatedOnSharedDatabase(t *testing.T) {
 	stores := laraveltest.Env(map[string]string{"CACHE_STORE": "database", "SESSION_DRIVER": "database"})
 	shop := tests.New(t, stores)
@@ -82,7 +172,7 @@ func TestCustomerAndAdminAuthAreIsolatedOnSharedDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	user := models.User{ID: customer.ID, Name: "Paolo", Email: email, Password: adminHash, IsAdmin: true}
+	user := models.User{ID: customer.ID, Name: "Paolo", Email: email, Password: adminHash, IsAdmin: true, AdminRoleID: new(models.OwnerRoleID), AdminActive: true}
 	if err := model.Create(admin.Context(), &user); err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,8 @@ const (
 )
 
 type CatalogProduct struct {
+	DescriptionRich bool      `json:"description_rich" db:",default"`
+	RelatedMode     string    `json:"related_mode" db:",default"`
 	ID              int64     `json:"id"`
 	Name            string    `json:"name"`
 	Model           string    `json:"model"`

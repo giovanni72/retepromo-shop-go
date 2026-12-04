@@ -3,6 +3,7 @@ export type CustomerType = 'private' | 'business';
 export type CustomerField = {
     name: string;
     label: string;
+    label_en: string;
     maxLength: number;
     autocomplete: string;
     locked: boolean;

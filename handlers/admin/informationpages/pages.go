@@ -1,0 +1,235 @@
+package informationpages
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/str"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/adminaccess"
+	"app/support/catalog"
+	"app/support/operationlog"
+	"app/support/storecontent"
+)
+
+const path = "/admin/content/pages"
+const pageBodyLimit = 60000
+const stalePageMessage = "La pagina è cambiata. Riapri la scheda prima di continuare."
+
+func Index(r *web.Request) *web.Response {
+	page, err := storecontent.Pages.Select("id", "slug", "name", "published", "header_menu", "footer_menu", "sort_order").
+		OrderBy("sort_order").OrderBy("id").Paginate[storecontent.Page](r, r.Page(25))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Content/Pages", inertia.Props{
+		"pages": page.WithQueryString(), "notice": r.Session().Get("page_notice"),
+	})
+}
+func Create(r *web.Request) *web.Response {
+	return renderEditor(r, 0, nil, nil)
+}
+func Edit(r *web.Request) *web.Response {
+	id, ok := pageID(r)
+	if !ok {
+		return web.Abort(404)
+	}
+	return renderEditor(r, id, nil, nil)
+}
+func Store(r *web.Request) *web.Response { return saveLegacy(r, 0) }
+func Update(r *web.Request) *web.Response {
+	id, ok := pageID(r)
+	if !ok {
+		return web.Abort(404)
+	}
+	return saveLegacy(r, id)
+}
+
+func saveLegacy(r *web.Request, id int64) *web.Response {
+	input, err := r.Bind[storecontent.Page]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	id, err = save(r, id, input)
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Pagina salvata.")
+	return web.RedirectRoute("content.pages.edit", "page", id)
+}
+
+func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
+	if input.Slug == "" {
+		input.Slug = str.Slug(input.Name)
+	}
+	if err := validate(input); err != nil {
+		return 0, err
+	}
+	images, err := input.PrepareBodies()
+	if err != nil {
+		return 0, err
+	}
+	err = operationlog.Transaction(r, func(ctx context.Context) error {
+		role, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.PagesWrite)
+		if err != nil {
+			return err
+		}
+		if _, err := db.Exec(ctx, "LOCK TABLE store_pages IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+			return err
+		}
+		if id != 0 {
+			revision, err := storecontent.Pages.WhereEq("id", id).Value[int64](ctx, "revision")
+			if err != nil {
+				return err
+			}
+			if input.Revision == nil || *input.Revision != revision {
+				return stalePage()
+			}
+		}
+		reserved, err := storecontent.Slugs.WhereEq("slug", input.Slug).Where("page_id", "<>", id).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if reserved {
+			return catalog.Invalid("slug", "Questo indirizzo è già associato a un’altra pagina.")
+		}
+		if input.Published {
+			if err := checkPublicBody(ctx, input); err != nil {
+				return err
+			}
+			if err := menuCapacity(ctx, id, "header_menu", input.HeaderMenu); err != nil {
+				return err
+			}
+			if err := menuCapacity(ctx, id, "footer_menu", input.FooterMenu); err != nil {
+				return err
+			}
+		}
+		if err := storecontent.CheckPageImages(ctx, id, images, role.Has(adminaccess.MediaRead)); err != nil {
+			return err
+		}
+		now := date.Now(ctx)
+		values := db.Values{"slug": input.Slug, "name": input.Name, "body": input.Body, "rich": input.Rich,
+			"seo_title": input.SEOTitle, "seo_description": input.SEODescription, "name_en": input.NameEN,
+			"body_en": input.BodyEN, "rich_en": input.RichEN, "seo_title_en": input.SEOTitleEN, "seo_description_en": input.SEODescriptionEN,
+			"published": input.Published, "header_menu": input.HeaderMenu, "footer_menu": input.FooterMenu, "sort_order": input.SortOrder, "updated_at": now}
+		if id == 0 {
+			values["created_at"] = now
+			id, err = storecontent.Pages.InsertGetID(ctx, values)
+		} else {
+			values["revision"] = *input.Revision + 1
+			_, err = storecontent.Pages.WhereEq("id", id).Update(ctx, values)
+		}
+		if err != nil {
+			return err
+		}
+		if _, err = storecontent.Slugs.InsertOrIgnore(ctx, db.Values{"slug": input.Slug, "page_id": id}); err != nil {
+			return err
+		}
+		return storecontent.ReplacePageImages(ctx, id, images)
+	})
+	if db.IsUniqueViolation(err) {
+		return 0, catalog.Invalid("slug", "Questo indirizzo è già in uso.")
+	}
+	return id, err
+}
+
+func checkPublicBody(ctx context.Context, input storecontent.Page) error {
+	primary, err := storecontent.IdentityTable.WhereEq("id", 1).SharedLock().Value[string](ctx, "primary_locale")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(input.Body) != "" || (primary == "en" && strings.TrimSpace(input.BodyEN) != "") {
+		return nil
+	}
+	field := "body"
+	if primary == "en" {
+		field = "body_en"
+	}
+	return catalog.Invalid(field, "Inserisci il contenuto della pagina prima di pubblicarla.")
+}
+
+func validate(input storecontent.Page) error {
+	var invalid validation.Errors
+	for field, value := range map[string]string{"name": input.Name, "name_en": input.NameEN, "seo_title": input.SEOTitle, "seo_title_en": input.SEOTitleEN} {
+		catalog.CheckText(&invalid, field, value, 120, field == "name", false)
+	}
+	for field, value := range map[string]string{"seo_description": input.SEODescription, "seo_description_en": input.SEODescriptionEN} {
+		catalog.CheckText(&invalid, field, value, 320, false, false)
+	}
+	catalog.CheckText(&invalid, "body", input.Body, pageBodyLimit, false, true)
+	catalog.CheckText(&invalid, "body_en", input.BodyEN, pageBodyLimit, false, true)
+	if !catalog.ValidSlug(input.Slug) {
+		invalid.Add("slug", "Usa lettere minuscole, numeri e trattini.")
+	}
+	if input.SortOrder < -catalog.MaxQuantity || input.SortOrder > catalog.MaxQuantity {
+		invalid.Add("sort_order", fmt.Sprintf("Inserisci una posizione da -%d a %d.", catalog.MaxQuantity, catalog.MaxQuantity))
+	}
+	if len(invalid) > 0 {
+		return &web.InputError{Fields: invalid}
+	}
+	return nil
+}
+
+func menuCapacity(ctx context.Context, id int64, column string, enabled bool) error {
+	if !enabled {
+		return nil
+	}
+	count, err := storecontent.Pages.Where("id", "<>", id).WhereEq("published", true).WhereEq(column, true).Count(ctx)
+	if err == nil && count >= 20 {
+		return catalog.Invalid(column, "Il menu può contenere fino a 20 pagine pubblicate.")
+	}
+	return err
+}
+
+func Destroy(r *web.Request) *web.Response {
+	id, ok := pageID(r)
+	if !ok {
+		return web.Abort(404)
+	}
+	input, err := r.Bind[deleteInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := removePage(r, id, input); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Pagina eliminata.")
+	return web.RedirectRoute("content.pages")
+}
+
+type deleteInput struct {
+	Revision *int64 `json:"revision"`
+	Confirm  bool   `json:"confirm"`
+}
+
+func removePage(r *web.Request, id int64, input deleteInput) error {
+	if !input.Confirm || input.Revision == nil {
+		return catalog.Invalid("confirm", "Conferma l’eliminazione della pagina.")
+	}
+	return operationlog.Transaction(r, func(ctx context.Context) error {
+		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.PagesWrite); err != nil {
+			return err
+		}
+		count, err := storecontent.Pages.WhereEq("id", id).WhereEq("revision", *input.Revision).Delete(ctx)
+		if err == nil && count == 0 {
+			return stalePage()
+		}
+		return err
+	})
+}
+
+func pageID(r *web.Request) (int64, bool) {
+	id, err := r.PathInt("page")
+	return id, err == nil && id > 0
+}
+
+func stalePage() error {
+	return catalog.Invalid("revision", stalePageMessage)
+}

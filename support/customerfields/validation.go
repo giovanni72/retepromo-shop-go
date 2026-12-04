@@ -25,6 +25,20 @@ var requiredCountries = map[string][]string{
 	"pec":             {"IT"},
 }
 
+// SubmittedValues preserves the keys of inputs Laravel converted from empty strings to null.
+type SubmittedValues map[string]*string
+
+func (input SubmittedValues) Strings() map[string]string {
+	values := make(map[string]string, len(input))
+	for key, value := range input {
+		values[key] = ""
+		if value != nil {
+			values[key] = *value
+		}
+	}
+	return values
+}
+
 func FormProps(p Policy, scope Scope, kind models.CustomerType) map[string]any {
 	return map[string]any{
 		"fields": Fields(scope), "modes": p.Choices(scope)[kind],
@@ -51,15 +65,15 @@ func (p Policy) Values(scope Scope, kind models.CustomerType, input map[string]s
 		}
 		if value == "" {
 			if mode == Required {
-				errors.Add(field.Name, "Compila questo campo.")
+				errors.Add(field.Name, p.text("Compila questo campo.", "This field is required."))
 			}
 			if !submitted {
 				continue
 			}
 		} else if utf8.RuneCountInString(value) > field.MaxLength {
-			errors.Add(field.Name, fmt.Sprintf("Usa al massimo %d caratteri.", field.MaxLength))
+			errors.Add(field.Name, fmt.Sprintf(p.text("Usa al massimo %d caratteri.", "Use at most %d characters."), field.MaxLength))
 		} else {
-			normalized, message := normalize(field.Name, country, value)
+			normalized, message := p.normalize(field.Name, country, value)
 			if message != "" {
 				errors.Add(field.Name, message)
 			}
@@ -82,11 +96,11 @@ var (
 	postalGB      = regexp.MustCompile(`^[A-Z0-9 ]+$`)
 )
 
-func normalize(name, country, value string) (string, string) {
+func (p Policy) normalize(name, country, value string) (string, string) {
 	if strings.ContainsFunc(value, func(r rune) bool {
 		return unicode.IsControl(r) && !(name == "delivery_notes" && (r == '\n' || r == '\r'))
 	}) {
-		return value, "Rimuovi i caratteri non validi."
+		return value, p.text("Rimuovi i caratteri non validi.", "Remove invalid characters.")
 	}
 	switch name {
 	case "phone", "account_phone":
@@ -97,22 +111,22 @@ func normalize(name, country, value string) (string, string) {
 			}
 		}
 		if !phoneFormat.MatchString(value) || count < 7 || count > 15 {
-			return value, "Inserisci un numero di telefono valido."
+			return value, p.text("Inserisci un numero di telefono valido.", "Enter a valid phone number.")
 		}
 	case "shipping_country", "billing_country":
 		value = strings.ToUpper(value)
 		if !slices.Contains(countries, value) {
-			return value, "Seleziona un paese valido."
+			return value, p.text("Seleziona un paese valido.", "Select a valid country.")
 		}
 	case "shipping_postal", "billing_postal":
 		value = strings.ToUpper(value)
 		if !validPostal(country, value) {
-			return value, "Inserisci un codice postale valido per il paese scelto."
+			return value, p.text("Inserisci un codice postale valido per il paese scelto.", "Enter a valid postal code for the selected country.")
 		}
 	case "shipping_region", "billing_region":
 		value = strings.ToUpper(value)
 		if country == "IT" && !italianRegion.MatchString(value) {
-			return value, "Inserisci la sigla di due lettere della provincia."
+			return value, p.text("Inserisci la sigla di due lettere della provincia.", "Enter the two-letter province code.")
 		}
 	case "vat_id":
 		value = strings.ToUpper(value)
@@ -120,22 +134,22 @@ func normalize(name, country, value string) (string, string) {
 			value = strings.TrimPrefix(value, "IT")
 		}
 		if !foreignVAT.MatchString(value) || (country == "IT" && !validVAT(value)) {
-			return value, "Inserisci una partita IVA valida."
+			return value, p.text("Inserisci una partita IVA valida.", "Enter a valid VAT number.")
 		}
 	case "tax_id":
 		value = strings.ToUpper(value)
 		if country == "IT" && !validTaxID(value) {
-			return value, "Inserisci un codice fiscale valido."
+			return value, p.text("Inserisci un codice fiscale valido.", "Enter a valid tax identification number.")
 		}
 	case "recipient_code":
 		value = strings.ToUpper(value)
 		if !invoiceCode.MatchString(value) {
-			return value, "Inserisci un codice destinatario di sette caratteri."
+			return value, p.text("Inserisci un codice destinatario di sette caratteri.", "Enter a seven-character SDI recipient code.")
 		}
 	case "pec":
 		address, err := mail.ParseAddress(value)
 		if err != nil || address.Address != value {
-			return value, "Inserisci un indirizzo PEC valido."
+			return value, p.text("Inserisci un indirizzo PEC valido.", "Enter a valid certified email address.")
 		}
 	}
 	return value, ""

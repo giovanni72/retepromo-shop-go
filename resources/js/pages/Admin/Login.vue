@@ -1,22 +1,29 @@
 <script setup lang="ts">
-import { Form, Head, Link } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 
+import AuthForm from '../../components/AuthForm.vue';
 import Button from '../../components/Button.vue';
 import FormInput from '../../components/FormInput.vue';
+import { useAdminLanguage } from '../../composables/adminLanguage';
 import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
+
+defineProps<{ csrfToken: string; oldEmail: string }>();
+const { t } = useAdminLanguage();
 </script>
 
 <template>
-    <Head title="Accesso amministrazione" />
+    <Head :title="t('Accesso amministrazione', 'Admin sign-in')" />
 
     <AdminAuthLayout
-        title="Accedi al pannello"
-        description="Usa il tuo account amministratore."
-        :return-link="{ label: 'Torna al sito', href: '/', icon: 'home' }"
+        access-target="login"
+        :csrf-token="csrfToken"
+        :title="t('Accedi al pannello', 'Sign in to the admin panel')"
+        :description="t('Usa il tuo account amministratore.', 'Use your administrator account.')"
+        :return-link="{ label: t('Torna al sito', 'Back to the store'), href: '/', icon: 'home' }"
     >
-        <Form
+        <AuthForm
             action="/admin/login"
-            method="post"
+            :csrf-token="csrfToken"
             :reset-on-error="['password']"
             class="flex flex-col gap-5"
             v-slot="{ errors, processing }"
@@ -25,6 +32,7 @@ import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
                 id="email"
                 label="Email"
                 name="email"
+                :value="oldEmail"
                 type="email"
                 autocomplete="username"
                 autocapitalize="none"
@@ -43,14 +51,14 @@ import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
             >
                 <template #action>
                     <Link href="/admin/forgot-password" class="text-sm font-medium text-brand-800 hover:underline">
-                        Password dimenticata?
+                        {{ t('Password dimenticata?', 'Forgot your password?') }}
                     </Link>
                 </template>
             </FormInput>
 
             <Button type="submit" icon="login" :disabled="processing" :aria-busy="processing">
-                {{ processing ? 'Accesso in corso…' : 'Accedi' }}
+                {{ processing ? t('Accesso in corso…', 'Signing in…') : t('Accedi', 'Sign in') }}
             </Button>
-        </Form>
+        </AuthForm>
     </AdminAuthLayout>
 </template>

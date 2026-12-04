@@ -1,0 +1,108 @@
+package feature_test
+
+import (
+	"fmt"
+	"net/url"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/factory"
+
+	"app/database/factories"
+	"app/models"
+	"app/tests"
+)
+
+func TestUnifiedStoreSettingsCommitOrRollBackAllSections(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	const path = "/admin/settings"
+	admin.Get(path).AssertRedirect("/admin/login")
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	initial := admin.Get(path).AssertInertia("Admin/Settings/Index").
+		AssertProp("current.regional.time_zone", "Europe/Rome").AssertProp("current.taxes.currency", "EUR")
+	fiscalRevision := fmt.Sprint(initial.Prop[int64]("current.taxes.fiscal_revision"))
+	identityRevision := fmt.Sprint(initial.Prop[int64]("current.identity.revision"))
+	name := initial.Prop[string]("current.identity.name")
+	form := url.Values{
+		"_method": {"PUT"}, "section": {"destinations"},
+		"identity[revision]": {identityRevision}, "identity[name]": {"Bottega atomica"},
+		"identity[contact_email]": {"info@example.test"}, "identity[country]": {"IT"}, "identity[indexing_enabled]": {"false"},
+		"presentation[presentation_revision]": {fmt.Sprint(initial.Prop[int64]("current.presentation.presentation_revision"))},
+		"presentation[theme_id]":              {"essential"}, "presentation[palette]": {"ocean"}, "presentation[typography]": {"editorial"},
+		"presentation[density]": {"compact"}, "presentation[heading_en]": {"New shop headline"}, "presentation[show_featured]": {"true"},
+		"languages[revision]": {fmt.Sprint(initial.Prop[int64]("current.languages.revision"))},
+		"languages[primary]":  {"it"}, "languages[italian]": {"true"}, "languages[english]": {"true"},
+		"regional[revision]":  {fmt.Sprint(initial.Prop[int64]("current.regional.revision"))},
+		"regional[time_zone]": {"UTC"}, "regional[date_format]": {"ymd"},
+		"taxes[fiscal_revision]": {fiscalRevision}, "taxes[country]": {"IT"}, "taxes[currency]": {"CHF"},
+		"taxes[expected_currency]": {"EUR"}, "taxes[price_mode]": {"exclusive"},
+		"destinations[fiscal_revision]": {fiscalRevision}, "destinations[countries][]": {"FR", "XX"},
+	}
+	admin.Post(path, form).AssertUnprocessable().AssertProp("pending.identity.name", "Bottega atomica").
+		AssertProp("pending.regional.time_zone", "UTC").
+		AssertProp("issues", map[string][]string{"destinations.countries": {"Scegli paesi validi."}})
+	admin.Get(path).AssertProp("current.identity.name", name).AssertProp("current.identity.revision", initial.Prop[int64]("current.identity.revision")).
+		AssertProp("current.presentation.theme_id", "default").AssertProp("current.regional.time_zone", "Europe/Rome").
+		AssertProp("current.taxes.currency", "EUR").AssertProp("current.taxes.fiscal_revision", initial.Prop[int64]("current.taxes.fiscal_revision"))
+
+	form["destinations[countries][]"] = []string{"FR", "IT"}
+	admin.Post(path, form).AssertRedirect(path + "?section=destinations")
+	admin.Get(path).AssertProp("current.identity.name", "Bottega atomica").AssertProp("current.presentation.theme_id", "essential").
+		AssertProp("current.regional.date_format", "ymd").AssertProp("current.taxes.currency", "CHF").
+		AssertProp("current.destinations.countries", []string{"FR", "IT"})
+	shop.Get("/en").AssertProp("storeStyle.theme_id", "essential").AssertProp("storeRegional.time_zone", "UTC")
+	admin.AssertDatabaseHas("store_identity", db.Values{"id": 1, "heading_en": "New shop headline", "contact_email": "info@example.test"})
+	admin.AssertDatabaseHas("catalog_tax_settings", db.Values{"id": 1, "currency": "CHF", "price_mode": "exclusive"})
+	admin.AssertDatabaseHas("operation_events", db.Values{"resource": "store_identity", "action": "UPDATE", "administrator_id": owner.ID})
+
+	form.Set("identity[name]", "Tentativo superato")
+	admin.Post(path, form).AssertUnprocessable().AssertProp("pending.identity.name", "Tentativo superato").
+		AssertProp("issues", map[string][]string{"taxes.fiscal_revision": {"La configurazione fiscale è cambiata. Ricarica la pagina prima di salvare."}})
+	admin.Get(path).AssertProp("current.identity.name", "Bottega atomica")
+}
+
+func TestUnifiedStoreSettingsKeepFiscalAndGeneralPermissionsSeparate(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	const path = "/admin/settings"
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettura negozio unificato", "permissions": []string{"settings.read"}}).
+		AssertRedirect("/admin/settings/roles")
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Modifica fiscalità unificata", "permissions": []string{"taxes.read", "taxes.write"}}).
+		AssertRedirect("/admin/settings/roles")
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Modifica negozio unificato", "permissions": []string{"settings.read", "settings.write"}}).
+		AssertRedirect("/admin/settings/roles")
+
+	for _, spec := range []struct {
+		role      string
+		view      string
+		hidden    string
+		deniedKey string
+	}{
+		{"Lettura negozio unificato", "identity", "taxes", "identity"},
+		{"Modifica fiscalità unificata", "taxes", "identity", "identity"},
+		{"Modifica negozio unificato", "identity", "taxes", "taxes"},
+	} {
+		role := catalogID(t, admin, "admin_roles", "name", spec.role)
+		user := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+			user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
+		}))
+		limited := admin.NewBrowser().ActingAs(&user)
+		response := limited.Get(path).AssertOK().AssertPropMissing("current." + spec.hidden)
+		response.AssertPropMissing("current.module_install")
+		if response.Prop[map[string]any]("current."+spec.view) == nil {
+			t.Fatalf("manca la sezione %q per il ruolo %q", spec.view, spec.role)
+		}
+		limited.PutJSON(path, map[string]any{spec.deniedKey: map[string]any{"revision": 0}}).AssertForbidden()
+		limited.PutJSON(path, map[string]any{"module_install": map[string]any{"mode": "cli", "revision": 0}}).AssertForbidden()
+		if spec.view == "taxes" {
+			limited.PutJSON(path, map[string]any{"taxes": map[string]any{
+				"fiscal_revision": response.Prop[int64]("current.taxes.fiscal_revision"), "country": "FR",
+				"currency": "EUR", "expected_currency": "EUR", "price_mode": "exclusive",
+			}}).AssertRedirect(path)
+			limited.Get(path).AssertProp("current.taxes.country", "FR")
+		}
+	}
+}

@@ -1,0 +1,118 @@
+package feature_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+
+	"app/database/factories"
+	"app/models"
+	"app/tests"
+)
+
+func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	const groups = "/admin/catalog/customer-groups"
+	admin.Get(groups).AssertInertia("Admin/Customers/Groups")
+	admin.PostJSON(groups, map[string]any{"name_it": "Rivenditori", "name_en": "Resellers", "tiers": []map[string]any{
+		{"minimum_quantity": 4, "percentage": "10"},
+		{"minimum_quantity": 6, "percentage": "20"},
+	}}).AssertRedirect(groups)
+	group := catalogID(t, admin, "customer_groups", "name_it", "Rivenditori")
+	customer := createVerifiedCustomer(t, shop, "group@example.test", models.PrivateCustomer)
+	admin.Get("/admin/catalog/customers?q=group%40example.test").AssertInertia("Admin/Customers/Index").AssertProp("customers.total", 1)
+	admin.PutJSON(fmt.Sprintf("/admin/catalog/customers/%d", customer.ID), map[string]any{"group_id": group, "active": true, "revision": 0}).AssertRedirect("/admin/catalog/customers")
+	admin.PostJSON("/admin/catalog/options", map[string]any{"name": "Colore", "values": []string{"Giallo", "Blu"}}).AssertRedirect("/admin/catalog/options")
+	option := catalogID(t, admin, "catalog_options", "name", "Colore")
+	productData := catalogProductData("merce-gruppi", "MERCE-GRUPPI")
+	productData["option_ids"] = []int64{option}
+	productData["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	admin.WithoutRedirects().PostJSON(productsPath, productData).AssertStatus(302)
+	product := catalogID(t, admin, "catalog_products", "slug", "merce-gruppi")
+	variants := fmt.Sprintf("%s/%d/variants", productsPath, product)
+	for _, color := range []string{"Giallo", "Blu"} {
+		id := catalogID(t, admin, "catalog_option_values", "name", color)
+		admin.PostJSON(variants, map[string]any{"sku": "DEMO-" + color, "price": "10", "stock": 20, "active": true, "value_ids": []int64{id}}).AssertRedirect(variants)
+	}
+	productData["status"], productData["revision"] = "published", 2
+	admin.PutJSON(fmt.Sprintf("%s/%d", productsPath, product), productData).AssertRedirect(fmt.Sprintf("%s/%d", productsPath, product))
+	const detail = "/products/merce-gruppi"
+	blueID := catalogID(t, admin, "catalog_variants", "sku", "DEMO-BLU")
+	blueValue := catalogID(t, admin, "catalog_option_values", "name", "Blu")
+	price := fmt.Sprintf("%s/price?variant_id=%d", detail, blueID)
+	blueSelection := fmt.Sprintf("%s?value_1=%d", detail, blueValue)
+	guest := shop.NewBrowser()
+	guest.Get(price + "&quantity=4").AssertOK().AssertJSON(nil)
+
+	user := shop.ActingAs(&customer)
+	user.Get(detail+"?quantity=4").AssertProp("unitPreview", nil)
+	user.Get(blueSelection+"&quantity=4").AssertHeader("Cache-Control", "private, no-store").
+		AssertProp("unitPreview.totals.gross", 900).AssertProp("unitPreview.variant_id", blueID)
+	nativePreview := fmt.Sprintf("/en%s/price?value_1=%d&country=IT", detail, blueValue)
+	nativeSelection := fmt.Sprintf("/en%s?country=IT&quantity=4&value_1=%d", detail, blueValue)
+	user.WithoutRedirects().Post(nativePreview, url.Values{"quantity": {"4"}}).
+		AssertStatus(http.StatusSeeOther).AssertRedirect(nativeSelection)
+	user.Get(nativeSelection).AssertProp("unitPreview.totals.gross", 900).AssertProp("unitPreview.variant_id", blueID)
+	user.AssertDatabaseCount("shop_cart_items", 0)
+	user.PostJSON(nativePreview, map[string]int{"quantity": 1000000}).AssertUnprocessable()
+	user.Get(price + "&quantity=1000000").AssertStatus(400)
+	user.Get(detail + "/price?variant_id=0&quantity=4").AssertNotFound()
+	yellowID := catalogID(t, admin, "catalog_variants", "sku", "DEMO-GIALLO")
+	user.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": yellowID, "quantity": 2}).AssertRedirect("/cart?country=IT")
+	user.Get(price+"&quantity=2").AssertHeader("Cache-Control", "no-store").AssertJSONPath("gross", 900)
+	user.Get("/en"+price+"&quantity=4&country=DE").AssertJSONPath("gross", 800)
+	user.Get(blueSelection+"&quantity=2").AssertProp("unitPreview.totals.gross", 900)
+
+	admin.PutJSON(groups+"/guest", map[string]any{"group_id": group}).AssertRedirect(groups)
+	guest.Get(price + "&quantity=2").AssertOK().AssertJSON(nil)
+	guest.Get(price+"&quantity=4").AssertJSONPath("gross", 900)
+	guest.AssertDatabaseMissing("shop_carts", db.Values{"customer_id": nil})
+
+	user.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": blueID, "quantity": 2}).AssertRedirect("/cart?country=IT")
+	user.Get("/cart").AssertProp("quote.group_name", "Rivenditori").AssertProp("quote.group_discount", "400").
+		AssertProp("quote.lines.0.group_basis_points", 1000).AssertProp("quote.lines.1.group_basis_points", 1000).AssertProp("quote.totals.gross", "3600")
+	admin.PostJSON("/admin/catalog/coupons", map[string]any{"code": "GRUPPI", "kind": "fixed", "value": "1", "active": true}).AssertRedirect("/admin/catalog/coupons")
+	user.PutJSON("/cart/coupon", map[string]any{"code": "GRUPPI", "revision": 2}).AssertRedirect("/cart?country=IT")
+	user.Get("/cart").AssertProp("quote.coupon.discount", "100").AssertProp("quote.totals.gross", "3500").
+		AssertProp("quote.lines.0.discount", "50").AssertProp("quote.lines.1.discount", "50")
+
+	editor := fmt.Sprintf("%s/%d", groups, group)
+	schedule := url.Values{
+		"group[name_it]": {"Rivenditori"}, "group[name_en]": {"Resellers"}, "group[revision]": {"2"},
+		"group[quantity_discounts_for_guests]": {"true"},
+		"group[tiers][0][minimum_quantity]":    {"4"}, "group[tiers][0][percentage]": {"10"},
+		"group[tiers][1][minimum_quantity]": {"6"}, "group[tiers][1][percentage]": {"20"},
+	}
+	admin.Post(editor, schedule).AssertRedirect(editor)
+	user.Get("/cart").AssertProp("quote.group_discount", "0").AssertProp("quote.totals.gross", "3900")
+	guest.Get(price + "&quantity=4").AssertOK().AssertJSON(nil)
+
+	schedule.Set("group[revision]", "3")
+	schedule.Set("group[quantity_discounts_enabled]", "true")
+	admin.Post(editor, schedule).AssertRedirect(editor)
+	user.Get("/cart").AssertProp("quote.group_discount", "400").AssertProp("quote.totals.gross", "3500")
+	guest.Get(price+"&quantity=4").AssertJSONPath("gross", 900)
+
+	const password = "cart-group-test-password!"
+	digest, err := hash.Make(admin.Context(), password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("customers").WhereEq("id", customer.ID).Update(admin.Context(), db.Values{"password": digest}); err != nil {
+		t.Fatal(err)
+	}
+	guest.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": yellowID, "quantity": 2}).AssertRedirect("/cart?country=IT")
+	guest.Post("/login", credentials(customer.Email, password)).AssertRedirect("/account")
+	guest.Get(price+"&quantity=1").AssertJSONPath("gross", 800)
+	guest.AssertDatabaseHas("shop_carts", db.Values{"customer_id": nil})
+	guest.Get("/cart").AssertProp("quote.lines.0.quantity", 4).AssertProp("quote.lines.1.quantity", 2).
+		AssertProp("quote.lines.1.group_basis_points", 2000)
+	guest.AssertDatabaseMissing("shop_carts", db.Values{"customer_id": nil})
+}

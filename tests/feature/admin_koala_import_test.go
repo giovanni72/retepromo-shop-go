@@ -1,0 +1,152 @@
+package feature_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"go.laravel.com/crypt"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+
+	"app/database/factories"
+	"app/internal/shopmodules"
+	"app/support/catalogimport"
+	"app/support/koalaimport"
+	"app/tests"
+)
+
+func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
+	settings := localKoalaFixture(t, "KOALA_TEST_FILE", "koala_reader")
+	if settings["database"] != "koala_fixture" {
+		t.Fatal("this test requires an isolated Koala database")
+	}
+	secret := settings["password"].(string)
+	settings["revision"], settings["tls_mode"], settings["language_id"], settings["currency"] = 0, "disabled", 91, "EUR"
+	env := laraveltest.Env(map[string]string{
+		shopmodules.RootEnv: koalaModuleRoot(t),
+		"APP_KEY":           crypt.GenerateKey(crypt.AES256CBC), "SHOP_APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
+	})
+	shop := tests.New(t, env)
+	admin := tests.AdminOnSharedDatabase(t, shop, env)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	const setup = "/admin/settings/koala"
+	const path = productsPath + "/import/koala"
+	const history = productsPath + "/import/jobs"
+	admin.Get(setup).AssertInertia("Admin/Settings/Koala").AssertProp("settings.configured", false)
+	admin.PostJSON(path+"/brands", nil).AssertUnprocessable()
+	admin.PutJSON(setup, settings).AssertRedirect(setup)
+	ciphertext, err := db.Table("koala_source_settings").WhereEq("id", 1).Value[string](shop.Context(), "password_ciphertext")
+	if err != nil || ciphertext == "" || strings.Contains(ciphertext, secret) {
+		t.Fatal("la password Koala non è stata protetta")
+	}
+	admin.Get(setup).AssertProp("settings.configured", true).AssertPropMissing("settings.password").AssertDontSee(secret).AssertDontSee(ciphertext)
+	admin.Get(path).AssertInertia("Admin/Catalog/KoalaImport").AssertProp("configured", true)
+	settings["revision"], settings["language_id"], settings["password"] = 1, 3, ""
+	admin.PutJSON(setup, settings).AssertRedirect(setup)
+	admin.PostJSON(path+"/brands", nil).AssertUnprocessable()
+	settings["revision"], settings["language_id"] = 2, 12
+	admin.PutJSON(setup, settings).AssertRedirect(setup)
+	brands := admin.PostJSON(path+"/brands", nil).AssertOK().AssertJSONPath("brands.0.name", "Marchio sorgente").
+		AssertJSONPath("brands.1.name", "Altro marchio").AssertJSONPath("revision", 3)
+	brandRevision := brands.JSON[struct {
+		Revision int64 `json:"revision"`
+	}]().Revision
+	const localBrands = "/admin/catalog/references/brands"
+	admin.PostJSON(localBrands, map[string]any{"name": "Marchio locale", "slug": "marchio-locale", "active": true}).AssertRedirectContains("/admin/catalog/references")
+	localBrand := catalogID(t, admin, "catalog_brands", "name", "Marchio locale")
+	taxClass := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	selection := map[string]any{"brand_id": 1, "target_brand_id": localBrand, "tax_class_id": taxClass, "source_price_mode": "exclusive", "source_revision": brandRevision}
+	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
+	admin.PostJSON(path, selection).AssertUnprocessable()
+	first := catalogID(t, admin, "catalog_import_jobs", "source_label", "Koala · Marchio sorgente")
+	batch := fmt.Sprintf("%s/%d", history, first)
+	admin.Get(batch).AssertProp("job.source_pending", true).AssertProp("job.state", "queued")
+	read := func() {
+		t.Helper()
+		if err := koalaimport.Run(shop.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	importPage := func() {
+		t.Helper()
+		if err := catalogimport.Run(shop.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	importPage()
+	admin.Get(batch).AssertProp("job.state", "queued")
+	read()
+	admin.Get(batch).AssertProp("totals.pending", 19).AssertProp("totals.failed", 1)
+	rateID := catalogID(t, admin, "catalog_tax_rates", "name", "IVA 22% · IT")
+	rateURL := fmt.Sprintf("/admin/catalog/taxes/rates/%d", rateID)
+	rate := map[string]any{"name": "IVA 22% · IT", "percentage": "23.00", "active": true}
+	admin.PutJSON(rateURL, withFiscalRevision(t, admin, rate)).AssertRedirectContains("/admin/catalog/taxes")
+	importPage()
+	admin.Get(batch).AssertProp("job.state", "paused").AssertProp("job.pause_reason", "pricing").AssertProp("totals.pending", 19)
+	admin.PutJSON(batch, map[string]any{"generation": 1, "paused": false}).AssertUnprocessable()
+	rate["percentage"] = "22.00"
+	admin.PutJSON(rateURL, withFiscalRevision(t, admin, rate)).AssertRedirectContains("/admin/catalog/taxes")
+	admin.PutJSON(batch, map[string]any{"generation": 1, "paused": false}).AssertRedirect(batch)
+	importPage()
+	admin.Get(batch).AssertProp("job.state", "running").AssertProp("totals.imported", 19)
+	admin.PutJSON(batch, map[string]any{"generation": 2, "paused": true}).AssertRedirect(batch)
+	read()
+	admin.Get(batch).AssertProp("job.state", "paused").AssertProp("totals.pending", 0)
+	admin.PutJSON(batch, map[string]any{"generation": 3, "paused": false}).AssertRedirect(batch)
+	read()
+	importPage()
+	admin.Get(batch).AssertProp("job.state", "completed").AssertProp("job.source_pending", false).
+		AssertProp("totals.imported", 22).AssertProp("totals.failed", 1).AssertProp("totals.pending", 0)
+	id := catalogID(t, admin, "catalog_products", "model", "K-SINGLE")
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "name": "Giacca & dettagli", "status": "draft", "brand_id": localBrand, "minimum_quantity": 2, "packs": 3})
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"product_id": id, "sku": "K-SINGLE", "price_cents": 610, "stock": 7, "active": true})
+	admin.AssertDatabaseHas("catalog_products_translations", db.Values{"entity_id": id, "locale": "en", "name": "Jacket"})
+	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "K-3", "stock": 0})
+	admin.AssertDatabaseMissing("catalog_products", db.Values{"model": "K-OTHER"})
+	body, err := db.Table("catalog_products").WhereEq("id", id).Value[string](shop.Context(), "description")
+	if err != nil || !strings.Contains(body, "<td>50</td>") || strings.Contains(body, "source.example") || strings.Contains(body, "evil()") {
+		t.Fatalf("descrizione importata: %q, %v", body, err)
+	}
+	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
+	read()
+	importPage()
+	replay, err := db.Table("catalog_import_jobs").Where("id", ">", first).Value[int64](shop.Context(), "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(fmt.Sprintf("%s/%d", history, replay)).AssertProp("job.state", "completed").AssertProp("totals.skipped", 22).AssertProp("totals.failed", 1)
+	admin.AssertDatabaseCount("catalog_products", 22).AssertDatabaseCount("catalog_import_receipts", 22)
+}
+
+func localKoalaFixture(t *testing.T, variable, user string) map[string]any {
+	t.Helper()
+	path := os.Getenv(variable)
+	if path == "" {
+		t.Skipf("requires the synthetic Koala fixture %s", variable)
+	}
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(contents, &settings); err != nil {
+		t.Fatal("invalid private fixture file")
+	}
+	secret, _ := settings["password"].(string)
+	if settings["host"] != "127.0.0.1" || settings["username"] != user || secret == "" {
+		t.Fatal("this test requires a local, read-only Koala fixture")
+	}
+	return settings
+}
+
+func koalaModuleRoot(t *testing.T) string {
+	t.Helper()
+	root := os.Getenv("KOALA_MODULE_TEST_ROOT")
+	if root == "" {
+		t.Fatal("set KOALA_MODULE_TEST_ROOT to the private registry of the running synthetic Koala module")
+	}
+	return root
+}

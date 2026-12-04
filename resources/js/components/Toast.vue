@@ -3,7 +3,7 @@ import Icon from './Icon.vue';
 import type { IconName } from './icons';
 import type { Toast, ToastVariant } from './toast';
 
-defineProps<{ toast: Toast }>();
+defineProps<{ toast: Toast; staticMessage?: boolean }>();
 defineEmits<{ dismiss: [] }>();
 
 const variants: Record<ToastVariant, { icon: IconName; pill: string; dot: string; timer: string }> = {
@@ -49,6 +49,7 @@ const variants: Record<ToastVariant, { icon: IconName; pill: string; dot: string
         </span>
         <span class="min-w-0">{{ toast.message }}</span>
         <button
+            v-if="!staticMessage"
             type="button"
             class="grid size-6 shrink-0 place-items-center rounded-full opacity-60 transition hover:bg-black/5 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-current"
             aria-label="Chiudi messaggio"
@@ -57,6 +58,7 @@ const variants: Record<ToastVariant, { icon: IconName; pill: string; dot: string
             <Icon name="close" size="sm" />
         </button>
         <span
+            v-if="!staticMessage"
             class="absolute inset-x-4 bottom-0 h-0.5 origin-left animate-toast-timer rounded-full group-focus-within:[animation-play-state:paused] group-hover:[animation-play-state:paused]"
             :class="variants[toast.variant].timer"
             :style="{ animationDuration: `${toast.duration}ms` }"

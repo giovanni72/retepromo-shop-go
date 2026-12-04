@@ -1,0 +1,94 @@
+package adminaccess
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"strings"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+
+	"app/models"
+)
+
+const RecoveryLifetime = 30 * time.Minute
+const RecoveryCodeLength = 64
+
+var ErrRecoveryExpired = errors.New("codice di recupero non valido o scaduto")
+var recoveryCodes = db.Table("admin_assisted_resets")
+
+func IssueRecovery(ctx context.Context, email string, writeCode func(string) error) error {
+	var raw [RecoveryCodeLength / 2]byte
+	rand.Read(raw[:])
+	code := hex.EncodeToString(raw[:])
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		user, err := Users.WhereEq("email", email).WhereEq("is_admin", true).WhereEq("admin_active", true).
+			WhereNotNull("admin_role_id").LockForUpdate().First[models.User](ctx)
+		if db.IsNotFound(err) {
+			return errors.New("nessun amministratore attivo con questo indirizzo email")
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := recoveryCodes.Upsert(ctx, []db.Values{{
+			"user_id": user.ID, "digest": recoveryDigest(code), "access_version": user.AdminAccessVersion,
+			"expires_at": date.Now(ctx).Add(RecoveryLifetime),
+		}}, []string{"user_id"}, []string{"digest", "access_version", "expires_at"}); err != nil {
+			return err
+		}
+		return writeCode(code)
+	})
+}
+
+func ConsumeRecovery(ctx context.Context, code, password string) (int64, error) {
+	if len(code) != RecoveryCodeLength {
+		return 0, ErrRecoveryExpired
+	}
+	if _, err := hex.DecodeString(code); err != nil {
+		return 0, ErrRecoveryExpired
+	}
+	active := recoveryCodes.WhereEq("digest", recoveryDigest(code))
+	userID, err := active.WhereGt("expires_at", date.Now(ctx)).Value[int64](ctx, "user_id")
+	if db.IsNotFound(err) {
+		return 0, ErrRecoveryExpired
+	}
+	if err != nil {
+		return 0, err
+	}
+	hashed, err := hash.Make(ctx, password)
+	if err != nil {
+		return 0, err
+	}
+	return db.TransactionValue(ctx, func(ctx context.Context) (int64, error) {
+		user, err := Users.LockForUpdate().Find[models.User](ctx, userID)
+		if db.IsNotFound(err) || (err == nil && !user.CanAccessAdmin()) {
+			return 0, ErrRecoveryExpired
+		}
+		if err != nil {
+			return 0, err
+		}
+		deleted, err := active.WhereEq("user_id", user.ID).WhereEq("access_version", user.AdminAccessVersion).
+			WhereGt("expires_at", date.Now(ctx)).Delete(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if deleted != 1 {
+			return 0, ErrRecoveryExpired
+		}
+		if err := (models.AdminUsers{}).UpdatePassword(ctx, &user, hashed); err != nil {
+			return 0, err
+		}
+		return user.ID, forgetReset(ctx, user.ID)
+	})
+}
+
+func recoveryDigest(code string) string {
+	digest := sha256.Sum256([]byte(strings.ToLower(code)))
+	return hex.EncodeToString(digest[:])
+}

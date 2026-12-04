@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useId, useTemplateRef } from 'vue';
 
+import { useAdminLanguage } from '../../composables/adminLanguage';
 import Button from '../Button.vue';
 import MediaBrowser from './MediaBrowser.vue';
 
-defineProps<{ limit: number; excluded?: string[] }>();
+defineProps<{ limit: number; excluded?: string[]; personal?: boolean }>();
 const emit = defineEmits<{ close: []; select: [files: string[]] }>();
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const title = useId();
+const { t } = useAdminLanguage();
 
 onMounted(() => dialog.value?.showModal());
 onBeforeUnmount(() => dialog.value?.close());
@@ -23,11 +25,22 @@ onBeforeUnmount(() => dialog.value?.close());
         >
             <header class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-sabbia-500/50 pb-3">
                 <h2 :id="title" class="text-xl font-semibold text-zinc-900">
-                    {{ limit === 1 ? 'Scegli un’immagine' : 'Scegli le immagini' }}
+                    {{
+                        limit === 1
+                            ? t('Scegli un’immagine', 'Choose an image')
+                            : t('Scegli le immagini', 'Choose images')
+                    }}
                 </h2>
-                <Button variant="sabbia" icon="close" size="sm" @click="emit('close')">Chiudi</Button>
+                <Button variant="sabbia" icon="close" size="sm" @click="emit('close')">{{
+                    t('Chiudi', 'Close')
+                }}</Button>
             </header>
-            <MediaBrowser :selection-limit="limit" :excluded="excluded" @select="emit('select', $event)" />
+            <MediaBrowser
+                :selection-limit="limit"
+                :excluded="excluded"
+                :personal="personal"
+                @select="emit('select', $event)"
+            />
         </dialog>
     </Teleport>
 </template>

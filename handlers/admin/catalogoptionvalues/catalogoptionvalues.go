@@ -1,45 +1,154 @@
 package catalogoptionvalues
 
 import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/support/adminaccess"
 	"app/support/catalog"
+	"app/support/operationlog"
 )
 
 func Store(r *web.Request) *web.Response {
-	id, err := r.PathInt("option")
+	return save(r, 0)
+}
+
+func Update(r *web.Request) *web.Response {
+	id, err := r.PathInt("value")
+	if err != nil || id < 1 {
+		return web.Abort(404)
+	}
+	return save(r, id)
+}
+
+func Destroy(r *web.Request) *web.Response {
+	option, err := r.PathInt("option")
+	if err != nil || option < 1 {
+		return web.Abort(404)
+	}
+	id, err := r.PathInt("value")
+	if err != nil || id < 1 {
+		return web.Abort(404)
+	}
+	filter, err := r.Query[catalog.OptionValueFilter]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	var value struct {
-		Name      string `json:"value_name"`
-		SortOrder int    `json:"value_sort_order"`
+	if !filter.Valid() {
+		return web.Abort(400)
 	}
-	if err := r.BindInto(&value); err != nil {
+	input, err := r.Bind[struct {
+		Confirm bool `json:"confirm"`
+	}]()
+	if err != nil {
 		return web.Fail(err)
 	}
+	if !input.Confirm {
+		return web.Invalid("confirm", "Conferma l’eliminazione del valore.")
+	}
+	err = operationlog.Transaction(r, func(ctx context.Context) error {
+		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
+			return err
+		}
+		count, err := db.Table("catalog_option_values").WhereEq("option_id", option).WhereEq("id", id).Delete(ctx)
+		if err == nil && count == 0 {
+			return sql.ErrNoRows
+		}
+		return err
+	})
+	if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" {
+		return web.Invalid("confirm", "Il valore è assegnato a una o più varianti.")
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return web.Abort(404)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Valore eliminato.")
+	return web.Redirect(catalog.OptionEditURL(option, filter.Search, filter.Page))
+}
+
+func save(r *web.Request, valueID int64) *web.Response {
+	id, err := r.PathInt("option")
+	if err != nil || id < 1 {
+		return web.Abort(404)
+	}
+	filter, err := r.Query[catalog.OptionValueFilter]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !filter.Valid() {
+		return web.Abort(400)
+	}
+	value, err := r.Bind[struct {
+		Name      string `json:"value_name"`
+		NameEN    string `json:"value_name_en"`
+		SortOrder int    `json:"value_sort_order"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	value.Name, value.NameEN = strings.TrimSpace(value.Name), strings.TrimSpace(value.NameEN)
 	var invalid validation.Errors
 	catalog.CheckText(&invalid, "value_name", value.Name, 80, true, false)
-	if value.SortOrder < 0 || value.SortOrder > 9999 {
-		invalid.Add("value_sort_order", "Inserisci una posizione da 0 a 9999.")
-	}
+	catalog.CheckText(&invalid, "value_name_en", value.NameEN, 80, false, false)
+	catalog.CheckOptionPosition(&invalid, "value_sort_order", value.SortOrder)
 	if len(invalid) != 0 {
 		return web.InvalidErrors(invalid)
 	}
-	if _, err := db.Table("catalog_options").WhereEq("id", id).Value[int64](r, "id"); err != nil {
-		return web.Fail(err)
-	}
-	if err := db.Table("catalog_option_values").Insert(r, db.Values{
-		"option_id": id, "name": value.Name, "sort_order": value.SortOrder,
+	fields := db.Values{"name": value.Name, "name_en": value.NameEN, "sort_order": value.SortOrder}
+	if err := operationlog.Transaction(r, func(ctx context.Context) error {
+		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
+			return err
+		}
+		table := db.Table("catalog_option_values")
+		if valueID != 0 {
+			count, err := table.WhereEq("option_id", id).WhereEq("id", valueID).Update(ctx, fields)
+			if err != nil {
+				return err
+			}
+			if count == 0 {
+				return sql.ErrNoRows
+			}
+		} else {
+			if _, err := db.Table("catalog_options").WhereEq("id", id).SharedLock().Value[int64](ctx, "id"); err != nil {
+				return err
+			}
+			fields["option_id"] = id
+			created, err := table.InsertGetID(ctx, fields)
+			if err != nil {
+				return err
+			}
+			valueID = created
+		}
+		page, err := catalog.OptionValuePage(ctx, id, valueID, filter.Search)
+		if err != nil {
+			return err
+		}
+		if page == 0 && filter.Search != "" {
+			filter.Search = ""
+			page, err = catalog.OptionValuePage(ctx, id, valueID, "")
+		}
+		filter.Page = page
+		return err
 	}); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return web.Abort(404)
+		}
 		if db.IsUniqueViolation(err) {
 			return web.Invalid("value_name", "Questa opzione contiene già un valore con lo stesso nome.")
 		}
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Valore aggiunto.")
-	return web.RedirectRoute("catalog.options")
+	inertia.Flash(r, "toast", "Valore salvato.")
+	return web.Redirect(catalog.OptionEditURL(id, filter.Search, filter.Page))
 }

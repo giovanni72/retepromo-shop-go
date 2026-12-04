@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"net/url"
 
 	laravel "go.laravel.com"
@@ -22,12 +23,14 @@ import (
 	"app/resources"
 	"app/routes"
 	"app/services"
+	"app/support/fiscal"
+	"app/support/regional"
 )
 
 func options() laravel.Options {
 	return laravel.Options{
 		Register:   registerMailers,
-		LogHandler: redactPasswordResetLogs,
+		LogHandler: redactAccountLinkLogs,
 		Routes: laravel.Routes{
 			Web:      routes.Shop,
 			API:      routes.API,
@@ -54,31 +57,38 @@ func options() laravel.Options {
 }
 
 func registerMailers(app *laravel.Registrar) error {
-	env := app.Env()
-	if env.String("MAIL_MAILER", "log") != "smtp" {
-		return nil
-	}
-
-	transport := mails.SMTP{
-		Host:       env.String("MAIL_HOST", ""),
-		Port:       env.String("MAIL_PORT", "587"),
-		Encryption: env.String("MAIL_ENCRYPTION", "starttls"),
-		Username:   env.String("MAIL_USERNAME", ""),
-		Password:   env.String("MAIL_PASSWORD", ""),
-	}
-	if err := transport.Validate(); err != nil {
-		return err
-	}
-	app.Mailer("smtp", transport)
+	store := mails.NewSMTPStore(app.Env())
+	app.Mailer("smtp", store.Transport("smtp"))
+	app.Mailer("log", store.Transport("log"))
 	return nil
 }
 
-func inertiaMiddleware[U any](share func(*web.Request) (inertia.Props, error)) func(*laravel.Middleware, *config.Config) {
+func inertiaMiddleware[U any](share func(*web.Request) (inertia.Props, error), afterAuth ...web.Middleware) func(*laravel.Middleware, *config.Config) {
 	return func(m *laravel.Middleware, cfg *config.Config) {
 		if appURL, err := url.Parse(cfg.App.URL); err == nil && appURL.Hostname() != "" {
 			m.Replace(middleware.TrustHosts{Hosts: []string{appURL.Hostname()}})
 		}
-		m.Web.Append(auth.Session[U]{}, inertia.Middleware{Share: share, ErrorPage: "Error"})
+		m.Web.Append(auth.Session[U]{})
+		m.Web.Append(afterAuth...)
+		m.Web.Append(inertia.Middleware{Share: func(r *web.Request) (inertia.Props, error) {
+			props, err := share(r)
+			if err != nil {
+				return nil, err
+			}
+			currency, err := fiscal.SettingsTable.WhereEq("id", 1).Value[string](r, "currency")
+			if err != nil {
+				return nil, err
+			}
+			props["storeCurrency"] = currency
+			props["storeRegional"] = inertia.Lazy(func(ctx context.Context) (map[string]string, error) {
+				settings, err := regional.Load(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]string{"time_zone": settings.TimeZone, "date_format": settings.DateFormat}, nil
+			})
+			return props, nil
+		}, ErrorPage: "Error"})
 	}
 }
 

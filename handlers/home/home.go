@@ -1,10 +1,38 @@
 package home
 
 import (
+	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
+
+	"app/support/storecontent"
+	"app/support/storefront"
 )
 
 func Show(r *web.Request) *web.Response {
-	return inertia.Render("Home")
+	identity, err := storefront.Identity(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	locale := storefront.Locale(r)
+	banners := []storecontent.Slide{}
+	if identity.ShowHero {
+		banners, err = storecontent.PublicBanners(r, locale)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	featured := []storefront.Card{}
+	if identity.ShowFeatured {
+		featured, err = storefront.Featured(r, locale)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	name := identity.Name
+	if name == "" {
+		name = config.From(r).App.Name
+	}
+	return inertia.Render("Home", inertia.Props{"banners": banners, "featured": featured, "showFeatured": identity.ShowFeatured,
+		"home": identity.Copy(name, locale, identity.Primary), "publicOrigin": storefront.Origin(r)})
 }

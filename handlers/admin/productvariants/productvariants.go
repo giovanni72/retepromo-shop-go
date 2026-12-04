@@ -2,8 +2,9 @@ package productvariants
 
 import (
 	"context"
-	"strings"
+	"errors"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -11,77 +12,29 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/support/adminaccess"
 	"app/support/catalog"
+	"app/support/fiscal"
 	"app/support/media"
+	"app/support/operationlog"
 )
 
 var variants = db.Table("catalog_variants")
 
 type variantForm struct {
-	SKU      string                        `json:"sku" transform:"uppercase"`
-	Price    string                        `json:"price"`
-	Stock    int                           `json:"stock"`
-	Active   bool                          `json:"active"`
-	ImageKey validation.Sometimes[*string] `json:"image_key"`
-	ValueIDs []int64                       `json:"value_ids"`
-	Revision *int64                        `json:"revision"`
-}
-
-type variantFilters struct {
-	Search string `json:"q"`
-	Status string `json:"status"`
-}
-
-func Index(r *web.Request) *web.Response {
-	productID, err := r.PathInt("product")
-	if err != nil {
-		return web.Fail(err)
-	}
-	product, err := db.Table("catalog_products").Find[models.CatalogProduct](r, productID)
-	if err != nil {
-		return web.Fail(err)
-	}
-	ids, err := catalog.OptionIDs(r, productID)
-	if err != nil {
-		return web.Fail(err)
-	}
-	options, err := catalog.Options(r, ids, true)
-	if err != nil {
-		return web.Fail(err)
-	}
-	byID := make(map[int64]catalog.Option, len(options))
-	for _, option := range options {
-		byID[option.ID] = option
-	}
-	axes := make([]catalog.Option, len(ids))
-	for i, id := range ids {
-		axes[i] = byID[id]
-	}
-	filters, err := r.Query[variantFilters]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	query := variants.WhereEq("product_id", productID)
-	if q := strings.ToLower(strings.TrimSpace(filters.Search)); q != "" {
-		query = query.WhereGroup(func(qb *db.Query) *db.Query {
-			return qb.WhereRaw("strpos(lower(sku), ?) > 0", q).
-				OrWhereRaw(`EXISTS (SELECT 1 FROM catalog_variant_values c JOIN catalog_option_values v ON v.id = c.value_id
-					WHERE c.variant_id = catalog_variants.id AND strpos(lower(v.name), ?) > 0)`, q)
-		})
-	}
-	switch filters.Status {
-	case "active":
-		query = query.WhereEq("active", true)
-	case "inactive":
-		query = query.WhereEq("active", false)
-	}
-	page, err := query.OrderBy("sku").OrderBy("id").Paginate[models.CatalogVariant](r, r.Page(25))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return inertia.Render("Admin/Catalog/Variants", inertia.Props{
-		"product": product, "axes": axes, "variants": page.WithQueryString(), "filters": filters,
-	})
+	SKU                  string                        `json:"sku" transform:"uppercase"`
+	Price                string                        `json:"price"`
+	Stock                int                           `json:"stock"`
+	Active               bool                          `json:"active"`
+	ImageKey             validation.Sometimes[*string] `json:"image_key"`
+	ValueIDs             []int64                       `json:"value_ids"`
+	Revision             *int64                        `json:"revision"`
+	ProductStockRevision *int64                        `json:"product_stock_revision"`
+	Currency             string                        `json:"currency"`
+	PriceMode            string                        `json:"price_mode"`
+	Native               bool                          `json:"native"`
+	Action               string                        `json:"editor_action"`
+	ImageSearch          string                        `json:"image_search"`
 }
 
 func Store(r *web.Request) *web.Response { return save(r, 0) }
@@ -106,10 +59,34 @@ func save(r *web.Request, variantID int64) *web.Response {
 	if err := r.BindInto(&form); err != nil {
 		return web.Fail(err)
 	}
-	err = db.Transaction(r, func(ctx context.Context) error {
+	if form.Native && form.Action != "" {
+		return renderEditor(r, productID, variantID, &form, nil)
+	}
+	err = operationlog.Transaction(r, func(ctx context.Context) error {
+		role, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite)
+		if err != nil {
+			return err
+		}
+		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
+		if err != nil {
+			return err
+		}
+		if err := settings.CheckCurrency(form.Currency); err != nil {
+			return err
+		}
+		if form.Native && form.Currency == "" {
+			return catalog.Invalid("currency", "Ricarica la scheda per verificare la valuta del negozio.")
+		}
+		if (form.Native || form.PriceMode != "") && form.PriceMode != settings.PriceMode {
+			return catalog.Invalid("price_mode", "La modalità IVA dei prezzi è cambiata. Ricarica la scheda e ricontrolla l’importo.")
+		}
 		product, err := catalog.ProductForUpdate(ctx, productID)
 		if err != nil {
 			return err
+		}
+		if (form.Native && form.ProductStockRevision == nil) ||
+			(form.ProductStockRevision != nil && *form.ProductStockRevision != product.StockRevision) {
+			return catalog.Invalid("revision", "La gestione della giacenza del prodotto è cambiata. Ricarica la pagina prima di riprovare.")
 		}
 		owned := variants.WhereEq("product_id", productID)
 		var existing models.CatalogVariant
@@ -138,6 +115,9 @@ func save(r *web.Request, variantID int64) *web.Response {
 				return catalog.Invalid("image_key", "Scegli un’immagine valida dalla libreria.")
 			}
 		}
+		if image.MediaID != nil && (existing.MediaID == nil || *image.MediaID != *existing.MediaID) && !role.Has(adminaccess.MediaRead) {
+			return auth.Allow(false)
+		}
 		if err := media.CheckReferences(ctx, map[string]media.Reference{"image_key": image}); err != nil {
 			return err
 		}
@@ -159,15 +139,7 @@ func save(r *web.Request, variantID int64) *web.Response {
 		if err != nil {
 			return err
 		}
-		pivot := db.Table("catalog_variant_values")
-		if _, err := pivot.WhereEq("variant_id", variantID).Delete(ctx); err != nil {
-			return err
-		}
-		rows := make([]db.Values, len(form.ValueIDs))
-		for i, valueID := range form.ValueIDs {
-			rows[i] = db.Values{"variant_id": variantID, "value_id": valueID}
-		}
-		if err := pivot.Insert(ctx, rows...); err != nil {
+		if err := catalog.SaveVariantValues(ctx, variantID, form.ValueIDs); err != nil {
 			return err
 		}
 		return touchProduct(ctx, product)
@@ -175,14 +147,18 @@ func save(r *web.Request, variantID int64) *web.Response {
 	if err != nil {
 		switch catalog.Constraint(err) {
 		case "catalog_variants_sku_unique":
-			return web.Invalid("sku", "Questo SKU è già assegnato a una variante.")
+			err = catalog.Invalid("sku", "Questo SKU è già assegnato a una variante.")
 		case "catalog_variants_unique_values":
-			return web.Invalid("value_ids", "Questa combinazione di opzioni esiste già.")
+			err = catalog.Invalid("value_ids", "Questa combinazione di opzioni esiste già.")
+		}
+		var invalid *web.InputError
+		if form.Native && errors.As(err, &invalid) {
+			return renderEditor(r, productID, variantID, &form, invalid.Fields)
 		}
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", "Variante salvata.")
-	return web.RedirectRoute("catalog.variants", "product", productID)
+	return redirectToVariants(r, productID)
 }
 
 func (f *variantForm) validated(ctx context.Context, productID int64, stock int) (int64, error) {
@@ -207,18 +183,8 @@ func (f *variantForm) validated(ctx context.Context, productID int64, stock int)
 	if len(invalid) != 0 {
 		return 0, &web.InputError{Fields: invalid}
 	}
-	values, err := db.Table("catalog_option_values").WhereIn("id", f.ValueIDs).SharedLock().Get[catalog.OptionValue](ctx)
-	if err != nil {
+	if err := catalog.CheckVariantValues(ctx, optionIDs, f.ValueIDs); err != nil {
 		return 0, err
-	}
-	owners := make(map[int64]int64, len(values))
-	for _, value := range values {
-		owners[value.ID] = value.OptionID
-	}
-	for i, id := range f.ValueIDs {
-		if owners[id] != optionIDs[i] {
-			return 0, catalog.Invalid("value_ids", "La combinazione contiene un valore estraneo a una delle opzioni.")
-		}
 	}
 	return price, nil
 }
@@ -242,7 +208,10 @@ func Destroy(r *web.Request) *web.Response {
 	if !form.Confirm || form.Revision == nil {
 		return web.Invalid("confirm", "Conferma l’eliminazione della variante.")
 	}
-	err = db.Transaction(r, func(ctx context.Context) error {
+	err = operationlog.Transaction(r, func(ctx context.Context) error {
+		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
+			return err
+		}
 		product, err := catalog.ProductForUpdate(ctx, productID)
 		if err != nil {
 			return err
@@ -261,7 +230,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", "Variante eliminata.")
-	return web.RedirectRoute("catalog.variants", "product", productID)
+	return redirectToVariants(r, productID)
 }
 
 func touchProduct(ctx context.Context, product models.CatalogProduct) error {

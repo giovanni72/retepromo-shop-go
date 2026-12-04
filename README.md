@@ -1,5 +1,52 @@
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
+## Demo locale con Docker Compose
+
+Avvia la demo dai sorgenti con Docker e Compose.
+
+```sh
+docker compose up --build -d --wait --wait-timeout 180
+docker compose exec app demo-shop admin:setup-code
+```
+
+Apri `http://127.0.0.1:3300/setup`, inserisci il codice monouso e crea il
+proprietario. Seleziona **Carica il catalogo dimostrativo** per provare
+prodotti, varianti e immagini in italiano e inglese. Per completare un
+ordine, abilita una destinazione e i relativi metodi in **Spedizioni e
+pagamenti**. Se la porta 3300 è occupata, imposta `RETEPROMO_DEMO_PORT`
+prima di avviare Compose e usa quella porta nel browser.
+
+Compose applica le migrazioni prima di avviare il negozio, con rendering
+server, coda e scheduler. La porta della vetrina è esposta solo su loopback.
+PostgreSQL e gli altri servizi rimangono nella rete della demo.
+`docker compose down` ferma i container e conserva database e immagini nei volumi dedicati.
+`docker compose down --volumes` elimina i dati della demo.
+
+### Archivio precompilato
+
+Per preparare un archivio della piattaforma nativa del motore Docker occorre
+Python 3.11 o successivo.
+
+```sh
+python3 scripts/demo-bundle.py --output /tmp/retepromo-demo.tar.gz
+```
+
+Verifica l’archivio con `sha256sum -c retepromo-demo.tar.gz.sha256`
+oppure `shasum -a 256 -c retepromo-demo.tar.gz.sha256`. Estrai l’archivio,
+entra nella sua directory e verifica `SHA256SUMS` allo stesso modo. Carica quindi
+le immagini e avvia la demo.
+
+```sh
+docker load --input image.tar
+docker compose up -d --wait --wait-timeout 180
+docker compose exec app demo-shop admin:setup-code
+```
+
+L’archivio include le immagini del negozio, di PostgreSQL e di Nginx, il
+manifesto di build e la configurazione Compose. Dopo il caricamento l’avvio
+funziona offline, con volumi distinti dalla demo dai sorgenti. Usa Docker
+Linux della piattaforma indicata nel manifesto (`linux/arm64` o `linux/amd64`).
+
 ## Shop e amministrazione
 
 In locale, `npm run dev` avvia un solo server Go per lo shop e il pannello
@@ -17,15 +64,640 @@ account risiedono in `customers` e `users`. Con `SESSION_DRIVER=database` e
 browser usa cookie di sessione distinti e quello amministrativo vale per
 `/admin`. La coda email è condivisa e richiede un worker per le consegne.
 
-## Libreria immagini del catalogo
+## Libreria media
 
 La libreria amministrativa è disponibile in `/admin/media`. Gli originali e
 le miniature risiedono in `storage/app/private/catalog-media`. Puoi usare una
 directory o un volume persistente tramite `CATALOG_MEDIA_ROOT`. Il backup
 del catalogo comprende sia il database sia questa directory.
 
-Puoi caricare JPEG, PNG e WebP fino a 8 MB e 16 megapixel per file. Usa la
-libreria dalla scheda Immagini del prodotto o dal form della variante.
+Puoi caricare JPEG, PNG e WebP fino a 8 MB e 16 megapixel per file e documenti
+fino a 10 MB in PDF, Word, Excel, ZIP, CSV, TSV o testo. I documenti si
+scaricano dal pannello con il permesso di lettura della libreria. I selettori
+per prodotti, varianti e contenuti mostrano solo le immagini.
+
+Per acquisire file già sul server, inseriscili nella cartella `library` dentro
+`CATALOG_MEDIA_ROOT`. Il comando conserva gli originali, ricrea le
+sottocartelle nella libreria e registra una copia. Puoi ripeterlo dopo aver
+aggiunto nuovi file. Se dallo stesso percorso arriva un contenuto diverso,
+viene registrato con un nome distinto quando necessario.
+
+```sh
+laravel media:acquire --dry-run
+laravel media:acquire
+laravel media:acquire --directory Catalogo/Schede --dry-run
+```
+
+Lo scheduler ripulisce ogni ora i residui tecnici dello storage che hanno
+almeno 24 ore. Gli originali registrati, i file nel cestino e i sorgenti
+nella cartella `library` restano disponibili. Usa `laravel media:prune --dry-run`
+per vedere quanti residui verrebbero eliminati e quanto spazio occupano.
+
+## Backup e ripristino
+
+`shop-recovery` salva insieme PostgreSQL, l’intero archivio immagini locale e la
+configurazione privata. Compila lo strumento su macOS o Linux e usa `pg_dump` e
+`pg_restore` compatibili con il server. Prepara una directory privata fuori dal
+repository e dall’archivio immagini.
+
+```sh
+SHOP_RECOVERY_BIN=/percorso/privato/shop-recovery
+go build -o "$SHOP_RECOVERY_BIN" ./cmd/shop-recovery
+"$SHOP_RECOVERY_BIN" backup --env /percorso/negozio/.env --output /percorso/backup/nuovo
+"$SHOP_RECOVERY_BIN" verify /percorso/backup/nuovo
+"$SHOP_RECOVERY_BIN" restore --env /percorso/recupero/.env --backup /percorso/backup/nuovo
+```
+
+Prima di creare o ripristinare il backup, ferma server, scheduler, worker e
+altri client del database per tutta la durata dell’operazione. I comandi leggono
+la configurazione dal file `--env` con permessi `0600`. Includi nel file anche
+i valori forniti dal servizio. I percorsi immagini relativi partono dalla
+directory del file. `DB_WRITE_URL` ha precedenza su `DATABASE_URL`.
+
+Per il recupero prepara un database dedicato e vuoto da `template0` e un nuovo
+percorso immagini con directory superiore già esistente. Conserva nel file di
+recupero le chiavi e la cifratura della configurazione salvata. Se la fase SQL
+fallisce, mantieni fermi i servizi e verifica database e immagini prima di un
+nuovo tentativo. Dopo il ripristino esegui `laravel doctor` con la configurazione
+di recupero e prova vetrina e ordini con una build compatibile. Riattiva worker,
+SMTP e pagamenti dopo aver riconciliato gli eventi esterni alla copia.
+
+Il manifest SHA-256 verifica integrità, struttura e permessi. Usa archivi di
+provenienza fidata. Le copie contengono dati cliente e segreti e richiedono
+cifratura e accessi ristretti. Conserva separatamente build e asset,
+credenziali e ruoli PostgreSQL, TLS ed eventuale stato su servizi esterni.
+
+## Pacchetti applicativi firmati
+
+Prepara gli asset e compila insieme il negozio e il comando di ripristino per
+la piattaforma di destinazione. Usa una chiave Ed25519 privata PKCS#8 (PEM) con
+permessi `0600`. Conserva la chiave pubblica attendibile separatamente dal
+pacchetto. La versione identifica il pacchetto e si sceglie in fase di build.
+
+```sh
+npm run build:ssr
+RETEPROMO_RELEASE_WORK=/percorso/privato/release
+RETEPROMO_RELEASE_VERSION=0.4.0-dev.1
+go build -trimpath -ldflags "-X app/internal/buildidentity.version=$RETEPROMO_RELEASE_VERSION" \
+  -o "$RETEPROMO_RELEASE_WORK/" . ./cmd/shop-recovery ./cmd/shop-release
+"$RETEPROMO_RELEASE_WORK/shop-release" pack --version "$RETEPROMO_RELEASE_VERSION" \
+  --app "$RETEPROMO_RELEASE_WORK/app" --recovery "$RETEPROMO_RELEASE_WORK/shop-recovery" \
+  --key /percorso/chiavi/privata.pem --output "$RETEPROMO_RELEASE_WORK/candidato.tar.gz"
+"$RETEPROMO_RELEASE_WORK/shop-release" verify --archive "$RETEPROMO_RELEASE_WORK/candidato.tar.gz" \
+  --key /percorso/chiavi/pubblica.pem
+"$RETEPROMO_RELEASE_WORK/shop-release" stage --archive "$RETEPROMO_RELEASE_WORK/candidato.tar.gz" \
+  --key /percorso/chiavi/pubblica.pem --releases /percorso/release
+```
+
+La preparazione pubblica il candidato in una nuova directory locale e verifica
+la firma, la piattaforma e i checksum. `verify --directory` ripete il controllo
+sui file estratti. `bin/retepromo build-info` mostra i metadati Go, la versione
+visibile nel footer e l’impronta del binario, confrontabile con `binary_sha256`
+nella verifica firmata. Le build locali senza versione esplicita mostrano
+`dev+` seguito dai primi 12 caratteri dell’impronta.
+
+La directory estratta contiene solo binari, licenza e asset. Fornisci la
+configurazione privata e lo storage persistente tramite l’ambiente dei servizi.
+Assegna la scrittura delle directory release all’utente che prepara gli aggiornamenti
+e dai al processo del negozio accesso in lettura ed esecuzione.
+Per SSR serve Node e il comando `node bootstrap/ssr/app.js` dalla directory
+della release. SSR ascolta sulla porta interna 13714 in loopback. `stage`
+prepara il candidato per la verifica e lascia al gestore del servizio il cambio
+della release attiva.
+
+### Catalogo degli aggiornamenti
+
+Firma una distribuzione con i pacchetti già verificati e la chiave Ed25519
+usata per i pacchetti. Assegna una sequenza crescente per ciascun canale.
+I pacchetti del canale `stable` devono provenire da una revisione pulita e
+identificata. Il canale `preview` accetta anche le build di sviluppo.
+
+```sh
+"$RETEPROMO_RELEASE_WORK/shop-release" feed --channel preview --sequence 1 \
+  --bundle "$RETEPROMO_RELEASE_WORK/candidato.tar.gz" --key /percorso/chiavi/privata.pem \
+  --output "$RETEPROMO_RELEASE_WORK/distribution.json"
+"$RETEPROMO_RELEASE_WORK/shop-release" verify-feed --channel preview \
+  --feed "$RETEPROMO_RELEASE_WORK/distribution.json" --key /percorso/chiavi/pubblica.pem
+```
+
+Per mostrare il catalogo nel pannello, rendi disponibile `distribution.json`
+via HTTPS e imposta `RELEASE_FEED_URL`, `RELEASE_PUBLIC_KEY` e `RELEASE_CHANNEL`
+nell’ambiente del servizio. Il proprietario del negozio può avviare il controllo
+da **Aggiornamenti**. L’app conserva l’ultimo esito valido per chiave e canale.
+Un cambio di mirror mantiene la stessa sequenza. Un catalogo con una sequenza
+inferiore o con contenuti differenti alla stessa sequenza viene rifiutato.
+
+Per preparare il pacchetto della piattaforma indicato dal catalogo, aggiungi
+`--feed /percorso/distribution.json --channel preview` al comando `stage`. La
+verifica confronta firma, dimensione e impronte del pacchetto, del manifest e
+del binario. Il server può continuare a usare la release attiva mentre il
+candidato viene preparato.
+
+### Attivazione coordinata
+
+Predisponi su un filesystem locale un percorso di controllo con `releases/` e
+`backups/` privata (`0700`). Esegui i comandi con l’utente di deploy, senza
+privilegi root. Configura web, coda e scheduler con `RELEASE_CONTROL_ROOT`
+uguale al percorso di controllo, directory di lavoro `current` e configurazione
+privata esterna. Il file `.env` passato al comando deve includere le stesse
+impostazioni dei servizi e il percorso assoluto `CATALOG_MEDIA_ROOT`.
+
+Usa `adopt` per registrare la prima release già migrata e verificata. Prepara
+il candidato in `releases/` con `stage --feed`. Ferma i servizi, le loro
+ripartenze e gli altri client che scrivono in PostgreSQL o nello storage durante
+l’operazione. Per selezionare la release, usa l’impronta `sha256` restituita da
+`verify-feed`. L’attivazione controlla che versione e sequenza siano successive
+nello stesso canale.
+
+```sh
+"$RETEPROMO_RELEASE_WORK/shop-release" activate --root /percorso/controllo \
+  --candidate /percorso/controllo/releases/release-candidata \
+  --env /percorso/config/negozio.env --key /percorso/chiavi/pubblica.pem \
+  --feed /percorso/distribution.json --expect IMPONTA_FEED --channel preview
+"$RETEPROMO_RELEASE_WORK/shop-release" deployment-status --root /percorso/controllo
+```
+
+La procedura verifica la compatibilità dello schema con la release attiva e che
+le migrazioni applicate siano un prefisso di quelle del candidato. Crea e
+verifica il backup, poi applica le migrazioni mancanti. Dopo
+`doctor` e le sonde interne cambia atomicamente `current`. Riavvia i servizi dal
+collegamento aggiornato e verifica le risposte HTTP del negozio.
+
+Il blocco di avvio sopravvive alla chiusura del comando. `deployment-status`
+mostra la fase e il nome del backup. Il log privato è nella stessa directory,
+con suffisso `.log`. `cancel-activation` ripristina l’accesso alla release
+precedente finché la migrazione deve ancora iniziare. Se il registro mostra
+la nuova release attiva e il blocco è ancora presente, `confirm-activation`
+ripete i controlli usando gli stessi argomenti di `activate`. Per un errore nella
+fase `migrating` o `switching`, conserva la directory di controllo bloccata. Ripristina il
+backup in un nuovo database e in un nuovo archivio immagini, poi verifica la
+release precedente con `adopt` in una nuova directory di controllo prima di
+riconfigurare i servizi.
+
+### Installazione dal pannello
+
+Su Linux, esegui il supervisore con lo stesso utente delle unità systemd del
+negozio. Configura le unità web, coda e scheduler con `WorkingDirectory` su
+`current`, `RELEASE_CONTROL_ROOT` e lo stesso file privato di configurazione.
+Per il web usa `Type=exec` e `ExecStart` diretto a `current/bin/retepromo serve`.
+Configura `RELEASE_UPDATE_SOCKET` con il percorso `control.sock` sotto la
+directory di controllo e mantieni il supervisore in un’unità separata.
+
+```sh
+"$RETEPROMO_RELEASE_WORK/shop-release" supervise --root /percorso/controllo \
+  --env /percorso/config/negozio.env --key /percorso/chiavi/pubblica.pem \
+  --feed-url https://aggiornamenti.example/distribution.json --channel stable \
+  --web retepromo-web.service --writer retepromo-queue.service \
+  --writer retepromo-schedule.service --ssr retepromo-ssr.service \
+  --probe http://127.0.0.1:8000
+```
+
+Il feed HTTPS serve il pacchetto nella stessa directory di `distribution.json`.
+Indica con `--writer` tutte le unità che scrivono dati e con `--ssr` la sola
+unità SSR, se presente. Elenca separatamente eventuali cron o client esterni
+che scrivono sul database o nello storage e mantienili fermi durante il cambio.
+
+In **Aggiornamenti** il proprietario seleziona la release candidata e invia la
+richiesta. Il supervisore ricontrolla il feed e il pacchetto prima di fermare i
+servizi. Dopo l’attivazione avvia il web, verifica impronta del processo e sonde
+locali e riavvia i servizi che scrivono. In caso di interruzione durante arresto,
+attivazione o ripartenza lo stato passa a recupero. Dopo il recupero del registro
+di attivazione, `supervise --reconcile` consente di ripetere la verifica e la
+ripartenza della release registrata.
+
+### Distribuzione firmata del supervisore
+
+`shop-supervisor` è il launcher da installare tramite un canale amministrativo
+attendibile. Usa una chiave Ed25519 dedicata al binario `shop-release`, distinta
+dalla chiave delle release del negozio. Sul server servono solo le due chiavi
+pubbliche. La versione del supervisore è indipendente dalla versione del negozio.
+
+```sh
+go build -trimpath -o "$RETEPROMO_RELEASE_WORK/shop-supervisor" ./cmd/shop-supervisor
+RETEPROMO_TARGET_ARCH=arm64
+GOOS=linux GOARCH="$RETEPROMO_TARGET_ARCH" CGO_ENABLED=0 go build -trimpath \
+  -o "$RETEPROMO_RELEASE_WORK/shop-release" ./cmd/shop-release
+GOOS=linux GOARCH="$RETEPROMO_TARGET_ARCH" CGO_ENABLED=0 go build -trimpath \
+  -o "$RETEPROMO_RELEASE_WORK/shop-supervisor-linux" ./cmd/shop-supervisor
+"$RETEPROMO_RELEASE_WORK/shop-supervisor" pack --version 1.0.0 \
+  --engine "$RETEPROMO_RELEASE_WORK/shop-release" \
+  --key /percorso/chiavi/supervisore-privata.pem --output /percorso/supervisore.rpsup
+"$RETEPROMO_RELEASE_WORK/shop-supervisor" verify --artifact /percorso/supervisore.rpsup \
+  --key /percorso/chiavi/supervisore-pubblica.pem
+```
+
+Imposta `RETEPROMO_TARGET_ARCH` secondo l’architettura del server (`arm64` o
+`amd64`). Sul server installa `shop-supervisor-linux` come `shop-supervisor`.
+Prepara una directory separata da quella del negozio e una configurazione JSON
+privata del launcher (`0600`). Usa, per esempio, questi campi.
+
+```json
+{
+  "control_root": "/percorso/controllo-negozio",
+  "environment": "/percorso/config/negozio.env",
+  "application_key": "/percorso/chiavi/negozio-pubblica.pem",
+  "feed_url": "https://aggiornamenti.example/distribution.json",
+  "channel": "stable",
+  "web": "retepromo-web.service",
+  "writers": ["retepromo-queue.service", "retepromo-schedule.service"],
+  "ssr": "retepromo-ssr.service",
+  "probe": "http://127.0.0.1:8000"
+}
+```
+
+Per installare il binario verificato, sostituisci `IMPRONTA_MANIFEST` con il
+valore `manifest_sha256` mostrato da `verify`. La procedura controlla firma,
+piattaforma e avvio del binario e mantiene la versione precedente. Se stai
+aggiornando il supervisore, ferma prima la sua unità systemd. Il negozio può
+continuare a rispondere durante il cambio del supervisore.
+
+```sh
+shop-supervisor install --root /percorso/controllo-supervisore \
+  --config /percorso/config/launcher.json --key /percorso/chiavi/supervisore-pubblica.pem \
+  --artifact /percorso/supervisore.rpsup --expect IMPRONTA_MANIFEST
+
+shop-supervisor run --root /percorso/controllo-supervisore \
+  --config /percorso/config/launcher.json --key /percorso/chiavi/supervisore-pubblica.pem
+```
+
+Usa `run` come `ExecStart` dell’unità utente del supervisore. La firma e il
+binario installato sono verificati a ogni avvio. `status` mostra la versione
+corrente e quella precedente. A supervisore fermo, `rollback` accetta
+l’impronta della versione precedente e mantiene il limite della versione più
+recente già approvata. Il cambio del supervisore richiede che il negozio abbia
+completato eventuali aggiornamenti o procedure di recupero in corso.
+
+### Prima installazione di negozio e supervisore
+
+Predisponi un utente Linux dedicato con il proprio gestore systemd attivo e un
+database PostgreSQL UTF-8 vuoto, creato da `template0`. L’utente PostgreSQL
+deve poter creare oggetti in `public`. Mantieni l’accesso al database riservato
+al negozio durante l’installazione. Conserva `shop-release` e `shop-supervisor`
+compilati per il server in percorsi stabili, insieme alle due chiavi pubbliche
+ricevute dal canale amministrativo. Per mantenere attivi i servizi anche senza
+una sessione aperta, l’amministratore può abilitare la persistenza del gestore
+dell’utente con `loginctl enable-linger NOME_UTENTE`.
+
+Prepara il file di configurazione del negozio con permessi `0600` e
+assegnazioni `NOME=valore` esplicite, leggibili anche da systemd. Imposta
+`APP_KEY`, `APP_URL`, `DATABASE_URL` (oppure `DB_WRITE_URL`) e
+`CATALOG_MEDIA_ROOT` con un percorso assoluto, separato, nuovo o vuoto.
+Imposta `RELEASE_CONTROL_ROOT` alla directory passata con `--root`,
+`RELEASE_UPDATE_SOCKET` al file `control.sock` al suo interno e
+`RELEASE_PUBLIC_KEY` al percorso assoluto della chiave del negozio.
+Imposta anche `RELEASE_FEED_URL` e `RELEASE_CHANNEL` per gli aggiornamenti
+successivi. Il web si avvia in loopback, normalmente su `127.0.0.1:8000`.
+Se abiliti `INERTIA_SSR`, installa Node per l’utente del servizio.
+
+Esegui il comando come utente del negozio. Senza `--apply` verifica gli
+artefatti, l’impianto e il database e mostra le unità che verranno create.
+Per passare all’installazione ripeti lo stesso comando aggiungendo `--apply`.
+
+```sh
+shop-release first-install --root /percorso/controllo-negozio \
+  --supervisor-root /percorso/controllo-supervisore --env /percorso/negozio.env \
+  --archive /percorso/negozio.tar.gz --feed /percorso/distribution.json \
+  --expect IMPRONTA_FEED --key /percorso/chiavi/negozio-pubblica.pem \
+  --engine /percorso/supervisore.rpsup --engine-expect IMPRONTA_MANIFEST_SUPERVISORE \
+  --engine-key /percorso/chiavi/supervisore-pubblica.pem --launcher /percorso/shop-supervisor
+```
+
+Le due impronte provengono rispettivamente da `shop-release verify-feed` e
+`shop-supervisor verify`. La procedura registra la release, esegue le
+migrazioni, installa il supervisore e verifica i servizi e il socket. Installa
+le unità web, coda, scheduler, supervisore e controllo di installazione, oltre
+a SSR se configurato. Completa la configurazione del negozio prima di aprire
+il reverse proxy al pubblico.
+
+Se l’installazione si interrompe, i servizi si fermano e l’avvio resta sospeso.
+Conserva `first-install.json`, `first-install.log` e i dati per il recupero.
+Per diagnosi consulta anche il journal systemd dell’utente. Il comando di prima
+installazione accetta solo un nuovo impianto e un database vuoto.
+
+### Configurazione iniziale dal browser
+
+Dalla directory `current`, usando lo stesso ambiente del servizio, esegui
+`bin/retepromo admin:setup-code`. Apri `/setup` e inserisci il codice insieme
+ai dati del primo proprietario, al nome del negozio e alle lingue della
+vetrina. Il codice vale un’ora e rigenerarlo sostituisce quello precedente.
+Al termine accedi a `/admin/login` con il nuovo account.
+
+L’opzione **Carica il catalogo dimostrativo** aggiunge otto prodotti con
+categorie, marchi e immagini in libreria. La T-shirt dimostrativa consente di
+provare galleria, combinazioni di colore e taglia e immagini delle varianti.
+L’opzione è disponibile con un catalogo vuoto. Il comando
+`bin/retepromo admin:create` resta disponibile per creare il proprietario da
+terminale e chiude la configurazione dal browser.
+
+### Recupero amministrativo da terminale
+
+Se il recupero via email è indisponibile, il gestore del server può generare
+un codice dall’ambiente del servizio.
+
+```sh
+bin/retepromo admin:reset-token --email amministratore@example.test --output /percorso/privato/codice-admin.txt
+```
+
+Il comando crea un nuovo file con permessi `0600`. L’amministratore inserisce
+il codice su `/admin/reset` e sceglie la nuova password. Il codice dura
+30 minuti, si usa una sola volta e sostituisce ogni codice precedente.
+Il cambio password revoca le sessioni dell’account e i link di recupero via
+email già emessi.
+
+### Recupero assistito dei clienti
+
+Dopo aver verificato l’identità del cliente, apri **Recupero assistito** nella
+sua scheda oppure genera il codice dall’ambiente del servizio.
+
+```sh
+bin/retepromo customer:reset-token --email cliente@example.test --output /percorso/privato/codice-cliente.txt
+```
+
+Il comando crea un nuovo file con permessi `0600`. Il cliente inserisce il
+codice in `/account/reset` nella lingua della vetrina e sceglie la nuova
+password. Ogni codice vale 30 minuti e si usa una sola volta.
+
+### Nginx durante gli aggiornamenti
+
+Per abilitare il coordinamento, imposta `RELEASE_PROXY_CONFIG` nel file del
+negozio. `APP_URL` deve essere l’origine HTTPS del sito, con il nome DNS usato
+nel certificato. Prepara una directory persistente del gate, separata dai dati
+privati del negozio, con proprietario uguale all’utente di deploy e permessi
+`0755`. Il worker Nginx deve poter attraversare il percorso. Genera un token
+con `openssl rand -hex 32` e salvalo in un file separato con permessi `0600`,
+leggibile dall’utente di deploy. La configurazione JSON è anch’essa privata.
+
+```json
+{
+  "gate_directory": "/var/lib/retepromo-edge/negozio",
+  "tls_address": "127.0.0.1:443",
+  "upstream": "http://127.0.0.1:8000",
+  "token_file": "/percorso/chiavi/sonda-proxy"
+}
+```
+
+`tls_address` è il punto di ascolto locale dello stesso virtual host HTTPS.
+`upstream` deve coincidere con l’indirizzo locale usato dal supervisore.
+Con `RELEASE_PROXY_CONFIG` le superfici negozio e backoffice accettano le
+intestazioni inoltrate dal proxy sulle sole connessioni di loopback.
+Con una CA privata aggiungi `ca_file` con il percorso assoluto del certificato
+PEM. La sonda verifica il nome DNS e il certificato tramite TLS.
+
+Genera i frammenti da un percorso di amministrazione attendibile. Il comando
+crea una directory nuova e salva `http.conf` con permessi `0600`, perché
+contiene il token. Usa Nginx con i moduli TLS e RealIP.
+
+```sh
+shop-release proxy-config --root /percorso/controllo-negozio \
+  --env /percorso/negozio.env --output /etc/nginx/retepromo/negozio
+```
+
+```nginx
+# Nel blocco http
+include /etc/nginx/retepromo/negozio/http.conf;
+
+# Nel server HTTPS del negozio
+include /etc/nginx/retepromo/negozio/server.conf;
+```
+
+Il frammento definisce `location /` e instrada le richieste al negozio.
+Carica il frammento nel virtual host HTTPS corrispondente e verifica con
+`nginx -t` prima del reload amministrativo. Per la prima configurazione
+mantieni l’accesso al virtual host riservato all’operatore e al loopback.
+
+Con il gate configurato, `first-install` verifica la chiusura prima di
+migrare e apre il traffico dopo la verifica dei servizi. Su un impianto già
+attivo carica prima una release che supporti le sonde del proxy. Con il
+supervisore fermo puoi verificare e aprire il gate con
+`shop-release proxy-open --root DIR --env FILE`. Poi avvia il supervisore. La
+procedura manuale di attivazione richiede `proxy-close` prima di fermare i
+servizi e `proxy-open` dopo la ripartenza e la verifica.
+
+Durante un aggiornamento Nginx serve una pagina 503 con `Retry-After` anche
+mentre il processo web è fermo. Il supervisore verifica la chiusura prima di
+fermare i servizi. Le sonde private passano solo dal peer TCP di loopback e
+verificano su HTTPS l’impronta dell’eseguibile attivo. Il traffico riapre dopo
+le sonde e la ripartenza delle unità. La manutenzione manuale salvata nel
+negozio continua ad applicarsi dopo il cambio di release.
+
+La pagina 503 controlla `/maintenance/status` ogni 15 secondi e ricarica
+l’indirizzo originale quando la vetrina torna disponibile. La sonda pubblica
+passa al negozio alla riapertura del gate e riceve ancora 503 finché è attiva
+la manutenzione manuale. Per aggiornare un impianto esistente, rigenera i
+frammenti in una nuova directory, aggiorna entrambi gli `include` e verifica
+la configurazione con `nginx -t` prima di ricaricarla. Il frammento server e
+la pagina HTML generata condividono la stessa policy di sicurezza.
+
+### Moduli nativi installabili
+
+La build base restituisce `compiled_modules: []` in `build-info`. Compila
+Stripe separatamente per il sistema operativo e l’architettura del negozio,
+poi prepara e verifica il pacchetto. La pagina **Moduli** dell’amministrazione
+mostra versione e stato dei moduli installati.
+
+```sh
+go build -trimpath -o /percorso/shop-module ./cmd/shop-module
+go build -trimpath -ldflags '-X main.version=1.0.0' -o /percorso/stripe ./modules/stripe
+shop-module pack --id stripe --version 1.0.0 --executable /percorso/stripe --output stripe.rpmodule
+shop-module verify --artifact stripe.rpmodule
+```
+
+Il pacchetto contiene manifest e binario. Confronta `manifest_sha256` con
+l’impronta approvata dall’amministratore prima dell’installazione. Il controllo
+del pacchetto legge i byte. L’installazione verifica anche il descrittore del
+binario prima di registrarlo.
+
+Arresta negozio, scheduler, worker e servizio del modulo. Come utente del
+negozio, installa il pacchetto in una directory privata e abilitalo con un file
+`stripe.env` con permessi `0600`. Usa le chiavi `STRIPE_ACCOUNT_ID`,
+`STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET` dello stesso conto e ambiente
+dei pagamenti già registrati.
+Per un collaudo isolato, il modulo accetta anche la chiave temporanea di una
+sandbox Stripe creata dalla CLI. La chiave temporanea è abilitata solo in modalità
+test. Il segreto webhook deve corrispondere al listener che inoltra gli eventi.
+
+```sh
+shop-module install --root /percorso/moduli --artifact stripe.rpmodule --expect IMPRONTA_MANIFEST
+shop-module enable --root /percorso/moduli --id stripe --env /percorso/stripe.env
+shop-module status --root /percorso/moduli
+```
+
+Imposta `SHOP_MODULE_ROOT=/percorso/moduli` nell’ambiente del negozio. Avvia
+`shop-module run --root /percorso/moduli --id stripe` come servizio persistente
+dello stesso utente e poi avvia il negozio. Il modulo comunica tramite un
+socket Unix privato. Ordini, tentativi e rimborsi sono registrati nel negozio.
+Il metodo Carta si abilita da **Spedizioni e pagamenti**. L’endpoint Stripe per
+i webhook resta `/api/payments/stripe/webhook`.
+Il modulo usa la valuta del negozio, scelta in **Fiscalità**, e applica soglie
+distinte alle 13 valute supportate. Un modulo installato con la configurazione
+precedente continua a offrire EUR.
+Per usare Stripe Elements nel negozio, aggiungi `STRIPE_PUBLISHABLE_KEY` dello
+stesso conto e ambiente a `stripe.env` e ricarica la configurazione del modulo.
+I nuovi tentativi usano il modulo carta integrato. Senza chiave pubblicabile,
+i nuovi tentativi usano la pagina ospitata di Stripe. Ogni tentativo conserva
+la modalità scelta alla conferma dell’ordine. Il modulo integrato richiede
+JavaScript nel browser.
+
+I moduli di pagamento aggiuntivi usano un identificatore `payment-…` e
+dichiarano la capacità `payment-gateway` nel descrittore. Il pacchetto segue
+lo stesso flusso di verifica e installazione. Il file privato usa chiavi
+`PAYMENT_*`. Il modulo espone il contratto di pagamento sul proprio socket
+e può dichiarare `webhook_header` in `--describe-config`. La firma predefinita
+usa `X-Payment-Signature` su `/api/payments/{provider}/webhook`.
+
+Lo scheduler registra un metodo inizialmente disattivato per ogni modulo
+verificato. Per registrarlo subito usa `laravel payments:register-methods`.
+In **Spedizioni e pagamenti** imposta nome, commissioni, paesi e attivazione.
+Il supervisore verifica pagamenti e rimborsi in corso prima di disabilitare o
+rimuovere un modulo. Per operazioni manuali da CLI, disattiva il metodo in
+checkout e completa le operazioni in corso prima di fermare il modulo.
+
+In un impianto aggiornato dal supervisore, aggiungi il percorso
+`--release-root /percorso/controllo-negozio` all’`ExecStart` dell’unità del
+modulo. Indica l’unità in `modules` nel JSON del launcher oppure con
+`--module retepromo-module-stripe.service` in `shop-release supervise`.
+Il supervisore include l’unità nell’arresto coordinato e la avvia prima del
+web. La sonda di prontezza controlla la risposta del modulo attivo.
+
+Per aggiornare Stripe a servizi fermi, installa una versione successiva con
+la sua impronta. Resta attiva la configurazione già verificata. Per ruotare le
+credenziali, aggiorna il file privato ed esegui di nuovo `enable` prima
+di riavviare. Per passare da EUR al pacchetto multivaluta, aggiorna prima il
+negozio e gli strumenti di gestione. Dopo aver completato i pagamenti e i
+rimborsi in corso, esegui `disable`, installa il nuovo pacchetto e ripeti
+`enable` con lo stesso file privato. Questa procedura registra le nuove soglie.
+`disable` sospende il modulo e conserva la configurazione.
+Il profilo `-tags stripe_embedded` conserva la modalità Stripe precedente per
+gli impianti che devono ancora passare al modulo indipendente. In quel profilo,
+Stripe integrato usa le tre variabili dall’ambiente del negozio quando
+`SHOP_MODULE_ROOT` è vuota.
+
+#### Importazione Koala
+
+Compila e installa il connettore Koala dalla stessa versione dei sorgenti del
+negozio, con un pacchetto proprio.
+
+```sh
+go build -trimpath -ldflags '-X main.version=1.0.0' -o /percorso/koala-import ./modules/koala-import
+shop-module pack --id koala-import --version 1.0.0 --executable /percorso/koala-import --output koala-import.rpmodule
+shop-module verify --artifact koala-import.rpmodule
+shop-module install --root /percorso/moduli --artifact koala-import.rpmodule --expect IMPRONTA_MANIFEST
+shop-module enable --root /percorso/moduli --id koala-import
+shop-module run --root /percorso/moduli --id koala-import
+```
+
+Usa lo stesso utente e lo stesso `SHOP_MODULE_ROOT` del negozio. Installa
+`curl` sul server per le immagini FTPS. Le credenziali già salvate in
+**Impostazioni → Sorgente Koala** continuano a valere. Il connettore le riceve
+sul socket privato durante le letture. I lotti, le ricevute e le immagini
+importate rimangono nel database e nella libreria del negozio.
+
+Con il supervisore aggiungi anche l’unità Koala a `modules` e passa alla sua
+`ExecStart` lo stesso `--release-root` usato per il negozio. Dopo una modifica
+al registro dei moduli riavvia le unità interessate e il negozio.
+
+#### Operazioni dei moduli dal pannello
+
+I moduli installati possono essere abilitati, disabilitati, riavviati e rimossi
+da **Moduli** con la password del proprietario. La rimozione è disponibile
+dopo la disabilitazione e conserva i dati del negozio e il binario già
+verificato per il recupero. Per riabilitare Stripe dal pannello serve la
+configurazione privata già associata con `shop-module enable --env`.
+
+Rendi esplicita la corrispondenza tra identificatori e unità systemd, ad esempio
+con `"managed_modules": {"koala-import": "retepromo-module-koala.service"}` nel
+JSON del launcher oppure `--managed-module koala-import=retepromo-module-koala.service`
+in `shop-release supervise`. Usa questa corrispondenza al posto della voce
+`modules` o `--module` per la stessa unità. Prima di avviare il supervisore crea il registro con
+`shop-module init --root /percorso/moduli` e registra le unità systemd del modulo.
+Il launcher e il supervisore devono supportare questa configurazione.
+
+Aggiungi alla sezione `[Service]` dell’unità la condizione per l’avvio al boot
+o su richiesta. Gli argomenti di `ExecStart` rimangono quelli della procedura
+del modulo.
+
+```systemd
+ExecCondition=/percorso/shop-module check-enabled --root /percorso/moduli --id koala-import
+```
+
+Le operazioni richieste dal pannello chiudono il traffico pubblico tramite
+il gate configurato, arrestano le unità e verificano il negozio prima della
+riapertura. Se il riavvio fallisce, il supervisore prova a ripristinare il
+registro precedente. In caso di interruzione durante la modifica o di
+ripristino fallito, verifica lo stato del negozio e riavvia il supervisore
+con `--reconcile` dopo aver risolto l’eventuale blocco di attivazione.
+
+Se l’ultima operazione è fallita e il negozio è tornato allo stato
+precedente, **Riprova** consente al proprietario di confermare un nuovo
+tentativo dal pannello. Per un’installazione o un aggiornamento viene
+usata la copia già approvata, anche dopo aver caricato una nuova anteprima.
+Il supervisore ricontrolla la firma e lo stato dell’installazione prima
+di fermare i servizi. Le operazioni in stato di ripristino richiedono
+prima la riconciliazione sul server.
+
+#### Disponibilità del negozio e dei moduli
+
+Il proprietario può impostare un modulo come **Necessario** o **Accessorio**
+da **Moduli**. Il cambio richiede la sua password e si applica senza
+riavviare il negozio. I moduli installati sono necessari per impostazione
+predefinita. Il criterio si applica ai moduli abilitati.
+
+Se un modulo necessario smette di rispondere, `/health/ready` restituisce
+`503`. Se il modulo è accessorio il negozio può continuare a servire i
+clienti. Un modulo Stripe accessorio e irraggiungibile viene escluso dai
+metodi disponibili per i nuovi ordini. La pagina **Moduli** mostra il
+guasto indipendentemente dal criterio.
+
+Gli aggiornamenti dell’applicazione verificano comunque tutti i moduli
+abilitati. Le operazioni su un singolo modulo verificano il modulo
+interessato, se viene avviato, e i moduli necessari. L’impostazione di
+disponibilità segue la stessa installazione anche dopo l’aggiornamento del
+pacchetto. Per conservare le impostazioni, includi `readiness.json` nel
+backup della directory privata dei moduli.
+
+#### Caricamento di pacchetti firmati dal pannello
+
+Imposta `SHOP_MODULE_PUBLISHERS_DIR` nel file d’ambiente letto dal supervisore
+per consentire il caricamento da **Moduli**. Usa una directory assoluta con le
+chiavi pubbliche PEM Ed25519 dei firmatari autorizzati. Directory e file delle
+chiavi devono essere scrivibili solo dal proprietario. La configurazione
+`managed_modules` indica quali moduli possono essere installati o aggiornati
+da questo supervisore.
+
+In **Impostazioni negozio → Moduli**, il proprietario può passare a **Solo da
+terminale** confermando la propria password. La scelta si applica subito al
+caricamento, alla conferma e al nuovo tentativo di installazione o
+aggiornamento. Un cambio di modalità richiede una nuova anteprima dei pacchetti.
+La migrazione inizializza la modalità **Dal pannello**, che conserva i
+requisiti esistenti del supervisore e delle firme.
+
+Con `SHOP_MODULE_MANAGE_PUBLISHERS=true` il proprietario può autorizzare
+chiavi pubbliche PEM e revocarle da **Moduli → Firmatari dei moduli**.
+La directory delle chiavi iniziali può essere vuota. Il supervisore salva
+le decisioni del pannello nel registro privato `module-publishers.json`
+della singola installazione e applica le revoche anche alle chiavi ancora
+presenti nella directory. Ogni modifica richiede la password del proprietario.
+Il cambio del flag disabilita o riabilita le modifiche dal pannello. Il
+supervisore continua ad applicare le autorizzazioni e le revoche già
+registrate. Per riprodurre le chiavi attive in un nuovo ambiente, conserva
+sia la directory delle chiavi iniziali sia quel registro.
+
+
+Sul sistema di build, firma il pacchetto con la chiave privata del firmatario.
+Il file della chiave rimane sul sistema di firma.
+
+```sh
+shop-module pack --id koala-import --version 1.0.0 --executable /percorso/koala-import --key /percorso/firmatario-privata.pem --output koala-import.rpmodule
+shop-module verify --artifact koala-import.rpmodule --key /percorso/firmatario-pubblica.pem
+```
+
+Nel pannello carica il file e controlla modulo, versione, piattaforma e impronta
+del firmatario. L’anteprima scade dopo 20 minuti e la conferma richiede la
+password del proprietario nella stessa sessione. Una nuova anteprima sostituisce
+quella precedente. Il supervisore ricontrolla la firma e il binario prima
+di fermare i servizi. Un modulo appena installato parte disabilitato.
+L’aggiornamento mantiene configurazione e stato di abilitazione e, se
+la ripartenza fallisce, ripristina la versione precedente.
 
 ## About Laravel
 

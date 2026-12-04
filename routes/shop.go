@@ -3,7 +3,6 @@ package routes
 import (
 	"net/http"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
@@ -12,27 +11,102 @@ import (
 
 	"app/handlers/home"
 	"app/handlers/promotions"
+	"app/handlers/shop/brands"
+	"app/handlers/shop/cartitems"
+	"app/handlers/shop/cartmerges"
+	"app/handlers/shop/checkoutaddresses"
+	"app/handlers/shop/customeractivation"
 	"app/handlers/shop/customeraddresses"
 	"app/handlers/shop/customerbilling"
+	"app/handlers/shop/customeremails"
+	"app/handlers/shop/customerpasswords"
 	"app/handlers/shop/customers"
+	"app/handlers/shop/discovery"
+	"app/handlers/shop/health"
+	"app/handlers/shop/informationpages"
+	"app/handlers/shop/maintenancestatus"
+	"app/handlers/shop/orderpayments"
+	"app/handlers/shop/orders"
 	"app/handlers/shop/passwordresetlinks"
 	"app/handlers/shop/passwordresets"
+	"app/handlers/shop/paymentstatuses"
+	"app/handlers/shop/productprices"
 	"app/handlers/shop/products"
 	"app/handlers/shop/sessions"
 	"app/handlers/shop/verification"
+	"app/internal/maintenance"
+	"app/support/customerrecords"
+	"app/support/storefront"
 )
 
+func ShopBare(route *routing.Router, _ *config.Config) {
+	route.Get("/setup", func(*web.Request) *web.Response { return web.Redirect("/admin/setup") })
+	route.Get("/health/live", health.Live).Name("health.live")
+	route.Get("/health/ready", health.Ready).Name("health.ready")
+	route.Get(maintenance.StatusPath, maintenancestatus.Show)
+	route.Get("/robots.txt", discovery.Robots)
+	route.Get("/sitemap.xml", discovery.Index)
+	route.Get("/sitemap-catalog.xml", discovery.Catalog)
+	route.Get("/sitemap-products.xml", discovery.Products)
+}
+
 func Shop(route *routing.Router, _ *config.Config) {
+	route.Get("/catalog-media/{file}/{size}", products.Image)
+	for _, surface := range []*routing.Router{route, route.Prefix("/en").Name("en."), route.Prefix("/it").Name("it.")} {
+		surface.Middleware(web.MiddlewareFunc(storefront.Localized)).Group(shopPublicRoutes)
+	}
+
+	route.Fallback(func(*web.Request) *web.Response { return web.Abort(http.StatusNotFound) })
+}
+
+func shopPublicRoutes(route *routing.Router) {
 	route.Get("/", home.Show).Name("home")
 	route.Get("/products", products.Index)
+	route.Get("/search", products.StartSearch)
+	route.Get("/search/{term...}", products.SearchResults)
+	route.Get("/catalog", products.RedirectCatalog)
+	route.Get("/catalog/{slug}", products.Category)
+	route.Get("/brands", brands.Index)
+	route.Get("/brands/{slug}", products.Brand)
 	route.Get("/products/{slug}", products.Show)
-	route.Get("/catalog-media/{file}/{size}", products.Image)
+	route.Get("/products/{slug}/price", productprices.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Post("/products/{slug}/price", productprices.Store).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Get("/pages/{slug}", informationpages.Show)
 	route.Get("/promotions", promotions.Index)
+	shopCustomerRoutes(route)
+}
 
-	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+func shopCustomerRoutes(route *routing.Router) {
+	route.Get("/cart", cartitems.Index).Name("cart")
+	route.Get("/checkout", cartitems.Checkout).Name("checkout").Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Post("/checkout", cartitems.SubmitDetailsForm).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Post("/checkout/methods", cartitems.SaveMethods).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Post("/checkout/guest-details", cartitems.SaveGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Post("/checkout/guest-orders", cartitems.PlaceGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Get("/checkout/receipt/{order}", cartitems.GuestReceipt).Name("checkout.receipt").Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Post("/checkout/receipt/{order}/payment", orderpayments.Guest.Store).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Get("/checkout/receipt/{order}/payment", orderpayments.Guest.Create).Name("checkout.receipt.payment").Middleware(web.MiddlewareFunc(privateNoReferrerPage))
+	route.Post("/checkout/receipt/{order}/payment/session", orderpayments.Guest.Session).Middleware(
+		web.MiddlewareFunc(privateNoReferrerPage), middleware.ThrottlePerMinute(16).WithBucket("shop-payment-session"))
+	route.Get("/checkout/receipt/{order}/payment-status", paymentstatuses.ShowGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
+
+	route.Post("/cart/items", cartitems.Store)
+	route.Put("/cart/coupon", cartitems.UpdateCoupon)
+	route.Put("/cart/items/{item}", cartitems.Update)
+	route.Delete("/cart/items/{item}", cartitems.Destroy)
+	route.Middleware(web.MiddlewareFunc(customerrecords.GuestOnly)).Group(func(route *routing.Router) {
 		route.Get("/register", customers.Create).Name("register")
 		route.Post("/register", customers.Store).
 			Middleware(middleware.ThrottlePerMinute(5).WithBucket("shop-register"))
+		route.Post("/register/fields", customers.RefreshFields).Middleware(web.MiddlewareFunc(privateCustomerPage))
+		route.Get("/register/confirmation", customeractivation.Create).Name("registration.confirmation").
+			Middleware(web.MiddlewareFunc(privateCustomerPage))
+		route.Post("/register/confirmation", customeractivation.Resend).
+			Middleware(middleware.ThrottlePerMinute(5).WithBucket("shop-activation-resend"), web.MiddlewareFunc(privateCustomerPage))
+		route.Get("/register/activation/{token}", customeractivation.Show).
+			Middleware(web.MiddlewareFunc(privateNoReferrerPage))
+		route.Post("/register/activation", customeractivation.Store).
+			Middleware(middleware.ThrottlePerMinute(8).WithBucket("shop-activation"), web.MiddlewareFunc(privateNoReferrerPage))
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("shop-login"))
@@ -42,10 +116,22 @@ func Shop(route *routing.Router, _ *config.Config) {
 		route.Get("/reset-password/{token}", passwordresets.Create).Name("password.reset")
 		route.Post("/reset-password", passwordresets.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("shop-password-reset"))
+		route.Get("/account/reset", passwordresets.CreateAssisted).Name("password.assisted").
+			Middleware(web.MiddlewareFunc(privateNoReferrerPage))
+		route.Post("/account/reset", passwordresets.StoreAssisted).
+			Middleware(middleware.ThrottlePerMinute(10).WithBucket("shop-password-reset"), web.MiddlewareFunc(privateNoReferrerPage))
 	})
 
-	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+	route.Middleware(web.MiddlewareFunc(customerrecords.RequireSignIn)).Group(func(route *routing.Router) {
+		accountCredentials := middleware.ThrottlePerMinute(6).WithBucket("shop-account-credentials")
+		route.Post("/cart/merge", cartmerges.Store).Middleware(web.MiddlewareFunc(privateCustomerPage))
 		route.Post("/logout", sessions.Destroy).Name("logout")
+		route.Post("/checkout/details", cartitems.SaveAccountDetails).
+			Middleware(web.MiddlewareFunc(customerrecords.RequireAccountAccess), web.MiddlewareFunc(privateCustomerPage))
+		route.Get("/checkout/addresses/{address}", cartitems.AddressDetails).
+			Middleware(web.MiddlewareFunc(customerrecords.RequireAccountAccess), web.MiddlewareFunc(privateCustomerPage))
+		route.Post("/checkout/orders", orders.Store).
+			Middleware(web.MiddlewareFunc(customerrecords.RequireAccountAccess), web.MiddlewareFunc(privateCustomerPage))
 		route.Get("/verify-email", verification.Create).Name("verification.notice").
 			Middleware(web.MiddlewareFunc(privateCustomerPage))
 		route.Get("/verify-email/{id}/{hash}", verification.Store).Name("verification.verify").
@@ -53,14 +139,27 @@ func Shop(route *routing.Router, _ *config.Config) {
 				web.MiddlewareFunc(privateCustomerPage))
 		route.Post("/verify-email", verification.Resend).
 			Middleware(middleware.ThrottlePerMinute(3).WithBucket("shop-email-verification-link"))
-		route.Prefix("/account").Middleware(auth.RequireVerifiedEmail{}, web.MiddlewareFunc(privateCustomerPage)).Group(func(route *routing.Router) {
+		route.Get("/account/email", customeremails.Create).Middleware(web.MiddlewareFunc(privateCustomerPage))
+		route.Post("/account/email", customeremails.Store).Middleware(accountCredentials, web.MiddlewareFunc(privateCustomerPage))
+		route.Prefix("/account").Middleware(web.MiddlewareFunc(customerrecords.RequireAccountAccess), web.MiddlewareFunc(privateCustomerPage)).Group(func(route *routing.Router) {
 			route.Get("/", customers.Show).Name("dashboard")
-			route.Get("/profile", customers.Edit)
+			route.Get("/orders", orders.Index).Name("customer.orders")
+			route.Get("/orders/{order}", orders.Show).Name("customer.orders.show")
+			route.Post("/orders/{order}/payment", orderpayments.Account.Store)
+			route.Get("/orders/{order}/payment", orderpayments.Account.Create).Name("customer.orders.show.payment").Middleware(web.MiddlewareFunc(privateNoReferrerPage))
+			route.Post("/orders/{order}/payment/session", orderpayments.Account.Session).Middleware(
+				web.MiddlewareFunc(privateNoReferrerPage), middleware.ThrottlePerMinute(16).WithBucket("shop-payment-session"))
+			route.Get("/orders/{order}/payment-status", paymentstatuses.ShowAccount)
+			route.Get("/profile", customers.Edit).Name("customer.profile")
 			route.Put("/profile", customers.Update)
+			route.Put("/profile/fields", customers.RefreshProfileFields)
+			route.Get("/password", customerpasswords.Create)
+			route.Post("/password", customerpasswords.Store).Middleware(accountCredentials)
 			route.Get("/addresses", customeraddresses.Index).Name("customer.addresses")
 			route.Get("/addresses/create", customeraddresses.Create)
 			route.Post("/addresses", customeraddresses.Store)
 			route.Get("/addresses/{address}/edit", customeraddresses.Edit)
+			route.Post("/addresses/{address}/use", checkoutaddresses.Store)
 			route.Put("/addresses/{address}", customeraddresses.Update)
 			route.Delete("/addresses/{address}", customeraddresses.Destroy)
 			route.Get("/billing", customerbilling.Edit)
@@ -68,10 +167,17 @@ func Shop(route *routing.Router, _ *config.Config) {
 		})
 	})
 
-	route.Fallback(func(*web.Request) *web.Response { return web.Abort(http.StatusNotFound) })
 }
 
 func privateCustomerPage(r *web.Request, next web.Next) *web.Response {
 	inertia.EncryptHistory(r)
-	return next(r).WithHeader("Cache-Control", "no-store").WithHeader("Referrer-Policy", "same-origin")
+	response := next(r).WithHeader("Cache-Control", "no-store")
+	if response.Header.Get("Referrer-Policy") == "" {
+		response.WithHeader("Referrer-Policy", "same-origin")
+	}
+	return response
+}
+
+func privateNoReferrerPage(r *web.Request, next web.Next) *web.Response {
+	return privateCustomerPage(r, next).WithHeader("Referrer-Policy", "no-referrer")
 }
