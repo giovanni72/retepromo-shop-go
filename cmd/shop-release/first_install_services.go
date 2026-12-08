@@ -26,6 +26,7 @@ const (
 	installSupervisorUnit = "retepromo-supervisor.service"
 	installWebUnit        = "retepromo-web.service"
 	installQueueUnit      = "retepromo-queue.service"
+	installKoalaQueueUnit = "retepromo-koala-queue.service"
 	installScheduleUnit   = "retepromo-schedule.service"
 	installSSRUnit        = "retepromo-ssr.service"
 	localSSR              = "http://127.0.0.1:13714"
@@ -85,8 +86,10 @@ func (i firstInstall) writeUnits(launcherConfig string) ([]string, error) {
 			unitCommand(i.tool, "install-guard", "--root", i.root)),
 		installSupervisorUnit: installationUnit("RetePromo update supervisor", "", i.launcher,
 			"run", "--root", i.supervisorRoot, "--config", launcherConfig, "--key", i.engineKey),
-		installWebUnit:      installationUnit("RetePromo web", environment, binary, "serve"),
-		installQueueUnit:    installationUnit("RetePromo queue", environment, binary, "queue:work"),
+		installWebUnit:   installationUnit("RetePromo web", environment, binary, "serve"),
+		installQueueUnit: installationUnit("RetePromo queue", environment, binary, "queue:work"),
+		installKoalaQueueUnit: installationUnit("RetePromo Koala queue", environment, binary,
+			"queue:work", "--queue=koala", "--concurrency=3"),
 		installScheduleUnit: installationUnit("RetePromo scheduler", environment, binary, "schedule:work"),
 	}
 	if i.services.ssr != "" {

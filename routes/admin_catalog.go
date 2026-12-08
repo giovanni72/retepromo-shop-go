@@ -72,6 +72,7 @@ func adminCatalog(route *routing.Router) {
 		route.Post("/products/import/koala", koalaimports.Store).
 			Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite), middleware.ThrottlePerMinute(6).WithBucket("koala-source-import"))
 		importAccess := adminaccess.RequireAny(adminaccess.ProductsWrite, adminaccess.CategoriesWrite, adminaccess.BrandsWrite)
+		route.Get("/import/koala", koalaimports.Index).Middleware(importAccess).Name("catalog.koala.imports")
 		route.Get("/products/import/jobs", catalogimportjobs.Index).Middleware(importAccess).Name("catalog.import.jobs")
 		route.Get("/products/import/jobs/{job}", catalogimportjobs.Show).Middleware(importAccess).Name("catalog.import.jobs.show")
 		route.Put("/products/import/jobs/{job}", catalogimportjobs.Update).Middleware(importAccess)

@@ -36,7 +36,9 @@ func run(args []string) error {
 	case "serve":
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
-		return shopmodules.ServeKoala(ctx, os.Getenv(shopmodules.SocketEnv), os.Getenv(shopmodules.TokenEnv), descriptor, koalaconnector.Connector{})
+		var connector koalaconnector.Connector
+		defer connector.Close()
+		return shopmodules.ServeKoala(ctx, os.Getenv(shopmodules.SocketEnv), os.Getenv(shopmodules.TokenEnv), descriptor, &connector)
 	default:
 		return errors.New("comando del modulo Koala sconosciuto")
 	}

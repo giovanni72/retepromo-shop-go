@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/jobs"
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
@@ -15,6 +16,10 @@ import (
 	"app/support/koalaimport"
 	"app/support/koalasource"
 )
+
+func Index(_ *web.Request) *web.Response {
+	return inertia.Render("Admin/Catalog/KoalaImports")
+}
 
 func Create(r *web.Request) *web.Response {
 	store := services.From(r).Koala
@@ -101,6 +106,9 @@ func Store(r *web.Request) *web.Response {
 	id, err := koalaimport.Start(r, models.CurrentUser(r), source.Settings, brands[brand], input.Selection)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if err := jobs.WakeKoala(r, id); err != nil {
+		r.Report(err)
 	}
 	return web.RedirectRoute("catalog.import.jobs.show", "job", id)
 }

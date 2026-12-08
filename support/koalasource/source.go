@@ -6,7 +6,6 @@ import (
 	"app/internal/koalaprotocol"
 )
 
-const PageSize = koalaprotocol.PageSize
 const VariantLimit = koalaprotocol.VariantLimit
 
 var (
@@ -64,9 +63,9 @@ func (s Source) BrandRows(ctx context.Context, withLogos bool) ([]Brand, error) 
 	return result, nil
 }
 
-func (s Source) Page(ctx context.Context, brand, cursor int64, withImages bool) ([]Product, error) {
+func (s Source) Page(ctx context.Context, brand, cursor int64, withImages bool) (koalaprotocol.ProductPage, error) {
 	if s.connector == nil {
-		return nil, ErrModuleDisabled
+		return koalaprotocol.ProductPage{}, ErrModuleDisabled
 	}
 	return s.connector.Page(ctx, s.database(), brand, cursor, withImages)
 }

@@ -6,16 +6,36 @@ import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
-import { itemStates, jobStates, type ImportItem, type ImportJob, type ItemState } from '../../../types/catalog-import';
+import {
+    itemStates,
+    jobStates,
+    type ImportItem,
+    type ImportJob,
+    type ItemState,
+    type MediaState,
+} from '../../../types/catalog-import';
 import type { Page } from '../../../types/catalog';
 
-const props = defineProps<{ job: ImportJob; items: Page<ImportItem>; totals: Record<ItemState, number> }>();
+const props = defineProps<{
+    job: ImportJob;
+    items: Page<ImportItem>;
+    totals: Record<ItemState, number>;
+    mediaTotals: Record<MediaState, number>;
+    itemMedia: Partial<Record<number, { state: MediaState; problem: string }>>;
+}>();
 setLayoutProps({ title: 'Lotto di importazione' });
 const path = '/admin/catalog/products/import/jobs';
 const active = computed(() => props.job.state === 'queued' || props.job.state === 'running');
 const entryLabel = computed(
     () => ({ products: 'articolo', categories: 'categoria', brands: 'marchio' })[props.job.kind],
 );
+const mediaLabel = computed(() => (props.job.kind === 'brands' ? 'Loghi dei marchi' : 'Immagini per prodotto'));
+const mediaStates: Record<MediaState, string> = {
+    pending: 'In attesa',
+    completed: 'Completati',
+    warning: 'Parziali',
+    failed: 'Errori',
+};
 const pauseMessages: Record<string, string> = {
     pricing: 'Le impostazioni fiscali del lotto sono cambiate.',
     permission: 'L’operatore che ha avviato il lotto ha perso l’accesso all’importazione.',
@@ -27,7 +47,7 @@ const pauseMessages: Record<string, string> = {
     target_brand: 'Il marchio locale del lotto non è più attivo.',
 };
 const form = useForm({ generation: props.job.generation, paused: false });
-const poll = usePoll(2500, { only: ['job', 'totals', 'items'] }, { autoStart: false });
+const poll = usePoll(2500, { only: ['job', 'totals', 'mediaTotals', 'itemMedia', 'items'] }, { autoStart: false });
 onMounted(() => watch(active, (enabled) => (enabled ? poll.start() : poll.stop()), { immediate: true }));
 
 function changeState(paused: boolean) {
@@ -66,6 +86,9 @@ function changeState(paused: boolean) {
         <p v-if="pauseMessages[job.pause_reason]" class="text-sm text-zinc-700">
             {{ pauseMessages[job.pause_reason] }}
         </p>
+        <p v-else-if="job.state === 'queued' && job.source_pending" class="text-sm text-zinc-700">
+            Il lotto è in coda per la lettura della sorgente.
+        </p>
         <p v-else-if="active && job.source_pending" class="text-sm text-zinc-700">
             La sorgente è in lettura. Il totale sarà disponibile al termine.
         </p>
@@ -74,6 +97,14 @@ function changeState(paused: boolean) {
             <div v-for="(label, state) in itemStates" :key="state">
                 <dt class="text-sm text-zinc-700">{{ label }}</dt>
                 <dd class="text-xl font-semibold tabular-nums text-zinc-900">{{ totals[state] }}</dd>
+            </div>
+        </dl>
+    </Card>
+    <Card v-if="job.imports_media" :title="mediaLabel">
+        <dl class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div v-for="(label, state) in mediaStates" :key="state">
+                <dt class="text-zinc-700">{{ label }}</dt>
+                <dd class="text-xl font-semibold tabular-nums text-zinc-900">{{ mediaTotals[state] }}</dd>
             </div>
         </dl>
     </Card>
@@ -102,6 +133,9 @@ function changeState(paused: boolean) {
                         :class="item.state === 'failed' ? 'text-red-700' : 'text-zinc-700'"
                     >
                         {{ item.problem }}
+                    </p>
+                    <p v-if="itemMedia[item.id]?.problem" class="mt-1 break-words text-zinc-700">
+                        {{ itemMedia[item.id]?.problem }}
                     </p>
                 </div>
                 <Badge :variant="item.state === 'imported' ? 'cielo' : 'sabbia'">

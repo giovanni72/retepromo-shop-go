@@ -4,6 +4,7 @@ import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
+import { koalaImportRoutes } from '../../../types/catalog-import';
 
 const props = defineProps<{
     configured: boolean;
@@ -17,17 +18,18 @@ const form = useForm({ kind: '', source_revision: props.sourceRevision, import_l
 function start(kind: 'categories' | 'brands') {
     form.clearErrors();
     form.kind = kind;
-    form.post('/admin/catalog/references/import/koala');
+    form.post(koalaImportRoutes.taxonomy);
 }
 </script>
 
 <template>
     <Head title="Categorie e marchi da Koala" />
     <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
+        <Link :href="koalaImportRoutes.index" class="hover:underline">Importazioni Koala</Link>
         <Link v-if="can('categories.read')" href="/admin/catalog/categories" class="hover:underline">Categorie</Link>
         <Link v-if="can('brands.read')" href="/admin/catalog/brands" class="hover:underline">Marchi</Link>
         <Link href="/admin/catalog/products/import/jobs" class="hover:underline">Storico importazioni</Link>
-        <Link v-if="can('settings.read')" href="/admin/settings/koala" class="hover:underline"
+        <Link v-if="can('settings.read')" :href="koalaImportRoutes.settings" class="hover:underline"
             >Impostazioni sorgente</Link
         >
     </div>

@@ -107,7 +107,7 @@ func (i *firstInstall) inspectEnv() error {
 	if err != nil || !ip.IsLoopback() || portErr != nil || number == 0 {
 		return errors.New("durante la prima installazione il web deve ascoltare su loopback con una porta locale valida")
 	}
-	i.services = managedServices{web: installWebUnit, writers: []string{installQueueUnit, installScheduleUnit}}
+	i.services = managedServices{web: installWebUnit, writers: []string{installQueueUnit, installKoalaQueueUnit, installScheduleUnit}}
 	if env.Bool("INERTIA_SSR", false) {
 		if env.String("INERTIA_SSR_URL", localSSR) != localSSR {
 			return errors.New("usa l’indirizzo SSR locale della release")

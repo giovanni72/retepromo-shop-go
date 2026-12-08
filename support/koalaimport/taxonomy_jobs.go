@@ -31,7 +31,6 @@ type taxonomyClaim struct {
 	job     catalogimport.Job
 	request taxonomyRequest
 	source  koalasource.Source
-	ftp     koalasource.FTP
 	token   string
 }
 
@@ -93,36 +92,46 @@ func StartTaxonomy(ctx context.Context, actor *models.User, kind string, revisio
 
 func RunTaxonomy(ctx context.Context) error {
 	for range 6 {
-		claim, err := claimTaxonomy(ctx)
-		if err != nil || claim.job.ID == 0 {
-			return err
-		}
-		if claim.token == "" {
-			continue
-		}
-		if claim.job.SourcePending {
-			err = readTaxonomy(ctx, claim)
-		} else {
-			err = runBrand(ctx, claim)
-		}
-		if err != nil {
+		worked, err := advanceTaxonomy(ctx, 0)
+		if err != nil || !worked {
 			return err
 		}
 	}
 	return nil
 }
 
-func claimTaxonomy(ctx context.Context) (taxonomyClaim, error) {
+func advanceTaxonomy(ctx context.Context, jobID int64) (bool, error) {
+	claimed, err := claimTaxonomy(ctx, jobID)
+	if err != nil || claimed.job.ID == 0 {
+		return false, err
+	}
+	if claimed.token == "" {
+		return true, nil
+	}
+	if claimed.job.SourcePending {
+		return true, readTaxonomy(ctx, claimed)
+	}
+	return true, runBrand(ctx, claimed)
+}
+
+func claimTaxonomy(ctx context.Context, jobID int64) (taxonomyClaim, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (taxonomyClaim, error) {
 		var claim taxonomyClaim
 		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
 			return claim, err
 		}
 		now := date.Now(ctx)
-		job, err := catalogimport.Jobs.WhereIn("kind", []string{catalogimport.Categories, catalogimport.Brands}).WhereIn("state", []string{"queued", "running"}).
+		query := catalogimport.Jobs.WhereIn("kind", []string{catalogimport.Categories, catalogimport.Brands}).WhereIn("state", []string{"queued", "running"}).
+			WhereGroup(func(q *db.Query) *db.Query {
+				return q.WhereEq("source_pending", true).OrWhereRaw("EXISTS (SELECT 1 FROM catalog_import_items WHERE job_id = catalog_import_jobs.id AND state = ?)", "pending")
+			}).
 			WhereExists(taxonomyImports.WhereColumn("koala_taxonomy_imports.job_id", "=", "catalog_import_jobs.id").WhereGroup(func(q *db.Query) *db.Query {
 				return q.WhereNull("lease_until").OrWhere("lease_until", "<=", now)
-			})).OrderBy("updated_at").OrderBy("id").LockForUpdate().First[catalogimport.Job](ctx)
+			}))
+		if jobID > 0 {
+			query = query.WhereEq("id", jobID)
+		}
+		job, err := query.OrderBy("updated_at").OrderBy("id").LockForUpdate().First[catalogimport.Job](ctx)
 		if errors.Is(err, sql.ErrNoRows) {
 			return claim, nil
 		}
@@ -134,37 +143,31 @@ func claimTaxonomy(ctx context.Context) (taxonomyClaim, error) {
 		if err != nil {
 			return claim, err
 		}
-		source, ftp, reason, err := verifyTaxonomy(ctx, job, claim.request)
+		source, reason, err := verifyTaxonomy(ctx, job, claim.request)
 		if err != nil {
 			return claim, err
 		}
 		if reason != "" {
 			return claim, catalogimport.PauseJob(ctx, job, reason)
 		}
-		claim.source, claim.ftp, claim.token = source, ftp, rand.Text()
+		claim.source, claim.token = source, rand.Text()
 		_, err = taxonomyImports.WhereEq("job_id", job.ID).
 			Update(ctx, db.Values{"lease_token": claim.token, "lease_until": now.Add(90 * time.Second)})
 		return claim, err
 	})
 }
 
-func verifyTaxonomy(ctx context.Context, job catalogimport.Job, req taxonomyRequest) (koalasource.Source, koalasource.FTP, string, error) {
-	var source koalasource.Source
-	var ftp koalasource.FTP
+func verifyTaxonomy(ctx context.Context, job catalogimport.Job, req taxonomyRequest) (koalasource.Source, string, error) {
 	allowed, err := catalogimport.CheckWorker(ctx, job)
 	if err != nil || !allowed {
-		return source, ftp, "permission", err
+		return koalasource.Source{}, "permission", err
 	}
-	source, err = services.From(ctx).Koala.Source(ctx)
+	source, err := services.From(ctx).Koala.Source(ctx)
 	if errors.Is(err, koalasource.ErrKey) || errors.Is(err, koalasource.ErrNotConfigured) ||
 		(err == nil && (source.Key() != job.Source || source.LanguageID != req.LanguageID)) {
-		return source, ftp, "source", nil
+		return source, "source", nil
 	}
-	if err != nil || req.FTPKey == nil {
-		return source, ftp, "", err
-	}
-	ftp, reason, err := jobFTP(ctx, Request{FTPKey: req.FTPKey})
-	return source, ftp, reason, err
+	return source, "", err
 }
 
 func (claim taxonomyClaim) finish(ctx context.Context, operation func(context.Context, catalogimport.Job) error) error {
@@ -187,7 +190,7 @@ func (claim taxonomyClaim) finish(ctx context.Context, operation func(context.Co
 		if job.Generation != claim.job.Generation || (job.State != "queued" && job.State != "running") {
 			return nil
 		}
-		if _, _, reason, err := verifyTaxonomy(ctx, job, claim.request); err != nil || reason != "" {
+		if _, reason, err := verifyTaxonomy(ctx, job, claim.request); err != nil || reason != "" {
 			if err != nil {
 				return err
 			}

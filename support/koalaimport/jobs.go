@@ -121,41 +121,47 @@ type claim struct {
 
 func Run(ctx context.Context) error {
 	for range 3 {
-		reserved, err := claimPage(ctx)
-		if err != nil || reserved.job.ID == 0 {
-			return err
-		}
-		if reserved.token == "" {
-			continue
-		}
-		page, sourceErr := reserved.source.Page(ctx, reserved.request.BrandID, reserved.request.Cursor, reserved.job.ImportsMedia)
-		items := make([]catalogimport.ExternalItem, 0, len(page))
-		cursor := reserved.request.Cursor
-		for _, raw := range page {
-			items = append(items, normalize(raw, reserved.job, reserved.request))
-			cursor = raw.ID
-		}
-		if err := commitPage(ctx, reserved, items, cursor, len(page) == koalasource.PageSize, sourceErr); err != nil {
+		worked, err := readPage(ctx, 0)
+		if err != nil || !worked {
 			return err
 		}
 	}
 	return nil
 }
 
-func claimPage(ctx context.Context) (claim, error) {
+func readPage(ctx context.Context, jobID int64) (bool, error) {
+	reserved, err := claimPage(ctx, jobID)
+	if err != nil || reserved.job.ID == 0 {
+		return false, err
+	}
+	if reserved.token == "" {
+		return true, nil
+	}
+	page, sourceErr := reserved.source.Page(ctx, reserved.request.BrandID, reserved.request.Cursor, reserved.job.ImportsMedia)
+	items := make([]catalogimport.ExternalItem, 0, len(page.Rows))
+	for _, raw := range page.Rows {
+		items = append(items, normalize(raw, reserved.job, reserved.request))
+	}
+	return true, commitPage(ctx, reserved, items, page.NextCursor, page.HasMore, sourceErr)
+}
+
+func claimPage(ctx context.Context, jobID int64) (claim, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (claim, error) {
 		var current claim
 		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
 			return current, err
 		}
 		now := date.Now(ctx)
-		job, err := catalogimport.Jobs.WhereEq("source_pending", true).WhereIn("state", []string{"queued", "running"}).
+		query := catalogimport.Jobs.WhereEq("source_pending", true).WhereIn("state", []string{"queued", "running"}).
 			WhereNotExists(catalogimport.Items.WhereEq("state", "pending").WhereColumn("catalog_import_items.job_id", "=", "catalog_import_jobs.id")).
 			WhereExists(requests.WhereColumn("koala_import_requests.job_id", "=", "catalog_import_jobs.id").
 				WhereGroup(func(q *db.Query) *db.Query {
 					return q.WhereNull("lease_until").OrWhere("lease_until", "<=", now)
-				})).
-			OrderBy("updated_at").OrderBy("id").LockForUpdate().First[catalogimport.Job](ctx)
+				}))
+		if jobID > 0 {
+			query = query.WhereEq("id", jobID)
+		}
+		job, err := query.OrderBy("updated_at").OrderBy("id").LockForUpdate().First[catalogimport.Job](ctx)
 		if errors.Is(err, sql.ErrNoRows) {
 			return current, nil
 		}
@@ -249,4 +255,26 @@ func jobFTP(ctx context.Context, req Request) (koalasource.FTP, string, error) {
 		return koalasource.FTP{}, "ftp_source", nil
 	}
 	return ftp, "", err
+}
+
+func RunContent(ctx context.Context, job catalogimport.Job, budget time.Duration) (bool, error) {
+	deadline := time.Now().Add(budget)
+	for {
+		var worked bool
+		var err error
+		if job.Kind == catalogimport.Products {
+			worked, err = catalogimport.Advance(ctx, job.ID)
+			if err == nil && !worked {
+				worked, err = readPage(ctx, job.ID)
+			}
+		} else {
+			worked, err = advanceTaxonomy(ctx, job.ID)
+		}
+		if err != nil || !worked {
+			return false, err
+		}
+		if !time.Now().Before(deadline) {
+			return true, nil
+		}
+	}
 }

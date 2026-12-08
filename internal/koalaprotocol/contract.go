@@ -51,9 +51,15 @@ type FileServer struct {
 
 type Connector interface {
 	BrandRows(context.Context, Database, bool) ([]Brand, error)
-	Page(context.Context, Database, int64, int64, bool) ([]Product, error)
+	Page(context.Context, Database, int64, int64, bool) (ProductPage, error)
 	Categories(context.Context, Database) ([]Category, error)
 	Download(context.Context, FileServer, string) ([]byte, error)
+}
+
+type ProductPage struct {
+	Rows       []Product
+	NextCursor int64
+	HasMore    bool
 }
 
 type Brand struct {

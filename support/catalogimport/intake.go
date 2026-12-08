@@ -154,13 +154,35 @@ func createProduct(ctx context.Context, plan productPlan) (int64, error) {
 	if err := catalog.SaveProductContent(ctx, id, plan.Product.English, plan.Product.Gallery, plan.Images); err != nil {
 		return 0, err
 	}
-	for i, values := range plan.Variants {
+	if len(plan.Variants) == 0 {
+		return id, nil
+	}
+	for _, values := range plan.Variants {
 		values["product_id"], values["created_at"], values["updated_at"] = id, now, now
-		variantID, err := variants.InsertGetID(ctx, values)
-		if err != nil {
-			return 0, err
+	}
+	if err := variants.Insert(ctx, plan.Variants...); err != nil {
+		return 0, err
+	}
+	created, err := variants.WhereEq("product_id", id).Select("id", "sku").Get[struct {
+		ID  int64  `json:"id"`
+		SKU string `json:"sku"`
+	}](ctx)
+	if err != nil {
+		return 0, err
+	}
+	ids := make(map[string]int64, len(created))
+	for _, variant := range created {
+		ids[variant.SKU] = variant.ID
+	}
+	var values []db.Values
+	for _, variant := range plan.Product.Variants {
+		variantID := ids[strings.ToUpper(strings.TrimSpace(variant.SKU))]
+		for _, valueID := range variant.ValueIDs {
+			values = append(values, db.Values{"variant_id": variantID, "value_id": valueID})
 		}
-		if err := catalog.SaveVariantValues(ctx, variantID, plan.Product.Variants[i].ValueIDs); err != nil {
+	}
+	if len(values) > 0 {
+		if err := db.Table("catalog_variant_values").Insert(ctx, values...); err != nil {
 			return 0, err
 		}
 	}

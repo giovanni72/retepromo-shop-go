@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -34,6 +35,7 @@ var sourceIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$`)
 
 func ValidSource(value string) bool   { return sourcePattern.MatchString(value) }
 func validSourceID(value string) bool { return sourceIDPattern.MatchString(value) }
+func IsKoala(job Job) bool            { return strings.HasPrefix(job.Source, "k:") }
 
 type Job struct {
 	ID             int64     `json:"id"`
@@ -42,7 +44,7 @@ type Job struct {
 	Source         string    `json:"source"`
 	SourceLabel    string    `json:"source_label"`
 	SourcePending  bool      `json:"source_pending"`
-	ImportsMedia   bool      `json:"-"`
+	ImportsMedia   bool      `json:"imports_media"`
 	Currency       string    `json:"currency"`
 	PriceMode      string    `json:"price_mode"`
 	TaxClassID     *int64    `json:"-"`
@@ -175,6 +177,11 @@ func SetPaused(ctx context.Context, operator *models.User, id, generation int64,
 			if !allowed {
 				return catalog.Invalid("generation", "L’operatore che ha avviato il lotto ha perso un permesso necessario.")
 			}
+			if conflict, err := activeKoalaConflict(ctx, job); err != nil {
+				return err
+			} else if conflict {
+				return catalog.Invalid("generation", "Esiste già un lotto attivo per questa importazione Koala.")
+			}
 			if job.Kind == Products {
 				settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 				if err != nil {
@@ -193,6 +200,23 @@ func SetPaused(ctx context.Context, operator *models.User, id, generation int64,
 			"generation": job.Generation + 1, "updated_at": date.Now(ctx)})
 		return err
 	})
+}
+
+func activeKoalaConflict(ctx context.Context, job Job) (bool, error) {
+	if !IsKoala(job) {
+		return false, nil
+	}
+	query := Jobs.WhereEq("source", job.Source).WhereEq("kind", job.Kind).
+		Where("id", "<>", job.ID).WhereIn("state", []string{"queued", "running"})
+	if job.Kind == Products {
+		requests := db.Table("koala_import_requests")
+		brand, err := requests.WhereEq("job_id", job.ID).Value[int64](ctx, "brand_id")
+		if err != nil {
+			return false, err
+		}
+		query = query.WhereExists(requests.WhereEq("brand_id", brand).WhereColumn("koala_import_requests.job_id", "=", "catalog_import_jobs.id"))
+	}
+	return query.Exists(ctx)
 }
 
 func CheckPricing(ctx context.Context, job Job, settings fiscal.Settings) (bool, error) {
@@ -215,8 +239,16 @@ func BaseTaxRate(ctx context.Context, classID int64) (int64, error) {
 }
 
 func Run(ctx context.Context) error {
+	return runProducts(ctx, Jobs)
+}
+
+func RunLocal(ctx context.Context) error {
+	return runProducts(ctx, Jobs.WhereNotLike("source", "k:%", true))
+}
+
+func runProducts(ctx context.Context, jobs *db.Query) error {
 	for range 20 {
-		worked, err := advance(ctx)
+		worked, err := advance(ctx, jobs)
 		if err != nil || !worked {
 			return err
 		}
@@ -224,14 +256,18 @@ func Run(ctx context.Context) error {
 	return nil
 }
 
-func advance(ctx context.Context) (bool, error) {
+func Advance(ctx context.Context, jobID int64) (bool, error) {
+	return advance(ctx, Jobs.WhereEq("id", jobID))
+}
+
+func advance(ctx context.Context, jobs *db.Query) (bool, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
 		// All mutations take the identity lock before any job lock.
 		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
 			return false, err
 		}
-		job, err := Jobs.WhereEq("kind", Products).WhereIn("state", []string{"queued", "running"}).
-			WhereExists(Items.WhereEq("state", "pending").WhereNull("source_images").WhereColumn("catalog_import_items.job_id", "=", "catalog_import_jobs.id")).
+		job, err := jobs.WhereEq("kind", Products).WhereIn("state", []string{"queued", "running"}).
+			WhereExists(Items.WhereEq("state", "pending").WhereColumn("catalog_import_items.job_id", "=", "catalog_import_jobs.id")).
 			OrderBy("updated_at").OrderBy("id").
 			LockForUpdate().First[Job](ctx)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -258,11 +294,11 @@ func advance(ctx context.Context) (bool, error) {
 		if !matches {
 			return true, PauseJob(ctx, job, "pricing")
 		}
-		item, err := Items.WhereEq("job_id", job.ID).WhereEq("state", "pending").WhereNull("source_images").OrderBy("id").First[Item](ctx)
+		item, err := Items.WhereEq("job_id", job.ID).WhereEq("state", "pending").OrderBy("id").First[Item](ctx)
 		if err != nil {
 			return false, err
 		}
-		if err := processItem(ctx, job, item, item.Payload.V, "", role.Has(adminaccess.MediaRead)); err != nil {
+		if err := processItem(ctx, job, item, item.Payload.V, role.Has(adminaccess.MediaRead)); err != nil {
 			var denied *auth.Denial
 			if errors.As(err, &denied) {
 				return true, PauseJob(ctx, job, "permission")
@@ -273,10 +309,16 @@ func advance(ctx context.Context) (bool, error) {
 	})
 }
 
-func updateJobState(ctx context.Context, job Job) error {
+func UpdateJobState(ctx context.Context, job Job) error {
 	remaining, err := Items.WhereEq("job_id", job.ID).WhereEq("state", "pending").Exists(ctx)
 	if err != nil {
 		return err
+	}
+	if !remaining && job.ImportsMedia {
+		remaining, err = MediaWork.WhereEq("job_id", job.ID).WhereEq("state", "pending").Exists(ctx)
+		if err != nil {
+			return err
+		}
 	}
 	state := "completed"
 	if remaining || job.SourcePending {
@@ -320,13 +362,15 @@ func PauseJob(ctx context.Context, job Job, reason string) error {
 	return err
 }
 
-func processItem(ctx context.Context, job Job, item Item, product Product, warning string, canReadMedia bool) error {
+func processItem(ctx context.Context, job Job, item Item, product Product, canReadMedia bool) error {
 	values := db.Values{"processed_at": date.Now(ctx), "payload": nil, "source_images": nil, "media_lease_token": nil, "media_lease_until": nil}
 	prior, err := findReceipt(ctx, job.Source, item.SourceID)
 	if err != nil {
 		return err
 	}
+	var productID *int64
 	if prior != nil {
+		productID = prior.ProductID
 		values["state"], values["product_id"] = "skipped", prior.ProductID
 	} else {
 		if job.OwnerID != nil {
@@ -353,11 +397,22 @@ func processItem(ctx context.Context, job Job, item Item, product Product, warni
 				return err
 			}
 		} else {
-			values["state"], values["product_id"], values["problem"] = "imported", id, warning
+			productID = &id
+			values["state"], values["product_id"] = "imported", id
 		}
 	}
 	if _, err := Items.WhereEq("id", item.ID).Update(ctx, values); err != nil {
 		return err
 	}
-	return updateJobState(ctx, job)
+	if productID != nil && item.SourceImages != nil {
+		paths := item.SourceImages.V
+		paths.VariantSKUs = make([]string, len(product.Variants))
+		for i, variant := range product.Variants {
+			paths.VariantSKUs[i] = variant.SKU
+		}
+		if err := QueueMedia(ctx, job.ID, item.ID, paths); err != nil {
+			return err
+		}
+	}
+	return UpdateJobState(ctx, job)
 }

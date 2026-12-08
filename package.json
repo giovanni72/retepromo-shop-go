@@ -4,7 +4,7 @@
     "scripts": {
         "dev": "concurrently --kill-others --names server,queue,schedule,vite --prefix-colors blue,green,cyan,magenta \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:schedule\" \"npm run dev:vite\"",
         "dev:server": "nodemon --quiet --watch . --watch .env --ext go,mod,sum,env --delay 300ms --signal SIGTERM --exec \"go run .\"",
-        "dev:queue": "nodemon --quiet --watch . --watch .env --ext go,mod,sum,env --delay 300ms --signal SIGTERM --exec \"go run . queue:work\"",
+        "dev:queue": "nodemon --quiet --watch . --watch .env --ext go,mod,sum,env --delay 300ms --signal SIGTERM --exec \"go run . queue:work --queue=default,koala --concurrency=3\"",
         "dev:schedule": "nodemon --quiet --watch . --watch .env --ext go,mod,sum,env --delay 300ms --signal SIGTERM --exec \"go run . schedule:work\"",
         "dev:vite": "vp dev",
         "build": "vp build",

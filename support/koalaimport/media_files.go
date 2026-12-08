@@ -23,57 +23,60 @@ import (
 var importedMedia = db.Table("koala_media_receipts")
 var errMediaBrand = errors.New("Il marchio locale del lotto non è più attivo.")
 
-func prepareMedia(ctx context.Context, claim mediaClaim) (map[string]int64, string, error) {
+func prepareMedia(ctx context.Context, claim mediaClaim, paths catalogimport.SourceImages) (map[string]int64, string, error) {
 	images := map[string]int64{}
-	missing := 0
-	missingPaths := make([]string, 0, 3)
-	for _, sourcePath := range imagePaths(claim.item.SourceImages.V) {
+	var problems []string
+	failed := 0
+	finish := func(err error) (map[string]int64, string, error) {
+		warning := imageWarning(failed, problems)
+		if paths.TruncatedGallery {
+			warning = strings.TrimSpace(warning + " La galleria è limitata alle prime 12 immagini.")
+		}
+		return images, warning, err
+	}
+	for _, sourcePath := range imagePaths(paths) {
 		id, err := transferImage(ctx, claim, sourcePath)
-		if errors.Is(err, koalasource.ErrFTPFileMissing) {
-			missing++
-			if len(missingPaths) < cap(missingPaths) {
-				missingPaths = append(missingPaths, sourcePath)
+		if errors.Is(err, koalasource.ErrFTPFileMissing) || errors.Is(err, koalasource.ErrFTPImageInvalid) {
+			failed++
+			if len(problems) < 3 {
+				problems = append(problems, sourcePath)
 			}
 			continue
 		}
-		if errors.Is(err, koalasource.ErrFTPImageInvalid) {
-			return nil, "", fmt.Errorf("%w · %s", err, sourcePath)
-		}
 		if err != nil {
-			return nil, "", err
+			return finish(err)
 		}
 		images[sourcePath] = id
 	}
-	warning := ""
-	if missing > 0 {
-		warning = fmt.Sprintf("Immagini assenti nella sorgente FTP (%d) · %s", missing, strings.Join(missingPaths, " · "))
+	return finish(nil)
+}
+
+func imageWarning(failed int, paths []string) string {
+	if failed == 0 {
+		return ""
 	}
-	return images, warning, nil
+	return fmt.Sprintf("Immagini assenti o non valide nella sorgente Koala (%d) · %s", failed, strings.Join(paths, " · "))
 }
 
 func transferImage(ctx context.Context, claim mediaClaim, sourcePath string) (int64, error) {
 	key := *claim.request.FTPKey
 	brandID := claim.request.TargetBrandID
-	var ftp koalasource.FTP
-	var id int64
-	err := claim.with(ctx, func(ctx context.Context, _ catalogimport.Job) error {
-		var err error
-		id, err = reusableImage(ctx, key, brandID, sourcePath)
-		if err != nil || id != 0 {
-			return err
-		}
-		ftp, _, err = jobFTP(ctx, claim.request)
-		return err
-	})
+	current, err := catalogimport.MediaWork.WhereEq("item_id", claim.item.ID).WhereEq("lease_token", claim.token).
+		WhereExists(catalogimport.Jobs.WhereEq("id", claim.job.ID).WhereEq("generation", claim.job.Generation).
+			WhereIn("state", []string{"queued", "running"})).Exists(db.Writer(ctx))
+	if err != nil {
+		return 0, err
+	}
+	if !current {
+		return 0, errMediaLease
+	}
+	id, err := reusableImage(db.Writer(ctx), key, brandID, sourcePath)
 	if err != nil || id != 0 {
 		return id, err
 	}
-	raw, err := ftp.Download(ctx, sourcePath)
-	if ctx.Err() != nil {
-		return 0, ctx.Err()
-	}
-	if err != nil {
-		return 0, err
+	raw, err := claim.ftp.Download(ctx, sourcePath)
+	if ctx.Err() != nil || err != nil {
+		return 0, ctxError(ctx, err)
 	}
 	file, copies, err := media.InspectImage(ctx, bytes.NewReader(raw), int64(len(raw)))
 	if ctx.Err() != nil {
@@ -116,7 +119,11 @@ func registerImage(ctx context.Context, claim mediaClaim, sourcePath string, fil
 		if err != nil || id != 0 {
 			return err
 		}
-		brand, err := db.Table("catalog_brands").WhereEq("id", brandID).WhereEq("active", true).SharedLock().Value[string](ctx, "slug")
+		query := db.Table("catalog_brands").WhereEq("id", brandID)
+		if claim.job.Kind == catalogimport.Products {
+			query = query.WhereEq("active", true)
+		}
+		brand, err := query.SharedLock().Value[string](ctx, "slug")
 		if errors.Is(err, sql.ErrNoRows) {
 			return errMediaBrand
 		}

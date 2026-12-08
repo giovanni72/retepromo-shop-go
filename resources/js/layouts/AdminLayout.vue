@@ -4,12 +4,17 @@ import { computed, onMounted, ref, watch, watchEffect } from 'vue';
 
 import AppLogo from '../components/AppLogo.vue';
 import AuthForm from '../components/AuthForm.vue';
+import AdminNavItems from '../components/admin/AdminNavItems.vue';
 import Toaster from '../components/Toaster.vue';
 import Icon from '../components/Icon.vue';
 import NavLink from '../components/NavLink.vue';
 import { useAdminLanguage } from '../composables/adminLanguage';
 import { useAdminPermissions } from '../composables/adminPermissions';
-import type { NavItem } from '../types/navigation';
+import { koalaImportRoutes } from '../types/catalog-import';
+import type { NavGroup, NavItem } from '../types/navigation';
+
+type AdminNavLink = NavItem & { permission?: string[]; owner?: boolean };
+type AdminNavGroup = Omit<NavGroup, 'children'> & { children: AdminNavLink[] };
 
 defineProps<{ title?: string }>();
 
@@ -21,9 +26,15 @@ const contentLanguage = computed(() => (page.component === 'Admin/Account' ? loc
 watchEffect(() => {
     if (typeof document !== 'undefined') document.documentElement.lang = locale.value;
 });
-const items = computed<(NavItem & { permission?: string[]; owner?: boolean })[]>(() => [
+const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     { label: 'Dashboard', href: '/admin', icon: 'dashboard', exact: true },
-    { label: t('Prodotti', 'Products'), href: '/admin/catalog/products', icon: 'tag', permission: ['products.read'] },
+    {
+        label: t('Prodotti', 'Products'),
+        href: '/admin/catalog/products',
+        icon: 'tag',
+        permission: ['products.read'],
+        excludes: [koalaImportRoutes.products],
+    },
     {
         label: t('Categorie', 'Categories'),
         href: '/admin/catalog/categories',
@@ -35,6 +46,25 @@ const items = computed<(NavItem & { permission?: string[]; owner?: boolean })[]>
         href: '/admin/catalog/brands',
         icon: 'tag',
         permission: ['brands.read'],
+    },
+    {
+        label: t('Importazione Koala', 'Koala import'),
+        icon: 'box',
+        children: [
+            {
+                label: t('Impostazioni', 'Settings'),
+                href: koalaImportRoutes.settings,
+                icon: 'settings',
+                permission: ['settings.read'],
+            },
+            {
+                label: t('Importazioni', 'Imports'),
+                href: koalaImportRoutes.index,
+                icon: 'document',
+                permission: ['products.write', 'categories.write', 'brands.write'],
+                matches: [koalaImportRoutes.products, koalaImportRoutes.taxonomy],
+            },
+        ],
     },
     {
         label: t('Clienti', 'Customers'),
@@ -76,12 +106,6 @@ const items = computed<(NavItem & { permission?: string[]; owner?: boolean })[]>
         permission: ['products.read'],
     },
     { label: t('Fiscalità', 'Taxes'), href: '/admin/settings/taxes', icon: 'settings', permission: ['taxes.read'] },
-    {
-        label: t('Sorgente Koala', 'Koala source'),
-        href: '/admin/settings/koala',
-        icon: 'settings',
-        permission: ['settings.read'],
-    },
     { label: 'Email', href: '/admin/settings/email', icon: 'settings', permission: ['email.read'] },
     { label: t('Libreria media', 'Media library'), href: '/admin/media', icon: 'image', permission: ['media.read'] },
     {
@@ -116,10 +140,16 @@ const items = computed<(NavItem & { permission?: string[]; owner?: boolean })[]>
     { label: t('Aggiornamenti', 'Updates'), href: '/admin/updates', icon: 'box', owner: true },
     { label: t('Componenti', 'Components'), href: '/admin/components', icon: 'box', permission: ['operations.read'] },
 ]);
+function showLink(item: AdminNavLink) {
+    return (!item.owner || page.props.admin?.owner) && (!item.permission || can(...item.permission));
+}
+
 const navigation = computed(() =>
-    items.value.filter(
-        (item) => (!item.owner || page.props.admin?.owner) && (!item.permission || can(...item.permission)),
-    ),
+    items.value.flatMap<NavItem | NavGroup>((item) => {
+        if (!('children' in item)) return showLink(item) ? [item] : [];
+        const children = item.children.filter(showLink);
+        return children.length ? [{ ...item, children }] : [];
+    }),
 );
 const sidebarOpen = ref(false);
 const enhanced = ref(false);
@@ -144,7 +174,7 @@ watch(
 
         <aside
             :class="[
-                'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-zinc-900 transition-transform lg:translate-x-0',
+                'admin-sidebar-surface fixed inset-y-0 left-0 z-50 flex w-60 flex-col transition-transform lg:translate-x-0',
                 sidebarOpen ? 'translate-x-0' : '-translate-x-full',
                 !enhanced && 'max-lg:hidden',
             ]"
@@ -153,7 +183,7 @@ watch(
                 <AppLogo href="/admin" inverted />
                 <button
                     type="button"
-                    class="grid size-8 place-items-center rounded-lg text-zinc-400 hover:text-white lg:hidden"
+                    class="grid size-8 place-items-center rounded text-white/75 hover:text-white lg:hidden"
                     :aria-label="t('Chiudi menu', 'Close menu')"
                     @click="sidebarOpen = false"
                 >
@@ -162,11 +192,11 @@ watch(
             </div>
 
             <nav
-                class="flex grow flex-col gap-1 overflow-y-auto px-3 py-4"
+                class="flex grow flex-col gap-[3px] overflow-y-auto px-3 py-4"
                 :aria-label="t('Navigazione amministrazione', 'Admin navigation')"
             >
-                <NavLink v-for="item in navigation" :key="item.href" :item="item" variant="side" />
-                <div class="mt-auto flex flex-col gap-1 border-t border-white/10 pt-4">
+                <AdminNavItems :items="navigation" />
+                <div class="mt-auto flex flex-col gap-[3px] border-t border-white/15 pt-4">
                     <NavLink
                         :item="{ label: t('Vai al sito', 'View store'), href: '/', icon: 'external' }"
                         variant="side"
@@ -177,12 +207,8 @@ watch(
                         :csrf-token="page.props.adminCsrfToken"
                         v-slot="{ processing }"
                     >
-                        <button
-                            type="submit"
-                            :disabled="processing"
-                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-zinc-400 transition-colors hover:bg-white/5 hover:text-white"
-                        >
-                            <Icon name="logout" />
+                        <button type="submit" :disabled="processing" class="admin-menu-row w-full">
+                            <Icon name="logout" size="md" />
                             {{ t('Esci', 'Sign out') }}
                         </button>
                     </AuthForm>
@@ -190,7 +216,7 @@ watch(
             </nav>
         </aside>
 
-        <div class="flex min-h-screen flex-col lg:pl-64">
+        <div class="flex min-h-screen flex-col lg:pl-60">
             <header
                 class="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-zinc-200 bg-white/80 px-4 backdrop-blur sm:px-6"
             >
@@ -212,9 +238,9 @@ watch(
                     </summary>
                     <nav
                         :aria-label="t('Navigazione amministrazione', 'Admin navigation')"
-                        class="absolute inset-x-0 top-full grid max-h-[calc(100dvh-4rem)] gap-1 overflow-y-auto bg-zinc-900 p-3 text-white shadow-lg"
+                        class="admin-sidebar-surface absolute inset-x-0 top-full grid max-h-[calc(100dvh-4rem)] gap-[3px] overflow-y-auto p-3 shadow-lg"
                     >
-                        <NavLink v-for="item in navigation" :key="item.href" :item="item" variant="side" />
+                        <AdminNavItems :items="navigation" />
                         <NavLink
                             :item="{ label: t('Vai al sito', 'View store'), href: '/', icon: 'external' }"
                             variant="side"
@@ -224,11 +250,8 @@ watch(
                             action="/admin/logout"
                             :csrf-token="page.props.adminCsrfToken"
                         >
-                            <button
-                                type="submit"
-                                class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-zinc-400 hover:bg-white/5 hover:text-white"
-                            >
-                                <Icon name="logout" />
+                            <button type="submit" class="admin-menu-row w-full">
+                                <Icon name="logout" size="md" />
                                 {{ t('Esci', 'Sign out') }}
                             </button>
                         </AuthForm>

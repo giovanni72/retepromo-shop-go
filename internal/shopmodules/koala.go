@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"app/internal/koalaprotocol"
@@ -78,9 +79,43 @@ func (c *KoalaClient) BrandRows(ctx context.Context, database koalaprotocol.Data
 	return koalaRows[koalaprotocol.Brand](ctx, c, "/brands", koalaCatalogRequest{Database: database, WithImages: withLogos}, 1000)
 }
 
-func (c *KoalaClient) Page(ctx context.Context, database koalaprotocol.Database, brand, cursor int64, withImages bool) ([]koalaprotocol.Product, error) {
-	return koalaRows[koalaprotocol.Product](ctx, c, "/products",
-		koalaCatalogRequest{Database: database, BrandID: brand, Cursor: cursor, WithImages: withImages}, koalaprotocol.PageSize)
+const koalaNextCursor = "X-Koala-Next-Cursor"
+const koalaHasMore = "X-Koala-Has-More"
+
+func (c *KoalaClient) Page(ctx context.Context, database koalaprotocol.Database, brand, cursor int64, withImages bool) (koalaprotocol.ProductPage, error) {
+	input := koalaCatalogRequest{Database: database, BrandID: brand, Cursor: cursor, WithImages: withImages}
+	response, err := c.callResponse(ctx, http.MethodPost, "/products", input, koalaprotocol.ErrUnavailable)
+	if err != nil {
+		return koalaprotocol.ProductPage{}, err
+	}
+	defer response.Body.Close()
+	rows, err := decodeKoalaRows[koalaprotocol.Product](response.Body, koalaprotocol.PageSize)
+	if err != nil {
+		return koalaprotocol.ProductPage{}, err
+	}
+	return koalaProductPage(rows, cursor, response.Header)
+}
+
+func koalaProductPage(rows []koalaprotocol.Product, cursor int64, header http.Header) (koalaprotocol.ProductPage, error) {
+	last := cursor
+	for _, row := range rows {
+		if row.ID <= last {
+			return koalaprotocol.ProductPage{}, koalaprotocol.ErrUnavailable
+		}
+		last = row.ID
+	}
+	page := koalaprotocol.ProductPage{Rows: rows, NextCursor: last, HasMore: len(rows) == koalaprotocol.PageSize}
+	next, more := header.Get(koalaNextCursor), header.Get(koalaHasMore)
+	if next == "" && more == "" {
+		return page, nil
+	}
+	nextID, idErr := strconv.ParseInt(next, 10, 64)
+	hasMore, moreErr := strconv.ParseBool(more)
+	if idErr != nil || moreErr != nil || nextID != last || (hasMore && len(rows) == 0) {
+		return koalaprotocol.ProductPage{}, koalaprotocol.ErrUnavailable
+	}
+	page.HasMore = hasMore
+	return page, nil
 }
 
 func (c *KoalaClient) Categories(ctx context.Context, database koalaprotocol.Database) ([]koalaprotocol.Category, error) {
@@ -104,6 +139,14 @@ func (c *KoalaClient) Download(ctx context.Context, server koalaprotocol.FileSer
 }
 
 func (c *KoalaClient) call(ctx context.Context, method, path string, input any, fallback error) (io.ReadCloser, error) {
+	response, err := c.callResponse(ctx, method, path, input, fallback)
+	if err != nil {
+		return nil, err
+	}
+	return response.Body, nil
+}
+
+func (c *KoalaClient) callResponse(ctx context.Context, method, path string, input any, fallback error) (*http.Response, error) {
 	var body io.Reader
 	if input != nil {
 		data, err := json.Marshal(input)
@@ -124,7 +167,7 @@ func (c *KoalaClient) call(ctx context.Context, method, path string, input any, 
 		return nil, fallback
 	}
 	if response.StatusCode == http.StatusOK {
-		return response.Body, nil
+		return response, nil
 	}
 	response.Body.Close()
 	if response.StatusCode == http.StatusUnprocessableEntity {
@@ -141,6 +184,10 @@ func koalaRows[T any](ctx context.Context, c *KoalaClient, path string, input ko
 		return nil, err
 	}
 	defer body.Close()
+	return decodeKoalaRows[T](body, limit)
+}
+
+func decodeKoalaRows[T any](body io.Reader, limit int) ([]T, error) {
 	reader := &io.LimitedReader{R: body, N: koalaRowsLimit + 1}
 	decoder := json.NewDecoder(reader)
 	decoder.DisallowUnknownFields()
@@ -178,12 +225,21 @@ func koalaHandler(token string, descriptor Descriptor, connector koalaprotocol.C
 	mux.HandleFunc("POST /brands", serveKoalaRows(func(ctx context.Context, request koalaCatalogRequest) ([]koalaprotocol.Brand, error) {
 		return connector.BrandRows(ctx, request.Database, request.WithImages)
 	}))
-	mux.HandleFunc("POST /products", serveKoalaRows(func(ctx context.Context, request koalaCatalogRequest) ([]koalaprotocol.Product, error) {
-		if request.BrandID <= 0 || request.Cursor < 0 {
-			return nil, koalaprotocol.ErrUnavailable
+	mux.HandleFunc("POST /products", func(w http.ResponseWriter, r *http.Request) {
+		var input koalaCatalogRequest
+		if decodeJSON(r.Body, koalaRequestLimit, &input) != nil || input.BrandID <= 0 || input.Cursor < 0 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
 		}
-		return connector.Page(ctx, request.Database, request.BrandID, request.Cursor, request.WithImages)
-	}))
+		page, err := connector.Page(r.Context(), input.Database, input.BrandID, input.Cursor, input.WithImages)
+		if err != nil {
+			writeKoalaError(w, err)
+			return
+		}
+		w.Header().Set(koalaNextCursor, strconv.FormatInt(page.NextCursor, 10))
+		w.Header().Set(koalaHasMore, strconv.FormatBool(page.HasMore))
+		writeKoalaRows(w, page.Rows)
+	})
 	mux.HandleFunc("POST /categories", serveKoalaRows(func(ctx context.Context, request koalaCatalogRequest) ([]koalaprotocol.Category, error) {
 		return connector.Categories(ctx, request.Database)
 	}))
@@ -218,23 +274,27 @@ func serveKoalaRows[T any](read func(context.Context, koalaCatalogRequest) ([]T,
 			writeKoalaError(w, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		if _, err := io.WriteString(w, "["); err != nil {
-			return
-		}
-		encoder := json.NewEncoder(w)
-		for index, row := range rows {
-			if index != 0 {
-				if _, err := io.WriteString(w, ","); err != nil {
-					return
-				}
-			}
-			if err := encoder.Encode(row); err != nil {
+		writeKoalaRows(w, rows)
+	}
+}
+
+func writeKoalaRows[T any](w http.ResponseWriter, rows []T) {
+	w.Header().Set("Content-Type", "application/json")
+	if _, err := io.WriteString(w, "["); err != nil {
+		return
+	}
+	encoder := json.NewEncoder(w)
+	for index, row := range rows {
+		if index != 0 {
+			if _, err := io.WriteString(w, ","); err != nil {
 				return
 			}
 		}
-		_, _ = io.WriteString(w, "]")
+		if err := encoder.Encode(row); err != nil {
+			return
+		}
 	}
+	_, _ = io.WriteString(w, "]")
 }
 
 func writeKoalaError(w http.ResponseWriter, err error) {

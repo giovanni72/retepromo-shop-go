@@ -96,19 +96,12 @@ func normalize(source koalasource.Product, job catalogimport.Job, req Request) c
 
 func withSourceImages(product catalogimport.Product, source koalasource.Product) catalogimport.ExternalItem {
 	item := catalogimport.ExternalItem{Product: product}
-	if len(source.Gallery) > 12 {
-		item.Problem = "La galleria Koala supera il limite di 12 immagini."
-		return item
-	}
-	images := catalogimport.SourceImages{Main: source.Image, Gallery: source.Gallery, Variants: make([]string, len(source.Variants))}
+	images := catalogimport.SourceImages{Main: source.Image, Gallery: source.Gallery[:min(12, len(source.Gallery))],
+		TruncatedGallery: len(source.Gallery) > 12, Variants: make([]string, len(source.Variants))}
 	for i, variant := range source.Variants {
 		images.Variants[i] = variant.Image
 	}
-	for _, path := range imagePaths(images) {
-		if !koalasource.ValidImagePath(path) {
-			item.Problem = "Un percorso immagine Koala non è valido."
-			return item
-		}
+	if len(imagePaths(images)) > 0 {
 		item.Images = &images
 	}
 	return item

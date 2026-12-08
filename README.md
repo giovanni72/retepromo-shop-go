@@ -592,6 +592,12 @@ Usa lo stesso utente e lo stesso `SHOP_MODULE_ROOT` del negozio. Installa
 sul socket privato durante le letture. I lotti, le ricevute e le immagini
 importate rimangono nel database e nella libreria del negozio.
 
+Avvia un worker per la coda dedicata con `retepromo queue:work --queue=koala
+--concurrency=3` e includi la sua unità tra i `writers` del supervisore. La
+prima installazione crea `retepromo-koala-queue.service`. L’importazione
+accoda prima le schede e lavora su loghi e immagini in parallelo. Lo
+scheduler recupera i lotti in caso di interruzione.
+
 Con il supervisore aggiungi anche l’unità Koala a `modules` e passa alla sua
 `ExecStart` lo stesso `--release-root` usato per il negozio. Dopo una modifica
 al registro dei moduli riavvia le unità interessate e il negozio.

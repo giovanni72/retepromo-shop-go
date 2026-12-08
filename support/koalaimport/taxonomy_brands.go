@@ -1,13 +1,9 @@
 package koalaimport
 
 import (
-	"bytes"
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"errors"
-	"fmt"
-	"path"
 	"strconv"
 
 	"go.laravel.com/date"
@@ -16,7 +12,6 @@ import (
 	"app/support/catalog"
 	"app/support/catalogimport"
 	"app/support/koalasource"
-	"app/support/media"
 )
 
 var brandReceipts = db.Table("koala_brand_receipts")
@@ -38,12 +33,6 @@ type brandResult struct {
 
 func (b brandResult) hasLogo() bool {
 	return (b.LogoURL != nil && *b.LogoURL != "") || b.MediaID != nil
-}
-
-type brandLogo struct {
-	file     media.File
-	original []byte
-	copies   media.Copies
 }
 
 func stageBrands(ctx context.Context, job catalogimport.Job, source []koalasource.Brand) error {
@@ -90,41 +79,30 @@ func matchingBrand(ctx context.Context, source string, row brandRow) (brandResul
 }
 
 func runBrand(ctx context.Context, claim taxonomyClaim) error {
-	var prepared brandLogo
 	item, err := catalogimport.Items.WhereEq("job_id", claim.job.ID).WhereEq("state", "pending").OrderBy("id").First[struct {
 		ID      int64             `json:"id"`
 		Payload db.JSON[brandRow] `json:"-"`
 	}](ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		return claim.finish(ctx, func(ctx context.Context, job catalogimport.Job) error {
-			return setTaxonomyState(ctx, job.ID, "completed")
-		})
+		return claim.finish(ctx, catalogimport.UpdateJobState)
 	}
 	if err != nil {
 		return err
 	}
 	row := item.Payload.V
-	var prepErr error
-	if claim.request.FTPKey != nil && row.Logo != "" {
-		prepared, prepErr = prepareBrandLogo(ctx, claim, row)
-	}
-	err = claim.finish(ctx, func(ctx context.Context, job catalogimport.Job) error {
-		if errors.Is(prepErr, koalasource.ErrFTPRead) {
-			return catalogimport.PauseJob(ctx, job, "ftp_read")
-		}
-		if prepErr != nil && !errors.Is(prepErr, errAmbiguousBrand) &&
-			!errors.Is(prepErr, koalasource.ErrFTPImageInvalid) && !errors.Is(prepErr, koalasource.ErrFTPFileMissing) {
-			return prepErr
-		}
-		state, problem, id := "skipped", "", int64(0)
-		if err := db.Transaction(ctx, func(ctx context.Context) error {
+	return claim.finish(ctx, func(ctx context.Context, job catalogimport.Job) error {
+		var local brandResult
+		var state string
+		err := db.Transaction(ctx, func(ctx context.Context) error {
 			var err error
-			id, state, err = applyBrand(ctx, claim, row, &prepared, prepErr)
+			local, state, err = applyBrand(ctx, job, row)
 			return err
-		}); err != nil {
-			state, id = "failed", 0
+		})
+		problem := ""
+		if err != nil {
+			state = "failed"
 			switch {
-			case errors.Is(err, errAmbiguousBrand), errors.Is(err, koalasource.ErrFTPImageInvalid), errors.Is(err, koalasource.ErrFTPFileMissing):
+			case errors.Is(err, errAmbiguousBrand):
 				problem = err.Error()
 			case db.IsUniqueViolation(err):
 				problem = "L’indirizzo del marchio Koala è già usato nel catalogo."
@@ -133,108 +111,48 @@ func runBrand(ctx context.Context, claim taxonomyClaim) error {
 			}
 		}
 		var brandID *int64
-		if id != 0 {
-			brandID = &id
+		if err == nil {
+			brandID = &local.ID
+			if claim.request.FTPKey != nil && row.Logo != "" && !local.hasLogo() {
+				if err := catalogimport.QueueMedia(ctx, job.ID, item.ID, catalogimport.SourceImages{Main: row.Logo}); err != nil {
+					return err
+				}
+			}
 		}
 		if _, err := catalogimport.Items.WhereEq("id", item.ID).Update(ctx, db.Values{"state": state, "problem": problem,
 			"brand_id": brandID, "payload": nil, "processed_at": date.Now(ctx)}); err != nil {
 			return err
 		}
-		pending, err := catalogimport.Items.WhereEq("job_id", job.ID).WhereEq("state", "pending").Exists(ctx)
-		if err != nil {
-			return err
-		}
-		next := "completed"
-		if pending {
-			next = "running"
-		}
-		return setTaxonomyState(ctx, job.ID, next)
+		return catalogimport.UpdateJobState(ctx, job)
 	})
-	return errors.Join(err, prepared.file.RemoveUnregistered(ctx))
 }
 
-func prepareBrandLogo(ctx context.Context, claim taxonomyClaim, row brandRow) (brandLogo, error) {
-	var logo brandLogo
-	current, err := matchingBrand(ctx, claim.job.Source, row)
-	if err != nil || current.hasLogo() {
-		return logo, err
-	}
-	raw, err := claim.ftp.Download(ctx, row.Logo)
-	if err != nil {
-		if errors.Is(err, koalasource.ErrFTPFileMissing) {
-			return logo, fmt.Errorf("%w · %s", err, row.Logo)
-		}
-		return logo, err
-	}
-	file, copies, err := media.InspectImage(ctx, bytes.NewReader(raw), int64(len(raw)))
-	if err != nil {
-		if ctx.Err() != nil {
-			return logo, ctx.Err()
-		}
-		return logo, koalasource.ErrFTPImageInvalid
-	}
-	return brandLogo{file: file, original: raw, copies: copies}, nil
-}
-
-func applyBrand(ctx context.Context, claim taxonomyClaim, row brandRow, logo *brandLogo, failedLogo error) (int64, string, error) {
+func applyBrand(ctx context.Context, job catalogimport.Job, row brandRow) (brandResult, string, error) {
 	if _, err := db.Exec(ctx, "LOCK TABLE catalog_brands IN SHARE ROW EXCLUSIVE MODE"); err != nil {
-		return 0, "", err
+		return brandResult{}, "", err
 	}
-	local, err := matchingBrand(ctx, claim.job.Source, row)
+	local, err := matchingBrand(ctx, job.Source, row)
 	if err != nil {
-		return 0, "", err
-	}
-	if failedLogo != nil && !local.hasLogo() {
-		return 0, "", failedLogo
+		return brandResult{}, "", err
 	}
 	changed := false
 	if local.ID == 0 {
-		local.Slug = referenceSlug(claim.job.Source, row.Name, row.ID)
+		local.Slug = referenceSlug(job.Source, row.Name, row.ID)
 		id, err := brands.InsertGetID(ctx, db.Values{"name": row.Name, "slug": local.Slug, "active": true})
 		if err != nil {
-			return 0, "", err
+			return brandResult{}, "", err
 		}
 		if err := catalog.SaveReferenceEnglish(ctx, "catalog_brands", id, &catalog.ReferenceText{Name: row.Name}); err != nil {
-			return 0, "", err
+			return brandResult{}, "", err
 		}
 		local.ID, changed = id, true
 	}
-	if !local.hasLogo() && len(logo.original) != 0 {
-		if err := applyBrandLogo(ctx, claim.ftp.Key(), local, row.Logo, logo); err != nil {
-			return 0, "", err
-		}
-		changed = true
-	}
-	if _, err := brandReceipts.InsertOrIgnore(ctx, db.Values{"source": claim.job.Source, "source_id": row.ID, "brand_id": local.ID}); err != nil {
-		return 0, "", err
+	if _, err := brandReceipts.InsertOrIgnore(ctx, db.Values{"source": job.Source, "source_id": row.ID, "brand_id": local.ID}); err != nil {
+		return brandResult{}, "", err
 	}
 	state := "skipped"
 	if changed {
 		state = "imported"
 	}
-	return local.ID, state, nil
-}
-
-func applyBrandLogo(ctx context.Context, key string, local brandResult, sourcePath string, logo *brandLogo) error {
-	id, err := reusableImage(ctx, key, local.ID, sourcePath)
-	if err != nil {
-		return err
-	}
-	if id == 0 {
-		file := &logo.file
-		file.FolderID, err = imageFolder(ctx, local.Slug, local.ID, sourcePath)
-		if err != nil {
-			return err
-		}
-		file.Name, file.StorageKey, file.CreatedAt = path.Base(sourcePath), rand.Text(), date.Now(ctx)
-		if err := file.Register(ctx, bytes.NewReader(logo.original), logo.copies); err != nil {
-			return err
-		}
-		id = file.ID
-		if err := saveImageReceipt(ctx, key, local.ID, sourcePath, id); err != nil {
-			return err
-		}
-	}
-	_, err = brands.WhereEq("id", local.ID).Update(ctx, db.Values{"logo_media_id": id, "logo_key": nil})
-	return err
+	return local, state, nil
 }

@@ -6,6 +6,7 @@ import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
+import { koalaImportRoutes } from '../../../types/catalog-import';
 import type { CatalogReferences } from '../../../types/catalog';
 import { jsonRequest } from '../../../types/requests';
 
@@ -21,7 +22,7 @@ const props = defineProps<{
     imagesAvailable: boolean;
 }>();
 setLayoutProps({ title: 'Importazione da Koala' });
-const path = '/admin/catalog/products/import/koala';
+const path = koalaImportRoutes.products;
 const allowed = useAdminPermissions();
 const form = useForm({
     brand_id: '',
@@ -78,15 +79,16 @@ function start() {
 <template>
     <Head title="Importazione da Koala" />
     <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
+        <Link :href="koalaImportRoutes.index" class="w-fit hover:underline">Importazioni Koala</Link>
         <Link href="/admin/catalog/products/import" class="w-fit hover:underline">Importazione prodotti</Link>
         <Link href="/admin/catalog/products/import/jobs" class="w-fit hover:underline">Storico importazioni</Link>
         <Link
             v-if="allowed('categories.write', 'brands.write')"
-            href="/admin/catalog/references/import/koala"
+            :href="koalaImportRoutes.taxonomy"
             class="w-fit hover:underline"
             >Categorie e marchi</Link
         >
-        <Link v-if="allowed('settings.read')" href="/admin/settings/koala" class="w-fit hover:underline"
+        <Link v-if="allowed('settings.read')" :href="koalaImportRoutes.settings" class="w-fit hover:underline"
             >Impostazioni sorgente</Link
         >
     </div>

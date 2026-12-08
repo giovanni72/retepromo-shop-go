@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/queuetest"
 
 	"app/database/factories"
 	"app/internal/shopmodules"
@@ -36,6 +38,7 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 	shop := tests.New(t, env)
 	admin := tests.AdminOnSharedDatabase(t, shop, env)
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	queuetest.New(admin)
 	const setup = "/admin/settings/koala"
 	const path = productsPath + "/import/koala"
 	const history = productsPath + "/import/jobs"
@@ -57,22 +60,43 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 	operator := admin.NewBrowser().ActingAs(&limited)
 	operator.Get(path).AssertProp("imagesAvailable", false)
 	operator.PostJSON(path, selection).AssertUnprocessable().AssertJSONPath("errors.import_images.0", "Serve il permesso di modifica della libreria immagini.")
-	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
-	job := catalogID(t, admin, "catalog_import_jobs", "source_label", "Koala · Altro marchio")
-	batch := fmt.Sprintf("%s/%d", history, job)
 	ctx := shop.Context()
-	if err := koalaimport.Run(ctx); err != nil {
-		t.Fatal(err)
+	loadProducts := func() {
+		t.Helper()
+		if err := koalaimport.Run(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := catalogimport.Run(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := catalogimport.Run(ctx); err != nil {
-		t.Fatal(err)
+	selection["import_images"] = false
+	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
+	loadProducts()
+	admin.AssertDatabaseCount("catalog_products", 4).AssertDatabaseCount("media_files", 0)
+
+	selection["import_images"] = true
+	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
+	job := newestTaxonomyJob(t, admin, "products")
+	batch := fmt.Sprintf("%s/%d", history, job)
+	loadProducts()
+	admin.Get(batch).AssertProp("totals.skipped", 4).AssertProp("mediaTotals.pending", 4)
+	drainMedia := func(jobID int64) {
+		t.Helper()
+		for range 10 {
+			worked, err := koalaimport.AdvanceMedia(ctx, jobID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !worked {
+				return
+			}
+		}
+		t.Fatal("le lavorazioni disponibili non sono terminate")
 	}
-	admin.Get(batch).AssertProp("totals.pending", 3).AssertProp("totals.failed", 1)
-	admin.AssertDatabaseCount("catalog_products", 0)
-	if err := koalaimport.RunMedia(ctx); err != nil {
-		t.Fatal(err)
-	}
-	admin.Get(batch).AssertProp("job.state", "paused").AssertProp("job.pause_reason", "ftp_read").AssertProp("totals.pending", 3)
+	drainMedia(job)
+	admin.Get(batch).AssertProp("job.state", "running").AssertProp("mediaTotals.pending", 3).
+		AssertProp("mediaTotals.failed", 1).AssertProp("totals.skipped", 4)
 	admin.AssertDatabaseCount("media_files", 0)
 	ftp["revision"], ftp["password"] = 1, secret
 	admin.PutJSON(setup+"/ftp", ftp).AssertRedirect(setup)
@@ -81,14 +105,13 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 		t.Fatal("the FTPS credentials were not protected")
 	}
 	admin.Get(setup).AssertPropMissing("ftp.password_ciphertext").AssertDontSee(ciphertext).AssertDontSee(secret)
-	admin.PutJSON(batch, map[string]any{"generation": 1, "paused": false}).AssertRedirect(batch)
-	if err := koalaimport.RunMedia(ctx); err != nil {
-		t.Fatal(err)
-	}
-	admin.Get(batch).AssertProp("job.state", "completed").AssertProp("totals.imported", 2).AssertProp("totals.failed", 2)
-	admin.AssertDatabaseHas("catalog_import_items", db.Values{"job_id": job, "source_id": "900", "problem": "Immagini assenti nella sorgente FTP (1) · catalog/other-brand/variants/assente.png"})
-	admin.AssertDatabaseMissing("catalog_products", db.Values{"model": "K-BAD-IMAGE"})
-	admin.AssertDatabaseMissing("catalog_products", db.Values{"model": "K-UNSAFE-PATH"})
+	defer shop.TravelBack()
+	shop.Travel(11 * time.Second)
+	drainMedia(job)
+	admin.Get(batch).AssertProp("job.state", "completed").AssertProp("totals.skipped", 4).
+		AssertProp("mediaTotals.completed", 1).AssertProp("mediaTotals.warning", 1).AssertProp("mediaTotals.failed", 2)
+	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "K-BAD-IMAGE", "media_id": nil})
+	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "K-UNSAFE-PATH", "media_id": nil})
 	admin.AssertDatabaseCount("media_files", 3).AssertDatabaseCount("koala_media_receipts", 3)
 	main := catalogID(t, admin, "media_files", "name", "front.png")
 	alt := catalogID(t, admin, "media_files", "name", "alternate #1.png")
@@ -119,16 +142,9 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 		shop.Get(original(id)).AssertOK().AssertHeader("Content-Type", "image/png")
 	}
 	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
-	if err := koalaimport.Run(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := koalaimport.RunMedia(ctx); err != nil {
-		t.Fatal(err)
-	}
-	replay, err := db.Table("catalog_import_jobs").Where("id", ">", job).Value[int64](ctx, "id")
-	if err != nil {
-		t.Fatal(err)
-	}
-	admin.Get(fmt.Sprintf("%s/%d", history, replay)).AssertProp("job.state", "completed").AssertProp("totals.skipped", 2).AssertProp("totals.failed", 2)
-	admin.AssertDatabaseCount("media_files", 3).AssertDatabaseCount("catalog_import_receipts", 2)
+	replay := newestTaxonomyJob(t, admin, "products")
+	loadProducts()
+	drainMedia(replay)
+	admin.Get(fmt.Sprintf("%s/%d", history, replay)).AssertProp("job.state", "completed").AssertProp("totals.skipped", 4)
+	admin.AssertDatabaseCount("media_files", 3).AssertDatabaseCount("catalog_import_receipts", 4)
 }

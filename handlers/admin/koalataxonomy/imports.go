@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/jobs"
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
@@ -47,6 +48,9 @@ func Store(r *web.Request) *web.Response {
 	id, err := koalaimport.StartTaxonomy(r, models.CurrentUser(r), input.Kind, *input.Revision, input.ImportLogos)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if err := jobs.WakeKoala(r, id); err != nil {
+		r.Report(err)
 	}
 	return web.RedirectRoute("catalog.import.jobs.show", "job", id)
 }

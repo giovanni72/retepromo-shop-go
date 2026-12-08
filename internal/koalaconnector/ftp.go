@@ -16,7 +16,7 @@ import (
 
 var transfers = make(chan struct{}, 2)
 
-func (Connector) Download(ctx context.Context, f koalaprotocol.FileServer, sourcePath string) ([]byte, error) {
+func (*Connector) Download(ctx context.Context, f koalaprotocol.FileServer, sourcePath string) ([]byte, error) {
 	if !koalaprotocol.ValidImagePath(sourcePath) {
 		return nil, koalaprotocol.ErrFTPImageInvalid
 	}

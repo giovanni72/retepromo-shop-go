@@ -6,6 +6,7 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -13,14 +14,18 @@ import (
 	"app/internal/koalaprotocol"
 )
 
-type Connector struct{}
+type Connector struct {
+	mutex sync.Mutex
+	key   koalaprotocol.Database
+	pool  *sql.DB
+}
 
 type languages struct {
 	italian, english int64
 }
 
-func (Connector) BrandRows(ctx context.Context, s koalaprotocol.Database, withLogos bool) ([]koalaprotocol.Brand, error) {
-	return readOnly(ctx, s, func(ctx context.Context, tx *sql.Tx) ([]koalaprotocol.Brand, error) {
+func (c *Connector) BrandRows(ctx context.Context, s koalaprotocol.Database, withLogos bool) ([]koalaprotocol.Brand, error) {
+	return readOnly(ctx, c, s, func(ctx context.Context, tx *sql.Tx) ([]koalaprotocol.Brand, error) {
 		if _, err := sourceLanguages(ctx, tx, s.LanguageID); err != nil {
 			return nil, err
 		}
@@ -52,31 +57,30 @@ func (Connector) BrandRows(ctx context.Context, s koalaprotocol.Database, withLo
 	})
 }
 
-func (Connector) Page(ctx context.Context, s koalaprotocol.Database, brand, cursor int64, withImages bool) ([]koalaprotocol.Product, error) {
-	return readOnly(ctx, s, func(ctx context.Context, tx *sql.Tx) ([]koalaprotocol.Product, error) {
+func (c *Connector) Page(ctx context.Context, s koalaprotocol.Database, brand, cursor int64, withImages bool) (koalaprotocol.ProductPage, error) {
+	return readOnly(ctx, c, s, func(ctx context.Context, tx *sql.Tx) (koalaprotocol.ProductPage, error) {
+		page := koalaprotocol.ProductPage{NextCursor: cursor}
 		lang, err := sourceLanguages(ctx, tx, s.LanguageID)
 		if err != nil {
-			return nil, err
+			return page, err
 		}
 		items, err := productRows(ctx, tx, lang, brand, cursor, withImages)
 		if err != nil {
-			return nil, err
+			return page, err
 		}
-		for i := range items {
-			if withImages {
-				items[i].Gallery, err = galleryRows(ctx, tx, items[i].ID)
-				if err != nil {
-					return nil, err
-				}
-			}
-			if items[i].Kind == "configurable" {
-				items[i].Variants, err = variantRows(ctx, tx, items[i].ID, withImages)
-				if err != nil {
-					return nil, err
-				}
-			}
+		page.HasMore = len(items) > koalaprotocol.PageSize
+		page.Rows = items[:min(len(items), koalaprotocol.PageSize)]
+		if len(page.Rows) == 0 {
+			return page, nil
 		}
-		return items, nil
+		page.NextCursor = page.Rows[len(page.Rows)-1].ID
+		if err := loadVariants(ctx, tx, page.Rows, withImages); err != nil {
+			return page, err
+		}
+		if withImages {
+			return page, loadGalleries(ctx, tx, page.Rows)
+		}
+		return page, nil
 	})
 }
 
@@ -133,7 +137,7 @@ func productRows(ctx context.Context, tx *sql.Tx, langs languages, brand, cursor
 		LEFT JOIN ko_product_description it ON it.product_id = p.product_id AND it.language_id = ?
 		LEFT JOIN ko_product_description en ON en.product_id = p.product_id AND en.language_id = ?
 		WHERE p.manufacturer_id = ? AND p.product_id > ?
-		ORDER BY p.product_id LIMIT ?`, langs.italian, langs.english, brand, cursor, koalaprotocol.PageSize)
+		ORDER BY p.product_id LIMIT ?`, langs.italian, langs.english, brand, cursor, koalaprotocol.PageSize+1)
 	if err != nil {
 		return nil, koalaprotocol.ErrUnavailable
 	}
@@ -154,63 +158,112 @@ func productRows(ctx context.Context, tx *sql.Tx, langs languages, brand, cursor
 	return items, nil
 }
 
-func variantRows(ctx context.Context, tx *sql.Tx, product int64, withImages bool) ([]koalaprotocol.Variant, error) {
+func loadVariants(ctx context.Context, tx *sql.Tx, products []koalaprotocol.Product, withImages bool) error {
+	ids := []any{}
+	byID := make(map[int64]*koalaprotocol.Product, len(products))
+	for i := range products {
+		product := &products[i]
+		if product.Kind == "configurable" {
+			ids = append(ids, product.ID)
+			byID[product.ID] = product
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
 	image := "''"
 	if withImages {
 		image = "LEFT(COALESCE(image,''),513)"
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT LEFT(COALESCE(sku,''),65), LEFT(COALESCE(color,''),81), LEFT(COALESCE(size,''),81),
-		COALESCE(CAST(price AS CHAR),''), COALESCE(quantity,0), COALESCE(status,0) <> 0, `+image+`
-		FROM ko_product_configurable WHERE product_id = ? ORDER BY product_configurable_id LIMIT ?`, product, koalaprotocol.VariantLimit+1)
+	query := `(SELECT product_id, LEFT(COALESCE(sku,''),65) AS sku, LEFT(COALESCE(color,''),81) AS color,
+		LEFT(COALESCE(size,''),81) AS size, COALESCE(CAST(price AS CHAR),'') AS price, COALESCE(quantity,0) AS quantity,
+		COALESCE(status,0) <> 0 AS active, ` + image + ` AS image, product_configurable_id
+		FROM ko_product_configurable WHERE product_id = ? ORDER BY product_configurable_id LIMIT ` + strconv.Itoa(koalaprotocol.VariantLimit+1) + `)`
+	rows, err := tx.QueryContext(ctx, `SELECT product_id, sku, color, size, price, quantity, active, image FROM (`+
+		unionRows(query, len(ids))+`) AS variants ORDER BY product_id, product_configurable_id`, ids...)
 	if err != nil {
-		return nil, koalaprotocol.ErrUnavailable
+		return koalaprotocol.ErrUnavailable
 	}
 	defer rows.Close()
-	var variants []koalaprotocol.Variant
 	for rows.Next() {
+		var id int64
 		var variant koalaprotocol.Variant
-		if err := rows.Scan(&variant.SKU, &variant.Color, &variant.Size, &variant.Price, &variant.Stock, &variant.Active, &variant.Image); err != nil {
-			return nil, koalaprotocol.ErrUnavailable
+		if err := rows.Scan(&id, &variant.SKU, &variant.Color, &variant.Size, &variant.Price, &variant.Stock, &variant.Active, &variant.Image); err != nil || byID[id] == nil {
+			return koalaprotocol.ErrUnavailable
 		}
-		variants = append(variants, variant)
+		byID[id].Variants = append(byID[id].Variants, variant)
 	}
 	if rows.Err() != nil {
-		return nil, koalaprotocol.ErrUnavailable
+		return koalaprotocol.ErrUnavailable
 	}
-	return variants, nil
+	return nil
 }
 
-func galleryRows(ctx context.Context, tx *sql.Tx, product int64) ([]string, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT LEFT(image,513) FROM ko_product_image
-		WHERE product_id = ? AND image IS NOT NULL AND image <> '' ORDER BY sort_order, product_image_id LIMIT 13`, product)
+func loadGalleries(ctx context.Context, tx *sql.Tx, products []koalaprotocol.Product) error {
+	ids := make([]any, 0, len(products))
+	byID := make(map[int64]*koalaprotocol.Product, len(products))
+	for i := range products {
+		product := &products[i]
+		ids = append(ids, product.ID)
+		byID[product.ID] = product
+	}
+	query := `(SELECT product_id, LEFT(image,513) AS image, sort_order, product_image_id
+		FROM ko_product_image WHERE product_id = ? AND image IS NOT NULL AND image <> ''
+		ORDER BY sort_order, product_image_id LIMIT 13)`
+	rows, err := tx.QueryContext(ctx, `SELECT product_id, image FROM (`+unionRows(query, len(ids))+
+		`) AS gallery ORDER BY product_id, sort_order, product_image_id`, ids...)
 	if err != nil {
-		return nil, koalaprotocol.ErrUnavailable
+		return koalaprotocol.ErrUnavailable
 	}
 	defer rows.Close()
-	var gallery []string
 	for rows.Next() {
+		var id int64
 		var path string
-		if err := rows.Scan(&path); err != nil {
-			return nil, koalaprotocol.ErrUnavailable
+		if err := rows.Scan(&id, &path); err != nil || byID[id] == nil {
+			return koalaprotocol.ErrUnavailable
 		}
-		gallery = append(gallery, path)
+		byID[id].Gallery = append(byID[id].Gallery, path)
 	}
 	if rows.Err() != nil {
-		return nil, koalaprotocol.ErrUnavailable
+		return koalaprotocol.ErrUnavailable
 	}
-	return gallery, nil
+	return nil
 }
 
-func readOnly[T any](ctx context.Context, source koalaprotocol.Database, read func(context.Context, *sql.Tx) (T, error)) (T, error) {
+// Each SELECT applies its own limit and can use the existing product index, including on MySQL 5.7.
+func unionRows(query string, count int) string {
+	return query + strings.Repeat(" UNION ALL "+query, count-1)
+}
+
+func readOnly[T any](ctx context.Context, c *Connector, source koalaprotocol.Database, read func(context.Context, *sql.Tx) (T, error)) (T, error) {
 	var zero T
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+	pool, err := c.connection(source)
+	if err != nil {
+		return zero, err
+	}
+	tx, err := pool.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return zero, koalaprotocol.ErrUnavailable
+	}
+	defer tx.Rollback()
+	return read(ctx, tx)
+}
+
+func (c *Connector) connection(source koalaprotocol.Database) (*sql.DB, error) {
+	source.LanguageID = 0
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	if c.pool != nil && c.key == source {
+		return c.pool, nil
+	}
 	cfg := mysql.NewConfig()
 	cfg.User, cfg.Passwd, cfg.DBName = source.Username, source.Password, source.Database
 	cfg.Net, cfg.Addr = "tcp", net.JoinHostPort(source.Host, strconv.Itoa(source.Port))
 	cfg.Timeout, cfg.ReadTimeout, cfg.WriteTimeout = 5*time.Second, 8*time.Second, 8*time.Second
 	if err := cfg.Apply(mysql.Charset("utf8mb4", "")); err != nil {
-		return zero, koalaprotocol.ErrUnavailable
+		return nil, koalaprotocol.ErrUnavailable
 	}
 	switch source.TLSMode {
 	case "verify_identity":
@@ -220,25 +273,39 @@ func readOnly[T any](ctx context.Context, source koalaprotocol.Database, read fu
 	case "disabled":
 		cfg.TLSConfig = "false"
 	default:
-		return zero, koalaprotocol.ErrNotConfigured
+		return nil, koalaprotocol.ErrNotConfigured
 	}
 	connector, err := mysql.NewConnector(cfg)
 	if err != nil {
-		return zero, koalaprotocol.ErrUnavailable
+		return nil, koalaprotocol.ErrUnavailable
 	}
-	connection := sql.OpenDB(connector)
-	defer connection.Close()
-	connection.SetMaxOpenConns(1)
-	tx, err := connection.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return zero, koalaprotocol.ErrUnavailable
+	previous := c.pool
+	pool := sql.OpenDB(connector)
+	pool.SetMaxOpenConns(2)
+	pool.SetMaxIdleConns(2)
+	pool.SetConnMaxIdleTime(time.Minute)
+	pool.SetConnMaxLifetime(5 * time.Minute)
+	c.key, c.pool = source, pool
+	if previous != nil {
+		_ = previous.Close()
 	}
-	defer tx.Rollback()
-	return read(ctx, tx)
+	return pool, nil
 }
 
-func (Connector) Categories(ctx context.Context, s koalaprotocol.Database) ([]koalaprotocol.Category, error) {
-	return readOnly(ctx, s, func(ctx context.Context, tx *sql.Tx) ([]koalaprotocol.Category, error) {
+func (c *Connector) Close() error {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	if c.pool == nil {
+		return nil
+	}
+	err := c.pool.Close()
+	c.pool = nil
+	c.key = koalaprotocol.Database{}
+	return err
+}
+
+func (c *Connector) Categories(ctx context.Context, s koalaprotocol.Database) ([]koalaprotocol.Category, error) {
+	return readOnly(ctx, c, s, func(ctx context.Context, tx *sql.Tx) ([]koalaprotocol.Category, error) {
 		langs, err := sourceLanguages(ctx, tx, s.LanguageID)
 		if err != nil {
 			return nil, err

@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/jobs"
 	"app/models"
 	"app/support/catalogimport"
 )
@@ -44,7 +45,40 @@ func Show(r *web.Request) *web.Response {
 	for _, row := range counts {
 		totals[row.State] = row.Count
 	}
-	return inertia.Render("Admin/Catalog/ImportJob", inertia.Props{"job": job, "items": page.WithQueryString(), "totals": totals}).
+	mediaTotals := map[string]int{"pending": 0, "completed": 0, "warning": 0, "failed": 0}
+	type mediaResult struct {
+		ItemID  int64  `json:"item_id"`
+		State   string `json:"state"`
+		Problem string `json:"problem"`
+	}
+	itemMedia := map[int64]mediaResult{}
+	if job.ImportsMedia {
+		counts, err := catalogimport.MediaWork.WhereEq("job_id", job.ID).Select("state").SelectRaw("count(*) AS count").GroupBy("state").Get[struct {
+			State string `json:"state"`
+			Count int    `json:"count"`
+		}](r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		for _, row := range counts {
+			mediaTotals[row.State] = row.Count
+		}
+		ids := make([]int64, 0, len(page.Items()))
+		for _, item := range page.Items() {
+			ids = append(ids, item.ID)
+		}
+		if len(ids) > 0 {
+			rows, err := catalogimport.MediaWork.WhereIn("item_id", ids).Select("item_id", "state", "problem").Get[mediaResult](r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			for _, row := range rows {
+				itemMedia[row.ItemID] = row
+			}
+		}
+	}
+	return inertia.Render("Admin/Catalog/ImportJob", inertia.Props{"job": job, "items": page.WithQueryString(),
+		"totals": totals, "mediaTotals": mediaTotals, "itemMedia": itemMedia}).
 		WithHeader("Cache-Control", "no-store")
 }
 
@@ -69,6 +103,8 @@ func Update(r *web.Request) *web.Response {
 	message := "Importazione ripresa."
 	if *input.Paused {
 		message = "Importazione sospesa."
+	} else if err := jobs.WakeKoala(r, id); err != nil {
+		r.Report(err)
 	}
 	inertia.Flash(r, "toast", message)
 	return web.RedirectRoute("catalog.import.jobs.show", "job", id)

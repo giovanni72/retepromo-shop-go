@@ -1,3 +1,10 @@
+export const koalaImportRoutes = {
+    index: '/admin/catalog/import/koala',
+    products: '/admin/catalog/products/import/koala',
+    taxonomy: '/admin/catalog/references/import/koala',
+    settings: '/admin/settings/koala',
+} as const;
+
 export type JobState = 'queued' | 'running' | 'paused' | 'completed';
 
 export type ImportJob = {
@@ -6,6 +13,7 @@ export type ImportJob = {
     source: string;
     source_label: string;
     source_pending: boolean;
+    imports_media: boolean;
     state: JobState;
     generation: number;
     pause_reason: string;
@@ -14,6 +22,7 @@ export type ImportJob = {
 };
 
 export type ItemState = 'pending' | 'imported' | 'skipped' | 'failed';
+export type MediaState = 'pending' | 'completed' | 'warning' | 'failed';
 
 export type ImportItem = {
     id: number;

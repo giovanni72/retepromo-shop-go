@@ -9,14 +9,43 @@ import (
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/queuetest"
 
 	"app/database/factories"
 	"app/internal/shopmodules"
+	"app/jobs"
+	"app/models"
 	"app/support/catalogimport"
 	"app/support/koalaimport"
 	"app/tests"
 )
+
+func TestKoalaImportIndexRequiresAnImportPermission(t *testing.T) {
+	client := tests.NewAdmin(t)
+	const path = "/admin/catalog/import/koala"
+	const roles = "/admin/settings/roles"
+	client.Get(path).AssertRedirect("/admin/login")
+
+	owner := client.Create(factories.User.State(factories.Admin))
+	admin := client.NewBrowser().ActingAs(&owner)
+	admin.Get(path).AssertOK().AssertInertia("Admin/Catalog/KoalaImports")
+
+	for _, permission := range []string{"products.write", "categories.write", "brands.write", "settings.read"} {
+		admin.PostJSON(roles, map[string]any{"name": permission, "permissions": []string{permission}}).AssertRedirect(roles)
+		role := catalogID(t, admin, "admin_roles", "name", permission)
+		user := client.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+			user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
+		}))
+		response := client.NewBrowser().ActingAs(&user).Get(path)
+		if permission == "settings.read" {
+			response.AssertForbidden()
+		} else {
+			response.AssertOK().AssertInertia("Admin/Catalog/KoalaImports").AssertProp("adminPermissions.1", permission)
+		}
+	}
+}
 
 func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 	settings := localKoalaFixture(t, "KOALA_TEST_FILE", "koala_reader")
@@ -32,6 +61,7 @@ func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 	shop := tests.New(t, env)
 	admin := tests.AdminOnSharedDatabase(t, shop, env)
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	queued := queuetest.New(admin)
 	const setup = "/admin/settings/koala"
 	const path = productsPath + "/import/koala"
 	const history = productsPath + "/import/jobs"
@@ -62,6 +92,9 @@ func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
 	admin.PostJSON(path, selection).AssertUnprocessable()
 	first := catalogID(t, admin, "catalog_import_jobs", "source_label", "Koala · Marchio sorgente")
+	queued.AssertPushed(func(job queuetest.Job[jobs.KoalaImport]) bool {
+		return job.Job.JobID == first && job.Job.MediaSlot == 0 && job.Queue == "koala"
+	})
 	batch := fmt.Sprintf("%s/%d", history, first)
 	admin.Get(batch).AssertProp("job.source_pending", true).AssertProp("job.state", "queued")
 	read := func() {
@@ -111,12 +144,11 @@ func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 		t.Fatalf("descrizione importata: %q, %v", body, err)
 	}
 	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
-	read()
-	importPage()
 	replay, err := db.Table("catalog_import_jobs").Where("id", ">", first).Value[int64](shop.Context(), "id")
 	if err != nil {
 		t.Fatal(err)
 	}
+	shop.Attempt(jobs.KoalaImport{JobID: replay}).AssertSucceeded()
 	admin.Get(fmt.Sprintf("%s/%d", history, replay)).AssertProp("job.state", "completed").AssertProp("totals.skipped", 22).AssertProp("totals.failed", 1)
 	admin.AssertDatabaseCount("catalog_products", 22).AssertDatabaseCount("catalog_import_receipts", 22)
 }

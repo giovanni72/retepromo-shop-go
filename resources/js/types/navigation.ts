@@ -5,4 +5,22 @@ export type NavItem = {
     href: string;
     icon?: IconName;
     exact?: boolean;
+    matches?: readonly string[];
+    excludes?: readonly string[];
 };
+
+export type NavGroup = {
+    label: string;
+    icon: IconName;
+    children: NavItem[];
+};
+
+export function isNavItemActive(item: NavItem, url: string): boolean {
+    const path = url.split('?')[0];
+    if (item.excludes?.includes(path)) return false;
+    return (
+        path === item.href ||
+        item.matches?.includes(path) === true ||
+        (!item.exact && item.href !== '/' && path.startsWith(`${item.href}/`))
+    );
+}

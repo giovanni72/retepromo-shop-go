@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/queuetest"
 
 	"app/database/factories"
 	"app/internal/shopmodules"
@@ -108,16 +109,21 @@ func TestKoalaBrandsImportAndFillLogosWithoutOverwritingLocalBrand(t *testing.T)
 		t.Fatal(err)
 	}
 	job := newestTaxonomyJob(t, admin, "brands")
-	admin.Get(fmt.Sprintf("%s/%d", koalaHistory, job)).AssertProp("job.state", "completed").AssertProp("totals.imported", 1).
-		AssertProp("totals.skipped", 1).AssertProp("totals.failed", 2)
-	admin.AssertDatabaseCount("catalog_brands", 4).AssertDatabaseCount("media_files", 1).AssertDatabaseCount("koala_brand_receipts", 2)
+	admin.Get(fmt.Sprintf("%s/%d", koalaHistory, job)).AssertProp("totals.imported", 2).
+		AssertProp("mediaTotals.pending", 2)
+	if err := koalaimport.RunMedia(ctx); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(fmt.Sprintf("%s/%d", koalaHistory, job)).AssertProp("job.state", "completed").AssertProp("totals.imported", 2).
+		AssertProp("totals.skipped", 1).AssertProp("totals.failed", 1).AssertProp("mediaTotals.failed", 1)
+	admin.AssertDatabaseCount("catalog_brands", 5).AssertDatabaseCount("media_files", 1).AssertDatabaseCount("koala_brand_receipts", 3)
 	admin.AssertDatabaseHas("catalog_brands", db.Values{"name": "ALTRO MARCHIO", "logo_key": "/logo-locale.png", "description": "Testo locale", "active": false})
 	admin.AssertDatabaseHas("catalog_import_items", db.Values{"job_id": job, "source_id": "3", "state": "failed", "problem": "Più marchi locali corrispondono al nome Koala."})
 	brand := catalogID(t, admin, "catalog_brands", "name", "Marchio sorgente")
 	fileID := catalogID(t, admin, "media_files", "name", "marchio.png")
 	admin.AssertDatabaseHas("catalog_brands", db.Values{"id": brand, "logo_media_id": fileID})
 	admin.AssertDatabaseHas("catalog_brands_translations", db.Values{"entity_id": brand, "name": "Marchio sorgente"})
-	admin.Get(referencePath).AssertProp("entries.brands.2.id", brand).AssertProp("entries.brands.2.logo_key", fmt.Sprintf("media:%d", fileID))
+	admin.AssertDatabaseHas("catalog_brands", db.Values{"name": "Marchio guasto", "logo_media_id": nil})
 	slug, err := db.Table("catalog_brands").WhereEq("id", brand).Value[string](ctx, "slug")
 	if err != nil {
 		t.Fatal(err)
@@ -139,13 +145,19 @@ func TestKoalaBrandsImportAndFillLogosWithoutOverwritingLocalBrand(t *testing.T)
 	if err := koalaimport.RunTaxonomy(ctx); err != nil {
 		t.Fatal(err)
 	}
-	admin.Get(fmt.Sprintf("%s/%d", koalaHistory, newestTaxonomyJob(t, admin, "brands"))).AssertProp("totals.skipped", 2)
+	if err := koalaimport.RunMedia(ctx); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(fmt.Sprintf("%s/%d", koalaHistory, newestTaxonomyJob(t, admin, "brands"))).AssertProp("totals.skipped", 3).AssertProp("job.state", "completed")
 	admin.AssertDatabaseHas("catalog_brands", db.Values{"id": brand, "logo_media_id": fileID, "name": "Marchio rinominato", "description": "Testo scelto"})
 	admin.AssertDatabaseCount("media_files", 1)
 	update["logo_key"], update["active"] = "", true
 	admin.PutJSON(brandPath, update).AssertRedirect(referencePath)
 	admin.PostJSON(koalaTaxonomyPath, selection).AssertRedirectContains(koalaHistory + "/")
 	if err := koalaimport.RunTaxonomy(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := koalaimport.RunMedia(ctx); err != nil {
 		t.Fatal(err)
 	}
 	admin.AssertDatabaseHas("catalog_brands", db.Values{"id": brand, "logo_media_id": fileID, "name": "Marchio rinominato"})
@@ -164,6 +176,7 @@ func taxonomyClients(t *testing.T) (*laraveltest.Client, *laraveltest.Client) {
 	shop := tests.New(t, env)
 	admin := tests.AdminOnSharedDatabase(t, shop, env)
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	queuetest.New(admin)
 	admin.PutJSON("/admin/settings/koala", mysql).AssertRedirect("/admin/settings/koala")
 	return shop, admin
 }
@@ -175,4 +188,16 @@ func newestTaxonomyJob(t *testing.T, client *laraveltest.Client, kind string) in
 		t.Fatal(err)
 	}
 	return id
+}
+
+func TestKoalaCannotResumeWhileAnotherLotIsActive(t *testing.T) {
+	_, admin := taxonomyClients(t)
+	selection := map[string]any{"kind": "brands", "source_revision": 1}
+	admin.PostJSON(koalaTaxonomyPath, selection).AssertRedirectContains(koalaHistory + "/")
+	first := fmt.Sprintf("%s/%d", koalaHistory, newestTaxonomyJob(t, admin, "brands"))
+	admin.PutJSON(first, map[string]any{"generation": 0, "paused": true}).AssertRedirect(first)
+	admin.PostJSON(koalaTaxonomyPath, selection).AssertRedirectContains(koalaHistory + "/")
+	admin.PutJSON(first, map[string]any{"generation": 1, "paused": false}).AssertUnprocessable().
+		AssertJSONPath("errors.generation.0", "Esiste già un lotto attivo per questa importazione Koala.")
+	admin.Get(first).AssertProp("job.state", "paused")
 }
