@@ -30,9 +30,9 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
 </script>
 
 <template>
-    <div class="surface-frame">
+    <div class="surface-frame overflow-hidden">
         <div
-            class="relative overflow-x-auto rounded-lg border border-sabbia-700/30 bg-white focus-visible:outline-2 focus-visible:outline-brand-800"
+            class="relative overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mare-600"
             :role="caption ? 'region' : undefined"
             :aria-label="caption"
             :tabindex="caption ? 0 : undefined"
@@ -42,22 +42,20 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
                     {{ caption }}
                 </caption>
                 <thead>
-                    <tr
-                        class="bg-linear-to-b from-sabbia-200 to-sabbia-300 text-sabbia-900 shadow-[inset_0_1px_0_rgb(255_255_255/0.6)]"
-                    >
+                    <tr class="bg-zinc-50/80 text-zinc-500">
                         <th
                             v-for="column in columns"
                             :key="column.key"
                             scope="col"
                             :aria-sort="column.sort?.direction"
-                            class="border-b-[3px] border-sabbia-700 px-4 py-3 text-xs font-semibold tracking-wider whitespace-nowrap uppercase"
+                            class="border-b border-zinc-200 px-4 py-2.5 text-xs font-medium whitespace-nowrap"
                             :class="alignments[column.align ?? 'left']"
                         >
                             <Link
                                 v-if="column.sort"
                                 :href="column.sort.href"
                                 preserve-scroll
-                                class="inline-flex items-center gap-1 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                class="inline-flex items-center gap-1 rounded-sm hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 {{ column.label }}
                                 <Icon
@@ -72,22 +70,18 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
                         <th
                             v-if="$slots.actions"
                             scope="col"
-                            class="border-b-[3px] border-sabbia-700 px-4 py-3 text-right text-xs font-semibold tracking-wider uppercase"
+                            class="border-b border-zinc-200 px-4 py-2.5 text-right text-xs font-medium"
                         >
                             <span class="sr-only">Azioni</span>
                         </th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr
-                        v-for="row in rows"
-                        :key="String(row[rowKey])"
-                        class="transition-colors even:bg-sabbia-200/30 hover:bg-cielo-200/50"
-                    >
+                    <tr v-for="row in rows" :key="String(row[rowKey])" class="transition-colors hover:bg-zinc-50">
                         <td
                             v-for="column in columns"
                             :key="column.key"
-                            class="border-b border-dashed border-sabbia-300 px-4 py-3 align-middle [tr:last-child>&]:border-b-0"
+                            class="border-b border-zinc-100 px-4 py-3 align-middle [tr:last-child>&]:border-b-0"
                             :class="alignments[column.align ?? 'left']"
                         >
                             <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]">
@@ -96,7 +90,7 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
                         </td>
                         <td
                             v-if="$slots.actions"
-                            class="border-b border-dashed border-sabbia-300 px-4 py-2 text-right [tr:last-child>&]:border-b-0"
+                            class="border-b border-zinc-100 px-4 py-2 text-right [tr:last-child>&]:border-b-0"
                         >
                             <div class="inline-flex items-center gap-2">
                                 <slot name="actions" :row="row" />

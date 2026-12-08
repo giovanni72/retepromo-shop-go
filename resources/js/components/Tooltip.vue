@@ -8,8 +8,8 @@ const id = useId();
 const open = ref(false);
 
 const placements = {
-    top: 'bottom-full mb-2.5 after:top-full after:border-t-mare-800',
-    bottom: 'top-full mt-2.5 after:bottom-full after:border-b-mare-800',
+    top: 'bottom-full mb-2 after:top-full after:border-t-zinc-900',
+    bottom: 'top-full mt-2 after:bottom-full after:border-b-zinc-900',
 };
 </script>
 
@@ -26,7 +26,7 @@ const placements = {
         <span
             :id="id"
             role="tooltip"
-            class="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 rounded-md border border-mare-800 bg-mare-600 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.25),0_2px_0_var(--color-mare-800),0_6px_12px_-6px_rgb(0_0_0/0.4)] transition duration-150 after:absolute after:left-1/2 after:-translate-x-1/2 after:border-[6px] after:border-transparent"
+            class="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-md transition duration-150 after:absolute after:left-1/2 after:-translate-x-1/2 after:border-4 after:border-transparent"
             :class="[placements[placement], open ? 'visible opacity-100' : 'invisible opacity-0']"
         >
             {{ text }}

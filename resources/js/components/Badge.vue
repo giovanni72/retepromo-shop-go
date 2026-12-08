@@ -4,19 +4,19 @@ import type { ButtonVariant } from './Button.vue';
 withDefaults(defineProps<{ variant?: ButtonVariant; dot?: boolean }>(), { variant: 'sabbia' });
 
 const variants: Record<ButtonVariant, string> = {
-    primary: 'border-mare-800 bg-mare-600 text-white',
-    secondary: 'border-sand-800 bg-sand-600 text-white',
-    cielo: 'border-cielo-700/50 bg-cielo-200 text-cielo-900',
-    sabbia: 'border-sabbia-700/50 bg-sabbia-200 text-sabbia-900',
+    primary: 'bg-mare-500/10 text-mare-800 ring-mare-600/20',
+    secondary: 'bg-zinc-100 text-zinc-700 ring-zinc-500/15',
+    cielo: 'bg-cielo-200/60 text-cielo-900 ring-cielo-700/20',
+    sabbia: 'bg-sabbia-200/60 text-sabbia-900 ring-sabbia-700/20',
 };
 </script>
 
 <template>
     <span
-        class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.45)]"
+        class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset"
         :class="variants[variant]"
     >
-        <span v-if="dot" class="size-1.5 rounded-full bg-current ring-2 ring-current/25" aria-hidden="true" />
+        <span v-if="dot" class="size-1.5 rounded-full bg-current" aria-hidden="true" />
         <slot />
     </span>
 </template>

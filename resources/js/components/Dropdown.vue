@@ -96,7 +96,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePoint
         >
             <div
                 v-show="open"
-                class="surface-frame absolute top-full z-30 mt-2.5 min-w-52"
+                class="surface-frame absolute top-full z-30 mt-1.5 min-w-52 shadow-lg shadow-zinc-900/5"
                 :class="align === 'right' ? 'right-0' : 'left-0'"
             >
                 <div
@@ -104,7 +104,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePoint
                     ref="menu"
                     role="menu"
                     :aria-label="label"
-                    class="flex flex-col gap-0.5 rounded-lg border border-sabbia-700/30 bg-white p-1"
+                    class="flex flex-col gap-0.5 p-1"
                     @keydown="onMenuKeydown"
                 >
                     <button
@@ -113,10 +113,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePoint
                         type="button"
                         role="menuitem"
                         tabindex="-1"
-                        class="flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium text-zinc-800 outline-none hover:bg-cielo-200/60 focus:bg-cielo-200 focus:text-cielo-900"
+                        class="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-zinc-700 outline-none hover:bg-zinc-100 focus:bg-zinc-100 focus:text-zinc-900"
                         @click="choose(item.value)"
                     >
-                        <Icon v-if="item.icon" :name="item.icon" size="md" class="text-sabbia-700" />
+                        <Icon v-if="item.icon" :name="item.icon" size="md" class="text-zinc-400" />
                         {{ item.label }}
                     </button>
                 </div>

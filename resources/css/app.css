@@ -55,14 +55,12 @@
     }
 }
 
-/* Fields look engraved, the counterpart of the raised buttons: a white inner line gives the double border. */
 @utility form-field {
-    @apply h-11 w-full rounded-lg border border-sabbia-700/40 bg-sabbia-200/30 px-3 text-base text-zinc-900 shadow-[inset_0_0_0_2px_rgb(255_255_255/0.85),inset_0_3px_4px_-2px_rgb(74_53_23/0.25)] transition-[border-color,background-color,box-shadow] duration-150 outline-none placeholder:text-sabbia-700/60 hover:border-sabbia-700/70 focus:border-mare-600 focus:bg-white focus:ring-4 focus:ring-mare-500/20 aria-invalid:border-red-600 aria-invalid:bg-red-50/60 aria-invalid:focus:ring-red-500/20 disabled:cursor-not-allowed disabled:border-zinc-300 disabled:bg-zinc-100 disabled:text-zinc-500 disabled:shadow-none;
+    @apply h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 shadow-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-zinc-400 hover:border-zinc-400 focus:border-mare-600 focus:ring-3 focus:ring-mare-500/15 aria-invalid:border-red-500 aria-invalid:focus:ring-red-500/15 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-50 disabled:text-zinc-500 disabled:shadow-none;
 }
 
-/* Sand frame shared by tables, menus and accordions: the outer half of the double border. */
 @utility surface-frame {
-    @apply rounded-xl border border-mare-800/30 bg-linear-to-b from-sabbia-200 to-sabbia-300/70 p-1 shadow-[0_3px_0_var(--color-sabbia-700),0_8px_16px_-8px_rgb(0_0_0/0.3)];
+    @apply rounded-xl border border-zinc-200 bg-white shadow-xs;
 }
 
 .store-shell {

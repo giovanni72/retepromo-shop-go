@@ -136,14 +136,18 @@ watch(
 
 <template>
     <div class="flex min-w-0 flex-col items-start gap-4">
-        <div v-show="!expanded" ref="rail" class="surface-frame inline-flex max-w-full min-w-0 items-center gap-1">
+        <div
+            v-show="!expanded"
+            ref="rail"
+            class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-xl bg-zinc-100 p-1"
+        >
             <button
                 v-if="overflow"
                 type="button"
                 tabindex="-1"
                 aria-label="Scorri le schede a sinistra"
                 :disabled="!canScrollBack"
-                class="grid size-8 shrink-0 place-items-center rounded-md border border-sabbia-700/40 bg-white/70 text-mare-800 transition-colors enabled:hover:bg-cielo-200 focus-visible:outline-2 focus-visible:outline-mare-800 disabled:opacity-40"
+                class="grid size-8 shrink-0 place-items-center rounded-md text-zinc-500 transition-colors enabled:hover:bg-white enabled:hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-mare-600 disabled:opacity-30"
                 @mousedown.prevent
                 @click="scroll(-1)"
             >
@@ -155,7 +159,7 @@ watch(
                 :aria-label="label"
                 :data-scroll-start="canScrollBack ? '' : undefined"
                 :data-scroll-end="canScrollForward ? '' : undefined"
-                class="flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain px-1 py-1 [scrollbar-width:none]"
+                class="flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
                 @scroll.passive="measure"
             >
                 <button
@@ -168,12 +172,8 @@ watch(
                     :aria-controls="panelId(item)"
                     :tabindex="active?.id === item.id ? 0 : -1"
                     :disabled="item.disabled"
-                    class="group inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold whitespace-nowrap transition-[background-color,color,box-shadow] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mare-800 aria-selected:border-mare-800/80 aria-selected:bg-linear-to-b aria-selected:from-mare-600 aria-selected:to-mare-800 aria-selected:text-white aria-selected:shadow-[0_2px_0_var(--color-mare-800),inset_0_1px_0_rgb(255_255_255/0.22)] aria-selected:focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
-                    :class="
-                        active?.id === item.id
-                            ? ''
-                            : 'border-transparent text-sabbia-900 enabled:hover:border-sabbia-700/25 enabled:hover:bg-white/70'
-                    "
+                    class="group inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mare-600 aria-selected:bg-white aria-selected:text-zinc-900 aria-selected:shadow-sm aria-selected:shadow-zinc-900/10 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+                    :class="active?.id === item.id ? '' : 'text-zinc-500 enabled:hover:text-zinc-900'"
                     @click="model = item.id"
                     @keydown="onKeydown($event, item)"
                 >
@@ -181,22 +181,18 @@ watch(
                         v-if="item.icon"
                         :name="item.icon"
                         size="sm"
-                        class="text-sabbia-900/80 group-aria-selected:text-cielo-200"
+                        class="text-zinc-400 group-aria-selected:text-mare-600"
                     />
                     {{ item.label }}
                     <span
                         v-if="item.count !== undefined"
-                        class="min-w-5 rounded-full border border-sabbia-700/30 bg-white/75 px-1.5 text-center text-xs leading-5 tabular-nums group-aria-selected:border-transparent group-aria-selected:bg-cielo-200 group-aria-selected:text-cielo-900"
+                        class="min-w-5 rounded-full bg-zinc-200/70 px-1.5 text-center text-xs leading-5 text-zinc-600 tabular-nums group-aria-selected:bg-mare-500/10 group-aria-selected:text-mare-800"
                         >{{ item.count }}</span
                     >
                     <span
                         v-if="item.indicator"
                         class="size-2 rounded-full"
-                        :class="
-                            item.indicator === 'error'
-                                ? 'bg-corallo-800 group-aria-selected:bg-corallo-200'
-                                : 'bg-mare-600 group-aria-selected:bg-cielo-200'
-                        "
+                        :class="item.indicator === 'error' ? 'bg-corallo-600' : 'bg-mare-500'"
                     ></span>
                     <span v-if="item.indicator" class="sr-only">{{
                         item.indicator === 'error' ? 'Contiene errori' : 'Modifiche da salvare'
@@ -209,7 +205,7 @@ watch(
                 tabindex="-1"
                 aria-label="Scorri le schede a destra"
                 :disabled="!canScrollForward"
-                class="grid size-8 shrink-0 place-items-center rounded-md border border-sabbia-700/40 bg-white/70 text-mare-800 transition-colors enabled:hover:bg-cielo-200 focus-visible:outline-2 focus-visible:outline-mare-800 disabled:opacity-40"
+                class="grid size-8 shrink-0 place-items-center rounded-md text-zinc-500 transition-colors enabled:hover:bg-white enabled:hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-mare-600 disabled:opacity-30"
                 @mousedown.prevent
                 @click="scroll(1)"
             >

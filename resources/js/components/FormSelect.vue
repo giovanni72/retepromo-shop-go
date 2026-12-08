@@ -22,14 +22,14 @@ const value = defineModel<string>();
                 v-model="value"
                 :aria-invalid="error ? true : undefined"
                 :aria-describedby="describedBy"
-                class="form-field appearance-none pr-12 enabled:cursor-pointer"
+                class="form-field appearance-none pr-10 enabled:cursor-pointer"
             >
                 <option v-for="option in options" :key="option.value" :value="option.value">
                     {{ option.label }}
                 </option>
             </select>
             <span
-                class="pointer-events-none absolute inset-y-2 right-2 grid w-8 place-items-center rounded-md border border-sabbia-700/30 bg-linear-to-b from-sabbia-200 to-sabbia-300 text-sabbia-900 shadow-[0_2px_0_var(--color-sabbia-700)] transition group-has-focus:border-mare-600/40 group-has-focus:from-cielo-200 group-has-focus:to-cielo-300 group-has-focus:text-cielo-900 group-has-focus:shadow-[0_2px_0_var(--color-cielo-700)] group-has-disabled:opacity-50"
+                class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-zinc-400 transition-colors group-has-focus:text-mare-600 group-has-disabled:opacity-50"
             >
                 <Icon name="chevron-down" size="md" />
             </span>

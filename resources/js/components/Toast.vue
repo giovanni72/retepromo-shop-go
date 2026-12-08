@@ -36,7 +36,7 @@ const variants: Record<ToastVariant, { icon: IconName; pill: string; dot: string
 
 <template>
     <div
-        class="group pointer-events-auto relative flex max-w-full items-center gap-2.5 overflow-hidden rounded-full border bg-white/95 py-1.5 pr-1.5 pl-1.5 text-sm font-medium shadow-[inset_0_0_0_2px_white,0_6px_16px_-6px_rgb(0_0_0/0.25)] backdrop-blur"
+        class="group pointer-events-auto relative flex max-w-full items-center gap-2.5 overflow-hidden rounded-full border bg-white/95 py-1.5 pr-1.5 pl-1.5 text-sm font-medium shadow-lg shadow-zinc-900/10 backdrop-blur"
         :class="variants[toast.variant].pill"
         :role="toast.variant === 'error' ? 'alert' : undefined"
     >
