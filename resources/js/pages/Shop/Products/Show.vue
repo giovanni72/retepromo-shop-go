@@ -309,7 +309,8 @@ function choosePhoto(event: MouseEvent, url: string) {
     <div class="grid items-start gap-8 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">
         <section class="grid min-w-0 gap-3" :aria-label="text('Galleria del prodotto', 'Product gallery')">
             <div
-                class="grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl border border-sabbia-400/50 bg-white"
+                class="grid place-items-center overflow-hidden rounded-2xl border border-sabbia-400/50 bg-white"
+                :class="{ 'aspect-[4/3]': !photo }"
             >
                 <CatalogImage
                     v-if="photo"
@@ -317,7 +318,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                     :photo="photoSizes[photo]"
                     slot-size="detail"
                     :alt="product.name"
-                    class="size-full object-contain"
+                    class="h-auto max-h-[min(75vh,40rem)] w-auto max-w-full object-contain"
                     fetchpriority="high"
                 />
                 <div v-else class="grid justify-items-center gap-2 text-sm text-zinc-500">
