@@ -59,6 +59,14 @@
     @apply h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 shadow-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-zinc-400 hover:border-zinc-400 focus:border-mare-600 focus:ring-3 focus:ring-mare-500/15 aria-invalid:border-red-500 aria-invalid:focus:ring-red-500/15 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-50 disabled:text-zinc-500 disabled:shadow-none;
 }
 
+@utility store-menu-item {
+    @apply flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors hover:bg-brand-50 hover:text-brand-800;
+}
+
+@utility store-mega-panel {
+    @apply absolute inset-x-0 top-full max-h-[min(75dvh,40rem)] overflow-y-auto border-y border-zinc-200 bg-white shadow-lg;
+}
+
 @utility surface-frame {
     @apply rounded-xl border border-zinc-200 bg-white shadow-xs;
 }

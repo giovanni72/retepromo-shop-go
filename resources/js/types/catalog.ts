@@ -13,7 +13,13 @@ export type PublicBrand = PublicTaxonomy & {
     logo_photo?: PhotoPresentation;
 };
 export type TaxonomyChoice = { name: string; slug: string; depth: number; parent_slug?: string };
-export type StoreNavigation = { categories: TaxonomyChoice[]; brands: PublicBrand[]; more_brands: boolean };
+export type NavigationPhoto = { image: string; photo?: PhotoPresentation };
+export type StoreNavigation = {
+    categories: TaxonomyChoice[];
+    category_photos?: Record<string, NavigationPhoto>;
+    brands: PublicBrand[];
+    more_brands: boolean;
+};
 export type CatalogReferences = { categories: Choice[]; brands: Choice[]; taxClasses: Choice[] };
 export type CatalogFilters = { q: string; category: string; brand: string; available: boolean };
 export type OptionValue = { id: number; name: string; sort_order: number };

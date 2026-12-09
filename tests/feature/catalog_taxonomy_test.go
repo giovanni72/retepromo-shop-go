@@ -183,3 +183,31 @@ func TestBrandDirectoryStagesLogoAndGuardsWrites(t *testing.T) {
 	admin.Post(edit+"?q=alba", url.Values{"_method": {"DELETE"}, "confirm": {"true"}}).AssertRedirect(path + "?q=alba")
 	admin.Get(edit).AssertNotFound()
 }
+
+func TestStoreCatalogNavigationShowsAPhotoForChildlessSubcategories(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	const refs = "/admin/catalog/references"
+	addCategory := func(slug string, parent *int64) int64 {
+		t.Helper()
+		admin.PostJSON(refs+"/categories", map[string]any{"slug": slug, "name": slug, "parent_id": parent}).AssertRedirect(refs)
+		return catalogID(t, admin, "catalog_categories", "slug", slug)
+	}
+	gadget := addCategory("gadget", nil)
+	pens := addCategory("penne", &gadget)
+	addCategory("borracce", &gadget)
+	clothing := addCategory("abbigliamento", nil)
+	men := addCategory("uomo", &clothing)
+	addCategory("felpe", &men)
+	tax := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	for slug, category := range map[string]int64{"penna-blu": pens, "felpa-uomo": men} {
+		item := catalogProductData(slug, slug)
+		item["status"], item["tax_class_id"], item["category_id"], item["image_key"] = "published", tax, category, "/"+slug+".jpg"
+		admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	}
+	photos := shop.Get("/").Prop[map[string]map[string]any]("catalogNavigation.category_photos")
+	if len(photos) != 1 || photos["penne"]["image"] != "/penna-blu.jpg" {
+		t.Fatalf("foto di categoria inattese: %v", photos)
+	}
+}

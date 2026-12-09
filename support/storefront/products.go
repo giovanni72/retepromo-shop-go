@@ -21,7 +21,7 @@ type Card struct {
 	TaxClassID int64               `json:"-" db:"tax_class_id"`
 }
 
-const ImageColumn = "COALESCE('/catalog-media/' || media_id || '/original', image_key, '') AS image"
+const ImageColumn = catalog.ProductImageColumn
 
 func Cards(query *db.Query, locale string) *db.Query {
 	return query.Select("slug", "tax_class_id").SelectRaw(ProductName(locale) + " AS name").SelectRaw(ImageColumn).

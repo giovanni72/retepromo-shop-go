@@ -4,6 +4,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue';
 
 import AppLogo from '../components/AppLogo.vue';
 import Button from '../components/Button.vue';
+import StoreCatalogMobileMenu from '../components/catalog/StoreCatalogMobileMenu.vue';
 import StoreCatalogNavigation from '../components/catalog/StoreCatalogNavigation.vue';
 import MiniCart from '../components/cart/MiniCart.vue';
 import Toaster from '../components/Toaster.vue';
@@ -21,9 +22,6 @@ const navigation = computed<NavItem[]>(() => [
     { label: text('Marchi', 'Brands'), href: path('/brands') },
     { label: text('Promozioni', 'Promotions'), href: path('/promotions') },
 ]);
-const mainNavigation = computed(() =>
-    navigation.value.filter(({ href }) => href !== path('/products') && href !== path('/brands')),
-);
 const style = computed(() => page.props.storeStyle);
 const contact = computed(() => page.props.storeContact);
 const location = computed(() => {
@@ -117,16 +115,11 @@ watch(
                 <AppLogo :href="path('/')" />
 
                 <nav
+                    v-if="headerPages.length"
                     class="hidden items-center gap-1 md:flex"
                     :aria-label="text('Navigazione principale', 'Main navigation')"
                 >
-                    <NavLink v-for="item in mainNavigation" :key="item.href" :item="item" />
-                    <details
-                        v-if="headerPages.length"
-                        ref="informationMenu"
-                        name="store-header-controls"
-                        class="relative"
-                    >
+                    <details ref="informationMenu" name="store-header-controls" class="relative">
                         <summary class="cursor-pointer rounded-lg px-3 py-2 text-sm text-zinc-700">
                             {{ text('Informazioni', 'Information') }}
                         </summary>
@@ -229,7 +222,7 @@ watch(
                             class="absolute inset-x-0 top-full flex max-h-[75dvh] flex-col gap-1 overflow-y-auto border-y border-zinc-200 bg-white px-4 py-3 shadow-sm"
                             :aria-label="text('Navigazione mobile', 'Mobile navigation')"
                         >
-                            <NavLink v-for="item in navigation" :key="item.href" :item="item" />
+                            <StoreCatalogMobileMenu />
                             <NavLink v-for="item in headerPages" :key="item.href" :item="item" />
                             <NavLink :item="accountLink" />
                         </nav>
