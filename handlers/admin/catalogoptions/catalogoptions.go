@@ -131,6 +131,7 @@ func save(r *web.Request, id int64) *web.Response {
 	input, err := r.Bind[struct {
 		Name      string   `json:"name"`
 		NameEN    string   `json:"name_en"`
+		Kind      string   `json:"kind"`
 		SortOrder int      `json:"sort_order"`
 		Values    []string `json:"values"`
 	}]()
@@ -142,6 +143,12 @@ func save(r *web.Request, id int64) *web.Response {
 	catalog.CheckText(&invalid, "name", input.Name, 80, true, false)
 	catalog.CheckText(&invalid, "name_en", input.NameEN, 80, false, false)
 	catalog.CheckOptionPosition(&invalid, "sort_order", input.SortOrder)
+	if input.Kind == "" {
+		input.Kind = catalog.OptionKind(input.Name)
+	}
+	if input.Kind != catalog.OptionList && input.Kind != catalog.OptionColor {
+		invalid.Add("kind", "Scegli elenco o colore.")
+	}
 	if id == 0 {
 		if len(input.Values) > 100 {
 			invalid.Add("values", "Inserisci al massimo 100 valori iniziali.")
@@ -154,7 +161,7 @@ func save(r *web.Request, id int64) *web.Response {
 	if len(invalid) != 0 {
 		return web.InvalidErrors(invalid)
 	}
-	fields := db.Values{"name": input.Name, "name_en": input.NameEN, "sort_order": input.SortOrder}
+	fields := db.Values{"name": input.Name, "name_en": input.NameEN, "kind": input.Kind, "sort_order": input.SortOrder}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
 			return err
@@ -167,7 +174,6 @@ func save(r *web.Request, id int64) *web.Response {
 			}
 			return err
 		}
-		fields["kind"] = catalog.OptionKind(input.Name)
 		created, err := options.InsertGetID(ctx, fields)
 		if err != nil || len(input.Values) == 0 {
 			return err

@@ -104,4 +104,5 @@ var All = []db.Migration{
 	{Name: "2026_12_04_000094_preserve_payment_locale", Run: preservePaymentLocale},
 	{Name: "2026_12_08_000095_track_koala_media_work", Run: trackKoalaMediaWork},
 	{Name: "2026_12_10_000096_create_catalog_colors", Run: createCatalogColors},
+	{Name: "2026_12_10_000097_record_brand_color_operations", Run: recordBrandColorOperations},
 }

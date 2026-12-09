@@ -1,0 +1,239 @@
+<script setup lang="ts">
+import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { computed, nextTick, ref, watch } from 'vue';
+
+import Button from '../../../components/Button.vue';
+import Card from '../../../components/Card.vue';
+import FormSelect from '../../../components/FormSelect.vue';
+import CatalogPager from '../../../components/catalog/CatalogPager.vue';
+import ColorSwatch from '../../../components/catalog/ColorSwatch.vue';
+import ModelInput from '../../../components/catalog/ModelInput.vue';
+import { useAdminPermissions } from '../../../composables/adminPermissions';
+import type { Page, Swatch } from '../../../types/catalog';
+
+type Color = Swatch & { id: number; active: boolean };
+type Value = { id: number; name: string; name_en: string; in_use: boolean; color: Color | null; general: Color | null };
+type Filter = { brand: number; q: string; missing: boolean };
+
+const props = defineProps<{ values: Page<Value>; brands: { id: number; name: string }[]; filter: Filter }>();
+setLayoutProps({ title: 'Colori' });
+const can = useAdminPermissions();
+const base = '/admin/catalog/colors';
+const search = ref(props.filter.q);
+const editing = ref<Value>();
+const form = useForm({ code: '', hex_codes: ['#000000'], active: true });
+const removal = useForm({});
+
+const palettes = computed(() => [
+    { value: '0', label: 'Colori generali' },
+    ...props.brands.map((brand) => ({ value: String(brand.id), label: brand.name })),
+]);
+const paletteName = computed(
+    () => palettes.value.find(({ value }) => value === String(props.filter.brand))?.label ?? '',
+);
+
+watch(
+    () => props.filter.q,
+    (value) => (search.value = value),
+);
+
+function query(changes: Partial<Filter & { page: number }> = {}) {
+    const next = { ...props.filter, page: props.values.current_page, ...changes };
+    const params = new URLSearchParams();
+    if (next.brand) params.set('brand', String(next.brand));
+    if (next.q) params.set('q', next.q);
+    if (next.missing) params.set('missing', '1');
+    if (next.page > 1) params.set('page', String(next.page));
+    return params.size ? '?' + params.toString() : '';
+}
+
+function visit(changes: Partial<Filter>) {
+    editing.value = undefined;
+    router.get(base + query({ ...changes, page: 1 }), {}, { preserveScroll: true });
+}
+
+function edit(value: Value) {
+    editing.value = value;
+    form.clearErrors();
+    const color = value.color;
+    form.code = color?.code ?? '';
+    form.hex_codes = [...(color?.hex_codes ?? value.general?.hex_codes ?? ['#000000'])];
+    form.active = color?.active ?? true;
+    void nextTick(() => document.getElementById('color-hex-0')?.focus());
+}
+
+function save() {
+    if (!editing.value) return;
+    form.put(`${base}/${editing.value.id}` + query(), {
+        preserveScroll: true,
+        onSuccess: () => (editing.value = undefined),
+    });
+}
+
+function remove(value: Value) {
+    if (!window.confirm(`Rimuovere il colore di «${value.name}» da ${paletteName.value}?`)) return;
+    removal.delete(`${base}/${value.id}` + query(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            if (editing.value?.id === value.id) editing.value = undefined;
+        },
+    });
+}
+</script>
+
+<template>
+    <Head title="Colori" />
+    <Link href="/admin/catalog/options" class="w-fit text-sm font-semibold text-brand-800 hover:underline"
+        >Opzioni e valori</Link
+    >
+    <Card title="Tavolozza">
+        <form role="search" class="flex flex-wrap items-end gap-3" @submit.prevent="visit({ q: search.trim() })">
+            <FormSelect
+                id="color-palette"
+                label="Colori di"
+                :options="palettes"
+                :model-value="String(filter.brand)"
+                @update:model-value="visit({ brand: Number($event) })"
+            />
+            <ModelInput v-model="search" id="color-search" label="Cerca un colore" type="search" maxlength="80" />
+            <Button type="submit" variant="sabbia">Cerca</Button>
+            <label class="flex items-center gap-2 py-2 text-sm">
+                <input
+                    type="checkbox"
+                    class="size-4 accent-mare-600"
+                    :checked="filter.missing"
+                    @change="visit({ missing: ($event.target as HTMLInputElement).checked })"
+                />
+                Solo colori usati senza pallino
+            </label>
+        </form>
+        <p class="text-sm text-zinc-600">
+            Un prodotto mostra il colore del suo marchio e, se manca, il colore generale.
+            <template v-if="filter.brand"
+                >Qui trovi i colori usati dai prodotti del marchio o già definiti per lui.</template
+            >
+        </p>
+    </Card>
+    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
+        <Card :title="paletteName">
+            <p v-if="!values.data.length" class="text-sm text-zinc-600">Nessun colore corrisponde ai filtri.</p>
+            <ul v-else class="divide-y divide-zinc-100">
+                <li
+                    v-for="value in values.data"
+                    :key="value.id"
+                    class="flex flex-wrap items-center justify-between gap-3 py-3"
+                    :class="{ 'bg-zinc-50': editing?.id === value.id }"
+                >
+                    <div class="flex min-w-0 flex-1 items-center gap-3">
+                        <ColorSwatch v-if="value.color ?? value.general" :swatch="value.color ?? value.general" />
+                        <span
+                            v-else
+                            class="grid size-8 shrink-0 place-items-center rounded-full border border-dashed border-zinc-300 text-xs text-zinc-500"
+                            aria-hidden="true"
+                            >?</span
+                        >
+                        <div class="min-w-0">
+                            <p class="break-words font-semibold">{{ value.name }}</p>
+                            <p class="text-sm text-zinc-600">
+                                <template v-if="value.color">
+                                    {{ value.color.hex_codes?.join(' · ') }}
+                                    <template v-if="value.color.code"> · codice {{ value.color.code }}</template>
+                                    <template v-if="!value.color.active"> · disattivato</template>
+                                </template>
+                                <template v-else-if="value.general">Usa il colore generale</template>
+                                <template v-else>Nessun colore</template>
+                                <template v-if="!value.in_use"> · non usato</template>
+                            </p>
+                        </div>
+                    </div>
+                    <div v-if="can('products.write')" class="flex items-center gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="sabbia"
+                            :aria-label="'Modifica il colore di ' + value.name"
+                            @click="edit(value)"
+                        >
+                            {{ value.color ? 'Modifica' : 'Imposta' }}
+                        </Button>
+                        <Button
+                            v-if="value.color"
+                            type="button"
+                            size="sm"
+                            variant="sabbia"
+                            :disabled="removal.processing"
+                            :aria-label="'Rimuovi il colore di ' + value.name"
+                            @click="remove(value)"
+                        >
+                            Rimuovi
+                        </Button>
+                    </div>
+                </li>
+            </ul>
+            <CatalogPager :page="values" label="Pagine dei colori" />
+        </Card>
+        <Card v-if="can('products.write') && editing" :title="editing.name">
+            <form class="grid gap-3" @submit.prevent="save">
+                <p class="text-sm text-zinc-600">{{ paletteName }}</p>
+                <div class="flex items-center gap-3">
+                    <ColorSwatch :swatch="{ code: form.code, hex_codes: form.hex_codes, image: '' }" />
+                    <span class="text-sm text-zinc-600">Anteprima</span>
+                </div>
+                <div v-for="(_, index) in form.hex_codes" :key="index" class="flex items-end gap-2">
+                    <input
+                        v-model="form.hex_codes[index]"
+                        type="color"
+                        class="h-10 w-12 cursor-pointer rounded-lg border border-zinc-300 bg-white p-1"
+                        :aria-label="`Scegli il colore ${index + 1}`"
+                    />
+                    <ModelInput
+                        v-model="form.hex_codes[index]"
+                        :id="`color-hex-${index}`"
+                        :label="index ? `Colore ${index + 1}` : 'Colore'"
+                        maxlength="7"
+                        pattern="#[0-9a-fA-F]{6}"
+                        required
+                    />
+                    <Button
+                        v-if="form.hex_codes.length > 1"
+                        type="button"
+                        size="sm"
+                        variant="sabbia"
+                        :aria-label="`Togli il colore ${index + 1}`"
+                        @click="form.hex_codes.splice(index, 1)"
+                    >
+                        Togli
+                    </Button>
+                </div>
+                <p v-if="form.errors.hex_codes" role="alert" class="text-sm text-red-700">
+                    {{ form.errors.hex_codes }}
+                </p>
+                <Button
+                    v-if="form.hex_codes.length < 3"
+                    type="button"
+                    size="sm"
+                    variant="sabbia"
+                    class="justify-self-start"
+                    @click="form.hex_codes.push(form.hex_codes.at(-1) ?? '#000000')"
+                >
+                    Aggiungi un colore (bicolore o mélange)
+                </Button>
+                <ModelInput
+                    v-model="form.code"
+                    id="color-code"
+                    label="Codice del fornitore"
+                    maxlength="40"
+                    :error="form.errors.code"
+                />
+                <label class="flex items-center gap-2 text-sm">
+                    <input v-model="form.active" type="checkbox" class="size-4 accent-mare-600" />
+                    Attivo nel negozio
+                </label>
+                <div class="flex flex-wrap gap-2">
+                    <Button type="submit" :disabled="form.processing">Salva colore</Button>
+                    <Button type="button" variant="sabbia" @click="editing = undefined">Annulla</Button>
+                </div>
+            </form>
+        </Card>
+    </div>
+</template>

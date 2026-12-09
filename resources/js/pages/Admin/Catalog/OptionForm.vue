@@ -6,11 +6,12 @@ import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
+import FormSelect from '../../../components/FormSelect.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { OptionValue, Page } from '../../../types/catalog';
 
 type Value = OptionValue & { name_en: string; in_use: boolean };
-type Option = { id: number; name: string; name_en: string; sort_order: number };
+type Option = { id: number; name: string; name_en: string; kind: 'list' | 'color'; sort_order: number };
 const props = defineProps<{ option: Option; values: Page<Value>; search: string; nextOrder: number; inUse: boolean }>();
 setLayoutProps({ title: 'Opzioni prodotto' });
 const can = useAdminPermissions();
@@ -19,8 +20,13 @@ const path = computed(() => `${base}/${props.option.id}`);
 const form = useForm({
     name: props.option.name,
     name_en: props.option.name_en,
+    kind: props.option.kind,
     sort_order: props.option.sort_order as number | null,
 });
+const kinds = [
+    { value: 'list', label: 'Elenco' },
+    { value: 'color', label: 'Colore con pallini' },
+];
 const valueForm = useForm({ value_name: '', value_name_en: '', value_sort_order: props.nextOrder as number | null });
 const removal = useForm({ confirm: true });
 const removing = ref('');
@@ -60,6 +66,7 @@ function saveOption() {
                 .defaults({
                     name: props.option.name,
                     name_en: props.option.name_en,
+                    kind: props.option.kind,
                     sort_order: props.option.sort_order,
                 })
                 .reset(),
@@ -103,7 +110,7 @@ function remove(value?: Value) {
     <Link :href="base" class="w-fit text-sm font-semibold text-brand-800 hover:underline">Torna alle opzioni</Link>
     <Card title="Opzione riutilizzabile">
         <form
-            class="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]"
+            class="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem_8rem]"
             @submit.prevent="saveOption"
         >
             <ModelInput
@@ -124,6 +131,14 @@ function remove(value?: Value) {
                 :readonly="!can('products.write')"
                 :error="form.errors.name_en"
             />
+            <FormSelect
+                v-model="form.kind"
+                id="option-kind"
+                label="Tipo"
+                :options="kinds"
+                :disabled="!can('products.write')"
+                :error="form.errors.kind"
+            />
             <ModelInput
                 v-model="form.sort_order"
                 id="option-order"
@@ -135,7 +150,7 @@ function remove(value?: Value) {
                 :error="form.errors.sort_order"
                 required
             />
-            <div v-if="can('products.write')" class="flex flex-wrap items-center gap-3 md:col-span-3">
+            <div v-if="can('products.write')" class="flex flex-wrap items-center gap-3 md:col-span-4">
                 <Button type="submit" :disabled="form.processing">Salva opzione</Button>
                 <Button v-if="!inUse" type="button" variant="sabbia" :disabled="removal.processing" @click="remove()">
                     Elimina opzione
@@ -144,6 +159,12 @@ function remove(value?: Value) {
             </div>
         </form>
         <p class="text-sm text-zinc-600">Nel negozio vengono mostrate prima le opzioni con il numero più basso.</p>
+        <p v-if="option.kind === 'color'" class="text-sm text-zinc-600">
+            I valori di questa opzione compaiono come pallini.
+            <Link href="/admin/catalog/colors" class="font-semibold text-brand-800 hover:underline"
+                >Gestisci i colori generali e dei marchi</Link
+            >
+        </p>
         <p v-if="removal.errors.confirm" role="alert" class="text-sm text-red-700">
             {{ removing }} · {{ removal.errors.confirm }}
         </p>

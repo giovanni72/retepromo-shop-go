@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/admin/catalogattributes"
+	"app/handlers/admin/catalogcolors"
 	"app/handlers/admin/catalogimportjobs"
 	"app/handlers/admin/catalogoptions"
 	"app/handlers/admin/catalogoptionvalues"
@@ -122,6 +123,9 @@ func adminCatalog(route *routing.Router) {
 		route.Post("/options/{option}/values", catalogoptionvalues.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
 		route.Put("/options/{option}/values/{value}", catalogoptionvalues.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
 		route.Delete("/options/{option}/values/{value}", catalogoptionvalues.Destroy).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Get("/colors", catalogcolors.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead)).Name("catalog.colors")
+		route.Put("/colors/{value}", catalogcolors.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Delete("/colors/{value}", catalogcolors.Destroy).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
 		route.Get("/references", catalogreferences.Index).Middleware(adminaccess.RequireAny(adminaccess.CategoriesRead, adminaccess.BrandsRead)).Name("catalog.references")
 		taxonomyAccess := adminaccess.RequireAny(adminaccess.CategoriesWrite, adminaccess.BrandsWrite)
 		route.Get("/references/import/koala", koalataxonomy.Create).Middleware(taxonomyAccess)

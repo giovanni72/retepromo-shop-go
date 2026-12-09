@@ -105,6 +105,12 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         icon: 'tag',
         permission: ['products.read'],
     },
+    {
+        label: t('Colori', 'Colours'),
+        href: '/admin/catalog/colors',
+        icon: 'image',
+        permission: ['products.read'],
+    },
     { label: t('Fiscalità', 'Taxes'), href: '/admin/settings/taxes', icon: 'settings', permission: ['taxes.read'] },
     { label: 'Email', href: '/admin/settings/email', icon: 'settings', permission: ['email.read'] },
     { label: t('Libreria media', 'Media library'), href: '/admin/media', icon: 'image', permission: ['media.read'] },
