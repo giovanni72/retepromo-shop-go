@@ -105,7 +105,7 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 	}
 	page := inertia.Render("Shop/Products/Index", inertia.Props{
 		"products": listing.Page, "filters": input.CatalogFilters, "categories": listing.Categories,
-		"brands": listing.Brands, "selectedBrand": listing.SelectedBrand, "selectedCategory": listing.SelectedCategory,
+		"brands": listing.Brands, "colors": listing.Colors, "selectedBrand": listing.SelectedBrand, "selectedCategory": listing.SelectedCategory,
 		"pageSizes": catalogPageSizes, "basePath": basePath, "scope": fixed, "publicOrigin": storefront.Origin(r),
 	}).WithHeader("Cache-Control", "private, no-store")
 	page = input.rememberPageSize(r, page, size)
@@ -120,7 +120,8 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 func (input *ListingInput) normalize() bool {
 	if !utf8.ValidString(input.Search) || utf8.RuneCountInString(input.Search) > 120 || strings.ContainsFunc(input.Search, unicode.IsControl) ||
 		(input.Category != "" && !catalog.ValidSlug(input.Category)) || (input.Brand != "" && !catalog.ValidSlug(input.Brand)) ||
-		(input.View != "" && input.View != "grid" && input.View != storefront.ListView) {
+		(input.View != "" && input.View != "grid" && input.View != storefront.ListView) ||
+		(input.Color != "" && !slices.Contains(storefront.ColorFamilies, input.Color)) {
 		return false
 	}
 	input.Search = strings.TrimSpace(input.Search)

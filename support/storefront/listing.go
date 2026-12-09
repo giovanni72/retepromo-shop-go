@@ -3,6 +3,7 @@ package storefront
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"go.laravel.com/db"
@@ -18,8 +19,19 @@ type CatalogFilters struct {
 	Category  string `json:"category"`
 	Brand     string `json:"brand"`
 	Available bool   `json:"available"`
+	Color     string `json:"color"`
 	View      string `json:"view"`
 }
+
+// ColorFamilies are the hues catalog_color_family can return, in the order the filter shows them.
+var ColorFamilies = []string{"white", "black", "grey", "beige", "brown", "red", "pink", "orange", "yellow", "green", "light-blue", "blue", "purple", "multi"}
+
+// colorFilter keeps products with an active variant whose swatch, brand one first, is in a family.
+const colorFilter = `EXISTS (SELECT 1 FROM catalog_variants v
+	JOIN catalog_product_options po ON po.product_id = v.product_id
+	JOIN catalog_options o ON o.id = po.option_id AND o.kind = 'color'
+	WHERE v.product_id = catalog_products.id AND v.active
+		AND catalog_swatch_family((v.value_ids ->> (po.position - 1))::bigint, catalog_products.brand_id) = ?)`
 
 const ListView = "list"
 
@@ -46,6 +58,9 @@ func (filters CatalogFilters) Query(fixed CatalogScope) url.Values {
 	if filters.Available {
 		values.Set("available", "true")
 	}
+	if filters.Color != "" {
+		values.Set("color", filters.Color)
+	}
 	if filters.View == ListView {
 		values.Set("view", ListView)
 	}
@@ -58,6 +73,7 @@ type CatalogListing struct {
 	Brands           []catalog.TaxonomyChoice
 	SelectedBrand    *catalog.PublicBrand
 	SelectedCategory *catalog.PublicCategory
+	Colors           []string
 }
 
 func ListProducts(ctx context.Context, filters CatalogFilters, page pagination.Page, fixed CatalogScope, tiers []customergroups.Tier) (CatalogListing, error) {
@@ -123,6 +139,22 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	}
 	if filters.Available {
 		query = query.WhereRaw(catalog.AvailabilityExpression)
+	}
+	present, err := db.Table("catalog_variants AS v").Join("catalog_products AS p", "p.id", "=", "v.product_id").
+		Join("catalog_product_options AS po", "po.product_id", "=", "v.product_id").Join("catalog_options AS o", "o.id", "=", "po.option_id").
+		WhereEq("o.kind", catalog.OptionColor).WhereEq("v.active", true).WhereIn("v.product_id", query.Select("id")).
+		SelectRaw("DISTINCT catalog_swatch_family((v.value_ids ->> (po.position - 1))::bigint, p.brand_id) AS family").Get[*string](ctx)
+	if err != nil {
+		return result, err
+	}
+	result.Colors = []string{}
+	for _, family := range ColorFamilies {
+		if family == filters.Color || slices.ContainsFunc(present, func(found *string) bool { return found != nil && *found == family }) {
+			result.Colors = append(result.Colors, family)
+		}
+	}
+	if filters.Color != "" {
+		query = query.WhereRaw(colorFilter, filters.Color)
 	}
 	total, err := query.Count(ctx)
 	if err != nil {

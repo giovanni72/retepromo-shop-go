@@ -90,6 +90,11 @@ func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 	shop.Get("/products?view=list").AssertProp("filters.view", "list").AssertProp("products.first_page_url", "http://example.com/products?view=list&per_page=21&page=1")
 	shop.Get("/products").AssertProp("filters.view", "list")
 	shop.Get("/products?view=tabella").AssertStatus(400)
+	shop.Get("/products").AssertProp("colors", []string{"white", "multi"})
+	shop.Get("/products?color=white").AssertProp("products.total", 1).AssertProp("filters.color", "white").
+		AssertProp("products.first_page_url", "http://example.com/products?color=white&per_page=21&view=list&page=1")
+	shop.Get("/products?color=blue").AssertProp("products.total", 0).AssertProp("colors", []string{"white", "blue", "multi"})
+	shop.Get("/products?color=fucsia").AssertStatus(400)
 
 	if _, err := db.Table("catalog_brand_colors").WhereEq("id", brandNavy).Update(ctx, db.Values{"active": false}); err != nil {
 		t.Fatal(err)
