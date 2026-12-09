@@ -1,6 +1,7 @@
 package products
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"io/fs"
@@ -59,6 +60,7 @@ type variant struct {
 type publicAxis struct {
 	ID       int64                 `json:"id"`
 	Name     string                `json:"name"`
+	Kind     string                `json:"kind"`
 	Position int                   `json:"position"`
 	Values   []catalog.OptionValue `json:"values" db:"-"`
 }
@@ -113,7 +115,7 @@ func Show(r *web.Request) *web.Response {
 	english := locale == "en"
 	// The stored position still identifies values in existing links and variants.
 	axes, err := db.Table("catalog_product_options AS po").Join("catalog_options AS o", "po.option_id", "=", "o.id").
-		WhereEq("po.product_id", item.ID).Select("o.id", "po.position").
+		WhereEq("po.product_id", item.ID).Select("o.id", "o.kind", "po.position").
 		SelectRaw("CASE WHEN ? AND o.name_en <> '' THEN o.name_en ELSE o.name END AS name", english).
 		OrderBy("o.sort_order").OrderBy("po.position").Get[publicAxis](r)
 	if err != nil {
@@ -190,6 +192,9 @@ func Show(r *web.Request) *web.Response {
 					axes[i].Values = append(axes[i].Values, choice)
 				}
 			}
+		}
+		if err := attachSwatches(r, item.BrandID, axes); err != nil {
+			return web.Fail(err)
 		}
 	}
 	specifications, err := catalog.Specifications(r, item.ID)
@@ -307,4 +312,25 @@ func Image(r *web.Request) *web.Response {
 	}
 	return web.DiskFile(storage.Use(media.Disk), path).WithHeader("Content-Type", kind).
 		WithHeader("ETag", etag).WithHeader("Cache-Control", cache)
+}
+
+func attachSwatches(ctx context.Context, brandID *int64, axes []publicAxis) error {
+	var ids []int64
+	for _, axis := range axes {
+		if axis.Kind == catalog.OptionColor {
+			for _, value := range axis.Values {
+				ids = append(ids, value.ID)
+			}
+		}
+	}
+	swatches, err := catalog.Swatches(ctx, brandID, ids)
+	if err != nil {
+		return err
+	}
+	for _, axis := range axes {
+		for i := range axis.Values {
+			axis.Values[i].Swatch = swatches[axis.Values[i].ID]
+		}
+	}
+	return nil
 }

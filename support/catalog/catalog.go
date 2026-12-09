@@ -119,16 +119,18 @@ type Option struct {
 	ID        int64         `json:"id"`
 	Name      string        `json:"name"`
 	NameEN    string        `json:"name_en"`
+	Kind      string        `json:"kind"`
 	SortOrder int           `json:"sort_order"`
 	Values    []OptionValue `json:"values" db:"-"`
 }
 
 type OptionValue struct {
-	ID        int64  `json:"id"`
-	OptionID  int64  `json:"option_id"`
-	Name      string `json:"name"`
-	NameEN    string `json:"name_en"`
-	SortOrder int    `json:"sort_order"`
+	ID        int64   `json:"id"`
+	OptionID  int64   `json:"option_id"`
+	Name      string  `json:"name"`
+	NameEN    string  `json:"name_en"`
+	SortOrder int     `json:"sort_order"`
+	Swatch    *Swatch `json:"swatch,omitempty" db:"-"`
 }
 
 func Options(ctx context.Context, ids []int64, withValues bool) ([]Option, error) {

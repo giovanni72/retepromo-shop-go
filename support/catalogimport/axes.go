@@ -24,7 +24,7 @@ func resolveNamedOptions(ctx context.Context, product *Product) error {
 		if err := checkAxisLabel(name); err != nil {
 			return err
 		}
-		optionID, err := findOrInsertLabel(ctx, options, db.Values{"name": name}, name)
+		optionID, err := findOrInsertLabel(ctx, options, db.Values{"name": name, "kind": catalog.OptionKind(name)}, name)
 		if err != nil {
 			return err
 		}

@@ -167,6 +167,7 @@ func save(r *web.Request, id int64) *web.Response {
 			}
 			return err
 		}
+		fields["kind"] = catalog.OptionKind(input.Name)
 		created, err := options.InsertGetID(ctx, fields)
 		if err != nil || len(input.Values) == 0 {
 			return err

@@ -11,6 +11,7 @@ import { useStoreLanguage } from '../../../composables/storeLanguage';
 import { type CatalogCard, type CatalogOption, type PublicBrand, type Specification } from '../../../types/catalog';
 import type { PhotoPresentation } from '../../../components/catalog/photos';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
+import ColorChoices from '../../../components/catalog/ColorChoices.vue';
 import ProductCards from '../../../components/catalog/ProductCards.vue';
 
 type Totals = { net: number; tax: number; gross: number };
@@ -195,7 +196,7 @@ function addToCart(event: SubmitEvent) {
     cartForm.post(path('/cart/items'), { preserveScroll: true });
 }
 
-function choices(index: number) {
+function available(index: number) {
     const axis = props.axes[index]!;
     const preceding = props.axes.slice(0, index);
     const candidates = props.variants.filter((v) =>
@@ -204,11 +205,12 @@ function choices(index: number) {
             return !value || v.value_ids[position - 1] === value;
         }),
     );
+    return (axis.values ?? []).filter((opt) => candidates.some((v) => v.value_ids[axis.position - 1] === opt.id));
+}
+function choices(index: number) {
     return [
-        { value: '', label: text('Scegli ', 'Select ') + axis.name.toLowerCase() },
-        ...(axis.values ?? [])
-            .filter((opt) => candidates.some((v) => v.value_ids[axis.position - 1] === opt.id))
-            .map((opt) => ({ value: String(opt.id), label: opt.name })),
+        { value: '', label: text('Scegli ', 'Select ') + props.axes[index]!.name.toLowerCase() },
+        ...available(index).map((opt) => ({ value: String(opt.id), label: opt.name })),
     ];
 }
 function choose(index: number, value: string) {
@@ -420,17 +422,27 @@ function choosePhoto(event: MouseEvent, url: string) {
                     :model-value="tariff.country"
                     @update:model-value="changeCountry"
                 />
-                <FormSelect
-                    v-for="(axis, index) in variants.length ? axes : []"
-                    :id="'option-' + axis.id"
-                    :key="axis.id"
-                    :name="'value_' + axis.position"
-                    :label="axis.name"
-                    :options="choices(index)"
-                    :model-value="String(selection.values[axis.position - 1] || '')"
-                    :disabled="axes.slice(0, index).some(({ position }) => !selection.values[position - 1])"
-                    @update:model-value="choose(index, $event || '')"
-                />
+                <template v-for="(axis, index) in variants.length ? axes : []" :key="axis.id">
+                    <ColorChoices
+                        v-if="axis.kind === 'color'"
+                        :name="'value_' + axis.position"
+                        :label="axis.name"
+                        :values="available(index)"
+                        :model-value="String(selection.values[axis.position - 1] || '')"
+                        :disabled="axes.slice(0, index).some(({ position }) => !selection.values[position - 1])"
+                        @update:model-value="choose(index, $event || '')"
+                    />
+                    <FormSelect
+                        v-else
+                        :id="'option-' + axis.id"
+                        :name="'value_' + axis.position"
+                        :label="axis.name"
+                        :options="choices(index)"
+                        :model-value="String(selection.values[axis.position - 1] || '')"
+                        :disabled="axes.slice(0, index).some(({ position }) => !selection.values[position - 1])"
+                        @update:model-value="choose(index, $event || '')"
+                    />
+                </template>
                 <p v-if="variant" class="text-sm" aria-live="polite">SKU {{ variant.sku }}</p>
                 <Button v-if="!enhanced" type="submit" variant="sabbia" class="justify-self-start">{{
                     text('Aggiorna selezione', 'Update selection')

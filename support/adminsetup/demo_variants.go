@@ -15,6 +15,14 @@ func installDemoVariants(ctx context.Context, product int64, photos map[string]i
 	if err != nil {
 		return err
 	}
+	now := date.Now(ctx)
+	for name, hex := range map[string]string{"Rosso": "#b91c1c", "Blu": "#1e3a8a", "Salvia": "#9caf88"} {
+		if err := db.Table("catalog_brand_colors").Insert(ctx, db.Values{
+			"value_id": colors[name], "hex_codes": db.NewJSON([]string{hex}), "created_at": now, "updated_at": now,
+		}); err != nil {
+			return err
+		}
+	}
 	size, sizes, err := addDemoOption(ctx, "Taglia", []string{"S", "M", "L"})
 	if err != nil {
 		return err
@@ -41,7 +49,6 @@ func installDemoVariants(ctx context.Context, product int64, photos map[string]i
 		{"DEMO-SHIRT-SAGE-L", "Salvia", "L", "shirt-sage", 2690, 0, true},
 		{"DEMO-SHIRT-RED-L", "Rosso", "L", "shirt-red", 2690, 3, false},
 	}
-	now := date.Now(ctx)
 	for _, variant := range variants {
 		values := []int64{colors[variant.color], sizes[variant.size]}
 		id, err := db.Table("catalog_variants").InsertGetID(ctx, db.Values{
@@ -59,7 +66,7 @@ func installDemoVariants(ctx context.Context, product int64, photos map[string]i
 }
 
 func addDemoOption(ctx context.Context, name string, labels []string) (int64, map[string]int64, error) {
-	option, err := db.Table("catalog_options").InsertGetID(ctx, db.Values{"name": name})
+	option, err := db.Table("catalog_options").InsertGetID(ctx, db.Values{"name": name, "kind": catalog.OptionKind(name)})
 	if err != nil {
 		return 0, nil, err
 	}
