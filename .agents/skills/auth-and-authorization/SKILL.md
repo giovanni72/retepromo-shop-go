@@ -9,9 +9,9 @@ Consult the installed framework docs (locate via `.agents/skills/writing-laravel
 
 ## Authentication
 
-- Your user model in `models/user.go` provides `ID`, `Password`, and `RememberToken`. Always keep `json:"-"` on `Password` and `RememberToken` (and any other secret fields) so they never leak into Inertia props or JSON responses.
-- `auth.Session[models.User]{}` is appended to `m.Web` in `bootstrap/app.go`. Register one session middleware for one `User` type, and represent roles (like admin) on `User` and check them in policies rather than adding extra guards.
-- Retrieve the signed-in user with `models.CurrentUser(r)` (which returns `nil` for guests). Protect route groups with auth middleware—don't hand-roll session checks inside handlers.
+- The app has two separate surfaces, each with its own session cookie and user type: the admin uses `models.User` (`AdminOptions`, provider `models.AdminUsers`), the shop uses `models.Customer` (`ShopOptions`, provider `models.CustomerUsers`). Both are wired in `bootstrap/surfaces.go` via `inertiaMiddleware[U]`, which appends `auth.Session[U]{}` to `m.Web`. Don't add a third guard: represent admin roles on `User` and check them in policies.
+- Both user types implement `auth.Authenticatable` with value receivers (`AuthIdentifier`, `AuthPassword`, `AuthRememberToken`); `Customer` also implements `auth.MustVerifyEmail` (`HasVerifiedEmail`, `EmailForVerification`). `AuthIdentifier` must stay `strconv.FormatInt(ID, 10)` or existing sessions and remember cookies stop matching. Always keep `json:"-"` on `Password` and `RememberToken` (and any other secret fields) so they never leak into Inertia props or JSON responses.
+- Retrieve the signed-in user with `models.CurrentUser(r)` or `models.CurrentCustomer(r)` (both return `nil` for guests). Protect route groups with auth middleware—don't hand-roll session checks inside handlers.
 - Name core auth routes (such as `.Name("login")`) so guest redirects, password resets, and email verification links resolve to the right URLs.
 - Apply rate limiting to login, password reset, and verification endpoints.
 

@@ -3,6 +3,7 @@ package models
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +39,29 @@ type Customer struct {
 	RememberToken           *string      `json:"-"`
 	CreatedAt               time.Time    `json:"created_at"`
 	UpdatedAt               time.Time    `json:"updated_at"`
+}
+
+func (c Customer) AuthIdentifier() string {
+	return strconv.FormatInt(c.ID, 10)
+}
+
+func (c Customer) AuthPassword() string {
+	return c.Password
+}
+
+func (c Customer) AuthRememberToken() string {
+	if c.RememberToken == nil {
+		return ""
+	}
+	return *c.RememberToken
+}
+
+func (c Customer) HasVerifiedEmail() bool {
+	return c.EmailVerifiedAt != nil
+}
+
+func (c Customer) EmailForVerification() string {
+	return c.Email
 }
 
 func CurrentCustomer(ctx context.Context) *Customer {

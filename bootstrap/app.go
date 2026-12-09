@@ -2,7 +2,10 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"net/url"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -23,8 +26,10 @@ import (
 	"app/resources"
 	"app/routes"
 	"app/services"
+	"app/support/adminaccess"
 	"app/support/fiscal"
 	"app/support/regional"
+	"app/support/shoplocale"
 )
 
 func options() laravel.Options {
@@ -40,6 +45,7 @@ func options() laravel.Options {
 		Views: resources.Views,
 		Errors: web.Errors{
 			DontFlash: []string{"token"},
+			Render:    renderExpiredPage,
 		},
 
 		Drivers:    []db.Driver{postgres.Driver},
@@ -63,7 +69,7 @@ func registerMailers(app *laravel.Registrar) error {
 	return nil
 }
 
-func inertiaMiddleware[U any](share func(*web.Request) (inertia.Props, error), afterAuth ...web.Middleware) func(*laravel.Middleware, *config.Config) {
+func inertiaMiddleware[U auth.Authenticatable](share func(*web.Request) (inertia.Props, error), afterAuth ...web.Middleware) func(*laravel.Middleware, *config.Config) {
 	return func(m *laravel.Middleware, cfg *config.Config) {
 		if appURL, err := url.Parse(cfg.App.URL); err == nil && appURL.Hostname() != "" {
 			m.Replace(middleware.TrustHosts{Hosts: []string{appURL.Hostname()}})
@@ -97,4 +103,17 @@ func sharedProps(r *web.Request) inertia.Props {
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
 	}
+}
+
+// CSRF runs before inertia.Middleware: a 303 keeps PUT and DELETE forms from repeating their method on the way back.
+func renderExpiredPage(r *web.Request, err error) *web.Response {
+	if !errors.Is(err, middleware.ErrCSRFTokenMismatch) || r.Header.Get("X-Inertia") == "" {
+		return nil
+	}
+	text := shoplocale.Text
+	if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
+		text = adminaccess.Text
+	}
+	return web.Back().WithStatus(http.StatusSeeOther).
+		With("status", text(r, "La pagina è scaduta. Riprova.", "The page expired. Please try again."))
 }
