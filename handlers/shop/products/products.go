@@ -130,10 +130,6 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 	values, selected := selectedValues(variants, axes, [3]int64{filter.Value1, filter.Value2, filter.Value3})
-	var selectedImage string
-	if selected != nil {
-		selectedImage = selected.Image
-	}
 	urls := make([]string, 0, len(photos)+len(variants)+1)
 	urls = append(urls, item.Image)
 	urls = append(urls, photos...)
@@ -141,7 +137,7 @@ func Show(r *web.Request) *web.Response {
 		urls = append(urls, v.Image)
 	}
 	photoKeys := productPhotoKeys(urls)
-	if !allowedPhoto(filter.Photo, photoKeys, photos, item.Image, selectedImage) {
+	if !allowedPhoto(filter.Photo, photoKeys, photos, item.Image, variants, values) {
 		return web.Abort(404)
 	}
 	tariff, err := fiscal.Resolve(r, item.TaxClassID, filter.Country)
@@ -207,11 +203,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if query != nil {
-		related, err = storefront.Cards(query, storefront.Locale(r)).Get[storefront.Card](r)
+		related, err = storefront.Cards(r, query).Get[storefront.Card](r)
 		if err != nil {
 			return web.Fail(err)
 		}
-		if err := storefront.PrepareCards(r, related, tariff.Country); err != nil {
+		if err := storefront.PrepareCards(r, related, tariff.Country, nil); err != nil {
 			return web.Fail(err)
 		}
 	}

@@ -123,13 +123,21 @@ const specificationGroups = computed(() => {
     return [...groups.values()];
 });
 const basePhoto = computed(() => props.product.image || props.gallery[0] || '');
-const photos = computed(() => [
-    ...new Set([variant.value?.image || '', props.product.image, ...props.gallery].filter(Boolean)),
-]);
+// A partial choice, such as a colour without a size yet, shows the photo of its first matching variant.
+const choicePhoto = computed(() => {
+    if (variant.value) return variant.value.image || '';
+    const chosen = props.selection.values;
+    if (!chosen.some(Boolean)) return '';
+    return (
+        props.variants.find((v) => v.image && chosen.every((value, i) => !value || v.value_ids[i] === value))?.image ||
+        ''
+    );
+});
+const photos = computed(() => [...new Set([choicePhoto.value, props.product.image, ...props.gallery].filter(Boolean))]);
 const photo = computed(
     () =>
         photos.value.find((url) => props.photoKeys[url] === props.selection.photo) ||
-        variant.value?.image ||
+        choicePhoto.value ||
         basePhoto.value,
 );
 const price = computed(

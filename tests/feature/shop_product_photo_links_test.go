@@ -63,6 +63,8 @@ func TestProductPhotoLinksStayBoundToVisiblePhotosAndVariants(t *testing.T) {
 	shop.Get("/en"+variantURL).AssertProp("selection.values", []int64{red, small}).AssertProp("selection.photo", keys[asset(variantImage)])
 	shop.Get(public + "?photo=" + foreignKey).AssertNotFound()
 	shop.Get(public + "?" + chooseBlue + "&photo=" + keys[asset(variantImage)]).AssertNotFound()
+	shop.Get(public+fmt.Sprintf("?value_1=%d&photo=%s", red, keys[asset(variantImage)])).AssertProp("selection.values", []int64{red})
+	shop.Get(public + fmt.Sprintf("?value_1=%d&photo=%s", blue, keys[asset(variantImage)])).AssertNotFound()
 	shop.Get(public+"?"+chooseBlue+"&photo="+keys[asset(main)]).AssertProp("selection.values", []int64{blue, large})
 	shop.Get(public+fmt.Sprintf("?value_1=%d&value_2=%d", red, large)).AssertProp("selection.values", []int64{red})
 	shop.Get(public + "?quantity=1000000").AssertStatus(400)

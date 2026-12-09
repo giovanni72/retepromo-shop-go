@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { Swatch } from '../../types/catalog';
 
-const props = withDefaults(defineProps<{ swatch?: Swatch | null; size?: 'sm' | 'md' }>(), { size: 'md' });
+const props = withDefaults(defineProps<{ swatch?: Swatch | null; size?: 'sm' | 'card' | 'md' }>(), { size: 'md' });
 
 // Two or three hex codes are bicolour or melange garments: split the disc into equal slices.
 const background = computed(() => {
@@ -20,7 +20,7 @@ const background = computed(() => {
         v-if="background"
         aria-hidden="true"
         class="inline-block shrink-0 rounded-full ring-1 ring-zinc-900/15 ring-inset"
-        :class="size === 'sm' ? 'size-4' : 'size-8'"
+        :class="{ sm: 'size-4', card: 'size-5', md: 'size-8' }[size]"
         :style="{ background }"
     />
 </template>

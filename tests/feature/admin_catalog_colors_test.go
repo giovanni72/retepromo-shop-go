@@ -55,7 +55,7 @@ func TestAdminManagesGeneralAndBrandColors(t *testing.T) {
 		AssertRedirect(colors + brandQuery + "&q=nav")
 	admin.Get(colors+brandQuery).AssertProp("values.total", 1).AssertProp("values.data.0.color.hex_codes.1", "#ffffff").
 		AssertProp("values.data.0.general.hex_codes.0", "#1f2a44")
-	admin.Get(colors + "?missing=1").AssertProp("values.total", 0)
+	admin.Get(colors+"?missing=1").AssertProp("values.total", 0)
 
 	admin.DeleteJSON(navyURL, nil).AssertRedirect(colors)
 	admin.DeleteJSON(navyURL, nil).AssertNotFound()

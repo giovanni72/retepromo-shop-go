@@ -80,12 +80,22 @@ func productPhotoKeys(urls []string) map[string]string {
 	return keys
 }
 
-func allowedPhoto(key string, keys map[string]string, gallery []string, primary, variant string) bool {
-	if key == "" || key == keys[primary] || key == keys[variant] {
+// allowedPhoto accepts the product photos and those of the variants matching the choice so far:
+// a colour alone already shows the photo of its first variant.
+func allowedPhoto(key string, keys map[string]string, gallery []string, primary string, variants []variant, selected []int64) bool {
+	if key == "" || key == keys[primary] {
 		return true
 	}
 	for _, url := range gallery {
 		if key == keys[url] {
+			return true
+		}
+	}
+	if len(selected) == 0 {
+		return false
+	}
+	for _, v := range variants {
+		if v.Image != "" && key == keys[v.Image] && matchesSelection(v.ValueIDs.V, selected) {
 			return true
 		}
 	}

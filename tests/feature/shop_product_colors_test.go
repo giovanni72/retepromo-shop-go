@@ -58,6 +58,39 @@ func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 		AssertPropMissing("axes.0.values.2.swatch").
 		AssertPropMissing("axes.1.values.0.swatch")
 
+	if _, err := db.Table("catalog_variants").WhereEq("sku", fmt.Sprintf("TS-%d", navy)).Update(ctx, db.Values{"image_key": "https://cdn.example.test/navy.jpg"}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/products").AssertProp("products.data.0.color_count", 3).
+		AssertProp("products.data.0.colors.0.name", "Navy").AssertProp("products.data.0.colors.0.position", 1).
+		AssertProp("products.data.0.colors.0.image", "https://cdn.example.test/navy.jpg").
+		AssertProp("products.data.0.colors.0.swatch.code", "32").
+		AssertProp("products.data.0.colors.1.image", "").
+		AssertProp("products.data.0.colors.2.swatch", nil)
+	shop.Get(fmt.Sprintf("/products/t-shirt?value_1=%d", navy)).AssertOK().AssertProp("selection.values.0", navy)
+
+	group := insert("customer_groups", db.Values{"name_it": "Ospiti", "name_en": "Guests", "quantity_discounts_enabled": true})
+	for quantity, points := range map[int]int{10: 1000, 50: 2000} {
+		if err := db.Table("customer_group_quantity_tiers").Insert(ctx, db.Values{"group_id": group, "minimum_quantity": quantity, "basis_points": points}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Table("shop_checkout_settings").WhereEq("id", 1).Update(ctx, db.Values{"guest_group_id": group}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(ctx, db.Values{"description": "  Cotone\n\npettinato  "}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/products").AssertProp("filters.view", "grid").AssertProp("products.data.0.model", "TS").
+		AssertProp("products.data.0.summary", "Cotone pettinato").AssertProp("products.data.0.brand_name", "Fruit").
+		AssertProp("products.data.0.sizes.name", "Taglia").AssertProp("products.data.0.sizes.values", []string{"L"}).
+		AssertProp("products.data.0.price_cents", 500).
+		AssertProp("products.data.0.tiers.0.quantity", 10).AssertProp("products.data.0.tiers.0.price_cents", 450).
+		AssertProp("products.data.0.tiers.1.quantity", 50).AssertProp("products.data.0.tiers.1.price_cents", 400)
+	shop.Get("/products?view=list").AssertProp("filters.view", "list").AssertProp("products.first_page_url", "http://example.com/products?view=list&per_page=21&page=1")
+	shop.Get("/products").AssertProp("filters.view", "list")
+	shop.Get("/products?view=tabella").AssertStatus(400)
+
 	if _, err := db.Table("catalog_brand_colors").WhereEq("id", brandNavy).Update(ctx, db.Values{"active": false}); err != nil {
 		t.Fatal(err)
 	}

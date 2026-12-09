@@ -13,12 +13,16 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/support/cart"
 	"app/support/catalog"
 	"app/support/shoplocale"
 	"app/support/storefront"
 )
 
-const catalogPageSizeCookie = "retepromo_catalog_page_size"
+const (
+	catalogPageSizeCookie = "retepromo_catalog_page_size"
+	catalogViewCookie     = "retepromo_catalog_view"
+)
 
 var catalogPageSizes = []int{21, 42, 63, 84}
 
@@ -77,11 +81,22 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 	if !valid {
 		return web.Abort(400)
 	}
+	requestedView := input.View
+	if requestedView == "" {
+		input.View = r.CookieValue(catalogViewCookie)
+	}
+	if input.View != storefront.ListView {
+		input.View = "grid"
+	}
 	pagination := r.Page(size)
 	if fixed == storefront.Search {
 		pagination.URL, _ = url.Parse(shoplocale.For(r).Path(storefront.Locale(r), basePath))
 	}
-	listing, err := storefront.ListProducts(r, input.CatalogFilters, pagination, fixed)
+	group, err := cart.RequestOwner(r).QuantitySchedule(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	listing, err := storefront.ListProducts(r, input.CatalogFilters, pagination, fixed, group.Tiers)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -93,12 +108,19 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 		"brands": listing.Brands, "selectedBrand": listing.SelectedBrand, "selectedCategory": listing.SelectedCategory,
 		"pageSizes": catalogPageSizes, "basePath": basePath, "scope": fixed, "publicOrigin": storefront.Origin(r),
 	}).WithHeader("Cache-Control", "private, no-store")
-	return input.rememberPageSize(r, page, size)
+	page = input.rememberPageSize(r, page, size)
+	if requestedView != "" && requestedView != r.CookieValue(catalogViewCookie) {
+		preference := cookie.New(catalogViewCookie, input.View, 180*24*time.Hour)
+		preference.Path = "/"
+		page = page.WithCookie(preference)
+	}
+	return page
 }
 
 func (input *ListingInput) normalize() bool {
 	if !utf8.ValidString(input.Search) || utf8.RuneCountInString(input.Search) > 120 || strings.ContainsFunc(input.Search, unicode.IsControl) ||
-		(input.Category != "" && !catalog.ValidSlug(input.Category)) || (input.Brand != "" && !catalog.ValidSlug(input.Brand)) {
+		(input.Category != "" && !catalog.ValidSlug(input.Category)) || (input.Brand != "" && !catalog.ValidSlug(input.Brand)) ||
+		(input.View != "" && input.View != "grid" && input.View != storefront.ListView) {
 		return false
 	}
 	input.Search = strings.TrimSpace(input.Search)

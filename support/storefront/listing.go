@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/pagination"
 
 	"app/support/catalog"
+	"app/support/customergroups"
 	"app/support/shoplocale"
 )
 
@@ -17,7 +18,10 @@ type CatalogFilters struct {
 	Category  string `json:"category"`
 	Brand     string `json:"brand"`
 	Available bool   `json:"available"`
+	View      string `json:"view"`
 }
+
+const ListView = "list"
 
 type CatalogScope string
 
@@ -42,6 +46,9 @@ func (filters CatalogFilters) Query(fixed CatalogScope) url.Values {
 	if filters.Available {
 		values.Set("available", "true")
 	}
+	if filters.View == ListView {
+		values.Set("view", ListView)
+	}
 	return values
 }
 
@@ -53,7 +60,7 @@ type CatalogListing struct {
 	SelectedCategory *catalog.PublicCategory
 }
 
-func ListProducts(ctx context.Context, filters CatalogFilters, page pagination.Page, fixed CatalogScope) (CatalogListing, error) {
+func ListProducts(ctx context.Context, filters CatalogFilters, page pagination.Page, fixed CatalogScope, tiers []customergroups.Tier) (CatalogListing, error) {
 	nested := db.From(ctx).InTransaction()
 	return db.TransactionValue(ctx, func(ctx context.Context) (CatalogListing, error) {
 		if !nested {
@@ -61,11 +68,11 @@ func ListProducts(ctx context.Context, filters CatalogFilters, page pagination.P
 				return CatalogListing{}, err
 			}
 		}
-		return catalogListing(ctx, filters, page, fixed)
+		return catalogListing(ctx, filters, page, fixed, tiers)
 	})
 }
 
-func catalogListing(ctx context.Context, filters CatalogFilters, page pagination.Page, fixed CatalogScope) (CatalogListing, error) {
+func catalogListing(ctx context.Context, filters CatalogFilters, page pagination.Page, fixed CatalogScope, tiers []customergroups.Tier) (CatalogListing, error) {
 	var result CatalogListing
 	locale := shoplocale.Current(ctx)
 	if fixed == Category {
@@ -122,12 +129,12 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 		return result, err
 	}
 	page.Number = min(max(1, page.Number), max(1, (total+page.Size-1)/page.Size))
-	cards, err := Cards(query, locale).OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").
+	cards, err := Cards(ctx, query).OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").
 		Limit(page.Size).Offset(page.Offset()).Get[Card](ctx)
 	if err != nil {
 		return result, err
 	}
-	if err := PrepareCards(ctx, cards, ""); err != nil {
+	if err := PrepareCards(ctx, cards, "", tiers); err != nil {
 		return result, err
 	}
 	values := filters.Query(fixed)

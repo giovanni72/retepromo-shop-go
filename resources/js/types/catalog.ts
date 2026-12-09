@@ -21,7 +21,7 @@ export type StoreNavigation = {
     more_brands: boolean;
 };
 export type CatalogReferences = { categories: Choice[]; brands: Choice[]; taxClasses: Choice[] };
-export type CatalogFilters = { q: string; category: string; brand: string; available: boolean };
+export type CatalogFilters = { q: string; category: string; brand: string; available: boolean; view: 'grid' | 'list' };
 export type Swatch = { code: string; hex_codes: string[] | null; image: string };
 export type OptionValue = { id: number; name: string; sort_order: number; swatch?: Swatch };
 export type CatalogOption = {
@@ -124,6 +124,24 @@ export type CatalogCard = {
     configured: boolean;
     available: boolean;
     price_cents: number;
+    colors?: CardColor[] | null;
+    color_count: number;
+    model: string;
+    summary: string;
+    brand_name: string;
+    brand_logo: string;
+    brand_logo_photo?: PhotoPresentation;
+    sizes?: { name: string; values: string[] } | null;
+    tiers?: { quantity: number; price_cents: number }[] | null;
+};
+export type CardColor = {
+    value_id: number;
+    position: number;
+    name: string;
+    name_en: string;
+    swatch: Swatch | null;
+    image: string;
+    photo?: PhotoPresentation;
 };
 export type AttributeGroup = { id: number; name: string; name_en: string; sort_order: number };
 export type AttributeDefinition = AttributeGroup & { group_id: number };

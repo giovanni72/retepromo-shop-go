@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import Button from '../../../components/Button.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
+import Icon from '../../../components/Icon.vue';
 import ProductCards from '../../../components/catalog/ProductCards.vue';
 import StorePageHead from '../../../components/catalog/StorePageHead.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
@@ -57,6 +58,19 @@ const hasFilters = computed(() =>
         props.filters.available,
     ),
 );
+function viewUrl(view: 'grid' | 'list') {
+    const query = new URLSearchParams();
+    if (props.scope !== 'search' && props.filters.q) query.set('q', props.filters.q);
+    if (props.scope !== 'category' && props.filters.category) query.set('category', props.filters.category);
+    if (props.scope !== 'brand' && props.filters.brand) query.set('brand', props.filters.brand);
+    if (props.filters.available) query.set('available', 'true');
+    query.set('view', view);
+    return path(props.basePath) + '?' + query;
+}
+const views = [
+    { value: 'grid', icon: 'dashboard', label: ['Griglia', 'Grid'] },
+    { value: 'list', icon: 'list', label: ['Elenco', 'List'] },
+] as const;
 const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: string) => [
     { value: '', label: empty },
     ...(selected && !items.some((item) => item.slug === selected)
@@ -134,6 +148,7 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
         :action="path('/search')"
         :options="{ preserveScroll: true }"
     >
+        <input v-if="filters.view === 'list'" name="view" type="hidden" value="list" />
         <input v-if="scope === 'category'" name="category" type="hidden" :value="filters.category" />
         <template v-if="scope === 'brand'">
             <input name="brand" type="hidden" :value="filters.brand" />
@@ -190,10 +205,28 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
             >{{ text('Azzera filtri', 'Clear filters') }}</Link
         >
     </Form>
-    <p v-if="products.total" class="text-sm text-zinc-600" role="status">
-        {{ products.from }}–{{ products.to }} {{ text('di', 'of') }} {{ products.total }}
-    </p>
-    <ProductCards v-if="products.data.length" :cards="products.data" />
+    <div v-if="products.total" class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-zinc-600" role="status">
+            {{ products.from }}–{{ products.to }} {{ text('di', 'of') }} {{ products.total }}
+        </p>
+        <nav
+            class="flex rounded-lg border border-zinc-200 bg-white p-0.5"
+            :aria-label="text('Visualizzazione dei prodotti', 'Product view')"
+        >
+            <Link
+                v-for="option in views"
+                :key="option.value"
+                :href="viewUrl(option.value)"
+                preserve-scroll
+                class="flex min-h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold"
+                :class="filters.view === option.value ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100'"
+                :aria-current="filters.view === option.value ? 'true' : undefined"
+            >
+                <Icon :name="option.icon" size="sm" />{{ text(option.label[0], option.label[1]) }}
+            </Link>
+        </nav>
+    </div>
+    <ProductCards v-if="products.data.length" :cards="products.data" :view="filters.view" :columns="3" />
     <p v-else>
         {{
             scope === 'search'
