@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -42,6 +43,7 @@ var koalaErrors = map[string]error{
 	"languages":      koalaprotocol.ErrLanguages,
 	"brand_limit":    koalaprotocol.ErrBrandLimit,
 	"category_limit": koalaprotocol.ErrCategoryLimit,
+	"color_limit":    koalaprotocol.ErrColorLimit,
 	"file_missing":   koalaprotocol.ErrFTPFileMissing,
 	"image_invalid":  koalaprotocol.ErrFTPImageInvalid,
 }
@@ -78,6 +80,8 @@ func (c *KoalaClient) Ready(ctx context.Context) error {
 func (c *KoalaClient) BrandRows(ctx context.Context, database koalaprotocol.Database, withLogos bool) ([]koalaprotocol.Brand, error) {
 	return koalaRows[koalaprotocol.Brand](ctx, c, "/brands", koalaCatalogRequest{Database: database, WithImages: withLogos}, 1000)
 }
+
+var errKoalaRouteMissing = errors.New("il modulo Koala installato non offre questa lettura")
 
 const koalaNextCursor = "X-Koala-Next-Cursor"
 const koalaHasMore = "X-Koala-Has-More"
@@ -120,6 +124,15 @@ func koalaProductPage(rows []koalaprotocol.Product, cursor int64, header http.He
 
 func (c *KoalaClient) Categories(ctx context.Context, database koalaprotocol.Database) ([]koalaprotocol.Category, error) {
 	return koalaRows[koalaprotocol.Category](ctx, c, "/categories", koalaCatalogRequest{Database: database}, 1000)
+}
+
+// BrandColors reads no colours from a module older than the colour endpoint, so brands still import.
+func (c *KoalaClient) BrandColors(ctx context.Context, database koalaprotocol.Database) ([]koalaprotocol.BrandColor, error) {
+	colors, err := koalaRows[koalaprotocol.BrandColor](ctx, c, "/brand-colors", koalaCatalogRequest{Database: database}, koalaprotocol.ColorLimit)
+	if errors.Is(err, errKoalaRouteMissing) {
+		return []koalaprotocol.BrandColor{}, nil
+	}
+	return colors, err
 }
 
 func (c *KoalaClient) Download(ctx context.Context, server koalaprotocol.FileServer, path string) ([]byte, error) {
@@ -170,6 +183,9 @@ func (c *KoalaClient) callResponse(ctx context.Context, method, path string, inp
 		return response, nil
 	}
 	response.Body.Close()
+	if response.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("%w: %w", fallback, errKoalaRouteMissing)
+	}
 	if response.StatusCode == http.StatusUnprocessableEntity {
 		if err := koalaErrors[response.Header.Get(koalaErrorHeader)]; err != nil {
 			return nil, err
@@ -242,6 +258,9 @@ func koalaHandler(token string, descriptor Descriptor, connector koalaprotocol.C
 	})
 	mux.HandleFunc("POST /categories", serveKoalaRows(func(ctx context.Context, request koalaCatalogRequest) ([]koalaprotocol.Category, error) {
 		return connector.Categories(ctx, request.Database)
+	}))
+	mux.HandleFunc("POST /brand-colors", serveKoalaRows(func(ctx context.Context, request koalaCatalogRequest) ([]koalaprotocol.BrandColor, error) {
+		return connector.BrandColors(ctx, request.Database)
 	}))
 	mux.HandleFunc("POST /image", func(w http.ResponseWriter, r *http.Request) {
 		var input koalaImageRequest

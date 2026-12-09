@@ -19,9 +19,10 @@ var brands = db.Table("catalog_brands")
 var errAmbiguousBrand = errors.New("Più marchi locali corrispondono al nome Koala.")
 
 type brandRow struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	Logo string `json:"logo"`
+	ID     int64                `json:"id"`
+	Name   string               `json:"name"`
+	Logo   string               `json:"logo"`
+	Colors []catalog.BrandColor `json:"colors,omitempty"`
 }
 
 type brandResult struct {
@@ -35,12 +36,12 @@ func (b brandResult) hasLogo() bool {
 	return (b.LogoURL != nil && *b.LogoURL != "") || b.MediaID != nil
 }
 
-func stageBrands(ctx context.Context, job catalogimport.Job, source []koalasource.Brand) error {
+func stageBrands(ctx context.Context, job catalogimport.Job, source []koalasource.Brand, colors map[int64][]catalog.BrandColor) error {
 	now := date.Now(ctx)
 	rows := make([]db.Values, 0, len(source))
 	state := "completed"
 	for _, from := range source {
-		brand := brandRow{ID: from.ID, Name: plainName(from.Name), Logo: from.Logo}
+		brand := brandRow{ID: from.ID, Name: plainName(from.Name), Logo: from.Logo, Colors: colors[from.ID]}
 		values := db.Values{"job_id": job.ID, "source_id": strconv.FormatInt(brand.ID, 10), "name": brand.Name,
 			"model": "", "state": "failed", "problem": "Il marchio sorgente contiene campi non validi.", "processed_at": now, "payload": nil}
 		if brand.ID > 0 && (catalog.ReferenceText{Name: brand.Name}).Validate("") == nil {
@@ -150,8 +151,16 @@ func applyBrand(ctx context.Context, job catalogimport.Job, row brandRow) (brand
 	if _, err := brandReceipts.InsertOrIgnore(ctx, db.Values{"source": job.Source, "source_id": row.ID, "brand_id": local.ID}); err != nil {
 		return brandResult{}, "", err
 	}
+	owner := &local.ID
+	if generalBrand(row.Name) {
+		owner = nil
+	}
+	recolored, err := catalog.SaveBrandColors(ctx, owner, row.Colors)
+	if err != nil {
+		return brandResult{}, "", err
+	}
 	state := "skipped"
-	if changed {
+	if changed || recolored > 0 {
 		state = "imported"
 	}
 	return local, state, nil

@@ -84,3 +84,6 @@ INSERT INTO ko_category_description VALUES
     (11,91,'Felpe','&lt;p&gt;Per tutte le stagioni&lt;/p&gt;'), (11,12,'Sweatshirts','For all seasons'),
     (90,91,'Abbigliamento &amp; accessori','Descrizione sorgente'), (90,12,'Clothing &amp; accessories','Source description'),
     (91,91,'Abbigliamento &amp; accessori','Seconda radice'), (91,12,'Clothing &amp; accessories','Second root');
+CREATE TABLE ko_manufacturer_color(manufacturer_color_id BIGINT PRIMARY KEY, manufacturer_id BIGINT, name VARCHAR(255), code VARCHAR(255), hex_color VARCHAR(255));
+INSERT INTO ko_manufacturer_color VALUES
+    (1,1,'Rosso','R1','["#C8102E"]'), (2,1,'Leopardato','','["leopardato.jpg"]');

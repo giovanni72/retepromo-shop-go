@@ -27,6 +27,13 @@ func (testKoalaConnector) BrandRows(_ context.Context, db koalaprotocol.Database
 	return []koalaprotocol.Brand{{ID: 1, Name: "Marchio", Logo: "brand/logo.png"}}, nil
 }
 
+func (testKoalaConnector) BrandColors(_ context.Context, db koalaprotocol.Database) ([]koalaprotocol.BrandColor, error) {
+	if db.Password != "fixture-secret" {
+		return nil, koalaprotocol.ErrColorLimit
+	}
+	return []koalaprotocol.BrandColor{{BrandID: 1, Name: "Navy", Code: "32", Hex: `["#1F2A44"]`}}, nil
+}
+
 func (testKoalaConnector) Download(_ context.Context, _ koalaprotocol.FileServer, name string) ([]byte, error) {
 	if name == "absent.png" {
 		return nil, koalaprotocol.ErrFTPFileMissing
@@ -97,6 +104,13 @@ func TestKoalaClientPreservesLogosAndFTPOutcomes(t *testing.T) {
 	if _, err := module.BrandRows(ctx, koalaprotocol.Database{}, false); !errors.Is(err, koalaprotocol.ErrLanguages) {
 		t.Fatalf("unexpected language error: %v", err)
 	}
+	colors, err := module.BrandColors(ctx, koalaprotocol.Database{Password: "fixture-secret"})
+	if err != nil || len(colors) != 1 || colors[0] != (koalaprotocol.BrandColor{BrandID: 1, Name: "Navy", Code: "32", Hex: `["#1F2A44"]`}) {
+		t.Fatalf("unexpected Koala colours: %+v %v", colors, err)
+	}
+	if _, err := module.BrandColors(ctx, koalaprotocol.Database{}); !errors.Is(err, koalaprotocol.ErrColorLimit) {
+		t.Fatalf("unexpected colour limit error: %v", err)
+	}
 	content, err := module.Download(ctx, koalaprotocol.FileServer{}, "logo.png")
 	if err != nil || !bytes.Equal(content, []byte{0, 248, 20}) {
 		t.Fatalf("unexpected Koala image: %v %v", content, err)
@@ -119,4 +133,25 @@ type testKoalaResponse string
 
 func (r testKoalaResponse) RoundTrip(*http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(string(r)))}, nil
+}
+
+type testKoalaStatus int
+
+func (s testKoalaStatus) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: int(s), Body: io.NopCloser(strings.NewReader(""))}, nil
+}
+
+func TestKoalaClientReadsNoColoursFromAnOlderModule(t *testing.T) {
+	older := &KoalaClient{client: &http.Client{Transport: testKoalaStatus(http.StatusNotFound)}}
+	colors, err := older.BrandColors(t.Context(), koalaprotocol.Database{})
+	if err != nil || colors == nil || len(colors) != 0 {
+		t.Fatalf("an older module must yield no colours: %v %v", colors, err)
+	}
+	if _, err := older.BrandRows(t.Context(), koalaprotocol.Database{}, false); !errors.Is(err, koalaprotocol.ErrUnavailable) {
+		t.Fatalf("a missing brand route must stay unavailable: %v", err)
+	}
+	broken := &KoalaClient{client: &http.Client{Transport: testKoalaStatus(http.StatusBadGateway)}}
+	if _, err := broken.BrandColors(t.Context(), koalaprotocol.Database{}); !errors.Is(err, koalaprotocol.ErrUnavailable) {
+		t.Fatalf("a failing module must stay unavailable: %v", err)
+	}
 }

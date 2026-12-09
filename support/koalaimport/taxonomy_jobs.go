@@ -206,11 +206,15 @@ func (claim taxonomyClaim) finish(ctx context.Context, operation func(context.Co
 func readTaxonomy(ctx context.Context, claim taxonomyClaim) error {
 	if claim.job.Kind == catalogimport.Brands {
 		brands, err := claim.source.BrandRows(ctx, claim.request.FTPKey != nil)
+		var colors []koalasource.BrandColor
+		if err == nil {
+			colors, err = claim.source.BrandColors(ctx)
+		}
 		return claim.finish(ctx, func(ctx context.Context, job catalogimport.Job) error {
 			if err != nil {
 				return taxonomyReadFailure(ctx, job, err)
 			}
-			return stageBrands(ctx, job, brands)
+			return stageBrands(ctx, job, brands, brandColors(colors))
 		})
 	}
 	categories, err := claim.source.Categories(ctx)
@@ -239,7 +243,7 @@ func readTaxonomy(ctx context.Context, claim taxonomyClaim) error {
 
 func taxonomyReadFailure(ctx context.Context, job catalogimport.Job, err error) error {
 	switch {
-	case errors.Is(err, koalasource.ErrCategoryLimit), errors.Is(err, koalasource.ErrBrandLimit):
+	case errors.Is(err, koalasource.ErrCategoryLimit), errors.Is(err, koalasource.ErrBrandLimit), errors.Is(err, koalasource.ErrColorLimit):
 		return failSnapshot(ctx, job, err.Error())
 	case errors.Is(err, koalasource.ErrLanguages):
 		return catalogimport.PauseJob(ctx, job, "source_language")

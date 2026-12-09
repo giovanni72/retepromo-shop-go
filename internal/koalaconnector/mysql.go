@@ -343,3 +343,37 @@ func (c *Connector) Categories(ctx context.Context, s koalaprotocol.Database) ([
 		return result, nil
 	})
 }
+
+func (c *Connector) BrandColors(ctx context.Context, s koalaprotocol.Database) ([]koalaprotocol.BrandColor, error) {
+	return readOnly(ctx, c, s, func(ctx context.Context, tx *sql.Tx) ([]koalaprotocol.BrandColor, error) {
+		var tables int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables
+			WHERE table_schema = DATABASE() AND table_name = 'ko_manufacturer_color'`).Scan(&tables); err != nil {
+			return nil, koalaprotocol.ErrUnavailable
+		}
+		result := []koalaprotocol.BrandColor{}
+		if tables == 0 {
+			return result, nil
+		}
+		rows, err := tx.QueryContext(ctx, `SELECT manufacturer_id, LEFT(COALESCE(name,''),121), LEFT(COALESCE(code,''),121), LEFT(COALESCE(hex_color,''),256)
+			FROM ko_manufacturer_color ORDER BY manufacturer_color_id LIMIT `+strconv.Itoa(koalaprotocol.ColorLimit+1))
+		if err != nil {
+			return nil, koalaprotocol.ErrUnavailable
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var color koalaprotocol.BrandColor
+			if err := rows.Scan(&color.BrandID, &color.Name, &color.Code, &color.Hex); err != nil {
+				return nil, koalaprotocol.ErrUnavailable
+			}
+			result = append(result, color)
+		}
+		if rows.Err() != nil {
+			return nil, koalaprotocol.ErrUnavailable
+		}
+		if len(result) > koalaprotocol.ColorLimit {
+			return nil, koalaprotocol.ErrColorLimit
+		}
+		return result, nil
+	})
+}

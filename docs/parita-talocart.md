@@ -707,7 +707,11 @@ modifiche locali alle categorie già ricevute.
 
 I marchi vengono riconosciuti per ricevuta o per nome italiano o inglese
 univoco. I marchi mancanti vengono creati e il lotto registra le corrispondenze
-ambigue. Con FTPS e il permesso di modifica della libreria immagini, l’opzione
+ambigue. Lo stesso lotto legge `ko_manufacturer_color`: ogni colore con
+almeno un esadecimale valido diventa un valore dell’opzione **Colore** con il
+proprio aspetto per quel marchio, mentre i colori del produttore **Generico**
+diventano i colori generali usati quando il marchio non ne ha uno proprio. I
+nomi di file al posto degli esadecimali vengono ignorati. Con FTPS e il permesso di modifica della libreria immagini, l’opzione
 **Completa i loghi mancanti** salva i file nella libreria e li collega ai marchi.
 I loghi esistenti vengono conservati. Il logo di un marchio attivo è disponibile
 nella scheda prodotto e nel catalogo filtrato per marchio.

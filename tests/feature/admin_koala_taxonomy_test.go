@@ -123,6 +123,9 @@ func TestKoalaBrandsImportAndFillLogosWithoutOverwritingLocalBrand(t *testing.T)
 	fileID := catalogID(t, admin, "media_files", "name", "marchio.png")
 	admin.AssertDatabaseHas("catalog_brands", db.Values{"id": brand, "logo_media_id": fileID})
 	admin.AssertDatabaseHas("catalog_brands_translations", db.Values{"entity_id": brand, "name": "Marchio sorgente"})
+	red := catalogID(t, admin, "catalog_option_values", "name", "Rosso")
+	admin.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": red, "brand_id": brand, "code": "R1"}).
+		AssertDatabaseCount("catalog_brand_colors", 1)
 	admin.AssertDatabaseHas("catalog_brands", db.Values{"name": "Marchio guasto", "logo_media_id": nil})
 	slug, err := db.Table("catalog_brands").WhereEq("id", brand).Value[string](ctx, "slug")
 	if err != nil {

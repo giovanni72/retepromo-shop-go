@@ -24,6 +24,10 @@ var (
 
 var ErrCategoryLimit = errors.New("La sorgente supera il limite di 1000 categorie.")
 
+const ColorLimit = 20000
+
+var ErrColorLimit = errors.New("La sorgente supera il limite di 20000 colori dei marchi.")
+
 var ErrNotConfigured = errors.New("configura il database Koala")
 
 const MaxImageBytes = 8 << 20
@@ -53,6 +57,7 @@ type Connector interface {
 	BrandRows(context.Context, Database, bool) ([]Brand, error)
 	Page(context.Context, Database, int64, int64, bool) (ProductPage, error)
 	Categories(context.Context, Database) ([]Category, error)
+	BrandColors(context.Context, Database) ([]BrandColor, error)
 	Download(context.Context, FileServer, string) ([]byte, error)
 }
 
@@ -66,6 +71,14 @@ type Brand struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	Logo string `json:"logo"`
+}
+
+// BrandColor is a raw ko_manufacturer_color row: Hex is the JSON array exactly as Koala stores it.
+type BrandColor struct {
+	BrandID int64  `json:"brand_id"`
+	Name    string `json:"name"`
+	Code    string `json:"code"`
+	Hex     string `json:"hex"`
 }
 
 type Translation struct {

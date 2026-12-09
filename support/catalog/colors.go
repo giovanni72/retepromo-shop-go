@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"go.laravel.com/db"
@@ -49,4 +50,64 @@ func Swatches(ctx context.Context, brandID *int64, valueIDs []int64) (map[int64]
 		swatches[row.ValueID] = &Swatch{Code: row.Code, HexCodes: row.HexCodes.V, Image: row.Image}
 	}
 	return swatches, nil
+}
+
+type BrandColor struct {
+	Name     string   `json:"name"`
+	Code     string   `json:"code"`
+	HexCodes []string `json:"hex_codes"`
+}
+
+// SaveBrandColors upserts the colours of a brand, or the general colours when brandID is nil, onto
+// the values of the colour option, creating the values so products imported later find them.
+func SaveBrandColors(ctx context.Context, brandID *int64, colors []BrandColor) (int64, error) {
+	if len(colors) == 0 {
+		return 0, nil
+	}
+	option, err := colorOption(ctx)
+	if err != nil {
+		return 0, err
+	}
+	// One statement cannot update the same row twice, so the first spelling of a name wins.
+	var names, codes, hexes []string
+	seen := make(map[string]bool, len(colors))
+	for _, color := range colors {
+		key := strings.ToLower(color.Name)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		hex, err := json.Marshal(color.HexCodes)
+		if err != nil {
+			return 0, err
+		}
+		names, codes, hexes = append(names, color.Name), append(codes, color.Code), append(hexes, string(hex))
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_option_values (option_id, name, sort_order)
+		SELECT ?, name, 0 FROM unnest(?::text[]) AS name ON CONFLICT DO NOTHING`, option, names); err != nil {
+		return 0, err
+	}
+	target := "(value_id, brand_id) WHERE brand_id IS NOT NULL"
+	if brandID == nil {
+		target = "(value_id) WHERE brand_id IS NULL"
+	}
+	result, err := db.Exec(ctx, `INSERT INTO catalog_brand_colors (value_id, brand_id, code, hex_codes, created_at, updated_at)
+		SELECT v.id, ?::bigint, c.code, c.hex::jsonb, now(), now()
+		FROM unnest(?::text[], ?::text[], ?::text[]) AS c(name, code, hex)
+		JOIN catalog_option_values v ON v.option_id = ? AND lower(v.name) = lower(c.name)
+		ON CONFLICT `+target+` DO UPDATE SET code = excluded.code, hex_codes = excluded.hex_codes, updated_at = excluded.updated_at
+		WHERE (catalog_brand_colors.code, catalog_brand_colors.hex_codes) IS DISTINCT FROM (excluded.code, excluded.hex_codes)`,
+		brandID, names, codes, hexes, option)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+func colorOption(ctx context.Context) (int64, error) {
+	options := db.Table("catalog_options")
+	if _, err := options.InsertOrIgnore(ctx, db.Values{"name": "Colore", "kind": OptionColor}); err != nil {
+		return 0, err
+	}
+	return options.WhereRaw("lower(name) = 'colore'").SharedLock().Value[int64](ctx, "id")
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"app/support/catalog"
 	"app/tests"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -75,5 +76,42 @@ func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 		if _, err := db.Table("catalog_brand_colors").InsertGetID(ctx, invalid); err == nil {
 			t.Fatalf("colore non valido accettato: %v", invalid)
 		}
+	}
+}
+
+func TestBrandColorsUpsertOnColourValues(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	brand, err := db.Table("catalog_brands").InsertGetID(ctx, db.Values{"name": "Gildan", "slug": "gildan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	colors := []catalog.BrandColor{
+		{Name: "Navy", Code: "32", HexCodes: []string{"#1f2a44"}},
+		{Name: "NAVY", Code: "99", HexCodes: []string{"#000000"}},
+		{Name: "Heather", HexCodes: []string{"#b4b4b4", "#d6d6d6"}},
+	}
+	save := func(owner *int64, colors []catalog.BrandColor, want int64) {
+		t.Helper()
+		changed, err := catalog.SaveBrandColors(ctx, owner, colors)
+		if err != nil || changed != want {
+			t.Fatalf("SaveBrandColors = %d, %v; want %d", changed, err, want)
+		}
+	}
+	save(&brand, colors, 2)
+	save(&brand, colors, 0)
+	save(nil, []catalog.BrandColor{{Name: "navy", HexCodes: []string{"#000080"}}}, 1)
+	colors[0].HexCodes = []string{"#1f2a45"}
+	save(&brand, colors, 1)
+
+	option := catalogID(t, shop, "catalog_options", "name", "Colore")
+	shop.AssertDatabaseHas("catalog_options", db.Values{"id": option, "kind": "color"}).
+		AssertDatabaseCount("catalog_option_values", 2).AssertDatabaseCount("catalog_brand_colors", 3)
+	navy := catalogID(t, shop, "catalog_option_values", "name", "Navy")
+	shop.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": brand, "code": "32"}).
+		AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": nil})
+	swatches, err := catalog.Swatches(ctx, &brand, []int64{navy})
+	if err != nil || swatches[navy] == nil || swatches[navy].HexCodes[0] != "#1f2a45" {
+		t.Fatalf("unexpected brand swatch: %+v %v", swatches[navy], err)
 	}
 }

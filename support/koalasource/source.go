@@ -13,6 +13,7 @@ var (
 	ErrLanguages       = koalaprotocol.ErrLanguages
 	ErrBrandLimit      = koalaprotocol.ErrBrandLimit
 	ErrCategoryLimit   = koalaprotocol.ErrCategoryLimit
+	ErrColorLimit      = koalaprotocol.ErrColorLimit
 	ErrFTPRead         = koalaprotocol.ErrFTPRead
 	ErrFTPFileMissing  = koalaprotocol.ErrFTPFileMissing
 	ErrFTPImageInvalid = koalaprotocol.ErrFTPImageInvalid
@@ -29,6 +30,7 @@ type (
 	Product     = koalaprotocol.Product
 	Variant     = koalaprotocol.Variant
 	Category    = koalaprotocol.Category
+	BrandColor  = koalaprotocol.BrandColor
 )
 
 type Source struct {
@@ -61,6 +63,13 @@ func (s Source) BrandRows(ctx context.Context, withLogos bool) ([]Brand, error) 
 		result[i] = Brand(row)
 	}
 	return result, nil
+}
+
+func (s Source) BrandColors(ctx context.Context) ([]BrandColor, error) {
+	if s.connector == nil {
+		return nil, ErrModuleDisabled
+	}
+	return s.connector.BrandColors(ctx, s.database())
 }
 
 func (s Source) Page(ctx context.Context, brand, cursor int64, withImages bool) (koalaprotocol.ProductPage, error) {
