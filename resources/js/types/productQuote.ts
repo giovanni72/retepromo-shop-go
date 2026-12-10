@@ -1,0 +1,30 @@
+import type { CatalogOption } from './catalog';
+
+export type QuoteAxis = CatalogOption & { position: number };
+export type QuoteVariant = { id: number; sku: string; value_ids: number[]; available: boolean };
+export type ConfiguratorData = {
+    minimum: number | null;
+    sample_sku: string;
+    examples: { quantity: number; neutral: number; printed: number | null; technique?: string; position?: string }[];
+};
+export type QuoteLine = { variant_id: number; quantity: number };
+export type QuoteOption = {
+    combination_id: number;
+    position_id: number;
+    position: string;
+    technique: string;
+    gross: string;
+    a3_gross: string | null;
+    setup_gross: string;
+    guaranteed: boolean;
+};
+export type QuotePrices = { quantity: number; currency: string; goods_gross: string; options: QuoteOption[] };
+export type ProductQuote = {
+    lines: QuoteLine[];
+    prints: { combination_id: number; format: 'A3' | 'A4' | null }[];
+    currency: string;
+    quantity: number;
+    goodsGross: string;
+    printGross: string;
+    totalGross: string;
+};

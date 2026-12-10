@@ -46,7 +46,7 @@ func renderPreferences(r *web.Request, draft any, issues validation.Errors) *web
 		if err != nil {
 			return nil, err
 		}
-		priceModeLocked, err := db.Table("catalog_products").Exists(ctx)
+		priceModeLocked, err := fiscal.PriceModeLocked(ctx)
 		if err != nil {
 			return nil, err
 		}

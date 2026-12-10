@@ -63,7 +63,7 @@ func TestFiscalPreferencesProtectSavedAmountsAndPreviewCurrentRules(t *testing.T
 	admin.Post(preferences, form).AssertUnprocessable().AssertProp("issues.currency.0", "La valuta è vincolata da prodotti, ordini o importi già salvati.")
 	form.Set("currency", "CHF")
 	form.Set("price_mode", "inclusive")
-	admin.Post(preferences, form).AssertUnprocessable().AssertProp("issues.price_mode.0", "Con prodotti a catalogo, il cambio di modalità richiede una conversione dei prezzi.")
+	admin.Post(preferences, form).AssertUnprocessable().AssertProp("issues.price_mode.0", "Il cambio di modalità richiede una conversione dei prezzi di catalogo o di stampa già salvati.")
 
 	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettore simulatore IVA", "permissions": []string{"taxes.read"}}).AssertRedirect("/admin/settings/roles")
 	role := catalogID(t, admin, "admin_roles", "name", "Lettore simulatore IVA")

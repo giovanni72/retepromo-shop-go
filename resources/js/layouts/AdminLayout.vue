@@ -59,6 +59,11 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 permission: ['products.read'],
             },
             {
+                label: t('Personalizzazioni', 'Customizations'),
+                href: '/admin/catalog/customizations',
+                permission: ['products.read'],
+            },
+            {
                 label: t('Colori', 'Colours'),
                 href: '/admin/catalog/colors',
                 permission: ['products.read'],

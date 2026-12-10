@@ -1,0 +1,871 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
+import type {
+    ConfiguratorData,
+    ProductQuote,
+    QuoteAxis,
+    QuoteOption,
+    QuotePrices,
+    QuoteVariant,
+} from '../../types/productQuote';
+import { minorMoney } from '../../types/catalog';
+import ColorSwatch from './ColorSwatch.vue';
+import Button from '../Button.vue';
+import Icon from '../Icon.vue';
+import CatalogImage from './CatalogImage.vue';
+import type { PhotoPresentation } from './photos';
+import { compareValues } from './sizes';
+
+type Mode = 'neutral' | 'print';
+type Step = 'quantity' | 'print' | 'review';
+
+const props = defineProps<{
+    endpoint: string;
+    csrfToken: string;
+    country: string;
+    currency: string;
+    locale: 'it' | 'en';
+    axes: QuoteAxis[];
+    variants: QuoteVariant[];
+    firstQuantity: number;
+    packs: number;
+    catalog: ConfiguratorData;
+    selectedValues?: number[];
+    cartQuantity?: number;
+    productName: string;
+    productCode: string;
+    productImage?: string;
+    productPhoto?: PhotoPresentation;
+}>();
+const emit = defineEmits<{ change: [quote: ProductQuote | null] }>();
+const uid = useId();
+const t = (it: string, en: string) => (props.locale === 'en' ? en : it);
+const money = (cents: string | number | bigint, currency = props.currency) =>
+    minorMoney(String(cents), currency, props.locale === 'en' ? 'en-GB' : 'it-IT');
+const initialMode = (): Mode | null => (props.catalog.minimum === null ? 'neutral' : null);
+const mode = ref<Mode | null>(initialMode());
+const step = ref<Step>('quantity');
+const quantities = ref<Record<number, number | string>>({});
+const selections = ref<Record<number, { id: number; a3: boolean }>>({});
+const chosenGroup = ref<number>();
+const result = ref<QuotePrices>();
+const failure = ref('');
+const busy = ref(false);
+const retry = ref(0);
+const groupAxis = computed(
+    () => props.axes.find((a) => a.kind === 'color') ?? (props.axes.length > 1 ? props.axes[0] : undefined),
+);
+const groups = computed(() => {
+    const axis = groupAxis.value;
+    if (!axis) return [];
+    const ids = new Set(props.variants.map((v) => v.value_ids[axis.position - 1]));
+    return (axis.values ?? []).filter((v) => ids.has(v.id));
+});
+const currentGroup = computed(() => groups.value.find((g) => g.id === chosenGroup.value) ?? groups.value[0]);
+const labels = computed(() =>
+    props.axes.map((a) => ({
+        position: a.position,
+        group: a.id === groupAxis.value?.id,
+        values: new Map((a.values ?? []).map((v) => [v.id, v])),
+    })),
+);
+function labelFor(v: QuoteVariant, all = false) {
+    return (
+        labels.value
+            .filter((a) => all || !a.group)
+            .map((a) => a.values.get(v.value_ids[a.position - 1] ?? 0)?.name)
+            .filter(Boolean)
+            .join(' / ') || v.sku
+    );
+}
+const visible = computed(() =>
+    props.variants
+        .filter((v) => !groupAxis.value || v.value_ids[groupAxis.value.position - 1] === currentGroup.value?.id)
+        .sort((a, b) => {
+            for (const axis of labels.value) {
+                const left = axis.values.get(a.value_ids[axis.position - 1] ?? 0),
+                    right = axis.values.get(b.value_ids[axis.position - 1] ?? 0);
+                const delta = compareValues(left, right, props.locale);
+                if (delta) return delta;
+            }
+            return a.sku.localeCompare(b.sku);
+        }),
+);
+const lines = computed(() =>
+    props.variants
+        .filter(
+            (v) =>
+                quantities.value[v.id] !== undefined && quantities.value[v.id] !== '' && quantities.value[v.id] !== 0,
+        )
+        .map((v) => ({ variant_id: v.id, quantity: Number(quantities.value[v.id]) })),
+);
+const pieces = computed(() => lines.value.reduce((sum, l) => sum + l.quantity, 0));
+const invalid = computed(
+    () =>
+        lines.value.some(
+            (l) =>
+                !Number.isSafeInteger(l.quantity) || l.quantity < props.firstQuantity || l.quantity % props.packs !== 0,
+        ) || pieces.value > 999999,
+);
+const selectedRows = computed(() => props.variants.filter((v) => Number(quantities.value[v.id]) > 0));
+watch(
+    () => [props.endpoint, props.selectedValues, groupAxis.value] as const,
+    ([, values, axis]) => {
+        if (axis && values?.[axis.position - 1]) chosenGroup.value = values[axis.position - 1];
+    },
+    { immediate: true },
+);
+watch(
+    () => props.endpoint,
+    () => {
+        quantities.value = {};
+        selections.value = {};
+        mode.value = initialMode();
+        step.value = 'quantity';
+        chosenGroup.value = undefined;
+    },
+);
+const payload = computed(() => JSON.stringify({ country: props.country, lines: lines.value }));
+watch(
+    [payload, () => props.endpoint, () => props.cartQuantity, retry],
+    ([body], _, onCleanup) => {
+        result.value = undefined;
+        failure.value = '';
+        busy.value = false;
+        if (!lines.value.length || invalid.value) return;
+        const controller = new AbortController();
+        busy.value = true;
+        const timer = setTimeout(async () => {
+            try {
+                const res = await fetch(props.endpoint, {
+                    method: 'POST',
+                    signal: controller.signal,
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': props.csrfToken,
+                    },
+                    body,
+                });
+                if (!res.ok) {
+                    const data = res.status === 422 ? await res.json() : null;
+                    throw new Error(
+                        data?.errors?.lines?.[0] ??
+                            t('Impossibile aggiornare il preventivo.', 'Unable to update the quote.'),
+                    );
+                }
+                const data: QuotePrices = await res.json();
+                if (!controller.signal.aborted) result.value = data;
+            } catch (error) {
+                if (!controller.signal.aborted)
+                    failure.value = error instanceof Error ? error.message : t('Errore di rete.', 'Network error.');
+            } finally {
+                if (!controller.signal.aborted) busy.value = false;
+            }
+        }, 180);
+        onCleanup(() => {
+            clearTimeout(timer);
+            controller.abort();
+        });
+    },
+    { flush: 'sync' },
+);
+const positions = computed(() => {
+    const grouped = new Map<number, { id: number; name: string; options: QuoteOption[] }>();
+    for (const option of result.value?.options ?? []) {
+        let group = grouped.get(option.position_id);
+        if (!group) {
+            group = { id: option.position_id, name: option.position, options: [] };
+            grouped.set(group.id, group);
+        }
+        group.options.push(option);
+    }
+    return Array.from(grouped.values());
+});
+function setPrint(position: number, id: number) {
+    if (id) selections.value[position] = { id, a3: false };
+    else delete selections.value[position];
+}
+function availableOption(choice: { id: number; a3: boolean }) {
+    const option = result.value?.options.find((o) => o.combination_id === choice.id);
+    return choice.a3 && option?.a3_gross === null ? undefined : option;
+}
+function clearUnavailablePrints() {
+    for (const [position, choice] of Object.entries(selections.value)) {
+        if (!availableOption(choice)) delete selections.value[Number(position)];
+    }
+}
+const selectedPrints = computed(() =>
+    mode.value === 'print'
+        ? Object.values(selections.value).map((choice) => {
+              const option = availableOption(choice);
+              if (!option) return null;
+              return {
+                  option,
+                  format: option.a3_gross === null ? null : choice.a3 ? ('A3' as const) : ('A4' as const),
+                  amount: BigInt(choice.a3 ? option.a3_gross! : option.gross),
+              };
+          })
+        : [],
+);
+const quote = computed<ProductQuote | null>(() => {
+    const prices = result.value;
+    if (
+        !prices ||
+        prices.quantity !== pieces.value ||
+        (mode.value === 'print' && (!selectedPrints.value.length || selectedPrints.value.some((p) => !p)))
+    )
+        return null;
+    const prints = selectedPrints.value.flatMap((p) => (p ? [p] : []));
+    const extra = prints.reduce((s, p) => s + p.amount, 0n);
+    return {
+        lines: lines.value,
+        prints: prints.map((p) => ({ combination_id: p.option.combination_id, format: p.format })),
+        quantity: prices.quantity,
+        currency: prices.currency,
+        goodsGross: prices.goods_gross,
+        printGross: String(extra),
+        totalGross: String(BigInt(prices.goods_gross) + extra),
+    };
+});
+watch(quote, (value) => emit('change', value), { immediate: true });
+const avg = computed(() =>
+    quote.value
+        ? (BigInt(quote.value.totalGross) + BigInt(Math.floor(quote.value.quantity / 2))) / BigInt(quote.value.quantity)
+        : null,
+);
+const steps = computed<Step[]>(() =>
+    mode.value === 'print' ? ['quantity', 'print', 'review'] : ['quantity', 'review'],
+);
+const stepIndex = computed(() => Math.max(0, steps.value.indexOf(step.value)));
+const stepNames: Record<Step, [string, string]> = {
+    quantity: ['Colori e quantità', 'Colours and quantities'],
+    print: ['Stampa', 'Printing'],
+    review: ['Riepilogo', 'Summary'],
+};
+const printable = computed(
+    () =>
+        !!result.value &&
+        result.value.quantity === pieces.value &&
+        pieces.value >= (props.catalog.minimum ?? 1) &&
+        positions.value.length > 0,
+);
+const ready = computed(() => {
+    if (step.value === 'quantity') return mode.value === 'print' ? printable.value : quote.value !== null;
+    return step.value === 'print' && quote.value !== null;
+});
+const groupPieces = (id: number) =>
+    props.variants
+        .filter((v) => groupAxis.value && v.value_ids[groupAxis.value.position - 1] === id)
+        .reduce((sum, v) => sum + (Number(quantities.value[v.id]) || 0), 0);
+const stepHeading = useTemplateRef<HTMLElement>('stepHeading');
+async function goToStep(next: Step) {
+    step.value = next;
+    await nextTick();
+    stepHeading.value?.focus({ preventScroll: true });
+    stepHeading.value?.scrollIntoView({ block: 'start' });
+}
+function choose(kind: Mode) {
+    mode.value = kind;
+    void goToStep('quantity');
+}
+function advance() {
+    if (ready.value) void goToStep(steps.value[stepIndex.value + 1] ?? step.value);
+}
+function back() {
+    void goToStep(steps.value[stepIndex.value - 1] ?? 'quantity');
+}
+function restart() {
+    quantities.value = {};
+    selections.value = {};
+    void goToStep('quantity');
+}
+</script>
+<template>
+    <section class="grid min-w-0 gap-6" :aria-labelledby="uid + '-title'">
+        <header class="grid justify-items-center gap-2 text-center">
+            <p class="text-xs font-semibold tracking-widest text-mare-600 uppercase">
+                {{ t('Preventivo immediato', 'Instant quote') }}
+            </p>
+            <h2
+                :id="uid + '-title'"
+                class="store-display text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl"
+            >
+                {{ t('Calcola il tuo preventivo', 'Build your quote') }}
+            </h2>
+            <p class="text-sm text-zinc-600">
+                {{
+                    t(
+                        'Scegli il tipo di fornitura: il calcolo si apre qui sotto.',
+                        'Choose the supply type: the calculator opens below.',
+                    )
+                }}
+            </p>
+        </header>
+
+        <div class="grid min-w-0 gap-4 rounded-3xl border border-zinc-200 bg-zinc-50 p-3 sm:p-5">
+            <fieldset class="grid gap-3 sm:grid-cols-2">
+                <legend class="sr-only">{{ t('Tipo di fornitura', 'Supply type') }}</legend>
+                <label
+                    v-for="kind in ['neutral', 'print'] as const"
+                    :key="kind"
+                    class="group flex min-h-20 cursor-pointer items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-4 py-3 transition hover:border-zinc-400 has-checked:border-mare-600 has-checked:ring-2 has-checked:ring-mare-600/20 has-focus-visible:ring-3 has-focus-visible:ring-mare-500/30 has-disabled:cursor-not-allowed has-disabled:opacity-50"
+                >
+                    <input
+                        :checked="mode === kind"
+                        :name="uid + '-mode'"
+                        type="radio"
+                        class="sr-only"
+                        :disabled="kind === 'print' && catalog.minimum === null"
+                        @change="choose(kind)"
+                    />
+                    <span
+                        class="grid size-11 shrink-0 place-items-center rounded-xl"
+                        :class="kind === 'neutral' ? 'bg-cielo-200 text-cielo-900' : 'bg-brand-50 text-brand-800'"
+                    >
+                        <Icon :name="kind === 'neutral' ? 'box' : 'pencil'" />
+                    </span>
+                    <span class="grid min-w-0 flex-1 gap-0.5">
+                        <strong class="text-sm font-semibold tracking-wide text-zinc-950 uppercase">{{
+                            kind === 'neutral'
+                                ? t('Fornitura neutra', 'Plain supply')
+                                : t('Fornitura personalizzata', 'Personalised supply')
+                        }}</strong>
+                        <span class="text-sm text-zinc-600">{{
+                            kind === 'neutral'
+                                ? t('Prodotti senza personalizzazione', 'Items without customisation')
+                                : catalog.minimum === null
+                                  ? t('Non disponibile per questo articolo', 'Not available for this item')
+                                  : t('Con il tuo logo o la tua grafica', 'With your logo or artwork')
+                        }}</span>
+                    </span>
+                    <span
+                        class="grid size-8 place-items-center rounded-full text-zinc-400 transition group-has-checked:rotate-0 group-has-checked:bg-mare-600 group-has-checked:text-white"
+                    >
+                        <Icon :name="mode === kind ? 'check' : 'chevron-down'" size="md" />
+                    </span>
+                </label>
+            </fieldset>
+
+            <div v-if="mode" class="grid min-w-0 overflow-clip rounded-2xl border border-zinc-200 bg-white">
+                <div
+                    class="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 bg-zinc-50/60 px-4 py-4 sm:px-6"
+                >
+                    <div class="flex min-w-0 items-center gap-3">
+                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-zinc-900 text-white">
+                            <Icon name="list" />
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="flex flex-wrap items-center gap-2 font-semibold text-zinc-950">
+                                {{ t('Configura il preventivo', 'Configure your quote') }}
+                                <span
+                                    class="rounded-md bg-mare-600/10 px-2 py-0.5 text-[0.65rem] font-semibold tracking-wider text-mare-800 uppercase"
+                                    >{{
+                                        mode === 'print' ? t('Personalizzata', 'Personalised') : t('Neutra', 'Plain')
+                                    }}</span
+                                >
+                            </h3>
+                            <p class="text-xs text-zinc-600">
+                                {{
+                                    t(
+                                        'Prezzo e totale si aggiornano mentre inserisci le quantità.',
+                                        'Price and total update as you enter quantities.',
+                                    )
+                                }}
+                            </p>
+                        </div>
+                    </div>
+                    <ol
+                        class="flex items-center gap-1 text-xs font-medium sm:gap-2"
+                        :aria-label="t('Passaggi', 'Steps')"
+                    >
+                        <li v-for="(s, i) in steps" :key="s" class="flex items-center gap-1 sm:gap-2">
+                            <span v-if="i" aria-hidden="true" class="h-px w-4 bg-zinc-300 sm:w-6" />
+                            <button
+                                type="button"
+                                class="flex items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1 transition disabled:cursor-default"
+                                :class="
+                                    i === stepIndex
+                                        ? 'bg-zinc-900 text-white'
+                                        : i < stepIndex
+                                          ? 'text-zinc-900 hover:bg-zinc-100'
+                                          : 'text-zinc-400'
+                                "
+                                :disabled="i >= stepIndex"
+                                :aria-current="i === stepIndex ? 'step' : undefined"
+                                @click="goToStep(s)"
+                            >
+                                <span
+                                    class="grid size-5 place-items-center rounded-full text-[0.65rem] font-semibold"
+                                    :class="
+                                        i === stepIndex
+                                            ? 'bg-white text-zinc-900'
+                                            : i < stepIndex
+                                              ? 'bg-mare-600 text-white'
+                                              : 'bg-zinc-200 text-zinc-500'
+                                    "
+                                >
+                                    <Icon v-if="i < stepIndex" name="check" size="sm" />
+                                    <template v-else>{{ i + 1 }}</template>
+                                </span>
+                                <span :class="{ 'max-sm:sr-only': i !== stepIndex }">{{ t(...stepNames[s]) }}</span>
+                            </button>
+                        </li>
+                    </ol>
+                </div>
+
+                <div class="grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                    <div class="grid min-w-0 gap-5">
+                        <template v-if="step === 'quantity'">
+                            <div>
+                                <h4
+                                    ref="stepHeading"
+                                    tabindex="-1"
+                                    class="scroll-mt-32 text-sm font-semibold text-zinc-900"
+                                >
+                                    {{
+                                        groupAxis
+                                            ? t(
+                                                  'Fai clic sul colore e inserisci le quantità in corrispondenza delle taglie che preferisci.',
+                                                  'Pick a colour and enter quantities next to the sizes you want.',
+                                              )
+                                            : t('Inserisci le quantità per variante.', 'Enter quantities by variant.')
+                                    }}
+                                </h4>
+                                <p v-if="packs > 1 || firstQuantity > 1" class="mt-1 text-xs text-zinc-600">
+                                    {{ t('Minimo per variante', 'Minimum per variant') }} {{ firstQuantity }} ·
+                                    {{ t('Multipli di', 'Packs of') }} {{ packs }}
+                                </p>
+                                <p
+                                    v-if="mode === 'print' && (catalog.minimum ?? 0) > 1"
+                                    class="mt-1 text-xs text-zinc-600"
+                                >
+                                    {{ t('Stampa disponibile da', 'Printing available from') }} {{ catalog.minimum }}
+                                    {{ t('pezzi complessivi.', 'pieces in total.') }}
+                                </p>
+                            </div>
+                            <fieldset v-if="groupAxis && groups.length">
+                                <legend class="sr-only">{{ groupAxis.name }}</legend>
+                                <div class="flex flex-wrap gap-2">
+                                    <button
+                                        v-for="g in groups"
+                                        :key="g.id"
+                                        type="button"
+                                        :title="g.name"
+                                        class="relative grid min-h-10 min-w-10 place-items-center rounded-lg border bg-white p-1 transition"
+                                        :class="
+                                            g.id === currentGroup?.id
+                                                ? 'border-mare-600 ring-2 ring-mare-600'
+                                                : 'border-zinc-200 hover:border-zinc-400'
+                                        "
+                                        :aria-pressed="g.id === currentGroup?.id"
+                                        @click="chosenGroup = g.id"
+                                    >
+                                        <span
+                                            v-if="g.swatch"
+                                            class="block size-8 overflow-hidden rounded-md"
+                                            aria-hidden="true"
+                                        >
+                                            <ColorSwatch
+                                                :swatch="g.swatch"
+                                                class="size-full! scale-150 rounded-none! ring-0!"
+                                            />
+                                        </span>
+                                        <span v-if="g.swatch" class="sr-only">{{ g.name }}</span>
+                                        <span v-else class="px-2 text-sm">{{ g.name }}</span>
+                                        <span
+                                            v-if="groupPieces(g.id)"
+                                            class="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-emerald-600 px-1 text-[0.65rem] font-semibold text-white tabular-nums ring-2 ring-white"
+                                            :aria-label="groupPieces(g.id) + ' ' + t('pezzi', 'pieces')"
+                                            >{{ groupPieces(g.id) }}</span
+                                        >
+                                    </button>
+                                </div>
+                            </fieldset>
+                            <div class="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 sm:p-4">
+                                <p
+                                    v-if="currentGroup"
+                                    class="flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-900 uppercase"
+                                >
+                                    <ColorSwatch v-if="currentGroup.swatch" :swatch="currentGroup.swatch" size="sm" />
+                                    {{ currentGroup.name }}
+                                </p>
+                                <div class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2.5">
+                                    <label
+                                        v-for="v in visible"
+                                        :key="v.id"
+                                        class="grid content-start gap-2 rounded-lg border bg-white p-2.5 text-center text-xs font-semibold text-zinc-900 transition"
+                                        :class="
+                                            Number(quantities[v.id]) > 0
+                                                ? 'border-emerald-500 bg-emerald-50'
+                                                : 'border-zinc-200'
+                                        "
+                                    >
+                                        <span>{{ labelFor(v) }}</span
+                                        ><input
+                                            v-model.number="quantities[v.id]"
+                                            :aria-label="t('Quantità', 'Quantity') + ' ' + labelFor(v, true)"
+                                            :disabled="!v.available"
+                                            type="number"
+                                            inputmode="numeric"
+                                            min="0"
+                                            max="999999"
+                                            :step="packs"
+                                            :placeholder="
+                                                v.available ? t('Quantità', 'Quantity') : t('Esaurito', 'Sold out')
+                                            "
+                                            class="form-field text-center tabular-nums"
+                                        />
+                                    </label>
+                                </div>
+                            </div>
+                        </template>
+
+                        <template v-else-if="step === 'print'">
+                            <div>
+                                <h4
+                                    ref="stepHeading"
+                                    tabindex="-1"
+                                    class="scroll-mt-32 text-sm font-semibold text-zinc-900"
+                                >
+                                    {{
+                                        t(
+                                            'Scegli dove stampare e con quale tecnica.',
+                                            'Choose where to print and which technique to use.',
+                                        )
+                                    }}
+                                </h4>
+                                <p class="mt-1 text-xs text-zinc-600">
+                                    {{
+                                        t(
+                                            'Prezzi per l’intera fornitura, impianto incluso.',
+                                            'Prices for the whole order, setup included.',
+                                        )
+                                    }}
+                                </p>
+                            </div>
+                            <fieldset
+                                v-for="p in positions"
+                                :key="p.id"
+                                class="grid gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 sm:p-4"
+                            >
+                                <legend
+                                    class="float-left mb-1 text-xs font-semibold tracking-wider text-zinc-900 uppercase"
+                                >
+                                    {{ p.name }}
+                                </legend>
+                                <div class="clear-both grid gap-2 sm:grid-cols-2">
+                                    <label
+                                        v-for="o in [null, ...p.options]"
+                                        :key="o?.combination_id ?? 0"
+                                        class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm transition hover:border-zinc-400 has-checked:border-mare-600 has-checked:ring-2 has-checked:ring-mare-600/20"
+                                    >
+                                        <span class="flex items-center gap-2">
+                                            <input
+                                                type="radio"
+                                                class="accent-mare-600"
+                                                :name="uid + '-position-' + p.id"
+                                                :checked="(selections[p.id]?.id ?? 0) === (o?.combination_id ?? 0)"
+                                                @change="setPrint(p.id, o?.combination_id ?? 0)"
+                                            />
+                                            <span :class="o ? 'font-medium text-zinc-900' : 'text-zinc-600'">{{
+                                                o ? o.technique : t('Nessuna stampa', 'No print')
+                                            }}</span>
+                                        </span>
+                                        <strong v-if="o" class="tabular-nums">{{ money(o.gross) }}</strong>
+                                    </label>
+                                </div>
+                                <template v-for="sp in selectedPrints" :key="sp?.option.combination_id">
+                                    <div
+                                        v-if="sp && sp.option.position_id === p.id && sp.option.a3_gross !== null"
+                                        class="flex flex-wrap items-center gap-2 text-sm"
+                                    >
+                                        <span class="text-zinc-600">{{ t('Formato', 'Format') }}</span>
+                                        <label
+                                            v-for="a3 in [false, true]"
+                                            :key="String(a3)"
+                                            class="cursor-pointer rounded-full border border-zinc-200 bg-white px-3 py-1 has-checked:border-mare-600 has-checked:bg-mare-600 has-checked:text-white"
+                                        >
+                                            <input
+                                                v-model="selections[p.id]!.a3"
+                                                type="radio"
+                                                class="sr-only"
+                                                :name="uid + '-format-' + p.id"
+                                                :value="a3"
+                                            />
+                                            {{ a3 ? 'A3' : 'A4' }} ·
+                                            {{ money(a3 ? sp.option.a3_gross! : sp.option.gross) }}
+                                        </label>
+                                    </div>
+                                </template>
+                            </fieldset>
+                            <p v-if="result && !positions.length" class="text-sm text-zinc-600">
+                                {{
+                                    t(
+                                        'Nessuna lavorazione disponibile per questa quantità.',
+                                        'No print options for this quantity.',
+                                    )
+                                }}
+                            </p>
+                            <Button
+                                v-if="result && selectedPrints.some((p) => !p)"
+                                variant="secondary"
+                                class="justify-self-start"
+                                @click="clearUnavailablePrints"
+                                >{{
+                                    t(
+                                        'Rimuovi le lavorazioni non più disponibili',
+                                        'Clear unavailable print selections',
+                                    )
+                                }}</Button
+                            >
+                        </template>
+
+                        <template v-else>
+                            <h4
+                                ref="stepHeading"
+                                tabindex="-1"
+                                class="scroll-mt-32 text-sm font-semibold text-zinc-900"
+                            >
+                                {{ t('Controlla il tuo preventivo.', 'Check your quote.') }}
+                            </h4>
+                            <div class="overflow-hidden rounded-xl border border-zinc-200">
+                                <table class="w-full text-left text-sm">
+                                    <thead class="bg-zinc-50 text-xs text-zinc-600">
+                                        <tr>
+                                            <th class="px-4 py-2 font-medium">{{ t('Variante', 'Variant') }}</th>
+                                            <th class="px-4 py-2 text-right font-medium">
+                                                {{ t('Pezzi', 'Pieces') }}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-zinc-100">
+                                        <tr v-for="v in selectedRows" :key="v.id">
+                                            <td class="px-4 py-2">{{ labelFor(v, true) }}</td>
+                                            <td class="px-4 py-2 text-right tabular-nums">{{ quantities[v.id] }}</td>
+                                        </tr>
+                                    </tbody>
+                                    <tbody
+                                        v-if="mode === 'print'"
+                                        class="divide-y divide-zinc-100 border-t border-zinc-200"
+                                    >
+                                        <tr v-for="p in selectedPrints" :key="p?.option.combination_id">
+                                            <td v-if="p" class="px-4 py-2" colspan="2">
+                                                <span class="font-medium">{{ p.option.position }}</span> ·
+                                                {{ p.option.technique }} {{ p.format }}
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <slot v-if="quote" name="actions" :quote="quote" :refresh="() => retry++" />
+                        </template>
+                    </div>
+
+                    <aside
+                        :id="uid + '-summary'"
+                        class="grid min-w-0 scroll-mt-32 grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm lg:sticky lg:top-32"
+                        aria-live="polite"
+                    >
+                        <div class="flex items-center gap-3 border-b border-zinc-100 pb-4">
+                            <CatalogImage
+                                v-if="productImage"
+                                :url="productImage"
+                                :photo="productPhoto"
+                                slot-size="preview"
+                                alt=""
+                                class="size-14 shrink-0 rounded-lg border border-zinc-200 bg-white object-contain"
+                                loading="lazy"
+                            />
+                            <div class="min-w-0 flex-1 wrap-anywhere">
+                                <p class="text-[0.65rem] font-semibold tracking-wider text-zinc-500 uppercase">
+                                    {{ t('Art.', 'Item') }} {{ productCode }}
+                                </p>
+                                <p class="text-sm font-semibold text-zinc-950">{{ productName }}</p>
+                            </div>
+                        </div>
+                        <dl class="grid grid-cols-1 gap-2 text-sm">
+                            <div class="flex justify-between gap-2">
+                                <dt class="min-w-0 wrap-anywhere text-zinc-600">
+                                    {{ t('Prezzo unitario', 'Unit price') }}
+                                </dt>
+                                <dd class="tabular-nums">{{ avg !== null ? money(avg) : '—' }}</dd>
+                            </div>
+                            <div class="flex justify-between gap-2">
+                                <dt class="min-w-0 wrap-anywhere text-zinc-600">
+                                    {{ t('Quantità totale', 'Total quantity') }}
+                                </dt>
+                                <dd class="tabular-nums">{{ pieces || '—' }}</dd>
+                            </div>
+                            <div v-if="result" class="flex justify-between gap-2">
+                                <dt class="min-w-0 wrap-anywhere text-zinc-600">{{ t('Articoli', 'Items') }}</dt>
+                                <dd class="tabular-nums">{{ money(result.goods_gross, result.currency) }}</dd>
+                            </div>
+                            <template v-for="p in selectedPrints" :key="p?.option.combination_id"
+                                ><div v-if="p" class="flex justify-between gap-3">
+                                    <dt class="min-w-0 wrap-anywhere text-zinc-600">
+                                        {{ p.option.position }} · {{ p.option.technique }} {{ p.format }}
+                                        <small v-if="BigInt(p.option.setup_gross) > 0n" class="block text-zinc-500">{{
+                                            t('Impianto incluso', 'Setup included')
+                                        }}</small
+                                        ><small v-if="p.option.guaranteed" class="block text-zinc-500">{{
+                                            t('Minimo garantito applicato', 'Minimum charge applied')
+                                        }}</small>
+                                    </dt>
+                                    <dd class="tabular-nums">{{ money(p.amount) }}</dd>
+                                </div></template
+                            >
+                        </dl>
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-white"
+                        >
+                            <span class="text-xs font-semibold tracking-wider uppercase"
+                                >{{ t('Totale', 'Total')
+                                }}<small
+                                    class="block text-[0.65rem] font-normal tracking-normal text-zinc-300 normal-case"
+                                    >{{ t('IVA inclusa', 'Including VAT') }}</small
+                                ></span
+                            ><strong class="text-xl tabular-nums">{{
+                                quote ? money(quote.totalGross, quote.currency) : '—'
+                            }}</strong>
+                        </div>
+                        <p v-if="!lines.length" class="text-xs text-zinc-600">
+                            {{
+                                t('Inserisci le quantità per vedere il totale.', 'Enter quantities to see your total.')
+                            }}
+                        </p>
+                        <p v-if="invalid" role="alert" class="text-xs text-red-700">
+                            {{
+                                t(
+                                    'Controlla minimi, multipli e quantità totale (massimo 999.999 pezzi).',
+                                    'Check minimums, pack multiples and total quantity (maximum 999,999 pieces).',
+                                )
+                            }}
+                        </p>
+                        <p
+                            v-if="
+                                step === 'quantity' &&
+                                mode === 'print' &&
+                                lines.length &&
+                                !invalid &&
+                                pieces < (catalog.minimum ?? 1)
+                            "
+                            class="text-xs text-zinc-600"
+                        >
+                            {{ t('Per la stampa servono almeno', 'Printing needs at least') }} {{ catalog.minimum }}
+                            {{ t('pezzi.', 'pieces.') }}
+                        </p>
+                        <div
+                            v-if="
+                                step === 'quantity' &&
+                                mode === 'print' &&
+                                result &&
+                                !positions.length &&
+                                pieces >= (catalog.minimum ?? 1)
+                            "
+                            class="grid gap-2 text-sm"
+                        >
+                            <p>
+                                {{
+                                    t(
+                                        'Nessuna lavorazione disponibile per questa quantità.',
+                                        'No print options for this quantity.',
+                                    )
+                                }}
+                            </p>
+                            <Button size="sm" variant="secondary" @click="choose('neutral')">{{
+                                t('Continua con fornitura neutra', 'Continue with plain supply')
+                            }}</Button>
+                        </div>
+                        <p
+                            v-if="step === 'print' && result && !quote && positions.length"
+                            class="text-xs text-zinc-600"
+                        >
+                            {{
+                                t(
+                                    'Seleziona la stampa per almeno una posizione.',
+                                    'Select printing for at least one position.',
+                                )
+                            }}
+                        </p>
+                        <p v-if="busy" class="text-xs text-zinc-600">{{ t('Calcolo in corso…', 'Updating quote…') }}</p>
+                        <div v-if="failure" class="grid gap-2">
+                            <p role="alert" class="text-xs text-red-700">{{ failure }}</p>
+                            <Button size="sm" variant="secondary" @click="retry++">{{
+                                t('Riprova', 'Try again')
+                            }}</Button>
+                        </div>
+                        <Button v-if="step !== 'review'" :disabled="!ready" class="w-full" @click="advance">
+                            {{ t('Avanti', 'Next') }} →
+                        </Button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <Button size="sm" variant="secondary" :disabled="stepIndex === 0" @click="back">
+                                ← {{ t('Indietro', 'Back') }}
+                            </Button>
+                            <Button size="sm" variant="secondary" :disabled="!lines.length" @click="restart">
+                                {{ t('Ricomincia', 'Start over') }}
+                            </Button>
+                        </div>
+                    </aside>
+                </div>
+            </div>
+        </div>
+
+        <section v-if="catalog.examples.length" class="grid gap-4" :aria-labelledby="uid + '-examples'">
+            <header class="grid justify-items-center gap-1 text-center">
+                <p class="text-xs font-semibold tracking-widest text-mare-600 uppercase">
+                    {{ t('Prezzi a quantità', 'Volume pricing') }}
+                </p>
+                <h3 :id="uid + '-examples'" class="store-display text-2xl font-semibold tracking-tight text-zinc-950">
+                    {{ t('Alcuni esempi di prezzo', 'Some price examples') }}
+                </h3>
+                <p class="text-sm text-zinc-600">
+                    {{ catalog.sample_sku }} ·
+                    {{
+                        t(
+                            'Prezzo per pezzo, IVA inclusa, in base alla quantità.',
+                            'Price per piece, including VAT, by quantity.',
+                        )
+                    }}
+                </p>
+            </header>
+            <div
+                v-for="row in [
+                    { key: 'neutral', label: t('Fornitura neutra', 'Plain supply') },
+                    ...(catalog.minimum !== null
+                        ? [{ key: 'printed', label: t('Stampa inclusa', 'Print included') }]
+                        : []),
+                ]"
+                :key="row.key"
+                class="grid grid-cols-2 gap-2 sm:grid-cols-[10rem_repeat(auto-fit,minmax(6rem,1fr))]"
+            >
+                <div
+                    class="col-span-2 flex items-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold tracking-wider uppercase sm:col-span-1"
+                    :class="row.key === 'neutral' ? 'bg-zinc-900 text-white' : 'bg-mare-600 text-white'"
+                >
+                    <Icon :name="row.key === 'neutral' ? 'box' : 'pencil'" size="md" />{{ row.label }}
+                </div>
+                <div
+                    v-for="ex in catalog.examples"
+                    :key="ex.quantity"
+                    class="grid justify-items-center gap-0.5 rounded-xl border border-zinc-200 bg-white px-2 py-3 text-center"
+                    :title="row.key === 'printed' && ex.position ? ex.position + ' · ' + ex.technique : undefined"
+                >
+                    <span class="text-xs text-zinc-500">{{ ex.quantity }} {{ t('pz', 'pcs') }}</span>
+                    <strong class="text-base text-zinc-950 tabular-nums">{{
+                        row.key === 'neutral' ? money(ex.neutral) : ex.printed === null ? '—' : money(ex.printed)
+                    }}</strong>
+                </div>
+            </div>
+        </section>
+
+        <a
+            v-if="lines.length"
+            :href="'#' + uid + '-summary'"
+            class="sticky bottom-2 z-10 flex items-center justify-between gap-3 rounded-xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg lg:hidden"
+        >
+            <span>{{ pieces }} {{ t('pezzi · Riepilogo', 'pieces · Summary') }}</span
+            ><strong>{{ quote ? money(quote.totalGross, quote.currency) : '—' }}</strong>
+        </a>
+    </section>
+</template>

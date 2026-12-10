@@ -3,7 +3,9 @@ export type CartTotals = { net: string; tax: string; gross: string };
 export const freeShippingKind = 'free_shipping';
 export const shippingKinds = ['courier', 'pickup', freeShippingKind];
 
+export type CartPrint = { combination_id: number; technique: string; position: string; format?: string; gross: string };
 export type CartLine = {
+    prints?: CartPrint[];
     id: number;
     name: string;
     name_en?: string;

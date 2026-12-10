@@ -195,11 +195,14 @@ func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, setting
 	if err != nil {
 		return Snapshot{}, err
 	}
-	terms := cart.QuoteTerms{CustomerID: draft.CustomerID, Prices: map[cart.ItemKey]cart.LinePrice{}, StockCredits: map[cart.ItemKey]int{}}
+	terms := cart.QuoteTerms{PreviousPrintRuns: map[string][]cart.Line{}, CustomerID: draft.CustomerID, Prices: map[cart.ConfiguredKey]cart.LinePrice{}, StockCredits: map[cart.ItemKey]int{}}
 	snapshot := order.Snapshot.V
-	prior := make(map[cart.ItemKey]cart.Line, len(snapshot.Lines))
+	prior := make(map[cart.ConfiguredKey]cart.Line, len(snapshot.Lines))
 	for _, line := range snapshot.Lines {
-		prior[line.Key()] = line
+		prior[line.ConfiguredKey()] = line
+		if len(line.Prints) > 0 {
+			terms.PreviousPrintRuns[line.ConfigurationID] = append(terms.PreviousPrintRuns[line.ConfigurationID], line)
+		}
 	}
 	for _, debit := range debits {
 		terms.StockCredits[debit.ItemKey] += debit.Quantity
@@ -216,17 +219,29 @@ func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, setting
 	items := make([]cart.Item, len(draft.Lines))
 	for i, line := range draft.Lines {
 		items[i] = cart.Item{ID: int64(i + 1), ProductID: line.ProductID, VariantID: line.VariantID, Quantity: line.Quantity}
+		key := cart.ConfiguredKey{ItemKey: line.ItemKey, ConfigurationID: line.ConfigurationID}
+		old, found := prior[key]
+		if line.ConfigurationID != "" {
+			if !found {
+				return Snapshot{}, catalog.Invalid("details.lines", "Configurazione non presente nell’ordine originale.")
+			}
+			items[i].ConfigurationID = line.ConfigurationID
+			choices := make([]cart.PrintChoice, 0, len(old.Prints))
+			for _, print := range old.Prints {
+				choices = append(choices, print.PrintChoice)
+			}
+			items[i].PrintChoices = new(db.NewJSON(choices))
+		}
 		if line.Price == "" {
 			continue
 		}
 		unit, _ := catalog.PriceCents(line.Price)
 		price := cart.LinePrice{UnitCents: unit, OriginalUnitCents: unit}
-		old, found := prior[line.ItemKey]
 		if found && unit == convertPrice(old.UnitCents, old.BasisPoints, snapshot.PriceMode, settings.PriceMode) {
 			price.OriginalUnitCents = convertPrice(old.OriginalUnitCents, old.BasisPoints, snapshot.PriceMode, settings.PriceMode)
 			price.BasisPoints, price.GroupName = old.GroupBasisPoints, snapshot.GroupName
 		}
-		terms.Prices[line.ItemKey] = price
+		terms.Prices[key] = price
 	}
 	merchandise, err := cart.QuoteItems(ctx, items, details.Shipping["shipping_country"], terms)
 	if err != nil {

@@ -12,13 +12,19 @@ const { locale, text, path } = useStoreLanguage();
 const { groups, brands, moreBrands, photos, brandPage, categoryHref, brandHref, isCurrent, selected } =
     useCatalogMenu();
 const menu = useTemplateRef<HTMLElement>('menu');
+let opening: ReturnType<typeof setTimeout> | undefined;
 let closing: ReturnType<typeof setTimeout> | undefined;
 
 function hasPhotos(group: CategoryGroup) {
     return group.columns.some(({ category }) => photos.value[category.slug]);
 }
 
+function cancelOpen() {
+    clearTimeout(opening);
+}
+
 function closePanels() {
+    cancelOpen();
     menu.value?.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((panel) => (panel.open = false));
 }
 
@@ -30,7 +36,8 @@ function hoverOpen(event: PointerEvent) {
     if (event.pointerType !== 'mouse') return;
     cancelClose();
     const panel = (event.currentTarget as HTMLElement).querySelector('details');
-    if (panel) panel.open = true;
+    cancelOpen();
+    if (panel) opening = setTimeout(() => (panel.open = true), 350);
     else closePanels();
 }
 
@@ -41,6 +48,7 @@ function hoverLeave(event: PointerEvent) {
 
 // A mouse user has already opened the panel by hovering: a click on the label must not close it.
 function keepHoverPanel(event: MouseEvent) {
+    cancelOpen();
     if (event.detail > 0 && (event.currentTarget as HTMLElement).parentElement?.hasAttribute('open')) {
         event.preventDefault();
     }
@@ -56,6 +64,7 @@ function followLink(event: MouseEvent) {
 }
 
 function closeFocusedPanel(event: KeyboardEvent) {
+    cancelOpen();
     if (!(event.target instanceof HTMLElement)) return;
     const panel = event.target.closest<HTMLDetailsElement>('details[open]');
     if (!panel) return;
@@ -67,6 +76,7 @@ function closeFocusedPanel(event: KeyboardEvent) {
 watch(() => page.url, closePanels);
 onMounted(() => document.addEventListener('pointerdown', closeOutside));
 onUnmounted(() => {
+    cancelOpen();
     clearTimeout(closing);
     document.removeEventListener('pointerdown', closeOutside);
 });
@@ -83,7 +93,7 @@ onUnmounted(() => {
         @pointerenter="cancelClose"
     >
         <ul class="mx-auto flex max-w-storefront flex-wrap items-center gap-x-1 px-4 sm:px-6">
-            <li v-for="group in groups" :key="group.category.slug" @pointerenter="hoverOpen">
+            <li v-for="group in groups" :key="group.category.slug" @pointerenter="hoverOpen" @pointerleave="cancelOpen">
                 <Link
                     v-if="!group.columns.length"
                     :href="categoryHref(group.category.slug)"
@@ -198,7 +208,7 @@ onUnmounted(() => {
                     </div>
                 </details>
             </li>
-            <li @pointerenter="hoverOpen">
+            <li @pointerenter="hoverOpen" @pointerleave="cancelOpen">
                 <details v-if="brands.length" class="group/panel" name="store-header-controls">
                     <summary
                         class="store-menu-item cursor-pointer list-none group-open/panel:bg-brand-50 group-open/panel:text-brand-800 [&::-webkit-details-marker]:hidden"

@@ -256,6 +256,9 @@ func orderMailSummary(snapshot Snapshot, locale string) mails.OrderMailSummary {
 		if locale == "en" && line.NameEN != "" {
 			item.Name = line.NameEN
 		}
+		for _, print := range line.Prints {
+			item.Name += " · " + print.Position + " · " + strings.TrimSpace(print.Technique+" "+print.Format)
+		}
 		if line.Totals != nil {
 			item.GrossCents = line.Totals.Gross
 		}

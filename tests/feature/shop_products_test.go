@@ -128,6 +128,8 @@ func TestShopCatalogPageSizeAndFilteredPageLinks(t *testing.T) {
 		AssertProp("products.per_page", 42).AssertCookieMissing(preference)
 	shop.Get("/products?q=assente&page=999").AssertProp("products.current_page", 1).
 		AssertProp("products.total", 0).AssertProp("products.data", []any{})
+	shop.Get(listing+"&per_page=96").AssertProp("products.per_page", 96).AssertProp("pageSizes.4", 96)
+	shop.Get(listing + "&per_page=97").AssertStatus(400)
 	shop.Get(listing + "&per_page=43").AssertStatus(400)
 	shop.Get(listing + "&per_page=abc").AssertStatus(400)
 	shop.NewBrowser().WithCookie(preference, "500").Get(listing).AssertProp("products.per_page", 21)

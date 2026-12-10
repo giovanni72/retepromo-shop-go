@@ -32,12 +32,10 @@ const props = defineProps<{
     scope: '' | 'brand' | 'category' | 'search';
 }>();
 const filters = ref({ ...props.filters });
-const perPage = ref(String(props.products.per_page));
 watch(
     () => props.filters,
     (value) => {
         filters.value = { ...value };
-        perPage.value = String(props.products.per_page);
     },
 );
 const { path, text, locale } = useStoreLanguage();
@@ -61,7 +59,7 @@ const hasFilters = computed(() =>
         props.filters.color,
     ),
 );
-function listingUrl(changes: { view?: 'grid' | 'list'; color?: string }) {
+function listingQuery(changes: { view?: 'grid' | 'list'; color?: string } = {}) {
     const next = { ...props.filters, ...changes };
     const query = new URLSearchParams();
     if (props.scope !== 'search' && next.q) query.set('q', next.q);
@@ -69,7 +67,12 @@ function listingUrl(changes: { view?: 'grid' | 'list'; color?: string }) {
     if (props.scope !== 'brand' && next.brand) query.set('brand', next.brand);
     if (next.available) query.set('available', 'true');
     if (next.color) query.set('color', next.color);
-    if (changes.view) query.set('view', changes.view);
+    if (changes.view || next.view === 'list') query.set('view', next.view);
+    return query;
+}
+function listingUrl(changes: { view?: 'grid' | 'list'; color?: string }) {
+    const query = listingQuery(changes);
+    query.set('per_page', String(props.products.per_page));
     return path(props.basePath) + (query.size ? '?' + query : '');
 }
 const families: Record<string, { label: [string, string]; background: string }> = {
@@ -209,13 +212,7 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                 :label="text('Marchio', 'Brand')"
                 :options="taxonomyOptions(brands, text('Tutti', 'All'), filters.brand)"
             />
-            <FormSelect
-                id="catalog-page-size"
-                v-model="perPage"
-                name="per_page"
-                :label="text('Per pagina', 'Per page')"
-                :options="pageSizes.map((size) => ({ value: String(size), label: String(size) }))"
-            />
+            <input type="hidden" name="per_page" :value="products.per_page" />
             <Button type="submit">{{ text('Filtra', 'Filter') }}</Button>
             <label class="flex items-center gap-2 text-sm"
                 ><input
@@ -278,24 +275,61 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                 <p class="text-sm text-zinc-600" role="status">
                     {{ products.from }}–{{ products.to }} {{ text('di', 'of') }} {{ products.total }}
                 </p>
-                <nav
-                    class="flex rounded-lg border border-zinc-200 bg-white p-0.5"
-                    :aria-label="text('Visualizzazione dei prodotti', 'Product view')"
-                >
-                    <Link
-                        v-for="option in views"
-                        :key="option.value"
-                        :href="listingUrl({ view: option.value })"
-                        preserve-scroll
-                        class="flex min-h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold"
-                        :class="
-                            filters.view === option.value ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100'
-                        "
-                        :aria-current="filters.view === option.value ? 'true' : undefined"
+                <div class="flex items-center gap-3">
+                    <nav
+                        class="flex rounded-lg border border-zinc-200 bg-white p-0.5"
+                        :aria-label="text('Visualizzazione dei prodotti', 'Product view')"
                     >
-                        <Icon :name="option.icon" size="sm" />{{ text(option.label[0], option.label[1]) }}
-                    </Link>
-                </nav>
+                        <Link
+                            v-for="option in views"
+                            :key="option.value"
+                            :href="listingUrl({ view: option.value })"
+                            preserve-scroll
+                            class="grid size-9 place-items-center rounded-md"
+                            :class="
+                                filters.view === option.value
+                                    ? 'bg-zinc-900 text-white'
+                                    : 'text-zinc-700 hover:bg-zinc-100'
+                            "
+                            :title="text(option.label[0], option.label[1])"
+                            :aria-label="text(option.label[0], option.label[1])"
+                            :aria-current="filters.view === option.value ? 'true' : undefined"
+                        >
+                            <Icon :name="option.icon" size="sm" />
+                        </Link>
+                    </nav>
+                    <Form
+                        :action="path(basePath)"
+                        method="get"
+                        :options="{ preserveScroll: true }"
+                        class="flex items-center gap-2 text-sm text-zinc-700"
+                    >
+                        <input
+                            v-for="[key, value] in Array.from(listingQuery())"
+                            :key="key"
+                            type="hidden"
+                            :name="key"
+                            :value="value"
+                        />
+                        <label for="catalog-page-size">{{ text('Per pagina', 'Per page') }}</label>
+                        <select
+                            id="catalog-page-size"
+                            name="per_page"
+                            class="h-10 rounded-lg border border-zinc-200 bg-white px-2"
+                            @change="($event.target as HTMLSelectElement).form?.requestSubmit()"
+                        >
+                            <option
+                                v-for="size in pageSizes"
+                                :key="size"
+                                :value="size"
+                                :selected="size === products.per_page"
+                            >
+                                {{ size }}
+                            </option>
+                        </select>
+                        <noscript><button type="submit">{{ text('Applica', 'Apply') }}</button></noscript>
+                    </Form>
+                </div>
             </div>
             <ProductCards v-if="products.data.length" :cards="products.data" :view="filters.view" :columns="3" />
             <p v-else>

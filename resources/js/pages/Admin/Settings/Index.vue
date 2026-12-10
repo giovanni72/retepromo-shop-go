@@ -521,7 +521,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             :disabled="priceModeLocked"
                             :hint="
                                 priceModeLocked
-                                    ? 'Cambiare modalità richiede la conversione dei prezzi a catalogo.'
+                                    ? 'Cambiare modalità richiede la conversione dei prezzi di catalogo o di stampa già salvati.'
                                     : undefined
                             "
                         />

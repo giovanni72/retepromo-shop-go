@@ -263,7 +263,7 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 		if err != nil {
 			return nil, err
 		}
-		props["priceModeLocked"], err = db.Table("catalog_products").Exists(ctx)
+		props["priceModeLocked"], err = fiscal.PriceModeLocked(ctx)
 		if err != nil {
 			return nil, err
 		}

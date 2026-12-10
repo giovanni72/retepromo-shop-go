@@ -109,7 +109,7 @@ const readOnly = !props.canWrite || Boolean(stale);
                     :disabled="readOnly || priceModeLocked"
                     :hint="
                         priceModeLocked
-                            ? 'Con prodotti a catalogo, il cambio richiede la conversione dei prezzi.'
+                            ? 'Cambiare modalità richiede la conversione dei prezzi di catalogo o di stampa già salvati.'
                             : undefined
                     "
                     required

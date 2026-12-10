@@ -72,12 +72,18 @@ func applyOrderStock(ctx context.Context, previous []StockMovement, current []ca
 		debit.Kind, debit.Source = "credit", source
 		movements = append(movements, debit)
 	}
+	debitIndex := map[cart.ItemKey]int{}
 	for _, line := range current {
 		if !line.StockManaged {
 			continue
 		}
 		key := line.Key()
 		deltas[key] -= line.Quantity
+		if index, exists := debitIndex[key]; exists {
+			movements[index].Quantity += line.Quantity
+			continue
+		}
+		debitIndex[key] = len(movements)
 		movements = append(movements, StockMovement{
 			ItemKey: key, Revision: revision, Code: line.Code, Kind: "debit", Source: source, Quantity: line.Quantity,
 		})

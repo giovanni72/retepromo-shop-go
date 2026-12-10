@@ -65,16 +65,18 @@ function bestTier(product: CatalogCard) {
             class="store-product-card group relative grid overflow-hidden rounded-2xl border border-zinc-200 bg-white transition-colors focus-within:border-brand-600 hover:border-brand-600"
             :class="
                 view === 'list'
-                    ? 'sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)_16rem]'
+                    ? 'sm:grid-cols-[calc((100%_-_1rem)/2)_minmax(0,1fr)] lg:grid-cols-[calc((100%_-_2rem)/3)_minmax(0,1fr)_minmax(10rem,25%)]'
                     : 'grid-rows-[auto_1fr]'
             "
             @mouseleave="preview(product)"
         >
             <div
-                class="relative grid place-items-center overflow-hidden"
+                class="relative grid aspect-[4/5] place-items-center overflow-hidden"
                 :class="[
                     product.image ? 'bg-white' : 'bg-brand-50',
-                    view === 'list' ? 'aspect-square sm:aspect-auto sm:min-h-48 sm:border-r' : 'aspect-[4/5] border-b',
+                    view === 'list'
+                        ? 'w-[calc((100%_-_1rem)/2)] justify-self-center self-start sm:w-full sm:border-r'
+                        : 'border-b',
                     'border-zinc-100',
                 ]"
             >

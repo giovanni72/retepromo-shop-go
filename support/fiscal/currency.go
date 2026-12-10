@@ -22,9 +22,17 @@ func (s Settings) CheckCurrency(entered string) error {
 	return nil
 }
 
+func PriceModeLocked(ctx context.Context) (bool, error) {
+	found, err := db.Table("catalog_products").Exists(ctx)
+	if found || err != nil {
+		return found, err
+	}
+	return db.Table("print_combinations").WhereEq("template_prices", false).
+		WhereRaw("(guaranteed_cents > 0 OR EXISTS (SELECT 1 FROM print_prices WHERE combination_id = print_combinations.id))").Exists(ctx)
+}
+
 func CurrencyLocked(ctx context.Context) (bool, error) {
 	for _, query := range []*db.Query{
-		db.Table("catalog_products"),
 		db.Table("shop_orders"),
 		db.Table("shop_order_drafts"),
 		db.Table("shop_checkout_methods").WhereRaw("threshold_cents > 0 OR (fee_kind = 'fixed' AND fee_value > 0)"),
@@ -35,5 +43,5 @@ func CurrencyLocked(ctx context.Context) (bool, error) {
 			return found, err
 		}
 	}
-	return false, nil
+	return PriceModeLocked(ctx)
 }

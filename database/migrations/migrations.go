@@ -109,4 +109,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_000099_refine_catalog_color_families", Run: refineCatalogColorFamilies},
 	{Name: "2026_12_10_000100_materialize_catalog_product_colors", Run: materializeCatalogProductColors},
 	{Name: "2026_12_10_000101_add_swatch_media", Run: addSwatchMedia},
+	{Name: "2026_12_10_000102_create_print_catalog", Run: createPrintCatalog},
+	{Name: "2026_12_10_000103_configure_cart_items", Run: configureCartItems},
+	{Name: "2026_12_10_000104_identify_template_print_prices", Run: identifyTemplatePrintPrices},
 }

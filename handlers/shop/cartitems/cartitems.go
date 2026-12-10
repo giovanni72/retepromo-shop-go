@@ -89,9 +89,12 @@ func Store(r *web.Request) *web.Response {
 			return current, err
 		}
 		items := cart.Items.WhereEq("cart_id", current.ID)
-		line := items.WhereEq("product_id", input.ProductID).WhereEq("variant_id", input.VariantID)
+		line := items.WhereEq("configuration_id", "").WhereEq("product_id", input.ProductID).WhereEq("variant_id", input.VariantID)
 		previous, err := line.First[cart.Item](ctx)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return current, err
+		}
+		if err := checkCartQuantity(ctx, current.ID, input.ProductID, input.VariantID, input.Quantity, offer); err != nil {
 			return current, err
 		}
 		values, err := offer.ItemValues(ctx, previous.Quantity+input.Quantity, country)
@@ -189,6 +192,9 @@ func change(r *web.Request, remove bool) *web.Response {
 			if lookupErr != nil {
 				return lookupErr
 			}
+			if err := checkCartQuantity(ctx, current.ID, item.ProductID, item.VariantID, input.Quantity-item.Quantity, offer); err != nil {
+				return err
+			}
 			values, err := offer.ItemValues(ctx, input.Quantity, country)
 			if err != nil {
 				return err
@@ -231,4 +237,15 @@ func cartError(ctx context.Context, err error) *web.Response {
 		return web.Invalid("quantity", shoplocale.Text(ctx, "Questo articolo non è più disponibile.", "This item is no longer available."))
 	}
 	return web.Fail(err)
+}
+
+func checkCartQuantity(ctx context.Context, cartID, productID, variantID int64, addition int, offer cart.Merchandise) error {
+	existing, err := cart.Items.WhereEq("cart_id", cartID).WhereEq("product_id", productID).WhereEq("variant_id", variantID).Sum[int64](ctx, "quantity")
+	if err != nil {
+		return err
+	}
+	if issue := offer.CheckQuantity(ctx, int(existing)+addition); issue != "" {
+		return catalog.Invalid("quantity", issue)
+	}
+	return nil
 }

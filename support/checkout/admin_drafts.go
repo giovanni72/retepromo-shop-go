@@ -26,6 +26,7 @@ var AdminDrafts = db.Table("shop_order_drafts")
 var CommercialHistory = db.Table("shop_order_commercial_history")
 
 type DraftLine struct {
+	ConfigurationID string `json:"configuration_id,omitempty"`
 	cart.ItemKey
 	Quantity int    `json:"quantity"`
 	Price    string `json:"price"`
@@ -178,7 +179,7 @@ func detailsFromOrder(ctx context.Context, order Order, priceMode string) (Draft
 	}
 	for _, line := range snapshot.Lines {
 		price := convertPrice(line.UnitCents, line.BasisPoints, snapshot.PriceMode, priceMode)
-		details.Lines = append(details.Lines, DraftLine{ItemKey: line.Key(), Quantity: line.Quantity, Name: line.Name, Code: line.Code, Price: priceText(price)})
+		details.Lines = append(details.Lines, DraftLine{ItemKey: line.Key(), ConfigurationID: line.ConfigurationID, Quantity: line.Quantity, Name: line.Name, Code: line.Code, Price: priceText(price)})
 	}
 	return details, nil
 }
@@ -194,13 +195,14 @@ func (d *DraftDetails) check(ctx context.Context) error {
 	if len(d.Lines) > cart.ItemLimit {
 		return catalog.Invalid("details.lines", "L’ordine contiene troppi articoli.")
 	}
-	seen := map[cart.ItemKey]bool{}
+	seen := map[cart.ConfiguredKey]bool{}
 	for i := range d.Lines {
 		line := &d.Lines[i]
-		if line.ProductID <= 0 || line.VariantID < 0 || line.Quantity < 1 || line.Quantity > catalog.MaxQuantity || seen[line.ItemKey] {
+		key := cart.ConfiguredKey{ItemKey: line.ItemKey, ConfigurationID: line.ConfigurationID}
+		if line.ProductID <= 0 || line.VariantID < 0 || line.Quantity < 1 || line.Quantity > catalog.MaxQuantity || seen[key] {
 			invalid.Add("details.lines", "Controlla quantità, articoli e varianti duplicate.")
 		}
-		seen[line.ItemKey] = true
+		seen[key] = true
 		catalog.CheckText(&invalid, "details.lines", line.Name, 200, false, false)
 		catalog.CheckText(&invalid, "details.lines", line.Code, 100, false, false)
 		checkPrice(&invalid, fmt.Sprintf("details.lines.%d.price", i), &line.Price)

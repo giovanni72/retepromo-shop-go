@@ -356,7 +356,7 @@ ricerca con testo funziona anche senza JavaScript e imposta `noindex, nofollow`.
 Riferimento in `base/crates/web/src/products/search.rs`.
 Il filtro per categoria include i prodotti delle sottocategorie attive anche
 quando un livello intermedio è inattivo. I marchi proposti nella categoria
-derivano dai prodotti pubblici del ramo. Le pagine da 21, 42, 63 o 84 prodotti
+derivano dai prodotti pubblici del ramo. Le pagine da 21, 42, 63, 84 o 96 prodotti
 mantengono i filtri e la preferenza viene ricordata nel browser. Un numero
 di pagina oltre i risultati apre l’ultima pagina disponibile.
 

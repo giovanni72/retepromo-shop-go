@@ -12,6 +12,10 @@ import { type CatalogCard, type CatalogOption, type PublicBrand, type Specificat
 import type { PhotoPresentation } from '../../../components/catalog/photos';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import ColorChoices from '../../../components/catalog/ColorChoices.vue';
+import { compareValues } from '../../../components/catalog/sizes';
+import ConfiguredCartButton from '../../../components/cart/ConfiguredCartButton.vue';
+import ProductConfigurator from '../../../components/catalog/ProductConfigurator.vue';
+import type { ConfiguratorData } from '../../../types/productQuote';
 import ProductCards from '../../../components/catalog/ProductCards.vue';
 
 type Totals = { net: number; tax: number; gross: number };
@@ -20,7 +24,7 @@ type Variant = Offer & { id: number; sku: string; value_ids: number[] };
 type Axis = CatalogOption & { position: number };
 type Selection = { values: number[]; photo: string; quantity: number };
 type UnitPreview = { variant_id: number; country: string; quantity: number; totals: Totals };
-const { money } = useStoreMoney();
+const { money, currency } = useStoreMoney();
 const { locale, enabled, primary, path, text } = useStoreLanguage();
 const page = usePage();
 
@@ -41,6 +45,7 @@ const props = defineProps<{
     selection: Selection;
     unitPreview: UnitPreview | null;
     quantityPricing: boolean;
+    configurator: ConfiguratorData | null;
     brand: PublicBrand | null;
     specifications: Specification[];
     related: CatalogCard[];
@@ -122,6 +127,24 @@ const specificationGroups = computed(() => {
     }
     return [...groups.values()];
 });
+const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
+const excerpt = computed(() => {
+    const plain = props.product.description
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => entities[name]!)
+        .replace(/\s+/g, ' ')
+        .trim();
+    return plain.length > 240 ? plain.slice(0, 240).replace(/\s+\S*$/, '') + '…' : plain;
+});
+const startingPrices = computed(() => {
+    const examples = props.configurator?.examples ?? [];
+    const neutral = examples.toSorted((a, b) => a.neutral - b.neutral)[0];
+    const printed = examples.filter((row) => row.printed !== null).sort((a, b) => a.printed! - b.printed!)[0];
+    return {
+        neutral: neutral && { amount: neutral.neutral, quantity: neutral.quantity },
+        printed: printed && { amount: printed.printed!, quantity: printed.quantity },
+    };
+});
 const basePhoto = computed(() => props.product.image || props.gallery[0] || '');
 // A partial choice, such as a colour without a size yet, shows the photo of its first matching variant.
 const choicePhoto = computed(() => {
@@ -177,6 +200,7 @@ function changeCountry(country: string | undefined) {
                 'selection',
                 'unitPreview',
                 'quantityPricing',
+                'configurator',
                 'tariff',
                 'related',
                 'taxCountries',
@@ -213,13 +237,9 @@ function available(index: number) {
             return !value || v.value_ids[position - 1] === value;
         }),
     );
-    return (axis.values ?? []).filter((opt) => candidates.some((v) => v.value_ids[axis.position - 1] === opt.id));
-}
-function choices(index: number) {
-    return [
-        { value: '', label: text('Scegli ', 'Select ') + props.axes[index]!.name.toLowerCase() },
-        ...available(index).map((opt) => ({ value: String(opt.id), label: opt.name })),
-    ];
+    return (axis.values ?? [])
+        .filter((opt) => candidates.some((v) => v.value_ids[axis.position - 1] === opt.id))
+        .sort((a, b) => compareValues(a, b, locale.value));
 }
 function choose(index: number, value: string) {
     const values = props.axes.map(() => 0);
@@ -313,14 +333,24 @@ function choosePhoto(event: MouseEvent, url: string) {
             />
         </template>
     </Head>
-    <Link :href="path('/products')" class="w-fit text-sm font-medium text-brand-800 hover:underline"
-        >← {{ text('Tutti i prodotti', 'All products') }}</Link
-    >
-    <div class="grid items-start gap-8 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">
-        <section class="grid min-w-0 gap-3" :aria-label="text('Galleria del prodotto', 'Product gallery')">
+    <nav class="text-sm" :aria-label="text('Percorso', 'Breadcrumb')">
+        <ol class="flex flex-wrap items-center gap-1.5 text-zinc-500">
+            <li><Link :href="path('/')" class="hover:text-zinc-900">{{ text('Home', 'Home') }}</Link></li>
+            <li aria-hidden="true">›</li>
+            <li>
+                <Link :href="path('/products')" class="hover:text-zinc-900">{{ text('Prodotti', 'Products') }}</Link>
+            </li>
+            <li aria-hidden="true">›</li>
+            <li class="font-medium text-zinc-900" aria-current="page">{{ product.name }}</li>
+        </ol>
+    </nav>
+    <div class="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
+        <section
+            class="grid min-w-0 gap-3 md:sticky md:top-32"
+            :aria-label="text('Galleria del prodotto', 'Product gallery')"
+        >
             <div
-                class="grid place-items-center"
-                :class="{ 'aspect-[4/3] rounded-2xl border border-sabbia-400/50 bg-white': !photo }"
+                class="grid aspect-square grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-3xl border border-zinc-200 bg-white p-4"
             >
                 <CatalogImage
                     v-if="photo"
@@ -328,7 +358,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                     :photo="photoSizes[photo]"
                     slot-size="detail"
                     :alt="product.name"
-                    class="h-auto max-h-[min(75vh,40rem)] w-auto max-w-full rounded-2xl"
+                    class="size-full min-h-0 min-w-0 object-contain"
                     fetchpriority="high"
                 />
                 <div v-else class="grid justify-items-center gap-2 text-sm text-zinc-500">
@@ -336,19 +366,17 @@ function choosePhoto(event: MouseEvent, url: string) {
                 </div>
             </div>
             <nav
-                v-if="photos.length"
-                class="flex flex-wrap gap-2"
+                v-if="photos.length > 1"
+                class="flex gap-2 overflow-x-auto pb-1"
                 :aria-label="text('Immagini prodotto', 'Product photos')"
             >
                 <a
                     v-for="(url, i) in photos"
                     :key="url"
                     :href="viewUrl(photoSelection(url))"
-                    class="size-16 overflow-hidden rounded-lg border bg-white sm:size-20"
+                    class="size-16 shrink-0 overflow-hidden rounded-xl border bg-white sm:size-20"
                     :class="
-                        url === photo
-                            ? 'border-brand-700 ring-2 ring-brand-700'
-                            : 'border-zinc-200 hover:border-brand-500'
+                        url === photo ? 'border-mare-600 ring-2 ring-mare-600' : 'border-zinc-200 hover:border-zinc-400'
                     "
                     :aria-label="
                         text(`Mostra foto ${i + 1} di ${photos.length}`, `Show photo ${i + 1} of ${photos.length}`)
@@ -361,57 +389,67 @@ function choosePhoto(event: MouseEvent, url: string) {
                         :photo="photoSizes[url]"
                         slot-size="preview"
                         alt=""
-                        class="size-full object-cover"
+                        class="size-full object-contain p-1"
                         loading="lazy"
                     />
                 </a>
             </nav>
         </section>
         <section class="grid min-w-0 gap-6">
-            <header class="grid gap-2">
-                <Link
-                    v-if="brand"
-                    :href="path(`/brands/${encodeURIComponent(brand.slug)}`)"
-                    class="flex w-fit items-center gap-2 text-sm font-medium text-brand-800 hover:underline"
-                >
-                    <CatalogImage
-                        v-if="brand.logo"
-                        :url="brand.logo"
-                        :photo="brand.logo_photo"
-                        slot-size="compactBrand"
-                        alt=""
-                        class="h-8 w-14 object-scale-down"
-                    />
-                    {{ brand.name }}
-                </Link>
-                <p class="text-sm text-zinc-600">{{ text('Modello', 'Model') }} {{ product.model }}</p>
-                <h1 class="store-display text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl">
+            <header class="grid gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <Link
+                        v-if="brand"
+                        :href="path(`/brands/${encodeURIComponent(brand.slug)}`)"
+                        class="flex w-fit items-center gap-2 text-xs font-semibold tracking-wider text-mare-800 uppercase hover:underline"
+                    >
+                        <CatalogImage
+                            v-if="brand.logo"
+                            :url="brand.logo"
+                            :photo="brand.logo_photo"
+                            slot-size="compactBrand"
+                            alt=""
+                            class="h-7 w-12 object-scale-down"
+                        />
+                        {{ brand.name }}
+                    </Link>
+                    <span class="rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-600"
+                        >{{ text('Cod.', 'Code') }} {{ product.model }}</span
+                    >
+                </div>
+                <h1 class="store-display text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">
                     {{ product.name }}
                 </h1>
+                <p v-if="excerpt" class="text-sm leading-relaxed text-zinc-600">
+                    {{ excerpt }}
+                    <a href="#product-details" class="font-semibold whitespace-nowrap text-mare-600 hover:underline">{{
+                        text('Leggi tutto', 'Read more')
+                    }}</a>
+                </p>
             </header>
-            <div
-                class="flex flex-wrap items-baseline justify-between gap-3 border-y border-zinc-200 py-4"
-                aria-live="polite"
-            >
-                <p v-if="price !== undefined" class="text-2xl font-semibold text-zinc-900">
-                    <span v-if="axes.length && !variant" class="text-sm font-normal">{{ text('Da ', 'From ') }}</span
-                    >{{ money(price) }}
-                </p>
-                <p class="text-sm">{{ availability }}</p>
-                <p v-if="price !== undefined" class="basis-full text-sm text-zinc-600">
-                    {{ text(`IVA ${rate}% inclusa`, `Includes ${rate}% VAT`)
-                    }}<span v-if="details">
-                        · {{ money(details.net) }} {{ text('imponibile', 'net') }} · {{ money(details.tax) }}
-                        {{ text('IVA', 'VAT') }}</span
+            <div v-if="startingPrices.neutral" class="grid gap-3 sm:grid-cols-2">
+                <div class="grid gap-1 rounded-2xl border border-zinc-200 bg-white p-4">
+                    <span class="text-xs text-zinc-600">{{ text('Neutro, a partire da', 'Plain, from') }}</span>
+                    <strong class="text-2xl text-zinc-950 tabular-nums">{{
+                        money(startingPrices.neutral.amount)
+                    }}</strong>
+                    <span class="text-xs text-zinc-500"
+                        >{{ text('IVA inclusa · per', 'incl. VAT · for') }} {{ startingPrices.neutral.quantity }}
+                        {{ text('pz', 'pcs') }}</span
                     >
-                </p>
-                <p v-if="discountedUnit" class="basis-full text-sm font-medium text-brand-800">
-                    {{ text('Prezzo unitario con sconto quantità', 'Unit price with quantity discount') }}
-                </p>
+                </div>
+                <div v-if="startingPrices.printed" class="grid gap-1 rounded-2xl bg-zinc-900 p-4 text-white">
+                    <span class="text-xs text-zinc-300">{{ text('Con stampa, a partire da', 'Printed, from') }}</span>
+                    <strong class="text-2xl tabular-nums">{{ money(startingPrices.printed.amount) }}</strong>
+                    <span class="text-xs text-zinc-400"
+                        >{{ text('IVA inclusa · per', 'incl. VAT · for') }} {{ startingPrices.printed.quantity }}
+                        {{ text('pz', 'pcs') }}</span
+                    >
+                </div>
             </div>
             <form
                 v-if="taxDestinations.length > 1 || (axes.length && variants.length)"
-                class="grid gap-4"
+                class="grid gap-5"
                 method="get"
                 :action="path(productPath)"
             >
@@ -420,6 +458,16 @@ function choosePhoto(event: MouseEvent, url: string) {
                     type="hidden"
                     name="quantity"
                     :value="selection.quantity"
+                />
+                <ColorChoices
+                    v-for="(axis, index) in variants.length ? axes : []"
+                    :key="axis.id"
+                    :name="'value_' + axis.position"
+                    :label="axis.name"
+                    :values="available(index)"
+                    :model-value="String(selection.values[axis.position - 1] || '')"
+                    :disabled="axes.slice(0, index).some(({ position }) => !selection.values[position - 1])"
+                    @update:model-value="choose(index, $event || '')"
                 />
                 <FormSelect
                     v-if="taxDestinations.length > 1"
@@ -430,92 +478,175 @@ function choosePhoto(event: MouseEvent, url: string) {
                     :model-value="tariff.country"
                     @update:model-value="changeCountry"
                 />
-                <template v-for="(axis, index) in variants.length ? axes : []" :key="axis.id">
-                    <ColorChoices
-                        v-if="axis.kind === 'color'"
-                        :name="'value_' + axis.position"
-                        :label="axis.name"
-                        :values="available(index)"
-                        :model-value="String(selection.values[axis.position - 1] || '')"
-                        :disabled="axes.slice(0, index).some(({ position }) => !selection.values[position - 1])"
-                        @update:model-value="choose(index, $event || '')"
-                    />
-                    <FormSelect
-                        v-else
-                        :id="'option-' + axis.id"
-                        :name="'value_' + axis.position"
-                        :label="axis.name"
-                        :options="choices(index)"
-                        :model-value="String(selection.values[axis.position - 1] || '')"
-                        :disabled="axes.slice(0, index).some(({ position }) => !selection.values[position - 1])"
-                        @update:model-value="choose(index, $event || '')"
-                    />
-                </template>
-                <p v-if="variant" class="text-sm" aria-live="polite">SKU {{ variant.sku }}</p>
                 <Button v-if="!enhanced" type="submit" variant="sabbia" class="justify-self-start">{{
                     text('Aggiorna selezione', 'Update selection')
                 }}</Button>
             </form>
-            <form
-                v-if="canAdd"
-                class="flex flex-wrap items-end gap-3"
-                method="post"
-                :action="path('/cart/items')"
-                @submit="addToCart"
-            >
-                <input type="hidden" name="_token" :value="csrfToken" />
-                <input type="hidden" name="product_id" :value="product.id" />
-                <input type="hidden" name="variant_id" :value="variant?.id ?? 0" />
-                <input type="hidden" name="country" :value="tariff.country" />
-                <ModelInput
-                    id="cart-quantity"
-                    name="quantity"
-                    v-model="cartForm.quantity"
-                    :label="text('Quantità', 'Quantity')"
-                    type="number"
-                    :min="firstQuantity"
-                    :step="packs"
-                    max="999999"
-                    :error="cartForm.errors.quantity || page.props.errors?.quantity"
-                    @change="rememberQuantity"
-                    required
-                />
-                <Button type="submit" icon="cart" :disabled="cartForm.processing">{{
-                    text('Aggiungi al carrello', 'Add to cart')
-                }}</Button>
-                <Button
-                    v-if="quantityPricing && !enhanced"
-                    type="submit"
-                    variant="sabbia"
-                    :formaction="path(productPath + '/price' + viewQuery(selection))"
-                    >{{ text('Aggiorna prezzo', 'Update price') }}</Button
+            <div class="grid gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 sm:p-5">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" aria-live="polite">
+                    <p v-if="price !== undefined" class="text-2xl font-semibold text-zinc-950 tabular-nums">
+                        <span v-if="axes.length && !variant" class="text-sm font-normal">{{
+                            text('Da ', 'From ')
+                        }}</span
+                        >{{ money(price) }}
+                    </p>
+                    <p class="flex items-center gap-1.5 text-sm font-medium">
+                        <span
+                            aria-hidden="true"
+                            class="size-2 rounded-full"
+                            :class="canAdd ? 'bg-emerald-500' : 'bg-zinc-400'"
+                        />{{ availability }}
+                    </p>
+                    <p v-if="price !== undefined" class="basis-full text-xs text-zinc-600">
+                        {{ text(`IVA ${rate}% inclusa`, `Includes ${rate}% VAT`)
+                        }}<span v-if="details">
+                            · {{ money(details.net) }} {{ text('imponibile', 'net') }} · {{ money(details.tax) }}
+                            {{ text('IVA', 'VAT') }}</span
+                        ><span v-if="variant"> · SKU {{ variant.sku }}</span>
+                    </p>
+                    <p v-if="discountedUnit" class="basis-full text-xs font-medium text-mare-800">
+                        {{ text('Prezzo unitario con sconto quantità', 'Unit price with quantity discount') }}
+                    </p>
+                </div>
+                <form
+                    v-if="canAdd"
+                    class="flex flex-wrap items-end gap-3"
+                    method="post"
+                    :action="path('/cart/items')"
+                    @submit="addToCart"
                 >
-            </form>
-            <div v-if="product.description" class="grid gap-2">
-                <h2 class="font-semibold text-zinc-900">{{ text('Descrizione', 'Description') }}</h2>
-                <RichContent :body="product.description" :rich="product.description_rich" />
+                    <input type="hidden" name="_token" :value="csrfToken" />
+                    <input type="hidden" name="product_id" :value="product.id" />
+                    <input type="hidden" name="variant_id" :value="variant?.id ?? 0" />
+                    <input type="hidden" name="country" :value="tariff.country" />
+                    <ModelInput
+                        id="cart-quantity"
+                        name="quantity"
+                        v-model="cartForm.quantity"
+                        :label="text('Quantità', 'Quantity')"
+                        type="number"
+                        :min="firstQuantity"
+                        :step="packs"
+                        max="999999"
+                        class="w-28"
+                        :error="cartForm.errors.quantity || page.props.errors?.quantity"
+                        @change="rememberQuantity"
+                        required
+                    />
+                    <Button
+                        type="submit"
+                        :variant="configurator ? 'secondary' : 'primary'"
+                        icon="cart"
+                        :disabled="cartForm.processing"
+                        >{{ text('Aggiungi al carrello', 'Add to cart') }}</Button
+                    >
+                    <Button
+                        v-if="quantityPricing && !enhanced"
+                        type="submit"
+                        variant="sabbia"
+                        :formaction="path(productPath + '/price' + viewQuery(selection))"
+                        >{{ text('Aggiorna prezzo', 'Update price') }}</Button
+                    >
+                </form>
+                <a
+                    v-if="configurator"
+                    href="#product-quote"
+                    class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-mare-600 px-5 py-3 text-sm font-semibold tracking-wide text-white uppercase transition-colors hover:bg-mare-800"
+                >
+                    <Icon name="list" />{{ text('Calcola preventivo', 'Get a quote') }}
+                </a>
             </div>
         </section>
     </div>
     <section
-        v-if="specificationGroups.length"
-        class="grid gap-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6"
+        v-if="
+            product.model ||
+            (axes.length && variants.length) ||
+            product.description ||
+            specificationGroups.length ||
+            brand
+        "
+        id="product-details"
+        class="grid scroll-mt-32 gap-6 rounded-3xl border border-zinc-200 bg-white p-5 sm:p-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10"
     >
-        <h2 class="text-xl font-semibold text-zinc-900">{{ text('Specifiche', 'Specifications') }}</h2>
-        <section v-for="group in specificationGroups" :key="group.id" class="grid gap-2">
-            <h3 class="font-semibold">{{ group.name }}</h3>
-            <dl class="divide-y divide-zinc-100 text-sm">
-                <div
-                    v-for="item in group.values"
-                    :key="item.attribute_id"
-                    class="grid gap-1 py-2 sm:grid-cols-2 sm:gap-4"
-                >
-                    <dt class="text-zinc-600">{{ locale === 'en' ? item.name_en || item.name : item.name }}</dt>
-                    <dd class="break-words">{{ locale === 'en' ? item.value_en || item.value : item.value }}</dd>
+        <div v-if="product.description" class="grid content-start gap-3">
+            <h2 class="text-xl font-semibold text-zinc-950">{{ text('Descrizione', 'Description') }}</h2>
+            <RichContent :body="product.description" :rich="product.description_rich" />
+        </div>
+        <div class="grid content-start gap-3">
+            <h2 class="text-xl font-semibold text-zinc-950">{{ text('Scheda tecnica', 'Specifications') }}</h2>
+            <dl class="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 text-sm">
+                <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-2.5">
+                    <dt class="text-zinc-600">{{ text('Codice articolo', 'Item code') }}</dt>
+                    <dd class="font-medium break-words">{{ product.model }}</dd>
                 </div>
+                <div v-if="brand" class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-2.5">
+                    <dt class="text-zinc-600">{{ text('Produttore', 'Manufacturer') }}</dt>
+                    <dd class="font-medium break-words">{{ brand.name }}</dd>
+                </div>
+                <div
+                    v-for="axis in variants.length ? axes : []"
+                    :key="'axis-' + axis.id"
+                    class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-2.5"
+                >
+                    <dt class="text-zinc-600">{{ axis.name }}</dt>
+                    <dd class="break-words">
+                        {{
+                            (axis.values ?? [])
+                                .filter((v) => variants.some((item) => item.value_ids[axis.position - 1] === v.id))
+                                .sort((a, b) => compareValues(a, b, locale))
+                                .map((v) => v.name)
+                                .join(', ')
+                        }}
+                    </dd>
+                </div>
+                <template v-for="group in specificationGroups" :key="group.id">
+                    <div class="bg-zinc-50 px-4 py-2 text-xs font-semibold tracking-wider text-zinc-700 uppercase">
+                        {{ group.name }}
+                    </div>
+                    <div
+                        v-for="item in group.values"
+                        :key="item.attribute_id"
+                        class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-2.5"
+                    >
+                        <dt class="text-zinc-600">{{ locale === 'en' ? item.name_en || item.name : item.name }}</dt>
+                        <dd class="break-words">{{ locale === 'en' ? item.value_en || item.value : item.value }}</dd>
+                    </div>
+                </template>
             </dl>
-        </section>
+        </div>
     </section>
+    <ProductConfigurator
+        v-if="configurator"
+        id="product-quote"
+        :key="product.id"
+        class="scroll-mt-32"
+        :catalog="configurator"
+        :endpoint="path(productPath + '/quote')"
+        :csrf-token="csrfToken"
+        :currency="currency"
+        :locale="locale"
+        :country="tariff.country"
+        :axes="axes"
+        :variants="variants"
+        :first-quantity="firstQuantity"
+        :packs="packs"
+        :selected-values="selection.values"
+        :cart-quantity="page.props.cartQuantity"
+        :product-name="product.name"
+        :product-code="product.model"
+        :product-image="photo || undefined"
+        :product-photo="photo ? photoSizes[photo] : undefined"
+    >
+        <template #actions="{ quote, refresh }">
+            <ConfiguredCartButton
+                :product-id="product.id"
+                :country="tariff.country"
+                :quote="quote"
+                @refresh="refresh"
+            />
+        </template>
+    </ProductConfigurator>
     <section v-if="related.length" class="grid gap-3">
         <h2 class="text-xl font-semibold text-zinc-900">{{ text('Prodotti correlati', 'Related products') }}</h2>
         <ProductCards :cards="related" :country="tariff.country" />

@@ -10,7 +10,7 @@ const page = usePage();
 <template>
     <Link
         :href="href"
-        class="inline-flex items-center gap-2.5 font-semibold tracking-tight"
+        class="inline-flex min-w-0 items-center gap-2.5 font-semibold tracking-tight"
         :class="inverted ? 'text-white' : 'text-zinc-900'"
     >
         <CatalogImage
@@ -19,7 +19,7 @@ const page = usePage();
             :photo="page.props.storeBranding.logo_photo"
             slot-size="logo"
             alt=""
-            class="h-auto max-h-9 w-auto max-w-24 shrink-0 object-contain"
+            class="h-auto max-h-9 w-auto max-w-14 sm:max-w-24 object-contain"
         />
         <span
             v-else
@@ -27,6 +27,6 @@ const page = usePage();
         >
             {{ page.props.name.charAt(0) }}
         </span>
-        <span>{{ page.props.name }}</span>
+        <span class="truncate">{{ page.props.name }}</span>
     </Link>
 </template>

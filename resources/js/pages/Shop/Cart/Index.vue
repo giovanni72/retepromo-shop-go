@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrintBreakdown from '../../../components/cart/PrintBreakdown.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 
@@ -116,6 +117,7 @@ function save(line: CartLine, remove = false) {
                                 locale === 'en' ? line.name_en || line.name : line.name
                             }}</span>
                             <p class="text-sm text-zinc-600">{{ line.code }}</p>
+                            <PrintBreakdown :prints="line.prints" />
                             <p v-if="line.totals" class="text-sm text-zinc-600">
                                 {{ text('Prezzo unitario', 'Unit price') }} {{ money(line.unit_cents) }}
                                 {{

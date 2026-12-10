@@ -44,7 +44,7 @@ func Merge(ctx context.Context, customerID int64, guestToken string, guestRevisi
 			return false, err
 		}
 		for _, item := range sourceItems {
-			result := merged[item.Key()]
+			result := merged[item.ConfiguredKey()]
 			if result.ID == 0 {
 				if _, err := Items.WhereEq("id", item.ID).Update(ctx, db.Values{"cart_id": target.ID}); err != nil {
 					return false, err
@@ -71,17 +71,17 @@ func Merge(ctx context.Context, customerID int64, guestToken string, guestRevisi
 	})
 }
 
-func projectMergedItems(ctx context.Context, targetID int64, source []Item) (map[ItemKey]Item, error) {
+func projectMergedItems(ctx context.Context, targetID int64, source []Item) (map[ConfiguredKey]Item, error) {
 	target, err := Items.WhereEq("cart_id", targetID).Get[Item](ctx)
 	if err != nil {
 		return nil, err
 	}
-	combined := make(map[ItemKey]Item, len(target)+len(source))
+	combined := make(map[ConfiguredKey]Item, len(target)+len(source))
 	for _, item := range target {
-		combined[item.Key()] = item
+		combined[item.ConfiguredKey()] = item
 	}
 	for _, item := range source {
-		key := item.Key()
+		key := item.ConfiguredKey()
 		result := combined[key]
 		if result.ID == 0 && len(combined) >= ItemLimit {
 			return nil, ErrMergeLimit

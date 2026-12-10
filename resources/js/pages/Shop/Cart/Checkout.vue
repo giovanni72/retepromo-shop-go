@@ -2,6 +2,8 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 
+import PrintBreakdown from '../../../components/cart/PrintBreakdown.vue';
+import type { CartLine } from '../../../types/cart';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
@@ -35,7 +37,7 @@ type Selection = { address: number; country: string; shipping: number; payment: 
 const props = defineProps<{
     quote: {
         currency: string;
-        cart: { totals: Totals; country: string; changed_price_ids?: number[] };
+        cart: { lines: CartLine[]; totals: Totals; country: string; changed_price_ids?: number[] };
         shipping: Option[];
         payment: Option[];
         totals: Totals | null;
@@ -317,6 +319,14 @@ function changeCountry(value: string | undefined) {
                     )
                 }}
             </p>
+            <div
+                v-for="line in quote.cart.lines.filter((item) => item.prints?.length)"
+                :key="line.id"
+                class="grid gap-1"
+            >
+                <p class="text-sm font-semibold">{{ line.code }} · {{ line.quantity }} {{ text('pezzi', 'pieces') }}</p>
+                <PrintBreakdown :prints="line.prints" :order-currency="quote.currency" />
+            </div>
             <dl class="grid gap-2 text-sm tabular-nums">
                 <div class="flex justify-between gap-3">
                     <dt>{{ text('Articoli IVA inclusa', 'Items including VAT') }}</dt>

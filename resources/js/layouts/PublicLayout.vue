@@ -131,7 +131,7 @@ watch(
                     </details>
                 </nav>
 
-                <div class="flex items-center gap-2">
+                <div class="flex shrink-0 items-center gap-1 sm:gap-2">
                     <details
                         ref="catalogSearch"
                         name="store-header-controls"

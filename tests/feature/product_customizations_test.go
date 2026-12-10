@@ -1,0 +1,267 @@
+package feature_test
+
+import (
+	"fmt"
+	"testing"
+
+	"app/database/factories"
+	"app/support/cart"
+	"app/support/checkout"
+	"app/tests"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+)
+
+func TestPrintCatalogManagement(t *testing.T) {
+	const base = "/admin/catalog/customizations"
+	client := tests.NewAdmin(t)
+	client.Get(base).AssertRedirect("/admin/login")
+	admin := client.ActingAs(new(client.Create(factories.User.State(factories.Admin))))
+	admin.Get(base).AssertInertia("Admin/Catalog/Customizations").AssertProp("codes.0.code", "A1").AssertProp("tiers.9.minimum", 1000)
+	admin.AssertDatabaseCount("print_combinations", 122).AssertDatabaseCount("print_prices", 1220)
+	admin.PostJSON(base+"/types", map[string]any{"name": "Stampa a caldo", "active": true}).AssertRedirect(base + "?section=types")
+	admin.PostJSON(base+"/types", map[string]any{"name": "stampa a caldo", "active": true}).AssertUnprocessable()
+	typeID := catalogID(t, admin, "print_types", "name", "Stampa a caldo")
+	typePath := fmt.Sprintf("%s/types/%d", base, typeID)
+	admin.PutJSON(typePath, map[string]any{"revision": 0, "name": "Stampa a caldo", "active": false}).AssertRedirect(base + "?section=types")
+	admin.PutJSON(typePath, map[string]any{"revision": 0, "name": "Obsoleto"}).AssertUnprocessable()
+	admin.PostJSON(base+"/positions", map[string]any{"name": "Tasca", "code": "tas", "active": true, "a3_percent_bp": 1500}).AssertRedirect(base + "?section=positions")
+	admin.PostJSON(base+"/tiers", map[string]any{"minimum": 75, "active": false}).AssertRedirect(base + "?section=tiers")
+	admin.WithoutRedirects().PostJSON(base+"/codes", map[string]any{"code": "x1", "name": "Borse", "active": true}).AssertStatus(302)
+	code := catalogID(t, admin, "print_codes", "code", "X1")
+	pos := catalogID(t, admin, "print_positions", "code", "TAS")
+	tier := catalogID(t, admin, "print_tiers", "minimum", 1)
+	rates := []map[string]any{{"tier_id": tier, "unit": "0,73", "setup": "4,01"}}
+	form := map[string]any{"code_id": code, "type_id": typeID, "position_id": pos, "active": true, "rates": rates, "currency": "EUR", "price_mode": "inclusive"}
+	admin.PostJSON(base+"/combinations", form).AssertRedirect(fmt.Sprintf("%s?code=%d", base, code))
+	combo := catalogID(t, admin, "print_combinations", "code_id", code)
+	path := fmt.Sprintf("%s/combinations/%d", base, combo)
+	form["rates"] = []map[string]any{{"tier_id": 999999, "unit": "0,55"}}
+	admin.PutJSON(path, form).AssertUnprocessable()
+	admin.AssertDatabaseHas("print_prices", db.Values{"combination_id": combo, "unit_cents": 73, "setup_cents": 401})
+	form["rates"] = []map[string]any{{"tier_id": tier, "unit": "1.001"}}
+	admin.PutJSON(path, form).AssertUnprocessable()
+	form["rates"] = rates
+	form["guaranteed_quantity"], form["guaranteed"] = 5, "15"
+	admin.PutJSON(path, form).AssertRedirect(fmt.Sprintf("%s?code=%d", base, code))
+	admin.PutJSON(path, form).AssertUnprocessable()
+	admin.AssertDatabaseHas("print_combinations", db.Values{"id": combo, "guaranteed_quantity": 5, "guaranteed_cents": 1500})
+	const taxes = "/admin/catalog/taxes"
+	admin.PutJSON(taxes+"/settings", withFiscalRevision(t, admin, map[string]any{"country": "IT", "price_mode": "exclusive"})).AssertUnprocessable().AssertInvalid("price_mode")
+	admin.PutJSON(taxes+"/settings", withFiscalRevision(t, admin, map[string]any{"country": "IT", "price_mode": "inclusive", "currency": "USD"})).AssertUnprocessable().AssertInvalid("currency")
+	admin.Get(taxes).AssertProp("currencyLocked", true).AssertProp("priceModeLocked", true)
+	user := client.Create(factories.User)
+	client.ActingAs(&user).PutJSON(path, form).AssertForbidden()
+}
+
+func TestPrintOffersFollowProductCodeTiersAndExclusions(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	operator := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&operator)
+	const public = "/products/maglia-stampa/customizations"
+	item := catalogProductData("maglia-stampa", "MAGLIA")
+	item["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	item["status"] = "published"
+	admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	id := catalogID(t, admin, "catalog_products", "slug", "maglia-stampa")
+	path := fmt.Sprintf("%s/%d/customizations", productsPath, id)
+	admin.Get(path).AssertNotFound()
+	shop.Get(public+"?quantity=5").AssertOK().AssertJSONPath("offers", []any{})
+	admin.WithoutRedirects().PostJSON("/admin/catalog/options", map[string]any{"name": "Taglia", "values": []string{"L", "M"}}).AssertStatus(302)
+	axis := catalogID(t, admin, "catalog_options", "name", "Taglia")
+	size := catalogID(t, admin, "catalog_option_values", "name", "L")
+	ctx := admin.Context()
+	if err := db.Table("catalog_product_options").Insert(ctx, db.Values{"product_id": id, "option_id": axis, "position": 1}); err != nil {
+		t.Fatal(err)
+	}
+	admin.WithoutRedirects().PostJSON(fmt.Sprintf("%s/%d/variants", productsPath, id), map[string]any{"sku": "MAGLIA-L", "price": "10", "stock": 21, "active": true, "value_ids": []int64{size}}).AssertStatus(302)
+	secondSize := catalogID(t, admin, "catalog_option_values", "name", "M")
+	admin.WithoutRedirects().PostJSON(fmt.Sprintf("%s/%d/variants", productsPath, id), map[string]any{"sku": "MAGLIA-M", "price": "12", "stock": 21, "active": true, "value_ids": []int64{secondSize}}).AssertStatus(302)
+	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"status": "published"}); err != nil {
+		t.Fatal(err)
+	}
+	code := catalogID(t, admin, "print_codes", "code", "A1")
+	screen := catalogID(t, admin, "print_types", "name", "Serigrafia 1 colore")
+	front := catalogID(t, admin, "print_positions", "name", "Fronte")
+	combo, err := db.Table("print_combinations").WhereEq("code_id", code).WhereEq("type_id", screen).WhereEq("position_id", front).Value[int64](ctx, "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Isolate one combination to exercise the exact public response and fallback behavior.
+	if _, err = db.Table("print_combinations").WhereEq("code_id", code).Where("id", "<>", combo).Update(ctx, db.Values{"active": false}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Table("print_combinations").WhereEq("id", combo).Update(ctx, db.Values{"guaranteed_quantity": 5, "guaranteed_cents": 700}); err != nil {
+		t.Fatal(err)
+	}
+	first := catalogID(t, admin, "print_tiers", "minimum", 1)
+	if _, err = db.Table("print_prices").WhereEq("combination_id", combo).WhereEq("tier_id", first).Update(ctx, db.Values{"setup_cents": 105}); err != nil {
+		t.Fatal(err)
+	}
+	form := map[string]any{"code_id": code, "minimum": 3, "revision": admin.Get(path).AssertProp("assignment.minimum", 1).Prop[int64]("revision")}
+	admin.PutJSON(path, form).AssertRedirect(path)
+	admin.PutJSON(path, form).AssertUnprocessable()
+	const quotePath = "/products/maglia-stampa/quote"
+	large := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-L")
+	medium := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-M")
+	shop.Get("/products/maglia-stampa").AssertProp("configurator.minimum", 3).AssertProp("configurator.examples.0.quantity", 10).
+		AssertProp("configurator.examples.0.neutral", 1000).AssertProp("configurator.examples.0.printed", 1230).
+		AssertProp("configurator.examples.1.quantity", 20).AssertPropMissing("configurator.examples.2")
+	lines := []map[string]any{{"variant_id": large, "quantity": 6}, {"variant_id": medium, "quantity": 4}}
+	shop.PostJSON(quotePath, map[string]any{"lines": lines}).AssertOK().AssertJSONPath("quantity", 10).
+		AssertJSONPath("goods_gross", "10800").AssertJSONPath("options.0.gross", "2300").AssertJSONPath("options.0.a3_gross", "2530")
+	shop.AssertDatabaseCount("shop_cart_items", 0)
+	checkConfiguredPurchase(t, shop, admin, id, combo, large, medium, operator.ID)
+	for _, invalid := range [][]map[string]any{nil, {lines[0], lines[0]}, {{"variant_id": large, "quantity": 101}}, {{"variant_id": 999999, "quantity": 2}}, {{"variant_id": medium, "quantity": 0}}} {
+		shop.PostJSON(quotePath, map[string]any{"lines": invalid}).AssertUnprocessable().AssertInvalid("lines")
+	}
+	shop.Get(public + "?quantity=0").AssertBadRequest()
+	shop.Get(public+"?quantity=2").AssertJSONPath("minimum_quantity", 3).AssertJSONPath("offers", []any{})
+	shop.Get(public+"?quantity=3").AssertJSONPath("offers.0.guaranteed_applied", true).AssertJSONPath("offers.0.total_cents", 805).AssertJSONPath("offers.0.a3_total_cents", 886)
+	shop.Get(public+"?quantity=5").AssertJSONPath("offers.0.guaranteed_applied", false).AssertJSONPath("offers.0.total_cents", 1355)
+	shop.Get(public+"?quantity=9").AssertJSONPath("offers.0.tier_minimum", 1)
+	shop.Get(public+"?quantity=10").AssertJSONPath("offers.0.tier_minimum", 10).AssertJSONPath("offers.0.total_cents", 2300)
+	shop.Get(public+"?quantity=9000").AssertJSONPath("offers.0.tier_minimum", 1000)
+	form["revision"] = admin.Get(path).Prop[int64]("revision")
+	otherCode := catalogID(t, admin, "print_codes", "code", "A2")
+	other, err := db.Table("print_combinations").WhereEq("code_id", otherCode).Value[int64](ctx, "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	form["excluded"] = []int64{other}
+	admin.PutJSON(path, form).AssertUnprocessable()
+	shop.Get(public+"?quantity=3").AssertJSONPath("offers.0.combination_id", combo)
+	form["excluded"] = []int64{combo}
+	admin.PutJSON(path, form).AssertRedirect(path)
+	shop.Get(public+"?quantity=3").AssertJSONPath("offers", []any{})
+	form["excluded"] = []int64{}
+	form["revision"] = admin.Get(path).Prop[int64]("revision")
+	admin.PutJSON(path, form).AssertRedirect(path)
+	last := catalogID(t, admin, "print_tiers", "minimum", 1000)
+	if _, err = db.Table("print_prices").WhereEq("combination_id", combo).WhereEq("tier_id", last).Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(public+"?quantity=10").AssertJSONPath("offers", []any{})
+	if _, err = db.Table("print_tiers").WhereEq("id", last).Update(ctx, db.Values{"active": false}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(public+"?quantity=10").AssertJSONPath("offers.0.tier_minimum", 10)
+	if _, err = db.Table("print_positions").WhereEq("id", front).Update(ctx, db.Values{"active": false}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(public+"?quantity=10").AssertJSONPath("offers", []any{})
+	form["code_id"] = 0
+	form["revision"] = admin.Get(path).Prop[int64]("revision")
+	admin.PutJSON(path, form).AssertRedirect(path)
+	admin.AssertDatabaseMissing("product_print_codes", db.Values{"product_id": id})
+	if _, err = db.Table("catalog_variants").WhereEq("product_id", id).Update(ctx, db.Values{"stock": 0}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/products/maglia-stampa").AssertProp("configurator", nil)
+	if _, err = db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"status": "draft"}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(public + "?quantity=10").AssertNotFound()
+}
+
+func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, product, combo, large, medium, adminID int64) {
+	t.Helper()
+	const endpoint = "/cart/configurations"
+	const basket = "/cart?country=IT"
+	prints := []map[string]any{{"combination_id": combo, "format": "A3"}}
+	lines := []map[string]any{{"variant_id": large, "quantity": 6}, {"variant_id": medium, "quantity": 4}}
+	input := map[string]any{"product_id": product, "country": "IT", "currency": "EUR", "request_key": "0123456789abcdef0123456789abcdef", "lines": lines, "prints": prints, "total_gross": "1"}
+	shop.PostJSON(endpoint, input).AssertUnprocessable().AssertInvalid("configuration")
+	shop.AssertDatabaseCount("shop_cart_items", 0)
+	input["total_gross"] = "13330"
+	input["prints"] = append(prints, prints[0])
+	shop.PostJSON(endpoint, input).AssertUnprocessable().AssertInvalid("configuration")
+	input["prints"] = prints
+	shop.PostJSON(endpoint, input).AssertRedirect(basket)
+	shop.PostJSON(endpoint, input).AssertRedirect(basket)
+	shop.Get(basket).AssertProp("revision", 1).AssertProp("quote.totals.gross", "13330").AssertProp("quote.lines.0.prints.0.gross", "1518").AssertProp("quote.lines.1.prints.0.format", "A3")
+	const quotePath = "/products/maglia-stampa/quote"
+	shop.PostJSON(quotePath, map[string]any{"lines": []map[string]any{{"variant_id": large, "quantity": 16}}}).AssertUnprocessable().AssertJSONPath("errors.lines.0", "MAGLIA-L · Puoi aggiungere ancora 14 pezzi.")
+	shop.PostJSON(quotePath, map[string]any{"lines": []map[string]any{{"variant_id": large, "quantity": 14}}}).AssertOK()
+	shop.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": large, "quantity": 16}).AssertUnprocessable().AssertInvalid("quantity")
+	input["request_key"] = "fedcba9876543210fedcba9876543210"
+	input["prints"] = []any{}
+	input["lines"] = []map[string]any{{"variant_id": large, "quantity": 2}}
+	input["total_gross"] = "2000"
+	shop.PostJSON(endpoint, input).AssertRedirect(basket)
+	shop.Get(basket).AssertProp("quote.totals.gross", "15330").AssertProp("quote.lines.2.quantity", 2)
+	const methods = "/admin/catalog/checkout-methods"
+	admin.PutJSON(methods+"/settings", withFiscalRevision(t, admin, map[string]any{"countries": []string{"IT"}, "guest_enabled": true})).AssertRedirect(methods)
+	admin.PostJSON(methods, withMethodRevisions(t, admin, map[string]any{"name": "Ritiro stampa", "countries": []string{"IT"}, "kind": "pickup", "active": true, "fee_kind": "fixed", "fee": "0", "threshold": "0"})).AssertRedirect(methods)
+	admin.PostJSON(methods, withMethodRevisions(t, admin, map[string]any{"name": "Alla consegna", "kind": "cash_on_delivery", "active": true, "fee_kind": "fixed", "fee": "0", "threshold": "0"})).AssertRedirect(methods)
+	admin.PostJSON("/admin/catalog/coupons", map[string]any{"code": "STAMPA10", "kind": "percent", "value": "10", "active": true}).AssertRedirect("/admin/catalog/coupons")
+	shop.PutJSON("/cart/coupon", map[string]any{"code": "STAMPA10", "revision": 2}).AssertRedirect(basket)
+	shop.PostJSON("/checkout/guest-details", map[string]any{"kind": "private", "contact": map[string]string{"email": "print@example.test", "first_name": "Ada", "last_name": "Rossi"}, "shipping": map[string]string{"recipient_first_name": "Ada", "recipient_last_name": "Rossi", "phone": "+390612345678", "shipping_country": "IT", "shipping_street": "Via Roma", "shipping_number": "12", "shipping_city": "Roma", "shipping_postal": "00100", "shipping_region": "RM"}}).AssertRedirect("/checkout")
+	shipping := catalogID(t, admin, "shop_checkout_methods", "name", "Ritiro stampa")
+	payment := catalogID(t, admin, "shop_checkout_methods", "name", "Alla consegna")
+	token := shop.Get(fmt.Sprintf("/checkout?country=IT&shipping=%d&payment=%d", shipping, payment)).AssertProp("quote.totals.gross", "14050").Prop[string]("reviewToken")
+	shop.WithoutRedirects().PostJSON("/checkout/guest-orders", map[string]any{"review_token": token, "confirm": true}).AssertStatus(302)
+	order := catalogID(t, shop, "shop_orders", "gross_cents", 14050)
+	shop.Get(fmt.Sprintf("/checkout/receipt/%d", order)).AssertProp("order.snapshot.lines.0.prints.0.technique", "Serigrafia 1 colore").AssertProp("order.snapshot.lines.1.prints.0.format", "A3")
+	shop.AssertDatabaseHas("shop_order_stock_movements", db.Values{"order_id": order, "variant_id": large, "quantity": 8, "kind": "debit"}).AssertDatabaseCount("shop_cart_items", 0)
+	checkRetainedPrintPrice(t, admin, adminID, order, combo)
+	shop.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": large, "quantity": 2}).AssertRedirect(basket)
+	cartID, err := cart.Items.Value[int64](shop.Context(), "cart_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := make([]db.Values, 0, cart.ItemLimit-2)
+	for i := 0; i < cart.ItemLimit-2; i++ {
+		rows = append(rows, db.Values{"cart_id": cartID, "product_id": product, "variant_id": medium, "quantity": 2, "configuration_id": fmt.Sprintf("batch-%d", i), "name": "Maglia", "code": "MAGLIA-M"})
+	}
+	if err := cart.Items.Insert(shop.Context(), rows...); err != nil {
+		t.Fatal(err)
+	}
+	shop.PostJSON(quotePath, map[string]any{"lines": lines}).AssertUnprocessable().AssertJSONPath("errors.lines.0", "Numero massimo di varianti ancora aggiungibili al carrello: 1.")
+	shop.PostJSON(quotePath, map[string]any{"lines": []map[string]any{{"variant_id": large, "quantity": 2}}}).AssertOK()
+}
+
+func checkRetainedPrintPrice(t *testing.T, admin *laraveltest.Client, adminID, orderID, combo int64) {
+	t.Helper()
+	ctx := admin.Context()
+	draftID, err := checkout.OpenAdminDraft(ctx, adminID, orderID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := checkout.AdminDrafts.Find[checkout.AdminDraft](ctx, draftID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft.Details.V.Customer.Shipping["shipping_street"] = "Via Milano"
+	tier := catalogID(t, admin, "print_tiers", "minimum", 10)
+	rate := db.Table("print_prices").WhereEq("combination_id", combo).WhereEq("tier_id", tier)
+	unit, err := rate.Value[int64](ctx, "unit_cents")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = rate.Update(ctx, db.Values{"unit_cents": unit + 100}); err != nil {
+		t.Fatal(err)
+	}
+	combination := db.Table("print_combinations").WhereEq("id", combo)
+	if _, err = combination.Update(ctx, db.Values{"active": false}); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := checkout.PreviewAdminDraft(ctx, draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.Totals.Gross != 14050 || preview.Lines[0].Prints[0].Gross != 1518 {
+		t.Fatalf("importi della bozza: %+v", preview.Totals)
+	}
+	draft.Details.V.Lines[0].Quantity += 2
+	if _, err = checkout.PreviewAdminDraft(ctx, draft); err == nil {
+		t.Fatal("la quantità modificata richiede una tariffa disponibile")
+	}
+	if _, err = combination.Update(ctx, db.Values{"active": true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = rate.Update(ctx, db.Values{"unit_cents": unit}); err != nil {
+		t.Fatal(err)
+	}
+}

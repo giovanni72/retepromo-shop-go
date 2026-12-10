@@ -889,6 +889,12 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     >Gestisci varianti</Link
                                 >
                                 <Link
+                                    v-if="persistedOptions"
+                                    :href="`${productUrl}/customizations`"
+                                    class="text-sm font-semibold text-brand-800 hover:underline"
+                                    >Personalizzazioni di stampa</Link
+                                >
+                                <Link
                                     href="/admin/catalog/options"
                                     class="w-fit text-sm font-semibold text-brand-800 hover:underline"
                                     >Gestisci le opzioni del catalogo</Link

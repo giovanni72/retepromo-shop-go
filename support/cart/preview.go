@@ -19,7 +19,8 @@ func (o Owner) PreviewUnit(ctx context.Context, group customergroups.Group, prod
 	if len(group.Tiers) == 0 {
 		return nil, nil
 	}
-	tier, err := o.previewTier(ctx, group, productID, addition)
+	existing, err := o.QuantityForPreview(ctx, group, productID)
+	tier := group.TierFor(existing + int64(addition))
 	if err != nil || tier.BasisPoints == 0 {
 		return nil, err
 	}
@@ -27,39 +28,63 @@ func (o Owner) PreviewUnit(ctx context.Context, group customergroups.Group, prod
 	return &totals, nil
 }
 
-func (o Owner) previewTier(ctx context.Context, group customergroups.Group, productID int64, addition int) (customergroups.Tier, error) {
+// QuantityForPreview includes items that would be merged from the guest cart.
+func (o Owner) QuantityForPreview(ctx context.Context, group customergroups.Group, productID int64) (int64, error) {
+	if len(group.Tiers) == 0 {
+		return 0, nil
+	}
+	items, err := o.previewItems(ctx)
+	if errors.Is(err, ErrMergeLimit) {
+		current, err := o.Find(ctx, false)
+		if err != nil || current.ID == 0 {
+			return 0, err
+		}
+		return Items.WhereEq("cart_id", current.ID).WhereEq("product_id", productID).Sum[int64](ctx, "quantity")
+	}
+	var total int64
+	for key, item := range items {
+		if key.ProductID == productID {
+			total += int64(item.Quantity)
+		}
+	}
+	return total, err
+}
+
+// ConfigurationCapacity reports the cart as it would be after the guest cart is merged.
+func (o Owner) ConfigurationCapacity(ctx context.Context, productID int64) (remaining int, quantities map[int64]int, err error) {
+	items, err := o.previewItems(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	quantities = make(map[int64]int)
+	for key, item := range items {
+		if key.ProductID == productID {
+			quantities[key.VariantID] += item.Quantity
+		}
+	}
+	return ItemLimit - len(items), quantities, nil
+}
+
+func (o Owner) previewItems(ctx context.Context) (map[ConfiguredKey]Item, error) {
 	current, err := o.Find(ctx, false)
 	if err != nil {
-		return customergroups.Tier{}, err
+		return nil, err
 	}
+	var source []Item
 	if o.CustomerID != 0 && o.GuestToken != "" {
 		guest, err := (Owner{GuestToken: o.GuestToken}).Find(ctx, false)
 		if err != nil {
-			return customergroups.Tier{}, err
+			return nil, err
 		}
 		if guest.ID != 0 {
-			source, err := Items.WhereEq("cart_id", guest.ID).Get[Item](ctx)
+			source, err = Items.WhereEq("cart_id", guest.ID).Get[Item](ctx)
 			if err != nil {
-				return customergroups.Tier{}, err
-			}
-			combined, err := projectMergedItems(ctx, current.ID, source)
-			if err != nil && !errors.Is(err, ErrMergeLimit) {
-				return customergroups.Tier{}, err
-			}
-			if err == nil {
-				quantity := int64(addition)
-				for key, item := range combined {
-					if key.ProductID == productID {
-						quantity += int64(item.Quantity)
-					}
-				}
-				return group.TierFor(quantity), nil
+				return nil, err
 			}
 		}
 	}
-	if current.ID == 0 {
-		return group.TierFor(int64(addition)), nil
+	if current.ID == 0 && len(source) == 0 {
+		return nil, nil
 	}
-	existing, err := Items.WhereEq("cart_id", current.ID).WhereEq("product_id", productID).Sum[int64](ctx, "quantity")
-	return group.TierFor(int64(addition) + existing), err
+	return projectMergedItems(ctx, current.ID, source)
 }

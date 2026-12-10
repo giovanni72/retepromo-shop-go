@@ -30,6 +30,7 @@ import (
 	"app/handlers/shop/passwordresetlinks"
 	"app/handlers/shop/passwordresets"
 	"app/handlers/shop/paymentstatuses"
+	"app/handlers/shop/productcustomizations"
 	"app/handlers/shop/productprices"
 	"app/handlers/shop/products"
 	"app/handlers/shop/sessions"
@@ -69,6 +70,8 @@ func shopPublicRoutes(route *routing.Router) {
 	route.Get("/brands", brands.Index)
 	route.Get("/brands/{slug}", products.Brand)
 	route.Get("/products/{slug}", products.Show)
+	route.Post("/products/{slug}/quote", productcustomizations.Quote).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Get("/products/{slug}/customizations", productcustomizations.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Get("/products/{slug}/price", productprices.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/products/{slug}/price", productprices.Store).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Get("/pages/{slug}", informationpages.Show)
@@ -91,6 +94,7 @@ func shopCustomerRoutes(route *routing.Router) {
 	route.Get("/checkout/receipt/{order}/payment-status", paymentstatuses.ShowGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
 
 	route.Post("/cart/items", cartitems.Store)
+	route.Post("/cart/configurations", cartitems.StoreConfiguration)
 	route.Put("/cart/coupon", cartitems.UpdateCoupon)
 	route.Put("/cart/items/{item}", cartitems.Update)
 	route.Delete("/cart/items/{item}", cartitems.Destroy)

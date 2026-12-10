@@ -34,6 +34,7 @@ const props = defineProps<{
     };
     currencies: string[];
     currencyLocked: boolean;
+    priceModeLocked: boolean;
     chargeInput?: ChargeInput;
     chargeError?: string;
     chargeQuote?: ChargeQuote;
@@ -246,6 +247,7 @@ const page = usePage();
                     />
                     <FormSelect
                         id="tax-mode"
+                        :disabled="priceModeLocked"
                         v-model="settings.price_mode"
                         label="Prezzi di catalogo"
                         :options="[

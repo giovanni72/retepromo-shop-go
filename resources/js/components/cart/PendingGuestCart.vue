@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrintBreakdown from './PrintBreakdown.vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
@@ -90,6 +91,7 @@ function merge() {
                     <p class="break-words text-sm text-zinc-600">
                         {{ line.code }} · {{ text('Qtà', 'Qty') }} {{ line.quantity }}
                     </p>
+                    <PrintBreakdown :prints="line.prints" />
                     <p v-if="line.issue" class="text-sm text-red-800">{{ line.issue }}</p>
                 </div>
                 <div class="flex shrink-0 flex-wrap items-end gap-2">

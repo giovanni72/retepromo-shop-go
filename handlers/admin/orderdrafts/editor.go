@@ -84,7 +84,7 @@ func applyEditorAction(r *web.Request, draft *checkout.AdminDraft, input draftUp
 				continue
 			}
 			key := cart.ItemKey{ProductID: item.ProductID, VariantID: item.VariantID}
-			if len(details.Lines) < cart.ItemLimit && !slices.ContainsFunc(details.Lines, func(line checkout.DraftLine) bool { return line.ItemKey == key }) {
+			if len(details.Lines) < cart.ItemLimit && !slices.ContainsFunc(details.Lines, func(line checkout.DraftLine) bool { return line.ConfigurationID == "" && line.ItemKey == key }) {
 				quantity := catalog.FirstQuantity(item.MinimumQuantity, item.Packs)
 				details.Lines = append(details.Lines, checkout.DraftLine{ItemKey: key, Quantity: quantity, Name: item.Name, Code: item.Code})
 			}

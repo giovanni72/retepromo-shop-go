@@ -18,6 +18,7 @@ import { freeShippingKind, shippingKinds } from '../../../types/cart';
 import type { OrderSnapshot } from '../../../types/orders';
 
 type Line = {
+    configuration_id?: string;
     product_id: number;
     variant_id: number;
     name: string;
@@ -203,7 +204,7 @@ async function search(kind: 'items' | 'customers') {
 }
 function includesItem(item: Item) {
     return form.details.lines.some(
-        (line) => line.product_id === item.product_id && line.variant_id === item.variant_id,
+        (line) => !line.configuration_id && line.product_id === item.product_id && line.variant_id === item.variant_id,
     );
 }
 function addItem(item: Item) {
@@ -327,7 +328,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             <ul v-else class="divide-y divide-zinc-100">
                                 <li
                                     v-for="(line, index) in form.details.lines"
-                                    :key="line.product_id + ':' + line.variant_id"
+                                    :key="line.product_id + ':' + line.variant_id + ':' + (line.configuration_id ?? '')"
                                     class="grid items-end gap-3 py-3 sm:grid-cols-[1fr_6rem_10rem_auto]"
                                 >
                                     <div class="text-sm">
@@ -350,6 +351,12 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                             type="hidden"
                                             :name="`details[lines][${index}][code]`"
                                             :value="line.code"
+                                        />
+                                        <input
+                                            v-if="line.configuration_id"
+                                            type="hidden"
+                                            :name="`details[lines][${index}][configuration_id]`"
+                                            :value="line.configuration_id"
                                         />
                                         <p class="font-semibold">{{ line.name }}</p>
                                         <p>{{ line.code }}</p>

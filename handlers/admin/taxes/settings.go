@@ -60,12 +60,12 @@ func ApplyPreferences(ctx context.Context, current fiscal.Settings, input Prefer
 		}
 	}
 	if current.PriceMode != input.PriceMode {
-		hasProducts, err := db.Table("catalog_products").Exists(ctx)
+		locked, err := fiscal.PriceModeLocked(ctx)
 		if err != nil {
 			return err
 		}
-		if hasProducts {
-			return catalog.Invalid("price_mode", "Con prodotti a catalogo, il cambio di modalità richiede una conversione dei prezzi.")
+		if locked {
+			return catalog.Invalid("price_mode", "Il cambio di modalità richiede una conversione dei prezzi di catalogo o di stampa già salvati.")
 		}
 	}
 	if input.DefaultClassID != nil {

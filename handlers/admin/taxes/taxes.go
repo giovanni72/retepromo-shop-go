@@ -111,7 +111,11 @@ func configuration(ctx context.Context) (inertia.Props, error) {
 	if err != nil {
 		return nil, err
 	}
-	return inertia.Props{"settings": view.settings, "rates": view.rates, "classes": view.classes,
+	priceModeLocked, err := fiscal.PriceModeLocked(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return inertia.Props{"priceModeLocked": priceModeLocked, "settings": view.settings, "rates": view.rates, "classes": view.classes,
 		"rules": view.rules, "countries": view.countries, "zones": view.zones, "coverage": view.coverage,
 		"currencies": fiscal.Currencies(), "currencyLocked": currencyLocked}, nil
 }

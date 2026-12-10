@@ -41,6 +41,8 @@ type Cart struct {
 }
 
 type Item struct {
+	ConfigurationID  string                     `json:"configuration_id,omitempty"`
+	PrintChoices     *db.JSON[[]PrintChoice]    `json:"-"`
 	ID               int64                      `json:"id"`
 	ProductID        int64                      `json:"product_id"`
 	VariantID        int64                      `json:"variant_id"`
@@ -56,6 +58,15 @@ type ItemKey struct {
 }
 
 func (item Item) Key() ItemKey { return ItemKey{item.ProductID, item.VariantID} }
+
+type ConfiguredKey struct {
+	ItemKey
+	ConfigurationID string `json:"configuration_id,omitempty"`
+}
+
+func (item Item) ConfiguredKey() ConfiguredKey {
+	return ConfiguredKey{item.Key(), item.ConfigurationID}
+}
 
 type Merchandise struct {
 	ValueIDs        db.JSON[[]int64] `json:"-" db:"value_ids"`
@@ -165,11 +176,13 @@ type Totals struct {
 }
 
 type Line struct {
-	NameEN             string `json:"name_en,omitempty"`
-	CatalogueUnitCents int64  `json:"-"`
-	OriginalUnitCents  int64  `json:"original_unit_cents"`
-	GroupBasisPoints   int64  `json:"group_basis_points"`
-	Discount           int64  `json:"discount,string"`
+	printFee           Totals
+	Prints             []PrintLine `json:"prints,omitempty"`
+	NameEN             string      `json:"name_en,omitempty"`
+	CatalogueUnitCents int64       `json:"-"`
+	OriginalUnitCents  int64       `json:"original_unit_cents"`
+	GroupBasisPoints   int64       `json:"group_basis_points"`
+	Discount           int64       `json:"discount,string"`
 	Item
 	TaxClassID    int64   `json:"tax_class_id"`
 	BasisPoints   int64   `json:"basis_points"`
@@ -216,12 +229,13 @@ type LinePrice struct {
 }
 
 type QuoteTerms struct {
-	CustomerID     *int64
-	CouponID       *int64
-	CouponCode     *string
-	RetainedCoupon *coupons.Coupon
-	Prices         map[ItemKey]LinePrice
-	StockCredits   map[ItemKey]int
+	PreviousPrintRuns map[string][]Line
+	CustomerID        *int64
+	CouponID          *int64
+	CouponCode        *string
+	RetainedCoupon    *coupons.Coupon
+	Prices            map[ConfiguredKey]LinePrice
+	StockCredits      map[ItemKey]int
 }
 
 func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTerms) (Quote, error) {
@@ -231,8 +245,10 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 	if err != nil {
 		return quote, err
 	}
+	quantityByVariant := map[ItemKey]int{}
 	quantityByProduct := map[int64]int64{}
 	for _, item := range items {
+		quantityByVariant[item.Key()] += item.Quantity
 		quantityByProduct[item.ProductID] += int64(item.Quantity)
 	}
 	for _, item := range items {
@@ -253,6 +269,9 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		line.FirstQuantity, line.Packs = catalog.FirstQuantity(offer.MinimumQuantity, offer.Packs), offer.Packs
 		offer.Stock += terms.StockCredits[item.Key()]
 		line.Issue = offer.CheckQuantity(ctx, item.Quantity)
+		if line.Issue == "" {
+			line.Issue = offer.CheckQuantity(ctx, quantityByVariant[item.Key()])
+		}
 		tariff, ok := rates[offer.TaxClassID]
 		if !ok {
 			tariff, err = fiscal.Resolve(ctx, offer.TaxClassID, country)
@@ -262,7 +281,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 			rates[offer.TaxClassID] = tariff
 		}
 		tier := group.TierFor(quantityByProduct[item.ProductID])
-		price, overridden := terms.Prices[item.Key()]
+		price, overridden := terms.Prices[item.ConfiguredKey()]
 		if !overridden {
 			price = LinePrice{tier.Unit(offer.UnitCents), offer.UnitCents, tier.BasisPoints, group.NameIT}
 		}
@@ -294,6 +313,9 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		}
 		quote.Lines = append(quote.Lines, line)
 	}
+	if err := pricePrinting(ctx, quote.Lines, rates, terms.PreviousPrintRuns); err != nil {
+		return Quote{}, err
+	}
 	if terms.RetainedCoupon != nil {
 		applyCoupon(&quote, *terms.RetainedCoupon, rates, true)
 	} else if terms.CouponID != nil || terms.CouponCode != nil {
@@ -310,12 +332,29 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		}
 		if errors.Is(err, coupons.ErrUnavailable) {
 			quote.CouponError = shoplocale.Text(ctx, "Il coupon non è disponibile. Sostituiscilo o rimuovilo.", "This coupon is unavailable. Replace it or remove it.")
-			return quote, nil
-		}
-		if err != nil {
+		} else if err != nil {
 			return quote, err
+		} else {
+			applyCoupon(&quote, coupon, rates, false)
 		}
-		applyCoupon(&quote, coupon, rates, false)
+	}
+	quote.Totals = Totals{}
+	for i := range quote.Lines {
+		line := &quote.Lines[i]
+		if line.Issue != "" {
+			continue
+		}
+		available := math.MaxInt64 - quote.Totals.Gross
+		if line.Gross > available || line.printFee.Gross > available-line.Gross {
+			line.Issue = shoplocale.Text(ctx, "Il totale supera il limite supportato.", "The total exceeds the supported limit.")
+			continue
+		}
+		line.Net += line.printFee.Net
+		line.Tax += line.printFee.Tax
+		line.Gross += line.printFee.Gross
+		quote.Totals.Net += line.Net
+		quote.Totals.Tax += line.Tax
+		quote.Totals.Gross += line.Gross
 	}
 	return quote, nil
 }

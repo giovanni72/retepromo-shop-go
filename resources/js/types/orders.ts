@@ -1,3 +1,4 @@
+import type { CartPrint } from './cart';
 export type Totals = { net: string; tax: string; gross: string };
 export type BankDetails = { beneficiary: string; iban: string; bic: string };
 type Method = {
@@ -15,6 +16,7 @@ export type OrderSnapshot = {
     name: string;
     email: string;
     lines: {
+        prints?: CartPrint[];
         id: number;
         name: string;
         name_en?: string;

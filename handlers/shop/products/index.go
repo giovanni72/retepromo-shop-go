@@ -24,7 +24,7 @@ const (
 	catalogViewCookie     = "retepromo_catalog_view"
 )
 
-var catalogPageSizes = []int{21, 42, 63, 84}
+var catalogPageSizes = []int{21, 42, 63, 84, 96}
 
 // ListingInput is exported so the request binder can fill it inside searchInput.
 type ListingInput struct {

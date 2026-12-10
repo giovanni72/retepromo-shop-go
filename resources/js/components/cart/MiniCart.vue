@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrintBreakdown from './PrintBreakdown.vue';
 import { Link, router, useHttp, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
 
@@ -263,6 +264,7 @@ async function remove(line: CartLine, index: number) {
                                 <p class="break-words text-xs text-zinc-600">
                                     {{ line.code }} · {{ text('Qtà', 'Qty') }} {{ line.quantity }}
                                 </p>
+                                <PrintBreakdown :prints="line.prints" />
                                 <p v-if="line.issue" class="text-xs text-red-800">{{ line.issue }}</p>
                                 <p v-if="changedPrices.has(line.id)" class="text-xs font-medium text-cielo-900">
                                     {{ text('Prezzo o IVA aggiornati', 'Price or VAT updated') }}

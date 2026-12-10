@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrintBreakdown from '../cart/PrintBreakdown.vue';
 import Card from '../Card.vue';
 import BankCoordinates from './BankCoordinates.vue';
 import { minorMoney } from '../../types/catalog';
@@ -35,6 +36,7 @@ const money = (value: string | number) =>
                     <div>
                         <p class="font-semibold">{{ text(line.name, line.name_en || line.name) }}</p>
                         <p class="text-sm">{{ line.code }} · {{ text('Quantità', 'Quantity') }} {{ line.quantity }}</p>
+                        <PrintBreakdown :prints="line.prints" :order-currency="snapshot.currency" />
                         <p v-if="lineIds?.[index]" class="text-sm text-zinc-600">
                             {{ text('Riga', 'Line') }} #{{ lineIds[index] }} ·
                             {{ text('Prezzo unitario', 'Unit price') }} {{ money(line.unit_cents) }}

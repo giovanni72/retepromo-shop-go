@@ -240,10 +240,14 @@ func Show(r *web.Request) *web.Response {
 			preview = &unitPreview{VariantID: variantID, Country: tariff.Country, Quantity: quantity, Totals: *totals}
 		}
 	}
+	configurator, err := quoteExamples(r, item, variants, tariff, owner, group)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("Shop/Products/Show", inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
 		"axes": axes, "variants": variants, "selection": detailSelection{Values: values, Photo: filter.Photo, Quantity: quantity}, "unitPreview": preview,
-		"quantityPricing": len(group.Tiers) > 0,
-		"tariff":          tariff, "taxCountries": countries, "defaultTaxCountry": settings.Country, "specifications": specifications, "related": related,
+		"quantityPricing": len(group.Tiers) > 0, "configurator": configurator,
+		"tariff": tariff, "taxCountries": countries, "defaultTaxCountry": settings.Country, "specifications": specifications, "related": related,
 		"firstQuantity": firstQuantity, "packs": item.Packs, "publicOrigin": storefront.Origin(r),
 		"csrfToken": r.Session().Token()}).WithHeader("Cache-Control", "private, no-store")
 }
