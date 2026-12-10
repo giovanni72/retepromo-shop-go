@@ -36,15 +36,8 @@ const controls = computed(() => [
 ]);
 </script>
 <template>
-    <nav
-        v-if="page.total"
-        :aria-label="label"
-        class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 py-3 text-sm text-zinc-700"
-    >
-        <p class="tabular-nums">
-            <strong>{{ page.from }}–{{ page.to }}</strong> {{ english ? 'of' : 'di' }} {{ page.total }}
-        </p>
-        <div v-if="page.last_page > 1" class="flex flex-wrap items-center gap-1">
+    <nav v-if="page.total" :aria-label="label" class="border-t border-zinc-200 pt-1 pb-3 text-sm">
+        <div v-if="page.last_page > 1" class="flex items-center gap-1">
             <template v-for="control in controls" :key="control.side">
                 <component
                     :is="control.url ? Link : 'span'"
@@ -52,7 +45,8 @@ const controls = computed(() => [
                     :preserve-scroll="preserveScroll"
                     :preserve-state="preserveState"
                     :aria-disabled="!control.url"
-                    class="inline-flex min-h-10 items-center gap-1 rounded-full border border-zinc-200 bg-white px-2 font-medium hover:border-brand-600 aria-disabled:opacity-40 sm:px-3"
+                    class="pager-step text-brand-800 hover:text-brand-600 aria-disabled:pointer-events-none aria-disabled:opacity-35"
+                    :class="control.side === 'prev' ? 'me-auto' : 'ms-auto'"
                 >
                     <Icon
                         name="chevron-down"
@@ -63,12 +57,14 @@ const controls = computed(() => [
                 </component>
                 <template v-if="control.side === 'prev'">
                     <template v-for="(n, i) in steps" :key="i">
-                        <span v-if="!n" aria-hidden="true">…</span>
+                        <span v-if="!n" aria-hidden="true" class="pager-number border-transparent text-zinc-400"
+                            >…</span
+                        >
                         <span
                             v-else-if="n === page.current_page"
                             aria-current="page"
                             :aria-label="(english ? 'Page ' : 'Pagina ') + n"
-                            class="pager-number bg-brand-800 text-white"
+                            class="pager-number border-brand-800 text-brand-800"
                             >{{ n }}</span
                         >
                         <Link
@@ -77,23 +73,37 @@ const controls = computed(() => [
                             :preserve-state="preserveState"
                             :preserve-scroll="preserveScroll"
                             :aria-label="(english ? 'Page ' : 'Pagina ') + n"
-                            class="pager-number hover:bg-brand-50"
+                            class="pager-number border-transparent text-zinc-500 hover:border-brand-200 hover:text-brand-800"
                             >{{ n }}</Link
                         >
                     </template>
                 </template>
             </template>
         </div>
+        <p class="mt-2 text-center text-xs text-zinc-500 tabular-nums">
+            {{ page.from }}–{{ page.to }} {{ english ? 'of' : 'di' }} {{ page.total }}
+        </p>
     </nav>
 </template>
 <style scoped>
+.pager-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    transition: color 150ms;
+}
 .pager-number {
     display: inline-grid;
     place-items: center;
     min-width: 2rem;
-    height: 2.5rem;
-    border-radius: 0.75rem;
+    height: 2.75rem;
+    border-bottom-width: 2px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    transition:
+        color 150ms,
+        border-color 150ms;
 }
 </style>
