@@ -1,15 +1,19 @@
 package feature_test
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/url"
 	"testing"
 
 	"app/database/factories"
 	"app/support/cart"
 	"app/support/checkout"
 	"app/tests"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 )
 
 func TestPrintCatalogManagement(t *testing.T) {
@@ -178,8 +182,17 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	input["prints"] = append(prints, prints[0])
 	shop.PostJSON(endpoint, input).AssertUnprocessable().AssertInvalid("configuration")
 	input["prints"] = prints
-	shop.PostJSON(endpoint, input).AssertRedirect(basket)
-	shop.PostJSON(endpoint, input).AssertRedirect(basket)
+	admin.PutJSON("/admin/settings", map[string]any{"artwork_required": true}).AssertRedirect("/admin/settings")
+	shop.PostJSON(endpoint, input).AssertUnprocessable().AssertInvalid("artwork")
+	payload, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := url.Values{"configuration": {string(payload)}, "positions": {fmt.Sprintf("[%d]", combo)}}
+	for range 2 {
+		shop.Upload(endpoint, fields, webtest.FakeImage("files[0]", "logo.png", 2, 2)).AssertRedirect(basket)
+	}
+	shop.AssertDatabaseCount("print_artworks", 1)
 	shop.Get(basket).AssertProp("revision", 1).AssertProp("quote.totals.gross", "13330").AssertProp("quote.lines.0.prints.0.gross", "1518").AssertProp("quote.lines.1.prints.0.format", "A3")
 	const quotePath = "/products/maglia-stampa/quote"
 	shop.PostJSON(quotePath, map[string]any{"lines": []map[string]any{{"variant_id": large, "quantity": 16}}}).AssertUnprocessable().AssertJSONPath("errors.lines.0", "MAGLIA-L · Puoi aggiungere ancora 14 pezzi.")
@@ -203,6 +216,15 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	token := shop.Get(fmt.Sprintf("/checkout?country=IT&shipping=%d&payment=%d", shipping, payment)).AssertProp("quote.totals.gross", "14050").Prop[string]("reviewToken")
 	shop.WithoutRedirects().PostJSON("/checkout/guest-orders", map[string]any{"review_token": token, "confirm": true}).AssertStatus(302)
 	order := catalogID(t, shop, "shop_orders", "gross_cents", 14050)
+	fileID := catalogID(t, admin, "print_artworks", "order_id", order)
+	admin.Get(fmt.Sprintf("/admin/orders/%d/artwork/%d", order, fileID)).AssertOK().AssertHeader("Content-Type", "application/octet-stream")
+
+	admin.Get(fmt.Sprintf("/admin/orders/%d", order)).
+		AssertProp("artworks.0.id", fileID).
+		AssertProp("artworks.0.lines.0.code", "MAGLIA-L").
+		AssertProp("artworks.0.lines.1.code", "MAGLIA-M").
+		AssertPropMissing("artworks.0.lines.2")
+
 	shop.Get(fmt.Sprintf("/checkout/receipt/%d", order)).AssertProp("order.snapshot.lines.0.prints.0.technique", "Serigrafia 1 colore").AssertProp("order.snapshot.lines.1.prints.0.format", "A3")
 	shop.AssertDatabaseHas("shop_order_stock_movements", db.Values{"order_id": order, "variant_id": large, "quantity": 8, "kind": "debit"}).AssertDatabaseCount("shop_cart_items", 0)
 	checkRetainedPrintPrice(t, admin, adminID, order, combo)
@@ -263,5 +285,47 @@ func checkRetainedPrintPrice(t *testing.T, admin *laraveltest.Client, adminID, o
 	}
 	if _, err = rate.Update(ctx, db.Values{"unit_cents": unit}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAdminOrderDistinguishesIdenticallyNamedArtworkAfterRevision(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	ctx := admin.Context()
+	lines := []map[string]string{
+		{"configuration_id": "front-a", "name": "Maglia", "code": "MAGLIA-L"},
+		{"configuration_id": "front-b", "name": "Maglia", "code": "MAGLIA-L"},
+	}
+	id, err := db.Table("shop_orders").InsertGetID(ctx, db.Values{
+		"cart_id": 1, "cart_revision": 1, "created_at": date.Now(ctx), "gross_cents": 0,
+		"snapshot": db.NewJSON(map[string]any{"currency": "EUR", "lines": lines}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := checkout.OrderLineIDs(ctx, id, 0)
+	if err != nil || len(original) != 2 || original[0] == original[1] {
+		t.Fatalf("expected two distinct original rows, got %v (%v)", original, err)
+	}
+	for _, line := range lines {
+		err := db.Table("print_artworks").Insert(ctx, db.Values{
+			"order_id": id, "configuration_id": line["configuration_id"], "combination_id": 1,
+			"filename": "logo.pdf", "label": "Fronte A4", "content": []byte(line["configuration_id"]),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = db.Table("shop_orders").WhereEq("id", id).Update(ctx, db.Values{
+		"commercial_revision": 1, "snapshot": db.NewJSON(map[string]any{"currency": "EUR", "lines": lines[1:]}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := admin.Get(fmt.Sprintf("/admin/orders/%d", id)).AssertOK()
+	for i, lineID := range original {
+		prefix := fmt.Sprintf("artworks.%d.", i)
+		page.AssertProp(prefix+"filename", "logo.pdf").AssertProp(prefix+"lines.0.id", lineID).
+			AssertProp(prefix+"lines.0.code", "MAGLIA-L").AssertPropMissing(prefix + "lines.1")
 	}
 }

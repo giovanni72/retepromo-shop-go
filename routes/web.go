@@ -205,6 +205,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Put("/orders/drafts/{draft}", orderdrafts.Update).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Delete("/orders/drafts/{draft}", orderdrafts.Destroy).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Post("/orders/drafts/{draft}/publication", orderdrafts.Publish).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Get("/orders/{order}/artwork/{file}", orders.DownloadArtwork).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
 			route.Get("/orders/{order}", orders.Show).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead)).Name("orders.show")
 			route.Post("/orders/{order}/events", orders.StoreEvent).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Post("/orders/{order}/notes", ordernotes.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))

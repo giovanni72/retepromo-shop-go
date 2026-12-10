@@ -103,6 +103,10 @@ location / {
     proxy_hide_header %[6]s;
     add_header %[4]s %[5]s always;
     client_max_body_size 12m;
+    location ~ ^/(?:(?:it|en)/)?cart/configurations/?$ {
+        client_max_body_size 26m;
+        proxy_pass %[8]s;
+    }
     proxy_connect_timeout 5s;
     proxy_read_timeout 60s;
     proxy_send_timeout 60s;

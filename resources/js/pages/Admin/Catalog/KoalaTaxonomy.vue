@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 
 import Button from '../../../components/Button.vue';
@@ -65,8 +66,7 @@ function start(kind: 'categories' | 'brands') {
                     Aggiunge i marchi mancanti e riusa i marchi locali con un nome corrispondente.
                 </p>
                 <label v-if="logosAvailable" class="flex items-center gap-2 text-sm font-semibold">
-                    <input v-model="form.import_logos" type="checkbox" class="size-4 accent-brand-800" /> Completa i
-                    loghi mancanti
+                    <FormCheckbox v-model="form.import_logos" /> Completa i loghi mancanti
                 </label>
                 <p v-if="form.errors.import_logos" role="alert" class="text-sm text-red-700">
                     {{ form.errors.import_logos }}

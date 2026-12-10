@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ButtonLink from '../../../components/ButtonLink.vue';
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { Head, Link, router, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
@@ -206,13 +208,7 @@ const canWrite = () => allowed('products.write');
             >
             <Link v-if="allowed('brands.read')" href="/admin/catalog/brands" class="hover:underline">Marchi</Link>
         </div>
-        <Link
-            v-if="canWrite()"
-            :href="`${path}/new`"
-            class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-mare-600 px-4 font-semibold text-white hover:bg-mare-800"
-        >
-            <Icon name="plus" /> Nuovo prodotto
-        </Link>
+        <ButtonLink v-if="canWrite()" :href="`${path}/new`" icon="plus"> Nuovo prodotto </ButtonLink>
     </div>
     <Card title="Filtri catalogo">
         <form class="grid grid-cols-2 gap-3 xl:grid-cols-4" @submit.prevent="search">
@@ -321,8 +317,7 @@ const canWrite = () => allowed('products.write');
         <form class="flex flex-wrap items-center justify-between gap-3" @submit.prevent="reviewBatch">
             <div class="flex flex-wrap items-center gap-3">
                 <label class="flex items-center gap-2 text-sm"
-                    ><input type="checkbox" class="accent-brand-800" :checked="allSelected" @change="toggleAll" />
-                    Seleziona questa pagina</label
+                    ><FormCheckbox :checked="allSelected" @change="toggleAll" /> Seleziona questa pagina</label
                 >
                 <span class="text-sm" aria-live="polite">{{ selected.length }} selezionati</span>
             </div>
@@ -337,11 +332,10 @@ const canWrite = () => allowed('products.write');
         <form class="mt-4 grid gap-3" @submit.prevent="saveColumns">
             <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
                 <label v-for="column in columns" :key="column.key" class="flex items-center gap-2">
-                    <input
-                        type="checkbox"
+                    <FormCheckbox
                         :checked="!columnPreferences.hidden.includes(column.key)"
                         :disabled="columnPreferences.processing"
-                        class="shrink-0 accent-brand-800"
+                        class="shrink-0"
                         @change="toggleColumn(column.key)"
                     />
                     {{ column.label }}
@@ -367,13 +361,7 @@ const canWrite = () => allowed('products.write');
         empty="Nessun prodotto corrisponde ai filtri."
     >
         <template #cell-selection="{ row }">
-            <input
-                v-model="selected"
-                type="checkbox"
-                :value="row.id"
-                :aria-label="'Seleziona ' + row.name"
-                class="size-4 accent-brand-800"
-            />
+            <FormCheckbox v-model="selected" :value="row.id" :aria-label="'Seleziona ' + row.name" />
         </template>
         <template #cell-image_key="{ row }">
             <div

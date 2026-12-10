@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -154,7 +155,7 @@ const error = (field: string) => props.issues?.[field]?.[0];
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="revision" :value="entry.revision ?? ''" />
             <label class="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="confirm" value="true" required />
+                <FormCheckbox name="confirm" value="true" required />
                 {{ onProduct ? 'Confermo la rimozione dal prodotto' : 'Confermo l’eliminazione' }}
             </label>
             <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>

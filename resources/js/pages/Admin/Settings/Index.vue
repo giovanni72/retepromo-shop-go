@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
 
@@ -45,6 +46,7 @@ type Presentation = {
     presentation_revision: number;
 };
 type Settings = {
+    artwork_required?: boolean;
     identity?: Identity;
     presentation?: Presentation;
     languages?: { primary: string; italian: boolean; english: boolean; revision: number };
@@ -203,6 +205,7 @@ const style = reactive({
 });
 const selections = reactive({
     identityCountry: draft.identity?.country ?? '',
+    artwork: String(draft.artwork_required ?? false),
     indexing: String(draft.identity?.indexing_enabled ?? false),
     maintenance: String(draft.identity?.maintenance_enabled ?? false),
     zone: draft.regional?.time_zone ?? '',
@@ -383,6 +386,15 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
             </template>
             <template #panel-storefront>
                 <div v-if="draft.presentation && draft.languages && draft.identity" class="grid gap-4">
+                    <Card title="Personalizzazioni"
+                        ><FormSelect
+                            id="artwork-required"
+                            name="artwork_required"
+                            label="File grafico obbligatorio per ogni posizione che accetta allegati"
+                            v-model="selections.artwork"
+                            :options="yesNo"
+                            :disabled="!allowGeneral || stale"
+                    /></Card>
                     <Card title="Visibilità e sezioni della home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input
@@ -558,12 +570,11 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                 :key="country.value"
                                 class="flex items-start gap-2 text-sm text-zinc-900"
                             >
-                                <input
+                                <FormCheckbox
                                     v-model="destinations"
-                                    type="checkbox"
                                     name="destinations[countries][]"
                                     :value="country.value"
-                                    class="mt-0.5 accent-brand-800"
+                                    class="mt-0.5"
                                 />
                                 {{ country.label }}
                             </label>

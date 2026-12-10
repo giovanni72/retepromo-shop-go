@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 
 import Button from '../Button.vue';
@@ -133,7 +134,7 @@ onBeforeUnmount(() => {
                 />
             </template>
             <label class="flex items-center gap-2 text-sm text-sabbia-900">
-                <input v-model="confirm" type="checkbox" class="accent-mare-800" :disabled="busy || active" />
+                <FormCheckbox v-model="confirm" :disabled="busy || active" />
                 {{
                     trash
                         ? t('Confermo l’eliminazione definitiva', 'Confirm permanent deletion')

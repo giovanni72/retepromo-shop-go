@@ -4,7 +4,7 @@ import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
-import FormField from '../../../components/FormField.vue';
+import FormTextarea from '../../../components/FormTextarea.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import type { CatalogOption, Page } from '../../../types/catalog';
@@ -88,22 +88,15 @@ const canWrite = () => allowed('products.write');
                     :error="form.errors.sort_order"
                     required
                 />
-                <FormField
+                <FormTextarea
                     id="values"
                     label="Valori iniziali"
                     hint="Facoltativi, un valore per riga"
                     :error="form.errors.values"
-                    v-slot="{ describedBy }"
-                >
-                    <textarea
-                        id="values"
-                        v-model="form.values"
-                        rows="4"
-                        maxlength="8100"
-                        :aria-describedby="describedBy"
-                        class="form-field"
-                    />
-                </FormField>
+                    v-model="form.values"
+                    rows="4"
+                    maxlength="8100"
+                />
                 <Button type="submit" :disabled="form.processing">Crea opzione</Button>
             </form>
         </Card>

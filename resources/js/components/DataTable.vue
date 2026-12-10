@@ -5,6 +5,7 @@ import Icon from './Icon.vue';
 export interface DataTableColumn<Row> {
     key: keyof Row & string;
     label: string;
+    rowHeader?: boolean;
     align?: 'left' | 'center' | 'right';
     sort?: { href: string; direction?: 'ascending' | 'descending' };
 }
@@ -78,16 +79,18 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
                 </thead>
                 <tbody>
                     <tr v-for="row in rows" :key="String(row[rowKey])" class="transition-colors hover:bg-zinc-50">
-                        <td
+                        <component
+                            :is="column.rowHeader ? 'th' : 'td'"
+                            :scope="column.rowHeader ? 'row' : undefined"
                             v-for="column in columns"
                             :key="column.key"
-                            class="border-b border-zinc-100 px-4 py-3 align-middle [tr:last-child>&]:border-b-0"
+                            class="border-b border-zinc-100 px-4 py-3 align-middle font-normal [tr:last-child>&]:border-b-0"
                             :class="alignments[column.align ?? 'left']"
                         >
                             <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]">
                                 {{ row[column.key] }}
                             </slot>
-                        </td>
+                        </component>
                         <td
                             v-if="$slots.actions"
                             class="border-b border-zinc-100 px-4 py-2 text-right [tr:last-child>&]:border-b-0"

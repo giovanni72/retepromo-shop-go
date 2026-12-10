@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
+import DataTable from '../../../components/DataTable.vue';
 import Card from '../../../components/Card.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -125,45 +127,38 @@ function remove(role: Role) {
                 />
                 <fieldset class="grid min-w-0 gap-2">
                     <legend class="mb-1 text-sm font-semibold">Permessi</legend>
-                    <table class="w-full text-left text-sm">
-                        <thead>
-                            <tr class="border-b border-zinc-200">
-                                <th scope="col" class="py-2">Area</th>
-                                <th scope="col" class="px-2 text-center">Lettura</th>
-                                <th scope="col" class="px-2 text-center">Modifica</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-zinc-100">
-                            <tr v-for="area in props.areas" :key="area.read">
-                                <th scope="row" class="py-2 font-normal">{{ area.label }}</th>
-                                <td class="text-center">
-                                    <input
-                                        type="checkbox"
-                                        class="accent-brand-800"
-                                        :aria-label="`${area.label}, lettura`"
-                                        :checked="form.permissions.includes(area.read)"
-                                        :disabled="
-                                            !grantable.includes(area.read) ||
-                                            !!(area.write && form.permissions.includes(area.write))
-                                        "
-                                        @change="toggle(area, area.read, $event)"
-                                    />
-                                </td>
-                                <td class="text-center">
-                                    <input
-                                        v-if="area.write"
-                                        type="checkbox"
-                                        class="accent-brand-800"
-                                        :aria-label="`${area.label}, modifica`"
-                                        :checked="form.permissions.includes(area.write)"
-                                        :disabled="!grantable.includes(area.write)"
-                                        @change="toggle(area, area.write, $event)"
-                                    />
-                                    <span v-else aria-hidden="true">—</span>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <DataTable
+                        caption="Permessi del ruolo"
+                        row-key="read"
+                        :rows="props.areas"
+                        :columns="[
+                            { key: 'label', label: 'Area', rowHeader: true },
+                            { key: 'read', label: 'Lettura', align: 'center' },
+                            { key: 'write', label: 'Modifica', align: 'center' },
+                        ]"
+                    >
+                        <template #cell-read="{ row: area }">
+                            <FormCheckbox
+                                :aria-label="`${area.label}, lettura`"
+                                :checked="form.permissions.includes(area.read)"
+                                :disabled="
+                                    !grantable.includes(area.read) ||
+                                    !!(area.write && form.permissions.includes(area.write))
+                                "
+                                @change="toggle(area, area.read, $event)"
+                            />
+                        </template>
+                        <template #cell-write="{ row: area }">
+                            <FormCheckbox
+                                v-if="area.write"
+                                :aria-label="`${area.label}, modifica`"
+                                :checked="form.permissions.includes(area.write)"
+                                :disabled="!grantable.includes(area.write)"
+                                @change="toggle(area, area.write, $event)"
+                            />
+                            <span v-else aria-hidden="true">—</span>
+                        </template>
+                    </DataTable>
                 </fieldset>
                 <p v-if="form.errors.permissions || form.errors.revision" role="alert" class="text-sm text-red-700">
                     {{ form.errors.permissions || form.errors.revision }}

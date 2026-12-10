@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import FormSelect from '../../../components/FormSelect.vue';
+import ModelInput from '../../../components/catalog/ModelInput.vue';
+import { printCodeChoices } from '../../../types/customizations';
 import Button from '../../../components/Button.vue';
+import DataTable from '../../../components/DataTable.vue';
 import Card from '../../../components/Card.vue';
 import PrintDirectory from '../../../components/catalog/PrintDirectory.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -105,66 +110,63 @@ function save() {
         <PrintDirectory v-if="dir" :key="dir" :kind="dir" :rows="props[dir]" :can-write="can('products.write')" />
         <template v-else>
             <Card title="Listino per codice stampa">
-                <label
-                    >Codice stampa<select
-                        class="form-field"
-                        :value="selectedCode"
-                        @change="router.get(base, { code: Number(($event.target as HTMLSelectElement).value) })"
-                    >
-                        <option v-for="code in codes" :key="code.id" :value="code.id">
-                            {{ code.code }} · {{ code.name }}{{ code.active ? '' : ' (inattivo)' }}
-                        </option>
-                    </select></label
-                >
+                <FormSelect
+                    id="matrix-code"
+                    label="Codice stampa"
+                    :model-value="String(selectedCode)"
+                    :options="printCodeChoices(codes)"
+                    @update:model-value="router.get(base, { code: Number($event) })"
+                />
                 <div v-if="editing === null" class="space-y-2">
                     <Button v-if="can('products.write') && selectedCode" size="sm" @click="edit()"
                         >Aggiungi lavorazione</Button
                     >
-                    <table class="w-full text-left text-sm">
-                        <thead>
-                            <tr>
-                                <th>Posizione</th>
-                                <th>Tecnica</th>
-                                <th>Listino</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="c in combinations" :key="c.id" class="border-t border-zinc-100">
-                                <td>{{ c.position }}</td>
-                                <td>{{ c.technique }}</td>
-                                <td>{{ !c.active ? 'Inattivo' : complete(c) ? 'Completo' : 'Da completare' }}</td>
-                                <td class="py-2 text-right">
-                                    <Button variant="secondary" size="sm" @click="edit(c)">Apri</Button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <p v-if="!combinations.length" class="text-sm text-zinc-600">
-                        Nessuna lavorazione per questo codice.
-                    </p>
+                    <DataTable
+                        caption="Listino per codice stampa"
+                        row-key="id"
+                        :rows="combinations"
+                        :columns="[
+                            { key: 'position', label: 'Posizione' },
+                            { key: 'technique', label: 'Tecnica' },
+                            { key: 'active', label: 'Listino' },
+                        ]"
+                        empty="Nessuna lavorazione per questo codice."
+                    >
+                        <template #cell-active="{ row: c }">
+                            {{ !c.active ? 'Inattivo' : complete(c) ? 'Completo' : 'Da completare' }}
+                        </template>
+                        <template #actions="{ row: c }">
+                            <Button variant="secondary" size="sm" @click="edit(c)">Apri</Button>
+                        </template>
+                    </DataTable>
                 </div>
             </Card>
             <Card v-if="editing !== null" :title="editing ? 'Prezzi della lavorazione' : 'Nuova lavorazione'">
                 <form class="space-y-4" @submit.prevent="save">
                     <fieldset class="space-y-4" :disabled="!can('products.write')">
                         <div class="grid gap-4 sm:grid-cols-2">
-                            <label
-                                >Tecnica<select v-model.number="form.type_id" class="form-field" :disabled="!!editing">
-                                    <option :value="0" disabled>Scegli tecnica</option>
-                                    <option v-for="t in types" :key="t.id" :value="t.id">{{ t.name }}</option>
-                                </select></label
-                            >
-                            <label
-                                >Posizione<select
-                                    v-model.number="form.position_id"
-                                    class="form-field"
-                                    :disabled="!!editing"
-                                >
-                                    <option :value="0" disabled>Scegli posizione</option>
-                                    <option v-for="p in positions" :key="p.id" :value="p.id">{{ p.name }}</option>
-                                </select></label
-                            >
+                            <FormSelect
+                                id="print-technique"
+                                label="Tecnica"
+                                :model-value="String(form.type_id)"
+                                :options="[
+                                    { value: '0', label: 'Scegli tecnica', disabled: true },
+                                    ...types.map((t) => ({ value: String(t.id), label: t.name })),
+                                ]"
+                                :disabled="!!editing"
+                                @update:model-value="form.type_id = Number($event)"
+                            />
+                            <FormSelect
+                                id="print-position"
+                                label="Posizione"
+                                :model-value="String(form.position_id)"
+                                :options="[
+                                    { value: '0', label: 'Scegli posizione', disabled: true },
+                                    ...positions.map((p) => ({ value: String(p.id), label: p.name })),
+                                ]"
+                                :disabled="!!editing"
+                                @update:model-value="form.position_id = Number($event)"
+                            />
                         </div>
                         <p class="text-sm text-zinc-600">
                             Importi in {{ currency }}, {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}.
@@ -174,37 +176,38 @@ function save() {
                             <b>Da pezzi</b><b>Prezzo per pezzo</b><b>Impianto</b>
                             <template v-for="(rate, i) in form.rates" :key="rate.tier_id"
                                 ><span>{{ tiers[i]?.minimum }}{{ tiers[i]?.active ? '' : ' (inattivo)' }}</span>
-                                <input
+                                <ModelInput
                                     v-model="rate.unit"
-                                    class="form-field"
+                                    :id="'print-unit-' + rate.tier_id"
                                     inputmode="decimal"
-                                    :aria-label="'Prezzo da ' + tiers[i]?.minimum + ' pezzi'"
+                                    :label="'Prezzo da ' + tiers[i]?.minimum + ' pezzi'"
                                 />
-                                <input
+                                <ModelInput
                                     v-model="rate.setup"
-                                    class="form-field"
+                                    :id="'print-setup-' + rate.tier_id"
                                     inputmode="decimal"
-                                    :aria-label="'Impianto da ' + tiers[i]?.minimum + ' pezzi'"
+                                    :label="'Impianto da ' + tiers[i]?.minimum + ' pezzi'"
                                 />
                             </template>
                         </div>
                         <div class="grid gap-4 sm:grid-cols-2">
-                            <label
-                                >Minimo garantito sotto (pezzi)<input
-                                    v-model.number="form.guaranteed_quantity"
-                                    class="form-field"
-                                    type="number"
-                                    min="0"
-                                    max="999999"
-                                    required /></label
-                            ><label
-                                >Importo minimo garantito<input
-                                    v-model="form.guaranteed"
-                                    inputmode="decimal"
-                                    class="form-field"
-                            /></label>
+                            <ModelInput
+                                id="print-guaranteed-quantity"
+                                label="Minimo garantito sotto (pezzi)"
+                                v-model="form.guaranteed_quantity"
+                                type="number"
+                                min="0"
+                                max="999999"
+                                required
+                            />
+                            <ModelInput
+                                id="print-guaranteed"
+                                label="Importo minimo garantito"
+                                v-model="form.guaranteed"
+                                inputmode="decimal"
+                            />
                         </div>
-                        <label><input v-model="form.active" type="checkbox" /> Lavorazione attiva</label>
+                        <label><FormCheckbox v-model="form.active" /> Lavorazione attiva</label>
                     </fieldset>
                     <p v-for="(message, key) in form.errors" :key="key" role="alert" class="text-red-700">
                         {{ message }}

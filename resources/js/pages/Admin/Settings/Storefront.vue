@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 
 import Button from '../../../components/Button.vue';
@@ -95,12 +96,8 @@ function saveLanguages() {
         <Card title="Lingue della vetrina">
             <fieldset :disabled="!can('settings.write') || locales.processing" class="grid gap-3">
                 <div class="flex flex-wrap gap-5 text-sm font-medium">
-                    <label class="flex items-center gap-2">
-                        <input v-model="locales.italian" type="checkbox" class="size-4 accent-brand-800" /> Italiano
-                    </label>
-                    <label class="flex items-center gap-2">
-                        <input v-model="locales.english" type="checkbox" class="size-4 accent-brand-800" /> Inglese
-                    </label>
+                    <label class="flex items-center gap-2"> <FormCheckbox v-model="locales.italian" /> Italiano </label>
+                    <label class="flex items-center gap-2"> <FormCheckbox v-model="locales.english" /> Inglese </label>
                 </div>
                 <FormSelect
                     id="store-primary-locale"
@@ -159,12 +156,10 @@ function saveLanguages() {
         <Card title="Contenuti della home">
             <fieldset :disabled="!can('settings.write') || form.processing" class="grid gap-3">
                 <label class="flex items-center gap-2 text-sm font-medium">
-                    <input v-model="form.show_hero" type="checkbox" class="size-4 accent-brand-800" /> Mostra i banner
-                    in home
+                    <FormCheckbox v-model="form.show_hero" /> Mostra i banner in home
                 </label>
                 <label class="flex items-center gap-2 text-sm font-medium">
-                    <input v-model="form.show_featured" type="checkbox" class="size-4 accent-brand-800" /> Mostra i
-                    primi otto prodotti del catalogo
+                    <FormCheckbox v-model="form.show_featured" /> Mostra i primi otto prodotti del catalogo
                 </label>
             </fieldset>
             <div class="grid gap-5 md:grid-cols-2">

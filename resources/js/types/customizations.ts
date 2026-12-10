@@ -1,5 +1,6 @@
 export type Directory = 'types' | 'positions' | 'codes' | 'tiers';
 export type PrintEntry = {
+    image?: string;
     id: number;
     name: string;
     code: string;
@@ -24,3 +25,10 @@ export type PrintCombination = {
     guaranteed_cents: number;
 };
 export type PrintPrice = { combination_id: number; tier_id: number; unit_cents: number; setup_cents: number };
+
+export function printCodeChoices(entries: PrintEntry[]) {
+    return entries.map((entry) => ({
+        value: String(entry.id),
+        label: entry.code + ' · ' + entry.name + (entry.active ? '' : ' (inattivo)'),
+    }));
+}

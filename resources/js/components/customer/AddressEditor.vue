@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 
@@ -85,28 +86,21 @@ function remove() {
                 />
                 <CustomerFields v-model="form.values" v-bind="fieldSettings" name-scope="values" :errors="errors" />
                 <label class="flex w-fit items-center gap-2 text-sm text-zinc-900">
-                    <input
-                        v-model="form.is_default"
-                        type="checkbox"
-                        name="is_default"
-                        value="true"
-                        class="size-4 accent-brand-800"
-                    />
+                    <FormCheckbox v-model="form.is_default" name="is_default" value="true" />
                     {{ text('Usa come indirizzo predefinito', 'Use as default address') }}
                 </label>
                 <div v-if="!readOnly" class="flex flex-wrap items-center gap-4 pt-2">
                     <Button type="submit" :disabled="form.processing || deletion.processing">{{
                         text('Salva indirizzo', 'Save address')
                     }}</Button>
-                    <button
+                    <Button
                         v-if="editing && !csrfToken"
-                        type="button"
-                        class="text-sm font-medium text-red-700 enabled:hover:underline disabled:opacity-50"
+                        variant="danger-text"
                         :disabled="deletion.processing || form.processing"
                         @click="remove"
                     >
                         {{ text('Rimuovi indirizzo', 'Remove address') }}
-                    </button>
+                    </Button>
                 </div>
             </fieldset>
         </form>

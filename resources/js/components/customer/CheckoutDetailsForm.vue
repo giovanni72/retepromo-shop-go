@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
@@ -222,13 +223,7 @@ function save() {
                 />
             </fieldset>
             <label v-if="form.kind === 'private'" class="flex items-center gap-2 text-sm"
-                ><input
-                    v-model="form.invoice_requested"
-                    name="invoice_requested"
-                    value="true"
-                    type="checkbox"
-                    class="accent-brand-800"
-                />
+                ><FormCheckbox v-model="form.invoice_requested" name="invoice_requested" value="true" />
                 {{ text('Richiedo fattura', 'I need an invoice') }}</label
             >
             <fieldset v-if="form.invoice_requested || form.kind === 'business'" class="grid gap-2">

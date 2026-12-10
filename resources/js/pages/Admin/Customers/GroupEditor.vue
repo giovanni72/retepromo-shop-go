@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link } from '@inertiajs/vue3';
 
 import Button from '../../../components/Button.vue';
@@ -78,13 +79,7 @@ const stale = error('revision');
                 </div>
                 <p v-if="isDefault" class="text-sm text-zinc-700">Gruppo predefinito per i nuovi clienti.</p>
                 <label v-else class="flex items-center gap-2 text-sm">
-                    <input
-                        type="checkbox"
-                        name="group[is_default]"
-                        value="true"
-                        :checked="form.is_default"
-                        class="accent-brand-800"
-                    />
+                    <FormCheckbox name="group[is_default]" value="true" :checked="form.is_default" />
                     Assegna ai nuovi clienti per impostazione predefinita
                 </label>
             </fieldset>
@@ -92,22 +87,18 @@ const stale = error('revision');
             <fieldset :disabled="!canWrite || !!stale" class="grid gap-4 border-t border-zinc-200 pt-4">
                 <legend class="pr-3 text-sm font-semibold">Sconti per quantità</legend>
                 <label class="flex items-center gap-2 text-sm">
-                    <input
-                        type="checkbox"
+                    <FormCheckbox
                         name="group[quantity_discounts_enabled]"
                         value="true"
                         :checked="form.quantity_discounts_enabled"
-                        class="accent-brand-800"
                     />
                     Attiva gli sconti per quantità
                 </label>
                 <label class="flex items-center gap-2 text-sm">
-                    <input
-                        type="checkbox"
+                    <FormCheckbox
                         name="group[quantity_discounts_for_guests]"
                         value="true"
                         :checked="form.quantity_discounts_for_guests"
-                        class="accent-brand-800"
                     />
                     Applica gli sconti anche agli ospiti
                 </label>
@@ -175,7 +166,7 @@ const stale = error('revision');
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="revision" :value="form.revision" />
             <label class="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="confirm" value="true" class="accent-brand-800" required />
+                <FormCheckbox name="confirm" value="true" required />
                 Confermo l’eliminazione del gruppo
             </label>
             <Button type="submit" variant="sabbia" class="w-fit">Elimina gruppo</Button>

@@ -638,11 +638,13 @@ function choosePhoto(event: MouseEvent, url: string) {
         :product-image="photo || undefined"
         :product-photo="photo ? photoSizes[photo] : undefined"
     >
-        <template #actions="{ quote, refresh }">
+        <template #actions="{ quote, refresh, attachments, missingArtwork }">
             <ConfiguredCartButton
                 :product-id="product.id"
                 :country="tariff.country"
                 :quote="quote"
+                :attachments="attachments"
+                :missing-artwork="missingArtwork"
                 @refresh="refresh"
             />
         </template>

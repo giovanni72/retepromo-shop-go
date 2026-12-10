@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { Link } from '@inertiajs/vue3';
@@ -813,7 +814,7 @@ const canWrite = () => props.personal || allowed('media.write');
                         }}
                     </p>
                     <label class="flex items-center gap-2 text-sm">
-                        <input v-model="confirmPurge" type="checkbox" class="accent-mare-800" />
+                        <FormCheckbox v-model="confirmPurge" />
                         {{ t('Confermo l’eliminazione definitiva', 'Confirm permanent deletion') }}
                     </label>
                     <Button

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
-import FormField from '../../../components/FormField.vue';
+import FormTextarea from '../../../components/FormTextarea.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import MediaPicker from '../../../components/media/MediaPicker.vue';
@@ -198,21 +199,14 @@ function parents() {
                     maxlength="160"
                     :error="form.errors.slug"
                 />
-                <FormField
+                <FormTextarea
                     id="description"
                     label="Descrizione"
                     :error="form.errors.description"
-                    v-slot="{ describedBy }"
-                >
-                    <textarea
-                        id="description"
-                        v-model="form.description"
-                        rows="3"
-                        maxlength="4000"
-                        :aria-describedby="describedBy"
-                        class="form-field"
-                    />
-                </FormField>
+                    v-model="form.description"
+                    rows="3"
+                    maxlength="4000"
+                />
                 <FormSelect
                     v-if="kind === 'categories'"
                     id="parent_id"
@@ -278,21 +272,14 @@ function parents() {
                             maxlength="120"
                             :error="form.errors['english.name']"
                         />
-                        <FormField
+                        <FormTextarea
                             id="reference-description-en"
                             label="Descrizione inglese"
                             :error="form.errors['english.description']"
-                            v-slot="{ describedBy }"
-                        >
-                            <textarea
-                                id="reference-description-en"
-                                v-model="form.english.description"
-                                maxlength="4000"
-                                :aria-describedby="describedBy"
-                                class="form-field"
-                                rows="3"
-                            />
-                        </FormField>
+                            v-model="form.english.description"
+                            maxlength="4000"
+                            rows="3"
+                        />
                     </div>
                 </details>
                 <ModelInput
@@ -305,9 +292,7 @@ function parents() {
                     :error="form.errors.sort_order"
                     required
                 />
-                <label class="flex items-center gap-2 text-sm"
-                    ><input v-model="form.active" type="checkbox" class="accent-brand-800" /> Attiva</label
-                >
+                <label class="flex items-center gap-2 text-sm"><FormCheckbox v-model="form.active" /> Attiva</label>
                 <div class="flex flex-wrap gap-2">
                     <Button type="submit" :disabled="form.processing">Salva voce</Button>
                     <Button v-if="selected" variant="sabbia" @click="edit(kind)">Annulla</Button>

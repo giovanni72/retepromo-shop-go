@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 
@@ -70,12 +71,7 @@ function apply() {
         <Card title="Azioni da applicare">
             <form class="grid gap-4" @submit.prevent="apply">
                 <label class="flex items-center gap-2 text-sm">
-                    <input
-                        v-model="form.remove_products"
-                        type="checkbox"
-                        class="accent-brand-800"
-                        @change="chooseDeletion"
-                    />
+                    <FormCheckbox v-model="form.remove_products" @change="chooseDeletion" />
                     Elimina i prodotti
                 </label>
                 <div v-if="!form.remove_products" class="grid gap-3">
@@ -95,10 +91,9 @@ function apply() {
                 </div>
                 <p v-else class="text-sm text-zinc-700">L’eliminazione è definitiva e rimuove anche le varianti.</p>
                 <label class="flex items-start gap-2 border-t border-zinc-200 pt-4 text-sm">
-                    <input
+                    <FormCheckbox
                         v-model="form.confirm"
-                        type="checkbox"
-                        class="mt-1 accent-brand-800"
+                        class="mt-1"
                         :disabled="!canApply || form.processing"
                         required
                     />

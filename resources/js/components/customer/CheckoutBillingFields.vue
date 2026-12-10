@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { computed, watch } from 'vue';
 
 import CustomerFields from './CustomerFields.vue';
@@ -44,12 +45,11 @@ watch(
 
 <template>
     <label class="flex items-start gap-2 text-sm">
-        <input
+        <FormCheckbox
             v-model="same"
-            type="checkbox"
             :name="sameName ?? (nameScope ? 'billing_same' : undefined)"
             value="true"
-            class="mt-1 accent-brand-800"
+            class="mt-1"
         />
         {{ text('Usa l’indirizzo di consegna per la fatturazione', 'Use the shipping address for billing') }}
     </label>

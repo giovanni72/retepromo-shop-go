@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref, watch } from 'vue';
@@ -159,7 +160,7 @@ const canWrite = () => allowed('taxes.write');
                     maxlength="1000"
                 />
                 <label class="flex items-center gap-2 text-sm">
-                    <input v-model="zoneForm.active" type="checkbox" class="accent-brand-800" /> Zona attiva
+                    <FormCheckbox v-model="zoneForm.active" /> Zona attiva
                 </label>
                 <fieldset class="grid min-w-0 gap-2">
                     <legend class="mb-1 text-sm font-semibold">Paesi della zona</legend>

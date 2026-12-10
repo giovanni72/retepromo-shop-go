@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -167,23 +168,11 @@ const folderOptions = computed(() => {
                 </div>
                 <div class="flex flex-wrap gap-x-6 gap-y-3 text-sm">
                     <label class="flex items-center gap-2">
-                        <input
-                            type="checkbox"
-                            name="active"
-                            value="true"
-                            :checked="form.active"
-                            class="accent-brand-800"
-                        />
+                        <FormCheckbox name="active" value="true" :checked="form.active" />
                         {{ t('Banner attivo', 'Active banner') }}
                     </label>
                     <label class="flex items-center gap-2">
-                        <input
-                            type="checkbox"
-                            name="promotion"
-                            value="true"
-                            :checked="!!form.promotion"
-                            class="accent-brand-800"
-                        />
+                        <FormCheckbox name="promotion" value="true" :checked="!!form.promotion" />
                         {{ t('Mostra in Promozioni', 'Show in Promotions') }}
                     </label>
                 </div>
@@ -322,7 +311,7 @@ const folderOptions = computed(() => {
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="revision" :value="form.revision" />
             <label class="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="confirm" value="true" class="accent-brand-800" required />
+                <FormCheckbox name="confirm" value="true" required />
                 {{ t('Confermo l’eliminazione del banner', 'I confirm removal of this banner') }}
             </label>
             <Button type="submit" variant="sabbia" class="w-fit">{{ t('Elimina banner', 'Delete banner') }}</Button>

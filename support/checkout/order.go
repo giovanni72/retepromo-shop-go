@@ -355,6 +355,9 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 		if err != nil {
 			return "", err
 		}
+		if _, err := db.Table("print_artworks").WhereEq("cart_id", current.ID).Update(ctx, db.Values{"order_id": id, "cart_id": nil}); err != nil {
+			return "", err
+		}
 		if err := writeStockMovements(ctx, id, movements); err != nil {
 			return "", err
 		}

@@ -9,8 +9,10 @@ export type ConfiguratorData = {
 };
 export type QuoteLine = { variant_id: number; quantity: number };
 export type QuoteOption = {
+    allows_upload: boolean;
     combination_id: number;
     position_id: number;
+    position_image: string;
     position: string;
     technique: string;
     gross: string;
@@ -18,7 +20,13 @@ export type QuoteOption = {
     setup_gross: string;
     guaranteed: boolean;
 };
-export type QuotePrices = { quantity: number; currency: string; goods_gross: string; options: QuoteOption[] };
+export type QuotePrices = {
+    artwork_required: boolean;
+    quantity: number;
+    currency: string;
+    goods_gross: string;
+    options: QuoteOption[];
+};
 export type ProductQuote = {
     lines: QuoteLine[];
     prints: { combination_id: number; format: 'A3' | 'A4' | null }[];

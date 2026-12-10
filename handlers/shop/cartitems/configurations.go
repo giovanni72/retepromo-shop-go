@@ -30,7 +30,7 @@ type configurationInput struct {
 }
 
 func StoreConfiguration(r *web.Request) *web.Response {
-	input, err := r.Bind[configurationInput]()
+	input, files, err := configurationWithArtwork(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -78,9 +78,12 @@ func StoreConfiguration(r *web.Request) *web.Response {
 			if len(previous) == len(quantities) && !slices.ContainsFunc(previous, func(item cart.Item) bool {
 				return item.ProductID != input.ProductID || item.Quantity != quantities[item.VariantID] || item.PrintChoices == nil || !slices.Equal(item.PrintChoices.V, input.Prints)
 			}) {
-				return current, nil
+				return current, checkArtworkRetry(ctx, current.ID, group, files)
 			}
 			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il preventivo è cambiato. Ricalcolalo e riprova.", "The quote changed. Refresh it and try again."))
+		}
+		if err := saveArtwork(ctx, current.ID, group, input.Prints, files); err != nil {
+			return current, err
 		}
 		count, err := items.Count(ctx)
 		if err != nil {

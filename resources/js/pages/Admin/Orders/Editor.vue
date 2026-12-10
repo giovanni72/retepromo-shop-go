@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 
@@ -520,12 +521,10 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                 v-if="form.details.customer.kind === 'private'"
                                 class="flex items-center gap-2 text-sm"
                             >
-                                <input
+                                <FormCheckbox
                                     v-model="form.details.customer.invoice_requested"
                                     name="details[customer][invoice_requested]"
                                     value="true"
-                                    type="checkbox"
-                                    class="accent-brand-800"
                                 />
                                 Il cliente richiede la fattura
                             </label>
@@ -630,7 +629,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                         <input type="hidden" name="_token" :value="csrfToken" />
                         <input type="hidden" name="revision" :value="draft.revision" />
                         <label class="flex items-start gap-2">
-                            <input name="confirm" value="true" type="checkbox" required class="accent-brand-800" />
+                            <FormCheckbox name="confirm" value="true" required />
                             Confermo l’eliminazione della bozza
                         </label>
                         <Button type="submit" variant="sabbia">Elimina definitivamente</Button>
@@ -682,18 +681,11 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     :error="publicationErrors.reason"
                 />
                 <label v-if="receiptEnabled" class="flex items-center gap-2 text-sm">
-                    <input v-model="publish.email" name="email" value="true" type="checkbox" class="accent-brand-800" />
+                    <FormCheckbox v-model="publish.email" name="email" value="true" />
                     Invia il riepilogo al cliente
                 </label>
                 <label class="flex items-center gap-2 text-sm">
-                    <input
-                        v-model="publish.confirm"
-                        name="confirm"
-                        value="true"
-                        type="checkbox"
-                        class="accent-brand-800"
-                        required
-                    />
+                    <FormCheckbox v-model="publish.confirm" name="confirm" value="true" required />
                     Confermo il preventivo e l’aggiornamento della giacenza
                 </label>
                 <p v-for="(message, field) in publicationErrors" :key="field" role="alert" class="text-sm text-red-700">

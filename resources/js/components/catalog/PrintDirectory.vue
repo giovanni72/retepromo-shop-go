@@ -1,13 +1,24 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import type { Directory, PrintEntry } from '../../types/customizations';
+import { positionFigures, positionImage } from './positionImages';
 import Button from '../Button.vue';
+import FormSelect from '../FormSelect.vue';
+import FormInput from '../FormInput.vue';
+import ModelInput from './ModelInput.vue';
 import Card from '../Card.vue';
 const props = defineProps<{ kind: Directory; rows: PrintEntry[]; canWrite: boolean }>();
 const titles = { types: 'Tecniche', positions: 'Posizioni', codes: 'Codici stampa', tiers: 'Scaglioni di quantità' };
+const imageChoices = [
+    { value: '', label: 'Nessuna immagine' },
+    ...Object.entries(positionFigures).map(([value, label]) => ({ value, label })),
+    { value: 'url', label: 'Immagine da URL' },
+];
 const editing = ref<number | null>(null);
 const initial = {
+    image: '',
     name: '',
     code: '',
     sort_order: 0,
@@ -24,6 +35,7 @@ function edit(item?: PrintEntry) {
     form.clearErrors();
     editing.value = item?.id ?? 0;
     if (item) {
+        form.image = item.image ?? '';
         form.name = item.name;
         form.code = item.code;
         form.sort_order = item.sort_order;
@@ -60,7 +72,13 @@ function save() {
         </p>
         <ul class="divide-y divide-zinc-100">
             <li v-for="row in rows" :key="row.id" class="flex items-center justify-between gap-4 py-2 text-sm">
-                <span
+                <img
+                    v-if="kind === 'positions' && positionImage(row.image)"
+                    :src="positionImage(row.image)"
+                    alt=""
+                    class="size-12 object-contain"
+                />
+                <span class="mr-auto"
                     >{{
                         kind === 'tiers'
                             ? 'Da ' + row.minimum + ' pezzi'
@@ -74,48 +92,76 @@ function save() {
     </Card>
     <Card v-if="editing !== null && canWrite" :title="editing ? 'Modifica voce' : 'Nuova voce'">
         <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="save">
-            <label v-if="kind === 'codes' || kind === 'positions'"
-                >Codice<input v-model="form.code" required maxlength="64" class="form-field"
-            /></label>
-            <label v-if="kind !== 'tiers'"
-                >{{ kind === 'codes' ? 'Descrizione' : 'Nome'
-                }}<input v-model="form.name" required maxlength="120" class="form-field"
-            /></label>
-            <label v-if="kind === 'positions' || kind === 'types'"
-                >Ordine<input
-                    v-model.number="form.sort_order"
-                    type="number"
+            <ModelInput
+                v-if="kind === 'codes' || kind === 'positions'"
+                id="print-code"
+                label="Codice"
+                v-model="form.code"
+                required
+                maxlength="64"
+            />
+            <ModelInput
+                v-if="kind !== 'tiers'"
+                id="print-name"
+                :label="kind === 'codes' ? 'Descrizione' : 'Nome'"
+                v-model="form.name"
+                required
+                maxlength="120"
+            />
+            <ModelInput
+                v-if="kind === 'positions' || kind === 'types'"
+                id="print-order"
+                label="Ordine"
+                v-model="form.sort_order"
+                type="number"
+                required
+                min="0"
+                max="999999"
+            />
+            <div v-if="kind === 'positions'" class="grid gap-2">
+                <FormSelect
+                    id="print-image"
+                    label="Immagine della posizione"
+                    :model-value="form.image in positionFigures ? form.image : form.image ? 'url' : ''"
+                    :options="imageChoices"
+                    @update:model-value="form.image = $event === 'url' ? 'https://' : ($event ?? '')"
+                />
+                <ModelInput
+                    v-if="form.image && !(form.image in positionFigures)"
+                    id="print-image-url"
+                    label="URL immagine"
+                    type="url"
                     required
-                    min="0"
-                    max="999999"
-                    class="form-field"
-            /></label>
-            <label v-if="kind === 'tiers'"
-                >Quantità iniziale<input
-                    v-model.number="form.minimum"
-                    type="number"
-                    min="1"
-                    max="999999"
-                    required
-                    class="form-field"
-            /></label>
+                    v-model="form.image"
+                />
+            </div>
+            <ModelInput
+                v-if="kind === 'tiers'"
+                id="print-minimum"
+                label="Quantità iniziale"
+                v-model="form.minimum"
+                type="number"
+                min="1"
+                max="999999"
+                required
+            />
+            <FormInput
+                v-if="kind === 'positions'"
+                id="print-a3"
+                label="Maggiorazione A3 (%)"
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                placeholder="Nessun formato A3"
+                :value="form.a3_percent"
+                @input="form.a3_percent = ($event.target as HTMLInputElement).value"
+            />
             <label v-if="kind === 'positions'"
-                >Maggiorazione A3 (%)<input
-                    v-model="form.a3_percent"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    placeholder="Nessun formato A3"
-                    class="form-field"
-            /></label>
-            <label v-if="kind === 'positions'"
-                ><input v-model="form.allows_upload" type="checkbox" /> Consenti file grafico</label
+                ><FormCheckbox v-model="form.allows_upload" /> Consenti file grafico</label
             >
-            <label v-if="kind === 'types'"
-                ><input v-model="form.supports_format" type="checkbox" /> Consenti scelta A4/A3</label
-            >
-            <label><input v-model="form.active" type="checkbox" /> Attiva</label>
+            <label v-if="kind === 'types'"><FormCheckbox v-model="form.supports_format" /> Consenti scelta A4/A3</label>
+            <label><FormCheckbox v-model="form.active" /> Attiva</label>
             <div class="sm:col-span-2">
                 <p v-for="(message, key) in form.errors" :key="key" role="alert" class="text-sm text-red-700">
                     {{ message }}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { useForm } from '@inertiajs/vue3';
 
 import { useAdminPermissions } from '../../composables/adminPermissions';
@@ -122,7 +123,7 @@ function save() {
                     />
                 </div>
                 <label class="flex items-center gap-2 text-sm font-semibold">
-                    <input v-model="form.passive" type="checkbox" class="size-4 accent-brand-800" /> Modalità passiva
+                    <FormCheckbox v-model="form.passive" /> Modalità passiva
                 </label>
             </fieldset>
             <p v-if="form.errors.revision" role="alert" class="text-sm text-red-700">{{ form.errors.revision }}</p>

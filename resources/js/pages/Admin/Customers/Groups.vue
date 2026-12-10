@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DataTable from '../../../components/DataTable.vue';
 import { Head, Link } from '@inertiajs/vue3';
 
 import Card from '../../../components/Card.vue';
@@ -38,38 +39,34 @@ const path = '/admin/catalog/customer-groups';
                 Nuovo gruppo
             </Link>
         </template>
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[32rem] text-left text-sm">
-                <thead class="border-b border-zinc-200 text-zinc-700">
-                    <tr>
-                        <th scope="col" class="py-2 pr-4">Gruppo</th>
-                        <th scope="col" class="py-2 pr-4">Assegnazione</th>
-                        <th scope="col" class="py-2 pr-4">Sconti per quantità</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-zinc-100">
-                    <tr v-for="group in groups.data" :key="group.id">
-                        <th scope="row" class="py-3 pr-4 font-normal">
-                            <Link :href="path + '/' + group.id" class="font-semibold text-brand-800 hover:underline">
-                                {{ group.name_it }}
-                            </Link>
-                            <span v-if="group.name_en !== group.name_it" class="block text-zinc-600">
-                                {{ group.name_en }}
-                            </span>
-                        </th>
-                        <td class="py-3 pr-4 text-zinc-700">
-                            <span v-if="group.id === defaultGroupID" class="block">Predefinito</span>
-                            <span v-if="group.id === guestGroupID" class="block">Ospiti</span>
-                            <span v-if="group.id !== defaultGroupID && group.id !== guestGroupID">Manuale</span>
-                        </td>
-                        <td class="py-3 pr-4 text-zinc-700">
-                            {{ group.quantity_discounts_enabled ? 'Attivi' : 'Disattivati' }}
-                            · {{ group.tier_count }} {{ group.tier_count === 1 ? 'fascia' : 'fasce' }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <DataTable
+            :rows="groups.data"
+            row-key="id"
+            :columns="[
+                { key: 'name_it', label: 'Gruppo', rowHeader: true },
+                { key: 'id', label: 'Assegnazione' },
+                { key: 'tier_count', label: 'Sconti per quantità' },
+            ]"
+            caption="Gruppi cliente"
+        >
+            <template #cell-name_it="{ row: group }">
+                <Link :href="path + '/' + group.id" class="font-semibold text-brand-800 hover:underline">
+                    {{ group.name_it }}
+                </Link>
+                <span v-if="group.name_en !== group.name_it" class="block text-zinc-600">
+                    {{ group.name_en }}
+                </span>
+            </template>
+            <template #cell-id="{ row: group }">
+                <span v-if="group.id === defaultGroupID" class="block">Predefinito</span>
+                <span v-if="group.id === guestGroupID" class="block">Ospiti</span>
+                <span v-if="group.id !== defaultGroupID && group.id !== guestGroupID">Manuale</span>
+            </template>
+            <template #cell-tier_count="{ row: group }">
+                {{ group.quantity_discounts_enabled ? 'Attivi' : 'Disattivati' }}
+                · {{ group.tier_count }} {{ group.tier_count === 1 ? 'fascia' : 'fasce' }}
+            </template>
+        </DataTable>
         <CatalogPager :page="groups" label="Pagine gruppi cliente" />
     </Card>
 </template>

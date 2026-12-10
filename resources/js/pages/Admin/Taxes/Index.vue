@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { Head, Link, router, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
@@ -13,6 +14,7 @@ import { minorMoney, moneyInput } from '../../../types/catalog';
 import Coverage from './Coverage.vue';
 import Zones from './Zones.vue';
 import type { TaxCoverageRow, TaxZone } from './zones';
+import ChargeTable from '../../../components/checkout/ChargeTable.vue';
 import TaxNav from './TaxNav.vue';
 
 type Rate = { id: number; name: string; description: string; basis_points: number; active: boolean };
@@ -337,7 +339,7 @@ const page = usePage();
                             maxlength="500"
                         />
                         <label class="flex items-center gap-2 text-sm"
-                            ><input v-model="rate.active" type="checkbox" class="accent-brand-800" /> Attiva</label
+                            ><FormCheckbox v-model="rate.active" /> Attiva</label
                         >
                         <p v-if="rate.errors.active" role="alert" class="text-sm text-red-700">
                             {{ rate.errors.active }}
@@ -418,7 +420,7 @@ const page = usePage();
                             @update:model-value="taxClass.rate_id = Number($event)"
                         />
                         <label class="flex items-center gap-2 text-sm"
-                            ><input v-model="taxClass.active" type="checkbox" class="accent-brand-800" /> Attiva</label
+                            ><FormCheckbox v-model="taxClass.active" /> Attiva</label
                         >
                         <p v-if="taxClass.errors.active" role="alert" class="text-sm text-red-700">
                             {{ taxClass.errors.active }}
@@ -591,43 +593,16 @@ const page = usePage();
                     <div v-if="chargeQuote" aria-live="polite" class="grid gap-2 text-sm">
                         <p>{{ destinationLabel(chargeQuote.country) }}</p>
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left tabular-nums">
-                                <thead>
-                                    <tr class="border-b border-zinc-200">
-                                        <th scope="col" class="py-2 pr-3">Voce</th>
-                                        <th scope="col" class="p-2 text-right">Imponibile</th>
-                                        <th scope="col" class="p-2 text-right">IVA</th>
-                                        <th scope="col" class="py-2 pl-2 text-right">Totale</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr
-                                        v-for="{ label, line } in chargeRows"
-                                        :key="label"
-                                        class="border-b border-zinc-200"
-                                    >
-                                        <th scope="row" class="py-2 pr-3 font-medium">
-                                            {{ label }}
-                                            <span v-if="line.class_id" class="block text-xs font-normal text-zinc-600"
-                                                >{{ percent.format(line.basis_points / 100) }}%</span
-                                            >
-                                        </th>
-                                        <td class="whitespace-nowrap p-2 text-right">{{ money(line.net) }}</td>
-                                        <td class="whitespace-nowrap p-2 text-right">{{ money(line.tax) }}</td>
-                                        <td class="whitespace-nowrap py-2 pl-2 text-right">{{ money(line.gross) }}</td>
-                                    </tr>
-                                </tbody>
-                                <tfoot>
-                                    <tr class="font-semibold">
-                                        <th scope="row" class="py-2 pr-3">Totale</th>
-                                        <td class="whitespace-nowrap p-2 text-right">{{ money(chargeQuote.net) }}</td>
-                                        <td class="whitespace-nowrap p-2 text-right">{{ money(chargeQuote.tax) }}</td>
-                                        <td class="whitespace-nowrap py-2 pl-2 text-right">
-                                            {{ money(chargeQuote.gross) }}
-                                        </td>
-                                    </tr>
-                                </tfoot>
-                            </table>
+                            <ChargeTable
+                                :rows="chargeRows"
+                                :totals="chargeQuote"
+                                :currency="settings.currency"
+                                total-label="Totale"
+                            >
+                                <template #rate="{ line }">{{
+                                    line.class_id ? percent.format(line.basis_points / 100) + '%' : ''
+                                }}</template>
+                            </ChargeTable>
                         </div>
                     </div>
                 </Card>

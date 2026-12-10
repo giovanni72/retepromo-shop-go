@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 
@@ -224,8 +225,7 @@ function deleteBilling() {
                             />
                         </div>
                         <label class="flex items-center gap-2 text-sm"
-                            ><input v-model="form.active" type="checkbox" class="accent-brand-800" /> Account
-                            attivo</label
+                            ><FormCheckbox v-model="form.active" /> Account attivo</label
                         >
                         <p v-if="form.errors.revision" role="alert" class="text-sm text-red-700">
                             {{ form.errors.revision }}
@@ -275,7 +275,7 @@ function deleteBilling() {
                     <fieldset :disabled="!canWrite()" class="grid max-w-3xl gap-4">
                         <CustomerFields v-model="billingForm.values" v-bind="billingFields" :errors="billingErrors" />
                         <label v-if="customer.customer_type === 'private'" class="flex items-center gap-2 text-sm">
-                            <input v-model="billingForm.invoice_requested" type="checkbox" class="accent-brand-800" />
+                            <FormCheckbox v-model="billingForm.invoice_requested" />
                             Fattura richiesta per impostazione predefinita
                         </label>
                         <p
@@ -348,8 +348,7 @@ function deleteBilling() {
                             Il cliente dovrà accedere di nuovo sui dispositivi già collegati.
                         </p>
                         <label class="flex items-center gap-2 text-sm">
-                            <input v-model="revokeForm.confirm" type="checkbox" class="accent-brand-800" /> Conferma la
-                            revoca
+                            <FormCheckbox v-model="revokeForm.confirm" /> Conferma la revoca
                         </label>
                         <p
                             v-if="revokeForm.errors.confirm || revokeForm.errors.revision"

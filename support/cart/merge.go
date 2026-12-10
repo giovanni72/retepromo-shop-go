@@ -64,6 +64,9 @@ func Merge(ctx context.Context, customerID int64, guestToken string, guestRevisi
 				return false, err
 			}
 		}
+		if _, err := db.Table("print_artworks").WhereEq("cart_id", source.ID).Update(ctx, db.Values{"cart_id": target.ID}); err != nil {
+			return false, err
+		}
 		if _, err := Carts.WhereEq("id", source.ID).Delete(ctx); err != nil {
 			return false, err
 		}

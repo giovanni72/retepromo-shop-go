@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ModelInput from '../../components/catalog/ModelInput.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
@@ -343,23 +344,15 @@ async function refresh() {
                 Rimuove il modulo dal registro. I dati del negozio vengono conservati.
             </p>
             <form class="grid max-w-md gap-4" @submit.prevent="submit">
-                <FormField
+                <ModelInput
                     id="module-owner-password"
                     label="Conferma con la tua password"
                     :error="error"
-                    v-slot="{ describedBy }"
-                >
-                    <input
-                        id="module-owner-password"
-                        v-model="password"
-                        type="password"
-                        autocomplete="current-password"
-                        class="form-field"
-                        :aria-describedby="describedBy"
-                        :aria-invalid="!!error"
-                        required
-                    />
-                </FormField>
+                    v-model="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                />
                 <div class="flex flex-wrap gap-2">
                     <Button type="submit" :disabled="submitting">
                         {{ selectedRetry ? 'Conferma tentativo' : actions[selected.action] }}

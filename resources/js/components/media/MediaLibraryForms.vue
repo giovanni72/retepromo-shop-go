@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FormSelect from '../FormSelect.vue';
+import FormCheckbox from '../FormCheckbox.vue';
 import CatalogPager from '../catalog/CatalogPager.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -31,6 +33,9 @@ const allowed = useAdminPermissions();
 const path = props.personal ? personalMediaPath : mediaPath;
 const canWrite = computed(() => props.personal || allowed('media.write'));
 const folders = computed(() => props.listing.folders ?? []);
+const folderOptions = computed(() =>
+    folders.value.map((folder) => ({ value: String(folder.id), label: folderLabel(folder) })),
+);
 const current = computed(() => folders.value.find(({ id }) => id === props.filter.folder));
 const folderIndex = computed(() => new Map(folders.value.map((folder) => [folder.id, folder])));
 const errorMessages = computed(() => Object.values(page.props.errors ?? {}).flat());
@@ -106,20 +111,14 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
             :value="filter.q"
             maxlength="180"
         />
-        <div v-if="!filter.trash" class="grid min-w-0 gap-1 text-sm font-medium">
-            <label for="media-folder">{{ t('Cartella', 'Folder') }}</label>
-            <select id="media-folder" name="folder" class="form-field">
-                <option value="0" :selected="!filter.folder">{{ t('Tutte le cartelle', 'All folders') }}</option>
-                <option
-                    v-for="folder in folders"
-                    :key="folder.id"
-                    :value="folder.id"
-                    :selected="folder.id === filter.folder"
-                >
-                    {{ folderLabel(folder) }}
-                </option>
-            </select>
-        </div>
+        <FormSelect
+            v-if="!filter.trash"
+            id="media-folder"
+            name="folder"
+            :label="t('Cartella', 'Folder')"
+            :model-value="String(filter.folder ?? 0)"
+            :options="[{ value: '0', label: t('Tutte le cartelle', 'All folders') }, ...folderOptions]"
+        />
         <Button type="submit" variant="secondary">{{ t('Cerca', 'Search') }}</Button>
     </form>
 
@@ -176,19 +175,13 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                     maxlength="120"
                     required
                 />
-                <div class="grid gap-1 text-sm font-medium">
-                    <label for="media-folder-parent">{{ t('Cartella superiore', 'Parent folder') }}</label>
-                    <select id="media-folder-parent" name="parent_id" class="form-field">
-                        <option
-                            v-for="folder in folders.filter(({ id }) => id !== current?.id)"
-                            :key="folder.id"
-                            :value="folder.id"
-                            :selected="folder.id === current.parent_id"
-                        >
-                            {{ folderLabel(folder) }}
-                        </option>
-                    </select>
-                </div>
+                <FormSelect
+                    id="media-folder-parent"
+                    name="parent_id"
+                    :label="t('Cartella superiore', 'Parent folder')"
+                    :model-value="String(current.parent_id)"
+                    :options="folderOptions.filter((f) => f.value !== String(current?.id))"
+                />
                 <Button type="submit" variant="secondary">{{ t('Salva cartella', 'Save folder') }}</Button>
             </MediaLibraryForm>
             <MediaLibraryForm
@@ -198,7 +191,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                 class="mt-3 flex flex-wrap items-center gap-3"
             >
                 <label class="flex items-center gap-2 text-sm"
-                    ><input type="checkbox" required />{{
+                    ><FormCheckbox required />{{
                         t('Confermo l’eliminazione della cartella vuota', 'I confirm deletion of the empty folder')
                     }}</label
                 >
@@ -240,18 +233,23 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
             class="mt-3 flex flex-wrap items-end gap-3"
         >
             <input v-if="filter.trash" type="hidden" name="kind" value="purge" />
-            <div v-else class="grid gap-1 text-sm font-medium">
-                <label for="media-operation">{{ t('Operazione', 'Operation') }}</label>
-                <select id="media-operation" name="kind" class="form-field">
-                    <option value="repair">
-                        {{ t('Ripara copie mancanti o danneggiate', 'Repair missing or damaged copies') }}
-                    </option>
-                    <option value="rebuild">{{ t('Rigenera tutte le copie', 'Regenerate all copies') }}</option>
-                    <option value="clear">{{ t('Svuota e ricrea la cache', 'Clear and rebuild the cache') }}</option>
-                </select>
-            </div>
+            <FormSelect
+                v-else
+                id="media-operation"
+                name="kind"
+                :label="t('Operazione', 'Operation')"
+                model-value="repair"
+                :options="[
+                    {
+                        value: 'repair',
+                        label: t('Ripara copie mancanti o danneggiate', 'Repair missing or damaged copies'),
+                    },
+                    { value: 'rebuild', label: t('Rigenera tutte le copie', 'Regenerate all copies') },
+                    { value: 'clear', label: t('Svuota e ricrea la cache', 'Clear and rebuild the cache') },
+                ]"
+            />
             <label class="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="confirm" value="true" required />
+                <FormCheckbox name="confirm" value="true" required />
                 {{
                     filter.trash
                         ? t(
@@ -315,7 +313,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                         class="mt-3 flex flex-wrap items-center gap-3"
                     >
                         <label class="flex items-center gap-2 text-sm"
-                            ><input name="confirm" type="checkbox" value="true" required />{{
+                            ><FormCheckbox name="confirm" value="true" required />{{
                                 t(
                                     'Confermo l’eliminazione definitiva del file',
                                     'I confirm permanent deletion of this file',
@@ -341,21 +339,13 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                             maxlength="180"
                             required
                         />
-                        <div class="grid min-w-0 gap-1 text-sm font-medium">
-                            <label :for="`media-destination-${file.id}`">{{
-                                t('Cartella di destinazione', 'Destination folder')
-                            }}</label>
-                            <select :id="`media-destination-${file.id}`" name="folder_id" class="form-field">
-                                <option
-                                    v-for="folder in folders"
-                                    :key="folder.id"
-                                    :value="folder.id"
-                                    :selected="folder.id === file.folder_id"
-                                >
-                                    {{ folderLabel(folder) }}
-                                </option>
-                            </select>
-                        </div>
+                        <FormSelect
+                            :id="`media-destination-${file.id}`"
+                            name="folder_id"
+                            :label="t('Cartella di destinazione', 'Destination folder')"
+                            :model-value="String(file.folder_id)"
+                            :options="folderOptions"
+                        />
                         <Button type="submit" size="sm" name="_method" value="PUT">{{
                             t('Salva file', 'Save file')
                         }}</Button>

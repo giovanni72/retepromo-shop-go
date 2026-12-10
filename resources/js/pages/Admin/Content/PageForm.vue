@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
 
@@ -119,33 +120,15 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                     </div>
                     <div class="flex flex-wrap gap-4 text-sm">
                         <label class="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                name="published"
-                                value="true"
-                                :checked="form.published"
-                                class="accent-brand-800"
-                            />
+                            <FormCheckbox name="published" value="true" :checked="form.published" />
                             {{ t('Pubblicata', 'Published') }}
                         </label>
                         <label class="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                name="header_menu"
-                                value="true"
-                                :checked="form.header_menu"
-                                class="accent-brand-800"
-                            />
+                            <FormCheckbox name="header_menu" value="true" :checked="form.header_menu" />
                             {{ t('Menu principale', 'Main menu') }}
                         </label>
                         <label class="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                name="footer_menu"
-                                value="true"
-                                :checked="form.footer_menu"
-                                class="accent-brand-800"
-                            />
+                            <FormCheckbox name="footer_menu" value="true" :checked="form.footer_menu" />
                             {{ t('Menu a piè di pagina', 'Footer menu') }}
                         </label>
                     </div>
@@ -173,12 +156,10 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                                 :required="language === 'it'"
                             />
                             <label class="flex items-center gap-2 text-sm">
-                                <input
+                                <FormCheckbox
                                     v-model="form[fields[language].rich]"
-                                    type="checkbox"
                                     :name="fields[language].rich"
                                     value="true"
-                                    class="accent-brand-800"
                                 />
                                 {{ t('Contenuto HTML', 'HTML content') }}
                             </label>
@@ -360,7 +341,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                 <input type="hidden" name="_token" :value="csrfToken" />
                 <input type="hidden" name="revision" :value="entry.revision" />
                 <label class="flex items-center gap-2">
-                    <input type="checkbox" name="confirm" value="true" class="accent-brand-800" required />
+                    <FormCheckbox name="confirm" value="true" required />
                     {{
                         t(
                             'Confermo l’eliminazione della pagina e dei suoi indirizzi precedenti.',

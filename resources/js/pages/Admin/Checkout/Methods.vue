@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { Head, Link, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
@@ -6,7 +7,7 @@ import { computed, ref, watch } from 'vue';
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
-import FormField from '../../../components/FormField.vue';
+import FormMultiSelect from '../../../components/FormMultiSelect.vue';
 import MethodFields from '../../../components/checkout/MethodFields.vue';
 import { freeShippingKind, shippingKinds } from '../../../types/cart';
 import type { Choice } from '../../../types/catalog';
@@ -123,26 +124,16 @@ const page = usePage();
             class="grid max-w-xl gap-3"
             @submit.prevent="config.put(path + '/settings', { preserveScroll: true, onSuccess: resetConfiguration })"
         >
-            <FormField
+            <FormMultiSelect
                 id="enabled-countries"
                 label="Paesi abilitati agli ordini"
                 :error="config.errors.countries"
-                v-slot="{ describedBy }"
-            >
-                <select
-                    id="enabled-countries"
-                    v-model="config.countries"
-                    class="form-field h-auto min-h-28 py-2"
-                    multiple
-                    size="5"
-                    :aria-describedby="describedBy"
-                >
-                    <option v-for="item in destinations" :key="item.value" :value="item.value">{{ item.label }}</option>
-                </select>
-            </FormField>
+                v-model="config.countries"
+                :options="destinations"
+                size="5"
+            />
             <label class="flex items-center gap-2 text-sm"
-                ><input v-model="config.guest_enabled" type="checkbox" class="accent-brand-800" /> Consenti ordini senza
-                account</label
+                ><FormCheckbox v-model="config.guest_enabled" /> Consenti ordini senza account</label
             >
             <div v-if="config.errors.fiscal_revision" role="alert" class="text-sm text-red-700">
                 <p>{{ config.errors.fiscal_revision }}</p>

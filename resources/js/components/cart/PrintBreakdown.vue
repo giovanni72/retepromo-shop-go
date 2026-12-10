@@ -13,6 +13,7 @@ const { currency } = useStoreMoney();
         <li v-for="print in prints" :key="print.combination_id">
             {{ print.position }} · {{ print.technique }} {{ print.format }} ·
             {{ minorMoney(print.gross, orderCurrency ?? currency, locale === 'en' ? 'en-GB' : 'it-IT') }}
+            <span v-if="print.filename" class="block wrap-anywhere">{{ print.filename }}</span>
         </li>
     </ul>
 </template>

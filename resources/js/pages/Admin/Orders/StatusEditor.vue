@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -138,7 +139,7 @@ const canDelete = !systemStatus && !props.references.orders && payments.length =
             <input type="hidden" name="payment_revision" :value="form.payment_revision" />
             <input type="hidden" name="revision" :value="form.revision" />
             <label class="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="confirm" value="true" class="accent-brand-800" required />
+                <FormCheckbox name="confirm" value="true" required />
                 Confermo l’eliminazione dello stato
             </label>
             <Button type="submit" variant="sabbia" class="w-fit">Elimina stato</Button>

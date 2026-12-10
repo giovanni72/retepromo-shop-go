@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
-import Icon from '../../../components/Icon.vue';
+import { computed } from 'vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -71,15 +72,25 @@ const comparisons = [
     { value: 'gt', label: 'Maggiore di' },
     { value: 'lt', label: 'Minore di' },
 ];
-const columns: ReadonlyArray<{ key: Sort; label: string }> = [
-    { key: 'reference', label: 'Riferimento' },
-    { key: 'created', label: 'Data' },
-    { key: 'customer', label: 'Cliente' },
-    { key: 'state', label: 'Stato' },
-    { key: 'payment', label: 'Pagamento' },
-    { key: 'fulfillment', label: 'Evasione' },
-    { key: 'total', label: 'Totale' },
+const columns: ReadonlyArray<{ key: Sort; field: keyof Entry; label: string }> = [
+    { key: 'reference', field: 'reference', label: 'Riferimento' },
+    { key: 'created', field: 'created_at', label: 'Data' },
+    { key: 'customer', field: 'customer_name', label: 'Cliente' },
+    { key: 'state', field: 'status', label: 'Stato' },
+    { key: 'payment', field: 'payment_status', label: 'Pagamento' },
+    { key: 'fulfillment', field: 'fulfillment_status', label: 'Evasione' },
+    { key: 'total', field: 'gross_cents', label: 'Totale' },
 ];
+
+const tableColumns = computed<DataTableColumn<Entry>[]>(() =>
+    columns.map((column) => ({
+        key: column.field,
+        label: column.label,
+        rowHeader: column.key === 'reference',
+        align: column.key === 'total' ? 'right' : 'left',
+        sort: { href: sortHref(column.key), direction: sortDirection(column.key) },
+    })),
+);
 
 function applyFilters(event: SubmitEvent) {
     const form = event.currentTarget as HTMLFormElement;
@@ -252,68 +263,31 @@ function sortDirection(column: Sort) {
         <p v-if="!orders.data.length && !Object.keys(filterIssues).length" class="text-sm text-zinc-600">
             Nessun ordine trovato.
         </p>
-        <div v-if="orders.data.length" class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="border-b border-zinc-200">
-                        <th
-                            v-for="column in columns"
-                            :key="column.key"
-                            scope="col"
-                            :aria-sort="sortDirection(column.key)"
-                            class="p-2 whitespace-nowrap"
-                            :class="{ 'text-right': column.key === 'total' }"
-                        >
-                            <Link
-                                :href="sortHref(column.key)"
-                                preserve-scroll
-                                class="inline-flex items-center gap-1 text-brand-800 hover:underline"
-                            >
-                                {{ column.label }}
-                                <Icon
-                                    v-if="filters.sort === column.key"
-                                    name="chevron-down"
-                                    size="sm"
-                                    :class="{ 'rotate-180': filters.dir === 'asc' }"
-                                />
-                            </Link>
-                        </th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-zinc-100">
-                    <tr v-for="order in orders.data" :key="order.id">
-                        <th scope="row" class="whitespace-nowrap p-2">
-                            <Link
-                                :href="'/admin/orders/' + order.id"
-                                class="font-semibold text-brand-800 hover:underline"
-                            >
-                                {{ order.reference }}
-                            </Link>
-                        </th>
-                        <td class="whitespace-nowrap p-2">{{ regionalDate(order.created_at) }}</td>
-                        <td class="p-2">
-                            <p>{{ order.customer_name }}</p>
-                            <p v-if="order.customer_email" class="text-xs text-zinc-600">{{ order.customer_email }}</p>
-                        </td>
-                        <td class="p-2">
-                            <StatusLabel
-                                :name="order.display_status?.name_it ?? orderStatus[order.status]"
-                                :color="order.display_status?.color"
-                            />
-                        </td>
-                        <td class="p-2">{{ paymentStatus[order.payment_status] }}</td>
-                        <td class="p-2">
-                            {{
-                                order.status === 'cancelled' ? 'Annullato' : fulfillmentStatus[order.fulfillment_status]
-                            }}
-                        </td>
-                        <td class="whitespace-nowrap p-2 text-right font-semibold">
-                            {{ minorMoney(order.gross_cents, order.currency) }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <DataTable v-if="orders.data.length" :rows="orders.data" row-key="id" :columns="tableColumns" caption="Ordini">
+            <template #cell-reference="{ row: order }">
+                <Link :href="'/admin/orders/' + order.id" class="font-semibold text-brand-800 hover:underline">
+                    {{ order.reference }}
+                </Link>
+            </template>
+            <template #cell-created_at="{ row: order }">{{ regionalDate(order.created_at) }}</template>
+            <template #cell-customer_name="{ row: order }">
+                <p>{{ order.customer_name }}</p>
+                <p v-if="order.customer_email" class="text-xs text-zinc-600">{{ order.customer_email }}</p>
+            </template>
+            <template #cell-status="{ row: order }">
+                <StatusLabel
+                    :name="order.display_status?.name_it ?? orderStatus[order.status]"
+                    :color="order.display_status?.color"
+                />
+            </template>
+            <template #cell-payment_status="{ row: order }">{{ paymentStatus[order.payment_status] }}</template>
+            <template #cell-fulfillment_status="{ row: order }">
+                {{ order.status === 'cancelled' ? 'Annullato' : fulfillmentStatus[order.fulfillment_status] }}
+            </template>
+            <template #cell-gross_cents="{ row: order }">
+                {{ minorMoney(order.gross_cents, order.currency) }}
+            </template>
+        </DataTable>
         <CatalogPager :page="orders" label="Pagine ordini" />
     </Card>
 </template>

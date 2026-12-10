@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -7,7 +8,6 @@ import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
-import Icon from '../../../components/Icon.vue';
 import TaxonomyBranch, { type TaxonomyRow } from '../../../components/catalog/TaxonomyBranch.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page } from '../../../types/catalog';
@@ -54,13 +54,9 @@ const children = computed(() => {
                 >Importa da Koala</Link
             >
         </div>
-        <Link
-            v-if="can(kind + '.write')"
-            :href="directoryPath + '/new' + querySuffix"
-            class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-mare-600 px-4 font-semibold text-white hover:bg-mare-800"
-        >
-            <Icon name="plus" /> {{ category ? 'Nuova categoria' : 'Nuovo marchio' }}
-        </Link>
+        <ButtonLink v-if="can(kind + '.write')" :href="directoryPath + '/new' + querySuffix" icon="plus">
+            {{ category ? 'Nuova categoria' : 'Nuovo marchio' }}
+        </ButtonLink>
     </div>
     <p
         v-if="notice"

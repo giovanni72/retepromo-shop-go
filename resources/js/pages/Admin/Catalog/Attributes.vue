@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 
 import Card from '../../../components/Card.vue';
-import Icon from '../../../components/Icon.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { AttributeDefinition, Page } from '../../../types/catalog';
 
@@ -32,13 +32,9 @@ const can = useAdminPermissions();
                 {{ groups ? 'Attributi' : 'Gruppi di attributi' }}
             </Link>
         </div>
-        <Link
-            v-if="can('products.write')"
-            :href="directoryPath + '/new' + querySuffix"
-            class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-mare-600 px-4 font-semibold text-white hover:bg-mare-800"
-        >
-            <Icon name="plus" /> {{ groups ? 'Nuovo gruppo' : 'Nuovo attributo' }}
-        </Link>
+        <ButtonLink v-if="can('products.write')" :href="directoryPath + '/new' + querySuffix" icon="plus">
+            {{ groups ? 'Nuovo gruppo' : 'Nuovo attributo' }}
+        </ButtonLink>
     </div>
     <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
         {{ notice }}

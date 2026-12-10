@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
 
@@ -112,7 +113,7 @@ const stale = computed(() => errors.value.method_revision || errors.value.curren
                 <input type="hidden" name="shipping_revision" :value="form.shipping_revision" />
                 <input type="hidden" name="payment_revision" :value="form.payment_revision" />
                 <label class="flex items-center gap-2 text-sm">
-                    <input type="checkbox" name="confirm" value="true" required /> Confermo l’eliminazione del metodo
+                    <FormCheckbox name="confirm" value="true" required /> Confermo l’eliminazione del metodo
                 </label>
                 <p v-if="errors.confirm" role="alert" class="text-sm text-red-700">{{ errors.confirm }}</p>
                 <Button class="justify-self-start" type="submit" variant="sabbia" :disabled="!!stale"

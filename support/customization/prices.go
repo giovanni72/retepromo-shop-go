@@ -9,6 +9,7 @@ import (
 )
 
 type Offer struct {
+	PositionImage      string `json:"position_image"`
 	ID                 int64  `json:"combination_id"`
 	TypeID             int64  `json:"type_id"`
 	Technique          string `json:"technique"`
@@ -36,7 +37,7 @@ func Offers(ctx context.Context, productID int64, quantity int) ([]Offer, error)
         WITH active_tiers AS (SELECT id, minimum FROM print_tiers WHERE active),
         current_tier AS (SELECT * FROM active_tiers WHERE minimum <= ? ORDER BY minimum DESC LIMIT 1)
         SELECT b.id, t.id AS type_id, t.name AS technique, p.id AS position_id, p.name AS position,
-            p.code AS position_code, p.allows_upload, tier.minimum AS tier_minimum, price.unit_cents,
+            p.image AS position_image, p.code AS position_code, p.allows_upload, tier.minimum AS tier_minimum, price.unit_cents,
             CASE WHEN ? < b.guaranteed_quantity THEN first_price.setup_cents ELSE price.setup_cents END AS setup_cents,
             b.guaranteed_quantity, b.guaranteed_cents, CASE WHEN t.supports_format THEN p.a3_percent_bp END AS a3_percent_bp
         FROM product_print_codes a JOIN print_codes c ON c.id=a.code_id AND c.active

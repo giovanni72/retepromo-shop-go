@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { positionImage } from './positionImages';
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import type {
     ConfiguratorData,
@@ -10,6 +11,7 @@ import type {
 } from '../../types/productQuote';
 import { minorMoney } from '../../types/catalog';
 import ColorSwatch from './ColorSwatch.vue';
+import FormFile from '../FormFile.vue';
 import Button from '../Button.vue';
 import Icon from '../Icon.vue';
 import CatalogImage from './CatalogImage.vue';
@@ -118,6 +120,7 @@ watch(
 watch(
     () => props.endpoint,
     () => {
+        files.value = {};
         quantities.value = {};
         selections.value = {};
         mode.value = initialMode();
@@ -208,6 +211,29 @@ const selectedPrints = computed(() =>
           })
         : [],
 );
+const files = ref<Record<number, File | undefined>>({});
+const uploadPositions = computed(() =>
+    selectedPrints.value.flatMap((p) => (p?.option.allows_upload ? [p.option] : [])),
+);
+const attachments = computed(
+    () =>
+        Object.fromEntries(
+            uploadPositions.value.flatMap((p) =>
+                files.value[p.combination_id] ? [[p.combination_id, files.value[p.combination_id]!]] : [],
+            ),
+        ) as Record<string, File>,
+);
+const uploadError = computed(() =>
+    Object.values(attachments.value).some((f) => f.size > 10 * 1024 * 1024) ||
+    Object.values(attachments.value).reduce((n, f) => n + f.size, 0) > 25 * 1024 * 1024
+        ? t('Riduci la dimensione dei file.', 'Reduce the file sizes.')
+        : '',
+);
+const missingArtwork = computed(
+    () =>
+        !!uploadError.value ||
+        (!!result.value?.artwork_required && uploadPositions.value.some((p) => !files.value[p.combination_id])),
+);
 const quote = computed<ProductQuote | null>(() => {
     const prices = result.value;
     if (
@@ -238,11 +264,11 @@ const steps = computed<Step[]>(() =>
     mode.value === 'print' ? ['quantity', 'print', 'review'] : ['quantity', 'review'],
 );
 const stepIndex = computed(() => Math.max(0, steps.value.indexOf(step.value)));
-const stepNames: Record<Step, [string, string]> = {
+const stepNames = computed<Record<Step, [string, string]>>(() => ({
     quantity: ['Colori e quantità', 'Colours and quantities'],
     print: ['Stampa', 'Printing'],
-    review: ['Riepilogo', 'Summary'],
-};
+    review: mode.value === 'print' ? ['File e conferma', 'Artwork and confirmation'] : ['Conferma', 'Confirmation'],
+}));
 const printable = computed(
     () =>
         !!result.value &&
@@ -276,6 +302,7 @@ function back() {
     void goToStep(steps.value[stepIndex.value - 1] ?? 'quantity');
 }
 function restart() {
+    files.value = {};
     quantities.value = {};
     selections.value = {};
     void goToStep('quantity');
@@ -554,26 +581,28 @@ function restart() {
                                 >
                                     {{ p.name }}
                                 </legend>
-                                <div class="clear-both grid gap-2 sm:grid-cols-2">
-                                    <label
-                                        v-for="o in [null, ...p.options]"
-                                        :key="o?.combination_id ?? 0"
-                                        class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm transition hover:border-zinc-400 has-checked:border-mare-600 has-checked:ring-2 has-checked:ring-mare-600/20"
+                                <div class="clear-both flex min-w-0 items-center gap-3">
+                                    <img
+                                        v-if="positionImage(p.options[0]?.position_image)"
+                                        :src="positionImage(p.options[0]?.position_image)"
+                                        alt=""
+                                        class="size-16 shrink-0 rounded bg-white object-contain"
+                                    />
+                                    <select
+                                        class="form-field min-w-0 flex-1"
+                                        :aria-label="t('Tecnica di stampa', 'Print technique') + ' · ' + p.name"
+                                        :value="selections[p.id]?.id ?? 0"
+                                        @change="setPrint(p.id, Number(($event.target as HTMLSelectElement).value))"
                                     >
-                                        <span class="flex items-center gap-2">
-                                            <input
-                                                type="radio"
-                                                class="accent-mare-600"
-                                                :name="uid + '-position-' + p.id"
-                                                :checked="(selections[p.id]?.id ?? 0) === (o?.combination_id ?? 0)"
-                                                @change="setPrint(p.id, o?.combination_id ?? 0)"
-                                            />
-                                            <span :class="o ? 'font-medium text-zinc-900' : 'text-zinc-600'">{{
-                                                o ? o.technique : t('Nessuna stampa', 'No print')
-                                            }}</span>
-                                        </span>
-                                        <strong v-if="o" class="tabular-nums">{{ money(o.gross) }}</strong>
-                                    </label>
+                                        <option :value="0">{{ t('Nessuna stampa', 'No print') }}</option>
+                                        <option
+                                            v-for="o in p.options"
+                                            :key="o.combination_id"
+                                            :value="o.combination_id"
+                                        >
+                                            {{ o.technique }} · {{ money(o.gross) }}
+                                        </option>
+                                    </select>
                                 </div>
                                 <template v-for="sp in selectedPrints" :key="sp?.option.combination_id">
                                     <div
@@ -627,38 +656,38 @@ function restart() {
                                 tabindex="-1"
                                 class="scroll-mt-32 text-sm font-semibold text-zinc-900"
                             >
-                                {{ t('Controlla il tuo preventivo.', 'Check your quote.') }}
+                                {{
+                                    uploadPositions.length
+                                        ? t('Allega i file di personalizzazione', 'Attach artwork')
+                                        : t('Conferma il preventivo', 'Confirm your quote')
+                                }}
                             </h4>
-                            <div class="overflow-hidden rounded-xl border border-zinc-200">
-                                <table class="w-full text-left text-sm">
-                                    <thead class="bg-zinc-50 text-xs text-zinc-600">
-                                        <tr>
-                                            <th class="px-4 py-2 font-medium">{{ t('Variante', 'Variant') }}</th>
-                                            <th class="px-4 py-2 text-right font-medium">
-                                                {{ t('Pezzi', 'Pieces') }}
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-zinc-100">
-                                        <tr v-for="v in selectedRows" :key="v.id">
-                                            <td class="px-4 py-2">{{ labelFor(v, true) }}</td>
-                                            <td class="px-4 py-2 text-right tabular-nums">{{ quantities[v.id] }}</td>
-                                        </tr>
-                                    </tbody>
-                                    <tbody
-                                        v-if="mode === 'print'"
-                                        class="divide-y divide-zinc-100 border-t border-zinc-200"
-                                    >
-                                        <tr v-for="p in selectedPrints" :key="p?.option.combination_id">
-                                            <td v-if="p" class="px-4 py-2" colspan="2">
-                                                <span class="font-medium">{{ p.option.position }}</span> ·
-                                                {{ p.option.technique }} {{ p.format }}
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <slot v-if="quote" name="actions" :quote="quote" :refresh="() => retry++" />
+                            <p v-if="uploadPositions.length" class="text-sm text-zinc-600">
+                                {{
+                                    t(
+                                        'PDF, PNG o JPEG. Massimo 10 MB per file e 25 MB complessivi.',
+                                        'PDF, PNG or JPEG. Up to 10 MB per file and 25 MB in total.',
+                                    )
+                                }}
+                            </p>
+                            <FormFile
+                                v-for="p in uploadPositions"
+                                :key="p.combination_id"
+                                v-model="files[p.combination_id]"
+                                :label="p.position + ' · ' + p.technique"
+                                :locale="locale"
+                                :required="result?.artwork_required"
+                                accept=".pdf,.png,.jpg,.jpeg"
+                            />
+                            <p v-if="uploadError" role="alert">{{ uploadError }}</p>
+                            <slot
+                                v-if="quote"
+                                name="actions"
+                                :attachments="attachments"
+                                :missing-artwork="missingArtwork"
+                                :quote="quote"
+                                :refresh="() => retry++"
+                            />
                         </template>
                     </div>
 
@@ -683,6 +712,24 @@ function restart() {
                                 </p>
                                 <p class="text-sm font-semibold text-zinc-950">{{ productName }}</p>
                             </div>
+                        </div>
+                        <div v-if="selectedRows.length" class="overflow-hidden rounded-xl border border-zinc-200">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-zinc-50 text-xs text-zinc-600">
+                                    <tr>
+                                        <th class="px-4 py-2 font-medium">{{ t('Variante', 'Variant') }}</th>
+                                        <th class="px-4 py-2 text-right font-medium">
+                                            {{ t('Pezzi', 'Pieces') }}
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-zinc-100">
+                                    <tr v-for="v in selectedRows" :key="v.id">
+                                        <td class="px-4 py-2">{{ labelFor(v, true) }}</td>
+                                        <td class="px-4 py-2 text-right tabular-nums">{{ quantities[v.id] }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                         <dl class="grid grid-cols-1 gap-2 text-sm">
                             <div class="flex justify-between gap-2">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { ref } from 'vue';
@@ -48,7 +49,7 @@ const columns = [
                 maxlength="80"
             />
             <label class="flex min-h-11 items-center gap-2 text-sm"
-                ><input v-model="all" name="all" value="true" type="checkbox" /> Mostra tutti i paesi</label
+                ><FormCheckbox v-model="all" name="all" value="true" /> Mostra tutti i paesi</label
             >
             <Button type="submit">Filtra</Button>
             <Link :href="path" class="self-center text-sm font-semibold text-brand-800 hover:underline">Azzera</Link>

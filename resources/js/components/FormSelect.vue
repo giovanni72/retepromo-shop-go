@@ -6,7 +6,7 @@ defineOptions({ inheritAttrs: false });
 defineProps<{
     id: string;
     label: string;
-    options: { value: string; label: string }[];
+    options: { value: string; label: string; disabled?: boolean }[];
     error?: string;
     hint?: string;
 }>();
@@ -24,7 +24,7 @@ const value = defineModel<string>();
                 :aria-describedby="describedBy"
                 class="form-field appearance-none pr-10 enabled:cursor-pointer"
             >
-                <option v-for="option in options" :key="option.value" :value="option.value">
+                <option v-for="option in options" :key="option.value" :value="option.value" :disabled="option.disabled">
                     {{ option.label }}
                 </option>
             </select>

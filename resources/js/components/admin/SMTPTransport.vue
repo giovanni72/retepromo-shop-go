@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { useForm } from '@inertiajs/vue3';
 import { watch } from 'vue';
 
@@ -85,7 +86,7 @@ function checkConnection() {
         <form v-else class="grid gap-5" @submit.prevent="save">
             <fieldset :disabled="!writable" class="grid gap-5">
                 <label class="flex items-center gap-2 text-sm font-medium">
-                    <input v-model="form.enabled" type="checkbox" class="size-4 accent-brand-800" />
+                    <FormCheckbox v-model="form.enabled" />
                     Abilita l’invio SMTP
                 </label>
                 <div class="grid gap-4 lg:grid-cols-2">
@@ -150,10 +151,8 @@ function checkConnection() {
                             :error="form.errors.password"
                         />
                         <label v-if="settings.has_password" class="flex items-center gap-2 text-sm">
-                            <input
+                            <FormCheckbox
                                 v-model="form.clear_password"
-                                type="checkbox"
-                                class="size-4 accent-brand-800"
                                 @change="form.clear_password && form.reset('password')"
                             />
                             Rimuovi la password salvata

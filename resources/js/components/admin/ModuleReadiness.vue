@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import ModelInput from '../catalog/ModelInput.vue';
 import { ref } from 'vue';
 
 import Badge from '../Badge.vue';
 import Button from '../Button.vue';
-import FormField from '../FormField.vue';
 import { jsonRequest } from '../../types/requests';
 
 type ReadinessChange = {
@@ -65,23 +65,15 @@ async function submit() {
                         : 'Quando il modulo è abilitato, deve rispondere perché il negozio risulti pronto.'
                 }}
             </p>
-            <FormField
+            <ModelInput
                 :id="`module-readiness-password-${change.id}`"
                 label="Conferma con la tua password"
                 :error="error"
-                v-slot="{ describedBy }"
-            >
-                <input
-                    :id="`module-readiness-password-${change.id}`"
-                    v-model="password"
-                    class="form-field"
-                    type="password"
-                    autocomplete="current-password"
-                    :aria-describedby="describedBy"
-                    :aria-invalid="!!error"
-                    required
-                />
-            </FormField>
+                v-model="password"
+                type="password"
+                autocomplete="current-password"
+                required
+            />
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" :disabled="saving">Conferma disponibilità</Button>
                 <Button type="button" variant="sabbia" :disabled="saving" @click="cancel">Annulla</Button>

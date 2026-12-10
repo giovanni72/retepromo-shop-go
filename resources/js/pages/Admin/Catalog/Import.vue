@@ -3,9 +3,10 @@ import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
+import Accordion from '../../../components/Accordion.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
-import FormField from '../../../components/FormField.vue';
+import FormTextarea from '../../../components/FormTextarea.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { jsonRequest } from '../../../types/requests';
 import type { CatalogOption, CatalogReferences } from '../../../types/catalog';
@@ -119,22 +120,16 @@ function commit() {
                     >File JSON
                     <input type="file" accept=".json,application/json" class="text-sm font-normal" @change="readFile" />
                 </label>
-                <FormField
+                <FormTextarea
                     id="catalog-payload"
                     label="Contenuto JSON"
                     :error="form.errors.payload || error"
-                    v-slot="{ describedBy }"
-                >
-                    <textarea
-                        id="catalog-payload"
-                        v-model="form.payload"
-                        :aria-describedby="describedBy"
-                        class="form-field font-mono text-sm"
-                        rows="14"
-                        spellcheck="false"
-                        required
-                    />
-                </FormField>
+                    v-model="form.payload"
+                    class="font-mono text-sm"
+                    rows="14"
+                    spellcheck="false"
+                    required
+                />
                 <Button
                     type="submit"
                     class="justify-self-start"
@@ -179,44 +174,53 @@ function commit() {
                 file può contenere fino a 100 prodotti. Modello, indirizzo e SKU devono essere univoci.
             </p>
             <pre class="overflow-x-auto rounded-lg bg-sabbia-100 p-3 text-xs">{{ example }}</pre>
-            <details class="text-sm">
-                <summary class="cursor-pointer font-semibold">Campi aggiuntivi e varianti</summary>
-                <p class="mt-2">
-                    Usa <code>category_id</code>, <code>brand_id</code> e <code>tax_class_id</code> per i riferimenti.
-                    <code>image_key</code> e <code>gallery</code> accettano riferimenti alla libreria come
-                    <code>media:12</code>.
-                </p>
-                <p class="mt-2">
-                    Con una sorgente, ogni prodotto richiede <code>source_id</code>, l’identificativo stabile nel
-                    sistema di origine.
-                </p>
-                <p class="mt-2">
-                    Per le varianti indica <code>option_ids</code> e un array <code>variants</code>. Ogni riga accetta
-                    <code>sku</code>, <code>price</code>, <code>stock</code>, <code>active</code>,
-                    <code>value_ids</code> nell’ordine delle opzioni e <code>image_key</code>.
-                </p>
-            </details>
-            <details class="text-sm">
-                <summary class="cursor-pointer font-semibold">ID utilizzabili</summary>
-                <dl class="mt-2 grid gap-2">
-                    <div>
-                        <dt class="font-medium">Categorie</dt>
-                        <dd v-for="item in references.categories" :key="item.id">{{ item.id }} · {{ item.name }}</dd>
-                    </div>
-                    <div>
-                        <dt class="font-medium">Marchi</dt>
-                        <dd v-for="item in references.brands" :key="item.id">{{ item.id }} · {{ item.name }}</dd>
-                    </div>
-                    <div>
-                        <dt class="font-medium">Classi IVA</dt>
-                        <dd v-for="item in references.taxClasses" :key="item.id">{{ item.id }} · {{ item.name }}</dd>
-                    </div>
-                    <div v-for="option in options" :key="option.id">
-                        <dt class="font-medium">Opzione {{ option.id }} · {{ option.name }}</dt>
-                        <dd v-for="value in option.values" :key="value.id">{{ value.id }} · {{ value.name }}</dd>
-                    </div>
-                </dl>
-            </details>
+            <Accordion
+                :items="[
+                    { id: 'format', title: 'Campi aggiuntivi e varianti' },
+                    { id: 'references', title: 'ID utilizzabili' },
+                ]"
+            >
+                <template #item-format>
+                    <p class="mt-2">
+                        Usa <code>category_id</code>, <code>brand_id</code> e <code>tax_class_id</code> per i
+                        riferimenti. <code>image_key</code> e <code>gallery</code> accettano riferimenti alla libreria
+                        come <code>media:12</code>.
+                    </p>
+                    <p class="mt-2">
+                        Con una sorgente, ogni prodotto richiede <code>source_id</code>, l’identificativo stabile nel
+                        sistema di origine.
+                    </p>
+                    <p class="mt-2">
+                        Per le varianti indica <code>option_ids</code> e un array <code>variants</code>. Ogni riga
+                        accetta <code>sku</code>, <code>price</code>, <code>stock</code>, <code>active</code>,
+                        <code>value_ids</code> nell’ordine delle opzioni e <code>image_key</code>.
+                    </p>
+                </template>
+                <template #item-references>
+                    <dl class="mt-2 grid gap-2">
+                        <div>
+                            <dt class="font-medium">Categorie</dt>
+                            <dd v-for="item in references.categories" :key="item.id">
+                                {{ item.id }} · {{ item.name }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="font-medium">Marchi</dt>
+                            <dd v-for="item in references.brands" :key="item.id">{{ item.id }} · {{ item.name }}</dd>
+                        </div>
+                        <div>
+                            <dt class="font-medium">Classi IVA</dt>
+                            <dd v-for="item in references.taxClasses" :key="item.id">
+                                {{ item.id }} · {{ item.name }}
+                            </dd>
+                        </div>
+                        <div v-for="option in options" :key="option.id">
+                            <dt class="font-medium">Opzione {{ option.id }} · {{ option.name }}</dt>
+                            <dd v-for="value in option.values" :key="value.id">{{ value.id }} · {{ value.name }}</dd>
+                        </div>
+                    </dl>
+                </template>
+            </Accordion>
         </Card>
     </div>
 </template>

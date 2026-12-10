@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -72,13 +73,7 @@ const error = computed(() => props.issues?.fiscal_revision?.[0] ?? props.issues?
                     :key="country.value"
                     class="flex items-center gap-2 rounded-lg border border-zinc-200 p-2.5 text-sm"
                 >
-                    <input
-                        v-model="selected"
-                        type="checkbox"
-                        name="countries[]"
-                        :value="country.value"
-                        class="accent-brand-800"
-                    />
+                    <FormCheckbox v-model="selected" name="countries[]" :value="country.value" />
                     <span class="grow">{{ country.label }}</span>
                     <Badge v-if="enabled.has(country.value)" variant="cielo">Abilitato</Badge>
                 </label>

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"math"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -220,7 +221,46 @@ func (c Cart) Quote(ctx context.Context, country string) (Quote, error) {
 	if err != nil {
 		return Quote{}, err
 	}
-	return QuoteItems(ctx, items, country, QuoteTerms{CustomerID: c.CustomerID, CouponID: c.CouponID, CouponCode: c.CouponCode})
+	terms := QuoteTerms{CustomerID: c.CustomerID, CouponID: c.CouponID, CouponCode: c.CouponCode}
+	if !slices.ContainsFunc(items, func(i Item) bool { return i.PrintChoices != nil && len(i.PrintChoices.V) > 0 }) {
+		return QuoteItems(ctx, items, country, terms)
+	}
+	rows, err := db.Select[struct {
+		ConfigurationID string
+		CombinationID   int64
+		Filename        string
+		Missing         bool
+	}](ctx, `
+	SELECT DISTINCT i.configuration_id,c.id AS combination_id,COALESCE(f.filename,'') AS filename,
+	(s.artwork_required AND p.allows_upload AND f.id IS NULL) AS missing
+	FROM shop_cart_items i CROSS JOIN LATERAL jsonb_array_elements(NULLIF(i.print_choices,'null'::jsonb)) choice
+	JOIN print_combinations c ON c.id=(choice->>'combination_id')::bigint
+	JOIN print_positions p ON p.id=c.position_id CROSS JOIN shop_checkout_settings s
+	LEFT JOIN print_artworks f ON f.cart_id=i.cart_id AND f.configuration_id=i.configuration_id AND f.combination_id=c.id
+	WHERE i.cart_id=? AND s.id=1`, c.ID)
+	if err != nil {
+		return Quote{}, err
+	}
+	type attachmentKey struct {
+		group       string
+		combination int64
+	}
+	names := map[attachmentKey]string{}
+	terms.MissingArtwork = map[string]bool{}
+	for _, r := range rows {
+		names[attachmentKey{r.ConfigurationID, r.CombinationID}] = r.Filename
+		if r.Missing {
+			terms.MissingArtwork[r.ConfigurationID] = true
+		}
+	}
+	q, err := QuoteItems(ctx, items, country, terms)
+	for i := range q.Lines {
+		line := &q.Lines[i]
+		for j := range line.Prints {
+			line.Prints[j].Filename = names[attachmentKey{line.ConfigurationID, line.Prints[j].CombinationID}]
+		}
+	}
+	return q, err
 }
 
 type LinePrice struct {
@@ -229,6 +269,7 @@ type LinePrice struct {
 }
 
 type QuoteTerms struct {
+	MissingArtwork    map[string]bool
 	PreviousPrintRuns map[string][]Line
 	CustomerID        *int64
 	CouponID          *int64
@@ -271,6 +312,9 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		line.Issue = offer.CheckQuantity(ctx, item.Quantity)
 		if line.Issue == "" {
 			line.Issue = offer.CheckQuantity(ctx, quantityByVariant[item.Key()])
+		}
+		if terms.MissingArtwork[item.ConfigurationID] {
+			line.Issue = shoplocale.Text(ctx, "Manca un file obbligatorio. Rimuovi la configurazione e aggiungila con la grafica.", "Artwork is required. Remove this configuration and add it again with the file.")
 		}
 		tariff, ok := rates[offer.TaxClassID]
 		if !ok {

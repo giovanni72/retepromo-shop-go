@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import RichEditor from '../admin/RichEditor.vue';
 import ModelInput from './ModelInput.vue';
@@ -24,13 +25,7 @@ const { t } = useAdminLanguage();
     />
     <slot name="identity" />
     <label class="flex items-center gap-2 text-sm"
-        ><input
-            v-model="copy.description_rich"
-            :name="fieldName('description_rich')"
-            value="true"
-            type="checkbox"
-            class="accent-brand-800"
-        />
+        ><FormCheckbox v-model="copy.description_rich" :name="fieldName('description_rich')" value="true" />
         {{ t('Descrizione in HTML', 'HTML description') }}</label
     >
     <RichEditor

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, router, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
 
@@ -301,13 +302,7 @@ const canWrite = () => allowed('products.write');
                     :primary="form.image_key"
                 />
                 <label class="flex w-fit items-center gap-2 text-sm">
-                    <input
-                        v-model="form.active"
-                        name="active"
-                        value="true"
-                        type="checkbox"
-                        class="size-4 accent-brand-800"
-                    />
+                    <FormCheckbox v-model="form.active" name="active" value="true" />
                     Variante attiva
                 </label>
             </fieldset>
@@ -319,14 +314,7 @@ const canWrite = () => allowed('products.write');
                 >
                     Salva variante
                 </Button>
-                <button
-                    v-if="!editor"
-                    type="button"
-                    class="text-sm font-semibold text-brand-800 hover:underline"
-                    @click="showEditor = false"
-                >
-                    Chiudi
-                </button>
+                <Button v-if="!editor" variant="text" @click="showEditor = false">Chiudi</Button>
             </div>
         </form>
         <form
@@ -340,14 +328,7 @@ const canWrite = () => allowed('products.write');
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="revision" :value="stale ? '' : deletion.revision" />
             <label class="flex w-fit items-center gap-2 text-sm">
-                <input
-                    v-model="deletion.confirm"
-                    name="confirm"
-                    value="true"
-                    type="checkbox"
-                    required
-                    class="size-4 accent-red-700"
-                />
+                <FormCheckbox v-model="deletion.confirm" name="confirm" value="true" required danger />
                 Confermo l’eliminazione della variante
             </label>
             <Button

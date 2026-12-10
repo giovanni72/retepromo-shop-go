@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -182,7 +183,7 @@ function start() {
                 </p>
                 <div v-if="imagesAvailable" class="grid gap-1">
                     <label class="flex items-center gap-2 text-sm font-semibold">
-                        <input v-model="form.import_images" type="checkbox" class="size-4 accent-brand-800" />
+                        <FormCheckbox v-model="form.import_images" />
                         Importa immagine principale, galleria e foto delle varianti
                     </label>
                     <p v-if="form.errors.import_images" role="alert" class="text-sm text-red-700">

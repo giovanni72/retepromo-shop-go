@@ -15,6 +15,7 @@ type PrintChoice struct {
 	Format        string `json:"format,omitempty"`
 }
 type PrintLine struct {
+	Filename string `json:"filename,omitempty"`
 	PrintChoice
 	Position  string `json:"position"`
 	Technique string `json:"technique"`

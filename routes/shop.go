@@ -94,7 +94,7 @@ func shopCustomerRoutes(route *routing.Router) {
 	route.Get("/checkout/receipt/{order}/payment-status", paymentstatuses.ShowGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
 
 	route.Post("/cart/items", cartitems.Store)
-	route.Post("/cart/configurations", cartitems.StoreConfiguration)
+	route.Post("/cart/configurations", cartitems.StoreConfiguration).Limits(web.Limits{Uploads: 26 << 20})
 	route.Put("/cart/coupon", cartitems.UpdateCoupon)
 	route.Put("/cart/items/{item}", cartitems.Update)
 	route.Delete("/cart/items/{item}", cartitems.Destroy)

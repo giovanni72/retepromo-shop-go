@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref, watch } from 'vue';
 
@@ -104,9 +105,7 @@ function remove(value: Value) {
             <ModelInput v-model="search" id="color-search" label="Cerca un colore" type="search" maxlength="80" />
             <Button type="submit" variant="sabbia">Cerca</Button>
             <label class="flex items-center gap-2 py-2 text-sm">
-                <input
-                    type="checkbox"
-                    class="size-4 accent-mare-600"
+                <FormCheckbox
                     :checked="filter.missing"
                     @change="visit({ missing: ($event.target as HTMLInputElement).checked })"
                 />
@@ -252,7 +251,7 @@ function remove(value: Value) {
                     :error="form.errors.code"
                 />
                 <label class="flex items-center gap-2 text-sm">
-                    <input v-model="form.active" type="checkbox" class="size-4 accent-mare-600" />
+                    <FormCheckbox v-model="form.active" />
                     Attivo nel negozio
                 </label>
                 <div class="flex flex-wrap gap-2">

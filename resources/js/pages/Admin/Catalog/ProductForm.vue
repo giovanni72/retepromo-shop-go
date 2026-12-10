@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { Head, Link, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
@@ -7,6 +8,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
+import FormMultiSelect from '../../../components/FormMultiSelect.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import Tabs, { type TabItem } from '../../../components/Tabs.vue';
 import AttributeFields from '../../../components/catalog/AttributeFields.vue';
@@ -437,14 +439,15 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             required
                                         />
                                     </div>
-                                    <button
+                                    <Button
                                         v-if="enhanced"
                                         type="button"
-                                        class="self-end text-sm font-medium text-brand-800 hover:underline"
+                                        class="self-end"
+                                        variant="text"
                                         @click="generateSlug"
                                     >
                                         Genera slug dal nome
-                                    </button>
+                                    </Button>
                                 </template>
                             </ProductCopy>
                         </Card>
@@ -555,14 +558,8 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 {{ errors.currency || errors.price_mode }}
                             </p>
                             <label class="flex w-fit items-center gap-2 text-sm"
-                                ><input
-                                    v-model="form.manage_stock"
-                                    name="manage_stock"
-                                    value="true"
-                                    type="checkbox"
-                                    class="size-4 accent-brand-800"
-                                />
-                                Gestisci giacenza</label
+                                ><FormCheckbox v-model="form.manage_stock" name="manage_stock" value="true" /> Gestisci
+                                giacenza</label
                             >
                             <div class="grid gap-3 md:grid-cols-2">
                                 <ModelInput
@@ -661,19 +658,15 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 >
                                     {{ errors.category_ids }}
                                 </p>
-                                <label v-if="!enhanced" class="grid gap-1 text-sm font-medium">
-                                    Categorie aggiuntive
-                                    <select name="category_ids[]" multiple size="5" class="form-field">
-                                        <option
-                                            v-for="category in references.categories"
-                                            :key="category.id"
-                                            :value="category.id"
-                                            :selected="form.category_ids.includes(category.id)"
-                                        >
-                                            {{ category.name }}
-                                        </option>
-                                    </select>
-                                </label>
+                                <FormMultiSelect
+                                    v-if="!enhanced"
+                                    id="additional-categories"
+                                    name="category_ids[]"
+                                    label="Categorie aggiuntive"
+                                    size="5"
+                                    v-model="form.category_ids"
+                                    :options="references.categories.map((c) => ({ value: c.id, label: c.name }))"
+                                />
                                 <template v-else>
                                     <div
                                         v-for="(id, index) in form.category_ids"
@@ -761,12 +754,13 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                         class="aspect-[4/3] w-full bg-sabbia-100 object-contain"
                                     />
                                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-2 text-sm">
-                                        <button
+                                        <Button
                                             v-if="canWrite()"
                                             :type="enhanced ? 'button' : 'submit'"
                                             name="editor_action"
                                             formnovalidate
-                                            class="basis-full text-left font-semibold text-mare-800 hover:underline"
+                                            class="basis-full justify-start"
+                                            variant="text"
                                             :aria-label="
                                                 t(
                                                     `Usa l’immagine ${index + 1} come principale`,
@@ -777,42 +771,42 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             @click="enhanced && makePrimaryImage(index)"
                                         >
                                             {{ t('Usa come principale', 'Use as primary') }}
-                                        </button>
-                                        <button
+                                        </Button>
+                                        <Button
                                             :type="enhanced ? 'button' : 'submit'"
                                             name="editor_action"
                                             formnovalidate
-                                            class="font-medium text-mare-800 enabled:hover:underline disabled:opacity-40"
+                                            variant="text"
                                             :aria-label="`Sposta prima l’immagine ${index + 1}`"
                                             :disabled="index === 0"
                                             :value="'gallery-before:' + index"
                                             @click="enhanced && moveImage(index, -1)"
                                         >
                                             Prima
-                                        </button>
-                                        <button
+                                        </Button>
+                                        <Button
                                             :type="enhanced ? 'button' : 'submit'"
                                             name="editor_action"
                                             formnovalidate
-                                            class="font-medium text-mare-800 enabled:hover:underline disabled:opacity-40"
+                                            variant="text"
                                             :aria-label="`Sposta dopo l’immagine ${index + 1}`"
                                             :disabled="index === form.gallery.length - 1"
                                             :value="'gallery-after:' + index"
                                             @click="enhanced && moveImage(index, 1)"
                                         >
                                             Dopo
-                                        </button>
-                                        <button
+                                        </Button>
+                                        <Button
                                             :type="enhanced ? 'button' : 'submit'"
                                             name="editor_action"
                                             formnovalidate
-                                            class="font-medium text-red-700 hover:underline"
+                                            variant="danger-text"
                                             :aria-label="`Rimuovi l’immagine ${index + 1}`"
                                             :value="'gallery-remove:' + index"
                                             @click="enhanced && form.gallery.splice(index, 1)"
                                         >
                                             Rimuovi
-                                        </button>
+                                        </Button>
                                     </div>
                                     <p
                                         v-if="errors[`gallery.${index}`]"
@@ -940,14 +934,13 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 L’eliminazione è definitiva e rimuove anche le varianti del prodotto.
                             </p>
                             <label class="flex w-fit items-center gap-2 text-sm text-zinc-900">
-                                <input
+                                <FormCheckbox
                                     v-model="deletion.confirm"
                                     form="product-delete-form"
                                     name="confirm"
                                     value="true"
-                                    type="checkbox"
                                     required
-                                    class="size-4 accent-red-700"
+                                    danger
                                 />
                                 Confermo l’eliminazione
                             </label>

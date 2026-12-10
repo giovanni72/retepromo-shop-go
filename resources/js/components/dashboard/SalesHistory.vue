@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
@@ -88,13 +89,7 @@ function apply(event: SubmitEvent) {
                             :key="status.id"
                             class="flex items-center gap-2 text-sm"
                         >
-                            <input
-                                v-model="selected"
-                                type="checkbox"
-                                name="status"
-                                :value="status.id"
-                                class="accent-brand-800"
-                            />
+                            <FormCheckbox v-model="selected" name="status" :value="status.id" />
                             {{ status.name_it }}
                         </label>
                     </div>

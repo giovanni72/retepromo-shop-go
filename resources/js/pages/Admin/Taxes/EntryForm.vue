@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
-import FormField from '../../../components/FormField.vue';
+import FormTextarea from '../../../components/FormTextarea.vue';
+import FormMultiSelect from '../../../components/FormMultiSelect.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import type { Choice } from '../../../types/catalog';
@@ -120,23 +122,16 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                         :error="error('percentage')"
                         required
                     />
-                    <FormField
+                    <FormTextarea
                         id="fiscal-description"
                         label="Descrizione"
                         :error="error('description')"
-                        v-slot="{ describedBy }"
-                    >
-                        <textarea
-                            id="fiscal-description"
-                            name="description"
-                            :value="entry.description"
-                            :aria-describedby="describedBy"
-                            :aria-invalid="error('description') ? true : undefined"
-                            class="form-field h-auto min-h-24 py-2"
-                            rows="3"
-                            :maxlength="directory === 'rates' ? 500 : 1000"
-                        />
-                    </FormField>
+                        name="description"
+                        :value="entry.description"
+                        class="h-auto min-h-24 py-2"
+                        rows="3"
+                        :maxlength="directory === 'rates' ? 500 : 1000"
+                    />
                     <FormSelect
                         v-if="directory === 'classes'"
                         id="fiscal-rate"
@@ -148,36 +143,24 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                         required
                     />
                     <template v-if="directory === 'zones'">
-                        <FormField
+                        <FormMultiSelect
                             id="fiscal-countries"
                             label="Paesi della zona"
                             :error="error('countries')"
-                            v-slot="{ describedBy }"
-                        >
-                            <select
-                                id="fiscal-countries"
-                                name="countries[]"
-                                v-model="selectedCountries"
-                                class="form-field h-auto min-h-36 py-2"
-                                multiple
-                                size="7"
-                                :aria-describedby="describedBy"
-                                :aria-invalid="error('countries') ? true : undefined"
-                                required
-                            >
-                                <option
-                                    v-for="country in countryChoices"
-                                    :key="country.value"
-                                    :value="country.value"
-                                    :disabled="
-                                        !!occupied?.[country.value] && !selectedCountries.includes(country.value)
-                                    "
-                                >
-                                    {{ country.label
-                                    }}{{ occupied?.[country.value] ? ' · ' + occupied[country.value] : '' }}
-                                </option>
-                            </select>
-                        </FormField>
+                            v-model="selectedCountries"
+                            :options="
+                                countryChoices.map((country) => ({
+                                    ...country,
+                                    label:
+                                        country.label +
+                                        (occupied?.[country.value] ? ' · ' + occupied[country.value] : ''),
+                                    disabled: !!occupied?.[country.value] && !selectedCountries.includes(country.value),
+                                }))
+                            "
+                            name="countries[]"
+                            size="7"
+                            required
+                        />
                         <p v-if="selectedLabels.length" class="text-sm break-words text-zinc-700" aria-live="polite">
                             {{ selectedLabels.join(', ') }}
                         </p>
@@ -202,9 +185,8 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                     </template>
                     <div class="grid gap-1">
                         <label class="flex items-center gap-2 text-sm">
-                            <input
+                            <FormCheckbox
                                 name="active"
-                                type="checkbox"
                                 value="true"
                                 :checked="entry.active"
                                 :aria-describedby="error('active') ? 'fiscal-active-error' : undefined"
@@ -226,7 +208,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                 <input type="hidden" name="fiscal_revision" :value="entry.fiscal_revision ?? ''" />
                 <input v-if="directory === 'zones'" type="hidden" name="revision" :value="entry.revision ?? 0" />
                 <label class="flex items-center gap-2 text-sm"
-                    ><input name="confirm" type="checkbox" value="true" required /> Confermo l’eliminazione</label
+                    ><FormCheckbox name="confirm" value="true" required /> Confermo l’eliminazione</label
                 >
                 <p v-if="error('confirm') || error('reference')" role="alert" class="text-sm text-red-700">
                     {{ error('confirm') || error('reference') }}

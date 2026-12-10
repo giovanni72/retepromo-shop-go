@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
 import Button from '../../../components/Button.vue';
+import DataTable from '../../../components/DataTable.vue';
 import Card from '../../../components/Card.vue';
-import FormField from '../../../components/FormField.vue';
+import FormTextarea from '../../../components/FormTextarea.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import Tabs from '../../../components/Tabs.vue';
 import SMTPTransport, { type SMTPSettings } from '../../../components/admin/SMTPTransport.vue';
@@ -88,7 +90,7 @@ const labels: Record<State | Outcome, string> = {
 const tab = ref(props.view || 'settings');
 const kind = ref(props.preview.kind);
 const language = ref(props.preview.locale);
-const order = ref(props.order || undefined);
+const order = ref<number | null>(props.order || null);
 watch(
     () => props.view,
     (view) => (tab.value = view || 'settings'),
@@ -102,7 +104,7 @@ watch(
 );
 watch(
     () => props.order,
-    (value) => (order.value = value || undefined),
+    (value) => (order.value = value || null),
 );
 
 function formValues(settings: Settings) {
@@ -154,11 +156,7 @@ function templateName(value: string) {
                                 :key="notice.field"
                                 class="flex items-center gap-2 text-sm"
                             >
-                                <input
-                                    v-model="settings[notice.field]"
-                                    type="checkbox"
-                                    class="size-4 accent-brand-800"
-                                />
+                                <FormCheckbox v-model="settings[notice.field]" />
                                 {{ notice.label }}
                             </label>
                         </div>
@@ -169,30 +167,18 @@ function templateName(value: string) {
                                 :key="notice.field"
                                 class="flex items-center gap-2 text-sm"
                             >
-                                <input
-                                    v-model="settings[notice.field]"
-                                    type="checkbox"
-                                    class="size-4 accent-brand-800"
-                                />
+                                <FormCheckbox v-model="settings[notice.field]" />
                                 {{ notice.label }}
                             </label>
-                            <FormField
+                            <FormTextarea
                                 id="mail-recipients"
                                 label="Destinatari interni"
                                 hint="Un indirizzo per riga."
                                 :error="settings.errors.recipients"
-                                v-slot="{ describedBy }"
-                            >
-                                <textarea
-                                    id="mail-recipients"
-                                    v-model="settings.recipients"
-                                    rows="3"
-                                    maxlength="4000"
-                                    class="form-field"
-                                    :aria-describedby="describedBy"
-                                    :aria-invalid="!!settings.errors.recipients"
-                                />
-                            </FormField>
+                                v-model="settings.recipients"
+                                rows="3"
+                                maxlength="4000"
+                            />
                         </div>
                         <FormSelect
                             id="mail-locale"
@@ -280,88 +266,80 @@ function templateName(value: string) {
                     class="mb-4 flex flex-wrap items-end gap-3"
                     @submit.prevent="navigate('log', order ? { order } : {})"
                 >
-                    <FormField id="notice-order-id" label="Numero ordine">
-                        <input id="notice-order-id" v-model.number="order" type="number" min="1" class="form-field" />
-                    </FormField>
+                    <ModelInput id="notice-order-id" v-model="order" label="Numero ordine" type="number" min="1" />
                     <Button type="submit">Filtra</Button>
                 </form>
                 <p v-if="!log.data.length" class="text-sm text-zinc-600">Nessun invio per questa ricerca.</p>
-                <div v-else class="overflow-x-auto">
-                    <table class="w-full min-w-[42rem] text-left text-sm">
-                        <thead class="border-b border-zinc-200 text-zinc-600">
-                            <tr>
-                                <th scope="col" class="p-2">Messaggio</th>
-                                <th scope="col" class="p-2">Destinatario</th>
-                                <th scope="col" class="p-2">Esito</th>
-                                <th scope="col" class="p-2">Data</th>
-                                <th scope="col" class="p-2">Azioni</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-zinc-100">
-                            <tr v-for="item in log.data" :key="item.id">
-                                <td class="p-2">
-                                    <p class="font-medium">{{ templateName(item.kind) }}</p>
-                                    <Link
-                                        v-if="item.order_id && can('orders.read')"
-                                        :href="'/admin/orders/' + item.order_id"
-                                        class="text-brand-800 hover:underline"
-                                    >
-                                        Ordine #{{ item.order_id }}
-                                    </Link>
-                                    <p v-else-if="item.order_id">Ordine #{{ item.order_id }}</p>
-                                </td>
-                                <td class="p-2 break-all">
-                                    {{ item.recipient }} <span class="uppercase text-zinc-500">{{ item.locale }}</span>
-                                </td>
-                                <td class="p-2" :class="item.state === 'failed' ? 'text-red-700' : undefined">
-                                    {{ labels[item.state] }}
-                                    <p
-                                        v-if="
-                                            item.last_outcome &&
-                                            item.last_outcome !== item.state &&
-                                            item.state !== 'obsolete'
-                                        "
-                                        class="text-xs text-zinc-600"
-                                    >
-                                        {{ labels[item.last_outcome] }}
-                                    </p>
-                                </td>
-                                <td class="p-2">
-                                    {{
-                                        item.sent_at || item.created_at
-                                            ? regionalDate(item.sent_at || item.created_at!)
-                                            : '—'
-                                    }}
-                                </td>
-                                <td class="space-y-1 p-2">
-                                    <Link
-                                        v-if="item.attempts"
-                                        :href="path"
-                                        :data="{
-                                            view: 'log',
-                                            notification: item.id,
-                                            ...(props.order ? { order: props.order } : {}),
-                                            page: log.current_page,
-                                        }"
-                                        preserve-scroll
-                                        class="block text-brand-800 hover:underline"
-                                    >
-                                        Tentativi ({{ item.attempts }})
-                                    </Link>
-                                    <form
-                                        v-if="item.state === 'failed' && can('email.write')"
-                                        :action="`${path}/notifications/${item.id}/retry`"
-                                        method="post"
-                                        @submit.prevent="retryNotice(item.id)"
-                                    >
-                                        <input type="hidden" name="_token" :value="csrfToken" />
-                                        <Button size="sm" type="submit" :disabled="retry.processing">Riprova</Button>
-                                    </form>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <DataTable
+                    v-else
+                    caption="Registro invii"
+                    row-key="id"
+                    :rows="log.data"
+                    :columns="[
+                        { key: 'kind', label: 'Messaggio' },
+                        { key: 'recipient', label: 'Destinatario' },
+                        { key: 'state', label: 'Esito' },
+                        { key: 'created_at', label: 'Data' },
+                    ]"
+                >
+                    <template #cell-kind="{ row: item }">
+                        <p class="font-medium">{{ templateName(item.kind) }}</p>
+                        <Link
+                            v-if="item.order_id && can('orders.read')"
+                            :href="'/admin/orders/' + item.order_id"
+                            class="text-brand-800 hover:underline"
+                        >
+                            Ordine #{{ item.order_id }}
+                        </Link>
+                        <p v-else-if="item.order_id">Ordine #{{ item.order_id }}</p>
+                    </template>
+                    <template #cell-recipient="{ row: item }">
+                        <div class="break-all">
+                            {{ item.recipient }} <span class="uppercase text-zinc-500">{{ item.locale }}</span>
+                        </div>
+                    </template>
+                    <template #cell-state="{ row: item }">
+                        <div :class="item.state === 'failed' ? 'text-red-700' : undefined">
+                            {{ labels[item.state] }}
+                            <p
+                                v-if="
+                                    item.last_outcome && item.last_outcome !== item.state && item.state !== 'obsolete'
+                                "
+                                class="text-xs text-zinc-600"
+                            >
+                                {{ labels[item.last_outcome] }}
+                            </p>
+                        </div>
+                    </template>
+                    <template #cell-created_at="{ row: item }">
+                        {{ item.sent_at || item.created_at ? regionalDate(item.sent_at || item.created_at!) : '—' }}
+                    </template>
+                    <template #actions="{ row: item }">
+                        <Link
+                            v-if="item.attempts"
+                            :href="path"
+                            :data="{
+                                view: 'log',
+                                notification: item.id,
+                                ...(props.order ? { order: props.order } : {}),
+                                page: log.current_page,
+                            }"
+                            preserve-scroll
+                            class="block text-brand-800 hover:underline"
+                        >
+                            Tentativi ({{ item.attempts }})
+                        </Link>
+                        <form
+                            v-if="item.state === 'failed' && can('email.write')"
+                            :action="`${path}/notifications/${item.id}/retry`"
+                            method="post"
+                            @submit.prevent="retryNotice(item.id)"
+                        >
+                            <input type="hidden" name="_token" :value="csrfToken" />
+                            <Button size="sm" type="submit" :disabled="retry.processing">Riprova</Button>
+                        </form>
+                    </template>
+                </DataTable>
                 <p v-if="retry.errors.notification" role="alert" class="mt-3 text-sm text-red-700">
                     {{ retry.errors.notification }}
                 </p>

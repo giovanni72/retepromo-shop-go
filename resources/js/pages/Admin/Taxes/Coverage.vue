@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { computed, ref, watch } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -54,7 +55,7 @@ watch(pages, (count) => (page.value = Math.min(page.value, count)));
         <div class="mb-4 flex flex-wrap items-end gap-4">
             <ModelInput id="tax-coverage-search" v-model="query" label="Cerca per paese o codice" maxlength="80" />
             <label class="flex min-h-11 items-center gap-2 text-sm">
-                <input v-model="all" type="checkbox" class="accent-brand-800" /> Mostra tutti i paesi
+                <FormCheckbox v-model="all" /> Mostra tutti i paesi
             </label>
         </div>
         <DataTable :columns="[...columns]" :rows="rows" row-key="country" caption="Copertura fiscale per paese">

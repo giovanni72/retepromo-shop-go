@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import FormCheckbox from '../FormCheckbox.vue';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-import FormField from '../FormField.vue';
+import FormTextarea from '../FormTextarea.vue';
+import FormMultiSelect from '../FormMultiSelect.vue';
 import FormSelect from '../FormSelect.vue';
 import ModelInput from '../catalog/ModelInput.vue';
 import { freeShippingKind, shippingKinds } from '../../types/cart';
@@ -110,33 +112,24 @@ const classes = computed(() => [
             :error="errors.bank_bic"
         />
     </fieldset>
-    <FormField id="method-instructions" label="Istruzioni" :error="errors.instructions" v-slot="{ describedBy }">
-        <textarea
-            id="method-instructions"
-            name="instructions"
-            v-model="form.instructions"
-            :aria-describedby="describedBy"
-            class="form-field"
-            rows="3"
-            maxlength="2000"
-        />
-    </FormField>
-    <FormField
+    <FormTextarea
+        id="method-instructions"
+        label="Istruzioni"
+        :error="errors.instructions"
+        name="instructions"
+        v-model="form.instructions"
+        rows="3"
+        maxlength="2000"
+    />
+    <FormTextarea
         id="method-instructions-en"
         label="Istruzioni in inglese"
         :error="errors.instructions_en"
-        v-slot="{ describedBy }"
-    >
-        <textarea
-            id="method-instructions-en"
-            name="instructions_en"
-            v-model="form.instructions_en"
-            :aria-describedby="describedBy"
-            class="form-field"
-            rows="3"
-            maxlength="2000"
-        />
-    </FormField>
+        name="instructions_en"
+        v-model="form.instructions_en"
+        rows="3"
+        maxlength="2000"
+    />
     <div class="grid gap-3 sm:grid-cols-2">
         <template v-if="freeShipping">
             <input type="hidden" name="fee_kind" value="fixed" />
@@ -222,38 +215,24 @@ const classes = computed(() => [
             :error="errors.sort_order"
         />
     </div>
-    <FormField
+    <FormMultiSelect
         id="method-destinations"
         label="Paesi serviti"
         :hint="
             shipping ? 'Seleziona almeno un paese per attivare il metodo.' : 'Lascia vuoto per tutti i paesi serviti.'
         "
         :error="errors.countries"
-        v-slot="{ describedBy }"
-    >
-        <select
-            id="method-destinations"
-            name="countries[]"
-            v-model="form.countries"
-            class="form-field h-auto min-h-28 py-2"
-            multiple
-            size="5"
-            :aria-describedby="describedBy"
-            :aria-invalid="errors.countries ? true : undefined"
-        >
-            <option v-for="item in destinations" :key="item.value" :value="item.value">
-                {{ item.label }}
-            </option>
-        </select>
-    </FormField>
+        v-model="form.countries"
+        :options="destinations"
+        name="countries[]"
+        size="5"
+    />
     <div class="grid gap-1">
         <label class="flex items-center gap-2 text-sm">
-            <input
+            <FormCheckbox
                 v-model="form.active"
                 name="active"
                 value="true"
-                type="checkbox"
-                class="accent-brand-800"
                 :aria-describedby="errors.active ? 'method-active-error' : undefined"
                 :aria-invalid="errors.active ? true : undefined"
             />

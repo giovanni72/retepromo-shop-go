@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { ref } from 'vue';
@@ -8,7 +9,6 @@ import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
-import Icon from '../../../components/Icon.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page } from '../../../types/catalog';
 import TaxNav from './TaxNav.vue';
@@ -45,13 +45,9 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
     <Head :title="title.plural" />
     <div class="flex flex-wrap items-center justify-between gap-3">
         <TaxNav :current="directory" />
-        <Link
-            v-if="can('taxes.write')"
-            :href="path + '/new' + querySuffix"
-            class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-mare-600 px-4 font-semibold text-white hover:bg-mare-800"
-        >
-            <Icon name="plus" /> {{ title.create }}
-        </Link>
+        <ButtonLink v-if="can('taxes.write')" :href="path + '/new' + querySuffix" icon="plus">
+            {{ title.create }}
+        </ButtonLink>
     </div>
     <p
         v-if="notice"

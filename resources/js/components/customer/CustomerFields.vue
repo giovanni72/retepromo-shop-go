@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import FormField from '../FormField.vue';
+import FormTextarea from '../FormTextarea.vue';
 import FormInput from '../FormInput.vue';
 import FormSelect from '../FormSelect.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
@@ -65,26 +65,18 @@ function fieldName(name: string) {
                 :error="errors[field.name]"
                 @update:model-value="setValue(field.name, $event ?? '')"
             />
-            <FormField
+            <FormTextarea
                 v-else-if="field.name === 'delivery_notes'"
                 :id="field.name"
                 :label="label(field)"
                 :error="errors[field.name]"
-                v-slot="{ describedBy }"
-            >
-                <textarea
-                    :id="field.name"
-                    :name="fieldName(field.name)"
-                    :value="values[field.name]"
-                    :maxlength="field.maxLength"
-                    :required="required(field.name)"
-                    :aria-invalid="errors[field.name] ? true : undefined"
-                    :aria-describedby="describedBy"
-                    rows="3"
-                    class="form-field"
-                    @input="setValue(field.name, ($event.target as HTMLTextAreaElement).value)"
-                />
-            </FormField>
+                :name="fieldName(field.name)"
+                :value="values[field.name]"
+                :maxlength="field.maxLength"
+                :required="required(field.name)"
+                rows="3"
+                @input="setValue(field.name, ($event.target as HTMLTextAreaElement).value)"
+            />
             <FormInput
                 v-else
                 :id="field.name"

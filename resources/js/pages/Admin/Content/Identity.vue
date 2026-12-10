@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -106,14 +107,14 @@ const canWrite = () => allowed('settings.write');
         </Card>
         <Card title="Visibilità del negozio">
             <label class="flex items-start gap-2 text-sm text-zinc-900">
-                <input v-model="form.indexing_enabled" type="checkbox" class="mt-0.5" />
+                <FormCheckbox v-model="form.indexing_enabled" class="mt-0.5" />
                 Consenti ai motori di ricerca di indicizzare le pagine pubbliche.
             </label>
             <p v-if="form.errors.indexing_enabled" role="alert" class="text-sm text-red-700">
                 {{ form.errors.indexing_enabled }}
             </p>
             <label class="flex items-start gap-2 text-sm text-zinc-900">
-                <input v-model="form.maintenance_enabled" type="checkbox" class="mt-0.5" />
+                <FormCheckbox v-model="form.maintenance_enabled" class="mt-0.5" />
                 Attiva la manutenzione della vetrina. Il backoffice resta accessibile.
             </label>
         </Card>

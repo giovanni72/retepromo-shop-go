@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
-import FormField from '../../../components/FormField.vue';
+import FormTextarea from '../../../components/FormTextarea.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import NativeImagePicker from '../../../components/media/NativeImagePicker.vue';
@@ -92,24 +93,16 @@ const error = (name: string) => props.issues?.[name]?.[0];
                     maxlength="160"
                     :error="error('slug')"
                 />
-                <FormField
+                <FormTextarea
                     id="description"
                     label="Descrizione"
                     :error="error('description')"
                     class="sm:col-span-2"
-                    v-slot="{ describedBy }"
-                >
-                    <textarea
-                        id="description"
-                        name="description"
-                        rows="3"
-                        maxlength="4000"
-                        :value="entry.description"
-                        :aria-describedby="describedBy"
-                        :aria-invalid="error('description') ? true : undefined"
-                        class="form-field"
-                    />
-                </FormField>
+                    name="description"
+                    rows="3"
+                    maxlength="4000"
+                    :value="entry.description"
+                />
                 <FormSelect
                     v-if="category"
                     id="parent_id"
@@ -153,23 +146,15 @@ const error = (name: string) => props.issues?.[name]?.[0];
                     maxlength="120"
                     :error="error('english.name')"
                 />
-                <FormField
+                <FormTextarea
                     id="description_en"
                     label="Descrizione inglese"
                     :error="error('english.description')"
-                    v-slot="{ describedBy }"
-                >
-                    <textarea
-                        id="description_en"
-                        name="description_en"
-                        rows="3"
-                        maxlength="4000"
-                        :value="entry.english?.description"
-                        :aria-describedby="describedBy"
-                        :aria-invalid="error('english.description') ? true : undefined"
-                        class="form-field"
-                    />
-                </FormField>
+                    name="description_en"
+                    rows="3"
+                    maxlength="4000"
+                    :value="entry.english?.description"
+                />
             </fieldset>
         </Card>
         <Card v-if="!category" title="Logo">
@@ -223,7 +208,7 @@ const error = (name: string) => props.issues?.[name]?.[0];
                 <input type="hidden" name="_method" value="DELETE" />
                 <input type="hidden" name="_token" :value="csrfToken" />
                 <label class="flex items-center gap-2 text-sm">
-                    <input type="checkbox" name="confirm" value="true" required />
+                    <FormCheckbox name="confirm" value="true" required />
                     Confermo l’eliminazione di {{ savedName }}
                 </label>
                 <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>

@@ -104,7 +104,11 @@ func Show(r *web.Request) *web.Response {
 	}
 	canRefund := payment != nil && order.Status == "placed" && order.PaymentStatus == "paid" && order.Unshipped() &&
 		(refund == nil || (refund.RequestedAt == nil && refund.State == "failed"))
-	return inertia.Render("Admin/Orders/Show", inertia.Props{"order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
+	artworks, err := orderArtworks(r, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Orders/Show", inertia.Props{"artworks": artworks, "order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
 		"paymentReference": paymentReference, "paymentIssue": paymentIssue, "paymentAttempt": attempt,
 		"onlineRefund": refund, "refundIssue": refundIssue, "canRefund": canRefund,
 		"manualPayment":  manualPayment,

@@ -9,6 +9,7 @@ import (
 
 	"app/support/cart"
 	"app/support/catalog"
+	"app/support/checkout"
 	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
@@ -19,6 +20,8 @@ type quantityLine struct {
 	Quantity  int   `json:"quantity"`
 }
 type selectionPrice struct {
+	AllowsUpload  bool   `json:"allows_upload"`
+	PositionImage string `json:"position_image"`
 	CombinationID int64  `json:"combination_id"`
 	PositionID    int64  `json:"position_id"`
 	Position      string `json:"position"`
@@ -136,12 +139,16 @@ func Quote(r *web.Request) *web.Response {
 	}
 	options := make([]selectionPrice, 0, len(offers))
 	for _, o := range offers {
-		option := selectionPrice{CombinationID: o.ID, PositionID: o.PositionID, Position: o.Position, Technique: o.Technique,
+		option := selectionPrice{AllowsUpload: o.AllowsUpload, CombinationID: o.ID, PositionID: o.PositionID, Position: o.Position, PositionImage: o.PositionImage, Technique: o.Technique,
 			Gross: tariff.Line(o.TotalCents, 1).Gross, SetupGross: tariff.Line(o.SetupCents, 1).Gross, Guaranteed: o.GuaranteedApplied}
 		if o.A3TotalCents != nil {
 			option.A3Gross = new(tariff.Line(*o.A3TotalCents, 1).Gross)
 		}
 		options = append(options, option)
 	}
-	return web.JSON(map[string]any{"quantity": total, "goods_gross": fmt.Sprint(goods), "currency": tariff.Currency, "options": options})
+	settings, err := checkout.LoadSettings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"artwork_required": settings.ArtworkRequired, "quantity": total, "goods_gross": fmt.Sprint(goods), "currency": tariff.Currency, "options": options})
 }

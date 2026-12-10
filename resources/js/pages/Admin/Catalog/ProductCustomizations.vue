@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
+import FormSelect from '../../../components/FormSelect.vue';
+import ModelInput from '../../../components/catalog/ModelInput.vue';
+import { printCodeChoices } from '../../../types/customizations';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -24,9 +28,6 @@ const form = useForm({
     minimum: props.assignment.minimum,
     excluded: [...(props.excluded ?? [])],
 });
-function select(event: Event) {
-    router.get(path, { code: Number((event.target as HTMLSelectElement).value) }, { preserveState: false });
-}
 </script>
 <template>
     <Head :title="'Personalizzazioni · ' + productName" />
@@ -37,29 +38,28 @@ function select(event: Event) {
         <Card :title="productName"
             ><form class="space-y-4" @submit.prevent="form.put(path, { preserveState: 'errors' })">
                 <fieldset :disabled="!can('products.write')" class="space-y-4">
-                    <label
-                        >Codice stampa<select class="form-field" :value="selected" @change="select">
-                            <option :value="0">Nessuna personalizzazione</option>
-                            <option v-for="c in codes" :key="c.id" :value="c.id">
-                                {{ c.code }} · {{ c.name }}{{ c.active ? '' : ' (inattivo)' }}
-                            </option>
-                        </select></label
-                    >
+                    <FormSelect
+                        id="product-print-code"
+                        label="Codice stampa"
+                        :model-value="String(selected)"
+                        :options="[{ value: '0', label: 'Nessuna personalizzazione' }, ...printCodeChoices(codes)]"
+                        @update:model-value="router.get(path, { code: Number($event) }, { preserveState: false })"
+                    />
                     <template v-if="selected"
-                        ><label
-                            >Quantità minima per personalizzare<input
-                                v-model.number="form.minimum"
-                                class="form-field"
-                                type="number"
-                                min="1"
-                                max="999999"
-                                required
-                        /></label>
+                        ><ModelInput
+                            id="product-print-minimum"
+                            label="Quantità minima per personalizzare"
+                            v-model="form.minimum"
+                            type="number"
+                            min="1"
+                            max="999999"
+                            required
+                        />
                         <fieldset>
                             <legend class="mb-2 font-semibold">Lavorazioni da escludere per questo prodotto</legend>
                             <div class="grid gap-2 sm:grid-cols-2">
                                 <label v-for="c in combinations" :key="c.id"
-                                    ><input v-model="form.excluded" type="checkbox" :value="c.id" /> {{ c.position }} ·
+                                    ><FormCheckbox v-model="form.excluded" :value="c.id" /> {{ c.position }} ·
                                     {{ c.technique }}{{ c.active ? '' : ' (inattiva)' }}</label
                                 >
                             </div>

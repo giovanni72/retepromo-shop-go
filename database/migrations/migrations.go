@@ -112,4 +112,6 @@ var All = []db.Migration{
 	{Name: "2026_12_10_000102_create_print_catalog", Run: createPrintCatalog},
 	{Name: "2026_12_10_000103_configure_cart_items", Run: configureCartItems},
 	{Name: "2026_12_10_000104_identify_template_print_prices", Run: identifyTemplatePrintPrices},
+	{Name: "2026_12_10_000105_add_print_position_images", Run: addPrintPositionImages},
+	{Name: "2026_12_10_000106_print_artwork", Run: printArtwork},
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { onMounted, ref } from 'vue';
 
@@ -98,7 +99,7 @@ async function copyCode() {
                 }}
             </p>
             <label class="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="confirm" value="true" class="accent-brand-800" required />
+                <FormCheckbox name="confirm" value="true" required />
                 {{ t('Ho verificato l’identità del cliente', 'I verified the customer’s identity') }}
             </label>
             <p v-if="error('confirm') || error('active')" role="alert" class="text-sm text-red-700">

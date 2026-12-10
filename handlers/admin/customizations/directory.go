@@ -3,6 +3,8 @@ package customizations
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -28,16 +30,17 @@ const (
 )
 
 type entry struct {
-	ID             int64  `json:"id"`
-	Revision       int64  `json:"revision"`
-	Code           string `json:"code"`
-	Name           string `json:"name"`
-	Minimum        int    `json:"minimum"`
-	SortOrder      int    `json:"sort_order"`
-	SupportsFormat bool   `json:"supports_format"`
-	AllowsUpload   bool   `json:"allows_upload"`
-	A3PercentBP    *int   `json:"a3_percent_bp" db:"a3_percent_bp"`
-	Active         bool   `json:"active"`
+	Image          *string `json:"image,omitempty"`
+	ID             int64   `json:"id"`
+	Revision       int64   `json:"revision"`
+	Code           string  `json:"code"`
+	Name           string  `json:"name"`
+	Minimum        int     `json:"minimum"`
+	SortOrder      int     `json:"sort_order"`
+	SupportsFormat bool    `json:"supports_format"`
+	AllowsUpload   bool    `json:"allows_upload"`
+	A3PercentBP    *int    `json:"a3_percent_bp" db:"a3_percent_bp"`
+	Active         bool    `json:"active"`
 }
 
 func (d Directory) entries(ctx context.Context) ([]entry, error) {
@@ -47,7 +50,7 @@ func (d Directory) entries(ctx context.Context) ([]entry, error) {
 	case Types:
 		query = query.Select("name", "sort_order", "supports_format")
 	case Positions:
-		query = query.Select("code", "name", "sort_order", "allows_upload", "a3_percent_bp")
+		query = query.Select("code", "name", "sort_order", "image", "allows_upload", "a3_percent_bp")
 	case Codes:
 		order = "code"
 		query = query.Select("name", "code")
@@ -134,6 +137,16 @@ func (d Directory) save(r *web.Request, id int64) *web.Response {
 	case Types:
 		values["supports_format"] = f.SupportsFormat
 	case Positions:
+		if f.Image != nil {
+			image := strings.TrimSpace(*f.Image)
+			if image != "" && !slices.Contains([]string{"001", "002", "003", "004", "005", "006", "007", "008", "010", "011"}, image) {
+				u, err := url.Parse(image)
+				if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || len(image) > 2048 {
+					return web.Invalid("image", "Scegli una figura o inserisci un URL HTTPS valido.")
+				}
+			}
+			values["image"] = image
+		}
 		if f.A3PercentBP != nil && (*f.A3PercentBP < 0 || *f.A3PercentBP > 10000) {
 			return web.Invalid("a3_percent_bp", "La maggiorazione deve essere compresa tra 0 e 100%.")
 		}

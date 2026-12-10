@@ -8,6 +8,7 @@ import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import { minorMoney } from '../../../types/catalog';
 import { countryLabel, countryOptions } from '../../../types/checkout-methods';
+import ChargeTable from '../../../components/checkout/ChargeTable.vue';
 import TaxNav from './TaxNav.vue';
 
 type Totals = { net: string | number; tax: string | number; gross: string | number };
@@ -170,37 +171,14 @@ const rateLabel = (rate: Rate) =>
             >
                 <p class="font-semibold">{{ destinationLabel(chargeQuote.country) }}</p>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-right tabular-nums">
-                        <thead>
-                            <tr class="text-zinc-600">
-                                <th scope="col" class="pb-2 text-left">Voce</th>
-                                <th v-for="amount in amounts" :key="amount.key" scope="col" class="p-2">
-                                    {{ amount.label }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="{ key, label, line } in charges" :key="key" class="border-t border-zinc-200">
-                                <th scope="row" class="py-2 text-left">
-                                    {{ label }}
-                                    <span v-if="line.rate_name" class="block text-xs font-normal text-zinc-600">{{
-                                        rateLabel(line)
-                                    }}</span>
-                                </th>
-                                <td v-for="amount in amounts" :key="amount.key" class="px-2 py-2">
-                                    {{ minorMoney(line[amount.key], chargeQuote.currency) }}
-                                </td>
-                            </tr>
-                        </tbody>
-                        <tfoot>
-                            <tr class="border-t border-zinc-200 font-semibold">
-                                <th scope="row" class="py-2 text-left">Totale costi</th>
-                                <td v-for="amount in amounts" :key="amount.key" class="px-2 py-2">
-                                    {{ minorMoney(chargeQuote[amount.key], chargeQuote.currency) }}
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
+                    <ChargeTable
+                        :rows="charges"
+                        :totals="chargeQuote"
+                        :currency="chargeQuote.currency"
+                        total-label="Totale costi"
+                    >
+                        <template #rate="{ line }">{{ line.rate_name ? rateLabel(line) : '' }}</template>
+                    </ChargeTable>
                 </div>
             </section>
         </Card>

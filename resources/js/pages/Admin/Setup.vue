@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../components/FormCheckbox.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 
@@ -143,23 +144,11 @@ watch(languageOptions, (options) => {
                     <fieldset class="flex flex-wrap gap-x-4 gap-y-2">
                         <legend class="mb-2 text-sm font-medium">{{ t('Lingue attive', 'Enabled languages') }}</legend>
                         <label class="inline-flex items-center gap-2 text-sm">
-                            <input
-                                v-model="italian"
-                                type="checkbox"
-                                name="italian"
-                                value="true"
-                                class="size-4 accent-brand-700"
-                            />
+                            <FormCheckbox v-model="italian" name="italian" value="true" />
                             {{ t('Italiano', 'Italian') }}
                         </label>
                         <label class="inline-flex items-center gap-2 text-sm">
-                            <input
-                                v-model="english"
-                                type="checkbox"
-                                name="english"
-                                value="true"
-                                class="size-4 accent-brand-700"
-                            />
+                            <FormCheckbox v-model="english" name="english" value="true" />
                             {{ t('Inglese', 'English') }}
                         </label>
                     </fieldset>
@@ -177,9 +166,8 @@ watch(languageOptions, (options) => {
 
             <div v-if="canInstallDemo || errors.demo" class="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
                 <label class="flex items-start gap-3 text-sm font-medium">
-                    <input
-                        class="mt-0.5 size-4 shrink-0 accent-brand-700"
-                        type="checkbox"
+                    <FormCheckbox
+                        class="mt-0.5 shrink-0"
                         name="demo"
                         value="true"
                         :checked="installDemo"

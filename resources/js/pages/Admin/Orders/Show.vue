@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useRegionalDate } from '../../../composables/regionalDate';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
@@ -6,7 +7,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
-import FormField from '../../../components/FormField.vue';
+import FormTextarea from '../../../components/FormTextarea.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
@@ -59,6 +60,7 @@ type StockMovement = {
     created_at: string;
 };
 const props = defineProps<{
+    artworks: { id: number; label: string; filename: string; lines: { id: number; name: string; code: string }[] }[];
     order: Order;
     events: Page<Event>;
     receiptStatus: string;
@@ -313,6 +315,19 @@ const allowed = useAdminPermissions();
 const canWrite = () => allowed('orders.write');
 </script>
 <template>
+    <section v-if="artworks.length" class="grid gap-2">
+        <h2 class="font-semibold">File di personalizzazione</h2>
+        <ul class="grid gap-3">
+            <li v-for="file in artworks" :key="file.id">
+                <a :href="path + '/artwork/' + file.id" download class="underline">
+                    {{ file.label }} · {{ file.filename }}
+                    <span v-for="line in file.lines" :key="line.id" class="block text-sm">
+                        {{ line.name }} · {{ line.code }} · Riga originale #{{ line.id }}
+                    </span>
+                </a>
+            </li>
+        </ul>
+    </section>
     <Head :title="order.reference" />
     <h1 v-if="!enhanced" class="text-lg font-semibold">{{ order.reference }}</h1>
     <Link href="/admin/orders" class="w-fit text-sm font-medium text-brand-800 hover:underline">← Ordini</Link>
@@ -485,14 +500,7 @@ const canWrite = () => allowed('orders.write');
                 required
             />
             <label class="flex items-center gap-2 text-sm">
-                <input
-                    v-model="paymentAction.confirm"
-                    name="confirm"
-                    value="true"
-                    type="checkbox"
-                    class="accent-brand-800"
-                    required
-                />
+                <FormCheckbox v-model="paymentAction.confirm" name="confirm" value="true" required />
                 {{
                     actionKind === 'refund'
                         ? 'Confermo il rimborso integrale'
@@ -678,15 +686,8 @@ const canWrite = () => allowed('orders.write');
                     :required="form.action === 'cancel'"
                 />
                 <label class="flex items-center gap-2 text-sm"
-                    ><input
-                        v-model="form.confirm"
-                        name="confirm"
-                        value="true"
-                        type="checkbox"
-                        class="accent-brand-800"
-                        required
-                    />
-                    Confermo l’operazione</label
+                    ><FormCheckbox v-model="form.confirm" name="confirm" value="true" required /> Confermo
+                    l’operazione</label
                 >
                 <p v-if="eventErrors.confirm" role="alert" class="text-sm text-red-700">{{ eventErrors.confirm }}</p>
                 <p v-if="eventErrors.request_key" role="alert" class="text-sm text-red-700">
@@ -717,19 +718,17 @@ const canWrite = () => allowed('orders.write');
                 <input type="hidden" name="_token" :value="csrfToken" />
                 <input type="hidden" name="native_form" :value="scopeFor('note')" />
                 <input type="hidden" name="request_key" :value="blocked('note') ? '' : orderForms?.note_key" />
-                <FormField id="order-note" label="Nota interna" :error="noteErrors.body" v-slot="{ describedBy }">
-                    <textarea
-                        id="order-note"
-                        name="body"
-                        v-model="note.body"
-                        :aria-describedby="describedBy"
-                        :disabled="note.processing"
-                        class="form-field"
-                        maxlength="2000"
-                        rows="3"
-                        required
-                    />
-                </FormField>
+                <FormTextarea
+                    id="order-note"
+                    label="Nota interna"
+                    :error="noteErrors.body"
+                    name="body"
+                    v-model="note.body"
+                    :disabled="note.processing"
+                    maxlength="2000"
+                    rows="3"
+                    required
+                />
                 <p v-if="noteErrors.request_key" role="alert" class="text-sm text-red-700">
                     {{ noteErrors.request_key }}
                 </p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -111,7 +112,7 @@ const stale = error('revision') || error('currency');
                     hint="Lascia vuoto per consentire utilizzi illimitati."
                 />
                 <label class="flex items-center gap-2 text-sm sm:col-span-2">
-                    <input type="checkbox" name="active" value="true" :checked="form.active" class="accent-brand-800" />
+                    <FormCheckbox name="active" value="true" :checked="form.active" />
                     Attivo
                 </label>
             </fieldset>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -142,8 +143,7 @@ function save() {
                         @update:model-value="access.role_id = Number($event)"
                     />
                     <label class="flex items-center gap-2 text-sm"
-                        ><input v-model="access.active" type="checkbox" class="accent-brand-800" /> Accesso
-                        attivo</label
+                        ><FormCheckbox v-model="access.active" /> Accesso attivo</label
                     >
                     <p v-if="access.errors.active || access.errors.revision" role="alert" class="text-sm text-red-700">
                         {{ access.errors.active || access.errors.revision }}

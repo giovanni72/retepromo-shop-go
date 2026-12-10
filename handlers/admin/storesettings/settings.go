@@ -34,16 +34,17 @@ import (
 )
 
 type settingsForm struct {
-	Identity      *storecontent.Identity          `json:"identity,omitempty"`
-	Presentation  *storecontent.Presentation      `json:"presentation,omitempty"`
-	Languages     *storelanguages.Input           `json:"languages,omitempty"`
-	Regional      *regionalsettings.Input         `json:"regional,omitempty"`
-	Taxes         *taxes.PreferencesInput         `json:"taxes,omitempty"`
-	Destinations  *checkoutmethods.CountriesInput `json:"destinations,omitempty"`
-	ModuleInstall *moduleinstall.Input            `json:"module_install,omitempty"`
-	Section       string                          `json:"section,omitempty"`
-	SearchImage   bool                            `json:"search_image,omitempty"`
-	ImageQuery    string                          `json:"image_query,omitempty"`
+	ArtworkRequired *bool                           `json:"artwork_required,omitempty"`
+	Identity        *storecontent.Identity          `json:"identity,omitempty"`
+	Presentation    *storecontent.Presentation      `json:"presentation,omitempty"`
+	Languages       *storelanguages.Input           `json:"languages,omitempty"`
+	Regional        *regionalsettings.Input         `json:"regional,omitempty"`
+	Taxes           *taxes.PreferencesInput         `json:"taxes,omitempty"`
+	Destinations    *checkoutmethods.CountriesInput `json:"destinations,omitempty"`
+	ModuleInstall   *moduleinstall.Input            `json:"module_install,omitempty"`
+	Section         string                          `json:"section,omitempty"`
+	SearchImage     bool                            `json:"search_image,omitempty"`
+	ImageQuery      string                          `json:"image_query,omitempty"`
 }
 
 func Edit(r *web.Request) *web.Response {
@@ -85,7 +86,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func (input settingsForm) save(r *web.Request) error {
-	general := input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
+	general := input.ArtworkRequired != nil || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
 		input.Languages != nil || input.Destinations != nil || input.ModuleInstall != nil
 	if !general && input.Taxes == nil {
 		return catalog.Invalid("settings", "Scegli le impostazioni da salvare.")
@@ -123,6 +124,11 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 	if input.Destinations != nil {
 		if err := current.CheckRevision(input.Destinations.FiscalRevision); err != nil {
 			return inSection("destinations", err)
+		}
+	}
+	if input.ArtworkRequired != nil {
+		if _, err := checkout.SettingsTable.WhereEq("id", 1).Update(ctx, db.Values{"artwork_required": *input.ArtworkRequired}); err != nil {
+			return err
 		}
 	}
 	if input.Identity != nil {
@@ -220,6 +226,11 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 		if err != nil {
 			return nil, err
 		}
+		cs, err := checkout.LoadSettings(ctx)
+		if err != nil {
+			return nil, err
+		}
+		current.ArtworkRequired = &cs.ArtworkRequired
 		current.Identity, current.Presentation = &identity, &identity.Presentation
 		if role.Has(adminaccess.MediaRead) && role.Has(adminaccess.SettingsWrite) {
 			search := ""

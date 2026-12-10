@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormCheckbox from '../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 
@@ -75,7 +76,7 @@ const canWrite = () => allowed('settings.write');
                         Impostazioni SMTP
                     </Link>
                     <label class="flex items-center gap-2 text-sm text-zinc-900">
-                        <input v-model="registration.guest_enabled" type="checkbox" class="size-4 accent-brand-800" />
+                        <FormCheckbox v-model="registration.guest_enabled" />
                         Consenti ordini senza account
                     </label>
                 </fieldset>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DataTable from '../../../components/DataTable.vue';
 import { Head, Link } from '@inertiajs/vue3';
 
 import Card from '../../../components/Card.vue';
@@ -29,31 +30,26 @@ const allowed = useAdminPermissions();
                 Nuovo stato
             </Link>
         </template>
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[32rem] text-left text-sm">
-                <thead class="border-b border-zinc-200 text-zinc-700">
-                    <tr>
-                        <th scope="col" class="py-2 pr-4">Stato</th>
-                        <th scope="col" class="py-2 pr-4">Ruolo</th>
-                        <th scope="col" class="py-2 pr-4 text-right">Posizione</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-zinc-100">
-                    <tr v-for="item in statuses.data" :key="item.id">
-                        <th scope="row" class="py-3 pr-4 font-normal">
-                            <Link :href="path + '/' + item.id" class="inline-flex hover:underline">
-                                <StatusLabel :name="item.name_it" :color="item.color" />
-                            </Link>
-                            <span v-if="item.name_en !== item.name_it" class="mt-1 block pl-2 text-zinc-600">
-                                {{ item.name_en }}
-                            </span>
-                        </th>
-                        <td class="py-3 pr-4 text-zinc-700">{{ statusRoles[item.role] }}</td>
-                        <td class="py-3 pr-4 text-right text-zinc-700 tabular-nums">{{ item.sort_order }}</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <DataTable
+            :rows="statuses.data"
+            row-key="id"
+            :columns="[
+                { key: 'name_it', label: 'Stato', rowHeader: true },
+                { key: 'role', label: 'Ruolo' },
+                { key: 'sort_order', label: 'Posizione', align: 'right' },
+            ]"
+            caption="Stati ordine"
+        >
+            <template #cell-name_it="{ row: item }">
+                <Link :href="path + '/' + item.id" class="inline-flex hover:underline">
+                    <StatusLabel :name="item.name_it" :color="item.color" />
+                </Link>
+                <span v-if="item.name_en !== item.name_it" class="mt-1 block pl-2 text-zinc-600">
+                    {{ item.name_en }}
+                </span>
+            </template>
+            <template #cell-role="{ row: item }">{{ statusRoles[item.role] }}</template>
+        </DataTable>
         <CatalogPager :page="statuses" label="Pagine stati ordine" />
     </Card>
 </template>

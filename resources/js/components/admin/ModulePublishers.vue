@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import ModelInput from '../catalog/ModelInput.vue';
 import { ref } from 'vue';
 
 import Button from '../Button.vue';
 import Card from '../Card.vue';
-import FormField from '../FormField.vue';
+import FormTextarea from '../FormTextarea.vue';
 import { jsonRequest } from '../../types/requests';
 
 defineProps<{ fingerprints: string[]; editable: boolean }>();
@@ -84,26 +85,24 @@ async function submit() {
                 </p>
                 <code class="text-xs break-all text-zinc-700">{{ selected.fingerprint }}</code>
             </div>
-            <FormField v-else id="module-publisher-key" label="Chiave pubblica Ed25519 in formato PEM">
-                <textarea
-                    id="module-publisher-key"
-                    v-model="key"
-                    class="form-field min-h-24 font-mono"
-                    spellcheck="false"
-                    maxlength="4096"
-                    required
-                />
-            </FormField>
-            <FormField id="module-publisher-password" label="Conferma con la tua password">
-                <input
-                    id="module-publisher-password"
-                    v-model="password"
-                    class="form-field"
-                    type="password"
-                    autocomplete="current-password"
-                    required
-                />
-            </FormField>
+            <FormTextarea
+                v-else
+                id="module-publisher-key"
+                label="Chiave pubblica Ed25519 in formato PEM"
+                v-model="key"
+                class="min-h-24 font-mono"
+                spellcheck="false"
+                maxlength="4096"
+                required
+            />
+            <ModelInput
+                id="module-publisher-password"
+                label="Conferma con la tua password"
+                v-model="password"
+                type="password"
+                autocomplete="current-password"
+                required
+            />
             <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" :disabled="saving">{{
