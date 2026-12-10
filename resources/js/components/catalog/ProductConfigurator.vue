@@ -19,7 +19,7 @@ import type { PhotoPresentation } from './photos';
 import { compareValues } from './sizes';
 
 type Mode = 'neutral' | 'print';
-type Step = 'quantity' | 'print' | 'review';
+type Step = 'supply' | 'quantity' | 'print' | 'review';
 
 const props = defineProps<{
     endpoint: string;
@@ -46,7 +46,8 @@ const money = (cents: string | number | bigint, currency = props.currency) =>
     minorMoney(String(cents), currency, props.locale === 'en' ? 'en-GB' : 'it-IT');
 const initialMode = (): Mode | null => (props.catalog.minimum === null ? 'neutral' : null);
 const mode = ref<Mode | null>(initialMode());
-const step = ref<Step>('quantity');
+const initialStep = (): Step => (props.catalog.minimum === null ? 'quantity' : 'supply');
+const step = ref<Step>(initialStep());
 const quantities = ref<Record<number, number | string>>({});
 const selections = ref<Record<number, { id: number; a3: boolean }>>({});
 const chosenGroup = ref<number>();
@@ -124,7 +125,7 @@ watch(
         quantities.value = {};
         selections.value = {};
         mode.value = initialMode();
-        step.value = 'quantity';
+        step.value = initialStep();
         chosenGroup.value = undefined;
     },
 );
@@ -260,14 +261,18 @@ const avg = computed(() =>
         ? (BigInt(quote.value.totalGross) + BigInt(Math.floor(quote.value.quantity / 2))) / BigInt(quote.value.quantity)
         : null,
 );
-const steps = computed<Step[]>(() =>
-    mode.value === 'print' ? ['quantity', 'print', 'review'] : ['quantity', 'review'],
-);
+const steps = computed<Step[]>(() => {
+    const visible: Step[] = props.catalog.minimum === null ? [] : ['supply'];
+    visible.push('quantity');
+    if (mode.value === 'print') visible.push('print', 'review');
+    return visible;
+});
 const stepIndex = computed(() => Math.max(0, steps.value.indexOf(step.value)));
 const stepNames = computed<Record<Step, [string, string]>>(() => ({
+    supply: ['Fornitura', 'Supply'],
     quantity: ['Colori e quantità', 'Colours and quantities'],
     print: ['Stampa', 'Printing'],
-    review: mode.value === 'print' ? ['File e conferma', 'Artwork and confirmation'] : ['Conferma', 'Confirmation'],
+    review: ['File e conferma', 'Artwork and confirmation'],
 }));
 const printable = computed(
     () =>
@@ -284,16 +289,17 @@ const groupPieces = (id: number) =>
     props.variants
         .filter((v) => groupAxis.value && v.value_ids[groupAxis.value.position - 1] === id)
         .reduce((sum, v) => sum + (Number(quantities.value[v.id]) || 0), 0);
+const configurator = useTemplateRef<HTMLElement>('configurator');
 const stepHeading = useTemplateRef<HTMLElement>('stepHeading');
 async function goToStep(next: Step) {
     step.value = next;
     await nextTick();
     stepHeading.value?.focus({ preventScroll: true });
-    stepHeading.value?.scrollIntoView({ block: 'start' });
+    configurator.value?.scrollIntoView({ block: 'start' });
 }
 function choose(kind: Mode) {
     mode.value = kind;
-    step.value = 'quantity';
+    void goToStep('quantity');
 }
 function advance() {
     if (ready.value) void goToStep(steps.value[stepIndex.value + 1] ?? step.value);
@@ -305,11 +311,12 @@ function restart() {
     files.value = {};
     quantities.value = {};
     selections.value = {};
-    void goToStep('quantity');
+    mode.value = initialMode();
+    void goToStep(initialStep());
 }
 </script>
 <template>
-    <section class="grid min-w-0 gap-6" :aria-labelledby="uid + '-title'">
+    <section ref="configurator" class="grid min-w-0 gap-6" :aria-labelledby="uid + '-title'">
         <header class="grid justify-items-center gap-2 text-center">
             <p class="text-xs font-semibold tracking-widest text-mare-600 uppercase">
                 {{ t('Preventivo immediato', 'Instant quote') }}
@@ -320,61 +327,10 @@ function restart() {
             >
                 {{ t('Calcola il tuo preventivo', 'Build your quote') }}
             </h2>
-            <p class="text-sm text-zinc-600">
-                {{
-                    t(
-                        'Scegli il tipo di fornitura: il calcolo si apre qui sotto.',
-                        'Choose the supply type: the calculator opens below.',
-                    )
-                }}
-            </p>
         </header>
 
         <div class="grid min-w-0 gap-4 rounded-3xl border border-zinc-200 bg-zinc-50 p-3 sm:p-5">
-            <fieldset class="grid gap-3 sm:grid-cols-2">
-                <legend class="sr-only">{{ t('Tipo di fornitura', 'Supply type') }}</legend>
-                <label
-                    v-for="kind in ['neutral', 'print'] as const"
-                    :key="kind"
-                    class="group flex min-h-20 cursor-pointer items-center gap-4 rounded-2xl border border-zinc-200 bg-white px-4 py-3 transition hover:border-zinc-400 has-checked:border-mare-600 has-checked:ring-2 has-checked:ring-mare-600/20 has-focus-visible:ring-3 has-focus-visible:ring-mare-500/30 has-disabled:cursor-not-allowed has-disabled:opacity-50"
-                >
-                    <input
-                        :checked="mode === kind"
-                        :name="uid + '-mode'"
-                        type="radio"
-                        class="sr-only"
-                        :disabled="kind === 'print' && catalog.minimum === null"
-                        @change="choose(kind)"
-                    />
-                    <span
-                        class="grid size-11 shrink-0 place-items-center rounded-xl"
-                        :class="kind === 'neutral' ? 'bg-cielo-200 text-cielo-900' : 'bg-brand-50 text-brand-800'"
-                    >
-                        <Icon :name="kind === 'neutral' ? 'box' : 'pencil'" />
-                    </span>
-                    <span class="grid min-w-0 flex-1 gap-0.5">
-                        <strong class="text-sm font-semibold tracking-wide text-zinc-950 uppercase">{{
-                            kind === 'neutral'
-                                ? t('Fornitura neutra', 'Plain supply')
-                                : t('Fornitura personalizzata', 'Personalised supply')
-                        }}</strong>
-                        <span class="text-sm text-zinc-600">{{
-                            kind === 'neutral'
-                                ? t('Prodotti senza personalizzazione', 'Items without customisation')
-                                : catalog.minimum === null
-                                  ? t('Non disponibile per questo articolo', 'Not available for this item')
-                                  : t('Con il tuo logo o la tua grafica', 'With your logo or artwork')
-                        }}</span>
-                    </span>
-                    <span
-                        class="grid size-8 place-items-center rounded-full text-zinc-400 transition group-has-checked:rotate-0 group-has-checked:bg-mare-600 group-has-checked:text-white"
-                    >
-                        <Icon :name="mode === kind ? 'check' : 'chevron-down'" size="md" />
-                    </span>
-                </label>
-            </fieldset>
-
-            <div v-if="mode" class="grid min-w-0 overflow-clip rounded-2xl border border-zinc-200 bg-white">
+            <div class="grid min-w-0 overflow-clip rounded-2xl border border-zinc-200 bg-white">
                 <div
                     class="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 bg-zinc-50/60 px-4 py-4 sm:px-6"
                 >
@@ -386,6 +342,7 @@ function restart() {
                             <h3 class="flex flex-wrap items-center gap-2 font-semibold text-zinc-950">
                                 {{ t('Configura il preventivo', 'Configure your quote') }}
                                 <span
+                                    v-if="step !== 'supply'"
                                     class="rounded-md bg-mare-600/10 px-2 py-0.5 text-[0.65rem] font-semibold tracking-wider text-mare-800 uppercase"
                                     >{{
                                         mode === 'print' ? t('Personalizzata', 'Personalised') : t('Neutra', 'Plain')
@@ -441,7 +398,48 @@ function restart() {
                     </ol>
                 </div>
 
-                <div class="grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                <fieldset
+                    v-if="step === 'supply'"
+                    ref="stepHeading"
+                    tabindex="-1"
+                    class="scroll-mt-32 grid gap-3 p-4 sm:p-6 sm:grid-cols-2"
+                >
+                    <legend class="sr-only">{{ t('Tipo di fornitura', 'Supply type') }}</legend>
+                    <button
+                        type="button"
+                        @click="choose(kind)"
+                        v-for="kind in ['neutral', 'print'] as const"
+                        :key="kind"
+                        :class="kind === 'neutral' ? 'bg-cielo-900' : 'bg-brand-800'"
+                        class="group flex min-h-20 cursor-pointer items-center gap-4 rounded-2xl px-4 py-4 text-left text-white shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+                    >
+                        <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-white/15">
+                            <Icon :name="kind === 'neutral' ? 'box' : 'pencil'" />
+                        </span>
+                        <span class="grid min-w-0 flex-1 gap-0.5">
+                            <strong class="text-base font-semibold tracking-wide uppercase">{{
+                                kind === 'neutral'
+                                    ? t('Fornitura neutra', 'Plain supply')
+                                    : t('Fornitura personalizzata', 'Personalised supply')
+                            }}</strong>
+                            <span class="text-sm text-white/90">{{
+                                kind === 'neutral'
+                                    ? t('Prodotti senza personalizzazione', 'Items without customisation')
+                                    : t('Con il tuo logo o la tua grafica', 'With your logo or artwork')
+                            }}</span>
+                        </span>
+                        <span
+                            class="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 transition group-hover:bg-white/20"
+                        >
+                            <Icon
+                                :name="mode === kind ? 'check' : 'chevron-down'"
+                                :class="{ '-rotate-90': mode !== kind }"
+                                size="md"
+                            />
+                        </span>
+                    </button>
+                </fieldset>
+                <div v-else class="grid items-start gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
                     <div class="grid min-w-0 gap-5">
                         <template v-if="step === 'quantity'">
                             <div>
@@ -842,7 +840,18 @@ function restart() {
                                 t('Riprova', 'Try again')
                             }}</Button>
                         </div>
-                        <Button v-if="step !== 'review'" :disabled="!ready" class="w-full" @click="advance">
+                        <slot
+                            v-if="mode === 'neutral' && quote"
+                            name="actions"
+                            :attachments="attachments"
+                            :missing-artwork="missingArtwork"
+                            :quote="quote"
+                            :refresh="() => retry++"
+                        />
+                        <Button v-else-if="mode === 'neutral'" icon="cart" disabled class="w-full">{{
+                            t('Aggiungi al carrello', 'Add to cart')
+                        }}</Button>
+                        <Button v-else-if="step !== 'review'" :disabled="!ready" class="w-full" @click="advance">
                             {{ t('Avanti', 'Next') }} →
                         </Button>
                         <div class="grid grid-cols-2 gap-2">

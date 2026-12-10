@@ -46,9 +46,13 @@ function add() {
 </script>
 <template>
     <div class="grid justify-items-start gap-2">
-        <Button class="justify-self-end" icon="cart" :disabled="form.processing || missingArtwork" @click="add">{{
-            text('Aggiungi al carrello', 'Add to cart')
-        }}</Button>
+        <Button
+            :class="quote.prints.length ? 'justify-self-end' : 'w-full'"
+            icon="cart"
+            :disabled="form.processing || missingArtwork"
+            @click="add"
+            >{{ text('Aggiungi al carrello', 'Add to cart') }}</Button
+        >
         <template v-if="error">
             <p role="alert" class="text-sm text-red-700">{{ error }}</p>
             <Button variant="secondary" :disabled="form.processing" @click="emit('refresh')">{{
