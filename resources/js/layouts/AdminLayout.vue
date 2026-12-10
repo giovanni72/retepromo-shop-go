@@ -83,72 +83,71 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         ],
     },
     {
-        label: t('Clienti', 'Customers'),
-        href: '/admin/catalog/customers',
-        icon: 'settings',
-        permission: ['customers.read'],
-    },
-    { label: t('Coupon', 'Coupons'), href: '/admin/settings/coupons', icon: 'tag', permission: ['settings.read'] },
-    { label: t('Ordini', 'Orders'), href: '/admin/orders', icon: 'cart', permission: ['orders.read'] },
-    {
-        label: t('Spedizioni e pagamenti', 'Shipping and payments'),
-        href: '/admin/catalog/checkout-methods',
+        label: t('Vendite', 'Sales'),
         icon: 'cart',
-        permission: ['settings.read'],
+        children: [
+            { label: t('Ordini', 'Orders'), href: '/admin/orders', permission: ['orders.read'] },
+            { label: t('Clienti', 'Customers'), href: '/admin/catalog/customers', permission: ['customers.read'] },
+            {
+                label: t('Campi cliente', 'Customer fields'),
+                href: '/admin/settings/customer-fields',
+                permission: ['settings.read'],
+            },
+            { label: t('Coupon', 'Coupons'), href: '/admin/settings/coupons', permission: ['settings.read'] },
+            {
+                label: t('Spedizioni e pagamenti', 'Shipping and payments'),
+                href: '/admin/catalog/checkout-methods',
+                permission: ['settings.read'],
+            },
+        ],
     },
     {
-        label: t('Impostazioni negozio', 'Store settings'),
-        href: '/admin/settings',
+        label: t('Impostazioni', 'Settings'),
         icon: 'settings',
-        permission: ['settings.read'],
-        exact: true,
+        children: [
+            {
+                label: t('Impostazioni negozio', 'Store settings'),
+                href: '/admin/settings',
+                permission: ['settings.read'],
+                exact: true,
+            },
+            { label: t('Fiscalità', 'Taxes'), href: '/admin/settings/taxes', permission: ['taxes.read'] },
+            { label: 'Email', href: '/admin/settings/email', permission: ['email.read'] },
+        ],
     },
     {
-        label: t('Banner home', 'Home banners'),
-        href: '/admin/content/banners',
-        icon: 'image',
-        permission: ['pages.read'],
-    },
-    {
-        label: t('Pagine del negozio', 'Store pages'),
-        href: '/admin/content/pages',
-        icon: 'settings',
-        permission: ['pages.read'],
-    },
-    { label: t('Fiscalità', 'Taxes'), href: '/admin/settings/taxes', icon: 'settings', permission: ['taxes.read'] },
-    { label: 'Email', href: '/admin/settings/email', icon: 'settings', permission: ['email.read'] },
-    { label: t('Libreria media', 'Media library'), href: '/admin/media', icon: 'image', permission: ['media.read'] },
-    {
-        label: t('Campi cliente', 'Customer fields'),
-        href: '/admin/settings/customer-fields',
-        icon: 'settings',
-        permission: ['settings.read'],
-    },
-    {
-        label: t('Amministratori', 'Administrators'),
-        href: '/admin/settings/administrators',
+        label: t('Utenti', 'Users'),
         icon: 'users',
-        permission: ['users.read'],
+        children: [
+            {
+                label: t('Amministratori', 'Administrators'),
+                href: '/admin/settings/administrators',
+                permission: ['users.read'],
+            },
+            { label: t('Ruoli', 'Roles'), href: '/admin/settings/roles', permission: ['roles.read'] },
+        ],
     },
-    { label: t('Ruoli', 'Roles'), href: '/admin/settings/roles', icon: 'settings', permission: ['roles.read'] },
     { label: t('Moduli', 'Modules'), href: '/admin/modules', icon: 'box', permission: ['operations.read'] },
     {
-        label: t('Diagnostica', 'Diagnostics'),
-        href: '/admin/diagnostics',
-        icon: 'info',
-        permission: ['operations.read'],
+        label: 'Utility',
+        icon: 'folder',
+        children: [
+            { label: t('Libreria media', 'Media library'), href: '/admin/media', permission: ['media.read'] },
+            { label: t('Banner home', 'Home banners'), href: '/admin/content/banners', permission: ['pages.read'] },
+            { label: t('Pagine del negozio', 'Store pages'), href: '/admin/content/pages', permission: ['pages.read'] },
+            { label: t('Diagnostica', 'Diagnostics'), href: '/admin/diagnostics', permission: ['operations.read'] },
+            ...(page.props.errorJournalEnabled
+                ? [{ label: t('Registro errori', 'Error log'), href: '/admin/error-logs', owner: true }]
+                : []),
+            { label: t('Aggiornamenti', 'Updates'), href: '/admin/updates', owner: true },
+            { label: t('Componenti', 'Components'), href: '/admin/components', permission: ['operations.read'] },
+            {
+                label: t('Registro operazioni', 'Operation log'),
+                href: '/admin/operations',
+                permission: ['operations.read'],
+            },
+        ],
     },
-    {
-        label: t('Registro operazioni', 'Operation log'),
-        href: '/admin/operations',
-        icon: 'info',
-        permission: ['operations.read'],
-    },
-    ...(page.props.errorJournalEnabled
-        ? [{ label: t('Registro errori', 'Error log'), href: '/admin/error-logs', icon: 'info' as const, owner: true }]
-        : []),
-    { label: t('Aggiornamenti', 'Updates'), href: '/admin/updates', icon: 'box', owner: true },
-    { label: t('Componenti', 'Components'), href: '/admin/components', icon: 'box', permission: ['operations.read'] },
 ]);
 function showLink(item: AdminNavLink) {
     return (!item.owner || page.props.admin?.owner) && (!item.permission || can(...item.permission));
