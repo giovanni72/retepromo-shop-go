@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Head, setLayoutProps } from '@inertiajs/vue3';
+import { Head, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import Accordion, { type AccordionItem } from '../../components/Accordion.vue';
 import Badge from '../../components/Badge.vue';
 import Button, { type ButtonVariant } from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
+import CatalogPager from '../../components/catalog/CatalogPager.vue';
 import DataTable, { type DataTableColumn } from '../../components/DataTable.vue';
 import Dropdown, { type DropdownItem } from '../../components/Dropdown.vue';
 import FormInput from '../../components/FormInput.vue';
@@ -15,6 +16,27 @@ import { toast } from '../../components/toast';
 import Tooltip from '../../components/Tooltip.vue';
 
 setLayoutProps({ title: 'Componenti' });
+
+const gallery = usePage();
+const pagination = computed(() => {
+    const url = new URL(gallery.url, 'http://localhost');
+    const requested = Number(url.searchParams.get('page'));
+    const current = Number.isInteger(requested) ? Math.min(7, Math.max(1, requested)) : 1;
+    function pageUrl(page: number) {
+        url.searchParams.set('page', String(page));
+        return url.pathname + url.search + '#paginazione';
+    }
+    return {
+        current_page: current,
+        last_page: 7,
+        per_page: 10,
+        total: 67,
+        from: (current - 1) * 10 + 1,
+        to: Math.min(current * 10, 67),
+        prev_page_url: current > 1 ? pageUrl(current - 1) : null,
+        next_page_url: current < 7 ? pageUrl(current + 1) : null,
+    };
+});
 
 const buttonStatus = ref('');
 const buttonSizes = [
@@ -163,6 +185,10 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
             </template>
         </DataTable>
         <DataTable :columns="orderColumns" :rows="[]" row-key="code" caption="Ordini vuoti" />
+    </Card>
+
+    <Card id="paginazione" title="Paginazione">
+        <CatalogPager :page="pagination" label="Paginazione di esempio" preserve-state />
     </Card>
 
     <Card title="Toast">

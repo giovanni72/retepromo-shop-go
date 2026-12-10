@@ -82,7 +82,7 @@ onUnmounted(() => {
         @pointerleave="hoverLeave"
         @pointerenter="cancelClose"
     >
-        <ul class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-1 px-4 sm:px-6">
+        <ul class="mx-auto flex max-w-storefront flex-wrap items-center gap-x-1 px-4 sm:px-6">
             <li v-for="group in groups" :key="group.category.slug" @pointerenter="hoverOpen">
                 <Link
                     v-if="!group.columns.length"
@@ -103,7 +103,7 @@ onUnmounted(() => {
                         <Icon name="chevron-down" size="sm" class="group-open/panel:rotate-180" />
                     </summary>
                     <div class="store-mega-panel">
-                        <div class="mx-auto grid max-w-6xl gap-5 px-4 py-6 sm:px-6">
+                        <div class="mx-auto grid max-w-storefront gap-5 px-4 py-6 sm:px-6">
                             <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 pb-4">
                                 <h2 class="text-xl font-semibold text-zinc-900">{{ group.category.name }}</h2>
                                 <span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600">
@@ -209,7 +209,7 @@ onUnmounted(() => {
                         <Icon name="chevron-down" size="sm" class="group-open/panel:rotate-180" />
                     </summary>
                     <div class="store-mega-panel">
-                        <div class="mx-auto grid max-w-6xl gap-5 px-4 py-6 sm:px-6">
+                        <div class="mx-auto grid max-w-storefront gap-5 px-4 py-6 sm:px-6">
                             <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 pb-4">
                                 <h2 class="text-xl font-semibold text-zinc-900">{{ text('Marchi', 'Brands') }}</h2>
                                 <Link

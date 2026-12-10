@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import { Form, Link } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
@@ -39,7 +40,7 @@ watch(
         perPage.value = String(props.products.per_page);
     },
 );
-const { path, text } = useStoreLanguage();
+const { path, text, locale } = useStoreLanguage();
 const heading = computed(() => props.selectedCategory ?? props.selectedBrand);
 const title = computed(() =>
     props.scope === 'search'
@@ -304,19 +305,13 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                         : text('Nessun prodotto disponibile.', 'No products available.')
                 }}
             </p>
-            <nav
+            <CatalogPager
                 v-if="products.last_page > 1"
-                :aria-label="text('Pagine del catalogo', 'Catalogue pages')"
-                class="flex items-center gap-4"
-            >
-                <Link v-if="products.prev_page_url" :href="products.prev_page_url">{{
-                    text('Precedente', 'Previous')
-                }}</Link>
-                {{ text('Pagina', 'Page') }} {{ products.current_page }} {{ text('di', 'of') }} {{ products.last_page }}
-                <Link v-if="products.next_page_url" :href="products.next_page_url">{{
-                    text('Successiva', 'Next')
-                }}</Link>
-            </nav>
+                :page="products"
+                :label="text('Pagine del catalogo', 'Catalogue pages')"
+                :locale="locale"
+                :preserve-scroll="false"
+            />
         </div>
     </div>
 </template>

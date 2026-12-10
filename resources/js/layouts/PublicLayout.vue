@@ -111,7 +111,7 @@ watch(
         class="store-shell flex min-h-screen flex-col font-sans text-zinc-700"
     >
         <header class="store-header sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur">
-            <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6">
+            <div class="mx-auto flex h-16 max-w-storefront items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6">
                 <AppLogo :href="path('/')" />
 
                 <nav
@@ -151,7 +151,7 @@ watch(
                                 :aria-label="text('Ricerca nel catalogo', 'Catalogue search')"
                                 :action="path('/search')"
                                 method="get"
-                                class="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:px-6"
+                                class="mx-auto flex max-w-storefront items-center gap-2 px-4 py-3 sm:px-6"
                                 @success="closeSearch()"
                             >
                                 <label for="store-catalog-search" class="sr-only">
@@ -232,14 +232,14 @@ watch(
             <StoreCatalogNavigation />
         </header>
 
-        <main class="store-main mx-auto flex w-full max-w-6xl grow flex-col px-4 sm:px-6">
+        <main class="store-main mx-auto flex w-full max-w-storefront grow flex-col px-4 sm:px-6">
             <Toaster class="print:hidden" />
             <slot />
         </main>
 
         <footer class="border-t border-zinc-200 bg-white">
             <div
-                class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6"
+                class="mx-auto grid max-w-storefront gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6"
                 :class="footerPages.length ? 'lg:grid-cols-4' : 'lg:grid-cols-3'"
             >
                 <div class="flex flex-col gap-3">
@@ -297,7 +297,7 @@ watch(
             </div>
             <div class="border-t border-zinc-100">
                 <div
-                    class="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-x-6 gap-y-2 px-4 py-5 text-xs text-zinc-600 sm:px-6"
+                    class="mx-auto flex max-w-storefront flex-wrap items-baseline justify-between gap-x-6 gap-y-2 px-4 py-5 text-xs text-zinc-600 sm:px-6"
                 >
                     <span
                         >© {{ year }} {{ page.props.name }}.

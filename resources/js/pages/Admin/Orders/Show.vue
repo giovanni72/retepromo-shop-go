@@ -766,7 +766,7 @@ const canWrite = () => allowed('orders.write');
                     </dl>
                 </li>
             </ul>
-            <CatalogPager :page="events" label="Pagine cronologia ordine" />
+            <CatalogPager page-key="events_page" :page="events" label="Pagine cronologia ordine" />
         </Card>
     </div>
     <Card v-if="stockMovements.total" title="Movimenti di giacenza">
@@ -817,7 +817,7 @@ const canWrite = () => allowed('orders.write');
                 </tr>
             </tbody>
         </table>
-        <CatalogPager :page="stockMovements" label="Pagine movimenti di giacenza" />
+        <CatalogPager page-key="stock_page" :page="stockMovements" label="Pagine movimenti di giacenza" />
     </Card>
     <Card v-if="history.data.length" title="Storico commerciale">
         <ul class="divide-y divide-zinc-100">

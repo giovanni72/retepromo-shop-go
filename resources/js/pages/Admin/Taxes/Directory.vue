@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -113,24 +114,11 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
                 <Badge :variant="row.active ? 'cielo' : 'sabbia'">{{ row.active ? 'Attiva' : 'Disattivata' }}</Badge>
             </li>
         </ul>
-        <nav
+        <CatalogPager
             v-if="rows.last_page > 1"
-            :aria-label="'Pagine ' + title.plural.toLowerCase()"
-            class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 text-sm"
-        >
-            <Link
-                v-if="rows.prev_page_url"
-                :href="rows.prev_page_url"
-                class="font-semibold text-brand-800 hover:underline"
-                >Precedente</Link
-            >
-            <span>Pagina {{ rows.current_page }} di {{ rows.last_page }}</span>
-            <Link
-                v-if="rows.next_page_url"
-                :href="rows.next_page_url"
-                class="font-semibold text-brand-800 hover:underline"
-                >Successiva</Link
-            >
-        </nav>
+            :page="rows"
+            :label="'Pagine ' + title.plural.toLowerCase()"
+            :preserve-scroll="false"
+        />
     </Card>
 </template>

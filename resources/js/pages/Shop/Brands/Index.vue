@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -8,7 +9,7 @@ import { useStoreLanguage } from '../../../composables/storeLanguage';
 import type { Page, PublicBrand } from '../../../types/catalog';
 
 const props = defineProps<{ brands: Page<PublicBrand>; publicOrigin: string }>();
-const { path, text } = useStoreLanguage();
+const { path, text, locale } = useStoreLanguage();
 const title = computed(() => text('Marchi', 'Brands'));
 const local = computed(() => (props.brands.current_page > 1 ? '/brands?page=' + props.brands.current_page : '/brands'));
 </script>
@@ -35,27 +36,11 @@ const local = computed(() => (props.brands.current_page > 1 ? '/brands?page=' + 
         </li>
     </ul>
     <p v-else>{{ text('Nessun marchio disponibile.', 'No brands available.') }}</p>
-    <nav
+    <CatalogPager
         v-if="brands.last_page > 1"
-        :aria-label="text('Pagine dei marchi', 'Brand pages')"
-        class="flex flex-wrap items-center gap-4 text-sm"
-    >
-        <Link
-            v-if="brands.prev_page_url"
-            :href="brands.prev_page_url"
-            class="font-semibold text-brand-800 hover:underline"
-        >
-            {{ text('Precedente', 'Previous') }}
-        </Link>
-        <span
-            >{{ text('Pagina', 'Page') }} {{ brands.current_page }} {{ text('di', 'of') }} {{ brands.last_page }}</span
-        >
-        <Link
-            v-if="brands.next_page_url"
-            :href="brands.next_page_url"
-            class="font-semibold text-brand-800 hover:underline"
-        >
-            {{ text('Successiva', 'Next') }}
-        </Link>
-    </nav>
+        :page="brands"
+        :label="text('Pagine dei marchi', 'Brand pages')"
+        :locale="locale"
+        :preserve-scroll="false"
+    />
 </template>

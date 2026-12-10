@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogPager from '../catalog/CatalogPager.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -25,7 +26,7 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
-const { t } = useAdminLanguage();
+const { t, locale } = useAdminLanguage();
 const allowed = useAdminPermissions();
 const path = props.personal ? personalMediaPath : mediaPath;
 const canWrite = computed(() => props.personal || allowed('media.write'));
@@ -381,17 +382,11 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
         </li>
     </ul>
 
-    <nav
+    <CatalogPager
         v-if="listing.files.last_page > 1"
-        class="flex flex-wrap items-center gap-4 text-sm"
-        :aria-label="t('Pagine dei file', 'File pages')"
-    >
-        <Link v-if="listing.files.prev_page_url" :href="listing.files.prev_page_url" class="text-mare-800 underline">{{
-            t('Precedente', 'Previous')
-        }}</Link>
-        <span>{{ listing.files.current_page }} / {{ listing.files.last_page }}</span>
-        <Link v-if="listing.files.next_page_url" :href="listing.files.next_page_url" class="text-mare-800 underline">{{
-            t('Successiva', 'Next')
-        }}</Link>
-    </nav>
+        :page="listing.files"
+        :label="t('Pagine dei file', 'File pages')"
+        :locale="locale"
+        :preserve-scroll="false"
+    />
 </template>

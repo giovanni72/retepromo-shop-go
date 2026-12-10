@@ -74,7 +74,7 @@ function bestTier(product: CatalogCard) {
                 class="relative grid place-items-center overflow-hidden"
                 :class="[
                     product.image ? 'bg-white' : 'bg-brand-50',
-                    view === 'list' ? 'aspect-square sm:aspect-auto sm:min-h-48 sm:border-r' : 'aspect-square border-b',
+                    view === 'list' ? 'aspect-square sm:aspect-auto sm:min-h-48 sm:border-r' : 'aspect-[4/5] border-b',
                     'border-zinc-100',
                 ]"
             >

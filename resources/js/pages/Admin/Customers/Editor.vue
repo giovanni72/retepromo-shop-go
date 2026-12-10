@@ -330,7 +330,7 @@ function deleteBilling() {
                         </div>
                     </li>
                 </ul>
-                <CatalogPager :page="orders" label="Pagine storico ordini" preserve-state />
+                <CatalogPager page-key="orders_page" :page="orders" label="Pagine storico ordini" preserve-state />
             </Card>
         </template>
         <template #panel-access>
