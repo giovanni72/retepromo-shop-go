@@ -293,7 +293,7 @@ async function goToStep(next: Step) {
 }
 function choose(kind: Mode) {
     mode.value = kind;
-    void goToStep('quantity');
+    step.value = 'quantity';
 }
 function advance() {
     if (ready.value) void goToStep(steps.value[stepIndex.value + 1] ?? step.value);

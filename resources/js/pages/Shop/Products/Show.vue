@@ -367,7 +367,7 @@ function choosePhoto(event: MouseEvent, url: string) {
             </div>
             <nav
                 v-if="photos.length > 1"
-                class="flex gap-2 overflow-x-auto pb-1"
+                class="-m-1 flex gap-2 overflow-x-auto p-1"
                 :aria-label="text('Immagini prodotto', 'Product photos')"
             >
                 <a
