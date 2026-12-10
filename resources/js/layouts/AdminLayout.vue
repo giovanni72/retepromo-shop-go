@@ -29,23 +29,41 @@ watchEffect(() => {
 const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     { label: 'Dashboard', href: '/admin', icon: 'dashboard', exact: true },
     {
-        label: t('Prodotti', 'Products'),
-        href: '/admin/catalog/products',
+        label: t('Catalogo', 'Catalogue'),
         icon: 'tag',
-        permission: ['products.read'],
-        excludes: [koalaImportRoutes.products],
-    },
-    {
-        label: t('Categorie', 'Categories'),
-        href: '/admin/catalog/categories',
-        icon: 'tag',
-        permission: ['categories.read'],
-    },
-    {
-        label: t('Marchi', 'Brands'),
-        href: '/admin/catalog/brands',
-        icon: 'tag',
-        permission: ['brands.read'],
+        children: [
+            {
+                label: t('Prodotti', 'Products'),
+                href: '/admin/catalog/products',
+                permission: ['products.read'],
+                excludes: [koalaImportRoutes.products],
+            },
+            {
+                label: t('Marchi', 'Brands'),
+                href: '/admin/catalog/brands',
+                permission: ['brands.read'],
+            },
+            {
+                label: t('Categorie', 'Categories'),
+                href: '/admin/catalog/categories',
+                permission: ['categories.read'],
+            },
+            {
+                label: t('Opzioni', 'Options'),
+                href: '/admin/catalog/options',
+                permission: ['products.read'],
+            },
+            {
+                label: t('Attributi', 'Attributes'),
+                href: '/admin/catalog/attributes',
+                permission: ['products.read'],
+            },
+            {
+                label: t('Colori', 'Colours'),
+                href: '/admin/catalog/colors',
+                permission: ['products.read'],
+            },
+        ],
     },
     {
         label: t('Importazione Koala', 'Koala import'),
@@ -54,13 +72,11 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             {
                 label: t('Impostazioni', 'Settings'),
                 href: koalaImportRoutes.settings,
-                icon: 'settings',
                 permission: ['settings.read'],
             },
             {
                 label: t('Importazioni', 'Imports'),
                 href: koalaImportRoutes.index,
-                icon: 'document',
                 permission: ['products.write', 'categories.write', 'brands.write'],
                 matches: [koalaImportRoutes.products, koalaImportRoutes.taxonomy],
             },
@@ -98,18 +114,6 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         href: '/admin/content/pages',
         icon: 'settings',
         permission: ['pages.read'],
-    },
-    {
-        label: t('Attributi', 'Attributes'),
-        href: '/admin/catalog/attributes',
-        icon: 'tag',
-        permission: ['products.read'],
-    },
-    {
-        label: t('Colori', 'Colours'),
-        href: '/admin/catalog/colors',
-        icon: 'image',
-        permission: ['products.read'],
     },
     { label: t('Fiscalità', 'Taxes'), href: '/admin/settings/taxes', icon: 'settings', permission: ['taxes.read'] },
     { label: 'Email', href: '/admin/settings/email', icon: 'settings', permission: ['email.read'] },

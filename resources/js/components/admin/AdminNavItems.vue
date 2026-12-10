@@ -21,7 +21,13 @@ const page = usePage();
                 {{ item.label }}
             </summary>
             <div class="admin-submenu">
-                <NavLink v-for="child in item.children" :key="child.href" :item="child" variant="side" />
+                <!-- Icons mark only the top-level entries; submenu entries are plain labels. -->
+                <NavLink
+                    v-for="child in item.children"
+                    :key="child.href"
+                    :item="{ ...child, icon: undefined }"
+                    variant="side"
+                />
             </div>
         </details>
         <NavLink v-else :item="item" variant="side" />
