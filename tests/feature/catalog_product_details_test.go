@@ -39,14 +39,15 @@ func TestProductSpecificationsAndDirectedRecommendations(t *testing.T) {
 	admin.Get(fmt.Sprintf("%s/related-candidates?q=borraccia&product_id=%d", productsPath, sourceID)).AssertJSON([]any{})
 	admin.Get(productsPath+"/related-candidates?q=FUTU").AssertJSONPath("0.id", futureID)
 	source["revision"], source["related_mode"] = 0, "category"
-	source["description"], source["description_rich"] = "<p><strong>Acciaio</strong><script>hidden()</script></p>", true
+	const sizes = `<table><thead><tr><th scope="col"><p>Taglia</p></th></tr></thead><tbody><tr><th scope="row"><p>Larghezza</p></th><td colspan="2"><p>59,5</p></td></tr></tbody></table>`
+	source["description"], source["description_rich"] = "<p><strong>Acciaio</strong><script>hidden()</script></p>"+sizes, true
 	source["attributes"] = []map[string]any{{"attribute_id": attribute, "value": "500 ml", "value_en": "500 ml"}}
 	admin.PutJSON(editPath, source).AssertRedirect(editPath)
 	admin.Get(editPath).AssertProp("attributes.0.attribute_id", attribute).AssertProp("product.related_mode", "category")
 	shop.Get("/products/borraccia").AssertProp("specifications.0.group_name", "Dimensioni").
 		AssertProp("specifications.0.name", "Capacità").AssertProp("specifications.0.value", "500 ml").
 		AssertProp("related.0.slug", "accessorio").AssertProp("related.0.price_cents", 1000).
-		AssertProp("product.description_rich", true).AssertProp("product.description", "<p><strong>Acciaio</strong></p>")
+		AssertProp("product.description_rich", true).AssertProp("product.description", "<p><strong>Acciaio</strong></p>"+sizes)
 	admin.DeleteJSON(fmt.Sprintf("%s/items/%d", attributes, attribute), nil).AssertUnprocessable()
 	source["revision"], source["related_ids"] = 1, []int64{futureID}
 	admin.PutJSON(editPath, source).AssertRedirect(editPath)

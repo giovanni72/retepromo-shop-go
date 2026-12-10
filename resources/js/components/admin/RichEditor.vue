@@ -13,6 +13,7 @@ import {
 } from 'vue';
 
 import { useAdminLanguage } from '../../composables/adminLanguage';
+import Icon from '../Icon.vue';
 import Button from '../Button.vue';
 import FormField from '../FormField.vue';
 
@@ -53,61 +54,96 @@ const toolbar = computed(() => {
     const api = editor.value;
     if (!api) return [];
     return [
-        {
-            name: t('Grassetto', 'Bold'),
-            text: 'B',
-            active: api.isActive('bold'),
-            apply: () => api.chain().focus().toggleBold().run(),
-        },
-        {
-            name: t('Corsivo', 'Italic'),
-            text: 'I',
-            active: api.isActive('italic'),
-            apply: () => api.chain().focus().toggleItalic().run(),
-        },
-        {
-            name: t('Sottolineato', 'Underline'),
-            text: 'U',
-            active: api.isActive('underline'),
-            apply: () => api.chain().focus().toggleUnderline().run(),
-        },
-        {
-            name: t('Barrato', 'Strikethrough'),
-            text: 'S',
-            active: api.isActive('strike'),
-            apply: () => api.chain().focus().toggleStrike().run(),
-        },
-        {
-            name: t('Titolo', 'Heading'),
-            text: 'H2',
-            active: api.isActive('heading', { level: 2 }),
-            apply: () => api.chain().focus().toggleHeading({ level: 2 }).run(),
-        },
-        {
-            name: t('Sottotitolo', 'Subheading'),
-            text: 'H3',
-            active: api.isActive('heading', { level: 3 }),
-            apply: () => api.chain().focus().toggleHeading({ level: 3 }).run(),
-        },
-        {
-            name: t('Elenco puntato', 'Bulleted list'),
-            text: '•',
-            active: api.isActive('bulletList'),
-            apply: () => api.chain().focus().toggleBulletList().run(),
-        },
-        {
-            name: t('Elenco numerato', 'Numbered list'),
-            text: '1.',
-            active: api.isActive('orderedList'),
-            apply: () => api.chain().focus().toggleOrderedList().run(),
-        },
-        {
-            name: t('Citazione', 'Quote'),
-            text: '❝',
-            active: api.isActive('blockquote'),
-            apply: () => api.chain().focus().toggleBlockquote().run(),
-        },
-    ];
+        [
+            {
+                icon: 'paragraph',
+                name: t('Paragrafo', 'Paragraph'),
+                active: api.isActive('paragraph'),
+                apply: () => api.chain().focus().setParagraph().run(),
+            },
+            {
+                icon: 'heading2',
+                name: t('Titolo', 'Heading'),
+                active: api.isActive('heading', { level: 2 }),
+                apply: () => api.chain().focus().toggleHeading({ level: 2 }).run(),
+            },
+            {
+                icon: 'heading3',
+                name: t('Sottotitolo', 'Subheading'),
+                active: api.isActive('heading', { level: 3 }),
+                apply: () => api.chain().focus().toggleHeading({ level: 3 }).run(),
+            },
+        ],
+        [
+            {
+                icon: 'bold',
+                name: t('Grassetto', 'Bold'),
+                active: api.isActive('bold'),
+                apply: () => api.chain().focus().toggleBold().run(),
+            },
+            {
+                icon: 'italic',
+                name: t('Corsivo', 'Italic'),
+                active: api.isActive('italic'),
+                apply: () => api.chain().focus().toggleItalic().run(),
+            },
+            {
+                icon: 'underline',
+                name: t('Sottolineato', 'Underline'),
+                active: api.isActive('underline'),
+                apply: () => api.chain().focus().toggleUnderline().run(),
+            },
+            {
+                icon: 'strike',
+                name: t('Barrato', 'Strikethrough'),
+                active: api.isActive('strike'),
+                apply: () => api.chain().focus().toggleStrike().run(),
+            },
+        ],
+        [
+            {
+                icon: 'list',
+                name: t('Elenco puntato', 'Bulleted list'),
+                active: api.isActive('bulletList'),
+                apply: () => api.chain().focus().toggleBulletList().run(),
+            },
+            {
+                icon: 'orderedList',
+                name: t('Elenco numerato', 'Numbered list'),
+                active: api.isActive('orderedList'),
+                apply: () => api.chain().focus().toggleOrderedList().run(),
+            },
+            {
+                icon: 'quote',
+                name: t('Citazione', 'Quote'),
+                active: api.isActive('blockquote'),
+                apply: () => api.chain().focus().toggleBlockquote().run(),
+            },
+            { icon: 'link', name: t('Link', 'Link'), active: api.isActive('link'), apply: openLink },
+        ],
+        [
+            {
+                icon: 'clearFormat',
+                name: t('Rimuovi formattazione', 'Clear formatting'),
+                active: undefined,
+                apply: () => api.chain().focus().unsetAllMarks().clearNodes().run(),
+            },
+            {
+                icon: 'undo',
+                name: t('Annulla', 'Undo'),
+                active: undefined,
+                disabled: !api.can().undo(),
+                apply: () => api.chain().focus().undo().run(),
+            },
+            {
+                icon: 'redo',
+                name: t('Ripristina', 'Redo'),
+                active: undefined,
+                disabled: !api.can().redo(),
+                apply: () => api.chain().focus().redo().run(),
+            },
+        ],
+    ] as const;
 });
 
 function syncAttributes() {
@@ -304,51 +340,27 @@ watch([() => props.label, currentError], syncAttributes);
         <div v-show="mode === 'visual'" class="min-w-0 overflow-hidden rounded-lg border border-sabbia-700/40 bg-white">
             <div class="grid gap-2 border-b border-sabbia-700/30 bg-sabbia-200/50 px-2 py-2">
                 <div role="group" :aria-label="t('Formattazione', 'Formatting')" class="flex flex-wrap gap-1">
-                    <button
-                        v-for="tool in toolbar"
-                        :key="tool.text"
-                        type="button"
-                        class="rich-tool"
-                        :class="{
-                            italic: tool.text === 'I',
-                            underline: tool.text === 'U',
-                            'line-through': tool.text === 'S',
-                        }"
-                        :aria-label="tool.name"
-                        :title="tool.name"
-                        :aria-pressed="tool.active"
-                        @mousedown.prevent
-                        @click="tool.apply"
+                    <div
+                        v-for="group in toolbar"
+                        :key="group[0].icon"
+                        class="flex gap-0.5 border-sabbia-700/35 pr-1 last:pr-0 not-last:border-r"
                     >
-                        {{ tool.text }}
-                    </button>
-                    <button
-                        type="button"
-                        class="rich-tool"
-                        :aria-expanded="linkOpen"
-                        @mousedown.prevent
-                        @click="openLink"
-                    >
-                        {{ t('Link', 'Link') }}
-                    </button>
-                    <button
-                        type="button"
-                        class="rich-tool"
-                        :disabled="!editor?.can().undo()"
-                        @mousedown.prevent
-                        @click="editor?.chain().focus().undo().run()"
-                    >
-                        {{ t('Annulla', 'Undo') }}
-                    </button>
-                    <button
-                        type="button"
-                        class="rich-tool"
-                        :disabled="!editor?.can().redo()"
-                        @mousedown.prevent
-                        @click="editor?.chain().focus().redo().run()"
-                    >
-                        {{ t('Ripristina', 'Redo') }}
-                    </button>
+                        <button
+                            v-for="tool in group"
+                            :key="tool.icon"
+                            type="button"
+                            class="rich-tool"
+                            :aria-label="tool.name"
+                            :title="tool.name"
+                            :aria-pressed="tool.active"
+                            :aria-expanded="tool.icon === 'link' ? linkOpen : undefined"
+                            :disabled="'disabled' in tool && tool.disabled"
+                            @mousedown.prevent
+                            @click="tool.apply"
+                        >
+                            <Icon :name="tool.icon" size="md" />
+                        </button>
+                    </div>
                 </div>
                 <div
                     v-if="linkOpen"
@@ -411,9 +423,22 @@ watch([() => props.label, currentError], syncAttributes);
 @reference "../../../css/app.css";
 
 .rich-tool {
-    @apply min-h-9 min-w-9 rounded-md border border-sabbia-700/35 bg-white px-2 text-sm font-semibold text-zinc-800 hover:bg-cielo-200/60 focus-visible:outline-2 focus-visible:outline-mare-800 disabled:opacity-40 aria-pressed:border-mare-800 aria-pressed:bg-cielo-200 aria-pressed:text-mare-800;
+    @apply inline-flex size-9 items-center justify-center rounded-md border border-transparent text-sm font-semibold text-zinc-800 hover:bg-cielo-200/60 focus-visible:outline-2 focus-visible:outline-mare-800 disabled:opacity-40 aria-pressed:border-mare-800 aria-pressed:bg-cielo-200 aria-pressed:text-mare-800;
 }
 
+.rich-surface {
+    @apply overflow-x-auto;
+}
+.rich-surface :deep(table) {
+    @apply my-2 w-full border-collapse;
+}
+.rich-surface :deep(td),
+.rich-surface :deep(th) {
+    @apply min-w-14 border border-sabbia-700/40 px-2 py-1 text-left align-top;
+}
+.rich-surface :deep(th) {
+    @apply bg-sabbia-200/50 font-semibold;
+}
 .rich-surface :deep(.tiptap) {
     @apply min-w-0 whitespace-pre-wrap break-words px-3 py-2 leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mare-600;
     min-height: max(7rem, calc(var(--editor-lines) * 1.5rem));

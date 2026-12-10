@@ -1,7 +1,10 @@
 import { Editor, Node } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 
+const tableTags = ['table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'] as const;
+
 const visualTags = new Set([
+    ...tableTags,
     'p',
     'br',
     'h2',
@@ -21,6 +24,50 @@ const visualTags = new Set([
     'a',
     'hr',
 ]);
+
+function allowedCellAttribute(tag: string, name: string, value: string) {
+    if (tag === 'th' && name === 'scope') return ['row', 'col', 'rowgroup', 'colgroup'].includes(value);
+    return (tag === 'th' || tag === 'td') && ['colspan', 'rowspan'].includes(name) && /^(?:[1-9]\d?|100)$/.test(value);
+}
+
+// Keep section nodes and scoped headers so editing an imported size chart preserves its semantics.
+const tableContent = {
+    table: 'caption? thead? tbody+ tfoot?',
+    caption: 'inline*',
+    thead: 'tr+',
+    tbody: 'tr+',
+    tfoot: 'tr+',
+    tr: '(th | td)+',
+    th: 'block+',
+    td: 'block+',
+} as const;
+
+const tableNodes = tableTags.map((tag) =>
+    Node.create({
+        name: tag,
+        group: tag === 'table' ? 'block' : undefined,
+        content: tableContent[tag],
+        isolating: ['table', 'th', 'td'].includes(tag),
+        parseHTML: () => [{ tag }],
+        addAttributes() {
+            const names = tag === 'th' ? ['colspan', 'rowspan', 'scope'] : tag === 'td' ? ['colspan', 'rowspan'] : [];
+            return Object.fromEntries(
+                names.map((name) => [
+                    name,
+                    {
+                        default: null,
+                        parseHTML: (element: HTMLElement) => {
+                            const value = element.getAttribute(name);
+                            return value && allowedCellAttribute(tag, name, value) ? value : null;
+                        },
+                    },
+                ]),
+            );
+        },
+        renderHTML: ({ HTMLAttributes }) => [tag, HTMLAttributes, 0],
+    }),
+);
+
 const mediaID = /^[1-9]\d{0,18}$/;
 
 export function safeLink(value: string) {
@@ -54,6 +101,7 @@ export function visualSource(value: string, pageImages: boolean) {
         }
         if (!visualTags.has(tag)) return null;
         for (const { name, value } of element.attributes) {
+            if (allowedCellAttribute(tag, name, value)) continue;
             if (tag !== 'a' || name !== 'href' || !safeLink(value)) return null;
         }
     }
@@ -123,11 +171,13 @@ export function createEditor(
                     HTMLAttributes: { target: null, rel: null, class: null },
                 },
             }),
+            ...tableNodes,
             ...(pageImages ? [ManagedImage] : []),
         ],
         editorProps: {
             handlePaste(_view, event) {
-                if (!/<table\b/i.test(event.clipboardData?.getData('text/html') ?? '')) return false;
+                const html = event.clipboardData?.getData('text/html') ?? '';
+                if (!/<table\b/i.test(html) || visualSource(html, pageImages) !== null) return false;
                 event.preventDefault();
                 unsupportedPaste();
                 return true;
