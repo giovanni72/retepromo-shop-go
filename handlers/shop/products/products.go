@@ -189,7 +189,7 @@ func Show(r *web.Request) *web.Response {
 				}
 			}
 		}
-		if err := attachSwatches(r, item.BrandID, axes); err != nil {
+		if err := attachSwatches(r, item.ID, axes); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -310,20 +310,15 @@ func Image(r *web.Request) *web.Response {
 		WithHeader("ETag", etag).WithHeader("Cache-Control", cache)
 }
 
-func attachSwatches(ctx context.Context, brandID *int64, axes []publicAxis) error {
-	var ids []int64
-	for _, axis := range axes {
-		if axis.Kind == catalog.OptionColor {
-			for _, value := range axis.Values {
-				ids = append(ids, value.ID)
-			}
-		}
-	}
-	swatches, err := catalog.Swatches(ctx, brandID, ids)
+func attachSwatches(ctx context.Context, productID int64, axes []publicAxis) error {
+	swatches, err := catalog.ProductSwatches(ctx, productID)
 	if err != nil {
 		return err
 	}
 	for _, axis := range axes {
+		if axis.Kind != catalog.OptionColor {
+			continue
+		}
 		for i := range axis.Values {
 			axis.Values[i].Swatch = swatches[axis.Values[i].ID]
 		}

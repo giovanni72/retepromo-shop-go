@@ -154,10 +154,7 @@ func TestBrandColorsUpsertOnColourValues(t *testing.T) {
 	navy := catalogID(t, shop, "catalog_option_values", "name", "Navy")
 	shop.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": brand, "code": "32"}).
 		AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": nil})
-	swatches, err := catalog.Swatches(ctx, &brand, []int64{navy})
-	if err != nil || swatches[navy] == nil || swatches[navy].HexCodes[0] != "#1f2a45" {
-		t.Fatalf("unexpected brand swatch: %+v %v", swatches[navy], err)
-	}
+	shop.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": brand, "hex_codes": db.NewJSON([]string{"#1f2a45"})})
 
 	if _, err := db.Table("catalog_brand_colors").WhereEq("value_id", navy).WhereEq("brand_id", brand).
 		Update(ctx, db.Values{"hex_codes": db.NewJSON([]string{"#123456"}), "edited_at": date.Now(ctx)}); err != nil {

@@ -28,24 +28,24 @@ type Swatch struct {
 	Image    string   `json:"image"`
 }
 
-// Swatches resolves each value's look for a product's brand, falling back to the general colour.
-func Swatches(ctx context.Context, brandID *int64, valueIDs []int64) (map[int64]*Swatch, error) {
-	swatches := make(map[int64]*Swatch, len(valueIDs))
-	if len(valueIDs) == 0 {
-		return swatches, nil
-	}
+// SwatchImage is the swatch texture of a catalog_brand_colors row aliased c, as a public URL.
+const SwatchImage = "COALESCE('/catalog-media/' || c.media_id || '/thumbnail', c.image_key, '')"
+
+// ProductSwatches reads the swatch each colour of a product shows, as catalog_product_colors
+// resolved it: the brand colour first, else the general one.
+func ProductSwatches(ctx context.Context, productID int64) (map[int64]*Swatch, error) {
 	rows, err := db.Select[struct {
 		ValueID  int64             `db:"value_id"`
 		Code     string            `db:"code"`
 		HexCodes db.JSON[[]string] `db:"hex_codes"`
 		Image    string            `db:"image"`
-	}](ctx, `SELECT DISTINCT ON (value_id) value_id, code, hex_codes, COALESCE(image_key, '') AS image
-		FROM catalog_brand_colors
-		WHERE active AND value_id = ANY(?::bigint[]) AND (brand_id IS NULL OR brand_id = ?)
-		ORDER BY value_id, brand_id NULLS LAST`, valueIDs, brandID)
+	}](ctx, `SELECT pc.value_id, c.code, c.hex_codes, `+SwatchImage+` AS image
+		FROM catalog_product_colors pc JOIN catalog_brand_colors c ON c.id = pc.color_id
+		WHERE pc.product_id = ?`, productID)
 	if err != nil {
 		return nil, err
 	}
+	swatches := make(map[int64]*Swatch, len(rows))
 	for _, row := range rows {
 		swatches[row.ValueID] = &Swatch{Code: row.Code, HexCodes: row.HexCodes.V, Image: row.Image}
 	}

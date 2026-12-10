@@ -8,10 +8,12 @@ import FormSelect from '../../../components/FormSelect.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ColorSwatch from '../../../components/catalog/ColorSwatch.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
+import ImageField from '../../../components/media/ImageField.vue';
+import { previewUrl } from '../../../types/media';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page, Swatch } from '../../../types/catalog';
 
-type Color = Swatch & { id: number; active: boolean; imported: boolean; edited: boolean };
+type Color = Swatch & { id: number; media: string; active: boolean; imported: boolean; edited: boolean };
 type Value = { id: number; name: string; name_en: string; in_use: boolean; color: Color | null; general: Color | null };
 type Filter = { brand: number; q: string; missing: boolean };
 
@@ -21,7 +23,7 @@ const can = useAdminPermissions();
 const base = '/admin/catalog/colors';
 const search = ref(props.filter.q);
 const editing = ref<Value>();
-const form = useForm({ code: '', hex_codes: ['#000000'], active: true });
+const form = useForm({ code: '', hex_codes: ['#000000'], image: '', active: true });
 const removal = useForm({});
 
 const palettes = computed(() => [
@@ -58,6 +60,7 @@ function edit(value: Value) {
     const color = value.color;
     form.code = color?.code ?? '';
     form.hex_codes = [...(color?.hex_codes ?? value.general?.hex_codes ?? ['#000000'])];
+    form.image = color?.media ?? '';
     form.active = color?.active ?? true;
     void nextTick(() => document.getElementById('color-hex-0')?.focus());
 }
@@ -139,7 +142,12 @@ function remove(value: Value) {
                             <p class="break-words font-semibold">{{ value.name }}</p>
                             <p class="text-sm text-zinc-600">
                                 <template v-if="value.color">
-                                    {{ value.color.hex_codes?.join(' · ') }}
+                                    {{ value.color.hex_codes?.join(' · ')
+                                    }}{{
+                                        value.color.media
+                                            ? (value.color.hex_codes?.length ? ' · ' : '') + 'immagine'
+                                            : ''
+                                    }}
                                     <template v-if="value.color.code"> · codice {{ value.color.code }}</template>
                                     <template v-if="!value.color.active"> · disattivato</template>
                                     <template v-if="value.color.imported && value.color.edited">
@@ -182,7 +190,13 @@ function remove(value: Value) {
             <form class="grid gap-3" @submit.prevent="save">
                 <p class="text-sm text-zinc-600">{{ paletteName }}</p>
                 <div class="flex items-center gap-3">
-                    <ColorSwatch :swatch="{ code: form.code, hex_codes: form.hex_codes, image: '' }" />
+                    <ColorSwatch
+                        :swatch="{
+                            code: form.code,
+                            hex_codes: form.hex_codes,
+                            image: form.image ? previewUrl(form.image) : '',
+                        }"
+                    />
                     <span class="text-sm text-zinc-600">Anteprima</span>
                 </div>
                 <div v-for="(_, index) in form.hex_codes" :key="index" class="flex items-end gap-2">
@@ -201,7 +215,7 @@ function remove(value: Value) {
                         required
                     />
                     <Button
-                        v-if="form.hex_codes.length > 1"
+                        v-if="form.hex_codes.length > 1 || form.image"
                         type="button"
                         size="sm"
                         variant="sabbia"
@@ -211,6 +225,12 @@ function remove(value: Value) {
                         Togli
                     </Button>
                 </div>
+                <ImageField
+                    v-if="can('media.read')"
+                    v-model="form.image"
+                    label="Immagine (stampe, mimetico, texture)"
+                    :error="form.errors.image"
+                />
                 <p v-if="form.errors.hex_codes" role="alert" class="text-sm text-red-700">
                     {{ form.errors.hex_codes }}
                 </p>

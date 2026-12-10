@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
+	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/models"
@@ -36,6 +37,12 @@ func TestAdminManagesGeneralAndBrandColors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := db.Table("catalog_product_options").Insert(ctx, db.Values{"product_id": product, "option_id": color, "position": 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("catalog_brands").InsertGetID(ctx, db.Values{"name": "Generico", "slug": "generico"}); err != nil {
+		t.Fatal(err)
+	}
 	variant, err := db.Table("catalog_variants").InsertGetID(ctx, db.Values{"product_id": product, "sku": "TS-NAVY", "price_cents": 500,
 		"value_ids": db.NewJSON([]int64{navy}), "created_at": now, "updated_at": now})
 	if err != nil {
@@ -46,7 +53,8 @@ func TestAdminManagesGeneralAndBrandColors(t *testing.T) {
 	}
 
 	admin.Get(colors).AssertInertia("Admin/Catalog/Colors").AssertProp("values.total", 2).
-		AssertProp("values.data.0.name", "Lime").AssertProp("values.data.0.in_use", false).AssertProp("values.data.1.in_use", true)
+		AssertProp("values.data.0.name", "Navy").AssertProp("values.data.0.in_use", true).AssertProp("values.data.1.in_use", false).
+		AssertProp("brands.0.name", "Gildan").AssertPropMissing("brands.1")
 	navyURL := fmt.Sprintf("%s/%d", colors, navy)
 	admin.PutJSON(navyURL, map[string]any{"hex_codes": []string{" #1F2A44 "}, "code": "32", "active": true}).AssertRedirect(colors)
 	admin.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": nil, "code": "32"})
@@ -69,7 +77,7 @@ func TestAdminManagesGeneralAndBrandColors(t *testing.T) {
 	}
 	admin.DeleteJSON(navyURL, nil).AssertRedirect(colors)
 	admin.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": nil, "active": false, "imported": true})
-	admin.Get(colors).AssertProp("values.data.1.color.edited", true).AssertProp("values.data.1.color.active", false)
+	admin.Get(colors).AssertProp("values.data.0.color.edited", true).AssertProp("values.data.0.color.active", false)
 	admin.DeleteJSON(navyURL, nil).AssertNotFound()
 	if _, err := db.Table("catalog_brand_colors").WhereEq("value_id", navy).Delete(ctx); err != nil {
 		t.Fatal(err)
@@ -82,6 +90,14 @@ func TestAdminManagesGeneralAndBrandColors(t *testing.T) {
 	} {
 		admin.PutJSON(navyURL, invalid).AssertUnprocessable().AssertInvalid("hex_codes")
 	}
+	admin.PutJSON(navyURL, map[string]any{"image": "https://cdn.example.test/camo.png", "active": true}).AssertUnprocessable().AssertInvalid("image")
+	admin.PutJSON(navyURL, map[string]any{"image": "media:999999", "active": true}).AssertUnprocessable().AssertInvalid("image")
+	admin.WithHeader("Accept", "application/json").Upload(mediaFilesPath, nil, webtest.FakeImage("image", "camo.png", 40, 40)).AssertStatus(201)
+	camo := catalogID(t, admin, "media_files", "name", "camo.png")
+	admin.PutJSON(navyURL, map[string]any{"image": fmt.Sprintf("media:%d", camo), "hex_codes": []string{}, "active": true}).AssertRedirect(colors)
+	admin.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": nil, "media_id": camo, "hex_codes": db.NewJSON([]string{})})
+	admin.Get(colors).AssertProp("values.data.0.color.media", fmt.Sprintf("media:%d", camo)).
+		AssertProp("values.data.0.color.image", fmt.Sprintf("/catalog-media/%d/thumbnail", camo))
 	admin.PutJSON(fmt.Sprintf("%s/%d", colors, large), map[string]any{"hex_codes": []string{"#000000"}}).AssertNotFound()
 	admin.PutJSON(navyURL+"?brand=999999", map[string]any{"hex_codes": []string{"#000000"}}).AssertNotFound()
 

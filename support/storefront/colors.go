@@ -32,7 +32,7 @@ type CardColor struct {
 // holds the first variant photo of every colour and the winning swatch, brand first.
 func cardColors(ctx context.Context, products []int64) (map[int64][]CardColor, error) {
 	rows, err := db.Select[CardColor](ctx, `SELECT pc.product_id, pc.position, pc.value_id, pc.image, ov.name, ov.name_en,
-			c.code, COALESCE(c.hex_codes, '[]'::jsonb) AS hex_codes, COALESCE(c.image_key, '') AS look
+			c.code, COALESCE(c.hex_codes, '[]'::jsonb) AS hex_codes, `+catalog.SwatchImage+` AS look
 		FROM catalog_product_colors pc
 		JOIN catalog_option_values ov ON ov.id = pc.value_id
 		LEFT JOIN catalog_brand_colors c ON c.id = pc.color_id

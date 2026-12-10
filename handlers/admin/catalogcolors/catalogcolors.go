@@ -18,6 +18,7 @@ import (
 
 	"app/support/adminaccess"
 	"app/support/catalog"
+	"app/support/media"
 	"app/support/operationlog"
 )
 
@@ -67,6 +68,7 @@ type color struct {
 	Code     string            `json:"code"`
 	HexCodes db.JSON[[]string] `json:"hex_codes" db:"hex_codes"`
 	Image    string            `json:"image"`
+	Media    string            `json:"media"`
 	Active   bool              `json:"active"`
 	Imported bool              `json:"imported"`
 	Edited   bool              `json:"edited"`
@@ -89,7 +91,8 @@ func Index(r *web.Request) *web.Response {
 	if !f.valid() {
 		return web.Abort(400)
 	}
-	brands, err := db.Table("catalog_brands").Select("id", "name").OrderByRaw("lower(name)").OrderBy("id").Get[struct {
+	// Koala's "Generico" manufacturer is the general palette, so it is not offered as a brand.
+	brands, err := db.Table("catalog_brands").WhereRaw("lower(name) <> 'generico'").Select("id", "name").OrderByRaw("lower(name)").OrderBy("id").Get[struct {
 		ID   int64  `json:"id"`
 		Name string `json:"name"`
 	}](r)
@@ -115,9 +118,10 @@ func Index(r *web.Request) *web.Response {
 
 // listing shows every colour value for the general palette and, for a brand, the values its
 // products use or it has a colour for; "missing" keeps the used values that show no swatch yet.
+// "Used" means an active variant has the colour, as catalog_product_colors records.
 func listing(f filter) *db.Query {
-	const used = `EXISTS (SELECT 1 FROM catalog_variant_values vv JOIN catalog_variants cv ON cv.id = vv.variant_id
-		JOIN catalog_products p ON p.id = cv.product_id WHERE vv.value_id = v.id AND (? = 0 OR p.brand_id = ?))`
+	const used = `EXISTS (SELECT 1 FROM catalog_product_colors pc JOIN catalog_products p ON p.id = pc.product_id
+		WHERE pc.value_id = v.id AND (? = 0 OR p.brand_id = ?))`
 	query := db.Table("catalog_option_values AS v").Join("catalog_options AS o", "o.id", "=", "v.option_id").
 		WhereEq("o.kind", catalog.OptionColor).
 		WhereRaw("(? = '' OR strpos(lower(v.name), lower(?)) > 0 OR strpos(lower(v.name_en), lower(?)) > 0)", f.Search, f.Search, f.Search).
@@ -130,7 +134,8 @@ func listing(f filter) *db.Query {
 		query = query.WhereRaw(used, f.Brand, f.Brand).WhereRaw(`NOT EXISTS (SELECT 1 FROM catalog_brand_colors c
 			WHERE c.value_id = v.id AND c.active AND (c.brand_id IS NULL OR c.brand_id = ?))`, f.Brand)
 	}
-	return query.OrderByRaw("lower(v.name)").OrderBy("v.id")
+	// Koala creates every colour it knows ahead of the products, so the used ones come first.
+	return query.OrderByRaw(used+" DESC", f.Brand, f.Brand).OrderByRaw("lower(v.name)").OrderBy("v.id")
 }
 
 func attachColors(ctx context.Context, brand int64, rows []row) error {
@@ -141,10 +146,11 @@ func attachColors(ctx context.Context, brand int64, rows []row) error {
 	for i, row := range rows {
 		ids[i] = row.ID
 	}
-	colors, err := db.Table("catalog_brand_colors").WhereIn("value_id", ids).
+	colors, err := db.Table("catalog_brand_colors AS c").WhereIn("value_id", ids).
 		WhereRaw("(brand_id IS NULL OR brand_id = ?)", brand).
 		Select("id", "brand_id", "value_id", "code", "hex_codes", "active", "imported").
-		SelectRaw("COALESCE(image_key, '') AS image").SelectRaw("edited_at IS NOT NULL AS edited").Get[color](ctx)
+		SelectRaw(catalog.SwatchImage + " AS image").
+		SelectRaw("COALESCE('media:' || media_id, '') AS media").SelectRaw("edited_at IS NOT NULL AS edited").Get[color](ctx)
 	if err != nil {
 		return err
 	}
@@ -172,6 +178,7 @@ func Update(r *web.Request) *web.Response {
 	input, err := r.Bind[struct {
 		Code     string   `json:"code"`
 		HexCodes []string `json:"hex_codes"`
+		Image    string   `json:"image"`
 		Active   bool     `json:"active"`
 	}]()
 	if err != nil {
@@ -180,14 +187,28 @@ func Update(r *web.Request) *web.Response {
 	input.Code = strings.TrimSpace(input.Code)
 	var invalid validation.Errors
 	catalog.CheckText(&invalid, "code", input.Code, 40, false, false)
-	if len(input.HexCodes) < 1 || len(input.HexCodes) > 3 {
-		invalid.Add("hex_codes", "Indica da uno a tre colori.")
+	// Only library images: they are tracked as used and cannot be deleted while a swatch shows them.
+	image, validImage := media.ParseReference(&input.Image, func(string) bool { return false })
+	if !validImage {
+		invalid.Add("image", "Scegli un’immagine dalla libreria.")
+	}
+	if len(input.HexCodes) > 3 || (len(input.HexCodes) == 0 && image.MediaID == nil) {
+		invalid.Add("hex_codes", "Indica da uno a tre colori o scegli un’immagine.")
 	}
 	for i, hex := range input.HexCodes {
 		input.HexCodes[i] = strings.ToLower(strings.TrimSpace(hex))
 		if !hexCode.MatchString(input.HexCodes[i]) {
 			invalid.Add("hex_codes", "Usa colori nel formato #RRGGBB.")
 			break
+		}
+	}
+	if image.MediaID != nil && len(invalid) == 0 {
+		exists, err := db.Table("media_files").WhereEq("id", *image.MediaID).Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !exists {
+			invalid.Add("image", "Scegli un’immagine dalla libreria.")
 		}
 	}
 	if len(invalid) != 0 {
@@ -203,11 +224,11 @@ func Update(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		_, err := db.Exec(ctx, fmt.Sprintf(`INSERT INTO catalog_brand_colors (value_id, brand_id, code, hex_codes, active, edited_at, created_at, updated_at)
-			VALUES (?, ?::bigint, ?, ?::jsonb, ?, now(), now(), now())
-			ON CONFLICT %s DO UPDATE SET code = excluded.code, hex_codes = excluded.hex_codes, active = excluded.active,
-				edited_at = now(), updated_at = now()`, conflict(brand)),
-			value, brand, input.Code, db.NewJSON(input.HexCodes), input.Active)
+		_, err := db.Exec(ctx, fmt.Sprintf(`INSERT INTO catalog_brand_colors (value_id, brand_id, code, hex_codes, media_id, active, edited_at, created_at, updated_at)
+			VALUES (?, ?::bigint, ?, ?::jsonb, ?::bigint, ?, now(), now(), now())
+			ON CONFLICT %s DO UPDATE SET code = excluded.code, hex_codes = excluded.hex_codes, media_id = excluded.media_id,
+				image_key = NULL, active = excluded.active, edited_at = now(), updated_at = now()`, conflict(brand)),
+			value, brand, input.Code, db.NewJSON(input.HexCodes), image.MediaID, input.Active)
 		return err
 	})
 	if err != nil {

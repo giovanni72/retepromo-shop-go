@@ -132,6 +132,8 @@ func Usages(ctx context.Context, id int64) ([]Usage, error) {
 			use.Role = adminlocale.Text(ctx, "Variante", "Variant") + " " + *use.VariantSKU
 		case "banner":
 			use.Role = adminlocale.Text(ctx, "Banner home", "Home banner")
+		case "swatch":
+			use.Role = adminlocale.Text(ctx, "Pallino colore", "Colour swatch")
 		case "logo-brand":
 			use.Role = adminlocale.Text(ctx, "Logo marchio", "Brand logo")
 		case "page-en":
@@ -157,6 +159,8 @@ func useQuery() *db.Query {
 			Select("v.media_id", "v.product_id", "p.name").SelectRaw("'variant' AS role, v.sku AS variant_sku, NULL::text AS admin_url")).
 		UnionAll(db.Table("store_home_banners").Select("media_id").
 			SelectRaw("0::bigint AS product_id, label AS name, 'banner' AS role, NULL::text AS variant_sku, '/admin/content/banners'::text AS admin_url")).
+		UnionAll(db.Table("catalog_brand_colors AS c").Join("catalog_option_values AS v", "v.id", "=", "c.value_id").Select("c.media_id").
+			SelectRaw("0::bigint AS product_id, v.name, 'swatch' AS role, NULL::text AS variant_sku, '/admin/catalog/colors'::text AS admin_url")).
 		UnionAll(db.Table("catalog_brands").Select("logo_media_id AS media_id").
 			SelectRaw("0::bigint AS product_id, name, 'logo-brand' AS role, NULL::text AS variant_sku, '/admin/catalog/references'::text AS admin_url")).
 		UnionAll(PageImages.Join("store_pages AS page", "page.id", "=", "store_page_media.page_id").Select("store_page_media.media_id").
