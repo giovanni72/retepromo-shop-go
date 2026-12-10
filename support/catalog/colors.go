@@ -91,12 +91,14 @@ func SaveBrandColors(ctx context.Context, brandID *int64, colors []BrandColor) (
 	if brandID == nil {
 		target = "(value_id) WHERE brand_id IS NULL"
 	}
-	result, err := db.Exec(ctx, `INSERT INTO catalog_brand_colors (value_id, brand_id, code, hex_codes, created_at, updated_at)
-		SELECT v.id, ?::bigint, c.code, c.hex::jsonb, now(), now()
+	// A colour edited in admin is the shop's own from then on, so the import leaves it as it is.
+	result, err := db.Exec(ctx, `INSERT INTO catalog_brand_colors (value_id, brand_id, code, hex_codes, imported, created_at, updated_at)
+		SELECT v.id, ?::bigint, c.code, c.hex::jsonb, true, now(), now()
 		FROM unnest(?::text[], ?::text[], ?::text[]) AS c(name, code, hex)
 		JOIN catalog_option_values v ON v.option_id = ? AND lower(v.name) = lower(c.name)
 		ON CONFLICT `+target+` DO UPDATE SET code = excluded.code, hex_codes = excluded.hex_codes, updated_at = excluded.updated_at
-		WHERE (catalog_brand_colors.code, catalog_brand_colors.hex_codes) IS DISTINCT FROM (excluded.code, excluded.hex_codes)`,
+		WHERE catalog_brand_colors.edited_at IS NULL
+			AND (catalog_brand_colors.code, catalog_brand_colors.hex_codes) IS DISTINCT FROM (excluded.code, excluded.hex_codes)`,
 		brandID, names, codes, hexes, option)
 	if err != nil {
 		return 0, err

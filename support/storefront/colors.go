@@ -28,31 +28,17 @@ type CardColor struct {
 	Look      *string           `json:"-" db:"look"`
 }
 
-// cardColors reads the values of each product's first colour option that an active variant
-// uses, with the first variant photo of that colour and the brand swatch, else the general one.
+// cardColors reads each product's first colour option from catalog_product_colors, which already
+// holds the first variant photo of every colour and the winning swatch, brand first.
 func cardColors(ctx context.Context, products []int64) (map[int64][]CardColor, error) {
-	rows, err := db.Select[CardColor](ctx, `WITH choices AS (
-			SELECT cv.product_id, po.position, (cv.value_ids ->> (po.position - 1))::bigint AS value_id, cv.sku,
-				COALESCE('/catalog-media/' || cv.media_id || '/original', cv.image_key, '') AS image
-			FROM catalog_variants cv
-			JOIN catalog_product_options po ON po.product_id = cv.product_id
-			JOIN catalog_options o ON o.id = po.option_id AND o.kind = ?
-			WHERE cv.active AND cv.product_id = ANY(?::bigint[])
-				AND po.position = (SELECT min(first.position) FROM catalog_product_options first
-					JOIN catalog_options fo ON fo.id = first.option_id AND fo.kind = ? WHERE first.product_id = cv.product_id)
-		), used AS (
-			SELECT DISTINCT ON (product_id, value_id) product_id, position, value_id, image FROM choices
-			ORDER BY product_id, value_id, image = '', sku
-		)
-		SELECT u.product_id, u.position, u.value_id, u.image, ov.name, ov.name_en, s.code, COALESCE(s.hex_codes, '[]'::jsonb) AS hex_codes, s.look
-		FROM used u
-		JOIN catalog_option_values ov ON ov.id = u.value_id
-		JOIN catalog_products p ON p.id = u.product_id
-		LEFT JOIN LATERAL (SELECT c.code, c.hex_codes, COALESCE(c.image_key, '') AS look FROM catalog_brand_colors c
-			WHERE c.active AND c.value_id = u.value_id AND (c.brand_id IS NULL OR c.brand_id = p.brand_id)
-			ORDER BY c.brand_id NULLS LAST LIMIT 1) s ON true
-		ORDER BY u.product_id, ov.sort_order, lower(ov.name), ov.id`,
-		catalog.OptionColor, products, catalog.OptionColor)
+	rows, err := db.Select[CardColor](ctx, `SELECT pc.product_id, pc.position, pc.value_id, pc.image, ov.name, ov.name_en,
+			c.code, COALESCE(c.hex_codes, '[]'::jsonb) AS hex_codes, COALESCE(c.image_key, '') AS look
+		FROM catalog_product_colors pc
+		JOIN catalog_option_values ov ON ov.id = pc.value_id
+		LEFT JOIN catalog_brand_colors c ON c.id = pc.color_id
+		WHERE pc.product_id = ANY(?::bigint[])
+			AND pc.position = (SELECT min(first.position) FROM catalog_product_colors first WHERE first.product_id = pc.product_id)
+		ORDER BY pc.product_id, ov.sort_order, lower(ov.name), ov.id`, products)
 	if err != nil {
 		return nil, err
 	}

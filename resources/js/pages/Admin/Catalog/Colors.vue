@@ -11,7 +11,7 @@ import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page, Swatch } from '../../../types/catalog';
 
-type Color = Swatch & { id: number; active: boolean };
+type Color = Swatch & { id: number; active: boolean; imported: boolean; edited: boolean };
 type Value = { id: number; name: string; name_en: string; in_use: boolean; color: Color | null; general: Color | null };
 type Filter = { brand: number; q: string; missing: boolean };
 
@@ -71,7 +71,10 @@ function save() {
 }
 
 function remove(value: Value) {
-    if (!window.confirm(`Rimuovere il colore di «${value.name}» da ${paletteName.value}?`)) return;
+    const question = value.color?.imported
+        ? `Disattivare il colore di «${value.name}» in ${paletteName.value}? L’import Koala non lo riattiverà.`
+        : `Rimuovere il colore di «${value.name}» da ${paletteName.value}?`;
+    if (!window.confirm(question)) return;
     removal.delete(`${base}/${value.id}` + query(), {
         preserveScroll: true,
         onSuccess: () => {
@@ -139,6 +142,9 @@ function remove(value: Value) {
                                     {{ value.color.hex_codes?.join(' · ') }}
                                     <template v-if="value.color.code"> · codice {{ value.color.code }}</template>
                                     <template v-if="!value.color.active"> · disattivato</template>
+                                    <template v-if="value.color.imported && value.color.edited">
+                                        · modificato qui, l’import Koala non lo cambia</template
+                                    >
                                 </template>
                                 <template v-else-if="value.general">Usa il colore generale</template>
                                 <template v-else>Nessun colore</template>
@@ -157,7 +163,7 @@ function remove(value: Value) {
                             {{ value.color ? 'Modifica' : 'Imposta' }}
                         </Button>
                         <Button
-                            v-if="value.color"
+                            v-if="value.color && (value.color.active || !value.color.imported)"
                             type="button"
                             size="sm"
                             variant="sabbia"

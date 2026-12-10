@@ -16,19 +16,14 @@ func TestCatalogColorFamiliesFollowHexCodes(t *testing.T) {
 		`["#87ceeb"]`: "light-blue", `["#c8102e"]`: "red", `["#6d1a36"]`: "red", `["#f4a6c0"]`: "pink",
 		`["#e0218a"]`: "pink", `["#ff8c00"]`: "orange", `["#ffd700"]`: "yellow", `["#228b22"]`: "green",
 		`["#556b2f"]`: "green", `["#9caf88"]`: "green", `["#5c4033"]`: "brown", `["#f5f0dc"]`: "beige",
-		`["#e8d8b8"]`: "beige", `["#6a0dad"]`: "purple", `["#00093c"]`: "blue", `["#81186d"]`: "red", `["#4b2a5e"]`: "purple", `["#ffffff", "#1f2a44"]`: "multi", `[]`: "",
+		`["#e8d8b8"]`: "beige", `["#6a0dad"]`: "purple", `["#00093c"]`: "blue", `["#81186d"]`: "red", `["#4b2a5e"]`: "purple", `["#ffffff", "#1f2a44"]`: "blue,white,multi", `[]`: "",
 	} {
-		got, err := db.Select[*string](ctx, "SELECT catalog_color_family(?::jsonb)", hex)
+		got, err := db.Select[string](ctx, "SELECT array_to_string(catalog_color_families(?::jsonb), ',')", hex)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if family := ""; got[0] != nil {
-			family = *got[0]
-			if family != want {
-				t.Errorf("%s: famiglia %q, attesa %q", hex, family, want)
-			}
-		} else if want != "" {
-			t.Errorf("%s: nessuna famiglia, attesa %q", hex, want)
+		if got[0] != want {
+			t.Errorf("%s: famiglie %q, attese %q", hex, got[0], want)
 		}
 	}
 }

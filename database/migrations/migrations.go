@@ -107,4 +107,5 @@ var All = []db.Migration{
 	{Name: "2026_12_10_000097_record_brand_color_operations", Run: recordBrandColorOperations},
 	{Name: "2026_12_10_000098_add_catalog_color_families", Run: addCatalogColorFamilies},
 	{Name: "2026_12_10_000099_refine_catalog_color_families", Run: refineCatalogColorFamilies},
+	{Name: "2026_12_10_000100_materialize_catalog_product_colors", Run: materializeCatalogProductColors},
 }

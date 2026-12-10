@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -67,6 +68,8 @@ type color struct {
 	HexCodes db.JSON[[]string] `json:"hex_codes" db:"hex_codes"`
 	Image    string            `json:"image"`
 	Active   bool              `json:"active"`
+	Imported bool              `json:"imported"`
+	Edited   bool              `json:"edited"`
 }
 
 type row struct {
@@ -140,7 +143,8 @@ func attachColors(ctx context.Context, brand int64, rows []row) error {
 	}
 	colors, err := db.Table("catalog_brand_colors").WhereIn("value_id", ids).
 		WhereRaw("(brand_id IS NULL OR brand_id = ?)", brand).
-		Select("id", "brand_id", "value_id", "code", "hex_codes", "active").SelectRaw("COALESCE(image_key, '') AS image").Get[color](ctx)
+		Select("id", "brand_id", "value_id", "code", "hex_codes", "active", "imported").
+		SelectRaw("COALESCE(image_key, '') AS image").SelectRaw("edited_at IS NOT NULL AS edited").Get[color](ctx)
 	if err != nil {
 		return err
 	}
@@ -199,9 +203,10 @@ func Update(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		_, err := db.Exec(ctx, fmt.Sprintf(`INSERT INTO catalog_brand_colors (value_id, brand_id, code, hex_codes, active, created_at, updated_at)
-			VALUES (?, ?::bigint, ?, ?::jsonb, ?, now(), now())
-			ON CONFLICT %s DO UPDATE SET code = excluded.code, hex_codes = excluded.hex_codes, active = excluded.active, updated_at = now()`, conflict(brand)),
+		_, err := db.Exec(ctx, fmt.Sprintf(`INSERT INTO catalog_brand_colors (value_id, brand_id, code, hex_codes, active, edited_at, created_at, updated_at)
+			VALUES (?, ?::bigint, ?, ?::jsonb, ?, now(), now(), now())
+			ON CONFLICT %s DO UPDATE SET code = excluded.code, hex_codes = excluded.hex_codes, active = excluded.active,
+				edited_at = now(), updated_at = now()`, conflict(brand)),
 			value, brand, input.Code, db.NewJSON(input.HexCodes), input.Active)
 		return err
 	})
@@ -224,7 +229,13 @@ func Destroy(r *web.Request) *web.Response {
 		} else {
 			query = query.WhereEq("brand_id", f.Brand)
 		}
-		count, err := query.Delete(ctx)
+		// An imported colour stays as a switched-off row: deleting it would let the next import bring it back.
+		count, err := query.WhereEq("imported", true).WhereEq("active", true).
+			Update(ctx, db.Values{"active": false, "edited_at": date.Now(ctx), "updated_at": date.Now(ctx)})
+		if err != nil || count != 0 {
+			return err
+		}
+		count, err = query.WhereEq("imported", false).Delete(ctx)
 		if err == nil && count == 0 {
 			return sql.ErrNoRows
 		}

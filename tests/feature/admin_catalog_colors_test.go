@@ -63,6 +63,18 @@ func TestAdminManagesGeneralAndBrandColors(t *testing.T) {
 	admin.Get(colors+brandQuery+"&missing=1").AssertProp("values.total", 0)
 	admin.Get(fmt.Sprintf("%s/%d?missing=1", colors, navy)).AssertStatus(405)
 
+	if err := db.Table("catalog_brand_colors").Insert(ctx, db.Values{"value_id": navy, "code": "K1", "hex_codes": db.NewJSON([]string{"#000080"}),
+		"imported": true, "created_at": now, "updated_at": now}); err != nil {
+		t.Fatal(err)
+	}
+	admin.DeleteJSON(navyURL, nil).AssertRedirect(colors)
+	admin.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": nil, "active": false, "imported": true})
+	admin.Get(colors).AssertProp("values.data.1.color.edited", true).AssertProp("values.data.1.color.active", false)
+	admin.DeleteJSON(navyURL, nil).AssertNotFound()
+	if _, err := db.Table("catalog_brand_colors").WhereEq("value_id", navy).Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, invalid := range []map[string]any{
 		{"hex_codes": []string{"#abc"}, "active": true},
 		{"hex_codes": []string{}, "active": true},

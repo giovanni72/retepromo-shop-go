@@ -90,16 +90,22 @@ func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 	shop.Get("/products?view=list").AssertProp("filters.view", "list").AssertProp("products.first_page_url", "http://example.com/products?view=list&per_page=21&page=1")
 	shop.Get("/products").AssertProp("filters.view", "list")
 	shop.Get("/products?view=tabella").AssertStatus(400)
-	shop.Get("/products").AssertProp("colors", []string{"white", "multi"})
+	shop.Get("/products").AssertProp("colors", []string{"white", "grey", "blue", "multi"})
 	shop.Get("/products?color=white").AssertProp("products.total", 1).AssertProp("filters.color", "white").
 		AssertProp("products.first_page_url", "http://example.com/products?color=white&per_page=21&view=list&page=1")
-	shop.Get("/products?color=blue").AssertProp("products.total", 0).AssertProp("colors", []string{"white", "blue", "multi"})
+	shop.Get("/products?color=blue").AssertProp("products.total", 1)
+	shop.Get("/products?color=red").AssertProp("products.total", 0).AssertProp("colors", []string{"white", "grey", "red", "blue", "multi"})
 	shop.Get("/products?color=fucsia").AssertStatus(400)
 
 	if _, err := db.Table("catalog_brand_colors").WhereEq("id", brandNavy).Update(ctx, db.Values{"active": false}); err != nil {
 		t.Fatal(err)
 	}
 	shop.Get("/products/t-shirt").AssertProp("axes.0.values.0.swatch.hex_codes.0", "#000080")
+	shop.Get("/products").AssertProp("products.data.0.colors.0.swatch.hex_codes.0", "#000080").AssertProp("colors", []string{"white", "blue"})
+	if _, err := db.Table("catalog_variants").WhereEq("sku", fmt.Sprintf("TS-%d", lime)).Update(ctx, db.Values{"active": false}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/products").AssertProp("products.data.0.color_count", 2)
 
 	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(ctx, db.Values{"brand_id": nil}); err != nil {
 		t.Fatal(err)
@@ -152,4 +158,12 @@ func TestBrandColorsUpsertOnColourValues(t *testing.T) {
 	if err != nil || swatches[navy] == nil || swatches[navy].HexCodes[0] != "#1f2a45" {
 		t.Fatalf("unexpected brand swatch: %+v %v", swatches[navy], err)
 	}
+
+	if _, err := db.Table("catalog_brand_colors").WhereEq("value_id", navy).WhereEq("brand_id", brand).
+		Update(ctx, db.Values{"hex_codes": db.NewJSON([]string{"#123456"}), "edited_at": date.Now(ctx)}); err != nil {
+		t.Fatal(err)
+	}
+	colors[0].HexCodes = []string{"#abcdef"}
+	save(&brand, colors, 0)
+	shop.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": navy, "brand_id": brand, "hex_codes": db.NewJSON([]string{"#123456"})})
 }
