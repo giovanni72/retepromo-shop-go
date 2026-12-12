@@ -60,7 +60,12 @@ type StockMovement = {
     created_at: string;
 };
 const props = defineProps<{
-    artworks: { id: number; label: string; filename: string; lines: { id: number; name: string; code: string }[] }[];
+    artworks: {
+        id: number;
+        label: string;
+        filename: string;
+        lines: { id: number; name: string; code: string; quantity: number; variant: string }[];
+    }[];
     order: Order;
     events: Page<Event>;
     receiptStatus: string;
@@ -281,7 +286,15 @@ function save() {
     form.post(path + '/events', {
         preserveScroll: true,
         onSuccess: () =>
-            form.defaults({ action: '', request_key: '', reason: '', payment_reference: '', confirm: false }).reset(),
+            form
+                .defaults({
+                    action: '',
+                    request_key: '',
+                    reason: '',
+                    payment_reference: '',
+                    confirm: false,
+                })
+                .reset(),
     });
 }
 function fulfillmentRequest() {
@@ -322,7 +335,11 @@ const canWrite = () => allowed('orders.write');
                 <a :href="path + '/artwork/' + file.id" download class="underline">
                     {{ file.label }} · {{ file.filename }}
                     <span v-for="line in file.lines" :key="line.id" class="block text-sm">
-                        {{ line.name }} · {{ line.code }} · Riga originale #{{ line.id }}
+                        {{ line.name }} · {{ line.code }} <span v-if="line.variant">· {{ line.variant }}</span> <strong
+                            v-if="line.quantity"
+                            >· {{ line.quantity }} pz</strong
+                        >
+                        · Riga originale #{{ line.id }}
                     </span>
                 </a>
             </li>
@@ -361,7 +378,9 @@ const canWrite = () => allowed('orders.write');
                 <Button type="submit" :disabled="receipt.processing" variant="sabbia">Invia riepilogo</Button>
             </form>
         </div>
-        <p v-for="error in extraErrors" :key="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
+        <p v-for="error in extraErrors" :key="error" role="alert" class="text-sm text-red-700">
+            {{ error }}
+        </p>
     </div>
     <div
         v-if="orderForms?.stale || operationLost || paymentActionChanged"
@@ -383,7 +402,9 @@ const canWrite = () => allowed('orders.write');
     </div>
     <p v-if="receiptStatus" class="text-sm">Riepilogo via email · {{ receiptStatus }}</p>
     <Card v-if="onlinePayment" title="Pagamento online">
-        <p v-if="onlineRefund?.state !== 'succeeded'" class="text-sm">{{ onlinePaymentStatus[onlinePayment.state] }}</p>
+        <p v-if="onlineRefund?.state !== 'succeeded'" class="text-sm">
+            {{ onlinePaymentStatus[onlinePayment.state] }}
+        </p>
         <p v-if="onlineRefund" class="text-sm">{{ onlineRefundStatus[onlineRefund.state] }}</p>
         <p v-if="refundIssue && onlineRefund?.state === 'review'" class="text-sm text-zinc-600">
             {{
@@ -573,7 +594,9 @@ const canWrite = () => allowed('orders.write');
                 </div>
                 <div>
                     <dt class="font-semibold">Metodo</dt>
-                    <dd>{{ manualPayment.method_code === 'bank_transfer' ? 'Bonifico bancario' : 'Contrassegno' }}</dd>
+                    <dd>
+                        {{ manualPayment.method_code === 'bank_transfer' ? 'Bonifico bancario' : 'Contrassegno' }}
+                    </dd>
                 </div>
                 <div>
                     <dt class="font-semibold">Riferimento incasso</dt>
@@ -615,7 +638,9 @@ const canWrite = () => allowed('orders.write');
                 />
                 <input v-if="!enhanced" type="hidden" name="action" :value="form.action" />
                 <div v-if="!enhanced" class="flex flex-wrap justify-between gap-2 text-sm">
-                    <p class="font-semibold">{{ actions.find((item) => item.value === form.action)?.label }}</p>
+                    <p class="font-semibold">
+                        {{ actions.find((item) => item.value === form.action)?.label }}
+                    </p>
                     <Link :href="path" class="font-semibold text-brand-800 hover:underline">Cambia operazione</Link>
                 </div>
                 <FormSelect
@@ -633,7 +658,8 @@ const canWrite = () => allowed('orders.write');
                 </p>
                 <template v-if="form.action === 'payment'">
                     <p class="text-sm">
-                        Importo da registrare: <strong>{{ minorMoney(order.gross_cents, order.currency) }}</strong>
+                        Importo da registrare:
+                        <strong>{{ minorMoney(order.gross_cents, order.currency) }}</strong>
                     </p>
                     <ModelInput
                         id="manual-payment-reference"
@@ -689,7 +715,9 @@ const canWrite = () => allowed('orders.write');
                     ><FormCheckbox v-model="form.confirm" name="confirm" value="true" required /> Confermo
                     l’operazione</label
                 >
-                <p v-if="eventErrors.confirm" role="alert" class="text-sm text-red-700">{{ eventErrors.confirm }}</p>
+                <p v-if="eventErrors.confirm" role="alert" class="text-sm text-red-700">
+                    {{ eventErrors.confirm }}
+                </p>
                 <p v-if="eventErrors.request_key" role="alert" class="text-sm text-red-700">
                     {{ eventErrors.request_key }}
                 </p>

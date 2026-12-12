@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PrintBreakdown from './PrintBreakdown.vue';
+import ConfigurationDetails from './ConfigurationDetails.vue';
 import { Link, router, useHttp, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
 
@@ -8,7 +8,7 @@ import CatalogImage from '../catalog/CatalogImage.vue';
 import Icon from '../Icon.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 import { useStoreMoney } from '../../composables/storeMoney';
-import { cartProductPath, type CartLine, type CartQuote } from '../../types/cart';
+import { groupCartLines, cartProductPath, type CartLine, type CartQuote } from '../../types/cart';
 
 type Summary = {
     quote: CartQuote;
@@ -32,8 +32,12 @@ const opened = ref(false);
 const error = ref('');
 const removing = ref<number>();
 const reader = useHttp<Record<string, never>, Summary>({});
-const removal = useHttp<{ country: string; revision: number }, Summary>({ country: '', revision: 0 });
+const removal = useHttp<{ country: string; revision: number }, Summary>({
+    country: '',
+    revision: 0,
+});
 const quantity = computed(() => page.props.cartQuantity ?? 0);
+const groups = computed(() => groupCartLines(summary.value?.quote.lines ?? []));
 const changedPrices = computed(() => new Set(summary.value?.quote.changed_price_ids));
 const country = computed(
     () => page.props.quote?.cart?.country || page.props.quote?.country || page.props.tariff?.country || '',
@@ -143,7 +147,7 @@ async function remove(line: CartLine, index: number) {
     removal.country = summary.value.quote.country;
     removal.revision = summary.value.revision;
     try {
-        receive(await removal.delete(path('/cart/items/' + line.id + '?view=minicart')));
+        receive(await removal.delete(path('/cart/items/' + line.id + '?view=minicart&configuration=true')));
     } catch {
         const message =
             removal.errors.revision || text('Impossibile rimuovere l’articolo.', 'Unable to remove the item.');
@@ -212,7 +216,9 @@ async function remove(line: CartLine, index: number) {
                 <p v-if="summary" class="sr-only" role="status">
                     {{ text(`${summary.quantity} pezzi nel carrello`, `${summary.quantity} items in the cart`) }}
                 </p>
-                <p v-if="error" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-800">{{ error }}</p>
+                <p v-if="error" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                    {{ error }}
+                </p>
                 <Button v-if="error && !summary" variant="sabbia" class="mt-3" @click="load">
                     {{ text('Riprova', 'Retry') }}
                 </Button>
@@ -236,7 +242,7 @@ async function remove(line: CartLine, index: number) {
                     </p>
                     <ul v-else class="divide-y divide-zinc-200">
                         <li
-                            v-for="(line, index) in summary.quote.lines"
+                            v-for="({ first: line, ...group }, index) in groups"
                             :key="line.id"
                             class="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-start gap-3 py-3 first:pt-1"
                         >
@@ -244,8 +250,8 @@ async function remove(line: CartLine, index: number) {
                                 class="grid size-14 place-items-center overflow-hidden rounded-md border border-zinc-200 bg-zinc-50 text-zinc-400"
                             >
                                 <CatalogImage
-                                    v-if="line.image"
-                                    :url="line.image"
+                                    v-if="group.image || line.image"
+                                    :url="group.image || line.image!"
                                     slot-size="preview"
                                     alt=""
                                     class="size-full object-contain"
@@ -262,17 +268,26 @@ async function remove(line: CartLine, index: number) {
                                 >
                                 <p v-else class="break-words font-semibold leading-tight">{{ name(line) }}</p>
                                 <p class="break-words text-xs text-zinc-600">
-                                    {{ line.code }} · {{ text('Qtà', 'Qty') }} {{ line.quantity }}
+                                    {{ group.code }} · {{ text('Qtà', 'Qty') }} {{ group.quantity }}
                                 </p>
-                                <PrintBreakdown :prints="line.prints" />
-                                <p v-if="line.issue" class="text-xs text-red-800">{{ line.issue }}</p>
-                                <p v-if="changedPrices.has(line.id)" class="text-xs font-medium text-cielo-900">
+                                <p v-if="group.unit !== null" class="text-xs">
+                                    {{ money(group.unit) }} / {{ text('pz', 'pc') }}
+                                </p>
+                                <ConfigurationDetails :members="group.members" />
+                                <p v-if="group.issue" class="text-xs text-red-800">{{ group.issue }}</p>
+                                <p
+                                    v-if="group.members.some(({ line: member }) => changedPrices.has(member.id))"
+                                    class="text-xs font-medium text-cielo-900"
+                                >
                                     {{ text('Prezzo o IVA aggiornati', 'Price or VAT updated') }}
                                 </p>
                             </div>
                             <div class="grid justify-items-end gap-1 text-right">
-                                <p v-if="line.totals" class="whitespace-nowrap text-sm font-semibold tabular-nums">
-                                    {{ money(line.totals.gross) }}
+                                <p
+                                    v-if="group.gross !== null"
+                                    class="whitespace-nowrap text-sm font-semibold tabular-nums"
+                                >
+                                    {{ money(group.gross) }}
                                 </p>
                                 <button
                                     type="button"
@@ -281,8 +296,8 @@ async function remove(line: CartLine, index: number) {
                                     :disabled="removing !== undefined"
                                     :aria-label="
                                         text(
-                                            `Rimuovi ${name(line)} · ${line.code}`,
-                                            `Remove ${name(line)} · ${line.code}`,
+                                            `Rimuovi ${name(line)} · ${group.code}`,
+                                            `Remove ${name(line)} · ${group.code}`,
                                         )
                                     "
                                     @click="remove(line, index)"

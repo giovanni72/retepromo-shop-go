@@ -9,6 +9,7 @@ import type {
     QuotePrices,
     QuoteVariant,
 } from '../../types/productQuote';
+import { averageGross } from '../../types/cart';
 import { minorMoney } from '../../types/catalog';
 import ColorSwatch from './ColorSwatch.vue';
 import FormFile from '../FormFile.vue';
@@ -256,11 +257,7 @@ const quote = computed<ProductQuote | null>(() => {
     };
 });
 watch(quote, (value) => emit('change', value), { immediate: true });
-const avg = computed(() =>
-    quote.value
-        ? (BigInt(quote.value.totalGross) + BigInt(Math.floor(quote.value.quantity / 2))) / BigInt(quote.value.quantity)
-        : null,
-);
+const avg = computed(() => (quote.value ? averageGross(quote.value.totalGross, quote.value.quantity) : null));
 const steps = computed<Step[]>(() => {
     const visible: Step[] = props.catalog.minimum === null ? [] : ['supply'];
     visible.push('quantity');
@@ -797,7 +794,8 @@ function restart() {
                             "
                             class="text-xs text-zinc-600"
                         >
-                            {{ t('Per la stampa servono almeno', 'Printing needs at least') }} {{ catalog.minimum }}
+                            {{ t('Per la stampa servono almeno', 'Printing needs at least') }}
+                            {{ catalog.minimum }}
                             {{ t('pezzi.', 'pieces.') }}
                         </p>
                         <div
@@ -833,7 +831,9 @@ function restart() {
                                 )
                             }}
                         </p>
-                        <p v-if="busy" class="text-xs text-zinc-600">{{ t('Calcolo in corso…', 'Updating quote…') }}</p>
+                        <p v-if="busy" class="text-xs text-zinc-600">
+                            {{ t('Calcolo in corso…', 'Updating quote…') }}
+                        </p>
                         <div v-if="failure" class="grid gap-2">
                             <p role="alert" class="text-xs text-red-700">{{ failure }}</p>
                             <Button size="sm" variant="secondary" @click="retry++">{{

@@ -137,8 +137,9 @@ func change(r *web.Request, remove bool) *web.Response {
 		return web.Fail(err)
 	}
 	var query struct {
-		View  string `json:"view"`
-		Scope string `json:"scope"`
+		View          string `json:"view"`
+		Scope         string `json:"scope"`
+		Configuration bool   `json:"configuration"`
 	}
 	if err := r.QueryInto(&query); err != nil {
 		return web.Fail(err)
@@ -155,6 +156,7 @@ func change(r *web.Request, remove bool) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	removeGroup := remove && query.Configuration
 	var currentOwner cart.Owner
 	var pending bool
 	switch query.Scope {
@@ -186,6 +188,9 @@ func change(r *web.Request, remove bool) *web.Response {
 			return catalog.Invalid("revision", shoplocale.Text(ctx, "Il carrello è cambiato. Ricaricalo e riprova.", "The cart has changed. Reload it and try again."))
 		}
 		if remove {
+			if removeGroup && item.ConfigurationID != "" {
+				query = cart.Items.WhereEq("cart_id", current.ID).WhereEq("configuration_id", item.ConfigurationID)
+			}
 			_, err = query.Delete(ctx)
 		} else {
 			offer, lookupErr := cart.Lookup(ctx, item.ProductID, item.VariantID)

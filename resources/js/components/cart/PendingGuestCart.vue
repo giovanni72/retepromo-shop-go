@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import PrintBreakdown from './PrintBreakdown.vue';
+import ConfigurationDetails from './ConfigurationDetails.vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import ModelInput from '../catalog/ModelInput.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
-import { cartProductPath, type CartLine, type PendingGuestCart } from '../../types/cart';
+import { groupCartLines, cartProductPath, type CartLine, type PendingGuestCart } from '../../types/cart';
 
 const props = defineProps<{ cart: PendingGuestCart; country: string; csrfToken: string }>();
 const { locale, path, text } = useStoreLanguage();
+const groups = computed(() => groupCartLines(props.cart.lines));
 const page = usePage();
 const quantities = ref<Record<number, number | null>>({});
 watch(
@@ -26,7 +27,11 @@ watch(
     },
     { immediate: true },
 );
-const item = useForm({ quantity: null as number | null, revision: props.cart.revision, country: props.country });
+const item = useForm({
+    quantity: null as number | null,
+    revision: props.cart.revision,
+    country: props.country,
+});
 const merger = useForm({ guest_revision: props.cart.revision, country: props.country });
 
 function save(line: CartLine, remove = false) {
@@ -75,11 +80,7 @@ function merge() {
             }}
         </p>
         <ul v-if="cart.lines.length" class="divide-y divide-zinc-200">
-            <li
-                v-for="line in cart.lines"
-                :key="line.id"
-                class="flex flex-col gap-3 py-3 sm:flex-row sm:items-end sm:justify-between"
-            >
+            <li v-for="{ first: line, ...group } in groups" :key="line.id" class="flex flex-col gap-3 py-3">
                 <div class="min-w-0">
                     <Link
                         v-if="line.slug"
@@ -89,53 +90,57 @@ function merge() {
                     >
                     <p v-else class="break-words font-semibold text-zinc-900">{{ line.name }}</p>
                     <p class="break-words text-sm text-zinc-600">
-                        {{ line.code }} · {{ text('Qtà', 'Qty') }} {{ line.quantity }}
+                        {{ group.code }} · {{ text('Qtà', 'Qty') }} {{ group.quantity }}
                     </p>
-                    <PrintBreakdown :prints="line.prints" />
-                    <p v-if="line.issue" class="text-sm text-red-800">{{ line.issue }}</p>
+
+                    <p v-if="!line.configuration_id && line.issue" class="text-sm text-red-800">
+                        {{ line.issue }}
+                    </p>
                 </div>
-                <div class="flex shrink-0 flex-wrap items-end gap-2">
-                    <form
-                        v-if="line.slug"
-                        class="flex flex-wrap items-end gap-2"
-                        method="post"
-                        :action="path(`/cart/items/${line.id}?scope=guest`)"
-                        @submit.prevent="save(line)"
-                    >
-                        <input type="hidden" name="_method" value="PUT" />
-                        <input type="hidden" name="_token" :value="csrfToken" />
-                        <input type="hidden" name="revision" :value="cart.revision" />
-                        <input type="hidden" name="country" :value="country" />
-                        <ModelInput
-                            :id="'guest-quantity-' + line.id"
-                            v-model="quantities[line.id]"
-                            name="quantity"
-                            :label="text('Quantità ospite', 'Guest quantity')"
-                            type="number"
-                            :min="line.first_quantity"
-                            :step="line.packs"
-                            max="999999"
-                            class="w-28"
-                            required
-                        />
-                        <Button variant="sabbia" type="submit" :disabled="item.processing || merger.processing">
-                            {{ text('Aggiorna', 'Update') }}
-                        </Button>
-                    </form>
-                    <form
-                        method="post"
-                        :action="path(`/cart/items/${line.id}?scope=guest`)"
-                        @submit.prevent="save(line, true)"
-                    >
-                        <input type="hidden" name="_method" value="DELETE" />
-                        <input type="hidden" name="_token" :value="csrfToken" />
-                        <input type="hidden" name="revision" :value="cart.revision" />
-                        <input type="hidden" name="country" :value="country" />
-                        <Button variant="sabbia" type="submit" :disabled="item.processing || merger.processing">
-                            {{ text('Rimuovi', 'Remove') }}
-                        </Button>
-                    </form>
-                </div>
+                <ConfigurationDetails :members="group.members" expanded v-slot="{ line: member }">
+                    <div class="flex shrink-0 flex-wrap items-end gap-2">
+                        <form
+                            v-if="member.slug"
+                            class="flex flex-wrap items-end gap-2"
+                            method="post"
+                            :action="path(`/cart/items/${member.id}?scope=guest`)"
+                            @submit.prevent="save(member)"
+                        >
+                            <input type="hidden" name="_method" value="PUT" />
+                            <input type="hidden" name="_token" :value="csrfToken" />
+                            <input type="hidden" name="revision" :value="cart.revision" />
+                            <input type="hidden" name="country" :value="country" />
+                            <ModelInput
+                                :id="'guest-quantity-' + member.id"
+                                v-model="quantities[member.id]"
+                                name="quantity"
+                                :label="text('Quantità ospite', 'Guest quantity')"
+                                type="number"
+                                :min="member.first_quantity"
+                                :step="member.packs"
+                                max="999999"
+                                class="w-28"
+                                required
+                            />
+                            <Button variant="sabbia" type="submit" :disabled="item.processing || merger.processing">
+                                {{ text('Aggiorna', 'Update') }}
+                            </Button>
+                        </form>
+                        <form
+                            method="post"
+                            :action="path(`/cart/items/${member.id}?scope=guest`)"
+                            @submit.prevent="save(member, true)"
+                        >
+                            <input type="hidden" name="_method" value="DELETE" />
+                            <input type="hidden" name="_token" :value="csrfToken" />
+                            <input type="hidden" name="revision" :value="cart.revision" />
+                            <input type="hidden" name="country" :value="country" />
+                            <Button variant="sabbia" type="submit" :disabled="item.processing || merger.processing">
+                                {{ text('Rimuovi', 'Remove') }}
+                            </Button>
+                        </form>
+                    </div>
+                </ConfigurationDetails>
             </li>
         </ul>
         <form method="post" :action="path('/cart/merge')" @submit.prevent="merge">

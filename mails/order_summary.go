@@ -6,6 +6,7 @@ import (
 )
 
 type OrderReceiptItem struct {
+	Variants      []string `json:",omitempty"`
 	Name          string
 	Quantity      int
 	GrossCents    int64
@@ -40,9 +41,20 @@ func (summary OrderMailSummary) write(body *strings.Builder, locale string) {
 	for _, item := range summary.Items {
 		fmt.Fprintf(body, "%d × %s", item.Quantity, item.Name)
 		if !item.AmountUnknown {
+			if len(item.Variants) > 0 && item.Quantity > 0 {
+				quantity := int64(item.Quantity)
+				unit := item.GrossCents / quantity
+				if item.GrossCents%quantity >= (quantity+1)/2 {
+					unit++
+				}
+				fmt.Fprintf(body, localized(locale, " · %s al pezzo", " · %s per piece"), localMoney(unit, summary.Currency, locale))
+			}
 			fmt.Fprintf(body, " · %s", localMoney(item.GrossCents, summary.Currency, locale))
 		}
 		body.WriteByte('\n')
+		for _, variant := range item.Variants {
+			fmt.Fprintf(body, "  - %s\n", variant)
+		}
 	}
 	if summary.ShippingName != "" {
 		fmt.Fprintf(body, localized(locale, "\nConsegna: %s\n", "\nDelivery: %s\n"), summary.ShippingName)

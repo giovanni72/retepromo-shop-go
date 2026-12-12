@@ -13,6 +13,7 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/support/cart"
 	"app/support/shoplocale"
 )
 
@@ -251,18 +252,53 @@ func orderMailSummary(snapshot Snapshot, locale string) mails.OrderMailSummary {
 	if coupon := snapshot.Coupon; coupon != nil {
 		summary.CouponCode, summary.CouponCents = coupon.Code, coupon.Discount
 	}
+	groups := make(map[string]int)
 	for _, line := range snapshot.Lines {
-		item := mails.OrderReceiptItem{Name: line.Name, Quantity: line.Quantity, AmountUnknown: line.Totals == nil}
-		if locale == "en" && line.NameEN != "" {
-			item.Name = line.NameEN
+		index, found := groups[line.ConfigurationID]
+		if !found {
+			index = len(summary.Items)
+			name := line.Name
+			if locale == "en" && line.NameEN != "" {
+				name = line.NameEN
+			}
+			if line.ConfigurationID != "" {
+				groups[line.ConfigurationID] = index
+				if line.ProductCode != "" {
+					name += " · " + line.ProductCode
+				}
+			}
+			for _, print := range line.Prints {
+				name += " · " + print.Position + " · " + strings.TrimSpace(print.Technique+" "+print.Format)
+			}
+			summary.Items = append(summary.Items, mails.OrderReceiptItem{Name: name})
 		}
-		for _, print := range line.Prints {
-			item.Name += " · " + print.Position + " · " + strings.TrimSpace(print.Technique+" "+print.Format)
-		}
+		item := &summary.Items[index]
+		item.Quantity += line.Quantity
 		if line.Totals != nil {
-			item.GrossCents = line.Totals.Gross
+			item.GrossCents += line.Totals.Gross
+		} else {
+			item.AmountUnknown = true
 		}
-		summary.Items = append(summary.Items, item)
+		if line.ConfigurationID != "" || len(line.VariantValues) > 0 {
+			item.Variants = append(item.Variants, mailVariant(line, locale))
+		}
 	}
 	return summary
+}
+
+func mailVariant(line cart.Line, locale string) string {
+	parts := []string{fmt.Sprintf("%d × %s", line.Quantity, line.Code)}
+	for _, value := range line.VariantValues {
+		axis, name := value.Axis, value.Name
+		if locale == "en" {
+			if value.AxisEN != "" {
+				axis = value.AxisEN
+			}
+			if value.NameEN != "" {
+				name = value.NameEN
+			}
+		}
+		parts = append(parts, axis+" "+name)
+	}
+	return strings.Join(parts, " · ")
 }

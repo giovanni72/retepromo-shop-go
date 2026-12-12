@@ -2,8 +2,8 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 
-import PrintBreakdown from '../../../components/cart/PrintBreakdown.vue';
-import type { CartLine } from '../../../types/cart';
+import ConfigurationDetails from '../../../components/cart/ConfigurationDetails.vue';
+import { groupCartLines, type CartLine } from '../../../types/cart';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
@@ -61,6 +61,7 @@ const props = defineProps<{
     csrfToken: string;
     reviewError?: string;
 }>();
+const groups = computed(() => groupCartLines(props.quote.cart.lines));
 const methods = useForm({ ...props.selection, cart_revision: props.cartRevision });
 const quotedShipping = computed(() => props.quote.shipping.find((method) => method.id === props.selection.shipping));
 const quotedPayment = computed(() => props.quote.payment.find((method) => method.id === props.selection.payment));
@@ -101,7 +102,9 @@ const hasReview = computed(
 function confirm() {
     if (!hasReview.value || confirmation.processing) return;
     confirmation.review_token = props.reviewToken ?? '';
-    confirmation.post(path(props.signedIn ? '/checkout/orders' : '/checkout/guest-orders'), { preserveScroll: true });
+    confirmation.post(path(props.signedIn ? '/checkout/orders' : '/checkout/guest-orders'), {
+        preserveScroll: true,
+    });
 }
 const destinations = computed(() => {
     const names = new Intl.DisplayNames(locale.value, { type: 'region' });
@@ -163,7 +166,9 @@ function changeCountry(value: string | undefined) {
 
 <template>
     <Head :title="text('Consegna e pagamento', 'Checkout')" />
-    <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">{{ text('Consegna e pagamento', 'Checkout') }}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">
+        {{ text('Consegna e pagamento', 'Checkout') }}
+    </h1>
     <Link
         :href="path('/cart?country=' + quote.cart.country + (mergePending ? '#unione-carrelli' : ''))"
         class="w-fit text-sm font-medium text-brand-800 hover:underline"
@@ -319,13 +324,18 @@ function changeCountry(value: string | undefined) {
                     )
                 }}
             </p>
-            <div
-                v-for="line in quote.cart.lines.filter((item) => item.prints?.length)"
-                :key="line.id"
-                class="grid gap-1"
-            >
-                <p class="text-sm font-semibold">{{ line.code }} · {{ line.quantity }} {{ text('pezzi', 'pieces') }}</p>
-                <PrintBreakdown :prints="line.prints" :order-currency="quote.currency" />
+            <div v-for="group in groups" :key="group.first.id" class="grid gap-1 border-b border-zinc-200 pb-3 text-sm">
+                <strong
+                    >{{ text(group.first.name, group.first.name_en || group.first.name) }} · {{ group.code }}</strong
+                >
+                <div class="flex flex-wrap justify-between gap-2 tabular-nums">
+                    <span
+                        >{{ group.quantity }} {{ text('pz', 'pcs') }}
+                        <span v-if="group.unit !== null">· {{ money(group.unit) }} / {{ text('pz', 'pc') }}</span></span
+                    >
+                    <strong v-if="group.gross !== null">{{ money(group.gross) }}</strong>
+                </div>
+                <ConfigurationDetails :members="group.members" :expanded="Boolean(group.issue)" />
             </div>
             <dl class="grid gap-2 text-sm tabular-nums">
                 <div class="flex justify-between gap-3">

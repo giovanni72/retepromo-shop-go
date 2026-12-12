@@ -1,4 +1,4 @@
-import type { CartPrint } from './cart';
+import type { ConfigurationLine } from './cart';
 export type Totals = { net: string; tax: string; gross: string };
 export type BankDetails = { beneficiary: string; iban: string; bic: string };
 type Method = {
@@ -15,8 +15,7 @@ export type OrderSnapshot = {
     currency: string;
     name: string;
     email: string;
-    lines: {
-        prints?: CartPrint[];
+    lines: (ConfigurationLine & {
         id: number;
         name: string;
         name_en?: string;
@@ -25,7 +24,7 @@ export type OrderSnapshot = {
         unit_cents: number;
         rate_name: string;
         totals: Totals;
-    }[];
+    })[];
     shipping: Method;
     payment: Method;
     totals: Totals;
@@ -101,7 +100,11 @@ export const fulfillmentStatus = {
     delivered: 'Consegnato',
 };
 export const englishOrderStatus = { placed: 'Confirmed', cancelled: 'Cancelled' };
-export const englishPaymentStatus = { pending: 'Awaiting payment', paid: 'Paid', refunded: 'Refunded' };
+export const englishPaymentStatus = {
+    pending: 'Awaiting payment',
+    paid: 'Paid',
+    refunded: 'Refunded',
+};
 export const englishFulfillmentStatus = {
     pending: 'Awaiting fulfilment',
     preparing: 'Preparing',

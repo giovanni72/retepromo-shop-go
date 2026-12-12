@@ -70,6 +70,8 @@ func (item Item) ConfiguredKey() ConfiguredKey {
 }
 
 type Merchandise struct {
+	ProductCode     string           `json:"-"`
+	ProductImage    string           `json:"-"`
 	ValueIDs        db.JSON[[]int64] `json:"-" db:"value_ids"`
 	Name            string           `json:"name"`
 	NameEN          string           `json:"-"`
@@ -97,6 +99,7 @@ func (m Merchandise) CheckQuantity(ctx context.Context, quantity int) string {
 
 func Lookup(ctx context.Context, productID, variantID int64) (Merchandise, error) {
 	query := db.Table("catalog_products AS p").WhereEq("p.id", productID).WhereIn("p.id", catalog.PublicProducts.Select("id")).
+		SelectRaw("p.model AS product_code, COALESCE('/catalog-media/' || p.media_id || '/original', NULLIF(p.image_key, ''), '') AS product_image").
 		Select("p.name", "p.slug", "p.manage_stock", "p.tax_class_id", "p.minimum_quantity", "p.packs").
 		SelectRaw(`COALESCE((SELECT t.name FROM catalog_products_translations t WHERE t.entity_id=p.id AND t.locale='en'), '') AS name_en`)
 	if variantID == 0 {
@@ -176,7 +179,20 @@ type Totals struct {
 	Gross int64 `json:"gross,string"`
 }
 
+type VariantValue struct {
+	Axis   string `json:"axis"`
+	AxisEN string `json:"axis_en,omitempty"`
+	ID     int64  `json:"-"`
+	Name   string `json:"name"`
+	NameEN string `json:"name_en,omitempty"`
+}
+
 type Line struct {
+	groupName          string
+	Personalized       bool           `json:"personalized,omitempty"`
+	ProductCode        string         `json:"product_code,omitempty"`
+	ProductImage       string         `json:"product_image,omitempty"`
+	VariantValues      []VariantValue `json:"variant_values,omitempty"`
 	printFee           Totals
 	Prints             []PrintLine `json:"prints,omitempty"`
 	NameEN             string      `json:"name_en,omitempty"`
@@ -293,7 +309,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		quantityByProduct[item.ProductID] += int64(item.Quantity)
 	}
 	for _, item := range items {
-		line := Line{Item: item}
+		line := Line{Item: item, Personalized: item.PrintChoices != nil && len(item.PrintChoices.V) > 0}
 		offer, err := Lookup(ctx, item.ProductID, item.VariantID)
 		if errors.Is(err, ErrUnavailable) {
 			line.Issue = shoplocale.Text(ctx, "Questo articolo non è più disponibile.", "This item is no longer available.")
@@ -305,6 +321,9 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		}
 		line.Name, line.Code, line.Slug = offer.Name, offer.Code, offer.Slug
 		line.NameEN = offer.NameEN
+		if item.ConfigurationID != "" {
+			line.ProductCode, line.ProductImage = offer.ProductCode, offer.ProductImage
+		}
 		line.Image, line.ValueIDs = offer.Image, offer.ValueIDs.V
 		line.CatalogueUnitCents = offer.UnitCents
 		line.FirstQuantity, line.Packs = catalog.FirstQuantity(offer.MinimumQuantity, offer.Packs), offer.Packs
@@ -337,29 +356,13 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		if item.PriceObservation != nil && item.PriceObservation.V != offer.observePrice(tariff) {
 			quote.ChangedPriceIDs = append(quote.ChangedPriceIDs, item.ID)
 		}
-		if line.Issue == "" && quote.Totals.Gross > math.MaxInt64-totals.Gross {
-			line.Issue = "Riduci la quantità. Il totale del carrello supera il limite supportato."
-		}
-		if line.Issue == "" {
-			before := tariff.Line(price.OriginalUnitCents, item.Quantity)
-			if before.Gross > totals.Gross {
-				discount := before.Gross - totals.Gross
-				if quote.GroupDiscount <= math.MaxInt64-discount {
-					quote.GroupName = price.GroupName
-					quote.GroupDiscount += discount
-				} else {
-					line.Issue = "Lo sconto supera il limite supportato."
-				}
-			}
-			quote.Totals.Net += totals.Net
-			quote.Totals.Tax += totals.Tax
-			quote.Totals.Gross += totals.Gross
-		}
+		line.groupName = price.GroupName
 		quote.Lines = append(quote.Lines, line)
 	}
 	if err := pricePrinting(ctx, quote.Lines, rates, terms.PreviousPrintRuns); err != nil {
 		return Quote{}, err
 	}
+	quote.validateGroups(ctx, rates)
 	if terms.RetainedCoupon != nil {
 		applyCoupon(&quote, *terms.RetainedCoupon, rates, true)
 	} else if terms.CouponID != nil || terms.CouponCode != nil {
@@ -388,11 +391,6 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		if line.Issue != "" {
 			continue
 		}
-		available := math.MaxInt64 - quote.Totals.Gross
-		if line.Gross > available || line.printFee.Gross > available-line.Gross {
-			line.Issue = shoplocale.Text(ctx, "Il totale supera il limite supportato.", "The total exceeds the supported limit.")
-			continue
-		}
 		line.Net += line.printFee.Net
 		line.Tax += line.printFee.Tax
 		line.Gross += line.printFee.Gross
@@ -400,5 +398,92 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		quote.Totals.Tax += line.Tax
 		quote.Totals.Gross += line.Gross
 	}
+	if err := loadVariantValues(ctx, quote.Lines); err != nil {
+		return Quote{}, err
+	}
 	return quote, nil
+}
+
+// A configuration contributes to the coupon base and totals only as a whole.
+func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tariff) {
+	var groups [][]*Line
+	byID := make(map[string]int)
+	for i := range q.Lines {
+		line := &q.Lines[i]
+		index, found := byID[line.ConfigurationID]
+		if !found {
+			index = len(groups)
+			groups = append(groups, nil)
+			if line.ConfigurationID != "" {
+				byID[line.ConfigurationID] = index
+			}
+		}
+		groups[index] = append(groups[index], line)
+	}
+
+	var gross int64
+	for _, lines := range groups {
+		next, discount, name := gross, q.GroupDiscount, q.GroupName
+		valid := true
+		for _, line := range lines {
+			if line.Issue != "" {
+				valid = false
+				break
+			}
+			available := math.MaxInt64 - next
+			if line.Gross > available || line.printFee.Gross > available-line.Gross {
+				line.Issue = shoplocale.Text(ctx, "Il totale supera il limite supportato.", "The total exceeds the supported limit.")
+				valid = false
+				break
+			}
+			next += line.Gross + line.printFee.Gross
+			before := rates[line.TaxClassID].Line(line.OriginalUnitCents, line.Quantity)
+			if saving := before.Gross - line.Gross; saving > 0 {
+				if saving > math.MaxInt64-discount {
+					line.Issue = shoplocale.Text(ctx, "Lo sconto supera il limite supportato.", "The discount exceeds the supported limit.")
+					valid = false
+					break
+				}
+				discount += saving
+				name = line.groupName
+			}
+		}
+		if valid {
+			gross, q.GroupDiscount, q.GroupName = next, discount, name
+			continue
+		}
+		for _, line := range lines {
+			if line.Issue == "" {
+				line.Issue = shoplocale.Text(ctx, "Configurazione esclusa dal totale. Controlla le altre varianti.", "Configuration excluded from the total. Check the other variants.")
+			}
+		}
+	}
+}
+
+func loadVariantValues(ctx context.Context, lines []Line) error {
+	var ids []int64
+	for _, line := range lines {
+		ids = append(ids, line.ValueIDs...)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	values, err := db.Table("catalog_option_values AS v").Join("catalog_options AS o", "o.id", "=", "v.option_id").
+		Select("v.id", "v.name", "v.name_en").SelectRaw("o.name AS axis, o.name_en AS axis_en").WhereIn("v.id", ids).Get[VariantValue](ctx)
+	if err != nil {
+		return err
+	}
+	byID := make(map[int64]VariantValue, len(values))
+	for _, value := range values {
+		byID[value.ID] = value
+	}
+	for i := range lines {
+		line := &lines[i]
+		for _, id := range line.ValueIDs {
+			if value, ok := byID[id]; ok {
+				line.VariantValues = append(line.VariantValues, value)
+			}
+		}
+	}
+	return nil
 }

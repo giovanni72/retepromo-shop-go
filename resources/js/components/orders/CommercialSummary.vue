@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import PrintBreakdown from '../cart/PrintBreakdown.vue';
+import { computed } from 'vue';
+import ConfigurationDetails from '../cart/ConfigurationDetails.vue';
+import { groupCartLines } from '../../types/cart';
 import Card from '../Card.vue';
 import BankCoordinates from './BankCoordinates.vue';
 import { minorMoney } from '../../types/catalog';
@@ -16,6 +19,7 @@ const props = defineProps<{
     lineIds?: number[] | null;
     selectedLineId?: number;
 }>();
+const groups = computed(() => groupCartLines(props.snapshot.lines));
 const { text, locale } = useStoreLanguage();
 const money = (value: string | number) =>
     minorMoney(value, props.snapshot.currency, locale.value === 'en' ? 'en-GB' : 'it-IT');
@@ -25,27 +29,63 @@ const money = (value: string | number) =>
         <Card :title="text('Articoli', 'Items')" class="print:shadow-none">
             <ul class="divide-y divide-zinc-100">
                 <li
-                    v-for="(line, index) in snapshot.lines"
-                    :key="lineIds?.[index] ?? index"
-                    :id="lineIds?.[index] ? 'order-line-' + lineIds[index] : undefined"
-                    :data-selected="
-                        selectedLineId !== undefined && selectedLineId === lineIds?.[index] ? '' : undefined
-                    "
-                    class="flex scroll-mt-24 flex-wrap justify-between gap-3 py-3 target:rounded-md target:bg-brand-50 target:px-3 data-selected:rounded-md data-selected:bg-brand-50 data-selected:px-3 print:break-inside-avoid"
+                    v-for="group in groups"
+                    :key="group.members[0]!.index"
+                    class="grid gap-2 py-3 print:break-inside-avoid"
                 >
-                    <div>
-                        <p class="font-semibold">{{ text(line.name, line.name_en || line.name) }}</p>
-                        <p class="text-sm">{{ line.code }} · {{ text('Quantità', 'Quantity') }} {{ line.quantity }}</p>
-                        <PrintBreakdown :prints="line.prints" :order-currency="snapshot.currency" />
-                        <p v-if="lineIds?.[index]" class="text-sm text-zinc-600">
-                            {{ text('Riga', 'Line') }} #{{ lineIds[index] }} ·
-                            {{ text('Prezzo unitario', 'Unit price') }} {{ money(line.unit_cents) }}
-                        </p>
-                        <p v-if="line.rate_name" class="text-sm text-zinc-600">
-                            {{ line.rate_name }} · {{ text('IVA', 'VAT') }} {{ money(line.totals.tax) }}
-                        </p>
+                    <div class="flex flex-wrap justify-between gap-3">
+                        <div>
+                            <p class="font-semibold">
+                                {{ text(group.first.name, group.first.name_en || group.first.name) }}
+                            </p>
+                            <p class="text-sm">
+                                {{ group.code }} · {{ group.quantity }} {{ text('pz', 'pcs') }}
+                                <span v-if="group.unit !== null">
+                                    ·
+                                    {{
+                                        group.first.configuration_id
+                                            ? text(
+                                                  'Prezzo medio unitario IVA inclusa',
+                                                  'Average unit price including VAT',
+                                              )
+                                            : text('Prezzo unitario IVA inclusa', 'Unit price including VAT')
+                                    }}
+                                    {{ money(group.unit) }}</span
+                                >
+                            </p>
+                        </div>
+                        <strong v-if="group.gross !== null">{{ money(group.gross) }}</strong>
                     </div>
-                    <p class="font-semibold">{{ money(line.totals.gross) }}</p>
+                    <ConfigurationDetails
+                        :members="group.members"
+                        expanded
+                        :line-ids="lineIds"
+                        :selected-line-id="selectedLineId"
+                        v-slot="{ line, index }"
+                    >
+                        <div
+                            v-if="!line.configuration_id"
+                            :id="lineIds?.[index] ? 'order-line-' + lineIds[index] : undefined"
+                            :data-selected="
+                                selectedLineId !== undefined && selectedLineId === lineIds?.[index] ? '' : undefined
+                            "
+                            class="scroll-mt-24 text-sm text-zinc-600 target:bg-brand-50 data-selected:bg-brand-50"
+                        >
+                            <span v-if="lineIds?.[index]">{{ text('Riga', 'Line') }} #{{ lineIds[index] }} · </span>
+                            <span v-if="line.rate_name"
+                                >{{ line.rate_name }} · {{ text('IVA', 'VAT') }} {{ money(line.totals.tax) }}</span
+                            >
+                        </div>
+                        <details v-else-if="lineIds" class="text-xs text-zinc-600">
+                            <summary class="cursor-pointer">
+                                {{ text('Importi variante', 'Variant amounts') }}
+                            </summary>
+                            {{ text('Prezzo base unitario', 'Base unit price') }} {{ money(line.unit_cents) }} ·
+                            <span v-if="line.rate_name">{{ line.rate_name }} · </span>{{ text('IVA', 'VAT') }}
+                            {{ money(line.totals.tax) }}
+                            <PrintBreakdown :prints="line.prints" :order-currency="snapshot.currency" />
+                        </details>
+                    </ConfigurationDetails>
                 </li>
             </ul>
             <div class="grid gap-4 border-t border-zinc-200 pt-4 sm:grid-cols-2">

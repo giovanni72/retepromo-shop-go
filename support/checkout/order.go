@@ -172,6 +172,11 @@ func (s Snapshot) Digest() (string, error) {
 	s.Lines = slices.Clone(s.Lines)
 	for i := range s.Lines {
 		s.Lines[i].NameEN = ""
+		values := slices.Clone(s.Lines[i].VariantValues)
+		for j := range values {
+			values[j].NameEN, values[j].AxisEN = "", ""
+		}
+		s.Lines[i].VariantValues = values
 	}
 	s.Shipping.NameEN, s.Shipping.InstructionsEN = "", ""
 	s.Payment.NameEN, s.Payment.InstructionsEN = "", ""
