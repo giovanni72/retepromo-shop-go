@@ -196,7 +196,11 @@ func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(shop.Context(), db.Values{"manage_stock": false}); err != nil {
 		t.Fatal(err)
 	}
-	cancellation := map[string]any{"action": "cancel", "reason": "Richiesta cliente", "confirm": true}
+	cancellation := map[string]any{"action": "cancel", "reason": "Richiesta cliente", "confirm": true, "commercial_revision": 0, "status_revision": 0}
+	admin.PostJSON(order+"/events", cancellation).AssertUnprocessable().AssertInvalid("commercial_revision")
+	shop.AssertDatabaseHas("shop_orders", db.Values{"id": orderID, "status": "placed", "commercial_revision": 1})
+	shop.AssertDatabaseCount("shop_order_stock_movements", 3)
+	cancellation["commercial_revision"] = 1
 	admin.PostJSON(order+"/events", cancellation).AssertRedirect(order)
 	admin.PostJSON(order+"/events", cancellation).AssertRedirect(order)
 	admin.PostJSON(drafts, map[string]any{"order_id": orderID}).AssertUnprocessable()
@@ -252,6 +256,7 @@ func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	unmanagedURL := fmt.Sprintf("/admin/orders/%d", unmanagedOrder)
+	cancellation["commercial_revision"] = 0
 	admin.PostJSON(unmanagedURL+"/events", cancellation).AssertRedirect(unmanagedURL)
 	admin.Get(unmanagedURL).AssertProp("stockMovements.total", 0)
 	shop.AssertDatabaseHas("catalog_variants", db.Values{"id": variantID, "stock": 3})

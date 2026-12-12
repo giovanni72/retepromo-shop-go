@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -9,6 +10,28 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 )
+
+func TestShopColorFamiliesRestoreWithEmptySearchPath(t *testing.T) {
+	shop := tests.New(t)
+	err := db.Transaction(shop.Context(), func(ctx context.Context) error {
+		if _, err := db.Exec(ctx, "SET LOCAL search_path = ''"); err != nil {
+			return err
+		}
+		valid, err := db.SelectOne[bool](ctx, `SELECT public.catalog_color_families(jsonb_build_array('#FF0000','#0000FF','#FF0000')) = ARRAY['blue','red','multi']
+ AND EXISTS(SELECT 1 FROM pg_depend WHERE classid='pg_proc'::regclass AND refclassid='pg_proc'::regclass
+ AND objid='public.catalog_color_families(jsonb)'::regprocedure AND refobjid='public.catalog_hex_family(text)'::regprocedure)`)
+		if err != nil {
+			return err
+		}
+		if !valid {
+			return fmt.Errorf("classificazione o dipendenza della funzione colore non valida")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 	shop := tests.New(t)

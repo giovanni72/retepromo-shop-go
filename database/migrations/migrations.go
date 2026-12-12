@@ -114,4 +114,5 @@ var All = []db.Migration{
 	{Name: "2026_12_10_000104_identify_template_print_prices", Run: identifyTemplatePrintPrices},
 	{Name: "2026_12_10_000105_add_print_position_images", Run: addPrintPositionImages},
 	{Name: "2026_12_10_000106_print_artwork", Run: printArtwork},
+	{Name: "2026_12_12_000107_color_function_dependency", Run: colorFunctionDependency},
 }

@@ -160,15 +160,19 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 		AssertProp("stockMovements.data.0.quantity", 2).AssertProp("stockMovements.data.0.stock_after", 0).Prop[int64]("lineIds.0")
 	admin.Get(adminOrder).AssertProp("stockMovements.data.0.line_id", lineID)
 	admin.Get(fmt.Sprintf("/admin/orders?status_id=%d", statusID)).AssertProp("orders.total", 1)
-	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": shipped, "status_revision": 0}).AssertUnprocessable()
-	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": preparing, "status_revision": 0}).AssertRedirect(adminOrder)
-	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": statusID, "status_revision": 0}).AssertUnprocessable()
+	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": shipped, "commercial_revision": 0, "status_revision": 0}).AssertUnprocessable()
+	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": preparing, "status_revision": 0, "commercial_revision": 1}).AssertUnprocessable().AssertInvalid("commercial_revision")
+	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": preparing, "commercial_revision": 0, "status_revision": 0}).AssertRedirect(adminOrder)
+	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": statusID, "commercial_revision": 0, "status_revision": 0}).AssertUnprocessable()
 	browser.Get(orderURL).AssertProp("order.fulfillment_status", "preparing").AssertProp("order.payment_status", "pending")
 	browser.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 0})
 	reviewStatus["name_it"], reviewStatus["revision"] = "Pratica in verifica", 0
 	admin.PutJSON(statusEditor, reviewStatus).AssertRedirect(statuses)
 	admin.PutJSON(statusEditor, reviewStatus).AssertUnprocessable()
-	cancellation := map[string]any{"action": "cancel", "reason": "Annullamento di prova", "confirm": true}
+	cancellation := map[string]any{"action": "cancel", "commercial_revision": 0, "status_revision": 1, "reason": "Annullamento di prova", "confirm": true}
+	delete(cancellation, "status_revision")
+	admin.PostJSON(adminOrder+"/events", cancellation).AssertUnprocessable().AssertInvalid("status_revision")
+	cancellation["status_revision"] = 1
 	admin.PostJSON(adminOrder+"/events", cancellation).AssertRedirect(adminOrder)
 	admin.PostJSON(adminOrder+"/events", cancellation).AssertRedirect(adminOrder)
 	browser.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 2})
@@ -209,10 +213,10 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 		t.Fatal("coordinate o causale mancanti nel riepilogo")
 	}
 	shipment := map[string]any{"action": "shipment", "tracking": "DEMO-123", "tracking_carrier": "Corriere demo", "confirm": true,
-		"status_revision": 0, "tracking_revision": 0, "request_key": "11111111111111111111111111111111"}
+		"commercial_revision": 0, "status_revision": 0, "tracking_revision": 0, "request_key": "11111111111111111111111111111111"}
 	admin.PostJSON(adminOrder+"/events", shipment).AssertUnprocessable().
 		AssertJSONPath("errors.action.0", "Avvia la preparazione prima della spedizione.")
-	admin.PostJSON(adminOrder+"/events", map[string]any{"action": "preparation", "confirm": true, "status_revision": 0,
+	admin.PostJSON(adminOrder+"/events", map[string]any{"action": "preparation", "confirm": true, "commercial_revision": 0, "status_revision": 0,
 		"tracking_revision": 0, "request_key": "22222222222222222222222222222222"}).AssertRedirect(adminOrder)
 	shipment["status_revision"] = 1
 	admin.PostJSON(adminOrder+"/events", shipment).AssertUnprocessable().
@@ -222,7 +226,7 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 	}).AssertRedirect(adminOrder)
 	admin.PostJSON(adminOrder+"/events", cancellation).AssertUnprocessable()
 	admin.PostJSON(adminOrder+"/events", shipment).AssertRedirect(adminOrder)
-	admin.PostJSON(adminOrder+"/events", map[string]any{"action": "delivery", "confirm": true, "status_revision": 2,
+	admin.PostJSON(adminOrder+"/events", map[string]any{"action": "delivery", "confirm": true, "commercial_revision": 0, "status_revision": 2,
 		"tracking_revision": 0, "request_key": "33333333333333333333333333333333"}).AssertRedirect(adminOrder)
 	browser.Get(fmt.Sprintf("/account/orders/%d", secondID)).AssertProp("order.tracking_code", "DEMO-123").AssertProp("order.fulfillment_status", "delivered").
 		AssertProp("order.display_status.role", "delivered")
@@ -256,6 +260,10 @@ func TestGuestCheckoutIsOptionalAndReceiptsBelongToTheirBrowser(t *testing.T) {
 	input["status"], input["price"], input["stock"], input["tax_class_id"] = "published", "12,20", 2, taxClass
 	admin.WithoutRedirects().PostJSON(productsPath, input).AssertStatus(302)
 	product := catalogID(t, admin, "catalog_products", "slug", "merce-ospite")
+	// Older imports may not have supplied timestamps.
+	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(shop.Context(), db.Values{"created_at": nil, "updated_at": nil}); err != nil {
+		t.Fatal(err)
+	}
 	shop.PostJSON("/cart/items", map[string]any{"product_id": product, "quantity": 2}).AssertRedirect("/cart?country=IT")
 	shop.Get("/checkout?country=IT").AssertRedirect("/login")
 	shop.PostJSON("/checkout/guest-details", map[string]any{}).AssertForbidden()

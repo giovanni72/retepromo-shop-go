@@ -60,9 +60,10 @@ type TrackingDetails struct {
 type OrderOperation struct {
 	Action string `json:"action"`
 	TrackingDetails
-	Reason         string `json:"reason"`
-	StatusRevision *int64 `json:"status_revision"`
-	RequestKey     string `json:"request_key" transform:"lowercase"`
+	Reason             string `json:"reason"`
+	CommercialRevision *int64 `json:"commercial_revision"`
+	StatusRevision     *int64 `json:"status_revision"`
+	RequestKey         string `json:"request_key" transform:"lowercase"`
 }
 
 func (operation OrderOperation) Fulfillment() bool {
@@ -103,9 +104,6 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			if operation.StatusRevision == nil {
-				return staleOrderStatus()
-			}
 			if tracking.Revision == nil || *tracking.Revision != order.TrackingRevision {
 				return catalog.Invalid("tracking_revision", "Il tracciamento è cambiato. Ricarica la pagina e riprova.")
 			}
@@ -115,8 +113,8 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 				return err
 			}
 		}
-		if operation.StatusRevision != nil && *operation.StatusRevision != order.StatusRevision {
-			return staleOrderStatus()
+		if err := order.checkRevisions(operation.StatusRevision, operation.CommercialRevision); err != nil {
+			return err
 		}
 		if order.Status != "placed" {
 			return catalog.Invalid("action", "L’ordine è già annullato.")

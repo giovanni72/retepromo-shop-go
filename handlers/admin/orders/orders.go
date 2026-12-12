@@ -173,9 +173,8 @@ func StoreEvent(r *web.Request) *web.Response {
 	}
 	var input struct {
 		checkout.OrderOperation
-		Confirm            bool   `json:"confirm"`
-		CommercialRevision *int64 `json:"commercial_revision"`
-		PaymentReference   string `json:"payment_reference"`
+		Confirm          bool   `json:"confirm"`
+		PaymentReference string `json:"payment_reference"`
 	}
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)

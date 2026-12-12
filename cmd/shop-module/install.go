@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"crypto/ed25519"
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 
+	"app/internal/deploymentdb"
 	"app/internal/releasefeed"
 	"app/internal/shopmodules"
 )
@@ -103,6 +106,9 @@ func enable(root, id, path string, enabled bool) error {
 			if err != nil {
 				return err
 			}
+			if entry.Enabled && !reflect.DeepEqual(entry.Settings, binding) {
+				return errors.New("disabilita il modulo prima di cambiare il conto di pagamento")
+			}
 			entry.Settings = binding
 		} else {
 			info, err := shopmodules.VerifyEntry(root, *entry)
@@ -114,6 +120,15 @@ func enable(root, id, path string, enabled bool) error {
 			}
 		}
 		if err := shopmodules.EnsureToken(root, id); err != nil {
+			return err
+		}
+	}
+	if !enabled && entry.Enabled && shopmodules.Capability(id) == shopmodules.PaymentGateway {
+		address := os.Getenv("DB_WRITE_URL")
+		if address == "" {
+			address = os.Getenv("DATABASE_URL")
+		}
+		if err := deploymentdb.CheckPaymentWork(context.Background(), address, id); err != nil {
 			return err
 		}
 	}

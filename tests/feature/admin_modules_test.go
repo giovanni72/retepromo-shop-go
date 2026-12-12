@@ -9,7 +9,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/factory"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
@@ -91,12 +94,17 @@ func TestAdminModuleChangesAndRetriesRequireOwnerAndCurrentPassword(t *testing.T
 		t.Fatal(err)
 	}
 	var requests, retries atomic.Int32
+	var paymentRetry atomic.Bool
 	attempt := strings.Repeat("b", 64)
 	expected := releaseagent.ModuleProposal{ID: entry.ID, Action: releaseagent.ModuleEnable, Digest: entry.Digest}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /module-operations", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(releaseagent.ModuleStatus{Managed: []string{entry.ID}, Accepting: true,
-			Job:   &releaseagent.ModuleJob{Proposal: expected, Phase: releaseagent.Failed},
+		proposal := expected
+		if paymentRetry.Load() {
+			proposal = releaseagent.ModuleProposal{ID: shopmodules.Stripe, Action: releaseagent.ModuleDisable, Enabled: true, Digest: entry.Digest}
+		}
+		_ = json.NewEncoder(w).Encode(releaseagent.ModuleStatus{Managed: []string{proposal.ID}, Accepting: true,
+			Job:   &releaseagent.ModuleJob{Proposal: proposal, Phase: releaseagent.Failed},
 			Retry: &releaseagent.ModuleRetry{Attempt: attempt}})
 	})
 	mux.HandleFunc("POST /module-operations", func(w http.ResponseWriter, r *http.Request) {
@@ -185,5 +193,46 @@ func TestAdminModuleChangesAndRetriesRequireOwnerAndCurrentPassword(t *testing.T
 	admin.PostJSON(retryPath, retry).AssertStatus(http.StatusAccepted)
 	if requests.Load() != 1 || retries.Load() != 2 {
 		t.Fatal("the supervisor did not accept exactly the confirmed operation and retry")
+	}
+	admin.Travel(2 * time.Minute)
+	paymentRetry.Store(true)
+	ctx := client.Context()
+	now := date.Now(ctx)
+	order, err := db.Table("shop_orders").InsertGetID(ctx, db.Values{"cart_id": 1, "cart_revision": 1, "created_at": now, "gross_cents": 1220, "snapshot": db.NewJSON(map[string]any{})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payment, err := db.Table("shop_payment_attempts").InsertGetID(ctx, db.Values{"order_id": order, "provider_id": shopmodules.Stripe,
+		"provider_scope": "acct_fixture:test", "reference": "test-reference", "return_url": "https://example.test/receipt", "label": "Test", "currency": "EUR",
+		"amount_cents": 1220, "expires_at": now.Add(time.Hour), "created_at": now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertBlocked := func() {
+		t.Helper()
+		for _, action := range []string{releaseagent.ModuleDisable, releaseagent.ModuleRemove} {
+			admin.PostJSON(operation, map[string]any{"id": shopmodules.Stripe, "action": action, "digest": entry.Digest,
+				"enabled": action == releaseagent.ModuleDisable, "password": password}).AssertUnprocessable().AssertJSONPath("errors.action.0", "Completa i pagamenti e i rimborsi in corso prima di disabilitare o rimuovere il modulo.")
+		}
+		admin.PostJSON(retryPath, retry).AssertUnprocessable().AssertInvalid("attempt")
+		if requests.Load() != 1 || retries.Load() != 2 {
+			t.Fatal("operazione inoltrata con pagamenti o rimborsi aperti")
+		}
+	}
+	assertBlocked()
+	if _, err := db.Table("shop_payment_attempts").WhereEq("id", payment).Update(ctx, db.Values{"state": "paid", "intent_id": "pi_fixture", "session_id": "cs_fixture"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Table("shop_payment_refunds").Insert(ctx, db.Values{"attempt_id": payment, "intent_id": "pi_fixture", "state": "review", "reference": "refund-fixture"}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PutJSON("/admin/settings", map[string]any{"module_install": map[string]any{"mode": "panel", "revision": 1, "password": password}}).AssertRedirect("/admin/settings")
+	assertBlocked()
+	if _, err := db.Table("shop_payment_refunds").WhereEq("attempt_id", payment).Update(ctx, db.Values{"state": "succeeded"}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(retryPath, retry).AssertStatus(http.StatusAccepted)
+	if retries.Load() != 3 {
+		t.Fatal("il supervisore deve ricevere il nuovo tentativo dopo la chiusura del rimborso")
 	}
 }

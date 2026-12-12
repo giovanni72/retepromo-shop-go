@@ -236,9 +236,24 @@ func testOnlineCheckout(t *testing.T, currency string) {
 		"reason": {"Reso prima della spedizione"}, "confirm": {"true"}, "status_revision": {"1"},
 	}).AssertRedirect(adminPath)
 	admin.PostJSON(adminPath+"/payment/refund", request).AssertRedirect(adminPath)
-	admin.PostJSON(adminPath+"/events", map[string]any{"action": "shipment", "confirm": true, "status_revision": 1,
+	admin.PostJSON(adminPath+"/events", map[string]any{"action": "shipment", "confirm": true, "commercial_revision": 0, "status_revision": 1,
 		"tracking_revision": 0, "tracking_carrier": "Corriere demo", "request_key": "11111111111111111111111111111111"}).
 		AssertUnprocessable().AssertJSONPath("errors.action.0", "Attendi l’esito del rimborso prima di spedire.")
+	gateway.beforeHistory = func() {
+		if _, err := db.Table("shop_payment_refunds").WhereEq("intent_id", "pi_3").Update(shop.Context(), db.Values{"lease_token": "replacement"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := checkout.RunOnlinePayments(shop.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if gateway.refundCreates != 0 {
+		t.Fatal("il worker precedente ha chiamato il provider dopo aver perso la prenotazione")
+	}
+	shop.AssertDatabaseHas("shop_payment_refunds", db.Values{"intent_id": "pi_3", "lease_token": "replacement"})
+	if _, err := db.Table("shop_payment_refunds").WhereEq("intent_id", "pi_3").Update(shop.Context(), db.Values{"lease_until": time.Now().Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
 	if err := checkout.RunOnlinePayments(shop.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -302,6 +317,21 @@ func testOnlineCheckout(t *testing.T, currency string) {
 	admin.PostJSON(adminPath+"/payment/cancel", cancel).AssertRedirect(adminPath)
 	admin.PostJSON(adminPath+"/payment/cancel", cancel).AssertRedirect(adminPath)
 	shop.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 2})
+	gateway.beforeInspect = func() {
+		if _, err := db.Table("shop_payment_attempts").WhereEq("order_id", id).Update(shop.Context(), db.Values{"lease_token": "replacement"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := checkout.RunOnlinePayments(shop.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if gateway.expires != 0 {
+		t.Fatal("il worker precedente ha chiamato il provider dopo aver perso la prenotazione")
+	}
+	shop.AssertDatabaseHas("shop_payment_attempts", db.Values{"order_id": id, "lease_token": "replacement"})
+	if _, err := db.Table("shop_payment_attempts").WhereEq("order_id", id).Update(shop.Context(), db.Values{"lease_until": time.Now().Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
 	if err := checkout.RunOnlinePayments(shop.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +359,7 @@ func testOnlineCheckout(t *testing.T, currency string) {
 	admin.Get(adminPath).AssertProp("refundIssue", "partial-or-ambiguous-refund").AssertProp("order.payment_status", "paid")
 	admin.PostJSON(adminPath+"/payment/refund", request).AssertUnprocessable().
 		AssertJSONPath("errors.reason.0", "Verifica il rimborso già rilevato prima di richiederne uno nuovo.")
-	admin.PostJSON(adminPath+"/events", map[string]any{"action": "shipment", "confirm": true, "status_revision": 1,
+	admin.PostJSON(adminPath+"/events", map[string]any{"action": "shipment", "confirm": true, "commercial_revision": 0, "status_revision": 1,
 		"tracking_revision": 0, "tracking_carrier": "Corriere demo", "request_key": "33333333333333333333333333333333"}).
 		AssertUnprocessable().AssertJSONPath("errors.action.0", "Attendi l’esito del rimborso prima di spedire.")
 	if gateway.refundCreates != 1 {
@@ -338,7 +368,7 @@ func testOnlineCheckout(t *testing.T, currency string) {
 
 	firstAdminPath := fmt.Sprintf("/admin/orders/%d", firstPaidID)
 	admin.PostJSON(firstAdminPath+"/events", map[string]any{"action": "shipment", "confirm": true, "tracking": "DEMO",
-		"tracking_carrier": "Corriere demo", "status_revision": 1, "tracking_revision": 0,
+		"tracking_carrier": "Corriere demo", "commercial_revision": 0, "status_revision": 1, "tracking_revision": 0,
 		"request_key": "22222222222222222222222222222222"}).AssertRedirect(firstAdminPath)
 	admin.PostJSON(firstAdminPath+"/payment/refund", request).AssertUnprocessable()
 	gateway.refunds["re_external"] = paymentgateways.Refund{ID: "re_external", IntentID: "pi_1", State: paymentgateways.RefundSucceeded, Cents: 2440, Currency: currency}
@@ -402,6 +432,8 @@ func testOnlineCheckout(t *testing.T, currency string) {
 }
 
 type onlineGateway struct {
+	beforeInspect      func()
+	beforeHistory      func()
 	sessions           map[string]paymentgateways.Session
 	charge             paymentgateways.Charge
 	creates            int
@@ -451,6 +483,10 @@ func (g *onlineGateway) Create(_ context.Context, charge paymentgateways.Charge)
 }
 
 func (g *onlineGateway) Inspect(_ context.Context, id string) (paymentgateways.Session, error) {
+	if hook := g.beforeInspect; hook != nil {
+		g.beforeInspect = nil
+		hook()
+	}
 	session, ok := g.sessions[id]
 	if !ok {
 		return session, errors.New("unknown session in test")
@@ -490,6 +526,10 @@ func (g *onlineGateway) InspectRefund(_ context.Context, id string) (paymentgate
 }
 
 func (g *onlineGateway) ListRefunds(_ context.Context, intent string) (paymentgateways.RefundList, error) {
+	if hook := g.beforeHistory; hook != nil {
+		g.beforeHistory = nil
+		hook()
+	}
 	if g.refundChecks == nil {
 		g.refundChecks = make(map[string]int)
 	}

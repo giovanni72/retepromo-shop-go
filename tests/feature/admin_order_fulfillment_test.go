@@ -26,12 +26,15 @@ func TestZeroTotalOrderCanShipWithoutPaymentAfterPreparation(t *testing.T) {
 	}
 	path := fmt.Sprintf("/admin/orders/%d", id)
 	endpoint := path + "/events"
-	admin.PostJSON(endpoint, map[string]any{"action": "preparation", "confirm": true, "status_revision": 0,
+	admin.PostJSON(endpoint, map[string]any{"action": "preparation", "confirm": true, "commercial_revision": 0, "status_revision": 0,
 		"tracking_revision": 0, "request_key": "11111111111111111111111111111111"}).AssertRedirect(path)
-	shipment := map[string]any{"action": "shipment", "confirm": true, "status_revision": 1,
+	shipment := map[string]any{"action": "shipment", "confirm": true, "commercial_revision": 0, "status_revision": 1,
 		"tracking_revision": 0, "request_key": "22222222222222222222222222222222"}
 	admin.PostJSON(endpoint, shipment).AssertUnprocessable().AssertJSONPath("errors.tracking_carrier.0", "Compila questo campo.")
 	shipment["tracking_carrier"] = "Corriere demo"
+	delete(shipment, "commercial_revision")
+	admin.PostJSON(endpoint, shipment).AssertUnprocessable().AssertInvalid("commercial_revision")
+	shipment["commercial_revision"] = 0
 	admin.PostJSON(endpoint, shipment).AssertRedirect(path)
 	admin.AssertDatabaseHas("shop_orders", db.Values{"id": id, "payment_status": "pending", "fulfillment_status": "shipped"})
 	admin.AssertDatabaseCount("shop_order_events", 2)

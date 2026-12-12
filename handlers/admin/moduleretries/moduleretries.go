@@ -38,19 +38,20 @@ func Store(r *web.Request) *web.Response {
 	var requestError error
 	socket := services.From(r).Updates.Socket
 	if err := moduleinstall.WithOwner(r, models.CurrentUser(r), input.Password, func(ctx context.Context, current moduleinstall.Settings) error {
-		if current.Mode == moduleinstall.CLI {
-			status, err := releaseagent.ReadModuleStatus(ctx, socket)
-			if err != nil {
-				requestError = err
-				return nil
-			}
-			if status.Job == nil || status.Retry == nil || status.Retry.Attempt != input.Attempt {
-				requestError = releaseagent.ErrConflict
-				return nil
-			}
-			if status.Job.Proposal.ChangesPackage() {
-				return current.RequirePanel()
-			}
+		status, err := releaseagent.ReadModuleStatus(ctx, socket)
+		if err != nil {
+			requestError = err
+			return nil
+		}
+		if status.Job == nil || status.Retry == nil || status.Retry.Attempt != input.Attempt {
+			requestError = releaseagent.ErrConflict
+			return nil
+		}
+		if current.Mode == moduleinstall.CLI && status.Job.Proposal.ChangesPackage() {
+			return current.RequirePanel()
+		}
+		if err := moduleinstall.CheckPaymentWork(ctx, status.Job.Proposal, "attempt"); err != nil {
+			return err
 		}
 		requestError = releaseagent.RetryModule(ctx, socket, input.ModuleRetry)
 		return nil

@@ -150,6 +150,8 @@ func claimRefund(ctx context.Context, attemptID int64) (item *OnlineRefund, atte
 	return
 }
 
+var errRefundLeaseLost = errors.New("refund lease lost")
+
 func reconcileRefund(ctx context.Context, item OnlineRefund, attempt PaymentAttempt) error {
 	gateway := services.From(ctx).PaymentGateways[attempt.ProviderID]
 	if gateway == nil || gateway.Scope() != attempt.ProviderScope {
@@ -159,6 +161,9 @@ func reconcileRefund(ctx context.Context, item OnlineRefund, attempt PaymentAtte
 		return deferRefund(ctx, item, "payment-data-mismatch", true)
 	}
 	result, issue, err := fetchRefund(ctx, gateway, item, attempt)
+	if errors.Is(err, errRefundLeaseLost) {
+		return nil
+	}
 	if err != nil {
 		return errors.Join(err, deferRefund(ctx, item, "gateway-unavailable", false))
 	}
@@ -185,6 +190,17 @@ func fetchRefund(ctx context.Context, gateway paymentgateways.Gateway, item Onli
 	}
 	if item.RequestedAt == nil {
 		return paymentgateways.Refund{}, "refund-not-visible", nil
+	}
+	claim := PaymentRefunds.WhereEq("id", item.ID).WhereEq("lease_token", *item.LeaseToken).
+		WhereIn("state", []string{"queued", paymentgateways.RefundPending}).
+		WhereNull("provider_refund_id").WhereEq("intent_id", item.IntentID).WhereEq("reference", item.Reference).
+		WhereEq("requested_at", *item.RequestedAt)
+	renewed, err := renewPaymentLease(ctx, claim)
+	if err != nil {
+		return paymentgateways.Refund{}, "", err
+	}
+	if !renewed {
+		return paymentgateways.Refund{}, "", errRefundLeaseLost
 	}
 	if !date.Now(ctx).Before(item.RequestedAt.Add(23 * time.Hour)) {
 		return paymentgateways.Refund{}, "refund-retry-window", nil

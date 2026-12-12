@@ -34,7 +34,7 @@ type Row = {
     display_stock: number | null;
     manage_stock: boolean;
     status: Status;
-    updated_at: string;
+    updated_at: string | null;
 };
 
 type Filters = {
@@ -406,7 +406,7 @@ const canWrite = () => allowed('products.write');
                 row.status === 'published' ? 'Pubblicato' : 'Bozza'
             }}</Badge></template
         >
-        <template #cell-updated_at="{ row }">{{ regionalDate(row.updated_at) }}</template>
+        <template #cell-updated_at="{ row }">{{ row.updated_at ? regionalDate(row.updated_at) : '—' }}</template>
         <template #actions="{ row }">
             <Link
                 :href="`${path}/${row.id}`"

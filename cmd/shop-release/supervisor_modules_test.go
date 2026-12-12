@@ -115,6 +115,18 @@ func TestStoppedModuleRemovalCanRestoreRegistryWithoutTouchingOtherModules(t *te
 	if err != nil || !reflect.DeepEqual(entries, []shopmodules.Entry{stripe, koala}) {
 		t.Fatalf("registry after rollback: %+v (%v)", entries, err)
 	}
+	replacement := koala
+	replacement.Installation = strings.Repeat("c", 64)
+	if err := shopmodules.Save(root, []shopmodules.Entry{stripe, replacement}); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceModule(root, nil, &koala, ""); err == nil {
+		t.Fatal("rollback replaced a new installation")
+	}
+	entries, err = shopmodules.Load(root)
+	if err != nil || !reflect.DeepEqual(entries, []shopmodules.Entry{stripe, replacement}) {
+		t.Fatalf("registry after rejected rollback: %+v (%v)", entries, err)
+	}
 }
 
 func TestManagedModuleStartupDistinguishesEnabledAndDisabledUnits(t *testing.T) {

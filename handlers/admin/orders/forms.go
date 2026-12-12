@@ -50,12 +50,9 @@ func formsForOrder(r *web.Request, order checkout.Order) *orderForms {
 	case "event":
 		fields = []string{"reason", "tracking_carrier", "tracking", "tracking_url", "payment_reference"}
 		forms.Operation = orderOperation(old("action"))
-		forms.Stale = old("status_revision") != strconv.FormatInt(order.StatusRevision, 10)
+		forms.Stale = old("status_revision") != strconv.FormatInt(order.StatusRevision, 10) || old("commercial_revision") != strconv.FormatInt(order.CommercialRevision, 10)
 		if (checkout.OrderOperation{Action: forms.Operation}).Fulfillment() {
 			forms.Stale = forms.Stale || old("tracking_revision") != strconv.FormatInt(order.TrackingRevision, 10)
-		}
-		if forms.Operation == checkout.RecordPayment {
-			forms.Stale = forms.Stale || old("commercial_revision") != strconv.FormatInt(order.CommercialRevision, 10)
 		}
 		forms.EventKey = old("request_key")
 	case "note":
@@ -63,7 +60,7 @@ func formsForOrder(r *web.Request, order checkout.Order) *orderForms {
 		forms.NoteKey = old("request_key")
 	case "progress":
 		fields = []string{"status_id"}
-		forms.Stale = old("status_revision") != strconv.FormatInt(order.StatusRevision, 10)
+		forms.Stale = old("status_revision") != strconv.FormatInt(order.StatusRevision, 10) || old("commercial_revision") != strconv.FormatInt(order.CommercialRevision, 10)
 	case "payment":
 		fields = []string{"reason", "payment_action"}
 		forms.Stale = old("status_revision") != strconv.FormatInt(order.StatusRevision, 10)

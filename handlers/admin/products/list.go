@@ -58,21 +58,21 @@ func (f *filters) Rules() validation.Rules {
 }
 
 type productRow struct {
-	Revision     int64     `json:"revision"`
-	ID           int64     `json:"id"`
-	Name         string    `json:"name"`
-	Model        string    `json:"model"`
-	MediaID      *int64    `json:"media_id"`
-	ImageKey     *string   `json:"image_key"`
-	Category     *string   `json:"category"`
-	Brand        *string   `json:"brand"`
-	Status       string    `json:"status"`
-	HasOptions   bool      `json:"has_options"`
-	VariantCount int64     `json:"variant_count"`
-	DisplayPrice *int64    `json:"display_price"`
-	DisplayStock *int64    `json:"display_stock"`
-	ManageStock  bool      `json:"manage_stock"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	Revision     int64      `json:"revision"`
+	ID           int64      `json:"id"`
+	Name         string     `json:"name"`
+	Model        string     `json:"model"`
+	MediaID      *int64     `json:"media_id"`
+	ImageKey     *string    `json:"image_key"`
+	Category     *string    `json:"category"`
+	Brand        *string    `json:"brand"`
+	Status       string     `json:"status"`
+	HasOptions   bool       `json:"has_options"`
+	VariantCount int64      `json:"variant_count"`
+	DisplayPrice *int64     `json:"display_price"`
+	DisplayStock *int64     `json:"display_stock"`
+	ManageStock  bool       `json:"manage_stock"`
+	UpdatedAt    *time.Time `json:"updated_at"`
 }
 
 var sortColumns = map[string]string{

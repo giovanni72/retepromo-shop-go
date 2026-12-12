@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
+import { useOrderPaymentAction } from '../../../composables/orderPaymentAction';
 import { useRegionalDate } from '../../../composables/regionalDate';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -151,6 +152,7 @@ const note = useForm({
 let lastSubmittedNote = note.request_key ? note.body.trim() : '';
 let lastFulfillmentRequest = form.request_key ? fulfillmentRequest() : '';
 const progress = useForm({
+    commercial_revision: props.order.commercial_revision,
     status_id: Number(oldInput('progress', 'status_id')) || props.order.display_status.id,
     status_revision: props.order.status_revision,
 });
@@ -170,7 +172,7 @@ watch(
     (revision) => {
         form.defaults('status_revision', revision);
         form.status_revision = revision;
-        if (form.action === 'payment') form.confirm = false;
+        form.confirm = false;
         progress.defaults({ status_id: props.order.display_status.id, status_revision: revision }).reset();
     },
 );
@@ -179,21 +181,16 @@ watch(
     (revision) => {
         form.defaults('commercial_revision', revision);
         form.commercial_revision = revision;
-        if (form.action === 'payment') form.confirm = false;
+        progress.defaults({ status_id: props.order.display_status.id, commercial_revision: revision }).reset();
+        form.confirm = false;
     },
 );
 const change = useForm({ order_id: props.order.id });
 const receipt = useForm({});
 const reconciliation = useForm({ payment: '' });
-const paymentAction = useForm({
-    reason: oldInput('payment', 'reason') ?? '',
-    confirm: false,
-    status_revision: props.order.status_revision,
-});
 const eventErrors = computed(() => errors('event', form.errors));
 const noteErrors = computed(() => errors('note', note.errors));
 const progressErrors = computed(() => errors('progress', progress.errors));
-const paymentErrors = computed(() => errors('payment', paymentAction.errors));
 const reconcileErrors = computed(() => errors('reconcile', reconciliation.errors));
 const recoveryError = computed(() => errors('recovery', {}).session_id);
 const refundHold = computed(() => ['queued', 'pending', 'review'].includes(props.onlineRefund?.state ?? ''));
@@ -215,9 +212,15 @@ const paymentActionChanged = computed(() => {
     const submitted = oldInput('payment', 'payment_action');
     return !!submitted && submitted !== actionKind.value;
 });
+const paymentAction = useOrderPaymentAction(
+    () => props.order,
+    actionKind,
+    blocked('payment') || paymentActionChanged.value ? '' : oldInput('payment', 'reason'),
+);
+const paymentErrors = computed(() => errors('payment', paymentAction.errors));
 function savePaymentAction() {
     if (!actionKind.value || blocked('payment') || paymentActionChanged.value) return;
-    paymentAction.status_revision = props.order.status_revision;
+    if (!paymentAction.confirm || paymentAction.status_revision !== props.order.status_revision) return;
     paymentAction.post(`/admin/orders/${props.order.id}/payment/${actionKind.value}`, {
         preserveScroll: true,
         onSuccess: () => paymentAction.defaults({ reason: '', confirm: false }).reset(),
@@ -561,6 +564,11 @@ const canWrite = () => allowed('orders.write');
                     name="status_revision"
                     :value="blocked('progress') ? '' : progress.status_revision"
                 />
+                <input
+                    type="hidden"
+                    name="commercial_revision"
+                    :value="blocked('progress') ? '' : progress.commercial_revision"
+                />
                 <FormSelect
                     id="current-order-status"
                     name="status_id"
@@ -570,8 +578,12 @@ const canWrite = () => allowed('orders.write');
                     :error="progressErrors.status_id"
                     @update:model-value="progress.status_id = Number($event)"
                 />
-                <p v-if="progressErrors.status_revision" role="alert" class="text-sm text-red-700">
-                    {{ progressErrors.status_revision }}
+                <p
+                    v-if="progressErrors.status_revision || progressErrors.commercial_revision"
+                    role="alert"
+                    class="text-sm text-red-700"
+                >
+                    {{ progressErrors.status_revision || progressErrors.commercial_revision }}
                 </p>
                 <Button
                     type="submit"
@@ -670,9 +682,6 @@ const canWrite = () => allowed('orders.write');
                         :error="eventErrors.payment_reference"
                         required
                     />
-                    <p v-if="eventErrors.commercial_revision" role="alert" class="text-sm text-red-700">
-                        {{ eventErrors.commercial_revision }}
-                    </p>
                 </template>
                 <template v-if="form.action === 'shipment' || form.action === 'tracking'">
                     <ModelInput
@@ -720,6 +729,9 @@ const canWrite = () => allowed('orders.write');
                 </p>
                 <p v-if="eventErrors.request_key" role="alert" class="text-sm text-red-700">
                     {{ eventErrors.request_key }}
+                </p>
+                <p v-if="eventErrors.commercial_revision" role="alert" class="text-sm text-red-700">
+                    {{ eventErrors.commercial_revision }}
                 </p>
                 <p v-if="eventErrors.status_revision" role="alert" class="text-sm text-red-700">
                     {{ eventErrors.status_revision }}

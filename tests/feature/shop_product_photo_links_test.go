@@ -70,6 +70,9 @@ func TestProductPhotoLinksStayBoundToVisiblePhotosAndVariants(t *testing.T) {
 	shop.Get(public + "?quantity=1000000").AssertStatus(400)
 	shop.Get(public + "?photo=https://example.test/other.png").AssertNotFound()
 	variantID := catalogID(t, admin, "catalog_variants", "sku", "ROSSO-S")
+	if _, err := db.Table("catalog_variants").WhereEq("id", variantID).Update(shop.Context(), db.Values{"created_at": nil, "updated_at": nil}); err != nil {
+		t.Fatal(err)
+	}
 	shop.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": variantID, "quantity": 4}).AssertRedirect("/cart?country=IT")
 	shop.Get("/cart").AssertProp("quote.lines.0.variant_id", variantID).AssertProp("quote.lines.0.quantity", 4)
 	const miniCart = "/en/cart?view=minicart&country=IT"

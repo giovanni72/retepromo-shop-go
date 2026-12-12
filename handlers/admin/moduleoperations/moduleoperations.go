@@ -13,6 +13,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"app/support/moduleinstall"
 )
 
 type form struct {
@@ -39,6 +40,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("action", "Ricarica la pagina e seleziona un’operazione disponibile.")
 	}
 	if err := adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
+		return web.Fail(err)
+	}
+	if err := moduleinstall.CheckPaymentWork(r, input.ModuleProposal, "action"); err != nil {
 		return web.Fail(err)
 	}
 	err = releaseagent.SubmitModule(r, services.From(r).Updates.Socket, input.ModuleProposal)

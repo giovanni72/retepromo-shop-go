@@ -64,6 +64,13 @@ account risiedono in `customers` e `users`. Con `SESSION_DRIVER=database` e
 browser usa cookie di sessione distinti e quello amministrativo vale per
 `/admin`. La coda email è condivisa e richiede un worker per le consegne.
 
+I client amministrativi che inviano eventi a `/admin/orders/{order}/events`
+o modificano lo stato con `PUT /admin/orders/{order}/status/current` devono
+inviare `status_revision` e `commercial_revision` dalla scheda visualizzata.
+Per le operazioni di evasione servono anche `tracking_revision` e `request_key`.
+In caso di revisione superata, ricarica e ricontrolla quantità e stato prima
+di confermare di nuovo. Aggiorna insieme il backend e gli asset del pannello.
+
 ## Libreria media
 
 La libreria amministrativa è disponibile in `/admin/media`. Gli originali e
@@ -94,6 +101,12 @@ nella cartella `library` restano disponibili. Usa `laravel media:prune --dry-run
 per vedere quanti residui verrebbero eliminati e quanto spazio occupano.
 
 ## Backup e ripristino
+
+Prima di creare un nuovo backup applica la migrazione
+`2026_12_12_000107_color_function_dependency`. PostgreSQL registra così la
+dipendenza di `public.catalog_color_families` da `public.catalog_hex_family`
+anche per il ripristino delle colonne generate con `search_path` vuoto.
+Gli archivi già creati conservano la definizione precedente.
 
 `shop-recovery` salva insieme PostgreSQL, l’intero archivio immagini locale e la
 configurazione privata. Compila lo strumento su macOS o Linux e usa `pg_dump` e
@@ -532,7 +545,7 @@ Il modulo usa la valuta del negozio, scelta in **Fiscalità**, e applica soglie
 distinte alle 13 valute supportate. Un modulo installato con la configurazione
 precedente continua a offrire EUR.
 Per usare Stripe Elements nel negozio, aggiungi `STRIPE_PUBLISHABLE_KEY` dello
-stesso conto e ambiente a `stripe.env` e ricarica la configurazione del modulo.
+stesso conto e ambiente a `stripe.env` a modulo disabilitato, poi riabilitalo.
 I nuovi tentativi usano il modulo carta integrato. Senza chiave pubblicabile,
 i nuovi tentativi usano la pagina ospitata di Stripe. Ogni tentativo conserva
 la modalità scelta alla conferma dell’ordine. Il modulo integrato richiede
@@ -548,9 +561,17 @@ usa `X-Payment-Signature` su `/api/payments/{provider}/webhook`.
 Lo scheduler registra un metodo inizialmente disattivato per ogni modulo
 verificato. Per registrarlo subito usa `laravel payments:register-methods`.
 In **Spedizioni e pagamenti** imposta nome, commissioni, paesi e attivazione.
-Il supervisore verifica pagamenti e rimborsi in corso prima di disabilitare o
-rimuovere un modulo. Per operazioni manuali da CLI, disattiva il metodo in
-checkout e completa le operazioni in corso prima di fermare il modulo.
+Il pannello controlla i pagamenti e i rimborsi aperti anche quando si riprova
+una disattivazione o rimozione. Il supervisore ripete il controllo prima e dopo
+l’arresto dei servizi.
+
+Per cambiare conto o configurazione da terminale, disattiva il metodo al
+checkout, completa le operazioni aperte e ferma negozio, scheduler, worker e
+servizio del modulo. Esporta nella shell `DB_WRITE_URL` oppure `DATABASE_URL`
+del database primario del negozio. Esegui `shop-module disable --root /percorso/moduli --id stripe`
+prima di modificare il file privato e ripetere `enable`. Se il controllo del
+database fallisce o ci sono pagamenti o rimborsi aperti, il registro resta
+invariato. Con il modulo attivo, `enable` accetta solo la stessa associazione.
 
 In un impianto aggiornato dal supervisore, aggiungi il percorso
 `--release-root /percorso/controllo-negozio` all’`ExecStart` dell’unità del

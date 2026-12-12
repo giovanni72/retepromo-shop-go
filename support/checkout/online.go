@@ -287,6 +287,31 @@ func claimPayment(ctx context.Context, orderID int64, paid bool) (*PaymentAttemp
 	})
 }
 
+// A provider lookup can outlast the claim. Skip contested rows and measure
+// the remaining lease only after acquiring the lock, then check it again after commit.
+func renewPaymentLease(ctx context.Context, claim *db.Query) (bool, error) {
+	until, err := db.TransactionValue(ctx, func(ctx context.Context) (time.Time, error) {
+		current, err := claim.WhereNotNull("lease_until").SkipLocked().Value[time.Time](ctx, "lease_until")
+		if errors.Is(err, sql.ErrNoRows) {
+			return time.Time{}, nil
+		}
+		if err != nil {
+			return time.Time{}, err
+		}
+		now := date.Now(ctx)
+		if !now.Before(current) {
+			return time.Time{}, nil
+		}
+		next := now.Add(time.Minute)
+		changed, err := claim.Update(ctx, db.Values{"lease_until": next})
+		if err != nil || changed != 1 {
+			return time.Time{}, err
+		}
+		return next, nil
+	})
+	return err == nil && date.Now(ctx).Before(until), err
+}
+
 func reconcilePayment(ctx context.Context, item PaymentAttempt) error {
 	gateway := services.From(ctx).PaymentGateways[item.ProviderID]
 	if item.State == paymentgateways.Paid {
@@ -319,6 +344,13 @@ func reconcilePayment(ctx context.Context, item PaymentAttempt) error {
 		return errors.Join(err, deferPayment(ctx, item, "gateway-unavailable", false))
 	}
 	if item.CancelRequestedAt != nil && result.State == paymentgateways.Open && matchesPayment(item, result) {
+		claim := PaymentAttempts.WhereEq("id", item.ID).WhereEq("lease_token", *item.LeaseToken).
+			WhereNotNull("cancel_requested_at").
+			WhereIn("state", []string{"creating", paymentgateways.Open, paymentgateways.Processing}).
+			WhereGroup(func(q *db.Query) *db.Query { return q.WhereNull("session_id").OrWhereEq("session_id", result.ID) })
+		if renewed, err := renewPaymentLease(ctx, claim); err != nil || !renewed {
+			return err
+		}
 		result, err = gateway.Expire(ctx, result.ID, item.Reference)
 		if err != nil {
 			return errors.Join(err, deferPayment(ctx, item, "expiration-unconfirmed", false))

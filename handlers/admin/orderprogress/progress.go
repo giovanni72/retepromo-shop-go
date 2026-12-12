@@ -30,8 +30,9 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var input struct {
-		StatusID int64  `json:"status_id"`
-		Revision *int64 `json:"status_revision"`
+		StatusID   int64  `json:"status_id"`
+		Commercial *int64 `json:"commercial_revision"`
+		Revision   *int64 `json:"status_revision"`
 	}
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)
@@ -41,7 +42,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	user := models.CurrentUser(r)
 	actor := checkout.EventActor{ID: user.ID, Name: user.Name}
-	if err := checkout.SetOrderStatus(r, id, input.StatusID, *input.Revision, actor); err != nil {
+	if err := checkout.SetOrderStatus(r, id, input.StatusID, input.Revision, input.Commercial, actor); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", "Stato dell’ordine aggiornato.")

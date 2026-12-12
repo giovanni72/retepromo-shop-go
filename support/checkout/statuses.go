@@ -83,14 +83,24 @@ func (o Order) Unshipped() bool {
 	return o.FulfillmentStatus == "pending" || o.FulfillmentStatus == StatusPreparing
 }
 
-func SetOrderStatus(ctx context.Context, id, statusID, revision int64, actor EventActor) error {
+func (order Order) checkRevisions(status, commercial *int64) error {
+	if status == nil || *status != order.StatusRevision {
+		return staleOrderStatus()
+	}
+	if commercial == nil || *commercial != order.CommercialRevision {
+		return catalog.Invalid("commercial_revision", "L’ordine è cambiato. Ricarica la pagina e riprova.")
+	}
+	return nil
+}
+
+func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercial *int64, actor EventActor) error {
 	return retryOrderWrite(ctx, func(ctx context.Context) error {
 		order, err := Orders.LockForUpdate().Find[Order](ctx, id)
 		if err != nil {
 			return err
 		}
-		if order.StatusRevision != revision {
-			return staleOrderStatus()
+		if err := order.checkRevisions(revision, commercial); err != nil {
+			return err
 		}
 		target, err := OrderStatuses.SharedLock().Find[OrderStatus](ctx, statusID)
 		if errors.Is(err, sql.ErrNoRows) {

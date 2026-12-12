@@ -12,30 +12,30 @@ const (
 )
 
 type CatalogProduct struct {
-	DescriptionRich bool      `json:"description_rich" db:",default"`
-	RelatedMode     string    `json:"related_mode" db:",default"`
-	ID              int64     `json:"id"`
-	Name            string    `json:"name"`
-	Model           string    `json:"model"`
-	Slug            string    `json:"slug"`
-	Description     string    `json:"description"`
-	PriceCents      int64     `json:"price_cents"`
-	Stock           int       `json:"stock"`
-	ManageStock     bool      `json:"manage_stock"`
-	Status          string    `json:"status"`
-	CategoryID      *int64    `json:"category_id"`
-	BrandID         *int64    `json:"brand_id"`
-	TaxClassID      *int64    `json:"tax_class_id"`
-	MediaID         *int64    `json:"media_id"`
-	ImageKey        *string   `json:"image_key"`
-	SEOTitle        string    `json:"seo_title"`
-	SEODescription  string    `json:"seo_description"`
-	MinimumQuantity int       `json:"minimum_quantity"`
-	Packs           int       `json:"packs"`
-	StockRevision   int64     `json:"stock_revision"`
-	Revision        int64     `json:"revision"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	DescriptionRich bool       `json:"description_rich" db:",default"`
+	RelatedMode     string     `json:"related_mode" db:",default"`
+	ID              int64      `json:"id"`
+	Name            string     `json:"name"`
+	Model           string     `json:"model"`
+	Slug            string     `json:"slug"`
+	Description     string     `json:"description"`
+	PriceCents      int64      `json:"price_cents"`
+	Stock           int        `json:"stock"`
+	ManageStock     bool       `json:"manage_stock"`
+	Status          string     `json:"status"`
+	CategoryID      *int64     `json:"category_id"`
+	BrandID         *int64     `json:"brand_id"`
+	TaxClassID      *int64     `json:"tax_class_id"`
+	MediaID         *int64     `json:"media_id"`
+	ImageKey        *string    `json:"image_key"`
+	SEOTitle        string     `json:"seo_title"`
+	SEODescription  string     `json:"seo_description"`
+	MinimumQuantity int        `json:"minimum_quantity"`
+	Packs           int        `json:"packs"`
+	StockRevision   int64      `json:"stock_revision"`
+	Revision        int64      `json:"revision"`
+	CreatedAt       *time.Time `json:"created_at"`
+	UpdatedAt       *time.Time `json:"updated_at"`
 }
 
 type CatalogVariant struct {
@@ -50,6 +50,6 @@ type CatalogVariant struct {
 	ImageKey      *string          `json:"image_key"`
 	StockRevision int64            `json:"stock_revision"`
 	Revision      int64            `json:"revision"`
-	CreatedAt     time.Time        `json:"created_at"`
-	UpdatedAt     time.Time        `json:"updated_at"`
+	CreatedAt     *time.Time       `json:"created_at"`
+	UpdatedAt     *time.Time       `json:"updated_at"`
 }

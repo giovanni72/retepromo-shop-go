@@ -80,7 +80,7 @@ func TestDashboardSalesHistoryAndOrderQueues(t *testing.T) {
 	admin.Get(fmt.Sprintf("/admin/orders?work=shipment&status_id=%d", preparing)).AssertProp("orders.total", 1)
 
 	admin.PutJSON(fmt.Sprintf("/admin/orders/%d/status/current", activeOrder), map[string]any{
-		"status_id": preparing, "status_revision": 0,
+		"status_id": preparing, "commercial_revision": 0, "status_revision": 0,
 	}).AssertRedirect(fmt.Sprintf("/admin/orders/%d", activeOrder))
 	admin.Get(fmt.Sprintf("/admin?period=7d&metric=orders&status=%d", preparing)).
 		AssertProp("sales.series.0.values", []string{"1", "0", "1", "0", "0", "0", "0"})

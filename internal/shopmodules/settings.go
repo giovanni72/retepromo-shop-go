@@ -72,7 +72,7 @@ func SettingsEnv(entry Entry) ([]string, error) {
 	}
 	raw, err := ReadPrivate(binding.Path, 8192)
 	if err != nil || Digest(raw) != binding.Digest {
-		return nil, errors.New("la configurazione del modulo è cambiata, riabilitalo a servizi fermi")
+		return nil, errors.New("la configurazione del modulo è cambiata, ripristina il file originale o disabilita e riabilita il modulo a servizi fermi")
 	}
 	env, err := moduleEnv(entry.ID, raw)
 	if entry.ID == Stripe && binding.Policy.ElementsKey == "" {

@@ -115,7 +115,7 @@ func TestOrderNotificationsUseRecordedRecipientsAndTracking(t *testing.T) {
 		t.Fatal(err)
 	}
 	adminOrder := fmt.Sprintf("/admin/orders/%d", order)
-	preparation := map[string]any{"action": "preparation", "confirm": true, "status_revision": 0, "tracking_revision": 0,
+	preparation := map[string]any{"action": "preparation", "confirm": true, "commercial_revision": 0, "status_revision": 0, "tracking_revision": 0,
 		"request_key": "11111111111111111111111111111111", "reason": "Imballaggio"}
 	admin.PostJSON(adminOrder+"/events", preparation).AssertRedirect(adminOrder)
 	admin.PostJSON(adminOrder+"/events", preparation).AssertRedirect(adminOrder)
@@ -127,7 +127,7 @@ func TestOrderNotificationsUseRecordedRecipientsAndTracking(t *testing.T) {
 	admin.PostJSON(adminOrder+"/events", paymentForm).AssertRedirect(adminOrder)
 	admin.PostJSON(adminOrder+"/events", paymentForm).AssertRedirect(adminOrder)
 	admin.PostJSON(adminOrder+"/events", map[string]any{"action": "shipment", "confirm": true, "tracking": "OLD123",
-		"tracking_carrier": "Corriere demo", "tracking_url": "https://example.test/OLD123", "status_revision": 1,
+		"tracking_carrier": "Corriere demo", "tracking_url": "https://example.test/OLD123", "commercial_revision": 0, "status_revision": 1,
 		"tracking_revision": 0, "request_key": "22222222222222222222222222222222"}).AssertRedirect(adminOrder)
 	shipment := checkout.Receipts.WhereEq("order_id", order).WhereEq("kind", mails.Shipment)
 	shipmentID, err := shipment.Value[int64](ctx, "id")
@@ -144,7 +144,7 @@ func TestOrderNotificationsUseRecordedRecipientsAndTracking(t *testing.T) {
 		t.Fatal(err)
 	}
 	tracking := map[string]any{"action": "tracking", "confirm": true, "tracking": "MIDDLE123", "tracking_carrier": "Corriere demo",
-		"tracking_url": "javascript:alert(1)", "status_revision": 2, "tracking_revision": 0, "request_key": "33333333333333333333333333333333"}
+		"tracking_url": "javascript:alert(1)", "commercial_revision": 0, "status_revision": 2, "tracking_revision": 0, "request_key": "33333333333333333333333333333333"}
 	admin.PostJSON(adminOrder+"/events", tracking).AssertUnprocessable()
 	tracking["tracking_url"] = "https://example.test/MIDDLE123"
 	firstTracking := maps.Clone(tracking)
@@ -155,7 +155,7 @@ func TestOrderNotificationsUseRecordedRecipientsAndTracking(t *testing.T) {
 		AssertJSONPath("errors.request_key.0", "Questa richiesta è già associata a un’altra operazione.")
 	tracking["request_key"] = "44444444444444444444444444444444"
 	admin.PostJSON(adminOrder+"/events", tracking).AssertRedirect(adminOrder)
-	admin.PostJSON(adminOrder+"/events", map[string]any{"action": "delivery", "confirm": true, "status_revision": 2,
+	admin.PostJSON(adminOrder+"/events", map[string]any{"action": "delivery", "confirm": true, "commercial_revision": 0, "status_revision": 2,
 		"tracking_revision": 2, "request_key": "55555555555555555555555555555555"}).AssertRedirect(adminOrder)
 	admin.PostJSON(adminOrder+"/events", firstTracking).AssertRedirect(adminOrder)
 	tracking["request_key"] = "66666666666666666666666666666666"
@@ -189,7 +189,7 @@ func TestOrderNotificationsUseRecordedRecipientsAndTracking(t *testing.T) {
 		AssertProp("events.data.5.tracking.url", "https://example.test/OLD123")
 	buyer.Get(fmt.Sprintf("/account/orders/%d", order)).AssertProp("order.tracking_url", "https://example.test/NEW123").
 		AssertProp("order.fulfillment_status", "delivered").AssertPropMissing("events")
-	cancellation := map[string]any{"action": "cancel", "confirm": true, "reason": "Richiesta di prova"}
+	cancellation := map[string]any{"action": "cancel", "commercial_revision": 0, "status_revision": 0, "confirm": true, "reason": "Richiesta di prova"}
 	cancelPath := fmt.Sprintf("/admin/orders/%d", toCancel)
 	admin.PostJSON(cancelPath+"/events", cancellation).AssertRedirect(cancelPath)
 	admin.PostJSON(cancelPath+"/events", cancellation).AssertRedirect(cancelPath)
@@ -305,7 +305,7 @@ func TestOrderCancellationWaitsForAnOrderSummaryInFlight(t *testing.T) {
 	transport.beforeSend = func() {
 		transport.beforeSend = nil
 		order := fmt.Sprintf("/admin/orders/%d", id)
-		admin.PostJSON(order+"/events", map[string]any{"action": "cancel", "confirm": true, "reason": "Ordine duplicato"}).AssertRedirect(order)
+		admin.PostJSON(order+"/events", map[string]any{"action": "cancel", "commercial_revision": 0, "status_revision": 0, "confirm": true, "reason": "Ordine duplicato"}).AssertRedirect(order)
 		admin.Get(log).AssertProp("log.data.0.kind", "cancelled").AssertProp("log.data.0.state", "queued").
 			AssertProp("log.data.1.kind", "receipt").AssertProp("log.data.1.state", "sending")
 		if err := checkout.SendReceipts(ctx); err != nil {
