@@ -33,11 +33,11 @@ type CardColor struct {
 func cardColors(ctx context.Context, products []int64) (map[int64][]CardColor, error) {
 	rows, err := db.Select[CardColor](ctx, `SELECT pc.product_id, pc.position, pc.value_id, pc.image, ov.name, ov.name_en,
 			c.code, COALESCE(c.hex_codes, '[]'::jsonb) AS hex_codes, `+catalog.SwatchImage+` AS look
-		FROM catalog_product_colors pc
+		FROM (SELECT *,min(position) OVER (PARTITION BY product_id) AS first_position
+            FROM catalog_product_colors WHERE product_id=ANY(?::bigint[])) pc
 		JOIN catalog_option_values ov ON ov.id = pc.value_id
 		LEFT JOIN catalog_brand_colors c ON c.id = pc.color_id
-		WHERE pc.product_id = ANY(?::bigint[])
-			AND pc.position = (SELECT min(first.position) FROM catalog_product_colors first WHERE first.product_id = pc.product_id)
+		WHERE pc.position=pc.first_position
 		ORDER BY pc.product_id, ov.sort_order, lower(ov.name), ov.id`, products)
 	if err != nil {
 		return nil, err
@@ -64,18 +64,23 @@ func cardSizes(ctx context.Context, products []int64) (map[int64]*CardSizes, err
 		ProductID int64  `db:"product_id"`
 		Option    string `db:"option"`
 		Value     string `db:"value"`
-	}](ctx, `SELECT DISTINCT ON (po.product_id, ov.sort_order, lower(ov.name), ov.id) po.product_id,
+	}](ctx, `WITH first_options AS (
+            SELECT DISTINCT ON (po.product_id) po.product_id, po.position, o.name, o.name_en
+            FROM catalog_product_options po JOIN catalog_options o ON o.id=po.option_id
+            WHERE po.product_id=ANY(?::bigint[]) AND o.kind <> ?
+            ORDER BY po.product_id,po.position
+        ), sizes AS (
+            SELECT DISTINCT cv.product_id, (cv.value_ids ->> (o.position - 1))::bigint AS value_id
+            FROM first_options o JOIN catalog_variants cv ON cv.product_id=o.product_id
+            WHERE cv.active AND cv.product_id=ANY(?::bigint[])
+        )
+        SELECT o.product_id,
 			CASE WHEN ? AND o.name_en <> '' THEN o.name_en ELSE o.name END AS option,
 			CASE WHEN ? AND ov.name_en <> '' THEN ov.name_en ELSE ov.name END AS value
-		FROM catalog_product_options po
-		JOIN catalog_options o ON o.id = po.option_id AND o.kind <> ?
-		JOIN catalog_variants cv ON cv.product_id = po.product_id AND cv.active
-		JOIN catalog_option_values ov ON ov.id = (cv.value_ids ->> (po.position - 1))::bigint
-		WHERE po.product_id = ANY(?::bigint[])
-			AND po.position = (SELECT min(first.position) FROM catalog_product_options first
-				JOIN catalog_options fo ON fo.id = first.option_id AND fo.kind <> ? WHERE first.product_id = po.product_id)
-		ORDER BY po.product_id, ov.sort_order, lower(ov.name), ov.id`,
-		english, english, catalog.OptionColor, products, catalog.OptionColor)
+		FROM first_options o
+        JOIN sizes ON sizes.product_id=o.product_id JOIN catalog_option_values ov ON ov.id=sizes.value_id
+        ORDER BY o.product_id, ov.sort_order, lower(ov.name), ov.id`,
+		products, catalog.OptionColor, products, english, english)
 	if err != nil {
 		return nil, err
 	}

@@ -57,6 +57,8 @@ func TestStorefrontTaxonomyPagesKeepLocalizedContentAndScopedFilters(t *testing.
 	shop.Get(categoryPath).AssertProp("selectedCategory.name", "Abbigliamento").
 		AssertProp("selectedCategory.description", "Catalogo tessile.").AssertProp("products.total", 24).
 		AssertProp("brands.0.slug", "marca-uno").AssertPropMissing("brands.1").AssertHeader(robots, noIndex)
+	shop.Get(categoryPath+"?page=2").AssertProp("products.data.0.slug", "campione-tassonomia-22").
+		AssertProp("products.data.2.slug", "gilet-marca-uno").AssertPropMissing("products.data.3")
 	shop.Get("/catalog/nascosto").AssertNotFound()
 	shop.Get("/catalog/gilet").AssertProp("products.total", 1)
 	shop.Get("/catalog/inesistente").AssertNotFound()

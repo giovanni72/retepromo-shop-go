@@ -17,7 +17,7 @@ var PublicProducts = db.Table("catalog_products").WhereEq("status", models.Catal
 	WhereRaw("(category_id IS NULL OR EXISTS (SELECT 1 FROM catalog_categories c WHERE c.id=catalog_products.category_id AND c.active))").
 	WhereRaw("(brand_id IS NULL OR EXISTS (SELECT 1 FROM catalog_brands b WHERE b.id=catalog_products.brand_id AND b.active))").
 	WhereRaw("EXISTS (SELECT 1 FROM catalog_tax_classes c JOIN catalog_tax_rates r ON r.id=c.rate_id WHERE c.id=catalog_products.tax_class_id AND c.active AND r.active)").
-	WhereRaw("(NOT EXISTS (SELECT 1 FROM catalog_product_options o WHERE o.product_id=catalog_products.id) OR EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active))")
+	WhereRaw("(EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active) OR NOT EXISTS (SELECT 1 FROM catalog_product_options o WHERE o.product_id=catalog_products.id))")
 
 var (
 	ActiveBrands     = db.Table("catalog_brands").WhereEq("active", true)

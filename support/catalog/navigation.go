@@ -3,6 +3,8 @@ package catalog
 import (
 	"context"
 
+	"go.laravel.com/db"
+
 	"app/support/media"
 )
 
@@ -52,18 +54,27 @@ func LoadNavigation(ctx context.Context, locale string) (StoreNavigation, error)
 // navigationCategoryPhotos gives each childless second-level category the photo of one of its
 // published products, so the menu can show it as a picture tile.
 func navigationCategoryPhotos(ctx context.Context) (map[string]NavigationCategory, error) {
-	product := PublicProducts.SelectRaw(ProductImageColumn).
-		WhereRaw("(catalog_products.media_id IS NOT NULL OR COALESCE(catalog_products.image_key,'') <> '')").
-		WhereRaw(`(catalog_products.category_id = catalog_categories.id OR EXISTS (SELECT 1 FROM catalog_product_categories l
-			WHERE l.product_id = catalog_products.id AND l.category_id = catalog_categories.id))`).
-		OrderBy("catalog_products.id").Limit(1)
-	rows, err := ActiveCategories.Select("slug").SelectSub(product, "image").
-		WhereRaw("parent_id IN (SELECT r.id FROM catalog_categories r WHERE r.parent_id IS NULL AND r.active)").
-		WhereRaw("NOT EXISTS (SELECT 1 FROM catalog_categories child WHERE child.parent_id = catalog_categories.id AND child.active)").
-		Get[struct {
+	visible, args, err := PublicProducts.Select("id", "category_id").SelectRaw(ProductImageColumn).
+		WhereRaw("(catalog_products.media_id IS NOT NULL OR COALESCE(catalog_products.image_key,'') <> '')").ToSQL(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.Select[struct {
 		Slug  string
 		Image *string
-	}](ctx)
+	}](ctx, `WITH leaves AS (
+        SELECT c.id,c.slug FROM catalog_categories c
+        JOIN catalog_categories root ON root.id=c.parent_id AND root.active AND root.parent_id IS NULL
+        WHERE c.active AND NOT EXISTS (SELECT FROM catalog_categories child WHERE child.parent_id=c.id AND child.active)
+    ), visible AS NOT MATERIALIZED (`+visible+`)
+    SELECT c.slug,photo.image FROM leaves c
+    CROSS JOIN LATERAL (
+        (SELECT id,image FROM visible WHERE category_id=c.id ORDER BY id LIMIT 1)
+        UNION ALL
+        (SELECT p.id,p.image FROM catalog_product_categories l
+         JOIN visible p ON p.id=l.product_id WHERE l.category_id=c.id ORDER BY p.id LIMIT 1)
+        ORDER BY id LIMIT 1
+    ) photo`, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -92,3 +92,51 @@ func TestStorefrontSearchValidatesAndRedirectsNativeGetRequests(t *testing.T) {
 		shop.Get(pair.path).AssertProp("filters.q", pair.term).AssertProp("products.data", []any{})
 	}
 }
+
+func TestSearchKeepsWildcardsLiteralAndClampsTheLastPage(t *testing.T) {
+	shop := tests.New(t)
+	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(shop.Context(), `INSERT INTO catalog_products (name,model,slug,tax_class_id,status)
+ SELECT CASE WHEN n<=22 THEN 'Promo!_50%' ELSE 'Promo!X500' END,'LIT-'||n,'lit-'||n,?,'published'
+ FROM generate_series(1,23) n`, tax); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/search/promo!_50%25?page=200").AssertInertia("Shop/Products/Index").
+		AssertProp("products.total", 22).AssertProp("products.current_page", 2).
+		AssertProp("products.data.0.slug", "lit-22").AssertPropMissing("products.data.1")
+}
+
+func TestSearchKeepsOnlyVisibleMatchesAndLinkedCategories(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products (id,name,model,slug,status,tax_class_id,image_key)
+   VALUES (801,'Pubblico','PROVA-1','prova-1','published',?,'/public.jpg'),
+          (802,'Privato','PROVA-2','prova-2','draft',?,'/private.jpg')`, tax, tax); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`INSERT INTO catalog_categories(id,name,slug) VALUES(801,'Accessori','accessori')`,
+		`INSERT INTO catalog_categories(id,name,slug,parent_id) VALUES(802,'Cappelli','cappelli',801)`,
+		`INSERT INTO catalog_product_categories(product_id,category_id) VALUES(801,802),(802,802)`,
+		`INSERT INTO catalog_options(id,name) VALUES(801,'Misura')`,
+		`INSERT INTO catalog_option_values(id,option_id,name) VALUES(801,801,'S'),(802,801,'M')`,
+		`INSERT INTO catalog_product_options(product_id,option_id,position) VALUES(801,801,1)`,
+		`INSERT INTO catalog_variants(product_id,value_ids,sku,price_cents,active)
+ VALUES(801,'[801]','PROVA-S',200,true),(801,'[802]','PROVA-M',100,false)`,
+	} {
+		if _, err := db.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shop.Get("/search/prova").AssertProp("products.total", 1).AssertProp("products.data.0.slug", "prova-1").
+		AssertProp("products.data.0.sizes.values", []string{"S"}).
+		AssertProp("categories.1.slug", "cappelli").AssertProp("catalogNavigation.category_photos.cappelli.image", "/public.jpg")
+	shop.Get("/search/prova-s").AssertProp("products.total", 1)
+	shop.Get("/search/prova-m").AssertProp("products.total", 0)
+	if _, err := db.Exec(ctx, "UPDATE catalog_variants SET active=false WHERE product_id=801"); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/search/prova").AssertProp("products.total", 0).AssertPropMissing("categories.0").
+		AssertPropMissing("catalogNavigation.category_photos.cappelli")
+}

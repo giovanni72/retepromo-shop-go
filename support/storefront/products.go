@@ -78,6 +78,9 @@ func ProductDescription(locale, primary string) string {
 // PrepareCards fills swatches, sizes and photos and turns net prices into gross ones;
 // tiers, when given, add the quantity prices of the shopper's customer group.
 func PrepareCards(ctx context.Context, cards []Card, country string, tiers []customergroups.Tier) error {
+	if len(cards) == 0 {
+		return nil
+	}
 	ids := make([]int64, len(cards))
 	for i := range cards {
 		ids[i] = cards[i].ID

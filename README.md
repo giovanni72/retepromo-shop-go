@@ -58,6 +58,13 @@ Per una nuova installazione, configura PostgreSQL in `.env`, esegui
 `go run . key:generate` e `go run . migrate`. Crea un amministratore, se
 necessario, con `go run . admin:create`.
 
+La migrazione `000108_catalog_listing_indexes` abilita `pg_trgm` per la ricerca
+parziale su prodotti e SKU. PostgreSQL deve avere l'estensione disponibile.
+Se il ruolo delle migrazioni non può crearla, l'amministratore del database
+può installarla in anticipo con `CREATE EXTENSION IF NOT EXISTS pg_trgm`.
+Gli indici vengono costruiti nella migrazione. Su cataloghi grandi pianifica
+l'aggiornamento fuori dalle importazioni perché può bloccare le scritture.
+
 Lo shop e il pannello usano lo stesso indirizzo configurato in `APP_URL`. Gli
 account risiedono in `customers` e `users`. Con `SESSION_DRIVER=database` e
 `CACHE_STORE=database`, lo shop usa i propri archivi per sessioni e reset. Il

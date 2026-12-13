@@ -211,3 +211,34 @@ func TestStoreCatalogNavigationShowsAPhotoForChildlessSubcategories(t *testing.T
 		t.Fatalf("foto di categoria inattese: %v", photos)
 	}
 }
+
+func TestNavigationChoosesLowestVisiblePhotoAcrossPrimaryAndLinkedCategories(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	for _, statement := range []string{
+		`INSERT INTO catalog_categories(id,name,slug) VALUES(901,'Ufficio','ufficio')`,
+		`INSERT INTO catalog_categories(id,name,slug,parent_id) VALUES(902,'Penne','penne',901),(903,'Matite','matite',901)`,
+	} {
+		if _, err := db.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products(id,name,model,slug,status,category_id,tax_class_id,image_key)
+		VALUES (901,'Bozza','F1','bozza','draft',902,?,'/bozza.jpg'),
+		       (902,'Vuoto','F2','vuoto','published',902,?,''),
+		       (903,'Set','F3','set','published',903,?,'/set.jpg'),
+		       (904,'Penna','F4','penna','published',902,?,'/penna.jpg')`, tax, tax, tax, tax); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_product_categories(product_id,category_id) VALUES(903,902),(904,903)`); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/").AssertProp("catalogNavigation.category_photos.penne.image", "/set.jpg").
+		AssertProp("catalogNavigation.category_photos.matite.image", "/set.jpg")
+	if _, err := db.Exec(ctx, "UPDATE catalog_products SET status='draft' WHERE id=903"); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/").AssertProp("catalogNavigation.category_photos.penne.image", "/penna.jpg").
+		AssertProp("catalogNavigation.category_photos.matite.image", "/penna.jpg")
+}

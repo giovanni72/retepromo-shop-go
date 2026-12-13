@@ -115,4 +115,5 @@ var All = []db.Migration{
 	{Name: "2026_12_10_000105_add_print_position_images", Run: addPrintPositionImages},
 	{Name: "2026_12_10_000106_print_artwork", Run: printArtwork},
 	{Name: "2026_12_12_000107_color_function_dependency", Run: colorFunctionDependency},
+	{Name: "2026_12_13_000108_catalog_listing_indexes", Run: catalogListingIndexes},
 }

@@ -2,9 +2,11 @@ package storefront
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/pagination"
@@ -105,12 +107,13 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	}
 	query := scope
 	if filters.Search != "" {
-		query = query.WhereRaw(`(
-			strpos(lower(`+ProductName(locale)+` || ' ' || catalog_products.model || ' ' || `+
-			ProductDescription(locale, shoplocale.For(ctx).Primary)+`), lower(?)) > 0
-			OR EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active
-				AND strpos(lower(v.sku), lower(?)) > 0)
-		)`, filters.Search, filters.Search)
+		// A literal contains match, including user-entered LIKE metacharacters.
+		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(filters.Search) + "%"
+		textMatches := db.Table("catalog_products").Select("id").WhereRaw(
+			"lower("+ProductName(locale)+" || ' ' || catalog_products.model || ' ' || "+
+				ProductDescription(locale, shoplocale.For(ctx).Primary)+") LIKE lower(?) ESCAPE '!'", pattern)
+		skuMatches := db.Table("catalog_variants").Select("product_id").WhereRaw("active AND lower(sku) LIKE lower(?) ESCAPE '!'", pattern)
+		query = query.WhereIn("id", textMatches.Union(skuMatches))
 	}
 	var facetProducts *db.Query
 	if fixed == Search {
@@ -136,29 +139,25 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	if filters.Available {
 		query = query.WhereRaw(catalog.AvailabilityExpression)
 	}
-	present, err := db.Table("catalog_product_colors").WhereIn("product_id", query.Select("id")).
-		SelectRaw("DISTINCT unnest(families) AS family").Get[string](ctx)
+	selection, err := listingPage(ctx, query, filters.Color, locale, page)
 	if err != nil {
 		return result, err
 	}
 	result.Colors = []string{}
 	for _, family := range ColorFamilies {
-		if family == filters.Color || slices.Contains(present, family) {
+		if family == filters.Color || slices.Contains(selection.Colors.V, family) {
 			result.Colors = append(result.Colors, family)
 		}
 	}
-	if filters.Color != "" {
-		query = query.WhereRaw(colorFilter, filters.Color)
-	}
-	total, err := query.Count(ctx)
-	if err != nil {
-		return result, err
-	}
+	total := selection.Total
 	page.Number = min(max(1, page.Number), max(1, (total+page.Size-1)/page.Size))
-	cards, err := Cards(ctx, query).OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").
-		Limit(page.Size).Offset(page.Offset()).Get[Card](ctx)
-	if err != nil {
-		return result, err
+	cards := []Card{}
+	if len(selection.IDs.V) > 0 {
+		cards, err = Cards(ctx, db.Table("catalog_products").WhereIn("id", selection.IDs.V)).
+			OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").Get[Card](ctx)
+		if err != nil {
+			return result, err
+		}
 	}
 	if err := PrepareCards(ctx, cards, "", tiers); err != nil {
 		return result, err
@@ -168,8 +167,11 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	result.Page = pagination.New(cards, total, page).Appends(values)
 	var relevant []int64
 	if facetProducts != nil {
-		relevant, err = facetProducts.WhereNotNull("category_id").Select("category_id").
-			Union(catalog.ProductCategories.WhereIn("product_id", facetProducts.Select("id")).Select("category_id")).Get[int64](ctx)
+		// A single visible product suffices to include a category in the menu.
+		direct := db.Table("catalog_categories").Select("id").WhereExists(
+			facetProducts.WhereColumn("catalog_products.category_id", "=", "catalog_categories.id"))
+		linked := catalog.ProductCategories.WhereIn("product_id", facetProducts.Select("id")).Select("category_id")
+		relevant, err = direct.Union(linked).Get[int64](ctx)
 		if err != nil {
 			return result, err
 		}
@@ -195,4 +197,36 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 		return q.WhereIn("id", leading).OrWhere("slug", "=", filters.Brand)
 	}).Select("slug").SelectRaw(name + " AS name").OrderBy("sort_order").OrderByRaw("lower(" + name + ")").OrderBy("id").Get[catalog.TaxonomyChoice](ctx)
 	return result, err
+}
+
+type pageSelection struct {
+	Total  int
+	Colors db.JSON[[]string]
+	IDs    db.JSON[[]int64] `db:"ids"`
+}
+
+// Keep one snapshot of matching IDs for the total, color choices and ordered page.
+// The color facet includes other colors even when the customer has selected one.
+func listingPage(ctx context.Context, query *db.Query, color, locale string, page pagination.Page) (pageSelection, error) {
+	query = query.Select("id").SelectRaw("lower(" + ProductName(locale) + ") AS title")
+	if color == "" {
+		query = query.SelectRaw("true AS selected")
+	} else {
+		query = query.SelectRaw(colorFilter+" AS selected", color)
+	}
+	sql, args, err := query.ToSQL(ctx)
+	if err != nil {
+		return pageSelection{}, err
+	}
+	return db.SelectOne[pageSelection](ctx, fmt.Sprintf(`
+ WITH candidates AS MATERIALIZED (%s),
+ totals AS (SELECT count(*) AS total FROM candidates WHERE selected)
+ SELECT total,
+   to_json(ARRAY(SELECT DISTINCT unnest(families) FROM (
+      SELECT DISTINCT pc.families FROM catalog_product_colors pc JOIN candidates c ON c.id=pc.product_id
+      WHERE cardinality(pc.families)>0
+   ) palettes)) AS colors,
+   to_json(ARRAY(SELECT id FROM candidates WHERE selected ORDER BY title,id
+      LIMIT %d OFFSET least(%d, greatest(total-1,0)/%d)*%d)) AS ids
+ FROM totals`, sql, page.Size, max(0, page.Number-1), page.Size, page.Size), args...)
 }
