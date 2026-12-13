@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"strconv"
 
-	"app/support/catalog"
-	"app/support/fiscal"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
+
+	p "app/internal/configprotocol"
+	"app/services"
+	"app/support/catalog"
+	"app/support/fiscal"
 )
 
 type combination struct {
@@ -23,12 +26,7 @@ type combination struct {
 	Active             bool   `json:"active"`
 	Revision           int64  `json:"revision"`
 }
-type price struct {
-	CombinationID int64 `json:"combination_id"`
-	TierID        int64 `json:"tier_id"`
-	UnitCents     int64 `json:"unit_cents"`
-	SetupCents    int64 `json:"setup_cents"`
-}
+type price = p.Price
 
 func combinations(ctx context.Context, code int64) ([]combination, error) {
 	return db.Table("print_combinations AS b").Join("print_types AS t", "t.id", "=", "b.type_id").
@@ -36,32 +34,8 @@ func combinations(ctx context.Context, code int64) ([]combination, error) {
 		Select("b.*", "p.name AS position", "t.name AS technique").OrderBy("p.sort_order").OrderBy("p.id").OrderBy("t.sort_order").OrderBy("t.id").Get[combination](ctx)
 }
 
-type rateInput struct {
-	TierID int64  `json:"tier_id"`
-	Unit   string `json:"unit"`
-	Setup  string `json:"setup"`
-}
-type matrixInput struct {
-	Revision           int64        `json:"revision"`
-	CodeID             int64        `json:"code_id"`
-	PositionID         int64        `json:"position_id"`
-	TypeID             int64        `json:"type_id"`
-	Active             bool         `json:"active"`
-	Currency           string       `json:"currency"`
-	PriceMode          string       `json:"price_mode"`
-	GuaranteedQuantity int          `json:"guaranteed_quantity"`
-	Guaranteed         string       `json:"guaranteed"`
-	Rates              *[]rateInput `json:"rates"`
-}
-
-func money(input string) (int64, bool) {
-	if input == "" {
-		return 0, true
-	}
-	cents, ok := catalog.PriceCents(input)
-	return cents, ok && cents <= 99999999
-}
 func StoreCombination(r *web.Request) *web.Response { return saveCombination(r, 0) }
+
 func UpdateCombination(r *web.Request) *web.Response {
 	id, err := strconv.ParseInt(r.PathValue("combination"), 10, 64)
 	if err != nil || id < 1 {
@@ -69,31 +43,20 @@ func UpdateCombination(r *web.Request) *web.Response {
 	}
 	return saveCombination(r, id)
 }
+
 func saveCombination(r *web.Request, id int64) *web.Response {
-	f, err := r.Bind[matrixInput]()
+	f, err := r.Bind[p.MatrixInput]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	guaranteed, ok := money(f.Guaranteed)
-	if !ok || f.GuaranteedQuantity < 0 || f.GuaranteedQuantity > catalog.MaxQuantity || (guaranteed == 0) != (f.GuaranteedQuantity == 0) {
-		return web.Invalid("guaranteed", "Per il minimo garantito indica sia quantità sia importo, oppure lascia entrambi a zero.")
+	decision, err := services.From(r).Configurator.Active().Evaluate(r, p.Request{Operation: "matrix", Matrix: &f})
+	if err != nil {
+		return web.Abort(503)
 	}
-	if f.Rates == nil {
-		return web.Invalid("rates", "Invia i prezzi per scaglione.")
+	if issue := decision.Issue; issue != nil {
+		return web.Invalid(issue.Field, issue.Message)
 	}
-	prices := make([]price, 0, len(*f.Rates))
-	seen := map[int64]bool{}
-	for _, row := range *f.Rates {
-		cents, ok := money(row.Unit)
-		setup, setupOK := money(row.Setup)
-		if row.TierID <= 0 || seen[row.TierID] || !ok || !setupOK || (cents == 0 && (setup != 0 || row.Unit != "")) {
-			return web.Invalid("rates", "Usa scaglioni distinti e prezzi positivi con massimo due decimali. Lascia vuoti i prezzi da completare.")
-		}
-		seen[row.TierID] = true
-		if cents > 0 {
-			prices = append(prices, price{TierID: row.TierID, UnitCents: cents, SetupCents: setup})
-		}
-	}
+	guaranteed, prices := decision.Guaranteed, decision.Prices
 	err = db.Transaction(r, func(ctx context.Context) error {
 		settings, err := fiscal.Lock(ctx)
 		if err != nil {

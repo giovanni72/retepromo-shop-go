@@ -3,18 +3,15 @@ package customizations
 import (
 	"context"
 	"fmt"
-	"net/url"
-	"slices"
 	"strconv"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
-	"app/support/catalog"
-	"app/support/fiscal"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
+
+	p "app/internal/configprotocol"
+	"app/services"
+	"app/support/fiscal"
 )
 
 const base = "/admin/catalog/customizations"
@@ -29,19 +26,7 @@ const (
 	Tiers     Directory = "tiers"
 )
 
-type entry struct {
-	Image          *string `json:"image,omitempty"`
-	ID             int64   `json:"id"`
-	Revision       int64   `json:"revision"`
-	Code           string  `json:"code"`
-	Name           string  `json:"name"`
-	Minimum        int     `json:"minimum"`
-	SortOrder      int     `json:"sort_order"`
-	SupportsFormat bool    `json:"supports_format"`
-	AllowsUpload   bool    `json:"allows_upload"`
-	A3PercentBP    *int    `json:"a3_percent_bp" db:"a3_percent_bp"`
-	Active         bool    `json:"active"`
-}
+type entry = p.Entry
 
 func (d Directory) entries(ctx context.Context) ([]entry, error) {
 	query := db.Table("print_"+string(d)).Select("id", "active", "revision")
@@ -99,6 +84,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func (d Directory) Store(r *web.Request) *web.Response { return d.save(r, 0) }
+
 func (d Directory) Update(r *web.Request) *web.Response {
 	id, err := strconv.ParseInt(r.PathValue("entry"), 10, 64)
 	if err != nil || id < 1 {
@@ -112,25 +98,25 @@ func (d Directory) save(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	decision, err := services.From(r).Configurator.Active().Evaluate(r, p.Request{Operation: string(d), Entry: &f})
+	if err != nil {
+		return web.Abort(503)
+	}
+	if issue := decision.Issue; issue != nil {
+		return web.Invalid(issue.Field, issue.Message)
+	}
+	if decision.Entry == nil {
+		return web.Abort(503)
+	}
+	f = *decision.Entry
 	values := db.Values{"active": f.Active}
 	if d != Tiers {
-		f.Name = strings.TrimSpace(f.Name)
-		if f.Name == "" || utf8.RuneCountInString(f.Name) > 120 || strings.ContainsFunc(f.Name, unicode.IsControl) {
-			return web.Invalid("name", "Inserisci un nome valido di massimo 120 caratteri.")
-		}
 		values["name"] = f.Name
 	}
 	if d == Codes || d == Positions {
-		f.Code = strings.ToUpper(strings.TrimSpace(f.Code))
-		if !catalog.ValidCode(f.Code) {
-			return web.Invalid("code", "Inserisci un codice alfanumerico valido.")
-		}
 		values["code"] = f.Code
 	}
 	if d == Types || d == Positions {
-		if f.SortOrder < 0 || f.SortOrder > catalog.MaxQuantity {
-			return web.Invalid("sort_order", "Ordine non valido.")
-		}
 		values["sort_order"] = f.SortOrder
 	}
 	switch d {
@@ -138,26 +124,10 @@ func (d Directory) save(r *web.Request, id int64) *web.Response {
 		values["supports_format"] = f.SupportsFormat
 	case Positions:
 		if f.Image != nil {
-			image := strings.TrimSpace(*f.Image)
-			if image != "" && !slices.Contains([]string{"001", "002", "003", "004", "005", "006", "007", "008", "010", "011"}, image) {
-				u, err := url.Parse(image)
-				if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || len(image) > 2048 {
-					return web.Invalid("image", "Scegli una figura o inserisci un URL HTTPS valido.")
-				}
-			}
-			values["image"] = image
-		}
-		if f.A3PercentBP != nil && (*f.A3PercentBP < 0 || *f.A3PercentBP > 10000) {
-			return web.Invalid("a3_percent_bp", "La maggiorazione deve essere compresa tra 0 e 100%.")
+			values["image"] = *f.Image
 		}
 		values["a3_percent_bp"], values["allows_upload"] = f.A3PercentBP, f.AllowsUpload
 	case Tiers:
-		if f.Minimum < 1 || f.Minimum > catalog.MaxQuantity {
-			return web.Invalid("minimum", "Soglia di quantità non valida.")
-		}
-		if f.Minimum == 1 && !f.Active {
-			return web.Invalid("minimum", "Lo scaglione da un pezzo deve restare attivo.")
-		}
 		values["minimum"] = f.Minimum
 	}
 	table := db.Table("print_" + string(d))

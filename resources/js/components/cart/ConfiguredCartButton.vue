@@ -29,6 +29,7 @@ function add() {
             product_id: props.productId,
             country: props.country,
             currency: props.quote.currency,
+            revision: props.quote.revision,
             total_gross: props.quote.totalGross,
             lines: props.quote.lines,
             prints: props.quote.prints,

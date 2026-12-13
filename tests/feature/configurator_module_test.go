@@ -1,0 +1,227 @@
+package feature_test
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"reflect"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+
+	"app/database/factories"
+	p "app/internal/configprotocol"
+	"app/internal/shopmodules"
+	"app/modules/product-configurator/rules"
+	"app/services"
+	"app/support/customization"
+	"app/tests"
+)
+
+func rulesSocket(t *testing.T, evaluate func(p.Request) p.Result) (*shopmodules.ConfiguratorClient, context.CancelFunc) {
+	t.Helper()
+	root, err := os.MkdirTemp("/tmp", "rp-rules-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	entry := shopmodules.Entry{ID: shopmodules.Configurator, Version: "2.0.0", Digest: shopmodules.Digest([]byte("rules")), Enabled: true}
+	if err := shopmodules.EnsureToken(root, entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	token, err := shopmodules.Token(root, entry.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := shopmodules.NewConfiguratorClient(root, entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, css := []byte("export function mount(){}"), []byte(".pilot{}")
+	contract := shopmodules.ExtensionContract{Descriptor: shopmodules.Descriptor{ID: entry.ID, Version: entry.Version, Protocol: shopmodules.Protocol, Capability: shopmodules.ProductExtension}, API: 1, UI: 1, Schema: 1, Rules: p.Version, JS: shopmodules.Digest(js), CSS: shopmodules.Digest(css)}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() {
+		done <- shopmodules.ServeConfigurator(ctx, shopmodules.Socket(root, entry.ID), token, entry.Digest, contract, js, css, evaluate)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	})
+	deadline := time.Now().Add(3 * time.Second)
+	for client.RulesReady(ctx) != nil && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := client.RulesReady(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return client, cancel
+}
+
+func TestConfiguratorModuleMatchesCatalog(t *testing.T) {
+	var calls atomic.Int64
+	var gate atomic.Pointer[chan struct{}]
+	engine, stop := rulesSocket(t, func(in p.Request) p.Result {
+		calls.Add(1)
+		if wait := gate.Swap(nil); wait != nil {
+			select {
+			case <-*wait:
+			case <-time.After(time.Second):
+			}
+		}
+		return rules.Evaluate(in)
+	})
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	for _, client := range []*laraveltest.Client{shop, admin} {
+		svc := services.From(client.Context())
+		svc.ModuleConfigurator = engine
+		svc.Configurator = customization.External(engine)
+	}
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	id := createPrintProduct(t, shop, admin, 100)
+	ctx := shop.Context()
+	path := fmt.Sprintf("%s/%d/customizations", productsPath, id)
+	const product = "/products/maglia-stampa"
+	large := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-L")
+	medium := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-M")
+	lines := []map[string]any{{"variant_id": large, "quantity": 30}, {"variant_id": medium, "quantity": 20}}
+	quote := func() string {
+		t.Helper()
+		calls.Store(0)
+		res := shop.PostJSON(product+"/quote", map[string]any{"lines": lines}).AssertOK().AssertJSONPath("goods_gross", "54000").AssertJSONPath("rules_version", 1)
+		if calls.Load() != 1 {
+			t.Fatalf("quote calls: %d", calls.Load())
+		}
+		return res.JSON[struct {
+			Revision string `json:"revision"`
+		}]().Revision
+	}
+	compare := func() p.Catalog {
+		t.Helper()
+		catalog, err := customization.Snapshot(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := reference{}
+		minimum, err := old.Minimum(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, qty := range []int{1, 2, 3, 4, 5, 9, 10, 20, 30, 40, 49, 50, 100, 200, 500, 1000, 9000, 999999} {
+			expected, err := old.Offers(ctx, id, qty)
+			if err != nil {
+				t.Fatal(err)
+			}
+			actual, err := engine.Evaluate(ctx, p.Request{Operation: "offers", Catalog: catalog, Runs: []p.Run{{Quantity: qty}}})
+			if err != nil || !reflect.DeepEqual(minimum, actual.Minimum) || !reflect.DeepEqual(expected, actual.Offers) {
+				t.Fatalf("code %d quantity %d: %v, expected %d offers, received %d", catalog.CodeID, qty, err, len(expected), len(actual.Offers))
+			}
+		}
+		return catalog
+	}
+	compare()
+	quote()
+	var c p.Catalog
+	for _, code := range []string{"A2", "A1"} {
+		codeID := catalogID(t, admin, "print_codes", "code", code)
+		admin.PutJSON(path, map[string]any{"code_id": codeID, "minimum": 3, "revision": admin.Get(path).Prop[int64]("revision")}).AssertRedirect(path)
+		c = compare()
+	}
+	calls.Store(0)
+	shop.Get(product).AssertProp("configurator.examples.2.quantity", 100)
+	if calls.Load() != 1 {
+		t.Fatalf("example calls: %d", calls.Load())
+	}
+	input := map[string]any{"lines": lines, "product_id": id, "country": "IT", "currency": "EUR", "total_gross": "54000", "request_key": "0123456789abcdef0123456789abcdef", "prints": []any{}}
+	stale := func(change func() error) {
+		t.Helper()
+		input["revision"] = quote()
+		// Hold the module response while the administrator changes the catalog.
+		before, err := customization.Snapshot(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wait := make(chan struct{})
+		gate.Store(&wait)
+		done := make(chan error, 1)
+		go func() {
+			result, err := engine.Evaluate(t.Context(), p.Request{Operation: "offers", Catalog: before, Runs: []p.Run{{Quantity: 50}}})
+			if err == nil && !reflect.DeepEqual(result, rules.Evaluate(p.Request{Operation: "offers", Catalog: before, Runs: []p.Run{{Quantity: 50}}})) {
+				err = fmt.Errorf("inconsistent in-flight result")
+			}
+			done <- err
+		}()
+		deadline := time.Now().Add(time.Second)
+		for gate.Load() != nil && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+		}
+		if gate.Load() != nil {
+			close(wait)
+			t.Fatal("request did not reach module")
+		}
+		err = change()
+		close(wait)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		shop.PostJSON("/cart/configurations", input).AssertUnprocessable().AssertInvalid("configuration")
+		shop.AssertDatabaseCount("shop_cart_items", 0)
+		compare()
+	}
+	combo := c.Combinations[0].Offer.ID
+	if _, err := db.Table("print_combinations").WhereEq("id", combo).Update(ctx, db.Values{"guaranteed_quantity": 12, "guaranteed_cents": 700}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("print_prices").WhereEq("combination_id", combo).WhereEq("tier_id", c.Tiers[0].ID).Update(ctx, db.Values{"setup_cents": 105}); err != nil {
+		t.Fatal(err)
+	}
+	compare()
+	stale(func() error {
+		_, err := db.Table("print_prices").WhereEq("combination_id", combo).Update(ctx, db.Values{"unit_cents": 987})
+		return err
+	})
+	stale(func() error {
+		return db.Table("product_print_exclusions").Insert(ctx, db.Values{"combination_id": combo, "product_id": id, "code_id": c.CodeID})
+	})
+	stale(func() error {
+		_, err := db.Table("print_tiers").WhereEq("minimum", 50).Update(ctx, db.Values{"active": false})
+		return err
+	})
+	stale(func() error {
+		_, err := db.Table("shop_checkout_settings").WhereEq("id", 1).Update(ctx, db.Values{"artwork_required": !c.ArtworkRequired})
+		return err
+	})
+	input["revision"] = quote()
+	shop.PostJSON("/cart/configurations", input).AssertRedirect("/cart?country=IT")
+	stop()
+	for deadline := time.Now().Add(time.Second); engine.Ready(ctx) == nil && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	shop.PostJSON(product+"/quote", map[string]any{"lines": lines}).AssertStatus(503)
+	shop.Get(product).AssertProp("configurator", nil).AssertProp("variants.0.available", true)
+}
+
+func useRulesSocket(t *testing.T, clients ...*laraveltest.Client) {
+	t.Helper()
+	engine, _ := rulesSocket(t, rules.Evaluate)
+	for _, client := range clients {
+		svc := services.From(client.Context())
+		svc.ModuleConfigurator = engine
+		svc.Configurator = customization.External(engine)
+	}
+}
+
+func TestConfiguratorModuleCatalogManagement(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	useRulesSocket(t, admin)
+	checkCatalogManagement(t, admin)
+}

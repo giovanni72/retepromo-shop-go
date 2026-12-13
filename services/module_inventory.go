@@ -10,13 +10,14 @@ import (
 )
 
 type ModuleStatus struct {
-	Extension *shopmodules.Extension              `json:"extension,omitempty"`
-	ID        string                              `json:"id"`
-	Version   string                              `json:"version,omitempty"`
-	State     string                              `json:"state"`
-	Actions   []releaseagent.ModuleProposal       `json:"actions,omitempty"`
-	Required  *bool                               `json:"required,omitempty"`
-	Readiness *releaseagent.ModuleReadinessChange `json:"readiness,omitempty"`
+	PricingEngine bool                                `json:"pricing_engine,omitempty"`
+	Extension     *shopmodules.Extension              `json:"extension,omitempty"`
+	ID            string                              `json:"id"`
+	Version       string                              `json:"version,omitempty"`
+	State         string                              `json:"state"`
+	Actions       []releaseagent.ModuleProposal       `json:"actions,omitempty"`
+	Required      *bool                               `json:"required,omitempty"`
+	Readiness     *releaseagent.ModuleReadinessChange `json:"readiness,omitempty"`
 }
 
 type ModuleInventory struct {
@@ -94,7 +95,9 @@ func (s *Services) moduleStatus(ctx context.Context, entry shopmodules.Entry) Mo
 	status.State = "unavailable"
 	if s.moduleReady(ctx, entry) {
 		status.State = "ready"
-		if entry.ID == shopmodules.Configurator {
+		if entry.ID == shopmodules.Configurator && s.Configurator.External() {
+			status.PricingEngine = true
+		} else if entry.ID == shopmodules.Configurator {
 			ext := s.ModuleConfigurator.Extension()
 			status.Extension = &ext
 		}

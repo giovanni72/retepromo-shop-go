@@ -7,10 +7,11 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	protocol "app/internal/configprotocol"
 	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
-	"app/support/checkout"
+	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
 )
@@ -76,12 +77,12 @@ func Quote(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	type variant struct {
-		ID, PriceCents int64
-		SKU            string
-		Stock          int
+		ID, PriceCents, Revision int64
+		SKU                      string
+		Stock                    int
 	}
 	variants, err := db.Table("catalog_variants").WhereEq("product_id", p.ID).WhereEq("active", true).WhereRaw("id IN (SELECT value::bigint FROM jsonb_array_elements_text(?::jsonb))", db.NewJSON(ids)).
-		Select("id", "sku", "price_cents", "stock").Get[variant](r)
+		Select("id", "sku", "price_cents", "stock", "revision").Get[variant](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -112,31 +113,33 @@ func Quote(r *web.Request) *web.Response {
 		existing += int64(quantity)
 	}
 	tier := group.TierFor(existing + int64(total))
-	var goods int64
-	for _, v := range variants {
-		item := cart.Merchandise{ManageStock: p.ManageStock, Stock: v.Stock, MinimumQuantity: p.MinimumQuantity, Packs: p.Packs}
-		qty := quantities[v.ID]
-		limit := catalog.MaxQuantity
-		if p.ManageStock {
-			limit = min(limit, v.Stock)
-		}
-		available := max(0, limit-inCart[v.ID])
-		available -= available % p.Packs
-		if available < catalog.FirstQuantity(p.MinimumQuantity, p.Packs) {
-			available = 0
-		}
-		if qty > available {
-			return web.Invalid("lines", fmt.Sprintf(shoplocale.Text(r, "%s · Puoi aggiungere ancora %d pezzi.", "%s · You can add up to %d more pieces."), v.SKU, available))
-		}
-		if issue := item.CheckQuantity(r, qty); issue != "" {
-			return web.Invalid("lines", v.SKU+" · "+issue)
-		}
-		goods += tariff.Line(tier.Unit(v.PriceCents), qty).Gross
-	}
-	offers, err := services.From(r).Configurator.Active().Offers(r, p.ID, total)
+	snapshot, err := customization.Snapshot(r, p.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
+	in := protocol.Request{Operation: "quote", Catalog: snapshot, Minimum: p.MinimumQuantity, Packs: p.Packs, ManageStock: p.ManageStock, Existing: existing, Currency: tariff.Currency, PriceMode: tariff.PriceMode, DiscountBP: tier.BasisPoints}
+	for _, v := range variants {
+		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, Revision: v.Revision, UnitCents: tier.Unit(v.PriceCents), Stock: v.Stock, InCart: inCart[v.ID], Quantity: quantities[v.ID]})
+	}
+	result, err := services.From(r).Configurator.Active().Evaluate(r, in)
+	if err != nil {
+		return web.Abort(503)
+	}
+	if issue := result.Issue; issue != nil {
+		return web.Invalid("lines", issue.SKU+" · "+shoplocale.Text(r, issue.Message, issue.English))
+	}
+	if len(result.Goods) != len(in.Variants) || result.Quantity != total || result.MerchandiseQuantity != existing+int64(total) {
+		return web.Abort(503)
+	}
+	var goods int64
+	for i, line := range result.Goods {
+		v := in.Variants[i]
+		if line.VariantID != v.ID || line.UnitCents != v.UnitCents || line.Quantity != v.Quantity {
+			return web.Abort(503)
+		}
+		goods += tariff.Line(line.UnitCents, line.Quantity).Gross
+	}
+	offers := result.Offers
 	options := make([]selectionPrice, 0, len(offers))
 	for _, o := range offers {
 		option := selectionPrice{AllowsUpload: o.AllowsUpload, CombinationID: o.ID, PositionID: o.PositionID, Position: o.Position, PositionImage: o.PositionImage, Technique: o.Technique,
@@ -146,9 +149,5 @@ func Quote(r *web.Request) *web.Response {
 		}
 		options = append(options, option)
 	}
-	settings, err := checkout.LoadSettings(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(map[string]any{"artwork_required": settings.ArtworkRequired, "quantity": total, "goods_gross": fmt.Sprint(goods), "currency": tariff.Currency, "options": options})
+	return web.JSON(map[string]any{"revision": customization.Revision(snapshot, quantities, in.Variants), "rules_version": result.Version, "artwork_required": snapshot.ArtworkRequired, "quantity": total, "goods_gross": fmt.Sprint(goods), "currency": tariff.Currency, "options": options})
 }

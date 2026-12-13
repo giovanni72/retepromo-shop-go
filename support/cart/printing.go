@@ -3,6 +3,7 @@ package cart
 import (
 	"context"
 
+	protocol "app/internal/configprotocol"
 	"app/services"
 	"app/support/catalog"
 	"app/support/coupons"
@@ -11,10 +12,7 @@ import (
 	"app/support/shoplocale"
 )
 
-type PrintChoice struct {
-	CombinationID int64  `json:"combination_id"`
-	Format        string `json:"format,omitempty"`
-}
+type PrintChoice = protocol.PrintChoice
 type PrintLine struct {
 	Filename string `json:"filename,omitempty"`
 	PrintChoice
@@ -57,29 +55,60 @@ func retainedPrinting(prior []Line, quantity int, mode string) []printCharge {
 	return charges
 }
 
-func currentPrinting(ctx context.Context, item Item, total int) ([]printCharge, error) {
-	engine := services.From(ctx).Configurator.Active()
-	if engine == nil || total > catalog.MaxQuantity {
-		return nil, nil
-	}
-	offers, err := engine.Offers(ctx, item.ProductID, total)
-	if err != nil {
-		return nil, err
-	}
-	selected, ok := selectedOffers(item.PrintChoices.V, offers)
-	if !ok {
-		return nil, nil
+func selectedCharges(choices []PrintChoice, selection protocol.Selection) []printCharge {
+	selected := selection.Offers
+	if !selection.Valid || len(selected) != len(choices) {
+		return nil
 	}
 	charges := make([]printCharge, 0, len(selected))
 	for i, offer := range selected {
-		choice := item.PrintChoices.V[i]
+		choice := choices[i]
+		if offer.ID != choice.CombinationID {
+			return nil
+		}
 		amount := offer.TotalCents
 		if choice.Format == "A3" {
+			if offer.A3TotalCents == nil {
+				return nil
+			}
 			amount = *offer.A3TotalCents
 		}
 		charges = append(charges, printCharge{PrintLine: PrintLine{PrintChoice: choice, Position: offer.Position, Technique: offer.Technique}, amount: amount})
 	}
-	return charges, nil
+	return charges
+}
+
+type printRun struct {
+	indices []int
+	tariff  fiscal.Tariff
+	request protocol.Run
+	charges []printCharge
+}
+
+// Group by product so each matrix crosses the socket once, even for separate runs.
+func resolveRuns(ctx context.Context, pending map[int64][]*printRun) error {
+	engine := services.From(ctx).Configurator.Active()
+	if engine == nil {
+		return nil
+	}
+	for id, runs := range pending {
+		snapshot, err := customization.Snapshot(ctx, id)
+		if err != nil {
+			return err
+		}
+		input := protocol.Request{Operation: "select", Catalog: snapshot}
+		for _, run := range runs {
+			input.Runs = append(input.Runs, run.request)
+		}
+		result, err := engine.Evaluate(ctx, input)
+		if err != nil || len(result.Selections) != len(runs) {
+			continue
+		}
+		for i, run := range runs {
+			run.charges = selectedCharges(run.request.Choices, result.Selections[i])
+		}
+	}
+	return nil
 }
 
 // pricePrinting resolves each print run at its combined quantity, before splitting the cost across SKUs.
@@ -90,12 +119,13 @@ func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tar
 			batches[line.ConfigurationID] = append(batches[line.ConfigurationID], i)
 		}
 	}
+	runs := make([]*printRun, 0, len(batches))
+	pending := map[int64][]*printRun{}
 	for _, indices := range batches {
 		first := lines[indices[0]]
-		quantities := make([]int64, len(indices))
+
 		total := 0
-		for i, index := range indices {
-			quantities[i] = int64(lines[index].Quantity)
+		for _, index := range indices {
 			total += lines[index].Quantity
 		}
 		var tariff fiscal.Tariff
@@ -105,13 +135,22 @@ func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tar
 				break
 			}
 		}
-		charges := retainedPrinting(previous[first.ConfigurationID], total, tariff.PriceMode)
-		if charges == nil {
-			var err error
-			charges, err = currentPrinting(ctx, first.Item, total)
-			if err != nil {
-				return err
-			}
+		run := &printRun{indices: indices, tariff: tariff, request: protocol.Run{Quantity: total, Choices: first.PrintChoices.V}, charges: retainedPrinting(previous[first.ConfigurationID], total, tariff.PriceMode)}
+		runs = append(runs, run)
+		if run.charges == nil && total <= catalog.MaxQuantity {
+			pending[first.ProductID] = append(pending[first.ProductID], run)
+		}
+	}
+	if len(pending) > 0 {
+		if err := resolveRuns(ctx, pending); err != nil {
+			return err
+		}
+	}
+	for _, run := range runs {
+		indices, charges, tariff, total := run.indices, run.charges, run.tariff, run.request.Quantity
+		quantities := make([]int64, len(indices))
+		for i, index := range indices {
+			quantities[i] = int64(lines[index].Quantity)
 		}
 		if charges == nil {
 			for _, index := range indices {
@@ -138,28 +177,4 @@ func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tar
 		}
 	}
 	return nil
-}
-
-func selectedOffers(choices []PrintChoice, offers []customization.Offer) ([]customization.Offer, bool) {
-	if len(choices) > len(offers) {
-		return nil, false
-	}
-	byID := map[int64]customization.Offer{}
-	for _, offer := range offers {
-		byID[offer.ID] = offer
-	}
-	selected := make([]customization.Offer, 0, len(choices))
-	positions := map[int64]bool{}
-	for _, choice := range choices {
-		offer, ok := byID[choice.CombinationID]
-		if !ok || positions[offer.PositionID] {
-			return nil, false
-		}
-		if offer.A3TotalCents == nil && choice.Format != "" || offer.A3TotalCents != nil && choice.Format != "A4" && choice.Format != "A3" {
-			return nil, false
-		}
-		selected = append(selected, offer)
-		positions[offer.PositionID] = true
-	}
-	return selected, true
 }

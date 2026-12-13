@@ -10,13 +10,16 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
+	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
 )
 
 type configurationInput struct {
+	Revision   string `json:"revision"`
 	ProductID  int64  `json:"product_id"`
 	Country    string `json:"country"`
 	Currency   string `json:"currency"`
@@ -128,6 +131,15 @@ func StoreConfiguration(r *web.Request) *web.Response {
 		}
 		if settings.Currency != input.Currency || strconv.FormatInt(gross, 10) != input.TotalGross {
 			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il prezzo è cambiato. Ricalcola il preventivo prima di aggiungerlo.", "The price changed. Refresh your quote before adding it."))
+		}
+		if services.From(ctx).Configurator.External() || input.Revision != "" {
+			revision, err := customization.CurrentRevision(ctx, input.ProductID, quantities)
+			if err != nil {
+				return current, err
+			}
+			if input.Revision != revision {
+				return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Le condizioni del preventivo sono cambiate. Ricalcolalo e riprova.", "The quote terms changed. Refresh your quote and try again."))
+			}
 		}
 		return current, current.Change(ctx)
 	})

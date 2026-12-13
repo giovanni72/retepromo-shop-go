@@ -32,13 +32,18 @@ func TestConfiguratorContractAndSocket(t *testing.T) {
 		}
 		*field = 1
 	}
+	info.Rules = 2
+	if info.compatible(d) {
+		t.Fatal("unsupported rules accepted")
+	}
+	info.Rules = 0
 	socket := Socket(root, Configurator)
-	if err := ServeConfigurator(t.Context(), socket, client.token, entry.Digest, info, css, js); !errors.Is(err, ErrContract) {
+	if err := ServeConfigurator(t.Context(), socket, client.token, entry.Digest, info, css, js, nil); !errors.Is(err, ErrContract) {
 		t.Fatal("asset hash mismatch accepted")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- ServeConfigurator(ctx, socket, client.token, entry.Digest, info, js, css) }()
+	go func() { done <- ServeConfigurator(ctx, socket, client.token, entry.Digest, info, js, css, nil) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {
@@ -51,6 +56,9 @@ func TestConfiguratorContractAndSocket(t *testing.T) {
 	}
 	if err := client.Ready(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if !errors.Is(client.RulesReady(ctx), ErrContract) {
+		t.Fatal("UI-only pilot accepted as pricing engine")
 	}
 	wrong := *client
 	wrong.token = Digest([]byte("wrong"))

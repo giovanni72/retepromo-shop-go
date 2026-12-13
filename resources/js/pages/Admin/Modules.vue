@@ -32,7 +32,7 @@ const modules = {
     },
     'product-configurator': {
         name: 'Configuratore prodotti',
-        description: 'Pilota delle interfacce prodotto e amministrazione. Non modifica prezzi o carrello.',
+        description: 'Preventivi per prodotti con varianti, codici stampa e listini.',
         href: '',
         action: '',
     },
@@ -101,6 +101,7 @@ type Inventory = {
         id: string;
         version?: string;
         extension?: ModuleExtension;
+        pricing_engine?: boolean;
         state: keyof typeof states;
         actions?: Proposal[];
         required?: boolean;
@@ -384,6 +385,9 @@ async function refresh() {
                 </div>
                 <p class="text-sm text-zinc-700">{{ moduleInfo(module.id).description }}</p>
                 <p v-if="module.version" class="text-xs text-zinc-500">Versione {{ module.version }}</p>
+                <p v-if="module.pricing_engine" class="text-sm text-emerald-800">
+                    Motore esterno attivo per i preventivi e la gestione dei listini.
+                </p>
                 <ModuleMount
                     v-if="module.extension"
                     surface="admin"

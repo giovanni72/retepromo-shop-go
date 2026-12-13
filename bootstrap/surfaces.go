@@ -201,7 +201,7 @@ func AdminOptions() laravel.Options {
 		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {
 			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}
 			props["adminCsrfToken"] = r.Session().Token()
-			props["configuratorState"] = services.From(r).Configurator.State()
+			props["configuratorState"] = services.From(r).ConfiguratorState(r)
 			props["errorJournalEnabled"] = services.From(r).ErrorJournal.Enabled()
 			props["adminPermissions"] = inertia.Lazy(func(ctx context.Context) ([]adminaccess.Permission, error) {
 				role := adminaccess.Current(ctx)

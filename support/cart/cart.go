@@ -15,6 +15,7 @@ import (
 	"app/support/catalog"
 	"app/support/coupons"
 	"app/support/customergroups"
+	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
 )
@@ -240,7 +241,7 @@ func (c Cart) Quote(ctx context.Context, country string) (Quote, error) {
 		return Quote{}, err
 	}
 	terms := QuoteTerms{CustomerID: c.CustomerID, CouponID: c.CouponID, CouponCode: c.CouponCode}
-	terms.lockConfigurations = services.From(ctx).Configurator.Active() == nil
+	terms.lockConfigurations = slices.ContainsFunc(items, func(i Item) bool { return i.ConfigurationID != "" }) && services.From(ctx).ConfiguratorState(ctx) != customization.Ready
 	if terms.lockConfigurations || !slices.ContainsFunc(items, func(i Item) bool { return i.PrintChoices != nil && len(i.PrintChoices.V) > 0 }) {
 		return QuoteItems(ctx, items, country, terms)
 	}

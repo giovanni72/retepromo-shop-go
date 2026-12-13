@@ -1,39 +1,22 @@
-// Package customization resolves print options for a product across its variants.
-package customization
+package feature_test
 
 import (
 	"context"
 
-	"app/support/catalog"
 	"go.laravel.com/db"
+
+	protocol "app/internal/configprotocol"
+	"app/support/catalog"
 )
 
-type Offer struct {
-	PositionImage      string `json:"position_image"`
-	ID                 int64  `json:"combination_id"`
-	TypeID             int64  `json:"type_id"`
-	Technique          string `json:"technique"`
-	PositionID         int64  `json:"position_id"`
-	Position           string `json:"position"`
-	PositionCode       string `json:"position_code"`
-	AllowsUpload       bool   `json:"allows_upload"`
-	TierMinimum        int    `json:"tier_minimum"`
-	UnitCents          int64  `json:"tier_unit_cents"`
-	SetupCents         int64  `json:"setup_cents"`
-	GuaranteedQuantity int    `json:"guaranteed_quantity"`
-	GuaranteedCents    int64  `json:"guaranteed_cents"`
-	GuaranteedApplied  bool   `json:"guaranteed_applied" db:"-"`
-	PrintCents         int64  `json:"print_cents" db:"-"`
-	TotalCents         int64  `json:"total_cents" db:"-"`
-	A3PercentBP        *int64 `json:"a3_percent_bp" db:"a3_percent_bp"`
-	A3TotalCents       *int64 `json:"a3_total_cents" db:"-"`
-}
+// Keep the pre-extraction SQL as a read-only oracle, outside the shop binary.
+type reference struct{}
 
-func (embedded) Offers(ctx context.Context, productID int64, quantity int) ([]Offer, error) {
+func (reference) Offers(ctx context.Context, productID int64, quantity int) ([]protocol.Offer, error) {
 	if quantity < 1 || quantity > catalog.MaxQuantity {
 		return nil, catalog.Invalid("quantity", "Quantità non valida.")
 	}
-	rows, err := db.Select[Offer](ctx, `
+	rows, err := db.Select[protocol.Offer](ctx, `
         WITH active_tiers AS (SELECT id, minimum FROM print_tiers WHERE active),
         current_tier AS (SELECT * FROM active_tiers WHERE minimum <= ? ORDER BY minimum DESC LIMIT 1)
         SELECT b.id, t.id AS type_id, t.name AS technique, p.id AS position_id, p.name AS position,
@@ -69,13 +52,13 @@ func (embedded) Offers(ctx context.Context, productID int64, quantity int) ([]Of
 		}
 	}
 	if rows == nil {
-		rows = []Offer{}
+		rows = []protocol.Offer{}
 	}
 	return rows, nil
 }
 
 // Minimum returns nil for products without an active print code.
-func (embedded) Minimum(ctx context.Context, productID int64) (*int, error) {
+func (reference) Minimum(ctx context.Context, productID int64) (*int, error) {
 	return db.Table("product_print_codes AS a").Join("print_codes AS c", "c.id", "=", "a.code_id").
 		WhereEq("a.product_id", productID).WhereEq("c.active", true).
 		WhereRaw("EXISTS (SELECT 1 FROM catalog_product_options WHERE product_id=a.product_id)").SelectRaw("min(a.minimum)").First[*int](ctx)

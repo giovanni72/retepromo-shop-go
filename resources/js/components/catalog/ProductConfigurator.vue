@@ -251,6 +251,7 @@ const quote = computed<ProductQuote | null>(() => {
         prints: prints.map((p) => ({ combination_id: p.option.combination_id, format: p.format })),
         quantity: prices.quantity,
         currency: prices.currency,
+        revision: prices.revision,
         goodsGross: prices.goods_gross,
         printGross: String(extra),
         totalGross: String(BigInt(prices.goods_gross) + extra),

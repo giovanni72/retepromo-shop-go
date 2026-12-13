@@ -12,6 +12,6 @@ work=$(mktemp -d)
 trap 'rm -f "$work/module" "$work/shop-module"; rmdir "$work"' EXIT
 PILOT_VERSION="$version" npm run build:configurator
 go build -trimpath -o "$work/shop-module" ./cmd/shop-module
-GOOS="$target" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$version" -o "$work/module" ./modules/product-configurator
+GOOS="$target" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$version -X main.pilotOnly=${PILOT_ONLY:-false}" -o "$work/module" ./modules/product-configurator
 "$work/shop-module" pack --id product-configurator --version "$version" --executable "$work/module" \
     --key "$key" --output "$output/product-configurator-$version-$target-$arch.rpmodule"

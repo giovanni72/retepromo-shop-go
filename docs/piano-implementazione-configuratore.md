@@ -2,7 +2,7 @@
 
 13 dicembre 2026 · Base di analisi `33cf4e0` · [Report di fattibilità](fattibilita-pacchetto-configuratore.md)
 
-**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1 e [2](configuratore-fase-2.md) sono completate in locale. La prossima attività è l’estrazione del motore nella fase 3.
+**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md) e [3](configuratore-fase-3.md) sono completate in locale. La fase 4 trasferirà le schermate cliente e admin nel pacchetto.
 
 **Prova decisiva di indipendenza** — Compilare lo shop senza sorgenti premium, registrare le impronte del binario e degli asset base, installare il pacchetto A, aggiornarlo a B con una modifica visibile e una regola di prezzo diversa, tornare ad A e rimuoverlo. Le impronte dello shop devono rimanere identiche. Il supervisore può riavviare i servizi. Gli ordini acquisiti con entrambe le versioni devono restare consultabili.
 
@@ -85,12 +85,14 @@ node tests/configurator-availability.mjs "$work" "$work/build"
 
 ## Fase 3 · Estrarre motore e amministrazione dei dati
 
-- [ ] Trasferire nel modulo le regole di [prezzo stampa](../support/customization/prices.go), gli esempi, la costruzione del preventivo neutro e stampato, le validazioni delle selezioni e quelle dei listini. Il modulo decide le lavorazioni applicabili. Lo shop fornisce i prezzi ordinari e calcola imposte e totali finali.
-- [ ] Definire richieste aggregate con SKU, quantità, condizioni commerciali, dati di catalogo e revisioni. Separare quantità merce, comprensiva del carrello, e quantità della singola tiratura. Restituire costi in centesimi, dettagli, vincoli e versione delle regole.
-- [ ] Lasciare allo shop letture e scritture circoscritte sul database. Trasferire le regole SQL specifiche in dati di ingresso e decisioni del modulo, senza duplicare i listini. Verificare modifiche concorrenti a prezzi, esclusioni, scaglioni e impostazioni.
-- [ ] Confrontare motore attuale e nuovo in sola lettura sugli stessi dati. Misurare il numero di chiamate per evitare una richiesta per SKU, posizione o esempio.
+- [x] Trasferire nel modulo le regole di [prezzo stampa](../modules/product-configurator/rules/prices.go), gli esempi, la costruzione del preventivo neutro e stampato, le validazioni delle selezioni e quelle dei listini. Il modulo decide le lavorazioni applicabili. Lo shop fornisce i prezzi ordinari e calcola imposte e totali finali.
+- [x] Definire richieste aggregate con SKU, quantità, condizioni commerciali, dati di catalogo e revisioni. Separare quantità merce, comprensiva del carrello, e quantità della singola tiratura. Restituire costi in centesimi, dettagli, vincoli e versione delle regole.
+- [x] Lasciare allo shop letture e scritture circoscritte sul database. Trasferire le regole SQL specifiche in dati di ingresso e decisioni del modulo, senza duplicare i listini. Verificare modifiche concorrenti a prezzi, esclusioni, scaglioni e impostazioni.
+- [x] Confrontare motore attuale e nuovo in sola lettura sugli stessi dati. Misurare il numero di chiamate per evitare una richiesta per SKU, posizione o esempio.
 
 **Criterio di uscita** — Nessuna differenza economica o nelle opzioni disponibili sui casi di riferimento. Una modifica amministrativa rende obsoleto il preventivo precedente quando cambia il risultato.
+
+**Esito locale** — [Contratto, attivazione e collaudo](configuratore-fase-3.md). Il confronto con le regole SQL precedenti copre 18 quantità e 8 stati del catalogo. Il test di aggiornamento passa dal pilota al pacchetto 2.0.0. Restano temporaneamente nella base le schermate e il collegamento al motore locale per la modalità `embedded`.
 
 ## Fase 4 · Trasferire tutte le schermate
 

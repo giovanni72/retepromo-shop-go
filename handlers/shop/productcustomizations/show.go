@@ -1,10 +1,13 @@
 package productcustomizations
 
 import (
+	"go.laravel.com/web"
+
+	protocol "app/internal/configprotocol"
 	"app/services"
 	"app/support/catalog"
+	"app/support/customization"
 	"app/support/fiscal"
-	"go.laravel.com/web"
 )
 
 func Show(r *web.Request) *web.Response {
@@ -22,14 +25,15 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	engine := services.From(r).Configurator.Active()
-	minimum, err := engine.Minimum(r, id)
+	snapshot, err := customization.Snapshot(r, id)
 	if err != nil {
 		return web.Fail(err)
 	}
-	offers, err := engine.Offers(r, id, query.Quantity)
+	result, err := engine.Evaluate(r, protocol.Request{Operation: "offers", Catalog: snapshot, Runs: []protocol.Run{{Quantity: query.Quantity}}})
 	if err != nil {
-		return web.Fail(err)
+		return web.Abort(503)
 	}
+	minimum, offers := result.Minimum, result.Offers
 	settings, err := fiscal.Load(r)
 	if err != nil {
 		return web.Fail(err)

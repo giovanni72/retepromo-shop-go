@@ -3,6 +3,7 @@ package products
 import (
 	"context"
 
+	protocol "app/internal/configprotocol"
 	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
@@ -29,54 +30,44 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 	if engine == nil || len(variants) == 0 {
 		return nil, nil
 	}
-	minimum, err := engine.Minimum(ctx, p.ID)
+	snapshot, err := customization.Snapshot(ctx, p.ID)
 	if err != nil {
 		return nil, err
 	}
-	data := &configuratorData{Minimum: minimum, Examples: []priceExample{}}
+	existing, err := owner.QuantityForPreview(ctx, group, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	in := protocol.Request{Operation: "examples", Catalog: snapshot, Minimum: p.MinimumQuantity, Packs: p.Packs, ManageStock: p.ManageStock, Existing: existing, Currency: tariff.Currency, PriceMode: tariff.PriceMode}
+	for _, v := range variants {
+		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, UnitCents: v.PriceCents, Stock: v.Stock, Available: v.Available})
+	}
+	result, err := engine.Evaluate(ctx, in)
+	if err != nil || result.SampleSKU == "" {
+		return nil, nil
+	}
 	var sample *variant
 	for i := range variants {
-		v := &variants[i]
-		if v.Available && (sample == nil || v.PriceCents < sample.PriceCents || (v.PriceCents == sample.PriceCents && v.Stock > sample.Stock)) {
-			sample = v
+		if variants[i].SKU == result.SampleSKU {
+			sample = &variants[i]
+			break
 		}
 	}
 	if sample == nil {
 		return nil, nil
 	}
-	data.SampleSKU = sample.SKU
-	existing, err := owner.QuantityForPreview(ctx, group, p.ID)
-	if err != nil {
-		return nil, err
-	}
-	limit := catalog.MaxQuantity
-	if p.ManageStock {
-		limit = min(limit, sample.Stock)
-	}
-	limit -= limit % max(1, p.Packs)
-	for _, threshold := range []int{10, 50, 100} {
-		qty := min(limit, catalog.FirstQuantity(max(threshold, p.MinimumQuantity), p.Packs))
-		if qty < catalog.FirstQuantity(p.MinimumQuantity, p.Packs) || (len(data.Examples) > 0 && data.Examples[len(data.Examples)-1].Quantity == qty) {
-			continue
+	data := &configuratorData{Minimum: result.Minimum, SampleSKU: sample.SKU, Examples: []priceExample{}}
+	for _, example := range result.Examples {
+		qty := example.Quantity
+		if qty < 1 || qty > catalog.MaxQuantity {
+			return nil, nil
 		}
 		cost := group.TierFor(existing + int64(qty)).Unit(sample.PriceCents)
 		gross := tariff.Line(cost, qty).Gross
 		row := priceExample{Quantity: qty, Neutral: (gross + int64(qty)/2) / int64(qty)}
-		if minimum != nil && qty >= *minimum {
-			offers, err := engine.Offers(ctx, p.ID, qty)
-			if err != nil {
-				return nil, err
-			}
-			var cheapest *customization.Offer
-			for i := range offers {
-				if cheapest == nil || offers[i].TotalCents < cheapest.TotalCents {
-					cheapest = &offers[i]
-				}
-			}
-			if cheapest != nil {
-				row.Printed = new((gross + tariff.Line(cheapest.TotalCents, 1).Gross + int64(qty)/2) / int64(qty))
-				row.Technique, row.Position = cheapest.Technique, cheapest.Position
-			}
+		if cheapest := example.Cheapest; cheapest != nil {
+			row.Printed = new((gross + tariff.Line(cheapest.TotalCents, 1).Gross + int64(qty)/2) / int64(qty))
+			row.Technique, row.Position = cheapest.Technique, cheapest.Position
 		}
 		data.Examples = append(data.Examples, row)
 	}

@@ -44,6 +44,9 @@ func New(env *config.Env, app *laravel.App) Services {
 	} else if gateway := embeddedStripe(env); gateway != nil {
 		services.PaymentGateways[shopmodules.Stripe] = gateway
 	}
+	if env.String("SHOP_CONFIGURATOR", "") == "module" && services.ModuleConfigurator != nil {
+		services.Configurator = customization.External(services.ModuleConfigurator)
+	}
 	var connector koalaprotocol.Connector
 	if services.ModuleKoala != nil {
 		connector = services.ModuleKoala
@@ -113,7 +116,16 @@ func (s *Services) moduleReady(ctx context.Context, entry shopmodules.Entry) boo
 		return module != nil && module.Version() == entry.Version && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
 	case shopmodules.ProductExtension:
 		module := s.ModuleConfigurator
-		return module != nil && module.Matches(entry) && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
+		if module == nil || !module.Matches(entry) {
+			return false
+		}
+		if shopmodules.Offline(ctx) {
+			return true
+		}
+		if s.Configurator.External() {
+			return module.RulesReady(ctx) == nil
+		}
+		return module.Ready(ctx) == nil
 	case shopmodules.CatalogSource:
 		module := s.ModuleKoala
 		return module != nil && module.Version() == entry.Version && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
@@ -133,6 +145,21 @@ func (s *Services) CheckoutGateway(ctx context.Context, provider string) payment
 
 func From(ctx context.Context) *Services {
 	return laravel.ServicesOf[*Services](ctx)
+}
+
+func (s *Services) ConfiguratorState(ctx context.Context) customization.State {
+	if s.Configurator.External() {
+		if s.ModuleConfigurator == nil {
+			return customization.Unreachable
+		}
+		if err := s.ModuleConfigurator.RulesReady(ctx); err != nil {
+			if err == shopmodules.ErrContract {
+				return customization.Incompatible
+			}
+			return customization.Unreachable
+		}
+	}
+	return s.Configurator.State()
 }
 
 func (s *Services) ProductExtension(ctx context.Context) *shopmodules.Extension {

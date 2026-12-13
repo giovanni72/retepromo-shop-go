@@ -610,7 +610,9 @@ La scelta viene letta all'avvio. Per conservare le funzionalità attuali su
 un impianto esistente, prima di avviare questa versione imposta
 `SHOP_CONFIGURATOR=embedded`. È installabile il [pilota della fase 2](docs/configuratore-fase-2.md).
 Il pilota mostra un’anteprima su prodotti con varianti e nella pagina Moduli.
-Il motore dei preventivi e della stampa resta integrato fino alla fase 3.
+La [fase 3](docs/configuratore-fase-3.md) introduce il pacchetto 2.0.0 con il motore esterno.
+Per usarlo installa e abilita il pacchetto su una base compatibile, poi seleziona
+`SHOP_CONFIGURATOR=module` su entrambe le superfici. Le interfacce complete restano nello shop fino alla fase 4.
 Con `embedded` la scheda prodotto dà precedenza al motore integrato.
 
 | Valore | Stato | Comportamento |
@@ -618,6 +620,7 @@ Con `embedded` la scheda prodotto dà precedenza al motore integrato.
 | `absent`, vuoto o variabile assente | Assente | Vendita ordinaria, rotte del configuratore con risposta 404 |
 | `disabled` | Disabilitato | Come sopra, dati conservati |
 | `embedded` | Pronto | Motore integrato temporaneo, preventivi neutri e stampati |
+| `module` | Verificato sul socket | Regole esterne v1, risposta 503 sulle rotte premium se assenti o incompatibili |
 | `unreachable` | Irraggiungibile | Simulazione di indisponibilità, risposta 503 sulle rotte premium |
 | `incompatible` o valore sconosciuto | Incompatibile | Risposta 503 sulle rotte premium |
 

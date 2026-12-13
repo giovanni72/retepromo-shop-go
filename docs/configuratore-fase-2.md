@@ -7,8 +7,8 @@ Il [pilota della fase 2](piano-implementazione-configuratore.md) aggiunge un’a
 Compilare prima una base che includa il nuovo identificatore in shop, amministrazione, supervisore e CLI. In seguito si possono aggiornare le due interfacce del pilota senza ricompilare la base. Il comando usa le dipendenze npm del progetto e una chiave Ed25519 esterna alla repository.
 
 ```bash
-./scripts/build-configurator.sh 1.0.0 /percorso/privata.pem /percorso/output linux arm64
-./scripts/build-configurator.sh 1.1.0 /percorso/privata.pem /percorso/output linux arm64
+PILOT_ONLY=true ./scripts/build-configurator.sh 1.0.0 /percorso/privata.pem /percorso/output linux arm64
+PILOT_ONLY=true ./scripts/build-configurator.sh 1.1.0 /percorso/privata.pem /percorso/output linux arm64
 ```
 
 Omettendo sistema e architettura si ottiene il pacchetto per la macchina di compilazione. Eseguire le build in sequenza nello stesso albero di lavoro. Vite genera JS e CSS in `modules/product-configurator/assets`. Go li incorpora nel binario prima della firma. Distribuire il file `.rpmodule` e verificare separatamente l’impronta della chiave pubblica. Custodire la privata fuori dal server.

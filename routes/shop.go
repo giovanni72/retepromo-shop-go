@@ -178,7 +178,7 @@ func shopCustomerRoutes(route *routing.Router) {
 }
 
 func requireConfigurator(r *web.Request, next web.Next) *web.Response {
-	switch services.From(r).Configurator.State() {
+	switch services.From(r).ConfiguratorState(r) {
 	case customization.Ready:
 		return next(r)
 	case customization.Incompatible, customization.Unreachable:

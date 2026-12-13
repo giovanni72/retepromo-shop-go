@@ -25,6 +25,7 @@ import (
 	"app/support/catalog"
 	"app/support/checkout"
 	"app/support/customerfields"
+	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/media"
 	"app/support/moduleinstall"
@@ -225,7 +226,7 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 		if err != nil {
 			return nil, err
 		}
-		if services.From(ctx).Configurator.Active() != nil {
+		if services.From(ctx).ConfiguratorState(ctx) == customization.Ready {
 			cs, err := checkout.LoadSettings(ctx)
 			if err != nil {
 				return nil, err

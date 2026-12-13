@@ -1,6 +1,7 @@
 package shopmodules
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	p "app/internal/configprotocol"
 	"app/internal/releasefeed"
 )
 
@@ -23,19 +25,33 @@ type ExtensionContract struct {
 	API    int    `json:"api"`
 	UI     int    `json:"ui"`
 	Schema int    `json:"schema"`
+	Rules  int    `json:"rules,omitempty"`
 	JS     string `json:"js_sha256"`
 	CSS    string `json:"css_sha256"`
 }
 
 func (c ExtensionContract) compatible(d Descriptor) bool {
-	return c.Descriptor == d && c.API == 1 && c.UI == 1 && c.Schema == 1 && releasefeed.ValidDigest(c.JS) && releasefeed.ValidDigest(c.CSS)
+	return c.Descriptor == d && (c.Rules == 0 || c.Rules == p.Version) && c.API == 1 && c.UI == 1 && c.Schema == 1 && releasefeed.ValidDigest(c.JS) && releasefeed.ValidDigest(c.CSS)
 }
 
-func ServeConfigurator(ctx context.Context, socket, token, digest string, contract ExtensionContract, js, css []byte) error {
+func ServeConfigurator(ctx context.Context, socket, token, digest string, contract ExtensionContract, js, css []byte, evaluate func(p.Request) p.Result) error {
 	if !releasefeed.ValidDigest(digest) || !contract.compatible(contract.Descriptor) || contract.JS != Digest(js) || contract.CSS != Digest(css) || len(js) == 0 || len(css) == 0 || len(js) > maxAsset || len(css) > maxAsset {
 		return ErrContract
 	}
 	mux := http.NewServeMux()
+	if contract.Rules == p.Version {
+		if evaluate == nil {
+			return ErrContract
+		}
+		mux.HandleFunc("POST /evaluate", func(w http.ResponseWriter, r *http.Request) {
+			var in p.Request
+			if decodeJSON(r.Body, maxMessage, &in) != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(evaluate(in))
+		})
+	}
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { _ = json.NewEncoder(w).Encode(contract) })
 	mux.HandleFunc("GET /pilot.js", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(js) })
 	mux.HandleFunc("GET /pilot.css", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(css) })
@@ -126,4 +142,43 @@ func (c *ConfiguratorClient) Asset(ctx context.Context, name string) ([]byte, er
 		return nil, ErrContract
 	}
 	return data, nil
+}
+
+const maxMessage = 8 << 20
+
+var ErrConfigurator = errors.New("motore del configuratore non disponibile")
+
+func (c *ConfiguratorClient) RulesReady(ctx context.Context) error {
+	info, err := c.contract(ctx)
+	if err != nil {
+		return err
+	}
+	if info.Rules != p.Version {
+		return ErrContract
+	}
+	return nil
+}
+
+func (c *ConfiguratorClient) Evaluate(ctx context.Context, in p.Request) (p.Result, error) {
+	data, err := json.Marshal(in)
+	if err != nil || len(data) > maxMessage {
+		return p.Result{}, ErrContract
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://module/evaluate", bytes.NewReader(data))
+	if err != nil {
+		return p.Result{}, err
+	}
+	request.Header.Set("Authorization", "Bearer "+c.token)
+	request.Header.Set(scopeHeader, c.entry.Digest)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := c.client.Do(request)
+	if err != nil {
+		return p.Result{}, ErrConfigurator
+	}
+	defer response.Body.Close()
+	var out p.Result
+	if response.StatusCode != http.StatusOK || decodeJSON(response.Body, maxMessage, &out) != nil || out.Version != p.Version {
+		return p.Result{}, ErrContract
+	}
+	return out, nil
 }

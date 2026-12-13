@@ -195,7 +195,27 @@ func TestConfiguratorPilot(t *testing.T) {
 	check(s.changeModule(active, b, a, ""))
 	stop = start(a)
 	stop()
-	disabled := operate(a, releaseagent.ModuleDisable)
+	rulesEntry := activate(upload("2.0.0"))
+	stop = start(rulesEntry)
+	runtime := services.New(config.NewEnv(map[string]string{shopmodules.RootEnv: modules, "SHOP_CONFIGURATOR": "module"}), nil)
+	if !runtime.ModulesReady(ctx) || !runtime.Configurator.External() {
+		t.Fatal("rules not available after restart")
+	}
+	services.From(ctx).Configurator = runtime.Configurator
+	services.From(client.Context()).Configurator = runtime.Configurator
+	admin.Get(panel).AssertProp("inventory.modules.2.pricing_engine", true).AssertPropMissing("inventory.modules.2.extension")
+	shop.Get(product).AssertProp("productExtension", nil).AssertProp("configurator.sample_sku", "NER")
+	lines := []map[string]any{{"variant_id": variant, "quantity": 2}}
+	response := shop.PostJSON("/products/polo/quote", map[string]any{"lines": lines}).AssertOK().AssertJSONPath("goods_gross", "2400").AssertJSONPath("rules_version", 1)
+	revision := response.JSON[struct {
+		Revision string `json:"revision"`
+	}]().Revision
+	if revision == "" {
+		t.Fatal("missing quote revision")
+	}
+	shop.PostJSON("/cart/configurations", map[string]any{"lines": lines, "revision": revision, "product_id": id, "country": "IT", "currency": "EUR", "total_gross": "2400", "request_key": "0123456789abcdef0123456789abcdef"}).AssertRedirect("/cart?country=IT")
+	stop()
+	disabled := operate(rulesEntry, releaseagent.ModuleDisable)
 	admin.Get(panel).AssertProp("inventory.modules.2.state", "disabled")
 	operate(disabled, releaseagent.ModuleRemove)
 	admin.Get(panel).AssertProp("inventory.modules.2.state", "not_installed")

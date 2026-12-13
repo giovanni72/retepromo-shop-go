@@ -21,6 +21,8 @@ export type QuoteOption = {
     guaranteed: boolean;
 };
 export type QuotePrices = {
+    revision: string;
+    rules_version: number;
     artwork_required: boolean;
     quantity: number;
     currency: string;
@@ -28,6 +30,7 @@ export type QuotePrices = {
     options: QuoteOption[];
 };
 export type ProductQuote = {
+    revision: string;
     lines: QuoteLine[];
     prints: { combination_id: number; format: 'A3' | 'A4' | null }[];
     currency: string;

@@ -12,6 +12,7 @@ import (
 	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
+	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
 )
@@ -188,7 +189,7 @@ func change(r *web.Request, remove bool) *web.Response {
 		if input.Revision == nil || *input.Revision != current.Revision {
 			return catalog.Invalid("revision", shoplocale.Text(ctx, "Il carrello è cambiato. Ricaricalo e riprova.", "The cart has changed. Reload it and try again."))
 		}
-		if item.ConfigurationID != "" && !removeGroup && services.From(ctx).Configurator.Active() == nil {
+		if item.ConfigurationID != "" && !removeGroup && services.From(ctx).ConfiguratorState(ctx) != customization.Ready {
 			return catalog.Invalid("configuration", shoplocale.Text(ctx, "Configuratore non disponibile. Puoi rimuovere l’intera configurazione.", "Configurator unavailable. You can remove the entire configuration."))
 		}
 		if remove {

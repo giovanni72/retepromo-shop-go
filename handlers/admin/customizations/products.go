@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"strconv"
 
-	"app/models"
-	"app/support/catalog"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
+
+	p "app/internal/configprotocol"
+	"app/models"
+	"app/services"
+	"app/support/catalog"
 )
 
 type assignment struct {
@@ -63,25 +66,22 @@ func EditProduct(r *web.Request) *web.Response {
 	}
 	return inertia.Render("Admin/Catalog/ProductCustomizations", inertia.Props{"productID": id, "productName": p.Name, "revision": p.Revision, "codes": codes, "selected": selected, "assignment": a, "combinations": combos, "excluded": excluded})
 }
+
 func UpdateProduct(r *web.Request) *web.Response {
 	id, err := strconv.ParseInt(r.PathValue("product"), 10, 64)
 	if err != nil || id < 1 {
 		return web.Abort(404)
 	}
-	f, err := r.Bind[struct {
-		CodeID   *int64  `json:"code_id"`
-		Minimum  int     `json:"minimum"`
-		Revision *int64  `json:"revision"`
-		Excluded []int64 `json:"excluded"`
-	}]()
+	f, err := r.Bind[p.Assignment]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if f.CodeID == nil || *f.CodeID < 0 || (*f.CodeID == 0 && len(f.Excluded) > 0) {
-		return web.Invalid("code_id", "Seleziona un codice stampa valido.")
+	decision, err := services.From(r).Configurator.Active().Evaluate(r, p.Request{Operation: "assignment", Assignment: &f})
+	if err != nil {
+		return web.Abort(503)
 	}
-	if *f.CodeID != 0 && (f.Minimum < 1 || f.Minimum > catalog.MaxQuantity) {
-		return web.Invalid("minimum", "Inserisci una quantità minima valida.")
+	if issue := decision.Issue; issue != nil {
+		return web.Invalid(issue.Field, issue.Message)
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		p, err := catalog.ProductForUpdate(ctx, id)
