@@ -38,7 +38,7 @@ go test -c -o "$w/current.test" ./tests/feature
 go build -trimpath -o "$w/newbin/" . ./cmd/shop-module ./cmd/shop-release ./modules/koala-import
 openssl genpkey -algorithm ED25519 -out "$w/signing.pem"
 openssl pkey -in "$w/signing.pem" -pubout -out "$w/public.pem"
-./scripts/build-configurator.sh 3.0.1 "$w/signing.pem" "$w"
+./scripts/build-configurator.sh 4.0.0 "$w/signing.pem" "$w"
 cd "$w"
 key=$(openssl rand -base64 32)
 export APP_ENV=testing APP_KEY="base64:$key" SHOP_MODULE_ROOT="$w/modules" SHOP_CONFIGURATOR=embedded
@@ -136,7 +136,7 @@ tar -xf backup.tar -C restored
 for item in store.env modules media oldbin newbin public.pem old/public/build; do diff -qr "$item" "restored/$item";done
 clone_db legacy module
 export SHOP_CONFIGURATOR=auto
-install_module product-configurator "$w"/product-configurator-3.0.1-*.rpmodule
+install_module product-configurator "$w"/product-configurator-4.0.0-*.rpmodule
 start_module koala-import
 koala=$pid
 start_module product-configurator

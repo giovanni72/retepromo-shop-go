@@ -1,7 +1,4 @@
-const files = import.meta.glob<string>('./print-positions/*', { eager: true, import: 'default' });
-const images = Object.fromEntries(
-    Object.entries(files).map(([path, url]) => [path.split('/').pop()!.split('.')[0], url]),
-);
+declare const __positionFiles: Record<string, string>;
 export const positionFigures: Record<string, string> = {
     '001': 'Lato cuore',
     '002': 'Lato destro',
@@ -15,5 +12,7 @@ export const positionFigures: Record<string, string> = {
     '011': 'Etichetta',
 };
 export function positionImage(value?: string) {
-    return value?.startsWith('https://') ? value : images[value ?? ''] || '';
+    if (value?.startsWith('https://')) return value;
+    if (!value || !Object.hasOwn(__positionFiles, value)) return '';
+    return new URL(__positionFiles[value], import.meta.url).href;
 }

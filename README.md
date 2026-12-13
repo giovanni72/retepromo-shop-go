@@ -606,7 +606,10 @@ Stripe integrato usa le tre variabili dall’ambiente del negozio quando
 
 Lo shop base vende prodotti e singole varianti anche senza configuratore.
 Preventivo neutro, selezione multipla, stampa e gestione delle personalizzazioni
-richiedono il pacchetto firmato `product-configurator` con UI 2 e regole v1.
+richiedono il pacchetto firmato `product-configurator` con UI 2 o UI 3 e regole v1.
+Per il configuratore 4.0.0 aggiornare prima base, supervisore e strumenti.
+La [fase 8](docs/configuratore-fase-8/README.md) descrive risorse separate,
+compatibilità e misure del carrello.
 Segui la [guida di distribuzione e ripristino](docs/configuratore-fase-6.md).
 Usa lo stesso valore di `SHOP_CONFIGURATOR` per negozio e amministrazione.
 Ogni processo legge la scelta e il registro all'avvio.

@@ -6,11 +6,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const page = await browser.newPage();
 page.setDefaultTimeout(4500);
 const errors = [];
+const images = new Set();
 page.on('pageerror', (err) => {
     errors.push(err.message);
     console.error(err.message);
 });
 page.on('response', (res) => {
+    if (/\/module-assets\/product-configurator\/[^/]+\/\d{3}\.(webp|jpg|png)$/.test(res.url())) images.add(res.url());
     if (res.status() >= 400 && res.url().startsWith(url)) console.log(res.status(), res.url());
 });
 const go = async (path) => {
@@ -81,8 +83,13 @@ if (label) {
             await supply.press('Enter');
             await wizard.locator('input[type=number]').first().fill('2');
             const next = wizard.getByRole('button', { name: /Avanti/ });
+            assert.equal(images.size, 0, 'unexpected image before printing');
             if (printed) {
                 await next.click();
+                const image = wizard.locator('img[src$="/003.webp"]');
+                await image.scrollIntoViewIfNeeded();
+                await image.evaluate((img) => img.decode());
+                assert.equal(images.size, 1, 'expected only the selected position');
                 await wizard.locator('select').first().selectOption({ index: 1 });
                 await next.click();
             }

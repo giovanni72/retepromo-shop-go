@@ -38,12 +38,12 @@ func TestConfiguratorContractAndSocket(t *testing.T) {
 	}
 	info.Rules = 0
 	socket := Socket(root, Configurator)
-	if err := ServeConfigurator(t.Context(), socket, client.token, entry.Digest, info, css, js, nil); !errors.Is(err, ErrContract) {
+	if err := ServeConfigurator(t.Context(), socket, client.token, entry.Digest, info, css, js, nil, nil); !errors.Is(err, ErrContract) {
 		t.Fatal("asset hash mismatch accepted")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- ServeConfigurator(ctx, socket, client.token, entry.Digest, info, js, css, nil) }()
+	go func() { done <- ServeConfigurator(ctx, socket, client.token, entry.Digest, info, js, css, nil, nil) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {
@@ -74,5 +74,33 @@ func TestConfiguratorContractAndSocket(t *testing.T) {
 	wrong.entry.Version = "2.0.0"
 	if !errors.Is(wrong.Ready(ctx), ErrContract) {
 		t.Fatal("wrong version accepted")
+	}
+}
+
+func TestConfiguratorSplitAssetContract(t *testing.T) {
+	d := Descriptor{ID: Configurator, Version: "4.0.0", Capability: ProductExtension, Protocol: Protocol}
+	sum := Digest([]byte("asset"))
+	info := ExtensionContract{Descriptor: d, API: 1, Schema: 1, Rules: 1, UI: 2, JS: sum, CSS: sum}
+	if !info.compatible(d) {
+		t.Fatal("legacy combined bundle rejected")
+	}
+	info.UI = 3
+	if info.compatible(d) {
+		t.Fatal("missing administration bundle accepted")
+	}
+	info.Assets = map[string]string{"admin.js": sum, "admin.css": sum, "003.webp": sum}
+	if !info.compatible(d) {
+		t.Fatal("split bundle rejected")
+	}
+	for _, name := range []string{"../003.webp", "pilot.js", "file.html", "current", "003.svg"} {
+		info.Assets[name] = sum
+		if info.compatible(d) {
+			t.Fatalf("invalid asset %q accepted", name)
+		}
+		delete(info.Assets, name)
+	}
+	info.Assets["003.webp"] = "invalid"
+	if info.compatible(d) {
+		t.Fatal("invalid image digest accepted")
 	}
 }

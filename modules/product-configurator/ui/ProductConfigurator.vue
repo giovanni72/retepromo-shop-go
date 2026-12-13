@@ -580,6 +580,8 @@ function restart() {
                                 <div class="clear-both flex min-w-0 items-center gap-3">
                                     <img
                                         v-if="positionImage(p.options[0]?.position_image)"
+                                        loading="lazy"
+                                        decoding="async"
                                         :src="positionImage(p.options[0]?.position_image)"
                                         alt=""
                                         class="size-16 shrink-0 rounded bg-white object-contain"

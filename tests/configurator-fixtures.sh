@@ -25,7 +25,7 @@ done
 # Only this candidate has an incompatible contract.
 main=modules/product-configurator/main.go
 cp "$main" "$w/good.go"
-sed 's/contract.UI = 2/contract.UI = 99/' "$w/good.go" > "$main"
+sed 's/contract.UI = 3/contract.UI = 99/' "$w/good.go" > "$main"
 grep -q 'contract.UI = 99' "$main"
 GOOS="$target" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags '-X main.version=1.2.0' -o "$w/bad" ./modules/product-configurator
 cp "$w/good.go" "$main"

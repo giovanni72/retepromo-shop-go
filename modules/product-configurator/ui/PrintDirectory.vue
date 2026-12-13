@@ -79,6 +79,8 @@ async function save() {
             <li v-for="row in rows" :key="row.id" class="flex items-center justify-between gap-4 py-2 text-sm">
                 <img
                     v-if="kind === 'positions' && positionImage(row.image)"
+                    loading="lazy"
+                    decoding="async"
                     :src="positionImage(row.image)"
                     alt=""
                     class="size-12 object-contain"

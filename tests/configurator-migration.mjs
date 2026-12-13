@@ -31,6 +31,7 @@ try {
         await wizard.locator('input[type=number]').first().waitFor();
         assert.equal(assets.has('pilot.js'), phase === 'module');
         assert.equal(assets.has('pilot.css'), phase === 'module');
+        assert.equal(assets.size, phase === 'module' ? 2 : 0);
         assert.deepEqual(errors, []);
         await page.close();
     }

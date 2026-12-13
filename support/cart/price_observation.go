@@ -24,9 +24,13 @@ func (m Merchandise) ItemValues(ctx context.Context, quantity int, country strin
 	if err != nil {
 		return nil, err
 	}
+	return m.itemValues(quantity, tariff), nil
+}
+
+func (m Merchandise) itemValues(quantity int, tariff fiscal.Tariff) db.Values {
 	return db.Values{
 		"quantity": quantity, "name": m.Name, "code": m.Code, "price_observation": db.NewJSON(m.observePrice(tariff)),
-	}, nil
+	}
 }
 
 func (m Merchandise) observePrice(t fiscal.Tariff) priceObservation {

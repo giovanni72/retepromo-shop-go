@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite-plus';
 import vue from '@vitejs/plugin-vue';
@@ -11,7 +12,10 @@ const shared = new Map<string, object>([
     ['vue', runtime],
     ['@inertiajs/vue3', inertia],
 ]);
-export default defineConfig({
+const images = readdirSync(new URL('./ui/print-positions/', import.meta.url)).filter((name) =>
+    /^\d{3}\.(webp|png|jpg)$/.test(name),
+);
+export default defineConfig(({ mode }) => ({
     root: fileURLToPath(new URL('.', import.meta.url)),
     publicDir: false,
     resolve: { alias: { '@': fileURLToPath(new URL('../../resources/js', import.meta.url)) } },
@@ -43,17 +47,18 @@ export default defineConfig({
               },
           ],
     define: {
-        'import.meta.env.PILOT_VERSION': JSON.stringify(process.env.PILOT_VERSION ?? '3.0.0'),
+        __positionFiles: JSON.stringify(Object.fromEntries(images.map((name) => [name.slice(0, 3), name]))),
+        'import.meta.env.PILOT_VERSION': JSON.stringify(process.env.PILOT_VERSION ?? '4.0.0'),
         'process.env.NODE_ENV': JSON.stringify('production'),
     },
     build: {
         outDir: 'assets',
         emptyOutDir: false,
         lib: {
-            entry: pilot ? 'pilot.ts' : 'ui/index.ts',
+            entry: pilot ? 'pilot.ts' : mode === 'admin' ? 'ui/admin.ts' : 'ui/index.ts',
             formats: ['es'],
-            fileName: () => 'pilot.js',
-            cssFileName: 'pilot',
+            fileName: () => (mode === 'admin' ? 'admin.js' : 'pilot.js'),
+            cssFileName: mode === 'admin' ? 'admin' : 'pilot',
         },
     },
-});
+}));

@@ -25,12 +25,16 @@ mkdir -p control media public publishers "$runtime"
 cp "$kit"/{app,shop-module,supervisor.test,koala-import,stripe,product-configurator-3.*.rpmodule} .
 chmod +x app shop-module supervisor.test koala-import stripe
 cp "$kit/publishers/pilot.pem" publishers/
-export CONFIGURATOR_PACKAGE_TEST=0
-if [[ -n ${3:-} ]]; then
-    cp "$3/product-configurator-3.0.1-linux-arm64.rpmodule" .
-    cp "$3/firmatario-test.pub.pem" publishers/
-    export CONFIGURATOR_PACKAGE_TEST=1
-fi
+shift 2
+for package_dir in "$@"; do
+    for version in 3.0.1 4.0.0; do
+        package="$package_dir/product-configurator-$version-linux-arm64.rpmodule"
+        if [[ -f "$package" ]]; then
+            cp "$package" .
+            cp "$package_dir/firmatario-test.pub.pem" "publishers/test-$version.pem"
+        fi
+    done
+done
 cp "$repo/go.mod" .
 cp -R "$repo/public/build" public/
 port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')

@@ -2,6 +2,7 @@ package moduleassets
 
 import (
 	"net/http"
+	"path"
 
 	"go.laravel.com/web"
 
@@ -9,6 +10,12 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
+	return show(r, false)
+}
+
+func Admin(r *web.Request) *web.Response { return show(r, true) }
+
+func show(r *web.Request, admin bool) *web.Response {
 	svc := services.From(r)
 	client := svc.ModuleConfigurator
 	digest := r.PathValue("digest")
@@ -29,9 +36,18 @@ func Show(r *web.Request) *web.Response {
 	case "pilot.css":
 		mime = "text/css; charset=utf-8"
 	default:
-		return web.Abort(http.StatusNotFound)
+		switch path.Ext(name) {
+		case ".webp":
+			mime = "image/webp"
+		case ".jpg":
+			mime = "image/jpeg"
+		case ".png":
+			mime = "image/png"
+		default:
+			return web.Abort(http.StatusNotFound)
+		}
 	}
-	data, err := client.Asset(r, name)
+	data, err := client.SurfaceAsset(r, name, admin)
 	if err != nil {
 		return web.Abort(http.StatusServiceUnavailable)
 	}

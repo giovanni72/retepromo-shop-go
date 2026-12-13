@@ -8,7 +8,7 @@ if [[ ! -f public/build/manifest.json || -e public/hot ]]; then
 fi
 node -e 'require.resolve("playwright")'
 if [[ -z "${CONFIGURATOR_BENCH_ROOT:-}" ]]; then
-    PILOT_VERSION=3.0.0 npm run build:configurator
+    PILOT_VERSION=4.0.0 npm run build:configurator
 fi
 mkdir -p "$output"
 scratch=$(mktemp -d)

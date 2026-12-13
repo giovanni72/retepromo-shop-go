@@ -29,7 +29,7 @@ func rulesSocket(t *testing.T, evaluate func(p.Request) p.Result) (*shopmodules.
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(root) })
-	entry := shopmodules.Entry{ID: shopmodules.Configurator, Version: "3.0.0", Digest: shopmodules.Digest([]byte("rules")), Enabled: true}
+	entry := shopmodules.Entry{ID: shopmodules.Configurator, Version: "4.0.0", Digest: shopmodules.Digest([]byte("rules")), Enabled: true}
 	if err := shopmodules.EnsureToken(root, entry.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func rulesSocket(t *testing.T, evaluate func(p.Request) p.Result) (*shopmodules.
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		done <- shopmodules.ServeConfigurator(ctx, shopmodules.Socket(root, entry.ID), token, entry.Digest, contract, js, css, evaluate)
+		done <- shopmodules.ServeConfigurator(ctx, shopmodules.Socket(root, entry.ID), token, entry.Digest, contract, js, css, nil, evaluate)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -195,6 +195,10 @@ func TestConfiguratorModuleMatchesCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	compare()
+	stale(func() error {
+		_, err := db.Exec(ctx, "UPDATE catalog_variants SET revision=revision+1 WHERE id=?", medium)
+		return err
+	})
 	stale(func() error {
 		_, err := db.Table("print_prices").WhereEq("combination_id", combo).Update(ctx, db.Values{"unit_cents": 987})
 		return err

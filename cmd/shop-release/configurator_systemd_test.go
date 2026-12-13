@@ -170,11 +170,18 @@ func TestConfiguratorSystemd(t *testing.T) {
 	}
 	health()
 	verify(entry(), "Calcola preventivo", 300)
-	if os.Getenv("CONFIGURATOR_PACKAGE_TEST") == "1" {
-		upload("3.0.1")
+	for _, version := range []string{"3.0.1", "4.0.0"} {
+		if _, err := os.Stat(filepath.Join(dir, "product-configurator-"+version+"-linux-arm64.rpmodule")); os.IsNotExist(err) {
+			continue
+		}
+		upload(version)
 		run(releaseagent.Succeeded, 50*time.Second)
 		health()
 		verify(entry(), "Calcola preventivo", 300)
+		if entry().Version != version {
+			t.Fatal("wrong package active")
+		}
+		t.Log("verified", version)
 	}
 	t.Log(fmt.Sprintf("app SHA256 %s", digest))
 }

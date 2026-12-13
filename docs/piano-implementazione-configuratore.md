@@ -2,7 +2,7 @@
 
 13 dicembre 2026 · Base di analisi `33cf4e0` · [Report di fattibilità](fattibilita-pacchetto-configuratore.md)
 
-**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md), [3](configuratore-fase-3.md), [4](configuratore-fase-4.md) e [5](configuratore-fase-5.md) sono completate in locale. La [fase 6](configuratore-fase-6.md) è verificata in locale su macOS e Linux ARM64. La [fase 7](configuratore-fase-7/README.md) è stata collaudata su copie isolate. La migrazione di un impianto reale resta separata.
+**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md), [3](configuratore-fase-3.md), [4](configuratore-fase-4.md) e [5](configuratore-fase-5.md) sono completate in locale. La [fase 6](configuratore-fase-6.md) è verificata in locale su macOS e Linux ARM64. La [fase 7](configuratore-fase-7/README.md) è stata collaudata su copie isolate. La [fase 8](configuratore-fase-8/README.md) è stata verificata in locale con il modulo 4.0.0. La migrazione di un impianto reale resta separata.
 
 **Prova decisiva di indipendenza** — Compilare lo shop senza sorgenti premium, registrare le impronte del binario e degli asset base, installare il pacchetto A, aggiornarlo a B con una modifica visibile e una regola di prezzo diversa, tornare ad A e rimuoverlo. Le impronte dello shop devono rimanere identiche. Il supervisore può riavviare i servizi. Gli ordini acquisiti con entrambe le versioni devono restare consultabili.
 
@@ -32,7 +32,7 @@ Per la prima versione mantenere nello shop lo schema esistente, le migrazioni 00
 | 5 | Carrello, checkout e ordini verificati | 3, 4 | 4–7 |
 | 6 | Distribuzione, aggiornamento e recupero | 5 | 2–4 |
 | 7 | Prova di migrazione e collaudo finale | 6 | 2–3 |
-| | **Totale indicativo** | | **25–40** |
+| | **Totale indicativo fasi 0–7** | | **25–40** |
 
 Stima per una persona esperta del progetto. Rivederla dopo la fase 2 sulla base delle prove di compatibilità, dei tempi misurati e delle modifiche necessarie al supervisore. Le release intermedie restano in ambiente di sviluppo o collaudo.
 
@@ -138,6 +138,14 @@ node tests/configurator-availability.mjs "$work" "$work/build"
 **Criterio di uscita** — Migrazione e ritorno alla versione precedente ripetibili senza perdita di dati. Nessuna differenza di centesimi, nessuna dipendenza premium nella build base e nessuna regressione funzionale negli acquisti ordinari.
 
 **Esito locale** — [Verbale, matrice e procedura di recupero](configuratore-fase-7/README.md). Verificati andata e ritorno con quattro ordini, due allegati, nessuna differenza di centesimi e Koala conservato. Rilevati aumenti dei tempi e del peso della scheda. Nessuna pubblicazione o attivazione inclusa nel collaudo.
+
+## Fase 8 · Ottimizzare carrello e risorse frontend
+
+- [x] Raggruppare le letture delle varianti e riutilizzare i dati verificati nella transazione di aggiunta.
+- [x] Separare le risorse della vetrina e del pannello, caricare le immagini di stampa su richiesta e controllarne le impronte.
+- [x] Ripetere il confronto della fase 7, verificare gli importi e collaudare il passaggio da UI 2 a UI 3.
+
+**Esito locale** — [Misure e compatibilità](configuratore-fase-8/README.md). Aggiunta al carrello da 30 a 21 query, mediana ridotta del 42,3%. Risorse iniziali del configuratore ridotte del 76,8%.
 
 ## Verifiche minime per la consegna
 

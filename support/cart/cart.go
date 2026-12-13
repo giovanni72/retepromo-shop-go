@@ -70,6 +70,9 @@ func (item Item) ConfiguredKey() ConfiguredKey {
 }
 
 type Merchandise struct {
+	ProductID       int64            `json:"-"`
+	VariantID       int64            `json:"-"`
+	VariantRevision int64            `json:"-"`
 	ProductCode     string           `json:"-"`
 	ProductImage    string           `json:"-"`
 	ValueIDs        db.JSON[[]int64] `json:"-" db:"value_ids"`
@@ -97,20 +100,28 @@ func (m Merchandise) CheckQuantity(ctx context.Context, quantity int) string {
 	}
 }
 
-func Lookup(ctx context.Context, productID, variantID int64) (Merchandise, error) {
-	query := db.Table("catalog_products AS p").WhereEq("p.id", productID).WhereIn("p.id", catalog.PublicProducts.Select("id")).
-		SelectRaw("p.model AS product_code, COALESCE('/catalog-media/' || p.media_id || '/original', NULLIF(p.image_key, ''), '') AS product_image").
+func merchandiseQuery(variants bool) *db.Query {
+	query := db.Table("catalog_products AS p").WhereIn("p.id", catalog.PublicProducts.Select("id")).
+		SelectRaw("p.id AS product_id,p.model AS product_code, COALESCE('/catalog-media/' || p.media_id || '/original', NULLIF(p.image_key, ''), '') AS product_image").
 		Select("p.name", "p.slug", "p.manage_stock", "p.tax_class_id", "p.minimum_quantity", "p.packs").
 		SelectRaw(`COALESCE((SELECT t.name FROM catalog_products_translations t WHERE t.entity_id=p.id AND t.locale='en'), '') AS name_en`)
-	if variantID == 0 {
+	if !variants {
 		query = query.WhereNotExists(db.Table("catalog_product_options AS o").WhereColumn("o.product_id", "=", "p.id")).
 			SelectRaw("p.model AS code, p.price_cents AS unit_cents, p.stock").
 			SelectRaw("COALESCE('/catalog-media/' || p.media_id || '/original', NULLIF(p.image_key, ''), '') AS image")
 	} else {
-		query = query.Join("catalog_variants AS v", "v.product_id", "=", "p.id").WhereEq("v.id", variantID).WhereEq("v.active", true).
-			Select("v.value_ids").
+		query = query.Join("catalog_variants AS v", "v.product_id", "=", "p.id").WhereEq("v.active", true).
+			Select("v.value_ids").SelectRaw("v.id AS variant_id, v.revision AS variant_revision").
 			SelectRaw("v.sku AS code, v.price_cents AS unit_cents, v.stock").
 			SelectRaw("COALESCE('/catalog-media/' || v.media_id || '/original', NULLIF(v.image_key, ''), '/catalog-media/' || p.media_id || '/original', NULLIF(p.image_key, ''), '') AS image")
+	}
+	return query
+}
+
+func Lookup(ctx context.Context, productID, variantID int64) (Merchandise, error) {
+	query := merchandiseQuery(variantID != 0).WhereEq("p.id", productID)
+	if variantID != 0 {
+		query = query.WhereEq("v.id", variantID)
 	}
 	item, err := query.First[Merchandise](ctx)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -321,19 +332,43 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 	}
 	quote := Quote{Lines: []Line{}, Country: country}
 	rates := map[int64]fiscal.Tariff{}
+	offers := map[ItemKey]Merchandise{}
+	if terms.PrintPlan.added != nil {
+		rates[terms.PrintPlan.added.classID] = terms.PrintPlan.added.tariff
+		offers = terms.PrintPlan.added.offers
+	}
 	group, err := customergroups.Schedule(ctx, terms.CustomerID)
 	if err != nil {
 		return quote, err
 	}
+	var variants []int64
 	quantityByVariant := map[ItemKey]int{}
 	quantityByProduct := map[int64]int64{}
 	for _, item := range items {
+		if _, loaded := offers[item.Key()]; !loaded && item.VariantID != 0 && quantityByVariant[item.Key()] == 0 {
+			variants = append(variants, item.VariantID)
+		}
 		quantityByVariant[item.Key()] += item.Quantity
 		quantityByProduct[item.ProductID] += int64(item.Quantity)
 	}
+	if len(variants) > 0 {
+		rows, err := merchandiseQuery(true).WhereIn("v.id", variants).Get[Merchandise](ctx)
+		if err != nil {
+			return quote, err
+		}
+		for _, row := range rows {
+			offers[ItemKey{row.ProductID, row.VariantID}] = row
+		}
+	}
 	for _, item := range items {
 		line := Line{Item: item, ConfigurationLocked: terms.lockConfigurations && item.ConfigurationID != "", Personalized: item.PrintChoices != nil && len(item.PrintChoices.V) > 0}
-		offer, err := Lookup(ctx, item.ProductID, item.VariantID)
+		offer, found := offers[item.Key()]
+		var err error
+		if item.VariantID == 0 {
+			offer, err = Lookup(ctx, item.ProductID, 0)
+		} else if !found {
+			err = ErrUnavailable
+		}
 		if errors.Is(err, ErrUnavailable) {
 			line.Issue = shoplocale.Text(ctx, "Questo articolo non è più disponibile.", "This item is no longer available.")
 			quote.Lines = append(quote.Lines, line)
@@ -423,6 +458,9 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		quote.Totals.Net += line.Net
 		quote.Totals.Tax += line.Tax
 		quote.Totals.Gross += line.Gross
+	}
+	if terms.PrintPlan.added != nil {
+		return quote, nil
 	}
 	if err := loadVariantValues(ctx, quote.Lines); err != nil {
 		return Quote{}, err

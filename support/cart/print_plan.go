@@ -17,6 +17,7 @@ import (
 // PrintPlan is scoped to one operation. Only immutable module decisions are
 // reused under the write locks. Merchandise, tax and coupons are priced again.
 type PrintPlan struct {
+	added    *addition
 	ready    bool
 	groups   map[string]*preparedGroup
 	catalogs map[int64]protocol.Catalog
@@ -131,6 +132,9 @@ func (p PrintPlan) verify(ctx context.Context, lines []Line, runs []*printRun) e
 			}
 			same = reflect.DeepEqual(snapshot, p.catalogs[group.product])
 			current[group.product] = same
+			if same && p.added != nil && p.added.product == group.product {
+				p.added.verified = true
+			}
 		}
 		if !same {
 			for _, i := range run.indices {
@@ -143,11 +147,17 @@ func (p PrintPlan) verify(ctx context.Context, lines []Line, runs []*printRun) e
 	return nil
 }
 
-func (c Cart) AlreadyOrdered(ctx context.Context, group string) (bool, error) {
-	return db.Table("shop_orders AS o").WhereEq("o.cart_id", c.ID).WhereRaw(`(
+// Read both constraints with the cart locked, including superseded orders.
+func (c Cart) ConfigurationLimits(ctx context.Context, group string) (int, bool, error) {
+	row, err := Items.WhereEq("cart_id", c.ID).SelectRaw(`count(*) AS line_count,
+ EXISTS(SELECT FROM shop_orders o WHERE o.cart_id=? AND (
     o.snapshot->'lines' @> jsonb_build_array(jsonb_build_object('configuration_id', ?::text))
     OR EXISTS (
         SELECT FROM shop_order_commercial_history h
         WHERE h.order_id=o.id AND h.previous->'lines' @> jsonb_build_array(jsonb_build_object('configuration_id', ?::text))
-    ))`, group, group).Exists(ctx)
+    ))) AS ordered`, c.ID, group, group).First[struct {
+		LineCount int
+		Ordered   bool
+	}](ctx)
+	return row.LineCount, row.Ordered, err
 }

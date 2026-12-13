@@ -28,7 +28,13 @@ try {
                     return route.fulfill({ contentType: 'text/html', body: document });
                 if (/\/module-assets\/product-configurator\/[a-f0-9]{64}\/pilot\.(js|css)$/.test(url.pathname))
                     return route.fulfill({
-                        path: join('modules/product-configurator/assets', url.pathname.split('/').pop()),
+                        path: join(
+                            'modules/product-configurator/assets',
+                            url.pathname
+                                .split('/')
+                                .pop()
+                                .replace('pilot', view === 'settings' ? 'admin' : 'pilot'),
+                        ),
                     });
                 if (/^\/build\/assets\/[\w.-]+$/.test(url.pathname))
                     return route.fulfill({ path: join(build, url.pathname.slice(7)) });

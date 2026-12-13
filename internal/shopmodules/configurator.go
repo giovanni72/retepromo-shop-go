@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"time"
 
 	p "app/internal/configprotocol"
@@ -22,23 +23,53 @@ var ErrContract = errors.New("configuratore incompatibile: controlla le versioni
 
 type ExtensionContract struct {
 	Descriptor
-	API    int    `json:"api"`
-	UI     int    `json:"ui"`
-	Schema int    `json:"schema"`
-	Rules  int    `json:"rules,omitempty"`
-	JS     string `json:"js_sha256"`
-	CSS    string `json:"css_sha256"`
+	API    int               `json:"api"`
+	UI     int               `json:"ui"`
+	Schema int               `json:"schema"`
+	Rules  int               `json:"rules,omitempty"`
+	JS     string            `json:"js_sha256"`
+	CSS    string            `json:"css_sha256"`
+	Assets map[string]string `json:"assets,omitempty"`
 }
+
+var positionAsset = regexp.MustCompile(`^[0-9]{3}\.(webp|jpg|png)$`)
 
 func (c ExtensionContract) compatible(d Descriptor) bool {
-	return c.Descriptor == d && (c.Rules == 0 || c.Rules == p.Version) && c.API == 1 && (c.UI == 1 || c.UI == 2 && c.Rules == p.Version) && c.Schema == 1 && releasefeed.ValidDigest(c.JS) && releasefeed.ValidDigest(c.CSS)
+	if c.Descriptor != d || c.API != 1 || c.Schema != 1 || !releasefeed.ValidDigest(c.JS) || !releasefeed.ValidDigest(c.CSS) {
+		return false
+	}
+	switch c.UI {
+	case 1:
+		return len(c.Assets) == 0 && (c.Rules == 0 || c.Rules == p.Version)
+	case 2:
+		return len(c.Assets) == 0 && c.Rules == p.Version
+	case 3:
+		if c.Rules != p.Version || c.Assets["admin.js"] == "" || c.Assets["admin.css"] == "" {
+			return false
+		}
+		for name, sum := range c.Assets {
+			if (name != "admin.js" && name != "admin.css" && !positionAsset.MatchString(name)) || !releasefeed.ValidDigest(sum) {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
 }
 
-func ServeConfigurator(ctx context.Context, socket, token, digest string, contract ExtensionContract, js, css []byte, evaluate func(p.Request) p.Result) error {
+func ServeConfigurator(ctx context.Context, socket, token, digest string, contract ExtensionContract, js, css []byte, assets map[string][]byte, evaluate func(p.Request) p.Result) error {
 	if !releasefeed.ValidDigest(digest) || !contract.compatible(contract.Descriptor) || contract.JS != Digest(js) || contract.CSS != Digest(css) || len(js) == 0 || len(css) == 0 || len(js) > maxAsset || len(css) > maxAsset {
 		return ErrContract
 	}
 	mux := http.NewServeMux()
+	for name, sum := range contract.Assets {
+		data := assets[name]
+		if len(data) == 0 || len(data) > maxAsset || Digest(data) != sum {
+			return ErrContract
+		}
+		mux.HandleFunc("GET /"+name, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(data) })
+	}
 	if contract.Rules == p.Version {
 		if evaluate == nil {
 			return ErrContract
@@ -108,19 +139,23 @@ func (c *ConfiguratorClient) contract(ctx context.Context) (ExtensionContract, e
 	return info, nil
 }
 
-// ProbeDeployment checks the executable and both signed assets before traffic reopens.
+// ProbeDeployment checks the executable and all signed assets before traffic reopens.
 // Keep routine readiness checks inexpensive.
 func (c *ConfiguratorClient) ProbeDeployment(ctx context.Context) error {
 	info, err := c.contract(ctx)
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{"pilot.js", "pilot.css"} {
-		if _, err := c.Asset(ctx, name); err != nil {
+	names := []string{"pilot.js", "pilot.css"}
+	for name := range info.Assets {
+		names = append(names, name)
+	}
+	for _, name := range names {
+		if _, err := c.readAsset(ctx, info, name); err != nil {
 			return err
 		}
 	}
-	if info.UI == 2 {
+	if info.UI >= 2 {
 		result, err := c.Evaluate(ctx, p.Request{Operation: "select", Runs: []p.Run{{Quantity: 1}}})
 		if err != nil {
 			return err
@@ -150,16 +185,40 @@ type Extension struct {
 func (c *ConfiguratorClient) Extension() Extension { return Extension{c.entry.Version, c.entry.Digest} }
 
 func (c *ConfiguratorClient) Asset(ctx context.Context, name string) ([]byte, error) {
-	if name != "pilot.js" && name != "pilot.css" {
+	return c.SurfaceAsset(ctx, name, false)
+}
+
+// UI 1 and 2 serve one bundle on both surfaces. Only the authenticated route
+// may select the separate administration bundle in UI 3.
+func (c *ConfiguratorClient) SurfaceAsset(ctx context.Context, name string, admin bool) ([]byte, error) {
+	if name != "pilot.js" && name != "pilot.css" && !positionAsset.MatchString(name) {
 		return nil, ErrContract
 	}
 	info, err := c.contract(ctx)
 	if err != nil {
 		return nil, err
 	}
-	expected := info.JS
-	if name == "pilot.css" {
+	if admin && info.UI == 3 {
+		switch name {
+		case "pilot.js":
+			name = "admin.js"
+		case "pilot.css":
+			name = "admin.css"
+		}
+	}
+	return c.readAsset(ctx, info, name)
+}
+
+func (c *ConfiguratorClient) readAsset(ctx context.Context, info ExtensionContract, name string) ([]byte, error) {
+	expected := info.Assets[name]
+	switch name {
+	case "pilot.js":
+		expected = info.JS
+	case "pilot.css":
 		expected = info.CSS
+	}
+	if expected == "" {
+		return nil, ErrContract
 	}
 	body, err := c.get(ctx, name)
 	if err != nil {
@@ -182,7 +241,7 @@ func (c *ConfiguratorClient) RulesReady(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if info.Rules != p.Version || info.UI != 2 {
+	if info.Rules != p.Version || info.UI < 2 {
 		return ErrContract
 	}
 	return nil

@@ -1,20 +1,5 @@
 @import 'tailwindcss' source(none);
 @import '../../../resources/css/theme.css';
-@source './';
-@source '../../../resources/js/components';
-:host {
-    min-width: 0;
-    display: block;
-    --color-brand-50: inherit;
-    --color-brand-200: inherit;
-    --color-brand-500: inherit;
-    --color-brand-600: inherit;
-    --color-brand-800: inherit;
-    --color-mare-500: inherit;
-    --color-mare-600: inherit;
-    --color-mare-800: inherit;
-}
-.store-display {
-    font-family: var(--store-display-font, inherit);
-    font-weight: var(--store-display-weight, 600);
-}
+@import './shared.css';
+@source './{ProductConfigurator,Examples,ConfiguredCartButton,QuoteLink}.vue';
+@source '../../../resources/js/components/{Button,Icon,FormFile,catalog/ColorSwatch,catalog/CatalogImage}.vue';

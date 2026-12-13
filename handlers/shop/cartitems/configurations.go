@@ -12,7 +12,6 @@ import (
 
 	"app/support/cart"
 	"app/support/catalog"
-	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
 )
@@ -97,7 +96,7 @@ func StoreConfiguration(r *web.Request) *web.Response {
 			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il preventivo è cambiato. Ricalcolalo e riprova.", "The quote changed. Refresh it and try again."))
 		}
 		// The same browser may retry after checkout has already emptied this cart.
-		ordered, err := current.AlreadyOrdered(ctx, group)
+		count, ordered, err := current.ConfigurationLimits(ctx, group)
 		if err != nil {
 			return current, err
 		}
@@ -113,34 +112,10 @@ func StoreConfiguration(r *web.Request) *web.Response {
 		if err := saveArtwork(ctx, current.ID, group, input.Prints, files); err != nil {
 			return current, err
 		}
-		count, err := items.Count(ctx)
-		if err != nil {
-			return current, err
-		}
-		if int(count)+len(input.Lines) > cart.ItemLimit {
+		if count+len(input.Lines) > cart.ItemLimit {
 			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il carrello ha raggiunto il limite di articoli distinti.", "The cart has reached its distinct item limit."))
 		}
-		rows := make([]db.Values, 0, len(input.Lines))
-		for _, line := range input.Lines {
-			offer, err := cart.Lookup(ctx, input.ProductID, line.VariantID)
-			if err != nil {
-				return current, err
-			}
-			values, err := offer.ItemValues(ctx, line.Quantity, country)
-			if err != nil {
-				return current, err
-			}
-			values["cart_id"], values["product_id"], values["variant_id"] = current.ID, input.ProductID, line.VariantID
-			values["configuration_id"], values["print_choices"] = group, db.NewJSON(input.Prints)
-			rows = append(rows, values)
-		}
-		if err := items.Insert(ctx, rows...); err != nil {
-			return current, err
-		}
-		// Compare only the new supply before cart-wide coupons; quantity discounts include existing items.
-		comparison := current
-		comparison.CouponCode, comparison.CouponID = nil, nil
-		quote, err := comparison.QuotePrepared(ctx, country, plan)
+		quote, revision, err := current.InsertConfiguration(ctx, country, extra, plan)
 		if err != nil {
 			return current, err
 		}
@@ -158,10 +133,6 @@ func StoreConfiguration(r *web.Request) *web.Response {
 			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il prezzo è cambiato. Ricalcola il preventivo prima di aggiungerlo.", "The price changed. Refresh your quote before adding it."))
 		}
 
-		revision, err := customization.CurrentRevision(ctx, input.ProductID, quantities)
-		if err != nil {
-			return current, err
-		}
 		if input.Revision != revision {
 			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Le condizioni del preventivo sono cambiate. Ricalcolalo e riprova.", "The quote terms changed. Refresh your quote and try again."))
 		}

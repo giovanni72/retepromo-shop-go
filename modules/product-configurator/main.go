@@ -16,9 +16,9 @@ import (
 	"app/modules/product-configurator/rules"
 )
 
-//go:embed all:assets
+//go:embed all:assets ui/print-positions/*
 var assets embed.FS
-var version = "3.0.0"
+var version = "4.0.0"
 var pilotOnly = "false"
 
 func main() {
@@ -45,9 +45,32 @@ func run() error {
 		return err
 	}
 	contract := shopmodules.ExtensionContract{Descriptor: descriptor, API: 1, UI: 1, Schema: 1, JS: shopmodules.Digest(js), CSS: shopmodules.Digest(css)}
+	extra := map[string][]byte{}
 	if pilotOnly != "true" {
+		contract.Assets = map[string]string{}
+		entries, err := assets.ReadDir("ui/print-positions")
+		if err != nil {
+			return err
+		}
+		for _, name := range []string{"admin.js", "admin.css"} {
+			data, err := assets.ReadFile("assets/" + name)
+			if err != nil {
+				return err
+			}
+			extra[name] = data
+		}
+		for _, entry := range entries {
+			data, err := assets.ReadFile("ui/print-positions/" + entry.Name())
+			if err != nil {
+				return err
+			}
+			extra[entry.Name()] = data
+		}
+		for name, data := range extra {
+			contract.Assets[name] = shopmodules.Digest(data)
+		}
 		contract.Rules = p.Version
-		contract.UI = 2
+		contract.UI = 3
 	}
 	switch os.Args[1] {
 	case "--describe-extension":
@@ -55,7 +78,7 @@ func run() error {
 	case "serve":
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
-		return shopmodules.ServeConfigurator(ctx, os.Getenv(shopmodules.SocketEnv), os.Getenv(shopmodules.TokenEnv), os.Getenv(shopmodules.DigestEnv), contract, js, css, rules.Evaluate)
+		return shopmodules.ServeConfigurator(ctx, os.Getenv(shopmodules.SocketEnv), os.Getenv(shopmodules.TokenEnv), os.Getenv(shopmodules.DigestEnv), contract, js, css, extra, rules.Evaluate)
 	default:
 		return errors.New("comando del configuratore non valido")
 	}

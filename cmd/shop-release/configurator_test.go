@@ -173,8 +173,16 @@ func TestConfiguratorPilot(t *testing.T) {
 		shop.Get(base + "unknown").AssertNotFound()
 		for _, file := range []string{"pilot.js", "pilot.css"} {
 			asset := shop.Get(base+file).AssertOK().AssertHeader("Cache-Control", "private, max-age=31536000, immutable")
-			if asset.Body != admin.Get("/admin"+base+file).AssertOK().Body {
+			adminAsset := admin.Get("/admin" + base + file).AssertOK()
+			if (asset.Body == adminAsset.Body) != strings.HasPrefix(entry.Version, "1.") {
 				t.Fatal("asset mismatch")
+			}
+			if file == "pilot.js" && strings.HasPrefix(entry.Version, "3.") {
+				if len(asset.Body) > 90000 || strings.Contains(asset.Body, "data:image/") {
+					t.Fatal("storefront bundle budget exceeded")
+				}
+				shop.Get(base + "admin.js").AssertNotFound()
+				shop.Get(base+"003.webp").AssertOK().AssertHeader("Content-Type", "image/webp")
 			}
 			check(os.WriteFile(filepath.Join(dir, entry.Digest, file), []byte(asset.Body), 0600))
 		}
