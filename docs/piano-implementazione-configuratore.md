@@ -2,7 +2,7 @@
 
 13 dicembre 2026 · Base di analisi `33cf4e0` · [Report di fattibilità](fattibilita-pacchetto-configuratore.md)
 
-**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. La fase 1 è completata in locale. La prossima attività è il pilota della fase 2.
+**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1 e [2](configuratore-fase-2.md) sono completate in locale. La prossima attività è l’estrazione del motore nella fase 3.
 
 **Prova decisiva di indipendenza** — Compilare lo shop senza sorgenti premium, registrare le impronte del binario e degli asset base, installare il pacchetto A, aggiornarlo a B con una modifica visibile e una regola di prezzo diversa, tornare ad A e rimuoverlo. Le impronte dello shop devono rimanere identiche. Il supervisore può riavviare i servizi. Gli ordini acquisiti con entrambe le versioni devono restare consultabili.
 
@@ -56,7 +56,7 @@ Stima per una persona esperta del progetto. Rivederla dopo la fase 2 sulla base 
 
 ### Esito della fase 1 · 13 dicembre 2026
 
-Il [contratto interno](../support/customization/engine.go) seleziona un solo motore per istanza. La modalità base è predefinita. Il motore integrato si abilita esplicitamente con `SHOP_CONFIGURATOR=embedded`. I [dettagli di avvio](../README.md#configuratore-in-transizione) valgono per entrambe le superfici. In questa fase i componenti premium sono ancora compilati insieme allo shop. Gli stati di guasto sono simulati in attesa delle sonde della fase 2.
+Il [contratto interno](../support/customization/engine.go) seleziona un solo motore per istanza. La modalità base è predefinita. Il motore integrato si abilita esplicitamente con `SHOP_CONFIGURATOR=embedded`. I [dettagli di avvio](../README.md#configuratore-in-transizione) valgono per entrambe le superfici. In questa fase i componenti premium sono ancora compilati insieme allo shop. Gli stati simulati della fase 1 riguardano il motore. Il pilota usa sonde reali sul socket.
 
 - [Prove HTTP](../tests/feature/configurator_availability_test.go) su catalogo popolato. I quattro stati senza motore impediscono accesso a preventivi, inserimento neutro, upload, catalogo di stampa e preferenze. La vendita ordinaria di quattro varianti L blu da 10 € si conclude con ordine da 40 € a configuratore assente.
 - Una pagina aperta prima della disattivazione non può confermare il vecchio preventivo. Il gruppo resta visibile e rimovibile per intero. I [test con grafica](../tests/feature/product_customizations_test.go) verificano conservazione del file e ripristino del totale dopo la riattivazione, download dallo storico e revisione con quantità invariata. Il ricalcolo della tiratura richiede il motore.
@@ -73,13 +73,15 @@ node tests/configurator-availability.mjs "$work" "$work/build"
 
 ## Fase 2 · Dimostrare l'installazione indipendente prima di trasferire tutto
 
-- [ ] Estendere [formato e identificatori](../internal/shopmodules/bundle.go), CLI, registro, [servizi](../services/services.go), inventario, pagina Moduli e [sonde del supervisore](../cmd/shop-release/supervisor_services.go). Conservare la compatibilità dei pacchetti Stripe e Koala esistenti.
-- [ ] Creare un eseguibile pilota con socket Unix autenticato, controllo di disponibilità e descrizione delle versioni supportate per API, interfaccia e schema. Verificare la compatibilità prima di abilitare traffico. Rifiutare versioni incompatibili con messaggio leggibile e ripristino dello stato precedente.
-- [ ] Produrre JS e CSS con una compilazione dedicata e incorporarli nell'eseguibile firmato. Servire solo le risorse dichiarate dal modulo attivo, con URL legati all'impronta del pacchetto. Nessun caricamento da indirizzi arbitrari.
-- [ ] Provare due punti di montaggio generici, uno in scheda prodotto e uno in amministrazione. Usare un contratto esplicito per dati, lingua, tema, azioni, errori e smontaggio. Il codice amministrativo opera con i privilegi della pagina e richiede un editore fidato.
-- [ ] Con [Inertia](../resources/js/app.ts) e [Vite](../vite.config.ts) verificare navigazione, ritorno indietro, aggiornamenti parziali, CSS isolato, compilazione SSR e avvio senza JavaScript. Proposta iniziale con contenitore stabile renderizzato dal server e interfaccia premium montata nel browser. Verificare che resti possibile acquistare normalmente.
+- [x] Estendere [formato e identificatori](../internal/shopmodules/bundle.go), CLI, registro, [servizi](../services/services.go), inventario, pagina Moduli e [sonde del supervisore](../cmd/shop-release/supervisor_services.go). Conservare la compatibilità dei pacchetti Stripe e Koala esistenti.
+- [x] Creare un eseguibile pilota con socket Unix autenticato, controllo di disponibilità e descrizione delle versioni supportate per API, interfaccia e schema. Verificare la compatibilità prima di abilitare traffico. Rifiutare versioni incompatibili con messaggio leggibile e ripristino dello stato precedente.
+- [x] Produrre JS e CSS con una compilazione dedicata e incorporarli nell'eseguibile firmato. Servire solo le risorse dichiarate dal modulo attivo, con URL legati all'impronta del pacchetto. Nessun caricamento da indirizzi arbitrari.
+- [x] Provare due punti di montaggio generici, uno in scheda prodotto e uno in amministrazione. Usare un contratto esplicito per dati, lingua, tema, azioni, errori e smontaggio. Il codice amministrativo opera con i privilegi della pagina e richiede un editore fidato.
+- [x] Con [Inertia](../resources/js/app.ts) e [Vite](../vite.config.ts) verificare navigazione, ritorno indietro, aggiornamenti parziali, CSS isolato, compilazione SSR e avvio senza JavaScript. Proposta iniziale con contenitore stabile renderizzato dal server e interfaccia premium montata nel browser. Verificare che resti possibile acquistare normalmente.
 
 **Criterio di uscita** — Dal pannello installare due versioni firmate del pilota e cambiare entrambe le schermate senza ricompilare lo shop. Testare cache, guasto del socket e ripristino. Se la prova fallisce, risolvere qui la distribuzione prima di trasferire le pagine reali.
+
+**Esito locale** — [Prova ripetibile e limiti](configuratore-fase-2.md). Installazione e aggiornamento via HTTP dal pannello, verifica in Chromium delle due schermate con le risposte del test, guasto del socket, rifiuto della UI incompatibile, ripristino e rimozione. Il collaudo con systemd e proxy resta da eseguire sull’ambiente di destinazione. La stima delle fasi successive resta invariata finché non si misurano il motore esterno e il riavvio reale dei servizi.
 
 ## Fase 3 · Estrarre motore e amministrazione dei dati
 

@@ -54,6 +54,7 @@ func (s *updateSupervisor) retryModule(w http.ResponseWriter, r *http.Request) {
 		}
 		next.Pinned = true
 	}
+	next.Incompatible = false
 	next.Phase, next.Attempt, next.RetryOf = releaseagent.Queued, "", request.Attempt
 	s.queueModule(w, next)
 }

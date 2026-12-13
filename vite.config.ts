@@ -6,7 +6,7 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**'],
+        ignorePatterns: ['modules/product-configurator/assets/**', 'public/**', 'bootstrap/ssr/**', 'storage/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {

@@ -68,6 +68,9 @@ func (s *updateSupervisor) recordModule(job moduleJournal, phase string) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	job.Phase = phase
+	if phase != releaseagent.Failed {
+		job.Incompatible = false
+	}
 	if err := s.writeModuleJournal(job); err != nil {
 		return err
 	}
@@ -400,6 +403,7 @@ func (s *updateSupervisor) rollbackModule(active releasecontrol.Release, job mod
 }
 
 func (s *updateSupervisor) finishModule(job moduleJournal, phase string, cause error) error {
+	job.Incompatible = errors.Is(cause, shopmodules.ErrContract)
 	if cause != nil {
 		fmt.Fprintln(os.Stderr, cause)
 	}

@@ -47,8 +47,9 @@ func (p ModuleProposal) Valid() bool {
 }
 
 type ModuleJob struct {
-	Proposal ModuleProposal `json:"proposal"`
-	Phase    string         `json:"phase"`
+	Incompatible bool           `json:"incompatible,omitempty"`
+	Proposal     ModuleProposal `json:"proposal"`
+	Phase        string         `json:"phase"`
 }
 
 func (j ModuleJob) Busy() bool { return (Job{Phase: j.Phase}).Busy() }

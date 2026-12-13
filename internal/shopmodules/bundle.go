@@ -61,6 +61,8 @@ func Capability(id string) string {
 	switch id {
 	case Stripe:
 		return PaymentGateway
+	case Configurator:
+		return ProductExtension
 	case Koala:
 		return CatalogSource
 	}

@@ -84,6 +84,9 @@ func start(root, releaseRoot, id string) error {
 	command := exec.CommandContext(ctx, filepath.Join(dir, shopmodules.Executable), "serve")
 	command.Dir = dir
 	command.Env = append(env, shopmodules.TokenEnv+"="+token, shopmodules.SocketEnv+"="+shopmodules.Socket(root, id))
+	if id == shopmodules.Configurator {
+		command.Env = append(command.Env, shopmodules.DigestEnv+"="+entry.Digest)
+	}
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	command.ExtraFiles = []*os.File{single}
 	if application != nil {

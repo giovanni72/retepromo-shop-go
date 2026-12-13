@@ -14,6 +14,7 @@ import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import ColorChoices from '../../../components/catalog/ColorChoices.vue';
 import { compareValues } from '../../../components/catalog/sizes';
 import ConfiguredCartButton from '../../../components/cart/ConfiguredCartButton.vue';
+import ModuleMount, { type ModuleExtension } from '../../../components/ModuleMount.vue';
 import ProductConfigurator from '../../../components/catalog/ProductConfigurator.vue';
 import type { ConfiguratorData } from '../../../types/productQuote';
 import ProductCards from '../../../components/catalog/ProductCards.vue';
@@ -46,6 +47,7 @@ const props = defineProps<{
     unitPreview: UnitPreview | null;
     quantityPricing: boolean;
     configurator: ConfiguratorData | null;
+    productExtension?: ModuleExtension | null;
     brand: PublicBrand | null;
     specifications: Specification[];
     related: CatalogCard[];
@@ -201,6 +203,7 @@ function changeCountry(country: string | undefined) {
                 'unitPreview',
                 'quantityPricing',
                 'configurator',
+                'productExtension',
                 'tariff',
                 'related',
                 'taxCountries',
@@ -616,6 +619,16 @@ function choosePhoto(event: MouseEvent, url: string) {
             </dl>
         </div>
     </section>
+    <ModuleMount
+        v-if="productExtension"
+        surface="product"
+        :extension="productExtension"
+        :locale="locale"
+        :theme="page.props.storeStyle?.theme_id ?? 'default'"
+        :model="product.model"
+        :variants="variants.length"
+        @refresh="router.reload({ only: ['productExtension'] })"
+    />
     <ProductConfigurator
         v-if="configurator"
         id="product-quote"

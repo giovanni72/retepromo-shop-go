@@ -608,7 +608,10 @@ Lo shop base vende prodotti e singole varianti anche senza configuratore.
 Imposta `SHOP_CONFIGURATOR` allo stesso modo per negozio e amministrazione.
 La scelta viene letta all'avvio. Per conservare le funzionalità attuali su
 un impianto esistente, prima di avviare questa versione imposta
-`SHOP_CONFIGURATOR=embedded`. Il configuratore separato non è ancora installabile.
+`SHOP_CONFIGURATOR=embedded`. È installabile il [pilota della fase 2](docs/configuratore-fase-2.md).
+Il pilota mostra un’anteprima su prodotti con varianti e nella pagina Moduli.
+Il motore dei preventivi e della stampa resta integrato fino alla fase 3.
+Con `embedded` la scheda prodotto dà precedenza al motore integrato.
 
 | Valore | Stato | Comportamento |
 |---|---|---|

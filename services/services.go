@@ -17,17 +17,18 @@ import (
 )
 
 type Services struct {
-	Configurator    customization.Configurator
-	PaymentGateways map[string]paymentgateways.Gateway
-	SMTP            mails.SMTPStore
-	Koala           koalasource.Store
-	Updates         appupdates.Catalog
-	ErrorJournal    *errorjournal.Journal
-	ModuleKoala     *shopmodules.KoalaClient
-	ModuleError     error
-	moduleRoot      string
-	moduleEntries   []shopmodules.Entry
-	paymentModules  []string
+	Configurator       customization.Configurator
+	PaymentGateways    map[string]paymentgateways.Gateway
+	SMTP               mails.SMTPStore
+	Koala              koalasource.Store
+	Updates            appupdates.Catalog
+	ErrorJournal       *errorjournal.Journal
+	ModuleKoala        *shopmodules.KoalaClient
+	ModuleConfigurator *shopmodules.ConfiguratorClient
+	ModuleError        error
+	moduleRoot         string
+	moduleEntries      []shopmodules.Entry
+	paymentModules     []string
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -76,6 +77,8 @@ func (s *Services) loadModules(root string) error {
 			if client, err := shopmodules.NewPaymentClient(root, entry); err == nil {
 				s.PaymentGateways[entry.ID] = client
 			}
+		case shopmodules.ProductExtension:
+			s.ModuleConfigurator, _ = shopmodules.NewConfiguratorClient(root, entry)
 		case shopmodules.CatalogSource:
 			s.ModuleKoala, _ = shopmodules.NewKoalaClient(root, entry)
 		}
@@ -108,6 +111,9 @@ func (s *Services) moduleReady(ctx context.Context, entry shopmodules.Entry) boo
 	case shopmodules.PaymentGateway:
 		module, _ := s.PaymentGateways[entry.ID].(*shopmodules.PaymentClient)
 		return module != nil && module.Version() == entry.Version && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
+	case shopmodules.ProductExtension:
+		module := s.ModuleConfigurator
+		return module != nil && module.Matches(entry) && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
 	case shopmodules.CatalogSource:
 		module := s.ModuleKoala
 		return module != nil && module.Version() == entry.Version && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
@@ -127,4 +133,12 @@ func (s *Services) CheckoutGateway(ctx context.Context, provider string) payment
 
 func From(ctx context.Context) *Services {
 	return laravel.ServicesOf[*Services](ctx)
+}
+
+func (s *Services) ProductExtension(ctx context.Context) *shopmodules.Extension {
+	if s.ModuleConfigurator == nil || s.Configurator.Active() != nil || s.ModuleConfigurator.Ready(ctx) != nil {
+		return nil
+	}
+	ext := s.ModuleConfigurator.Extension()
+	return &ext
 }

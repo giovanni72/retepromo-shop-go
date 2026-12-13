@@ -1,0 +1,37 @@
+.pilot {
+    font: inherit;
+    background: #f2f8f6;
+    color: #16483f;
+    border: 1px solid #b6d6cc;
+    border-radius: 16px;
+    padding: 1rem;
+}
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+small {
+    font-variant-numeric: tabular-nums;
+    background: white;
+    padding: 0.15rem 0.5rem;
+    border-radius: 1rem;
+}
+p {
+    font-size: 0.875rem;
+    line-height: 1.55;
+    margin: 0.5rem 0;
+}
+button {
+    color: inherit;
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: 0.25rem 0;
+}

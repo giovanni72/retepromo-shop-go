@@ -87,6 +87,12 @@ func VerifyDescriptor(dir string, expected Descriptor) error {
 	if err := describe(dir, "--describe-module", []string{"LANG=C"}, &descriptor); err != nil {
 		return err
 	}
+	if expected.ID == Configurator {
+		var contract ExtensionContract
+		if err := describe(dir, "--describe-extension", []string{"LANG=C"}, &contract); err != nil || !contract.compatible(expected) {
+			return ErrContract
+		}
+	}
 	if descriptor != expected {
 		return errors.New("il binario del modulo dichiara un contratto diverso dal manifest")
 	}

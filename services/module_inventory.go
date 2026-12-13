@@ -10,6 +10,7 @@ import (
 )
 
 type ModuleStatus struct {
+	Extension *shopmodules.Extension              `json:"extension,omitempty"`
 	ID        string                              `json:"id"`
 	Version   string                              `json:"version,omitempty"`
 	State     string                              `json:"state"`
@@ -33,6 +34,7 @@ func (s *Services) ModuleInventory(ctx context.Context, owner bool) ModuleInvent
 	inventory := ModuleInventory{Registry: "ready", Modules: []ModuleStatus{
 		{ID: shopmodules.Stripe, State: "not_installed"},
 		{ID: shopmodules.Koala, State: "not_installed"},
+		{ID: shopmodules.Configurator, State: "not_installed"},
 	}}
 	if s.moduleRoot == "" {
 		inventory.Registry = "unconfigured"
@@ -92,6 +94,10 @@ func (s *Services) moduleStatus(ctx context.Context, entry shopmodules.Entry) Mo
 	status.State = "unavailable"
 	if s.moduleReady(ctx, entry) {
 		status.State = "ready"
+		if entry.ID == shopmodules.Configurator {
+			ext := s.ModuleConfigurator.Extension()
+			status.Extension = &ext
+		}
 	}
 	return status
 }

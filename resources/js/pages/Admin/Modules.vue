@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ModuleMount, { type ModuleExtension } from '../../components/ModuleMount.vue';
+import { useAdminLanguage } from '../../composables/adminLanguage';
 import ModelInput from '../../components/catalog/ModelInput.vue';
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
@@ -28,6 +30,12 @@ const modules = {
         href: '/admin/catalog/checkout-methods',
         action: 'Spedizioni e pagamenti',
     },
+    'product-configurator': {
+        name: 'Configuratore prodotti',
+        description: 'Pilota delle interfacce prodotto e amministrazione. Non modifica prezzi o carrello.',
+        href: '',
+        action: '',
+    },
     'koala-import': {
         name: 'Importazione Koala',
         description: 'Prodotti, categorie, marchi e immagini dalla sorgente Koala.',
@@ -37,7 +45,7 @@ const modules = {
 } as const;
 
 function moduleInfo(id: string) {
-    if (id === 'stripe' || id === 'koala-import') return modules[id];
+    if (id === 'stripe' || id === 'koala-import' || id === 'product-configurator') return modules[id];
     return {
         name: id,
         description: 'Modulo di pagamento online.',
@@ -92,12 +100,13 @@ type Inventory = {
     modules: {
         id: string;
         version?: string;
+        extension?: ModuleExtension;
         state: keyof typeof states;
         actions?: Proposal[];
         required?: boolean;
         readiness?: { id: string; digest: string; installation: string; required: boolean };
     }[];
-    job?: { proposal: Proposal; phase: keyof typeof phases };
+    job?: { proposal: Proposal; phase: keyof typeof phases; incompatible?: boolean };
 };
 
 const props = defineProps<{ inventory: Inventory }>();
@@ -109,6 +118,7 @@ watch(
 
 setLayoutProps({ title: 'Moduli' });
 const can = useAdminPermissions();
+const { locale } = useAdminLanguage();
 const refreshing = ref(false);
 const refreshError = ref('');
 const selected = ref<Proposal>();
@@ -267,6 +277,10 @@ async function refresh() {
         >
             <p role="status" class="text-sm text-zinc-700">
                 <strong>{{ moduleInfo(operation.proposal.id).name }}</strong> · {{ phases[operation.phase] }}
+                <span v-if="operation.phase === 'failed' && inventory.job?.incompatible">
+                    · Configuratore incompatibile. Verifica le versioni di API, interfaccia e schema prima di installare
+                    un altro pacchetto.</span
+                >
             </p>
             <Button
                 v-if="operation.phase === 'failed' && inventory.retry"
@@ -370,8 +384,16 @@ async function refresh() {
                 </div>
                 <p class="text-sm text-zinc-700">{{ moduleInfo(module.id).description }}</p>
                 <p v-if="module.version" class="text-xs text-zinc-500">Versione {{ module.version }}</p>
+                <ModuleMount
+                    v-if="module.extension"
+                    surface="admin"
+                    :extension="module.extension"
+                    :locale="locale"
+                    theme="admin"
+                    @refresh="refresh"
+                />
                 <Link
-                    v-if="can('settings.read')"
+                    v-if="moduleInfo(module.id).href && can('settings.read')"
                     :href="moduleInfo(module.id).href"
                     class="mt-auto w-fit text-sm font-semibold text-brand-800 hover:underline"
                 >
