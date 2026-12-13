@@ -34,12 +34,16 @@ const item = useForm({
 });
 const merger = useForm({ guest_revision: props.cart.revision, country: props.country });
 
+function itemUrl(line: CartLine) {
+    return path(`/cart/items/${line.id}?scope=guest` + (line.configuration_locked ? '&configuration=true' : ''));
+}
+
 function save(line: CartLine, remove = false) {
     item.revision = props.cart.revision;
     item.country = props.country;
     item.quantity = quantities.value[line.id] ?? null;
     merger.clearErrors();
-    const url = path(`/cart/items/${line.id}?scope=guest`);
+    const url = itemUrl(line);
     if (remove) item.delete(url, { preserveScroll: true });
     else item.put(url, { preserveScroll: true });
 }
@@ -100,10 +104,10 @@ function merge() {
                 <ConfigurationDetails :members="group.members" expanded v-slot="{ line: member }">
                     <div class="flex shrink-0 flex-wrap items-end gap-2">
                         <form
-                            v-if="member.slug"
+                            v-if="member.slug && !member.configuration_locked"
                             class="flex flex-wrap items-end gap-2"
                             method="post"
-                            :action="path(`/cart/items/${member.id}?scope=guest`)"
+                            :action="itemUrl(member)"
                             @submit.prevent="save(member)"
                         >
                             <input type="hidden" name="_method" value="PUT" />
@@ -127,8 +131,9 @@ function merge() {
                             </Button>
                         </form>
                         <form
+                            v-if="!member.configuration_locked || member.id === line.id"
                             method="post"
-                            :action="path(`/cart/items/${member.id}?scope=guest`)"
+                            :action="itemUrl(member)"
                             @submit.prevent="save(member, true)"
                         >
                             <input type="hidden" name="_method" value="DELETE" />
@@ -136,7 +141,11 @@ function merge() {
                             <input type="hidden" name="revision" :value="cart.revision" />
                             <input type="hidden" name="country" :value="country" />
                             <Button variant="sabbia" type="submit" :disabled="item.processing || merger.processing">
-                                {{ text('Rimuovi', 'Remove') }}
+                                {{
+                                    member.configuration_locked
+                                        ? text('Rimuovi configurazione', 'Remove configuration')
+                                        : text('Rimuovi', 'Remove')
+                                }}
                             </Button>
                         </form>
                     </div>

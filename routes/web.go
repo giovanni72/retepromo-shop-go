@@ -16,6 +16,7 @@ import (
 	"app/handlers/admin/accountpasswords"
 	"app/handlers/admin/accounts"
 	"app/handlers/admin/administrators"
+	"app/handlers/admin/artworksettings"
 	"app/handlers/admin/assistedresets"
 	"app/handlers/admin/components"
 	"app/handlers/admin/customerfields"
@@ -141,6 +142,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/settings", storesettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead, adminaccess.TaxesRead)).Name("settings.index")
 			route.Put("/settings", storesettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite, adminaccess.TaxesWrite),
 				middleware.ThrottlePerMinute(12).WithBucket("admin-store-settings"))
+			route.Put("/settings/artwork", artworksettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite), web.MiddlewareFunc(requireConfigurator), middleware.ThrottlePerMinute(12).WithBucket("admin-store-settings"))
 			route.Get("/settings/customer-fields", customerfields.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.customer-fields")
 			route.Put("/settings/customer-fields", customerfields.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Put("/settings/customer-fields/registration", registrationsettings.Update).

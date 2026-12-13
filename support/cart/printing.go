@@ -3,6 +3,7 @@ package cart
 import (
 	"context"
 
+	"app/services"
 	"app/support/catalog"
 	"app/support/coupons"
 	"app/support/customization"
@@ -57,10 +58,11 @@ func retainedPrinting(prior []Line, quantity int, mode string) []printCharge {
 }
 
 func currentPrinting(ctx context.Context, item Item, total int) ([]printCharge, error) {
-	if total > catalog.MaxQuantity {
+	engine := services.From(ctx).Configurator.Active()
+	if engine == nil || total > catalog.MaxQuantity {
 		return nil, nil
 	}
-	offers, err := customization.Offers(ctx, item.ProductID, total)
+	offers, err := engine.Offers(ctx, item.ProductID, total)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +86,7 @@ func currentPrinting(ctx context.Context, item Item, total int) ([]printCharge, 
 func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tariff, previous map[string][]Line) error {
 	batches := map[string][]int{}
 	for i, line := range lines {
-		if line.PrintChoices != nil && len(line.PrintChoices.V) > 0 {
+		if !line.ConfigurationLocked && line.PrintChoices != nil && len(line.PrintChoices.V) > 0 {
 			batches[line.ConfigurationID] = append(batches[line.ConfigurationID], i)
 		}
 	}

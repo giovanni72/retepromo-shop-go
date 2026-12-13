@@ -36,7 +36,9 @@ import (
 	"app/handlers/shop/sessions"
 	"app/handlers/shop/verification"
 	"app/internal/maintenance"
+	"app/services"
 	"app/support/customerrecords"
+	"app/support/customization"
 	"app/support/storefront"
 )
 
@@ -70,8 +72,8 @@ func shopPublicRoutes(route *routing.Router) {
 	route.Get("/brands", brands.Index)
 	route.Get("/brands/{slug}", products.Brand)
 	route.Get("/products/{slug}", products.Show)
-	route.Post("/products/{slug}/quote", productcustomizations.Quote).Middleware(web.MiddlewareFunc(privateCustomerPage))
-	route.Get("/products/{slug}/customizations", productcustomizations.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Post("/products/{slug}/quote", productcustomizations.Quote).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
+	route.Get("/products/{slug}/customizations", productcustomizations.Show).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Get("/products/{slug}/price", productprices.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/products/{slug}/price", productprices.Store).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Get("/pages/{slug}", informationpages.Show)
@@ -94,7 +96,7 @@ func shopCustomerRoutes(route *routing.Router) {
 	route.Get("/checkout/receipt/{order}/payment-status", paymentstatuses.ShowGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
 
 	route.Post("/cart/items", cartitems.Store)
-	route.Post("/cart/configurations", cartitems.StoreConfiguration).Limits(web.Limits{Uploads: 26 << 20})
+	route.Post("/cart/configurations", cartitems.StoreConfiguration).Middleware(web.MiddlewareFunc(requireConfigurator)).Limits(web.Limits{Uploads: 26 << 20})
 	route.Put("/cart/coupon", cartitems.UpdateCoupon)
 	route.Put("/cart/items/{item}", cartitems.Update)
 	route.Delete("/cart/items/{item}", cartitems.Destroy)
@@ -171,6 +173,17 @@ func shopCustomerRoutes(route *routing.Router) {
 		})
 	})
 
+}
+
+func requireConfigurator(r *web.Request, next web.Next) *web.Response {
+	switch services.From(r).Configurator.State() {
+	case customization.Ready:
+		return next(r)
+	case customization.Incompatible, customization.Unreachable:
+		return web.Abort(http.StatusServiceUnavailable)
+	default:
+		return web.Abort(http.StatusNotFound)
+	}
 }
 
 func privateCustomerPage(r *web.Request, next web.Next) *web.Response {

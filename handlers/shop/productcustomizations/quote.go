@@ -7,10 +7,10 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/checkout"
-	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
 )
@@ -133,7 +133,7 @@ func Quote(r *web.Request) *web.Response {
 		}
 		goods += tariff.Line(tier.Unit(v.PriceCents), qty).Gross
 	}
-	offers, err := customization.Offers(r, p.ID, total)
+	offers, err := services.From(r).Configurator.Active().Offers(r, p.ID, total)
 	if err != nil {
 		return web.Fail(err)
 	}

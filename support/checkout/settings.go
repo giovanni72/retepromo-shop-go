@@ -10,7 +10,7 @@ var SettingsTable = db.Table("shop_checkout_settings")
 var AllowedCountries = db.Table("shop_checkout_countries")
 
 type Settings struct {
-	ArtworkRequired          bool `json:"artwork_required"`
+	ArtworkRequired          bool `json:"-"`
 	OrderReceiptEnabled      bool `json:"order_receipt_enabled"`
 	OrderCancelNoticeEnabled bool `json:"order_cancel_notice_enabled"`
 	OrderRefundNoticeEnabled bool `json:"order_refund_notice_enabled"`

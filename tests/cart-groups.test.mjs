@@ -61,3 +61,24 @@ test('Direct variants keep their labels and stay separate', () => {
     assert.equal(variantDescription(groups[0].first, 'it'), 'Taglia L · Colore Blu');
     assert.equal(variantDescription(groups[0].first, 'en'), 'Size L · Colour Blue');
 });
+
+test('One 50-piece print run and two separate runs preserve their own charges', () => {
+    const printed = (id, quantity, goods, fee) => ({
+        ...line(id, quantity, String(goods + fee)),
+        code: quantity === 30 ? 'MAGLIA-L' : 'MAGLIA-M',
+        product_code: 'MAGLIA',
+        prints: [{ technique: 'Serigrafia 1 colore', position: 'Fronte', format: 'A4', gross: String(fee) }],
+    });
+    const combined = groupCartLines([printed('both', 30, 30000, 4800), printed('both', 20, 24000, 3200)]);
+    const separate = groupCartLines([printed('blue', 30, 30000, 6200), printed('black', 20, 24000, 4700)]);
+    const summary = ({ quantity, gross, unit, personalized }) => [quantity, gross, unit, personalized];
+    assert.deepEqual(combined.map(summary), [[50, '62000', '1240', true]]);
+    assert.deepEqual(separate.map(summary), [
+        [30, '36200', '1207', true],
+        [20, '28700', '1435', true],
+    ]);
+    assert.equal(
+        separate.reduce((sum, group) => sum + BigInt(group.gross), 0n),
+        64900n,
+    );
+});

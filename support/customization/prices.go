@@ -29,7 +29,7 @@ type Offer struct {
 	A3TotalCents       *int64 `json:"a3_total_cents" db:"-"`
 }
 
-func Offers(ctx context.Context, productID int64, quantity int) ([]Offer, error) {
+func (embedded) Offers(ctx context.Context, productID int64, quantity int) ([]Offer, error) {
 	if quantity < 1 || quantity > catalog.MaxQuantity {
 		return nil, catalog.Invalid("quantity", "Quantità non valida.")
 	}
@@ -75,7 +75,8 @@ func Offers(ctx context.Context, productID int64, quantity int) ([]Offer, error)
 }
 
 // Minimum returns nil for products without an active print code.
-func Minimum(ctx context.Context, productID int64) (*int, error) {
+func (embedded) Minimum(ctx context.Context, productID int64) (*int, error) {
 	return db.Table("product_print_codes AS a").Join("print_codes AS c", "c.id", "=", "a.code_id").
-		WhereEq("a.product_id", productID).WhereEq("c.active", true).SelectRaw("min(a.minimum)").First[*int](ctx)
+		WhereEq("a.product_id", productID).WhereEq("c.active", true).
+		WhereRaw("EXISTS (SELECT 1 FROM catalog_product_options WHERE product_id=a.product_id)").SelectRaw("min(a.minimum)").First[*int](ctx)
 }

@@ -3,6 +3,7 @@ package products
 import (
 	"context"
 
+	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/customergroups"
@@ -24,10 +25,11 @@ type configuratorData struct {
 }
 
 func quoteExamples(ctx context.Context, p product, variants []variant, tariff fiscal.Tariff, owner cart.Owner, group customergroups.Group) (*configuratorData, error) {
-	if len(variants) == 0 {
+	engine := services.From(ctx).Configurator.Active()
+	if engine == nil || len(variants) == 0 {
 		return nil, nil
 	}
-	minimum, err := customization.Minimum(ctx, p.ID)
+	minimum, err := engine.Minimum(ctx, p.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +63,7 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 		gross := tariff.Line(cost, qty).Gross
 		row := priceExample{Quantity: qty, Neutral: (gross + int64(qty)/2) / int64(qty)}
 		if minimum != nil && qty >= *minimum {
-			offers, err := customization.Offers(ctx, p.ID, qty)
+			offers, err := engine.Offers(ctx, p.ID, qty)
 			if err != nil {
 				return nil, err
 			}

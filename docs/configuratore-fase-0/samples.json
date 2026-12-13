@@ -1,0 +1,722 @@
+[
+    {
+        "Step": "product",
+        "Microseconds": 5258,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2264,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 3607,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 4756,
+        "Queries": 25,
+        "Bytes": 23877
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5004,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2296,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 3662,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 5126,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5189,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2295,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 3538,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 4550,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5729,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2308,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4398,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 4626,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5068,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2281,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 3387,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 4488,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5000,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2260,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 3452,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 4634,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5109,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2256,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 3999,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 4539,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5035,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2230,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 3425,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 4428,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5085,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2373,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 3513,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 5495,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5132,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2210,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4238,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6297,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 5210,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3054,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4627,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6201,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6136,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2905,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4658,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6667,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 7139,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3158,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4846,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6157,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6877,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2876,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4678,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6283,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6830,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3002,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4566,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6211,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6880,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3089,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4486,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6201,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 7526,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3357,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 5115,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6748,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 7492,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3378,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4808,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6893,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6873,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3089,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4576,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6782,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6794,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2929,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4596,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6170,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6715,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2925,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4484,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6511,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6804,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 2806,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4671,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6082,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6797,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3195,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4570,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6154,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6884,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3067,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4550,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6238,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6825,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3103,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4605,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6017,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6831,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3064,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4591,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6383,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 6772,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3021,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 4704,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6105,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 7266,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3357,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 5285,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 7609,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 7886,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3502,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 5171,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 6957,
+        "Queries": 25,
+        "Bytes": 23878
+    },
+    {
+        "Step": "product",
+        "Microseconds": 7662,
+        "Queries": 24,
+        "Bytes": 4691
+    },
+    {
+        "Step": "quote",
+        "Microseconds": 3525,
+        "Queries": 11,
+        "Bytes": 299
+    },
+    {
+        "Step": "add",
+        "Microseconds": 5191,
+        "Queries": 23,
+        "Bytes": 0
+    },
+    {
+        "Step": "checkout",
+        "Microseconds": 7271,
+        "Queries": 25,
+        "Bytes": 23878
+    }
+]

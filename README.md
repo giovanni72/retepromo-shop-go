@@ -602,6 +602,29 @@ gli impianti che devono ancora passare al modulo indipendente. In quel profilo,
 Stripe integrato usa le tre variabili dall’ambiente del negozio quando
 `SHOP_MODULE_ROOT` è vuota.
 
+#### Configuratore in transizione
+
+Lo shop base vende prodotti e singole varianti anche senza configuratore.
+Imposta `SHOP_CONFIGURATOR` allo stesso modo per negozio e amministrazione.
+La scelta viene letta all'avvio. Per conservare le funzionalità attuali su
+un impianto esistente, prima di avviare questa versione imposta
+`SHOP_CONFIGURATOR=embedded`. Il configuratore separato non è ancora installabile.
+
+| Valore | Stato | Comportamento |
+|---|---|---|
+| `absent`, vuoto o variabile assente | Assente | Vendita ordinaria, rotte del configuratore con risposta 404 |
+| `disabled` | Disabilitato | Come sopra, dati conservati |
+| `embedded` | Pronto | Motore integrato temporaneo, preventivi neutri e stampati |
+| `unreachable` | Irraggiungibile | Simulazione di indisponibilità, risposta 503 sulle rotte premium |
+| `incompatible` o valore sconosciuto | Incompatibile | Risposta 503 sulle rotte premium |
+
+Quando il motore è indisponibile i gruppi già nel carrello non possono
+essere confermati o modificati. Si possono rimuovere per intero. Gli ordini
+già acquisiti e gli allegati restano consultabili con i permessi previsti.
+Con motore attivo la preferenza sui file grafici in **Impostazioni negozio →
+Vetrina** ha un salvataggio separato. Salva eventuali modifiche generali
+prima di usare quel pulsante, perché la pagina viene ricaricata.
+
 #### Importazione Koala
 
 Compila e installa il connettore Koala dalla stessa versione dei sorgenti del

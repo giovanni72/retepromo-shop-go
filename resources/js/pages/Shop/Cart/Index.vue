@@ -190,7 +190,7 @@ function save(line: CartLine, remove = false, group = false) {
                             {{ line.issue }}
                         </p>
                         <p
-                            v-if="changedPrices.has(line.id)"
+                            v-if="!line.configuration_locked && changedPrices.has(line.id)"
                             class="rounded-md bg-cielo-200/40 px-3 py-2 text-sm text-cielo-900"
                         >
                             {{
@@ -200,7 +200,7 @@ function save(line: CartLine, remove = false, group = false) {
                                 )
                             }}
                         </p>
-                        <div class="flex flex-wrap items-end gap-2">
+                        <div v-if="!line.configuration_locked" class="flex flex-wrap items-end gap-2">
                             <form
                                 v-if="line.slug"
                                 class="flex flex-wrap items-end gap-2"

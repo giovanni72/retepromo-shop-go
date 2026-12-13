@@ -883,7 +883,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     >Gestisci varianti</Link
                                 >
                                 <Link
-                                    v-if="persistedOptions"
+                                    v-if="persistedOptions && page.props.configuratorState === 'ready'"
                                     :href="`${productUrl}/customizations`"
                                     class="text-sm font-semibold text-brand-800 hover:underline"
                                     >Personalizzazioni di stampa</Link

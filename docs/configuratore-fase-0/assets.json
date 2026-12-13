@@ -1,0 +1,32 @@
+[
+    {
+        "name": "it-product",
+        "assets": 18,
+        "bytes": 458965
+    },
+    {
+        "name": "it-cart",
+        "assets": 14,
+        "bytes": 415470
+    },
+    {
+        "name": "it-checkout",
+        "assets": 19,
+        "bytes": 426047
+    },
+    {
+        "name": "en-product",
+        "assets": 18,
+        "bytes": 458965
+    },
+    {
+        "name": "en-cart",
+        "assets": 14,
+        "bytes": 415470
+    },
+    {
+        "name": "en-checkout",
+        "assets": 19,
+        "bytes": 426047
+    }
+]

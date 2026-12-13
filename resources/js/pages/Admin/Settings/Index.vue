@@ -269,6 +269,10 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
             >Riapri le impostazioni</Link
         >
     </div>
+    <form v-if="current.artwork_required !== undefined" id="artwork-settings" method="post" :action="base + '/artwork'">
+        <input type="hidden" name="_method" value="PUT" />
+        <input type="hidden" name="_token" :value="csrfToken" />
+    </form>
     <form method="post" :action="base" class="grid max-w-6xl gap-5">
         <input type="hidden" name="_method" value="PUT" />
         <input type="hidden" name="_token" :value="csrfToken" />
@@ -386,15 +390,20 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
             </template>
             <template #panel-storefront>
                 <div v-if="draft.presentation && draft.languages && draft.identity" class="grid gap-4">
-                    <Card title="Personalizzazioni"
-                        ><FormSelect
+                    <Card v-if="current.artwork_required !== undefined" title="Personalizzazioni">
+                        <FormSelect
+                            form="artwork-settings"
                             id="artwork-required"
                             name="artwork_required"
                             label="File grafico obbligatorio per ogni posizione che accetta allegati"
                             v-model="selections.artwork"
                             :options="yesNo"
                             :disabled="!allowGeneral || stale"
-                    /></Card>
+                        />
+                        <Button v-if="allowGeneral" form="artwork-settings" type="submit" class="mt-3" :disabled="stale"
+                            >Salva preferenza file grafici</Button
+                        >
+                    </Card>
                     <Card title="Visibilità e sezioni della home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input

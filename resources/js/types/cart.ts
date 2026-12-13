@@ -48,6 +48,7 @@ export function cartProductPath(line: CartLine, country: string) {
 
 export type ConfigurationLine = {
     configuration_id?: string;
+    configuration_locked?: boolean;
     personalized?: boolean;
     product_code?: string;
     product_image?: string;

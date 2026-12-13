@@ -10,12 +10,14 @@ import (
 	"app/internal/shopmodules"
 	"app/mails"
 	"app/support/appupdates"
+	"app/support/customization"
 	"app/support/errorjournal"
 	"app/support/koalasource"
 	"app/support/paymentgateways"
 )
 
 type Services struct {
+	Configurator    customization.Configurator
 	PaymentGateways map[string]paymentgateways.Gateway
 	SMTP            mails.SMTPStore
 	Koala           koalasource.Store
@@ -31,6 +33,7 @@ type Services struct {
 func New(env *config.Env, app *laravel.App) Services {
 	moduleRoot := env.String(shopmodules.RootEnv, "")
 	services := Services{
+		Configurator:    customization.New(env.String("SHOP_CONFIGURATOR", "absent")),
 		PaymentGateways: map[string]paymentgateways.Gateway{},
 		SMTP:            mails.NewSMTPStore(env), Updates: appupdates.New(env), moduleRoot: moduleRoot,
 		ErrorJournal: errorjournal.New(env),

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"app/services"
 	"app/support/catalog"
 	"app/support/coupons"
 	"app/support/customergroups"
@@ -188,18 +189,19 @@ type VariantValue struct {
 }
 
 type Line struct {
-	groupName          string
-	Personalized       bool           `json:"personalized,omitempty"`
-	ProductCode        string         `json:"product_code,omitempty"`
-	ProductImage       string         `json:"product_image,omitempty"`
-	VariantValues      []VariantValue `json:"variant_values,omitempty"`
-	printFee           Totals
-	Prints             []PrintLine `json:"prints,omitempty"`
-	NameEN             string      `json:"name_en,omitempty"`
-	CatalogueUnitCents int64       `json:"-"`
-	OriginalUnitCents  int64       `json:"original_unit_cents"`
-	GroupBasisPoints   int64       `json:"group_basis_points"`
-	Discount           int64       `json:"discount,string"`
+	ConfigurationLocked bool `json:"configuration_locked,omitempty"`
+	groupName           string
+	Personalized        bool           `json:"personalized,omitempty"`
+	ProductCode         string         `json:"product_code,omitempty"`
+	ProductImage        string         `json:"product_image,omitempty"`
+	VariantValues       []VariantValue `json:"variant_values,omitempty"`
+	printFee            Totals
+	Prints              []PrintLine `json:"prints,omitempty"`
+	NameEN              string      `json:"name_en,omitempty"`
+	CatalogueUnitCents  int64       `json:"-"`
+	OriginalUnitCents   int64       `json:"original_unit_cents"`
+	GroupBasisPoints    int64       `json:"group_basis_points"`
+	Discount            int64       `json:"discount,string"`
 	Item
 	TaxClassID    int64   `json:"tax_class_id"`
 	BasisPoints   int64   `json:"basis_points"`
@@ -238,7 +240,8 @@ func (c Cart) Quote(ctx context.Context, country string) (Quote, error) {
 		return Quote{}, err
 	}
 	terms := QuoteTerms{CustomerID: c.CustomerID, CouponID: c.CouponID, CouponCode: c.CouponCode}
-	if !slices.ContainsFunc(items, func(i Item) bool { return i.PrintChoices != nil && len(i.PrintChoices.V) > 0 }) {
+	terms.lockConfigurations = services.From(ctx).Configurator.Active() == nil
+	if terms.lockConfigurations || !slices.ContainsFunc(items, func(i Item) bool { return i.PrintChoices != nil && len(i.PrintChoices.V) > 0 }) {
 		return QuoteItems(ctx, items, country, terms)
 	}
 	rows, err := db.Select[struct {
@@ -285,14 +288,15 @@ type LinePrice struct {
 }
 
 type QuoteTerms struct {
-	MissingArtwork    map[string]bool
-	PreviousPrintRuns map[string][]Line
-	CustomerID        *int64
-	CouponID          *int64
-	CouponCode        *string
-	RetainedCoupon    *coupons.Coupon
-	Prices            map[ConfiguredKey]LinePrice
-	StockCredits      map[ItemKey]int
+	lockConfigurations bool
+	MissingArtwork     map[string]bool
+	PreviousPrintRuns  map[string][]Line
+	CustomerID         *int64
+	CouponID           *int64
+	CouponCode         *string
+	RetainedCoupon     *coupons.Coupon
+	Prices             map[ConfiguredKey]LinePrice
+	StockCredits       map[ItemKey]int
 }
 
 func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTerms) (Quote, error) {
@@ -309,7 +313,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		quantityByProduct[item.ProductID] += int64(item.Quantity)
 	}
 	for _, item := range items {
-		line := Line{Item: item, Personalized: item.PrintChoices != nil && len(item.PrintChoices.V) > 0}
+		line := Line{Item: item, ConfigurationLocked: terms.lockConfigurations && item.ConfigurationID != "", Personalized: item.PrintChoices != nil && len(item.PrintChoices.V) > 0}
 		offer, err := Lookup(ctx, item.ProductID, item.VariantID)
 		if errors.Is(err, ErrUnavailable) {
 			line.Issue = shoplocale.Text(ctx, "Questo articolo non è più disponibile.", "This item is no longer available.")
@@ -331,6 +335,9 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		line.Issue = offer.CheckQuantity(ctx, item.Quantity)
 		if line.Issue == "" {
 			line.Issue = offer.CheckQuantity(ctx, quantityByVariant[item.Key()])
+		}
+		if line.ConfigurationLocked {
+			line.Issue = shoplocale.Text(ctx, "Configuratore non disponibile. Riprova più tardi o rimuovi la configurazione.", "Configurator unavailable. Try again later or remove the configuration.")
 		}
 		if terms.MissingArtwork[item.ConfigurationID] {
 			line.Issue = shoplocale.Text(ctx, "Manca un file obbligatorio. Rimuovi la configurazione e aggiungila con la grafica.", "Artwork is required. Remove this configuration and add it again with the file.")

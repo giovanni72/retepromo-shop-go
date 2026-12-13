@@ -20,6 +20,7 @@ import (
 	"app/handlers/admin/storepresentation"
 	"app/handlers/admin/taxes"
 	"app/models"
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/checkout"
@@ -54,6 +55,9 @@ func Edit(r *web.Request) *web.Response {
 func Update(r *web.Request) *web.Response {
 	var input settingsForm
 	err := r.BindInto(&input)
+	if input.ArtworkRequired != nil {
+		return web.Invalid("artwork_required", "Ricarica le impostazioni e salva separatamente la preferenza sui file grafici.")
+	}
 	if err == nil && input.SearchImage {
 		role := adminaccess.Current(r)
 		if !role.Has(adminaccess.SettingsWrite) || !role.Has(adminaccess.MediaRead) ||
@@ -86,7 +90,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func (input settingsForm) save(r *web.Request) error {
-	general := input.ArtworkRequired != nil || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
+	general := input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
 		input.Languages != nil || input.Destinations != nil || input.ModuleInstall != nil
 	if !general && input.Taxes == nil {
 		return catalog.Invalid("settings", "Scegli le impostazioni da salvare.")
@@ -124,11 +128,6 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 	if input.Destinations != nil {
 		if err := current.CheckRevision(input.Destinations.FiscalRevision); err != nil {
 			return inSection("destinations", err)
-		}
-	}
-	if input.ArtworkRequired != nil {
-		if _, err := checkout.SettingsTable.WhereEq("id", 1).Update(ctx, db.Values{"artwork_required": *input.ArtworkRequired}); err != nil {
-			return err
 		}
 	}
 	if input.Identity != nil {
@@ -226,11 +225,13 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 		if err != nil {
 			return nil, err
 		}
-		cs, err := checkout.LoadSettings(ctx)
-		if err != nil {
-			return nil, err
+		if services.From(ctx).Configurator.Active() != nil {
+			cs, err := checkout.LoadSettings(ctx)
+			if err != nil {
+				return nil, err
+			}
+			current.ArtworkRequired = &cs.ArtworkRequired
 		}
-		current.ArtworkRequired = &cs.ArtworkRequired
 		current.Identity, current.Presentation = &identity, &identity.Presentation
 		if role.Has(adminaccess.MediaRead) && role.Has(adminaccess.SettingsWrite) {
 			search := ""
