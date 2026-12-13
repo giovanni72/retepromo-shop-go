@@ -24,7 +24,7 @@ for platform in "${platforms[@]}"; do
     arch=${platform#*/}
     name="product-configurator-$version-$target-$arch.rpmodule"
     GOOS="$target" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath \
-        -ldflags "-X main.version=$version -X main.pilotOnly=${PILOT_ONLY:-false}" -o "$work/module" ./modules/product-configurator
+        -ldflags "-s -w -X main.version=$version -X main.pilotOnly=${PILOT_ONLY:-false}" -o "$work/module" ./modules/product-configurator
     "$work/shop-module" pack --id product-configurator --version "$version" --executable "$work/module" \
         --key "$key" --output "$work/$name" >/dev/null
     "$work/shop-module" verify --artifact "$work/$name" --key "$work/signer.pem"

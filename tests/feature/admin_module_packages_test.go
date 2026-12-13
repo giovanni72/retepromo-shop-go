@@ -13,12 +13,14 @@ import (
 	"sync"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
+	"app/bootstrap"
 	"app/database/factories"
 	"app/internal/releaseagent"
 	"app/internal/releasefeed"
@@ -26,6 +28,23 @@ import (
 	"app/models"
 	"app/tests"
 )
+
+func TestMountedAdminModuleUploadLimit(t *testing.T) {
+	admin := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := io.Copy(io.Discard, r.Body); err != nil {
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		bootstrap.MountAdmin(options, admin)
+	}))
+	const path = "/admin/modules/packages"
+	client.Upload(path, nil, webtest.FakeFile("package", "module.rpmodule", 128*1024)).AssertNoContent()
+	client.Upload(path, nil, webtest.FakeFile("package", "module.rpmodule", 129*1024)).AssertStatus(413)
+	client.Upload("/admin/files", nil, webtest.FakeFile("file", "other.bin", 17*1024)).AssertStatus(413)
+}
 
 func TestAdminPackageApprovalRequiresOwnerSessionAndPassword(t *testing.T) {
 	root, err := os.MkdirTemp("/tmp", "rp-module-upload-")
@@ -65,8 +84,8 @@ func TestAdminPackageApprovalRequiresOwnerSessionAndPassword(t *testing.T) {
 	mux.HandleFunc("POST /module-packages/preview", func(w http.ResponseWriter, r *http.Request) {
 		mutex.Lock()
 		defer mutex.Unlock()
-		content, err := io.ReadAll(io.LimitReader(r.Body, 4096))
-		if err != nil || len(content) != 1024 || r.Header.Get("Content-Type") != "application/octet-stream" {
+		size, err := io.Copy(io.Discard, r.Body)
+		if err != nil || (size != 1024 && size != 128<<20) || r.Header.Get("Content-Type") != "application/octet-stream" {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -124,9 +143,12 @@ func TestAdminPackageApprovalRequiresOwnerSessionAndPassword(t *testing.T) {
 	}))
 	admin := client.NewBrowser().ActingAs(&account)
 	admin.Get("/admin/modules").AssertInertia("Admin/Modules").AssertProp("inventory.packages", true)
-	admin.WithHeader("Accept", "application/json").Upload(upload, nil, webtest.FakeFile("package", "koala.rpmodule", 1)).
+	admin.WithHeader("Accept", "application/json").Upload(upload, nil, webtest.FakeFile("package", "koala.rpmodule", 128*1024)).
 		AssertOK().AssertJSONPath("token", preview.Token).AssertJSONPath("proposal.action", releaseagent.ModuleInstall).
 		AssertJSONPath("signer_sha256", preview.Signer)
+
+	admin.WithHeader("Accept", "application/json").Upload(upload, nil, webtest.FakeFile("package", "large.rpmodule", 128*1024+1)).
+		AssertUnprocessable().AssertJSONPath("errors.package.0", "Seleziona un pacchetto modulo firmato fino a 128 MB.")
 
 	payload["password"] = "wrong-package-password"
 	admin.PostJSON(approvalPath, payload).AssertUnprocessable().AssertJSONPath("errors.password.0", "Password non corretta.")

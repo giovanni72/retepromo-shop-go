@@ -61,7 +61,7 @@ import (
 	"app/handlers/admin/updatechecks"
 	"app/handlers/admin/updaterequests"
 	"app/handlers/admin/updates"
-	"app/internal/shopmodules"
+
 	"app/models"
 	"app/support/adminaccess"
 	"app/support/media"
@@ -124,7 +124,7 @@ func AdminEndpoints(route *routing.Router) {
 				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-retry"))
 			route.Post("/modules/packages", modulepackages.Store).
 				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(4).WithBucket("admin-module-package")).
-				Limits(web.Limits{Uploads: shopmodules.MaxPackageBytes + 64<<10, Files: 1})
+				Limits(modulepackages.UploadLimits())
 			route.Post("/modules/packages/approval", modulepackageapprovals.Store).
 				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-approval"))
 			route.Post("/modules/publishers", modulepublishers.Store).

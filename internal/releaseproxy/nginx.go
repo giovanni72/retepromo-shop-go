@@ -103,6 +103,10 @@ location / {
     proxy_hide_header %[6]s;
     add_header %[4]s %[5]s always;
     client_max_body_size 12m;
+    location = /admin/modules/packages {
+        client_max_body_size 131136k;
+        proxy_pass %[8]s;
+    }
     location ~ ^/(?:(?:it|en)/)?cart/configurations/?$ {
         client_max_body_size 26m;
         proxy_pass %[8]s;

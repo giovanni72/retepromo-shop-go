@@ -7,11 +7,16 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/releaseagent"
-	"app/internal/shopmodules"
 	"app/models"
 	"app/services"
 	"app/support/moduleinstall"
 )
+
+const MaxUploadBytes = 128 << 20
+
+func UploadLimits() web.Limits {
+	return web.Limits{Uploads: MaxUploadBytes + (64 << 10), Files: 1}
+}
 
 func Store(r *web.Request) *web.Response {
 	installation, err := moduleinstall.Load(r)
@@ -27,7 +32,7 @@ func Store(r *web.Request) *web.Response {
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)
 	}
-	if input.Package == nil || input.Package.Size == 0 || input.Package.Size > shopmodules.MaxPackageBytes {
+	if input.Package == nil || input.Package.Size == 0 || input.Package.Size > MaxUploadBytes {
 		return web.Invalid("package", "Seleziona un pacchetto modulo firmato fino a 128 MB.")
 	}
 	owner := installation.PreviewOwner(r, models.CurrentUser(r))

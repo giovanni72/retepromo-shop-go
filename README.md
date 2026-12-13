@@ -726,6 +726,8 @@ backup della directory privata dei moduli.
 
 #### Caricamento di pacchetti firmati dal pannello
 
+Il pannello accetta un singolo file `.rpmodule` fino a 128 MiB. Per `POST /admin/modules/packages` il proxy deve consentire anche 64 KiB per il modulo multipart (`client_max_body_size 131136k`).
+
 Imposta `SHOP_MODULE_PUBLISHERS_DIR` nel file d’ambiente letto dal supervisore
 per consentire il caricamento da **Moduli**. Usa una directory assoluta con le
 chiavi pubbliche PEM Ed25519 dei firmatari autorizzati. Directory e file delle

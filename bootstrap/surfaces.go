@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/admin/modulepackages"
 	"app/internal/buildidentity"
 	"app/internal/releaseproxy"
 	"app/models"
@@ -35,6 +36,8 @@ func MountAdmin(app *laravel.Options, admin http.Handler) {
 			bare(route, cfg)
 		}
 		route.Handle("/admin", admin)
+		// The outer server also limits the stream passed to the admin application.
+		route.Handle("POST /admin/modules/packages", admin).Limits(modulepackages.UploadLimits())
 		route.Handle("/admin/{path...}", admin)
 	}
 }
