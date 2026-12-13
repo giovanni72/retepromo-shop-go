@@ -139,7 +139,7 @@ watch(
         <div
             v-show="!expanded"
             ref="rail"
-            class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-xl bg-zinc-100 p-1"
+            class="admin-sidebar-surface inline-flex max-w-full min-w-0 items-center gap-1 rounded-xl p-1 shadow-sm"
         >
             <button
                 v-if="overflow"
@@ -147,7 +147,7 @@ watch(
                 tabindex="-1"
                 aria-label="Scorri le schede a sinistra"
                 :disabled="!canScrollBack"
-                class="grid size-8 shrink-0 place-items-center rounded-md text-zinc-500 transition-colors enabled:hover:bg-white enabled:hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-mare-600 disabled:opacity-30"
+                class="grid size-8 shrink-0 place-items-center rounded-lg text-white/85 transition-colors enabled:hover:bg-white/10 enabled:hover:text-white focus-visible:outline-2 focus-visible:outline-(--sidebar-accent) disabled:opacity-30"
                 @mousedown.prevent
                 @click="scroll(-1)"
             >
@@ -172,8 +172,12 @@ watch(
                     :aria-controls="panelId(item)"
                     :tabindex="active?.id === item.id ? 0 : -1"
                     :disabled="item.disabled"
-                    class="group inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mare-600 aria-selected:bg-white aria-selected:text-zinc-900 aria-selected:shadow-sm aria-selected:shadow-zinc-900/10 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
-                    :class="active?.id === item.id ? '' : 'text-zinc-500 enabled:hover:text-zinc-900'"
+                    class="group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--sidebar-accent) disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none"
+                    :class="
+                        active?.id === item.id
+                            ? 'bg-white/10 text-(--sidebar-accent) shadow-[inset_0_-2px_var(--sidebar-accent)]'
+                            : 'text-white/85 enabled:hover:bg-white/5 enabled:hover:text-white'
+                    "
                     @click="model = item.id"
                     @keydown="onKeydown($event, item)"
                 >
@@ -181,18 +185,18 @@ watch(
                         v-if="item.icon"
                         :name="item.icon"
                         size="sm"
-                        class="text-zinc-400 group-aria-selected:text-mare-600"
+                        class="opacity-80 group-aria-selected:opacity-100"
                     />
                     {{ item.label }}
                     <span
                         v-if="item.count !== undefined"
-                        class="min-w-5 rounded-full bg-zinc-200/70 px-1.5 text-center text-xs leading-5 text-zinc-600 tabular-nums group-aria-selected:bg-mare-500/10 group-aria-selected:text-mare-800"
+                        class="min-w-5 rounded-full bg-white/15 px-1.5 text-center text-xs leading-5 font-semibold text-white tabular-nums group-aria-selected:bg-(--sidebar-accent) group-aria-selected:text-zinc-900"
                         >{{ item.count }}</span
                     >
                     <span
                         v-if="item.indicator"
                         class="size-2 rounded-full"
-                        :class="item.indicator === 'error' ? 'bg-corallo-600' : 'bg-mare-500'"
+                        :class="item.indicator === 'error' ? 'bg-corallo-500' : 'bg-cielo-300'"
                     ></span>
                     <span v-if="item.indicator" class="sr-only">{{
                         item.indicator === 'error' ? 'Contiene errori' : 'Modifiche da salvare'
@@ -205,7 +209,7 @@ watch(
                 tabindex="-1"
                 aria-label="Scorri le schede a destra"
                 :disabled="!canScrollForward"
-                class="grid size-8 shrink-0 place-items-center rounded-md text-zinc-500 transition-colors enabled:hover:bg-white enabled:hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-mare-600 disabled:opacity-30"
+                class="grid size-8 shrink-0 place-items-center rounded-lg text-white/85 transition-colors enabled:hover:bg-white/10 enabled:hover:text-white focus-visible:outline-2 focus-visible:outline-(--sidebar-accent) disabled:opacity-30"
                 @mousedown.prevent
                 @click="scroll(1)"
             >

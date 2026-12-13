@@ -104,8 +104,12 @@ if (label) {
         }
         await go('/admin/modules');
         await button('Disabilita').click();
+        const confirmation = page.getByRole('dialog', { name: /Disabilita · Configuratore prodotti/ });
+        await confirmation.waitFor();
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'module-owner-password');
         await page.getByText(/Carrelli attivi coinvolti 1 · Configurazioni 2/).waitFor();
-        await button('Annulla').click();
+        await confirmation.getByRole('button', { name: 'Annulla' }).click();
+        await confirmation.waitFor({ state: 'hidden' });
         console.log('Disable impact OK');
         await go('/admin/settings?section=storefront');
         await page.locator('#artwork-required').selectOption('true');
