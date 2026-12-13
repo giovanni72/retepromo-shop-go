@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"app/database/factories"
+	"app/internal/shopmodules"
 	"app/services"
 	"app/support/customization"
 	"app/tests"
@@ -108,6 +109,9 @@ func captureConfiguratorPages(t *testing.T, shop, admin *laraveltest.Client, sta
 	if dir == "" {
 		return
 	}
+	previous := services.EmbeddedViews
+	defer func() { services.EmbeddedViews = previous }()
+	services.EmbeddedViews = &shopmodules.Extension{Version: "embedded", Digest: shopmodules.Digest([]byte("offline-ui"))}
 	size := catalogID(t, admin, "catalog_option_values", "name", "L")
 	color := catalogID(t, admin, "catalog_option_values", "name", "Blu")
 	for name, response := range map[string]*webtest.Response{

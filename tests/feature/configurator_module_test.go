@@ -21,6 +21,8 @@ import (
 	"app/tests"
 )
 
+func init() { customization.RegisterEmbedded(rules.Evaluate) }
+
 func rulesSocket(t *testing.T, evaluate func(p.Request) p.Result) (*shopmodules.ConfiguratorClient, context.CancelFunc) {
 	t.Helper()
 	root, err := os.MkdirTemp("/tmp", "rp-rules-")
@@ -28,7 +30,7 @@ func rulesSocket(t *testing.T, evaluate func(p.Request) p.Result) (*shopmodules.
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(root) })
-	entry := shopmodules.Entry{ID: shopmodules.Configurator, Version: "2.0.0", Digest: shopmodules.Digest([]byte("rules")), Enabled: true}
+	entry := shopmodules.Entry{ID: shopmodules.Configurator, Version: "3.0.0", Digest: shopmodules.Digest([]byte("rules")), Enabled: true}
 	if err := shopmodules.EnsureToken(root, entry.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +43,7 @@ func rulesSocket(t *testing.T, evaluate func(p.Request) p.Result) (*shopmodules.
 		t.Fatal(err)
 	}
 	js, css := []byte("export function mount(){}"), []byte(".pilot{}")
-	contract := shopmodules.ExtensionContract{Descriptor: shopmodules.Descriptor{ID: entry.ID, Version: entry.Version, Protocol: shopmodules.Protocol, Capability: shopmodules.ProductExtension}, API: 1, UI: 1, Schema: 1, Rules: p.Version, JS: shopmodules.Digest(js), CSS: shopmodules.Digest(css)}
+	contract := shopmodules.ExtensionContract{Descriptor: shopmodules.Descriptor{ID: entry.ID, Version: entry.Version, Protocol: shopmodules.Protocol, Capability: shopmodules.ProductExtension}, API: 1, UI: 2, Schema: 1, Rules: p.Version, JS: shopmodules.Digest(js), CSS: shopmodules.Digest(css)}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
@@ -83,6 +85,8 @@ func TestConfiguratorModuleMatchesCatalog(t *testing.T) {
 		svc.ModuleConfigurator = engine
 		svc.Configurator = customization.External(engine)
 	}
+	shop = withRulesVersion(shop)
+	admin = withRulesVersion(admin)
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
 	id := createPrintProduct(t, shop, admin, 100)
 	ctx := shop.Context()
@@ -207,6 +211,17 @@ func TestConfiguratorModuleMatchesCatalog(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	shop.PostJSON(product+"/quote", map[string]any{"lines": lines}).AssertStatus(503)
+	input["request_key"] = "11111111111111111111111111111111"
+	shop.PostJSON("/cart/configurations", input).AssertStatus(503)
+	shop.AssertDatabaseCount("shop_cart_items", 2)
+	shop.Get("/cart").AssertProp("quote.lines.0.configuration_locked", true)
+	ordinary := shop.NewBrowser()
+	ordinary.PostJSON("/cart/items", map[string]any{"product_id": id, "variant_id": large, "quantity": 2}).AssertRedirect("/cart?country=IT")
+	ordinary.Get("/cart").AssertProp("quote.totals.gross", "2000")
+	enablePrintCheckout(t, admin)
+	token := ordinary.Get(printCheckoutURL(t, ordinary, admin)).Prop[string]("reviewToken")
+	ordinary.WithoutRedirects().PostJSON("/checkout/guest-orders", map[string]any{"review_token": token, "confirm": true}).AssertStatus(302)
+	ordinary.AssertDatabaseHas("shop_orders", db.Values{"gross_cents": 2000}).AssertDatabaseCount("shop_cart_items", 2)
 	shop.Get(product).AssertProp("configurator", nil).AssertProp("variants.0.available", true)
 }
 
@@ -223,5 +238,58 @@ func useRulesSocket(t *testing.T, clients ...*laraveltest.Client) {
 func TestConfiguratorModuleCatalogManagement(t *testing.T) {
 	admin := tests.NewAdmin(t)
 	useRulesSocket(t, admin)
-	checkCatalogManagement(t, admin)
+	checkCatalogManagement(t, withRulesVersion(admin))
+}
+
+func withRulesVersion(client *laraveltest.Client) *laraveltest.Client {
+	return client.WithHeader("X-Configurator-Version", services.From(client.Context()).ModuleConfigurator.Extension().Digest)
+}
+
+type beforeEvaluation struct {
+	customization.Engine
+	run func()
+}
+
+func (e beforeEvaluation) Evaluate(ctx context.Context, in p.Request) (p.Result, error) {
+	e.run()
+	return e.Engine.Evaluate(ctx, in)
+}
+
+func interruptPrintCheckout(t *testing.T, shop *laraveltest.Client, token string) {
+	t.Helper()
+	client, cancel := rulesSocket(t, rules.Evaluate)
+	svc := services.From(shop.Context())
+	svc.ModuleConfigurator = client
+	tier := db.Table("print_tiers").WhereEq("minimum", 10)
+	revision, err := tier.Value[int64](shop.Context(), "revision")
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Configurator = customization.External(beforeEvaluation{client, func() {
+		if _, err := tier.Update(shop.Context(), db.Values{"revision": revision + 1}); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	shop.PostJSON("/checkout/guest-orders", map[string]any{"review_token": token, "confirm": true}).AssertUnprocessable()
+	shop.AssertDatabaseCount("shop_orders", 0).AssertDatabaseCount("shop_order_stock_movements", 0)
+	if _, err := tier.Update(shop.Context(), db.Values{"revision": revision}); err != nil {
+		t.Fatal(err)
+	}
+	stopped := false
+	svc.Configurator = customization.External(beforeEvaluation{client, func() {
+		stopped = true
+		cancel()
+		deadline := time.Now().Add(time.Second)
+		for client.Ready(shop.Context()) == nil && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+		}
+	}})
+	shop.PostJSON("/checkout/guest-orders", map[string]any{"review_token": token, "confirm": true}).AssertUnprocessable()
+	if !stopped {
+		t.Fatal("checkout did not reach the module")
+	}
+	shop.AssertDatabaseCount("shop_orders", 0).AssertDatabaseCount("shop_order_stock_movements", 0).AssertDatabaseCount("shop_cart_items", 4).AssertDatabaseCount("print_artworks", 1)
+	shop.Get("/cart").AssertProp("quote.lines.0.configuration_locked", true).AssertProp("quote.lines.0.personalized", true)
+	useRulesSocket(t, shop)
+	shop.Get("/cart").AssertProp("quote.lines.0.prints.0.filename", "logo.png")
 }

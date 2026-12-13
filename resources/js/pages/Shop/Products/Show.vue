@@ -13,10 +13,8 @@ import type { PhotoPresentation } from '../../../components/catalog/photos';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import ColorChoices from '../../../components/catalog/ColorChoices.vue';
 import { compareValues } from '../../../components/catalog/sizes';
-import ConfiguredCartButton from '../../../components/cart/ConfiguredCartButton.vue';
+import ModuleView from '../../../components/ModuleView.vue';
 import ModuleMount, { type ModuleExtension } from '../../../components/ModuleMount.vue';
-import ProductConfigurator from '../../../components/catalog/ProductConfigurator.vue';
-import type { ConfiguratorData } from '../../../types/productQuote';
 import ProductCards from '../../../components/catalog/ProductCards.vue';
 
 type Totals = { net: number; tax: number; gross: number };
@@ -46,7 +44,8 @@ const props = defineProps<{
     selection: Selection;
     unitPreview: UnitPreview | null;
     quantityPricing: boolean;
-    configurator: ConfiguratorData | null;
+    configurator: unknown;
+    configuratorViews?: ModuleExtension | null;
     productExtension?: ModuleExtension | null;
     brand: PublicBrand | null;
     specifications: Specification[];
@@ -138,15 +137,6 @@ const excerpt = computed(() => {
         .trim();
     return plain.length > 240 ? plain.slice(0, 240).replace(/\s+\S*$/, '') + '…' : plain;
 });
-const startingPrices = computed(() => {
-    const examples = props.configurator?.examples ?? [];
-    const neutral = examples.toSorted((a, b) => a.neutral - b.neutral)[0];
-    const printed = examples.filter((row) => row.printed !== null).sort((a, b) => a.printed! - b.printed!)[0];
-    return {
-        neutral: neutral && { amount: neutral.neutral, quantity: neutral.quantity },
-        printed: printed && { amount: printed.printed!, quantity: printed.quantity },
-    };
-});
 const basePhoto = computed(() => props.product.image || props.gallery[0] || '');
 // A partial choice, such as a colour without a size yet, shows the photo of its first matching variant.
 const choicePhoto = computed(() => {
@@ -204,6 +194,7 @@ function changeCountry(country: string | undefined) {
                 'quantityPricing',
                 'configurator',
                 'productExtension',
+                'configuratorViews',
                 'tariff',
                 'related',
                 'taxCountries',
@@ -430,26 +421,12 @@ function choosePhoto(event: MouseEvent, url: string) {
                     }}</a>
                 </p>
             </header>
-            <div v-if="startingPrices.neutral" class="grid gap-3 sm:grid-cols-2">
-                <div class="grid gap-1 rounded-2xl border border-zinc-200 bg-white p-4">
-                    <span class="text-xs text-zinc-600">{{ text('Neutro, a partire da', 'Plain, from') }}</span>
-                    <strong class="text-2xl text-zinc-950 tabular-nums">{{
-                        money(startingPrices.neutral.amount)
-                    }}</strong>
-                    <span class="text-xs text-zinc-500"
-                        >{{ text('IVA inclusa · per', 'incl. VAT · for') }} {{ startingPrices.neutral.quantity }}
-                        {{ text('pz', 'pcs') }}</span
-                    >
-                </div>
-                <div v-if="startingPrices.printed" class="grid gap-1 rounded-2xl bg-zinc-900 p-4 text-white">
-                    <span class="text-xs text-zinc-300">{{ text('Con stampa, a partire da', 'Printed, from') }}</span>
-                    <strong class="text-2xl tabular-nums">{{ money(startingPrices.printed.amount) }}</strong>
-                    <span class="text-xs text-zinc-400"
-                        >{{ text('IVA inclusa · per', 'incl. VAT · for') }} {{ startingPrices.printed.quantity }}
-                        {{ text('pz', 'pcs') }}</span
-                    >
-                </div>
-            </div>
+            <ModuleView
+                v-if="configuratorViews && configurator"
+                :extension="configuratorViews"
+                view="examples"
+                :data="{ catalog: configurator }"
+            />
             <form
                 v-if="taxDestinations.length > 1 || (axes.length && variants.length)"
                 class="grid gap-5"
@@ -538,7 +515,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                     />
                     <Button
                         type="submit"
-                        :variant="configurator ? 'secondary' : 'primary'"
+                        :variant="configuratorViews && configurator ? 'secondary' : 'primary'"
                         icon="cart"
                         :disabled="cartForm.processing"
                         >{{ text('Aggiungi al carrello', 'Add to cart') }}</Button
@@ -551,13 +528,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                         >{{ text('Aggiorna prezzo', 'Update price') }}</Button
                     >
                 </form>
-                <a
-                    v-if="configurator"
-                    href="#product-quote"
-                    class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-mare-600 px-5 py-3 text-sm font-semibold tracking-wide text-white uppercase transition-colors hover:bg-mare-800"
-                >
-                    <Icon name="list" />{{ text('Calcola preventivo', 'Get a quote') }}
-                </a>
+                <ModuleView v-if="configuratorViews && configurator" :extension="configuratorViews" view="link" />
             </div>
         </section>
     </div>
@@ -629,39 +600,34 @@ function choosePhoto(event: MouseEvent, url: string) {
         :variants="variants.length"
         @refresh="router.reload({ only: ['productExtension'] })"
     />
-    <ProductConfigurator
-        v-if="configurator"
+    <ModuleView
+        v-if="configuratorViews && configurator"
         id="product-quote"
         :key="product.id"
         class="scroll-mt-32"
-        :catalog="configurator"
-        :endpoint="path(productPath + '/quote')"
-        :csrf-token="csrfToken"
-        :currency="currency"
-        :locale="locale"
-        :country="tariff.country"
-        :axes="axes"
-        :variants="variants"
-        :first-quantity="firstQuantity"
-        :packs="packs"
-        :selected-values="selection.values"
-        :cart-quantity="page.props.cartQuantity"
-        :product-name="product.name"
-        :product-code="product.model"
-        :product-image="photo || undefined"
-        :product-photo="photo ? photoSizes[photo] : undefined"
-    >
-        <template #actions="{ quote, refresh, attachments, missingArtwork }">
-            <ConfiguredCartButton
-                :product-id="product.id"
-                :country="tariff.country"
-                :quote="quote"
-                :attachments="attachments"
-                :missing-artwork="missingArtwork"
-                @refresh="refresh"
-            />
-        </template>
-    </ProductConfigurator>
+        :extension="configuratorViews"
+        view="wizard"
+        :data="{
+            productId: product.id,
+            catalog: configurator,
+            endpoint: path(productPath + '/quote'),
+            csrfToken,
+            currency,
+            locale,
+            country: tariff.country,
+            axes,
+            variants,
+            firstQuantity,
+            packs,
+            selectedValues: selection.values,
+            cartQuantity: page.props.cartQuantity,
+            productName: product.name,
+            productCode: product.model,
+            productImage: photo || undefined,
+            productPhoto: photo ? photoSizes[photo] : undefined,
+        }"
+    />
+
     <section v-if="related.length" class="grid gap-3">
         <h2 class="text-xl font-semibold text-zinc-900">{{ text('Prodotti correlati', 'Related products') }}</h2>
         <ProductCards :cards="related" :country="tariff.country" />

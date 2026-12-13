@@ -18,6 +18,7 @@ declare module '@inertiajs/core' {
             admin?: { name: string; avatar: string; owner: boolean };
             adminLocale?: 'it' | 'en';
             adminCsrfToken?: string;
+            configuratorViews?: { digest: string; version: string } | null;
             configuratorState?: 'absent' | 'disabled' | 'ready' | 'incompatible' | 'unreachable';
             errorJournalEnabled?: boolean;
             adminPermissions?: string[];

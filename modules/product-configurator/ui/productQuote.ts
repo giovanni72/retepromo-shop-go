@@ -1,4 +1,4 @@
-import type { CatalogOption } from './catalog';
+import type { CatalogOption } from '@/types/catalog';
 
 export type QuoteAxis = CatalogOption & { position: number };
 export type QuoteVariant = { id: number; sku: string; value_ids: number[]; available: boolean };

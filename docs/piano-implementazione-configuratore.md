@@ -2,7 +2,7 @@
 
 13 dicembre 2026 · Base di analisi `33cf4e0` · [Report di fattibilità](fattibilita-pacchetto-configuratore.md)
 
-**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md) e [3](configuratore-fase-3.md) sono completate in locale. La fase 4 trasferirà le schermate cliente e admin nel pacchetto.
+**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md), [3](configuratore-fase-3.md), [4](configuratore-fase-4.md) e [5](configuratore-fase-5.md) sono completate in locale. La fase 6 riguarda distribuzione e ripristino.
 
 **Prova decisiva di indipendenza** — Compilare lo shop senza sorgenti premium, registrare le impronte del binario e degli asset base, installare il pacchetto A, aggiornarlo a B con una modifica visibile e una regola di prezzo diversa, tornare ad A e rimuoverlo. Le impronte dello shop devono rimanere identiche. Il supervisore può riavviare i servizi. Gli ordini acquisiti con entrambe le versioni devono restare consultabili.
 
@@ -66,6 +66,7 @@ Per ripetere la verifica del browser usare un database di test, Node con Playwri
 
 ```sh
 work=$(mktemp -d)
+npm run build:configurator
 npm run build -- --outDir "$work/build"
 CONFIGURATOR_UI_DIR="$work" go test ./tests/feature -run '^TestConfiguratorUnavailableProtectsShopAndAdmin$' -count=1
 node tests/configurator-availability.mjs "$work" "$work/build"
@@ -96,21 +97,25 @@ node tests/configurator-availability.mjs "$work" "$work/build"
 
 ## Fase 4 · Trasferire tutte le schermate
 
-- [ ] Spostare wizard, esempi, pulsante di inserimento, matrici, riepilogo, immagini, file, traduzioni e tipi specifici nella build del pacchetto. Conservare comportamento mobile, tastiera, scroll e ripartenza del percorso.
-- [ ] Spostare anagrafiche, matrice prezzi, assegnazioni prodotto, esclusioni, immagini e impostazioni grafiche. Registrare menu e collegamenti solo quando consentiti dal modulo e dai permessi dello shop.
-- [ ] Gestire cambi di versione a pagina aperta con richiesta di aggiornamento prima di scrivere. Evitare che una pagina precedente invii una configurazione a una versione incompatibile.
-- [ ] Ispezionare bundle cliente, admin, CSS e SSR della base per escludere import residui, inclusioni automatiche delle pagine e dipendenze dai sorgenti premium.
+- [x] Spostare wizard, esempi, pulsante di inserimento, matrici, riepilogo, immagini, file, traduzioni e tipi specifici nella build del pacchetto. Conservare comportamento mobile, tastiera, scroll e ripartenza del percorso.
+- [x] Spostare anagrafiche, matrice prezzi, assegnazioni prodotto, esclusioni, immagini e impostazioni grafiche. Registrare menu e collegamenti solo quando consentiti dal modulo e dai permessi dello shop.
+- [x] Gestire cambi di versione a pagina aperta con richiesta di aggiornamento prima di scrivere. Evitare che una pagina precedente invii una configurazione a una versione incompatibile.
+- [x] Ispezionare bundle cliente, admin, CSS e SSR della base per escludere import residui, inclusioni automatiche delle pagine e dipendenze dai sorgenti premium.
 
 **Criterio di uscita** — In un ambiente pulito compilare lo shop senza il codice del pacchetto. Installandolo, completare da pannello la creazione di un listino e da cliente entrambi i percorsi di preventivo.
 
+**Esito locale** — [Pacchetto 3.0.0 e collaudo](configuratore-fase-4.md). Asset cliente e SSR identici con e senza i sorgenti del modulo. In Chromium verificati listino, assegnazione, impostazione grafica, preventivi e inserimento nel carrello.
+
 ## Fase 5 · Preservare il ciclo commerciale
 
-- [ ] Adattare [inserimento](../handlers/shop/cartitems/configurations.go), [calcolo del carrello](../support/cart/printing.go), unione ospite/cliente e checkout. Calcolare prima dei blocchi di scrittura, poi ricontrollare in transazione revisioni, stock, quantità, prezzi, valuta e totale. In caso di conflitto chiedere il ricalcolo. Non fidarsi degli importi del browser.
-- [ ] Conservare identificativo della configurazione e idempotenza anche dopo errori o tentativi ripetuti. Verificare che file e righe siano salvati insieme. Applicare una sola volta costi di impianto e regole sugli sconti.
-- [ ] Conservare descrizioni, importi e riferimenti ai file negli ordini. Verificare [revisioni](../support/checkout/admin_publish.go), storico, notifiche e download autorizzati senza modulo, anche per ordini precedenti all'estrazione.
-- [ ] Prima di disabilitare mostrare i carrelli interessati. Conservare i gruppi non verificabili, impedirne la conferma e consentirne la rimozione esplicita. Al ripristino ricalcolare prima dell'acquisto. Mai convertire una fornitura stampata in neutra automaticamente.
+- [x] Adattare [inserimento](../handlers/shop/cartitems/configurations.go), [calcolo del carrello](../support/cart/printing.go), unione ospite/cliente e checkout. Calcolare prima dei blocchi di scrittura, poi ricontrollare in transazione revisioni, stock, quantità, prezzi, valuta e totale. In caso di conflitto chiedere il ricalcolo. Non fidarsi degli importi del browser.
+- [x] Conservare identificativo della configurazione e idempotenza anche dopo errori o tentativi ripetuti. Verificare che file e righe siano salvati insieme. Applicare una sola volta costi di impianto e regole sugli sconti.
+- [x] Conservare descrizioni, importi e riferimenti ai file negli ordini. Verificare [revisioni](../support/checkout/admin_publish.go), storico, notifiche e download autorizzati senza modulo, anche per ordini precedenti all'estrazione.
+- [x] Prima di disabilitare mostrare i carrelli interessati. Conservare i gruppi non verificabili, impedirne la conferma e consentirne la rimozione esplicita. Al ripristino ricalcolare prima dell'acquisto. Mai convertire una fornitura stampata in neutra automaticamente.
 
 **Criterio di uscita** — Interrompere il modulo tra preventivo e aggiunta, durante il checkout e prima di una revisione. Nessun ordine sottoprezzato, file orfano o duplicato. Lo storico resta disponibile. Un carrello ordinario resta utilizzabile se il modulo è configurato come accessorio.
+
+**Esito locale** — [Ciclo commerciale e collaudo](configuratore-fase-5.md). Verificati arresto del servizio, ricalcolo, idempotenza, allegati e revisione. Il pannello aggiorna i conteggi prima della disattivazione.
 
 ## Fase 6 · Preparare distribuzione e ripristino
 

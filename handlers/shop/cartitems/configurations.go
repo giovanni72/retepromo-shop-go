@@ -63,6 +63,18 @@ func StoreConfiguration(r *web.Request) *web.Response {
 	}
 	digest := sha256.Sum256([]byte(r.Session().ID() + ":" + input.RequestKey))
 	group := hex.EncodeToString(digest[:])
+	extra := make([]cart.Item, 0, len(input.Lines))
+	for _, line := range input.Lines {
+		extra = append(extra, cart.Item{ProductID: input.ProductID, VariantID: line.VariantID, Quantity: line.Quantity, ConfigurationID: group, PrintChoices: new(db.NewJSON(input.Prints))})
+	}
+	before, err := owner.Find(db.Writer(r), false)
+	if err != nil {
+		return cartError(r, err)
+	}
+	plan, err := cart.PrepareCart(r, before.ID, extra)
+	if err != nil {
+		return cartError(r, err)
+	}
 	current, err := db.TransactionValue(r, func(ctx context.Context) (cart.Cart, error) {
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
@@ -84,6 +96,20 @@ func StoreConfiguration(r *web.Request) *web.Response {
 				return current, checkArtworkRetry(ctx, current.ID, group, files)
 			}
 			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il preventivo è cambiato. Ricalcolalo e riprova.", "The quote changed. Refresh it and try again."))
+		}
+		// The same browser may retry after checkout has already emptied this cart.
+		ordered, err := current.AlreadyOrdered(ctx, group)
+		if err != nil {
+			return current, err
+		}
+		if ordered {
+			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Configurazione già ordinata. Crea un nuovo preventivo.", "This configuration has already been ordered. Create a new quote."))
+		}
+		if current.Revision != before.Revision || (before.ID != 0 && before.ID != current.ID) {
+			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il carrello è cambiato. Ricalcola il preventivo.", "The cart changed. Refresh your quote."))
+		}
+		if _, err := catalog.ProductForUpdate(ctx, input.ProductID); err != nil {
+			return current, err
 		}
 		if err := saveArtwork(ctx, current.ID, group, input.Prints, files); err != nil {
 			return current, err
@@ -115,7 +141,7 @@ func StoreConfiguration(r *web.Request) *web.Response {
 		// Compare only the new supply before cart-wide coupons; quantity discounts include existing items.
 		comparison := current
 		comparison.CouponCode, comparison.CouponID = nil, nil
-		quote, err := comparison.Quote(ctx, country)
+		quote, err := comparison.QuotePrepared(ctx, country, plan)
 		if err != nil {
 			return current, err
 		}

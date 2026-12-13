@@ -44,6 +44,10 @@ type CommercialRevision struct {
 }
 
 func PreviewAdminDraft(ctx context.Context, draft AdminDraft) (Snapshot, error) {
+	plan, err := prepareDraft(ctx, draft)
+	if err != nil {
+		return Snapshot{}, err
+	}
 	return db.TransactionValue(ctx, func(ctx context.Context) (Snapshot, error) {
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
@@ -62,11 +66,22 @@ func PreviewAdminDraft(ctx context.Context, draft AdminDraft) (Snapshot, error) 
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return draftSnapshot(ctx, draft.Details.V, order, settings, debits)
+		return draftSnapshot(ctx, draft.Details.V, order, settings, debits, plan)
 	})
 }
 
 func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, emailCustomer bool) (int64, error) {
+	before, err := AdminDrafts.Find[AdminDraft](db.Writer(ctx), review.DraftID)
+	if err != nil {
+		return 0, err
+	}
+	var plan cart.PrintPlan
+	if before.PublishedOrderID == nil && before.Revision == review.Revision {
+		plan, err = prepareDraft(ctx, before)
+		if err != nil {
+			return 0, err
+		}
+	}
 	return retryCommercialTransaction(ctx, operationlog.TransactionValue, func(ctx context.Context) (int64, error) {
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
@@ -111,7 +126,7 @@ func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, e
 				return 0, err
 			}
 		}
-		snapshot, err := draftSnapshot(ctx, details, order, settings, debits)
+		snapshot, err := draftSnapshot(ctx, details, order, settings, debits, plan)
 		if err != nil {
 			return 0, err
 		}
@@ -184,7 +199,7 @@ func previousOrder(ctx context.Context, draft AdminDraft, lock bool) (Order, err
 	return order, nil
 }
 
-func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, settings fiscal.Settings, debits []StockMovement) (Snapshot, error) {
+func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, settings fiscal.Settings, debits []StockMovement, plan cart.PrintPlan) (Snapshot, error) {
 	if draft.PriceMode != settings.PriceMode {
 		return Snapshot{}, catalog.Invalid("review", "Il regime di inserimento prezzi è cambiato. Apri una nuova bozza per continuare.")
 	}
@@ -195,14 +210,11 @@ func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, setting
 	if err != nil {
 		return Snapshot{}, err
 	}
-	terms := cart.QuoteTerms{PreviousPrintRuns: map[string][]cart.Line{}, CustomerID: draft.CustomerID, Prices: map[cart.ConfiguredKey]cart.LinePrice{}, StockCredits: map[cart.ItemKey]int{}}
+	terms := cart.QuoteTerms{CustomerID: draft.CustomerID, Prices: map[cart.ConfiguredKey]cart.LinePrice{}, StockCredits: map[cart.ItemKey]int{}}
 	snapshot := order.Snapshot.V
 	prior := make(map[cart.ConfiguredKey]cart.Line, len(snapshot.Lines))
 	for _, line := range snapshot.Lines {
 		prior[line.ConfiguredKey()] = line
-		if len(line.Prints) > 0 {
-			terms.PreviousPrintRuns[line.ConfigurationID] = append(terms.PreviousPrintRuns[line.ConfigurationID], line)
-		}
 	}
 	for _, debit := range debits {
 		terms.StockCredits[debit.ItemKey] += debit.Quantity
@@ -216,22 +228,15 @@ func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, setting
 	} else if draft.CouponCode != "" {
 		terms.CouponCode = &draft.CouponCode
 	}
-	items := make([]cart.Item, len(draft.Lines))
-	for i, line := range draft.Lines {
-		items[i] = cart.Item{ID: int64(i + 1), ProductID: line.ProductID, VariantID: line.VariantID, Quantity: line.Quantity}
+	items, previous, err := draftItems(draft, snapshot)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	terms.PreviousPrintRuns = previous
+	terms.PrintPlan = plan
+	for _, line := range draft.Lines {
 		key := cart.ConfiguredKey{ItemKey: line.ItemKey, ConfigurationID: line.ConfigurationID}
 		old, found := prior[key]
-		if line.ConfigurationID != "" {
-			if !found {
-				return Snapshot{}, catalog.Invalid("details.lines", "Configurazione non presente nell’ordine originale.")
-			}
-			items[i].ConfigurationID = line.ConfigurationID
-			choices := make([]cart.PrintChoice, 0, len(old.Prints))
-			for _, print := range old.Prints {
-				choices = append(choices, print.PrintChoice)
-			}
-			items[i].PrintChoices = new(db.NewJSON(choices))
-		}
 		if line.Price == "" {
 			continue
 		}
@@ -248,6 +253,14 @@ func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, setting
 		return Snapshot{}, err
 	}
 	for i, line := range merchandise.Lines {
+		for j, print := range line.Prints {
+			for _, old := range prior[line.ConfiguredKey()].Prints {
+				if old.PrintChoice == print.PrintChoice {
+					merchandise.Lines[i].Prints[j].Filename = old.Filename
+					break
+				}
+			}
+		}
 		if line.Issue != "" {
 			return Snapshot{}, catalog.Invalid("details.lines", fmt.Sprintf("Riga %d: %s", i+1, line.Issue))
 		}
@@ -343,4 +356,60 @@ func saveCommercialOrder(ctx context.Context, order Order, customerID *int64, sn
 		err = coupons.Uses.Insert(ctx, db.Values{"order_id": id, "coupon_id": snapshot.Coupon.ID})
 	}
 	return id, 0, err
+}
+
+// A historical charge can be reused only for the exact original SKU split.
+func draftItems(draft DraftDetails, snapshot Snapshot) ([]cart.Item, map[string][]cart.Line, error) {
+	prior := map[cart.ConfiguredKey]cart.Line{}
+	previous := map[string][]cart.Line{}
+	for _, line := range snapshot.Lines {
+		prior[line.ConfiguredKey()] = line
+		if line.ConfigurationID != "" {
+			previous[line.ConfigurationID] = append(previous[line.ConfigurationID], line)
+		}
+	}
+	counts := map[string]int{}
+	items := make([]cart.Item, len(draft.Lines))
+	for i, line := range draft.Lines {
+		items[i] = cart.Item{ID: int64(i + 1), ProductID: line.ProductID, VariantID: line.VariantID, Quantity: line.Quantity}
+		key := cart.ConfiguredKey{ItemKey: line.ItemKey, ConfigurationID: line.ConfigurationID}
+		old, found := prior[key]
+		if line.ConfigurationID != "" {
+			if !found {
+				return nil, nil, catalog.Invalid("details.lines", "Configurazione non presente nell’ordine originale.")
+			}
+			items[i].ConfigurationID = line.ConfigurationID
+			choices := make([]cart.PrintChoice, 0, len(old.Prints))
+			for _, print := range old.Prints {
+				choices = append(choices, print.PrintChoice)
+			}
+			items[i].PrintChoices = new(db.NewJSON(choices))
+			counts[line.ConfigurationID]++
+			if old.Quantity != line.Quantity {
+				delete(previous, line.ConfigurationID)
+			}
+		}
+	}
+	for id, lines := range previous {
+		if counts[id] != len(lines) {
+			delete(previous, id)
+		}
+	}
+	return items, previous, nil
+}
+
+func prepareDraft(ctx context.Context, draft AdminDraft) (cart.PrintPlan, error) {
+	if draft.OrderID == nil {
+		return cart.PrintPlan{}, nil
+	}
+	order, err := previousOrder(db.Writer(ctx), draft, false)
+	if err != nil {
+		return cart.PrintPlan{}, err
+	}
+	items, previous, err := draftItems(draft.Details.V, order.Snapshot.V)
+	if err != nil {
+		return cart.PrintPlan{}, err
+	}
+	changed := slices.DeleteFunc(items, func(i cart.Item) bool { return i.ConfigurationID == "" || len(previous[i.ConfigurationID]) > 0 })
+	return cart.PreparePrints(ctx, changed)
 }

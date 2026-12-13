@@ -14,5 +14,11 @@
             "@/*": ["./resources/js/*"]
         }
     },
-    "include": ["resources/js/**/*.ts", "resources/js/**/*.vue", "vite.config.ts", "modules/product-configurator/*.ts"]
+    "include": [
+        "resources/js/**/*.ts",
+        "resources/js/**/*.vue",
+        "vite.config.ts",
+        "modules/product-configurator/**/*.ts",
+        "modules/product-configurator/**/*.vue"
+    ]
 }

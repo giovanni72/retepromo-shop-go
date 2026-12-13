@@ -1,28 +1,26 @@
 <script setup lang="ts">
+import { useVersion } from './version';
+import ConfiguredCartButton from './ConfiguredCartButton.vue';
 import { positionImage } from './positionImages';
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
-import type {
-    ConfiguratorData,
-    ProductQuote,
-    QuoteAxis,
-    QuoteOption,
-    QuotePrices,
-    QuoteVariant,
-} from '../../types/productQuote';
-import { averageGross } from '../../types/cart';
-import { minorMoney } from '../../types/catalog';
-import ColorSwatch from './ColorSwatch.vue';
-import FormFile from '../FormFile.vue';
-import Button from '../Button.vue';
-import Icon from '../Icon.vue';
-import CatalogImage from './CatalogImage.vue';
-import type { PhotoPresentation } from './photos';
-import { compareValues } from './sizes';
+import type { ConfiguratorData, ProductQuote, QuoteAxis, QuoteOption, QuotePrices, QuoteVariant } from './productQuote';
+import { averageGross } from '@/types/cart';
+import { minorMoney } from '@/types/catalog';
+import ColorSwatch from '@/components/catalog/ColorSwatch.vue';
+import FormFile from '@/components/FormFile.vue';
+import Button from '@/components/Button.vue';
+import Icon from '@/components/Icon.vue';
+import CatalogImage from '@/components/catalog/CatalogImage.vue';
+import type { PhotoPresentation } from '@/components/catalog/photos';
+import { compareValues } from '@/components/catalog/sizes';
+
+const version = useVersion();
 
 type Mode = 'neutral' | 'print';
 type Step = 'supply' | 'quantity' | 'print' | 'review';
 
 const props = defineProps<{
+    productId: number;
     endpoint: string;
     csrfToken: string;
     country: string;
@@ -146,12 +144,14 @@ watch(
                     method: 'POST',
                     signal: controller.signal,
                     headers: {
+                        ...version.headers,
                         Accept: 'application/json',
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': props.csrfToken,
                     },
                     body,
                 });
+                if (res.status === 409) version.expired();
                 if (!res.ok) {
                     const data = res.status === 422 ? await res.json() : null;
                     throw new Error(
@@ -314,7 +314,7 @@ function restart() {
 }
 </script>
 <template>
-    <section ref="configurator" class="grid min-w-0 gap-6" :aria-labelledby="uid + '-title'">
+    <section ref="configurator" class="grid min-w-0 scroll-mt-32 gap-6" :aria-labelledby="uid + '-title'">
         <header class="grid justify-items-center gap-2 text-center">
             <p class="text-xs font-semibold tracking-widest text-mare-600 uppercase">
                 {{ t('Preventivo immediato', 'Instant quote') }}
@@ -676,13 +676,14 @@ function restart() {
                                 accept=".pdf,.png,.jpg,.jpeg"
                             />
                             <p v-if="uploadError" role="alert">{{ uploadError }}</p>
-                            <slot
+                            <ConfiguredCartButton
+                                :product-id="productId"
+                                :country="country"
                                 v-if="quote"
-                                name="actions"
                                 :attachments="attachments"
                                 :missing-artwork="missingArtwork"
                                 :quote="quote"
-                                :refresh="() => retry++"
+                                @refresh="retry++"
                             />
                         </template>
                     </div>
@@ -841,13 +842,14 @@ function restart() {
                                 t('Riprova', 'Try again')
                             }}</Button>
                         </div>
-                        <slot
+                        <ConfiguredCartButton
+                            :product-id="productId"
+                            :country="country"
                             v-if="mode === 'neutral' && quote"
-                            name="actions"
                             :attachments="attachments"
                             :missing-artwork="missingArtwork"
                             :quote="quote"
-                            :refresh="() => retry++"
+                            @refresh="retry++"
                         />
                         <Button v-else-if="mode === 'neutral'" icon="cart" disabled class="w-full">{{
                             t('Aggiungi al carrello', 'Add to cart')

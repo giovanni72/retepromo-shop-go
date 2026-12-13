@@ -91,6 +91,7 @@ type PackagePreview = {
 };
 
 type Inventory = {
+    configuratorImpact?: { carts: number; groups: number };
     packages?: boolean;
     installation?: 'panel' | 'cli';
     retry?: { attempt: string };
@@ -136,8 +137,17 @@ const operation = computed(() => {
     return inventory.value.job;
 });
 
+const disablingConfigurator = computed(
+    () => selected.value?.id === 'product-configurator' && selected.value.action === 'disable',
+);
+const impactPending = computed(
+    () =>
+        disablingConfigurator.value &&
+        (refreshing.value || !!refreshError.value || !inventory.value.configuratorImpact),
+);
 function choose(proposal: Proposal) {
     selected.value = proposal;
+    if (disablingConfigurator.value) void refresh();
     selectedRetry.value = undefined;
     packagePreview.value = undefined;
     password.value = '';
@@ -179,7 +189,7 @@ async function inspectPackage(event: SubmitEvent) {
 
 async function submit() {
     const proposal = selected.value;
-    if (!proposal || !password.value || submitting.value) return;
+    if (impactPending.value || !proposal || !password.value || submitting.value) return;
     submitting.value = true;
     error.value = '';
     try {
@@ -331,6 +341,26 @@ async function refresh() {
             v-if="selected"
             :title="`${selectedRetry ? 'Riprova' : actions[selected.action]} · ${moduleInfo(selected.id).name}`"
         >
+            <div v-if="disablingConfigurator" role="status" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+                <p v-if="impactPending">
+                    {{
+                        refreshing
+                            ? 'Verifica dei carrelli in corso…'
+                            : 'Aggiorna lo stato per verificare i carrelli coinvolti.'
+                    }}
+                </p>
+                <template v-else-if="inventory.configuratorImpact">
+                    <p class="font-semibold">
+                        Carrelli attivi coinvolti {{ inventory.configuratorImpact.carts }} · Configurazioni
+                        {{ inventory.configuratorImpact.groups }}
+                    </p>
+                    <p>
+                        Le configurazioni e gli allegati resteranno salvati. Per completare l’acquisto occorrerà
+                        riattivare il configuratore e ricalcolare i prezzi oppure rimuovere le configurazioni dal
+                        carrello.
+                    </p>
+                </template>
+            </div>
             <dl v-if="packagePreview" class="grid gap-3 text-sm text-zinc-700 sm:grid-cols-2">
                 <div>
                     <dt class="font-semibold">Versione</dt>
@@ -369,7 +399,7 @@ async function refresh() {
                     required
                 />
                 <div class="flex flex-wrap gap-2">
-                    <Button type="submit" :disabled="submitting">
+                    <Button type="submit" :disabled="submitting || impactPending">
                         {{ selectedRetry ? 'Conferma tentativo' : actions[selected.action] }}
                     </Button>
                     <Button type="button" variant="sabbia" :disabled="submitting" @click="cancel">Annulla</Button>

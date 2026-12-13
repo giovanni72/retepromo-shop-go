@@ -162,8 +162,25 @@ func (s *Services) ConfiguratorState(ctx context.Context) customization.State {
 	return s.Configurator.State()
 }
 
+var EmbeddedViews *shopmodules.Extension
+var EmbeddedAssets map[string][]byte
+
+func (s *Services) ConfiguratorViews() *shopmodules.Extension {
+	if s.Configurator.Active() == nil {
+		return nil
+	}
+	if !s.Configurator.External() {
+		return EmbeddedViews
+	}
+	if s.ModuleConfigurator == nil {
+		return nil
+	}
+	ext := s.ModuleConfigurator.Extension()
+	return &ext
+}
+
 func (s *Services) ProductExtension(ctx context.Context) *shopmodules.Extension {
-	if s.ModuleConfigurator == nil || s.Configurator.Active() != nil || s.ModuleConfigurator.Ready(ctx) != nil {
+	if s.ModuleConfigurator == nil || s.Configurator.Active() != nil || !s.ModuleConfigurator.Pilot(ctx) {
 		return nil
 	}
 	ext := s.ModuleConfigurator.Extension()

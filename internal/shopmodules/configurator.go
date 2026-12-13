@@ -31,7 +31,7 @@ type ExtensionContract struct {
 }
 
 func (c ExtensionContract) compatible(d Descriptor) bool {
-	return c.Descriptor == d && (c.Rules == 0 || c.Rules == p.Version) && c.API == 1 && c.UI == 1 && c.Schema == 1 && releasefeed.ValidDigest(c.JS) && releasefeed.ValidDigest(c.CSS)
+	return c.Descriptor == d && (c.Rules == 0 || c.Rules == p.Version) && c.API == 1 && (c.UI == 1 || c.UI == 2 && c.Rules == p.Version) && c.Schema == 1 && releasefeed.ValidDigest(c.JS) && releasefeed.ValidDigest(c.CSS)
 }
 
 func ServeConfigurator(ctx context.Context, socket, token, digest string, contract ExtensionContract, js, css []byte, evaluate func(p.Request) p.Result) error {
@@ -108,6 +108,11 @@ func (c *ConfiguratorClient) contract(ctx context.Context) (ExtensionContract, e
 	return info, nil
 }
 
+func (c *ConfiguratorClient) Pilot(ctx context.Context) bool {
+	info, err := c.contract(ctx)
+	return err == nil && info.UI == 1
+}
+
 func (c *ConfiguratorClient) Ready(ctx context.Context) error {
 	_, err := c.contract(ctx)
 	return err
@@ -153,7 +158,7 @@ func (c *ConfiguratorClient) RulesReady(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if info.Rules != p.Version {
+	if info.Rules != p.Version || info.UI != 2 {
 		return ErrContract
 	}
 	return nil

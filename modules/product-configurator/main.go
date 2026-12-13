@@ -18,7 +18,7 @@ import (
 
 //go:embed all:assets
 var assets embed.FS
-var version = "2.0.0"
+var version = "3.0.0"
 var pilotOnly = "false"
 
 func main() {
@@ -47,6 +47,7 @@ func run() error {
 	contract := shopmodules.ExtensionContract{Descriptor: descriptor, API: 1, UI: 1, Schema: 1, JS: shopmodules.Digest(js), CSS: shopmodules.Digest(css)}
 	if pilotOnly != "true" {
 		contract.Rules = p.Version
+		contract.UI = 2
 	}
 	switch os.Args[1] {
 	case "--describe-extension":

@@ -246,13 +246,16 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	var extension *shopmodules.Extension
+	var extension, views *shopmodules.Extension
+	if configurator != nil {
+		views = services.From(r).ConfiguratorViews()
+	}
 	if len(variants) > 0 {
 		extension = services.From(r).ProductExtension(r)
 	}
 	return inertia.Render("Shop/Products/Show", inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
 		"axes": axes, "variants": variants, "selection": detailSelection{Values: values, Photo: filter.Photo, Quantity: quantity}, "unitPreview": preview,
-		"quantityPricing": len(group.Tiers) > 0, "configurator": configurator, "productExtension": extension,
+		"quantityPricing": len(group.Tiers) > 0, "configurator": configurator, "productExtension": extension, "configuratorViews": views,
 		"tariff": tariff, "taxCountries": countries, "defaultTaxCountry": settings.Country, "specifications": specifications, "related": related,
 		"firstQuantity": firstQuantity, "packs": item.Packs, "publicOrigin": storefront.Origin(r),
 		"csrfToken": r.Session().Token()}).WithHeader("Cache-Control", "private, no-store")

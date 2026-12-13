@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
+import ModuleView from '../../../components/ModuleView.vue';
+import { usePage } from '@inertiajs/vue3';
+const modulePage = usePage();
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
 
@@ -205,7 +208,7 @@ const style = reactive({
 });
 const selections = reactive({
     identityCountry: draft.identity?.country ?? '',
-    artwork: String(draft.artwork_required ?? false),
+
     indexing: String(draft.identity?.indexing_enabled ?? false),
     maintenance: String(draft.identity?.maintenance_enabled ?? false),
     zone: draft.regional?.time_zone ?? '',
@@ -269,10 +272,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
             >Riapri le impostazioni</Link
         >
     </div>
-    <form v-if="current.artwork_required !== undefined" id="artwork-settings" method="post" :action="base + '/artwork'">
-        <input type="hidden" name="_method" value="PUT" />
-        <input type="hidden" name="_token" :value="csrfToken" />
-    </form>
+
     <form method="post" :action="base" class="grid max-w-6xl gap-5">
         <input type="hidden" name="_method" value="PUT" />
         <input type="hidden" name="_token" :value="csrfToken" />
@@ -390,20 +390,13 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
             </template>
             <template #panel-storefront>
                 <div v-if="draft.presentation && draft.languages && draft.identity" class="grid gap-4">
-                    <Card v-if="current.artwork_required !== undefined" title="Personalizzazioni">
-                        <FormSelect
-                            form="artwork-settings"
-                            id="artwork-required"
-                            name="artwork_required"
-                            label="File grafico obbligatorio per ogni posizione che accetta allegati"
-                            v-model="selections.artwork"
-                            :options="yesNo"
-                            :disabled="!allowGeneral || stale"
-                        />
-                        <Button v-if="allowGeneral" form="artwork-settings" type="submit" class="mt-3" :disabled="stale"
-                            >Salva preferenza file grafici</Button
-                        >
-                    </Card>
+                    <ModuleView
+                        v-if="modulePage.props.configuratorViews && current.artwork_required !== undefined"
+                        admin
+                        :extension="modulePage.props.configuratorViews"
+                        view="artwork"
+                        :data="{ required: draft.artwork_required, allowGeneral, stale }"
+                    />
                     <Card title="Visibilità e sezioni della home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input

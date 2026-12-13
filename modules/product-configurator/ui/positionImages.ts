@@ -1,4 +1,4 @@
-const files = import.meta.glob<string>('../../assets/print-positions/*', { eager: true, import: 'default' });
+const files = import.meta.glob<string>('./print-positions/*', { eager: true, import: 'default' });
 const images = Object.fromEntries(
     Object.entries(files).map(([path, url]) => [path.split('/').pop()!.split('.')[0], url]),
 );

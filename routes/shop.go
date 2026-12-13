@@ -180,6 +180,13 @@ func shopCustomerRoutes(route *routing.Router) {
 func requireConfigurator(r *web.Request, next web.Next) *web.Response {
 	switch services.From(r).ConfiguratorState(r) {
 	case customization.Ready:
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			views := services.From(r).ConfiguratorViews()
+			requested := r.Header.Get("X-Configurator-Version")
+			if views != nil && requested != views.Digest || views == nil && requested != "" {
+				return web.Abort(http.StatusConflict)
+			}
+		}
 		return next(r)
 	case customization.Incompatible, customization.Unreachable:
 		return web.Abort(http.StatusServiceUnavailable)

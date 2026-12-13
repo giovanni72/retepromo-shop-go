@@ -4,10 +4,8 @@ import (
 	"context"
 
 	protocol "app/internal/configprotocol"
-	"app/services"
 	"app/support/catalog"
 	"app/support/coupons"
-	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
 )
@@ -85,34 +83,8 @@ type printRun struct {
 	charges []printCharge
 }
 
-// Group by product so each matrix crosses the socket once, even for separate runs.
-func resolveRuns(ctx context.Context, pending map[int64][]*printRun) error {
-	engine := services.From(ctx).Configurator.Active()
-	if engine == nil {
-		return nil
-	}
-	for id, runs := range pending {
-		snapshot, err := customization.Snapshot(ctx, id)
-		if err != nil {
-			return err
-		}
-		input := protocol.Request{Operation: "select", Catalog: snapshot}
-		for _, run := range runs {
-			input.Runs = append(input.Runs, run.request)
-		}
-		result, err := engine.Evaluate(ctx, input)
-		if err != nil || len(result.Selections) != len(runs) {
-			continue
-		}
-		for i, run := range runs {
-			run.charges = selectedCharges(run.request.Choices, result.Selections[i])
-		}
-	}
-	return nil
-}
-
 // pricePrinting resolves each print run at its combined quantity, before splitting the cost across SKUs.
-func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tariff, previous map[string][]Line) error {
+func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tariff, previous map[string][]Line, plan PrintPlan) error {
 	batches := map[string][]int{}
 	for i, line := range lines {
 		if !line.ConfigurationLocked && line.PrintChoices != nil && len(line.PrintChoices.V) > 0 {
@@ -120,7 +92,7 @@ func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tar
 		}
 	}
 	runs := make([]*printRun, 0, len(batches))
-	pending := map[int64][]*printRun{}
+	var pending []*printRun
 	for _, indices := range batches {
 		first := lines[indices[0]]
 
@@ -138,11 +110,11 @@ func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tar
 		run := &printRun{indices: indices, tariff: tariff, request: protocol.Run{Quantity: total, Choices: first.PrintChoices.V}, charges: retainedPrinting(previous[first.ConfigurationID], total, tariff.PriceMode)}
 		runs = append(runs, run)
 		if run.charges == nil && total <= catalog.MaxQuantity {
-			pending[first.ProductID] = append(pending[first.ProductID], run)
+			pending = append(pending, run)
 		}
 	}
 	if len(pending) > 0 {
-		if err := resolveRuns(ctx, pending); err != nil {
+		if err := plan.verify(ctx, lines, pending); err != nil {
 			return err
 		}
 	}

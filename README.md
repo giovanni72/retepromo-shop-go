@@ -606,24 +606,27 @@ Stripe integrato usa le tre variabili dall’ambiente del negozio quando
 
 Lo shop base vende prodotti e singole varianti anche senza configuratore.
 Imposta `SHOP_CONFIGURATOR` allo stesso modo per negozio e amministrazione.
-La scelta viene letta all'avvio. Per conservare le funzionalità attuali su
-un impianto esistente, prima di avviare questa versione imposta
-`SHOP_CONFIGURATOR=embedded`. È installabile il [pilota della fase 2](docs/configuratore-fase-2.md).
-Il pilota mostra un’anteprima su prodotti con varianti e nella pagina Moduli.
-La [fase 3](docs/configuratore-fase-3.md) introduce il pacchetto 2.0.0 con il motore esterno.
-Per usarlo installa e abilita il pacchetto su una base compatibile, poi seleziona
-`SHOP_CONFIGURATOR=module` su entrambe le superfici. Le interfacce complete restano nello shop fino alla fase 4.
-Con `embedded` la scheda prodotto dà precedenza al motore integrato.
+La scelta viene letta all'avvio. Con la [fase 4](docs/configuratore-fase-4.md)
+il pacchetto 3.0.0 comprende motore e schermate. Aggiorna anche i servizi di gestione
+dei moduli, installa e abilita il pacchetto, poi imposta `SHOP_CONFIGURATOR=module`
+su entrambe le superfici e riavvia. La UI 1 dei pacchetti precedenti consente
+solo l'anteprima sulla nuova base.
+
+Per mantenere temporaneamente `SHOP_CONFIGURATOR=embedded` servono i sorgenti del
+modulo, `npm run build:configurator` e la compilazione dello shop con
+`-tags configurator_embedded`. Con il binario standard questa modalità risulta incompatibile.
 
 | Valore | Stato | Comportamento |
 |---|---|---|
 | `absent`, vuoto o variabile assente | Assente | Vendita ordinaria, rotte del configuratore con risposta 404 |
 | `disabled` | Disabilitato | Come sopra, dati conservati |
-| `embedded` | Pronto | Motore integrato temporaneo, preventivi neutri e stampati |
-| `module` | Verificato sul socket | Regole esterne v1, risposta 503 sulle rotte premium se assenti o incompatibili |
+| `embedded` | Pronto solo con build dedicata | Motore integrato temporaneo, preventivi neutri e stampati |
+| `module` | Verificato sul socket | UI 2 e regole esterne v1, risposta 503 sulle rotte premium se assenti o incompatibili |
 | `unreachable` | Irraggiungibile | Simulazione di indisponibilità, risposta 503 sulle rotte premium |
 | `incompatible` o valore sconosciuto | Incompatibile | Risposta 503 sulle rotte premium |
 
+La [fase 5](docs/configuratore-fase-5.md) introduce la verifica dei carrelli coinvolti
+prima della disattivazione dal pannello Moduli.
 Quando il motore è indisponibile i gruppi già nel carrello non possono
 essere confermati o modificati. Si possono rimuovere per intero. Gli ordini
 già acquisiti e gli allegati restano consultabili con i permessi previsti.

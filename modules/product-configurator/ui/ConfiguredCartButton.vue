@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { useVersion } from './version';
 import { useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import type { ProductQuote } from '../../types/productQuote';
-import { useStoreLanguage } from '../../composables/storeLanguage';
-import Button from '../Button.vue';
+import type { ProductQuote } from './productQuote';
+import { useStoreLanguage } from '@/composables/storeLanguage';
+import Button from '@/components/Button.vue';
+
+const version = useVersion();
 
 const props = defineProps<{
     productId: number;
@@ -16,8 +19,8 @@ const emit = defineEmits<{ refresh: [] }>();
 const { path, text } = useStoreLanguage();
 const form = useForm({ request_key: '' });
 const error = computed(() => Object.values(form.errors)[0]);
-function add() {
-    if (props.missingArtwork || form.processing) return;
+async function add() {
+    if (props.missingArtwork || form.processing || !(await version.check())) return;
     if (!form.request_key) {
         form.request_key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
             b.toString(16).padStart(2, '0'),
@@ -42,7 +45,7 @@ function add() {
                   files: entries.map(([, file]) => file),
               }
             : configuration;
-    }).post(path('/cart/configurations'), { preserveScroll: 'errors' });
+    }).post(path('/cart/configurations'), { preserveScroll: 'errors', headers: version.headers });
 }
 </script>
 <template>

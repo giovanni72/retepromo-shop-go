@@ -1,0 +1,87 @@
+<script setup lang="ts">
+import * as vue from 'vue';
+import * as inertia from '@inertiajs/vue3';
+import { onMounted, provide, ref, shallowRef, useTemplateRef, watch, type Component } from 'vue';
+import type { ModuleExtension } from './ModuleMount.vue';
+const props = defineProps<{ extension: ModuleExtension; view: string; admin?: boolean; data?: object }>();
+const host = useTemplateRef<HTMLElement>('host');
+const target = shallowRef<HTMLElement>();
+const viewComponent = shallowRef<Component>();
+const expired = ref(false);
+const failed = ref(false);
+const page = inertia.usePage();
+const english = vue.computed(() => (props.admin ? page.props.adminLocale : page.props.storeLocale) === 'en');
+const initial = props.extension.digest;
+const base = (props.admin ? '/admin' : '') + '/module-assets/product-configurator/' + initial;
+const invalidate = () => {
+    expired.value = true;
+};
+watch(() => props.extension.digest, invalidate);
+let checking = false;
+vue.onBeforeUnmount(invalidate);
+provide('shop.module.version', {
+    headers: { 'X-Configurator-Version': initial },
+    expired: invalidate,
+    async check() {
+        if (expired.value || checking) return false;
+        checking = true;
+        try {
+            const response = await fetch(base + '/current', { cache: 'no-store', redirect: 'error' });
+            if (response.ok && (await response.text()) === initial && !expired.value) return true;
+        } catch {
+            /* Require a fresh page if the version cannot be confirmed. */
+        } finally {
+            checking = false;
+        }
+        invalidate();
+        return false;
+    },
+});
+function reload() {
+    window.location.reload();
+}
+onMounted(async () => {
+    try {
+        if (!/^[a-f0-9]{64}$/.test(initial)) throw Error();
+        Object.assign(globalThis, { __shopRuntime: { vue, '@inertiajs/vue3': inertia } });
+        const shadow = host.value!.attachShadow({ mode: 'open' });
+        const style = document.createElement('link');
+        style.rel = 'stylesheet';
+        style.href = base + '/pilot.css';
+        const ready = new Promise<void>((resolve, reject) => {
+            style.onload = () => resolve();
+            style.onerror = () => reject(Error());
+        });
+        shadow.append(style);
+        const [bundle] = await Promise.all([import(/* @vite-ignore */ base + '/pilot.js'), ready]);
+        if (!host.value) return;
+        if (
+            (props.extension.version !== 'embedded' && bundle.version !== props.extension.version) ||
+            !bundle[props.view]
+        )
+            throw Error();
+        const root = document.createElement('div');
+        shadow.append(root);
+        target.value = root;
+        viewComponent.value = bundle[props.view];
+    } catch {
+        failed.value = true;
+    }
+});
+</script>
+<template>
+    <div class="min-w-0">
+        <div v-if="expired || failed" role="alert" class="rounded-md border p-3 text-sm">
+            {{
+                english
+                    ? 'Reload the page to use the current module.'
+                    : 'Ricarica la pagina per usare la versione aggiornata del modulo.'
+            }}
+            <button type="button" class="underline" @click="reload">{{ english ? 'Reload' : 'Ricarica' }}</button>
+        </div>
+        <div ref="host" :hidden="expired || failed"></div>
+        <Teleport v-if="target && viewComponent && !expired" :to="target"
+            ><component :is="viewComponent" v-bind="data"
+        /></Teleport>
+    </div>
+</template>

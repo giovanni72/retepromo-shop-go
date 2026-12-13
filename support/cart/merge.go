@@ -80,10 +80,18 @@ func projectMergedItems(ctx context.Context, targetID int64, source []Item) (map
 		return nil, err
 	}
 	combined := make(map[ConfiguredKey]Item, len(target)+len(source))
+	targetGroups := map[string]bool{}
 	for _, item := range target {
 		combined[item.ConfiguredKey()] = item
+		if item.ConfigurationID != "" {
+			targetGroups[item.ConfigurationID] = true
+		}
 	}
 	for _, item := range source {
+		// Never combine independent runs or reassign their artwork on an ID collision.
+		if targetGroups[item.ConfigurationID] {
+			return nil, ErrMergeLimit
+		}
 		key := item.ConfiguredKey()
 		result := combined[key]
 		if result.ID == 0 && len(combined) >= ItemLimit {

@@ -203,8 +203,13 @@ type Review struct {
 
 // Place validates the reviewed snapshot and commits the order and stock as one operation.
 func Place(ctx context.Context, review Review, guestToken string) (string, error) {
+	plan, err := cart.PrepareCart(ctx, review.CartID, nil)
+	if err != nil {
+		return "", err
+	}
 	return retryCommercialTransaction(ctx, db.TransactionValue, func(ctx context.Context) (string, error) {
-		if _, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1); err != nil {
+		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
+		if err != nil {
 			return "", err
 		}
 		owner := cart.Owner{CustomerID: review.CustomerID, GuestToken: guestToken}
@@ -320,9 +325,12 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 				return "", err
 			}
 		}
-		quote, err := Preview(ctx, current, addressCountry, review.Selection.ShippingID, review.Selection.PaymentID)
+		quote, err := quoteCart(ctx, current, addressCountry, settings, methodPricing{Selection: Selection{ShippingID: review.Selection.ShippingID, PaymentID: review.Selection.PaymentID}}, plan)
 		if err != nil {
 			return "", err
+		}
+		if quote.Issue != "" {
+			return "", staleReview(ctx)
 		}
 		var snapshot Snapshot
 		if details != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 
 	p "app/internal/configprotocol"
-	"app/modules/product-configurator/rules"
 )
 
 type State string
@@ -32,6 +31,9 @@ func New(mode string) Configurator {
 	case "", "absent":
 		return Configurator{}
 	case "embedded":
+		if evaluateEmbedded == nil {
+			return Configurator{state: Incompatible}
+		}
 		return Configurator{state: Ready, engine: embedded{}}
 	case "disabled":
 		return Configurator{state: Disabled}
@@ -57,8 +59,13 @@ func (c Configurator) State() State {
 
 func (c Configurator) Active() Engine { return c.engine }
 
+// Registered only by the optional transition build and the reference tests.
+var evaluateEmbedded func(p.Request) p.Result
+
+func RegisterEmbedded(fn func(p.Request) p.Result) { evaluateEmbedded = fn }
+
 type embedded struct{}
 
 func (embedded) Evaluate(_ context.Context, in p.Request) (p.Result, error) {
-	return rules.Evaluate(in), nil
+	return evaluateEmbedded(in), nil
 }

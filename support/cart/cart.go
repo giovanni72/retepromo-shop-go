@@ -11,11 +11,9 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
-	"app/services"
 	"app/support/catalog"
 	"app/support/coupons"
 	"app/support/customergroups"
-	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
 )
@@ -233,6 +231,14 @@ type Quote struct {
 }
 
 func (c Cart) Quote(ctx context.Context, country string) (Quote, error) {
+	return c.quote(ctx, country, nil)
+}
+
+func (c Cart) QuotePrepared(ctx context.Context, country string, plan PrintPlan) (Quote, error) {
+	return c.quote(ctx, country, &plan)
+}
+
+func (c Cart) quote(ctx context.Context, country string, plan *PrintPlan) (Quote, error) {
 	if c.ID == 0 {
 		return Quote{Lines: []Line{}, Country: country}, nil
 	}
@@ -241,7 +247,15 @@ func (c Cart) Quote(ctx context.Context, country string) (Quote, error) {
 		return Quote{}, err
 	}
 	terms := QuoteTerms{CustomerID: c.CustomerID, CouponID: c.CouponID, CouponCode: c.CouponCode}
-	terms.lockConfigurations = slices.ContainsFunc(items, func(i Item) bool { return i.ConfigurationID != "" }) && services.From(ctx).ConfiguratorState(ctx) != customization.Ready
+	if plan == nil {
+		prepared, err := PreparePrints(ctx, items)
+		if err != nil {
+			return Quote{}, err
+		}
+		plan = &prepared
+	}
+	terms.PrintPlan = *plan
+	terms.lockConfigurations = !plan.matches(items, nil)
 	if terms.lockConfigurations || !slices.ContainsFunc(items, func(i Item) bool { return i.PrintChoices != nil && len(i.PrintChoices.V) > 0 }) {
 		return QuoteItems(ctx, items, country, terms)
 	}
@@ -289,6 +303,7 @@ type LinePrice struct {
 }
 
 type QuoteTerms struct {
+	PrintPlan          PrintPlan
 	lockConfigurations bool
 	MissingArtwork     map[string]bool
 	PreviousPrintRuns  map[string][]Line
@@ -301,6 +316,9 @@ type QuoteTerms struct {
 }
 
 func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTerms) (Quote, error) {
+	if terms.PreviousPrintRuns != nil && !terms.PrintPlan.matches(items, terms.PreviousPrintRuns) {
+		return Quote{}, catalog.Invalid("details.lines", "Configurazione modificata. Ripristina il configuratore e ricalcola la bozza.")
+	}
 	quote := Quote{Lines: []Line{}, Country: country}
 	rates := map[int64]fiscal.Tariff{}
 	group, err := customergroups.Schedule(ctx, terms.CustomerID)
@@ -367,7 +385,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		line.groupName = price.GroupName
 		quote.Lines = append(quote.Lines, line)
 	}
-	if err := pricePrinting(ctx, quote.Lines, rates, terms.PreviousPrintRuns); err != nil {
+	if err := pricePrinting(ctx, quote.Lines, rates, terms.PreviousPrintRuns, terms.PrintPlan); err != nil {
 		return Quote{}, err
 	}
 	quote.validateGroups(ctx, rates)

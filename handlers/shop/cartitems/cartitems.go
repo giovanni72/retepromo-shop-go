@@ -176,6 +176,18 @@ func change(r *web.Request, remove bool) *web.Response {
 	default:
 		return web.Abort(404)
 	}
+	canEditConfiguration := false
+	if !removeGroup && services.From(r).Configurator.Active() != nil {
+		before, err := currentOwner.Find(db.Writer(r), false)
+		if err != nil {
+			return cartError(r, err)
+		}
+		configured, err := cart.Items.WhereEq("cart_id", before.ID).WhereEq("id", id).WhereRaw("configuration_id <> ''").Exists(db.Writer(r))
+		if err != nil {
+			return cartError(r, err)
+		}
+		canEditConfiguration = configured && services.From(r).ConfiguratorState(r) == customization.Ready
+	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		current, err := currentOwner.Find(ctx, true)
 		if err != nil {
@@ -189,7 +201,7 @@ func change(r *web.Request, remove bool) *web.Response {
 		if input.Revision == nil || *input.Revision != current.Revision {
 			return catalog.Invalid("revision", shoplocale.Text(ctx, "Il carrello è cambiato. Ricaricalo e riprova.", "The cart has changed. Reload it and try again."))
 		}
-		if item.ConfigurationID != "" && !removeGroup && services.From(ctx).ConfiguratorState(ctx) != customization.Ready {
+		if item.ConfigurationID != "" && !removeGroup && !canEditConfiguration {
 			return catalog.Invalid("configuration", shoplocale.Text(ctx, "Configuratore non disponibile. Puoi rimuovere l’intera configurazione.", "Configurator unavailable. You can remove the entire configuration."))
 		}
 		if remove {

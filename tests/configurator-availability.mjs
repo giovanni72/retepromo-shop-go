@@ -26,6 +26,10 @@ try {
                 if (url.origin !== 'https://shop.test') return route.abort();
                 if (route.request().isNavigationRequest())
                     return route.fulfill({ contentType: 'text/html', body: document });
+                if (/\/module-assets\/product-configurator\/[a-f0-9]{64}\/pilot\.(js|css)$/.test(url.pathname))
+                    return route.fulfill({
+                        path: join('modules/product-configurator/assets', url.pathname.split('/').pop()),
+                    });
                 if (/^\/build\/assets\/[\w.-]+$/.test(url.pathname))
                     return route.fulfill({ path: join(build, url.pathname.slice(7)) });
                 return route.abort();
@@ -49,14 +53,10 @@ try {
                 if (ready) {
                     const field = page.locator('#artwork-required');
                     assert.equal(await field.isVisible(), true);
-                    await field.selectOption('false');
+                    assert.equal(await field.evaluate((select) => select.form === null), true);
                     assert.equal(
-                        await field.evaluate((select) => new FormData(select.form).get('artwork_required')),
-                        'false',
-                    );
-                    assert.equal(
-                        await page.locator('button[form="artwork-settings"]').evaluate((button) => button.form.action),
-                        'https://shop.test/admin/settings/artwork',
+                        await page.getByRole('button', { name: 'Salva preferenza file grafici' }).isVisible(),
+                        true,
                     );
                 }
             }

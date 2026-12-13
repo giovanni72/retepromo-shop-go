@@ -89,7 +89,7 @@ func TestConfiguratorPilot(t *testing.T) {
 	axis := insert("catalog_options", db.Values{"name": "Colore"})
 	val := insert("catalog_option_values", db.Values{"name": "Nero", "option_id": axis})
 	check(db.Table("catalog_product_options").Insert(ctx, db.Values{"option_id": axis, "product_id": id, "position": 1}))
-	variant := insert("catalog_variants", db.Values{"product_id": id, "sku": "NER", "price_cents": 1200, "stock": 6, "value_ids": db.NewJSON([]int64{val}), "created_at": now, "updated_at": now})
+	variant := insert("catalog_variants", db.Values{"product_id": id, "sku": "NER", "price_cents": 1200, "stock": 100, "value_ids": db.NewJSON([]int64{val}), "created_at": now, "updated_at": now})
 	product := fmt.Sprintf("/products/polo?value_1=%d", val)
 	job := func() moduleJournal {
 		t.Helper()
@@ -150,10 +150,12 @@ func TestConfiguratorPilot(t *testing.T) {
 		module := fresh.ModuleConfigurator
 		services.From(ctx).ModuleConfigurator = module
 		services.From(client.Context()).ModuleConfigurator = module
-		page := shop.Get(product).AssertProp("productExtension.version", entry.Version).AssertProp("configurator", nil)
-		inventory := admin.Get(panel).AssertProp("inventory.modules.2.state", "ready").AssertProp("inventory.modules.2.extension.digest", entry.Digest)
-		check(os.WriteFile(filepath.Join(dir, entry.Version+"-product.html"), []byte(page.Body), 0600))
-		check(os.WriteFile(filepath.Join(dir, entry.Version+"-admin.html"), []byte(inventory.Body), 0600))
+		if entry.Version != "3.0.0" {
+			page := shop.Get(product).AssertProp("productExtension.version", entry.Version).AssertProp("configurator", nil)
+			inventory := admin.Get(panel).AssertProp("inventory.modules.2.state", "ready").AssertProp("inventory.modules.2.extension.digest", entry.Digest)
+			check(os.WriteFile(filepath.Join(dir, entry.Version+"-product.html"), []byte(page.Body), 0600))
+			check(os.WriteFile(filepath.Join(dir, entry.Version+"-admin.html"), []byte(inventory.Body), 0600))
+		}
 		check(os.MkdirAll(filepath.Join(dir, entry.Digest), 0700))
 		base := "/module-assets/product-configurator/" + entry.Digest + "/"
 		shop.Get(base + "unknown").AssertNotFound()
@@ -195,7 +197,7 @@ func TestConfiguratorPilot(t *testing.T) {
 	check(s.changeModule(active, b, a, ""))
 	stop = start(a)
 	stop()
-	rulesEntry := activate(upload("2.0.0"))
+	rulesEntry := activate(upload("3.0.0"))
 	stop = start(rulesEntry)
 	runtime := services.New(config.NewEnv(map[string]string{shopmodules.RootEnv: modules, "SHOP_CONFIGURATOR": "module"}), nil)
 	if !runtime.ModulesReady(ctx) || !runtime.Configurator.External() {
@@ -206,6 +208,13 @@ func TestConfiguratorPilot(t *testing.T) {
 	admin.Get(panel).AssertProp("inventory.modules.2.pricing_engine", true).AssertPropMissing("inventory.modules.2.extension")
 	shop.Get(product).AssertProp("productExtension", nil).AssertProp("configurator.sample_sku", "NER")
 	lines := []map[string]any{{"variant_id": variant, "quantity": 2}}
+	shop.WithHeader("X-Configurator-Version", a.Digest).PostJSON("/products/polo/quote", map[string]any{"lines": lines}).AssertStatus(409)
+	shop.PostJSON("/cart/configurations", map[string]any{}).AssertStatus(409)
+	admin.WithHeader("X-Configurator-Version", b.Digest).PostJSON("/admin/catalog/customizations/codes", map[string]any{}).AssertStatus(409)
+	admin.WithHeader("X-Configurator-Version", b.Digest).PutJSON("/admin/settings/artwork", map[string]any{}).AssertStatus(409)
+	shop.Get("/module-assets/product-configurator/" + rulesEntry.Digest + "/current").AssertOK()
+	browserConfigurator(t, shop.NewBrowser(), admin, id, product)
+	shop = shop.WithHeader("X-Configurator-Version", rulesEntry.Digest)
 	response := shop.PostJSON("/products/polo/quote", map[string]any{"lines": lines}).AssertOK().AssertJSONPath("goods_gross", "2400").AssertJSONPath("rules_version", 1)
 	revision := response.JSON[struct {
 		Revision string `json:"revision"`

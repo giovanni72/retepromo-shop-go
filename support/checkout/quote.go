@@ -88,20 +88,24 @@ func PreviewDraft(ctx context.Context, current cart.Cart, country string, select
 }
 
 func preview(ctx context.Context, current cart.Cart, country string, pricing methodPricing) (Quote, error) {
+	plan, err := cart.PrepareCart(ctx, current.ID, nil)
+	if err != nil {
+		return Quote{}, err
+	}
 	return retryCommercialTransaction(ctx, db.TransactionValue, func(ctx context.Context) (Quote, error) {
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
 			return Quote{}, err
 		}
-		return quoteCart(ctx, current, country, settings, pricing)
+		return quoteCart(ctx, current, country, settings, pricing, plan)
 	})
 }
 
-func quoteCart(ctx context.Context, current cart.Cart, country string, settings fiscal.Settings, pricing methodPricing) (Quote, error) {
+func quoteCart(ctx context.Context, current cart.Cart, country string, settings fiscal.Settings, pricing methodPricing, plan cart.PrintPlan) (Quote, error) {
 	if country == "" {
 		country = settings.Country
 	}
-	merchandise, err := current.Quote(ctx, country)
+	merchandise, err := current.QuotePrepared(ctx, country, plan)
 	if err != nil {
 		return Quote{}, err
 	}

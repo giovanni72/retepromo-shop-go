@@ -116,7 +116,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Put("/settings/roles/{role}", roles.Update).Middleware(adminaccess.RequireAny(adminaccess.RolesWrite))
 			route.Delete("/settings/roles/{role}", roles.Destroy).Middleware(adminaccess.RequireAny(adminaccess.RolesWrite))
 			route.Get("/components", components.Index).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("components")
-			route.Get("/module-assets/product-configurator/{digest}/{file}", moduleassets.Show).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead))
+			route.Get("/module-assets/product-configurator/{digest}/{file}", moduleassets.Show).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead, adminaccess.ProductsRead, adminaccess.SettingsRead))
 			route.Get("/modules", modules.Index).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("modules")
 			route.Post("/modules/operations", moduleoperations.Store).
 				Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-operation"))

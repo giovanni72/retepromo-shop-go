@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const [url, id, product] = process.argv.slice(2);
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+const page = await browser.newPage();
+page.setDefaultTimeout(4500);
+const errors = [];
+page.on('pageerror', (err) => {
+    errors.push(err.message);
+    console.error(err.message);
+});
+page.on('response', (res) => {
+    if (res.status() >= 400 && res.url().startsWith(url)) console.log(res.status(), res.url());
+});
+const go = async (path) => {
+    await page.goto(url + path, { waitUntil: 'domcontentloaded' });
+};
+const button = (name) => page.getByRole('button', { name, exact: true });
+const submit = async (name, path) => {
+    const request = page.waitForResponse((r) => r.request().method() !== 'GET' && new URL(r.url()).pathname === path);
+    await button(name).click();
+    const response = await request;
+    assert.ok([302, 303].includes(response.status()), path + ' ' + response.status());
+    assert.ok(response.request().headers()['x-configurator-version']);
+};
+try {
+    const catalog = '/admin/catalog/customizations';
+    await go(catalog + '?section=codes');
+    await button('Aggiungi').click();
+    await page.locator('#print-code').fill('P4');
+    await page.locator('#print-name').fill('Prova modulo');
+    await submit('Salva', catalog + '/codes');
+    await page.waitForURL(/code=\d+/);
+    const code = new URL(page.url()).searchParams.get('code');
+    await go(catalog + '?code=' + code);
+    await button('Aggiungi lavorazione').click();
+    await page.locator('#print-technique').selectOption({ label: 'Serigrafia 1 colore' });
+    await page.locator('#print-position').selectOption({ label: 'Fronte' });
+    for (const field of await page.locator('input[id^=print-unit-]').all()) await field.fill('1,50');
+    await submit('Salva listino', catalog + '/combinations');
+    await button('Apri').first().waitFor();
+    const assignment = '/admin/catalog/products/' + id + '/customizations';
+    await go(assignment + '?code=' + code);
+    await page.locator('#product-print-minimum').fill('1');
+    await submit('Salva personalizzazioni', assignment);
+    await page.waitForURL(url + assignment);
+    console.log('Admin list and product assignment OK');
+    await go('/admin/settings?section=storefront');
+    await page.locator('#artwork-required').selectOption('false');
+    await submit('Salva preferenza file grafici', '/admin/settings/artwork');
+    for (const printed of [false, true]) {
+        await page.setViewportSize({ width: printed ? 390 : 1440, height: 850 });
+        await go(product);
+        await page.getByRole('link', { name: /Calcola preventivo/ }).click();
+        const wizard = page.locator('#product-quote');
+        const supply = wizard.getByRole('button', { name: printed ? /Fornitura personalizzata/ : /Fornitura neutra/ });
+        await supply.waitFor();
+        if (printed) {
+            const top = async () => wizard.evaluate((el) => el.getBoundingClientRect().top);
+            const start = await top();
+            await supply.press('Enter');
+            await wizard.locator('input[type=number]').first().fill('2');
+            await wizard.getByRole('button', { name: 'Ricomincia' }).click();
+            await supply.waitFor();
+            assert.ok(Math.abs((await top()) - start) < 2, 'restart scroll');
+            assert.ok(await supply.evaluate((el) => el.getRootNode().activeElement.contains(el)));
+        }
+        await supply.press('Enter');
+        await wizard.locator('input[type=number]').first().fill('2');
+        const next = wizard.getByRole('button', { name: /Avanti/ });
+        if (printed) {
+            await next.click();
+            await wizard.locator('select').first().selectOption({ index: 1 });
+            await next.click();
+        }
+        const cart = wizard.getByRole('button', { name: 'Aggiungi al carrello' });
+        await cart.waitFor();
+        assert.ok(await wizard.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'wizard width');
+        const added = page.waitForResponse((r) => r.url().endsWith('/cart/configurations'));
+        await cart.click();
+        assert.ok([302, 303].includes((await added).status()));
+        await page.waitForURL(/\/cart\?/);
+        console.log(printed ? 'Printed' : 'Plain', 'cart OK');
+    }
+    await go('/admin/modules');
+    await button('Disabilita').click();
+    await page.getByText(/Carrelli attivi coinvolti 1 · Configurazioni 2/).waitFor();
+    await button('Annulla').click();
+    console.log('Disable impact OK');
+    await go('/admin/settings?section=storefront');
+    await page.locator('#artwork-required').selectOption('true');
+    let writes = 0;
+    page.on('request', (req) => {
+        if (req.url().endsWith('/settings/artwork')) writes++;
+    });
+    await page.route('**/module-assets/product-configurator/*/current', (route) => route.fulfill({ status: 409 }));
+    await button('Salva preferenza file grafici').click();
+    await page.getByRole('alert').filter({ hasText: 'Ricarica la pagina' }).waitFor();
+    assert.equal(writes, 0);
+    console.log('Stale page blocked before write');
+    assert.deepEqual(errors, []);
+} catch (err) {
+    console.error(page.url());
+    console.error((await page.locator('body').ariaSnapshot()).slice(-1200));
+    throw err;
+} finally {
+    await browser.close();
+}

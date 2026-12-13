@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
+	"time"
 
 	"app/database/factories"
+	"app/models"
 	"app/services"
 	"app/support/cart"
 	"app/support/checkout"
@@ -14,6 +17,7 @@ import (
 	"app/tests"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 )
@@ -213,6 +217,10 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 		t.Fatal(err)
 	}
 	fields := url.Values{"configuration": {string(payload)}, "positions": {fmt.Sprintf("[%d]", combo)}}
+	bad := url.Values{"configuration": {strings.Replace(string(payload), `"13330"`, `"1"`, 1)}, "positions": fields["positions"]}
+	shop.WithHeader("Accept", "application/json").Upload(endpoint, bad, webtest.FakeImage("files[0]", "logo.png", 2, 2)).AssertUnprocessable().AssertInvalid("configuration")
+	shop.AssertDatabaseCount("print_artworks", 0).AssertDatabaseCount("shop_cart_items", 0)
+	checkArtworkMerge(t, shop, fields)
 	for range 2 {
 		shop.Upload(endpoint, fields, webtest.FakeImage("files[0]", "logo.png", 2, 2)).AssertRedirect(basket)
 	}
@@ -275,12 +283,24 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	if _, err := db.Table("catalog_option_values").WhereEq("name", "Nero").Update(shop.Context(), db.Values{"name_en": "Black"}); err != nil {
 		t.Fatal(err)
 	}
+	admin.Get("/admin/modules").AssertProp("inventory.configuratorImpact.carts", 1).AssertProp("inventory.configuratorImpact.groups", 2)
+	interruptPrintCheckout(t, shop, token)
 	shop.WithoutRedirects().PostJSON("/checkout/guest-orders", map[string]any{"review_token": token, "confirm": true}).AssertStatus(302)
 	order := catalogID(t, shop, "shop_orders", "gross_cents", 16210)
 	services.From(admin.Context()).Configurator = customization.Configurator{}
 	services.From(shop.Context()).Configurator = customization.Configurator{}
 	fileID := catalogID(t, admin, "print_artworks", "order_id", order)
-	admin.Get(fmt.Sprintf("/admin/orders/%d/artwork/%d", order, fileID)).AssertOK().AssertHeader("Content-Type", "application/octet-stream")
+	download := fmt.Sprintf("/admin/orders/%d/artwork/%d", order, fileID)
+	admin.Get(download).AssertOK().AssertHeader("Content-Type", "application/octet-stream").AssertHeader("Cache-Control", "no-store")
+	admin.Get(fmt.Sprintf("/admin/orders/%d/artwork/%d", order+1, fileID)).AssertNotFound()
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Monitoraggio", "permissions": []string{"operations.read"}}).AssertRedirect("/admin/settings/roles")
+	role := catalogID(t, admin, "admin_roles", "name", "Monitoraggio")
+	operator := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
+	}))
+	reader := admin.NewBrowser().ActingAs(&operator)
+	reader.Get(download).AssertForbidden()
+	reader.Get("/admin/modules").AssertPropMissing("inventory.configuratorImpact")
 
 	admin.Get(fmt.Sprintf("/admin/orders/%d", order)).
 		AssertProp("order.snapshot.lines.3.variant_values.0.name", "M").
@@ -302,6 +322,8 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	shop.AssertDatabaseHas("shop_order_stock_movements", db.Values{"order_id": order, "variant_id": large, "quantity": 8, "kind": "debit"}).AssertDatabaseCount("shop_cart_items", 0)
 	checkRetainedPrintPrice(t, admin, adminID, order, combo)
 	services.From(shop.Context()).Configurator = customization.New("embedded")
+	shop.WithHeader("Accept", "application/json").Upload(endpoint, fields, webtest.FakeImage("files[0]", "logo.png", 2, 2)).AssertUnprocessable().AssertInvalid("configuration")
+	shop.AssertDatabaseCount("shop_cart_items", 0).AssertDatabaseCount("print_artworks", 1)
 	shop.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": large, "quantity": 2}).AssertRedirect(basket)
 	cartID, err := cart.Items.Value[int64](shop.Context(), "cart_id")
 	if err != nil {
@@ -348,6 +370,11 @@ func checkRetainedPrintPrice(t *testing.T, admin *laraveltest.Client, adminID, o
 		t.Fatalf("importi della bozza: %+v", preview.Totals)
 	}
 	draft.Details.V.Lines[0].Quantity += 2
+	draft.Details.V.Lines[1].Quantity -= 2
+	if _, err = checkout.PreviewAdminDraft(ctx, draft); err == nil {
+		t.Fatal("redistribuzione tra SKU senza configuratore")
+	}
+	draft.Details.V.Lines[1].Quantity += 2
 	if _, err = checkout.PreviewAdminDraft(ctx, draft); err == nil {
 		t.Fatal("ricalcolo senza configuratore")
 	}
@@ -367,9 +394,30 @@ func checkRetainedPrintPrice(t *testing.T, admin *laraveltest.Client, adminID, o
 	if _, err = combination.Update(ctx, db.Values{"active": true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = checkout.PreviewAdminDraft(ctx, draft); err != nil {
+	useRulesSocket(t, admin)
+	preview, err = checkout.PreviewAdminDraft(ctx, draft)
+	if err != nil || preview.Lines[0].Prints[0].Filename != "logo.png" {
 		t.Fatalf("ricalcolo dopo riattivazione: %v", err)
 	}
+	digest, err := preview.Digest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = checkout.SaveAdminDraft(ctx, draft.ID, draft.Revision, adminID, draft.Details.V); err != nil {
+		t.Fatal(err)
+	}
+	review := checkout.AdminReview{DraftID: draft.ID, Revision: draft.Revision + 1, AdminID: adminID, Digest: digest, ExpiresAt: date.Now(ctx).Add(time.Hour)}
+	services.From(ctx).Configurator = customization.New("absent")
+	if _, err = checkout.PublishAdminDraft(ctx, review, "Cambio quantità", false); err == nil {
+		t.Fatal("revisione pubblicata senza ricalcolo")
+	}
+	admin.AssertDatabaseCount("shop_orders", 1).AssertDatabaseHas("shop_orders", db.Values{"id": orderID, "commercial_revision": 0})
+	useRulesSocket(t, admin)
+	if _, err = checkout.PublishAdminDraft(ctx, review, "Cambio quantità", false); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(fmt.Sprintf("/admin/orders/%d", orderID)).AssertProp("order.snapshot.lines.0.prints.0.filename", "logo.png")
+	services.From(ctx).Configurator = customization.New("embedded")
 	if _, err = rate.Update(ctx, db.Values{"unit_cents": unit}); err != nil {
 		t.Fatal(err)
 	}
@@ -432,6 +480,8 @@ func TestConfiguratorPrintRuns(t *testing.T) {
 				admin := tests.AdminOnSharedDatabase(t, shop, embeddedConfigurator())
 				if external {
 					useRulesSocket(t, shop, admin)
+					shop = withRulesVersion(shop)
+					admin = withRulesVersion(admin)
 				}
 				admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
 				simple := catalogProductData("borsa", "BORSA")
@@ -522,4 +572,24 @@ func printCheckoutURL(t *testing.T, shop, admin *laraveltest.Client) string {
 	shipping := catalogID(t, admin, "shop_checkout_methods", "name", "Ritiro stampa")
 	payment := catalogID(t, admin, "shop_checkout_methods", "name", "Alla consegna")
 	return fmt.Sprintf("/checkout?country=IT&shipping=%d&payment=%d", shipping, payment)
+}
+
+func checkArtworkMerge(t *testing.T, shop *laraveltest.Client, fields url.Values) {
+	t.Helper()
+	customer := createVerifiedCustomer(t, shop, "printed-merge@example.test", models.PrivateCustomer)
+	guest := shop.NewBrowser()
+	guest.Upload("/cart/configurations", fields, webtest.FakeImage("files[0]", "merge.png", 2, 2)).AssertRedirect("/cart?country=IT")
+	id := guest.Get("/cart").Prop[string]("quote.lines.0.configuration_id")
+	svc := services.From(shop.Context())
+	svc.Configurator = customization.New("disabled")
+	signed := guest.ActingAs(&customer)
+	page := signed.Get("/cart").AssertProp("mergePending", false).AssertProp("quote.lines.0.configuration_id", id).AssertProp("quote.lines.1.configuration_id", id).AssertProp("quote.lines.1.configuration_locked", true)
+	target := catalogID(t, shop, "shop_carts", "customer_id", customer.ID)
+	shop.AssertDatabaseHas("print_artworks", db.Values{"configuration_id": id, "cart_id": target, "filename": "merge.png"})
+	svc.Configurator = customization.New("embedded")
+	signed.Get("/cart").AssertProp("quote.totals.gross", "13330").AssertProp("quote.lines.0.prints.0.filename", "merge.png")
+	svc.Configurator = customization.New("disabled")
+	signed.DeleteJSON(fmt.Sprintf("/cart/items/%d?configuration=true", page.Prop[int64]("quote.lines.0.id")), map[string]any{"revision": page.Prop[int64]("revision")}).AssertRedirect("/cart?country=IT")
+	shop.AssertDatabaseCount("print_artworks", 0).AssertDatabaseCount("shop_cart_items", 0)
+	svc.Configurator = customization.New("embedded")
 }

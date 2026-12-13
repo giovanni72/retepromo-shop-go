@@ -9,13 +9,22 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	client := services.From(r).ModuleConfigurator
-	if client == nil || client.Extension().Digest != r.PathValue("digest") {
+	svc := services.From(r)
+	client := svc.ModuleConfigurator
+	digest := r.PathValue("digest")
+	embedded := services.EmbeddedViews != nil && svc.ConfiguratorViews() == services.EmbeddedViews && services.EmbeddedViews.Digest == digest
+	if !embedded && (client == nil || client.Extension().Digest != digest) {
 		return web.Abort(http.StatusNotFound)
 	}
 	name := r.PathValue("file")
 	var mime string
 	switch name {
+	case "current":
+		views := svc.ConfiguratorViews()
+		if views == nil || views.Digest != digest || svc.ConfiguratorState(r) != "ready" {
+			return web.Abort(http.StatusConflict)
+		}
+		return web.Text(digest).WithHeader("Cache-Control", "private, no-store")
 	case "pilot.js":
 		mime = "text/javascript; charset=utf-8"
 	case "pilot.css":
@@ -23,7 +32,11 @@ func Show(r *web.Request) *web.Response {
 	default:
 		return web.Abort(http.StatusNotFound)
 	}
-	data, err := client.Asset(r, name)
+	data := services.EmbeddedAssets[name]
+	var err error
+	if !embedded {
+		data, err = client.Asset(r, name)
+	}
 	if err != nil {
 		return web.Abort(http.StatusServiceUnavailable)
 	}

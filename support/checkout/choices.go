@@ -14,6 +14,14 @@ import (
 )
 
 func SaveMethods(ctx context.Context, owner cart.Owner, selection Selection, revision *int64) (bool, error) {
+	before, err := owner.Find(db.Writer(ctx), false)
+	if err != nil {
+		return false, err
+	}
+	plan, err := cart.PrepareCart(ctx, before.ID, nil)
+	if err != nil {
+		return false, err
+	}
 	return retryCommercialTransaction(ctx, db.TransactionValue, func(ctx context.Context) (bool, error) {
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
@@ -48,7 +56,7 @@ func SaveMethods(ctx context.Context, owner cart.Owner, selection Selection, rev
 			}
 			return false, err
 		}
-		quote, err := quoteCart(ctx, current, clean.Shipping["shipping_country"], settings, methodPricing{Selection: selection, defaults: true})
+		quote, err := quoteCart(ctx, current, clean.Shipping["shipping_country"], settings, methodPricing{Selection: selection, defaults: true}, plan)
 		if err != nil {
 			return false, err
 		}

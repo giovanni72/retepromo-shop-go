@@ -11,6 +11,7 @@ import (
 
 	p "app/internal/configprotocol"
 	"app/services"
+	"app/support/catalog"
 	"app/support/fiscal"
 )
 
@@ -130,21 +131,28 @@ func (d Directory) save(r *web.Request, id int64) *web.Response {
 	case Tiers:
 		values["minimum"] = f.Minimum
 	}
-	table := db.Table("print_" + string(d))
-	if id == 0 {
-		id, err = table.InsertGetID(r, values)
-	} else {
+	// Checkout holds the shared side of this lock while rechecking the matrix.
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if _, err := fiscal.Lock(ctx); err != nil {
+			return err
+		}
+		table := db.Table("print_" + string(d))
+		if id == 0 {
+			created, err := table.InsertGetID(ctx, values)
+			id = created
+			return err
+		}
 		row := table.WhereEq("id", id).WhereEq("revision", f.Revision)
 		if d == Tiers && f.Minimum != 1 {
 			row = row.Where("minimum", "<>", 1)
 		}
 		values["revision"] = f.Revision + 1
-		var n int64
-		n, err = row.Update(r, values)
+		n, err := row.Update(ctx, values)
 		if err == nil && n == 0 {
-			return web.Invalid("revision", stale)
+			return catalog.Invalid("revision", stale)
 		}
-	}
+		return err
+	})
 	if db.IsUniqueViolation(err) {
 		return web.Invalid("entry", "Esiste già una voce con questo nome, codice o soglia.")
 	}

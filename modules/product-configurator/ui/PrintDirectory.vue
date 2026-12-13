@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import FormCheckbox from '../FormCheckbox.vue';
+import { useVersion } from './version';
+import FormCheckbox from '@/components/FormCheckbox.vue';
 import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
-import type { Directory, PrintEntry } from '../../types/customizations';
+import type { Directory, PrintEntry } from './customizations';
 import { positionFigures, positionImage } from './positionImages';
-import Button from '../Button.vue';
-import FormSelect from '../FormSelect.vue';
-import FormInput from '../FormInput.vue';
-import ModelInput from './ModelInput.vue';
-import Card from '../Card.vue';
+import Button from '@/components/Button.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import FormInput from '@/components/FormInput.vue';
+import ModelInput from '@/components/catalog/ModelInput.vue';
+import Card from '@/components/Card.vue';
+
+const version = useVersion();
 const props = defineProps<{ kind: Directory; rows: PrintEntry[]; canWrite: boolean }>();
 const titles = { types: 'Tecniche', positions: 'Posizioni', codes: 'Codici stampa', tiers: 'Scaglioni di quantità' };
 const imageChoices = [
@@ -47,13 +50,15 @@ function edit(item?: PrintEntry) {
         form.a3_percent = item.a3_percent_bp === null ? '' : String(item.a3_percent_bp / 100);
     }
 }
-function save() {
+async function save() {
+    if (!(await version.check())) return;
     const path = '/admin/catalog/customizations/' + props.kind;
     form.transform(({ a3_percent, ...data }) => ({
         ...data,
         a3_percent_bp: a3_percent === '' ? null : Math.round(Number(a3_percent) * 100),
     }));
     const options = {
+        headers: version.headers,
         preserveScroll: true,
         onSuccess: () => {
             editing.value = null;

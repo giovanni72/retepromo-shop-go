@@ -20,15 +20,21 @@ type ModuleStatus struct {
 	Readiness     *releaseagent.ModuleReadinessChange `json:"readiness,omitempty"`
 }
 
+type ConfiguratorImpact struct {
+	Carts  int64 `json:"carts"`
+	Groups int64 `json:"groups"`
+}
+
 type ModuleInventory struct {
-	Retry          *releaseagent.ModuleRetry     `json:"retry,omitempty"`
-	Installation   string                        `json:"installation,omitempty"`
-	Registry       string                        `json:"registry"`
-	Modules        []ModuleStatus                `json:"modules"`
-	Job            *releaseagent.ModuleJob       `json:"job,omitempty"`
-	Packages       bool                          `json:"packages,omitempty"`
-	Publishers     *releaseagent.PublisherStatus `json:"publishers,omitempty"`
-	ReadinessError bool                          `json:"readinessError,omitempty"`
+	ConfiguratorImpact *ConfiguratorImpact           `json:"configuratorImpact,omitempty"`
+	Retry              *releaseagent.ModuleRetry     `json:"retry,omitempty"`
+	Installation       string                        `json:"installation,omitempty"`
+	Registry           string                        `json:"registry"`
+	Modules            []ModuleStatus                `json:"modules"`
+	Job                *releaseagent.ModuleJob       `json:"job,omitempty"`
+	Packages           bool                          `json:"packages,omitempty"`
+	Publishers         *releaseagent.PublisherStatus `json:"publishers,omitempty"`
+	ReadinessError     bool                          `json:"readinessError,omitempty"`
 }
 
 func (s *Services) ModuleInventory(ctx context.Context, owner bool) ModuleInventory {
@@ -97,7 +103,7 @@ func (s *Services) moduleStatus(ctx context.Context, entry shopmodules.Entry) Mo
 		status.State = "ready"
 		if entry.ID == shopmodules.Configurator && s.Configurator.External() {
 			status.PricingEngine = true
-		} else if entry.ID == shopmodules.Configurator {
+		} else if entry.ID == shopmodules.Configurator && s.ModuleConfigurator.Pilot(ctx) {
 			ext := s.ModuleConfigurator.Extension()
 			status.Extension = &ext
 		}
