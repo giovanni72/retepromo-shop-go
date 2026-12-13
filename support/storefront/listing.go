@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/pagination"
@@ -108,7 +107,7 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	query := scope
 	if filters.Search != "" {
 		// A literal contains match, including user-entered LIKE metacharacters.
-		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(filters.Search) + "%"
+		pattern := catalog.ContainsPattern(filters.Search)
 		textMatches := db.Table("catalog_products").Select("id").WhereRaw(
 			"lower("+ProductName(locale)+" || ' ' || catalog_products.model || ' ' || "+
 				ProductDescription(locale, shoplocale.For(ctx).Primary)+") LIKE lower(?) ESCAPE '!'", pattern)

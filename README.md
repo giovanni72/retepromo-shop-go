@@ -62,7 +62,9 @@ La migrazione `000108_catalog_listing_indexes` abilita `pg_trgm` per la ricerca
 parziale su prodotti e SKU. PostgreSQL deve avere l'estensione disponibile.
 Se il ruolo delle migrazioni non può crearla, l'amministratore del database
 può installarla in anticipo con `CREATE EXTENSION IF NOT EXISTS pg_trgm`.
-Gli indici vengono costruiti nella migrazione. Su cataloghi grandi pianifica
+La migrazione `000109_admin_product_indexes` aggiunge gli indici per ordinare
+i prodotti per nome e cercare nel pannello anche tra traduzioni e SKU inattivi.
+Entrambe costruiscono gli indici durante la migrazione. Su cataloghi grandi pianifica
 l'aggiornamento fuori dalle importazioni perché può bloccare le scritture.
 
 Lo shop e il pannello usano lo stesso indirizzo configurato in `APP_URL`. Gli

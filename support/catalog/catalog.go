@@ -25,6 +25,7 @@ const (
 )
 
 var (
+	likeEscape   = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
 	codePattern  = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._/+\-]{0,63}$`)
 	slugPattern  = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	pricePattern = regexp.MustCompile(`^[0-9]{1,10}([.,][0-9]{1,2})?$`)
@@ -32,6 +33,11 @@ var (
 
 func ValidCode(code string) bool { return codePattern.MatchString(code) }
 func ValidSlug(slug string) bool { return len(slug) <= 160 && slugPattern.MatchString(slug) }
+
+// ContainsPattern matches literal text in a LIKE expression with ESCAPE '!'.
+func ContainsPattern(text string) string {
+	return "%" + likeEscape.Replace(text) + "%"
+}
 
 func PriceCents(value string) (int64, bool) {
 	if !pricePattern.MatchString(value) {

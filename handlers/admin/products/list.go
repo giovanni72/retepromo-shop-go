@@ -3,6 +3,7 @@ package products
 import (
 	"context"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -174,13 +175,16 @@ func readProductPage(ctx context.Context, f filters, page pagination.Page) (*pag
 			}
 			zone = settings.TimeZone
 		}
-		query := productList(f, zone)
+		query := productScope(f, zone)
 		total, err := query.Count(ctx)
 		if err != nil {
 			return nil, err
 		}
 		page.Number = min(max(1, page.Number), max(1, (total+page.Size-1)/page.Size))
-		rows, err := query.Limit(page.Size).Offset(page.Offset()).Get[productRow](ctx)
+		if total == 0 {
+			return pagination.New([]productRow{}, 0, page), nil
+		}
+		rows, err := productList(query, f, total).Limit(page.Size).Offset(page.Offset()).Get[productRow](ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -188,39 +192,32 @@ func readProductPage(ctx context.Context, f filters, page pagination.Page) (*pag
 	})
 }
 
-func productList(f filters, zone string) *db.Query {
-	const hasOptions = "EXISTS (SELECT 1 FROM catalog_product_options a WHERE a.product_id = p.id)"
-	const variantPrice = "(SELECT min(v.price_cents) FROM catalog_variants v WHERE v.product_id = p.id AND v.active)"
-	const variantStock = "(SELECT sum(v.stock) FROM catalog_variants v WHERE v.product_id = p.id AND v.active)"
-	const price = "CASE WHEN " + hasOptions + " THEN " + variantPrice + " ELSE p.price_cents END"
-	const stock = "CASE WHEN " + hasOptions + " THEN " + variantStock + " ELSE p.stock END"
-	const modified = `coalesce((SELECT e.created_at FROM operation_events e
+func (f filters) filtered() bool {
+	return f.ID > 0 || f.Search != "" || f.Model != "" || f.CategoryID > 0 || f.BrandID > 0 ||
+		f.Status != "" || f.Type != "" || f.Price != "" || f.Stock != "" || f.Modified != ""
+}
+
+const (
+	hasOptions   = "EXISTS (SELECT 1 FROM catalog_product_options a WHERE a.product_id = p.id)"
+	variantPrice = "(SELECT min(v.price_cents) FROM catalog_variants v WHERE v.product_id = p.id AND v.active)"
+	variantStock = "(SELECT sum(v.stock) FROM catalog_variants v WHERE v.product_id = p.id AND v.active)"
+	price        = "CASE WHEN " + hasOptions + " THEN " + variantPrice + " ELSE p.price_cents END"
+	stock        = "CASE WHEN " + hasOptions + " THEN " + variantStock + " ELSE p.stock END"
+	modified     = `coalesce((SELECT e.created_at FROM operation_events e
 		WHERE e.area='catalog' AND e.resource IN ('catalog_products','catalog_products_translations') AND e.resource_key=p.id::text
 		ORDER BY e.created_at DESC, e.id DESC LIMIT 1), p.updated_at)`
-	query := db.Table("catalog_products AS p").
-		LeftJoin("catalog_categories AS c", "c.id", "=", "p.category_id").
-		LeftJoin("catalog_brands AS b", "b.id", "=", "p.brand_id").
-		Select("p.id", "p.revision", "p.name", "p.model", "p.image_key", "p.media_id", "p.status", "p.manage_stock").
-		SelectRaw(modified + " AS updated_at").
-		SelectRaw("c.name AS category, b.name AS brand, lower(p.name) AS sort_name").
-		SelectRaw(hasOptions + " AS has_options").
-		SelectRaw("(SELECT count(*) FROM catalog_variants v WHERE v.product_id = p.id) AS variant_count").
-		SelectRaw(price + " AS display_price").
-		SelectRaw("CASE WHEN NOT p.manage_stock THEN NULL WHEN " + hasOptions + " THEN " + variantStock + " ELSE p.stock END AS display_stock")
+)
+
+func productScope(f filters, zone string) *db.Query {
+	query := db.Table("catalog_products AS p")
 	if f.ID > 0 {
 		query = query.WhereEq("p.id", f.ID)
 	}
 	if search := strings.TrimSpace(f.Search); search != "" {
-		query = query.WhereGroup(func(q *db.Query) *db.Query {
-			return q.WhereRaw("strpos(lower(p.name), lower(?)) > 0", search).
-				OrWhereRaw("strpos(lower(p.model), lower(?)) > 0", search).
-				OrWhereRaw("strpos(p.slug, lower(?)) > 0", search).
-				OrWhereRaw("EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id = p.id AND strpos(lower(v.sku), lower(?)) > 0)", search).
-				OrWhereRaw("EXISTS (SELECT 1 FROM catalog_products_translations t WHERE t.entity_id = p.id AND strpos(lower(t.name), lower(?)) > 0)", search)
-		})
+		query = searchProducts(query, search)
 	}
 	if model := strings.TrimSpace(f.Model); model != "" {
-		query = query.WhereRaw("strpos(lower(p.model), lower(?)) > 0", model)
+		query = query.WhereRaw("lower(p.model) LIKE lower(?) ESCAPE '!'", catalog.ContainsPattern(model))
 	}
 	if f.Price != "" {
 		query = query.WhereRaw("("+price+") "+comparisons[f.PriceOp]+" ?", f.priceCents)
@@ -250,6 +247,59 @@ func productList(f filters, zone string) *db.Query {
 	case "variable":
 		query = query.WhereRaw(hasOptions)
 	}
+	return query
+}
+
+func productList(query *db.Query, f filters, total int) *db.Query {
+	// A scalar lookup avoids building a hash of the entire options table for a small page.
+	pageOptions := "COALESCE((SELECT true FROM catalog_product_options a WHERE a.product_id = p.id LIMIT 1), false)"
+	if (!f.filtered() && total <= catalog.ProductBatchLimit) || f.Sort == "price" || f.Sort == "stock" || f.Sort == "type" {
+		pageOptions = hasOptions
+	}
+	query = query.
+		LeftJoin("catalog_categories AS c", "c.id", "=", "p.category_id").
+		LeftJoin("catalog_brands AS b", "b.id", "=", "p.brand_id")
+	stockValue := variantStock
+	if f.Sort == "stock" && !f.filtered() {
+		totals := db.Table("catalog_variants").WhereRaw("active").Select("product_id").
+			SelectRaw("sum(stock) AS quantity").GroupBy("product_id")
+		query = query.LeftJoinSub(totals, "totals", "totals.product_id", "=", "p.id")
+		stockValue = "totals.quantity"
+	}
+	query = query.Select("p.id", "p.revision", "p.name", "p.model", "p.image_key", "p.media_id", "p.status", "p.manage_stock").
+		SelectRaw(modified + " AS updated_at").
+		SelectRaw("c.name AS category, b.name AS brand, lower(p.name) AS sort_name").
+		SelectRaw(pageOptions + " AS has_options").
+		SelectRaw("(SELECT count(*) FROM catalog_variants v WHERE v.product_id = p.id) AS variant_count").
+		SelectRaw("CASE WHEN " + pageOptions + " THEN " + variantPrice + " ELSE p.price_cents END AS display_price").
+		SelectRaw("CASE WHEN NOT p.manage_stock THEN NULL WHEN " + pageOptions + " THEN " + stockValue + " ELSE p.stock END AS display_stock")
 	query = query.OrderByRaw(sortColumns[f.Sort] + " " + f.Direction + " NULLS LAST")
 	return query.OrderBy("sort_name").OrderBy("p.id")
+}
+
+var searchTrigram = regexp.MustCompile(`[\pL\pN]{3}`)
+
+func searchProducts(query *db.Query, search string) *db.Query {
+	// Without a trigram, short-circuit on product matches before looking up SKUs.
+	if !searchTrigram.MatchString(search) {
+		return query.WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereRaw("strpos(lower(p.name), lower(?)) > 0", search).
+				OrWhereRaw("strpos(lower(p.model), lower(?)) > 0", search).
+				OrWhereRaw("strpos(p.slug, lower(?)) > 0", search).
+				OrWhereRaw("EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id = p.id AND strpos(lower(v.sku), lower(?)) > 0)", search).
+				OrWhereRaw("EXISTS (SELECT 1 FROM catalog_products_translations t WHERE t.entity_id = p.id AND strpos(lower(t.name), lower(?)) > 0)", search)
+		})
+	}
+	pattern := catalog.ContainsPattern(search)
+	products := db.Table("catalog_products").Select("id").
+		WhereRaw("lower(name) LIKE lower(?) ESCAPE '!'", pattern).
+		OrWhereRaw("lower(model) LIKE lower(?) ESCAPE '!'", pattern).
+		OrWhereRaw("slug LIKE lower(?) ESCAPE '!'", pattern)
+	translations := db.Table("catalog_products_translations").Select("entity_id").
+		WhereRaw("lower(name) LIKE lower(?) ESCAPE '!'", pattern)
+	// Both partial SKU indexes apply in admin, including unpublished variants.
+	variants := db.Table("catalog_variants").Select("product_id").
+		WhereRaw("lower(sku) LIKE lower(?) ESCAPE '!'", pattern)
+	ids := products.Union(translations).Union(variants.WhereRaw("active")).Union(variants.WhereRaw("NOT active"))
+	return query.WhereIn("p.id", ids)
 }

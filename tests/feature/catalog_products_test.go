@@ -161,6 +161,64 @@ func TestCatalogVariantsOwnPriceStockAndOptionCombinations(t *testing.T) {
 	admin.Get(productsPath+"?type=simple&q=POLO").AssertInertia("Admin/Catalog/Products").AssertProp("products.total", 1)
 }
 
+func TestCatalogProductSearchKeepsLiteralMatchesAndUniqueIDs(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	ctx := admin.Context()
+	for _, statement := range []string{
+		`INSERT INTO catalog_products (id,name,model,slug) VALUES
+			(701,'Polo!_50%','POLO_A','polo-a'),
+			(702,'Polo!X500','POLOXA','secondo'),
+			(703,'Altro','TERZO','ultimo')`,
+		`INSERT INTO catalog_products_translations (entity_id,locale,name) VALUES
+			(701,'en','Polo!_50%'),(703,'en','Shirt!_50%')`,
+		`INSERT INTO catalog_options (id,name) VALUES (701,'Taglia')`,
+		`INSERT INTO catalog_option_values (id,option_id,name) VALUES (701,701,'S'),(702,701,'M')`,
+		`INSERT INTO catalog_product_options (product_id,option_id,position) VALUES (701,701,1)`,
+		`INSERT INTO catalog_variants (product_id,sku,value_ids,price_cents,active,stock) VALUES
+			(701,'POLO-A-S','[701]',100,true,3),(701,'POLO-A-M','[702]',100,false,12)`,
+	} {
+		if _, err := db.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	admin.Get(productsPath+"?q=polo!_50%25").AssertProp("products.total", 1).AssertProp("products.data.0.id", 701)
+	admin.Get(productsPath+"?q=shirt!_50%25").AssertProp("products.total", 1).AssertProp("products.data.0.id", 703)
+	admin.Get(productsPath+"?model=polo_").AssertProp("products.total", 1).AssertProp("products.data.0.id", 701)
+	admin.Get(productsPath+"?q=PoLo-A").AssertProp("products.total", 1).AssertProp("products.data.0.variant_count", 2)
+	admin.Get(productsPath+"?q=a-m").AssertProp("products.total", 1).AssertProp("products.data.0.id", 701)
+	admin.Get(productsPath+"?q=ULTIMO").AssertProp("products.total", 1).AssertProp("products.data.0.id", 703)
+}
+
+func TestCatalogStockSortCountsOnlyActiveVariantsAndKeepsUnmanagedLast(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	for _, statement := range []string{
+		`INSERT INTO catalog_products (id,name,model,slug,stock,manage_stock) VALUES
+			(711,'Variabile','VAR','variabile',0,true),
+			(712,'Semplice','SEM','semplice',9,true),
+			(713,'Libero','LIB','libero',200,false),
+			(714,'Senza varianti','VUO','vuoto',0,true)`,
+		`INSERT INTO catalog_options (id,name) VALUES (711,'Taglia')`,
+		`INSERT INTO catalog_option_values (id,option_id,name) VALUES (711,711,'S'),(712,711,'M'),(713,711,'L')`,
+		`INSERT INTO catalog_product_options (product_id,option_id,position) VALUES (711,711,1),(714,711,1)`,
+		`INSERT INTO catalog_variants (product_id,sku,value_ids,price_cents,active,stock) VALUES
+			(711,'VAR-S','[711]',100,true,3),(711,'VAR-M','[712]',100,false,12),(711,'VAR-L','[713]',100,true,4)`,
+	} {
+		if _, err := db.Exec(admin.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, suffix := range []string{"", "&status=draft"} {
+		admin.Get(productsPath+"?sort=stock&direction=desc"+suffix).AssertProp("products.total", 4).
+			AssertProp("products.data.0.id", 712).AssertProp("products.data.0.display_stock", 9).
+			AssertProp("products.data.1.id", 711).AssertProp("products.data.1.display_stock", 7).
+			AssertProp("products.data.2.display_stock", nil).AssertProp("products.data.3.display_stock", nil)
+	}
+}
+
 func TestCatalogProductListFiltersByLocalChangeDayAndSupportsFullPageBulk(t *testing.T) {
 	admin := tests.NewAdmin(t)
 	owner := admin.Create(factories.User.State(factories.Admin))
