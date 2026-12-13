@@ -2,11 +2,15 @@
 
 13 dicembre 2026 · Base di analisi `33cf4e0` · [Report di fattibilità](fattibilita-pacchetto-configuratore.md)
 
-**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md), [3](configuratore-fase-3.md), [4](configuratore-fase-4.md) e [5](configuratore-fase-5.md) sono completate in locale. La [fase 6](configuratore-fase-6.md) è verificata in locale su macOS e Linux ARM64. La [fase 7](configuratore-fase-7/README.md) è stata collaudata su copie isolate. La [fase 8](configuratore-fase-8/README.md) è stata verificata in locale con il modulo 4.0.0. La migrazione di un impianto reale resta separata.
+**Piano chiuso il 13 dicembre 2026** · Fasi 0–8 completate · Commit applicativo `e395774` · Preview `0.4.0-dev.69` · Modulo `product-configurator` versione `4.0.0`.
+
+Alla chiusura, la preview sulla porta 8000 esegue lo shop senza il configuratore attivo. Per ogni impianto restano separate l’installazione del pacchetto, la verifica sul proxy di destinazione e l’eventuale migrazione dei dati reali. Le evoluzioni successive del modulo saranno gestite autonomamente.
+
+**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md), [3](configuratore-fase-3.md), [4](configuratore-fase-4.md) e [5](configuratore-fase-5.md) sono completate in locale. La [fase 6](configuratore-fase-6.md) è verificata in locale su macOS e Linux ARM64. La [fase 7](configuratore-fase-7/README.md) è stata collaudata su copie isolate. La [fase 8](configuratore-fase-8/README.md) è stata verificata in locale con il modulo 4.0.0.
 
 **Prova decisiva di indipendenza** — Compilare lo shop senza sorgenti premium, registrare le impronte del binario e degli asset base, installare il pacchetto A, aggiornarlo a B con una modifica visibile e una regola di prezzo diversa, tornare ad A e rimuoverlo. Le impronte dello shop devono rimanere identiche. Il supervisore può riavviare i servizi. Gli ordini acquisiti con entrambe le versioni devono restare consultabili.
 
-## Perimetro e decisioni proposte
+## Perimetro e decisioni
 
 | Responsabile | Compiti |
 |---|---|
@@ -16,11 +20,11 @@
 | Pacchetto · grafica e amministrazione | Pagine cliente e admin, impostazioni specifiche, requisiti e controlli degli allegati, validazione dei listini |
 | Integrazione nello shop | Caricamento delle estensioni, chiamate al modulo, accesso circoscritto ai dati, conservazione dei file, gruppi di righe, lettura dello storico e ripartizione degli importi |
 
-Un solo identificatore proposto, `product-configurator`, una versione e un ciclo di installazione per tutti i componenti. Nessun configuratore residuo nella base, nemmeno per la fornitura neutra. Restano acquistabili separatamente più varianti dello stesso articolo.
+Un solo identificatore, `product-configurator`, una versione e un ciclo di installazione per tutti i componenti. Nessun configuratore residuo nella base, nemmeno per la fornitura neutra. Restano acquistabili separatamente più varianti dello stesso articolo.
 
 Per la prima versione mantenere nello shop lo schema esistente, le migrazioni 000102–000106 e i lettori dello storico. Il pacchetto potrà evolvere autonomamente entro le versioni delle interfacce e dello schema supportate. Una modifica incompatibile richiederà prima una nuova base compatibile. Sono fuori perimetro licenze commerciali, marketplace e migrazioni arbitrarie fornite da terzi.
 
-## Sequenza e stima
+## Sequenza e stima iniziale
 
 | Fase | Risultato verificabile | Dipende da | Giorni persona |
 |---|---|---|---:|
@@ -32,9 +36,10 @@ Per la prima versione mantenere nello shop lo schema esistente, le migrazioni 00
 | 5 | Carrello, checkout e ordini verificati | 3, 4 | 4–7 |
 | 6 | Distribuzione, aggiornamento e recupero | 5 | 2–4 |
 | 7 | Prova di migrazione e collaudo finale | 6 | 2–3 |
+| 8 | Ottimizzazione del carrello e delle risorse frontend | 7 | — |
 | | **Totale indicativo fasi 0–7** | | **25–40** |
 
-Stima per una persona esperta del progetto. Rivederla dopo la fase 2 sulla base delle prove di compatibilità, dei tempi misurati e delle modifiche necessarie al supervisore. Le release intermedie restano in ambiente di sviluppo o collaudo.
+La stima iniziale copriva le fasi 0–7. La fase 8 è stata aggiunta dopo il collaudo delle prestazioni della fase 7.
 
 ## Fase 0 · Fissare il comportamento di riferimento
 
