@@ -10,7 +10,7 @@ import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import FormSelect from '../../../components/FormSelect.vue';
-import Icon from '../../../components/Icon.vue';
+import ProductThumbnail from '../../../components/admin/ProductThumbnail.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { imageRef, previewUrl } from '../../../types/media';
@@ -364,18 +364,7 @@ const canWrite = () => allowed('products.write');
             <FormCheckbox v-model="selected" :value="row.id" :aria-label="'Seleziona ' + row.name" />
         </template>
         <template #cell-image_key="{ row }">
-            <div
-                class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md border border-zinc-200 bg-zinc-50 text-zinc-400"
-            >
-                <img
-                    v-if="row.media_id || row.image_key"
-                    :src="previewUrl(imageRef(row.media_id, row.image_key))"
-                    alt=""
-                    loading="lazy"
-                    class="size-full object-cover"
-                />
-                <Icon v-else name="box" />
-            </div>
+            <ProductThumbnail :src="previewUrl(imageRef(row.media_id, row.image_key))" :name="row.name" />
         </template>
         <template #cell-name="{ row }">
             <Link :href="`${path}/${row.id}`" class="font-semibold text-brand-800 hover:underline">{{ row.name }}</Link>
