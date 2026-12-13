@@ -15,7 +15,7 @@ import (
 )
 
 // Only expose the isolated webtest clients to the Chromium test on loopback.
-func browserConfigurator(t *testing.T, shop, admin *laraveltest.Client, id int64, product string) {
+func browserConfigurator(t *testing.T, shop, admin *laraveltest.Client, id int64, product string, label ...string) {
 	t.Helper()
 	if os.Getenv("CONFIGURATOR_BROWSER") != "1" {
 		return
@@ -48,7 +48,8 @@ func browserConfigurator(t *testing.T, shop, admin *laraveltest.Client, id int64
 		_, _ = w.Write([]byte(res.Body))
 	}))
 	defer server.Close()
-	cmd := exec.CommandContext(t.Context(), "node", "tests/configurator-views.mjs", server.URL, fmt.Sprint(id), product)
+	args := append([]string{"tests/configurator-views.mjs", server.URL, fmt.Sprint(id), product}, label...)
+	cmd := exec.CommandContext(t.Context(), "node", args...)
 	cmd.Dir = root
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

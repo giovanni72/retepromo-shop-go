@@ -43,7 +43,7 @@ export default defineConfig({
               },
           ],
     define: {
-        'import.meta.env.PILOT_VERSION': JSON.stringify(process.env.PILOT_VERSION ?? ''),
+        'import.meta.env.PILOT_VERSION': JSON.stringify(process.env.PILOT_VERSION ?? '3.0.0'),
         'process.env.NODE_ENV': JSON.stringify('production'),
     },
     build: {

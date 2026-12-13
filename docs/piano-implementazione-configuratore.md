@@ -2,7 +2,7 @@
 
 13 dicembre 2026 · Base di analisi `33cf4e0` · [Report di fattibilità](fattibilita-pacchetto-configuratore.md)
 
-**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md), [3](configuratore-fase-3.md), [4](configuratore-fase-4.md) e [5](configuratore-fase-5.md) sono completate in locale. La fase 6 riguarda distribuzione e ripristino.
+**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md), [3](configuratore-fase-3.md), [4](configuratore-fase-4.md) e [5](configuratore-fase-5.md) sono completate in locale. La [fase 6](configuratore-fase-6.md) è verificata in locale su macOS e Linux ARM64. Resta la migrazione della fase 7.
 
 **Prova decisiva di indipendenza** — Compilare lo shop senza sorgenti premium, registrare le impronte del binario e degli asset base, installare il pacchetto A, aggiornarlo a B con una modifica visibile e una regola di prezzo diversa, tornare ad A e rimuoverlo. Le impronte dello shop devono rimanere identiche. Il supervisore può riavviare i servizi. Gli ordini acquisiti con entrambe le versioni devono restare consultabili.
 
@@ -56,7 +56,7 @@ Stima per una persona esperta del progetto. Rivederla dopo la fase 2 sulla base 
 
 ### Esito della fase 1 · 13 dicembre 2026
 
-Il [contratto interno](../support/customization/engine.go) seleziona un solo motore per istanza. La modalità base è predefinita. Il motore integrato si abilita esplicitamente con `SHOP_CONFIGURATOR=embedded`. I [dettagli di avvio](../README.md#configuratore-in-transizione) valgono per entrambe le superfici. In questa fase i componenti premium sono ancora compilati insieme allo shop. Gli stati simulati della fase 1 riguardano il motore. Il pilota usa sonde reali sul socket.
+**Stato storico di fase 1** — Il [contratto interno](../support/customization/engine.go) seleziona un solo motore per istanza. La modalità base è predefinita. Il motore integrato si abilita esplicitamente con `SHOP_CONFIGURATOR=embedded`. I [dettagli di avvio](../README.md#configuratore-installabile) valgono per entrambe le superfici. In questa fase i componenti premium sono ancora compilati insieme allo shop. Gli stati simulati della fase 1 riguardano il motore. Il pilota usa sonde reali sul socket.
 
 - [Prove HTTP](../tests/feature/configurator_availability_test.go) su catalogo popolato. I quattro stati senza motore impediscono accesso a preventivi, inserimento neutro, upload, catalogo di stampa e preferenze. La vendita ordinaria di quattro varianti L blu da 10 € si conclude con ordine da 40 € a configuratore assente.
 - Una pagina aperta prima della disattivazione non può confermare il vecchio preventivo. Il gruppo resta visibile e rimovibile per intero. I [test con grafica](../tests/feature/product_customizations_test.go) verificano conservazione del file e ripristino del totale dopo la riattivazione, download dallo storico e revisione con quantità invariata. Il ricalcolo della tiratura richiede il motore.
@@ -119,16 +119,18 @@ node tests/configurator-availability.mjs "$work" "$work/build"
 
 ## Fase 6 · Preparare distribuzione e ripristino
 
-- [ ] Automatizzare build separata, firma, verifica e confezionamento per le piattaforme effettive di sviluppo e destinazione. Documentare unità del servizio, `managed_modules`, firmatari, approvazione proprietario e politica di disponibilità. Proporre la modalità accessoria senza cambiare il valore predefinito degli altri moduli.
-- [ ] Provare installazione dal pannello, aggiornamento, arresto, errore di avvio, ripristino, rimozione e reinstallazione con dati preservati. Verificare le sonde del supervisore, la riapertura del traffico, il comportamento dopo riavvio e la convivenza con Stripe e Koala.
-- [ ] Rimuovere il motore temporaneo dalla base. Eseguire la prova di indipendenza descritta in apertura, incluse le impronte dei file.
+- [x] Automatizzare build separata, firma, verifica e confezionamento per le piattaforme effettive di sviluppo e destinazione. Documentare unità del servizio, `managed_modules`, firmatari, approvazione proprietario e politica di disponibilità. Proporre la modalità accessoria senza cambiare il valore predefinito degli altri moduli.
+- [x] Provare installazione dal pannello, aggiornamento, arresto, errore di avvio, ripristino, rimozione e reinstallazione con dati preservati. Verificare le sonde del supervisore, la riapertura del traffico, il comportamento dopo riavvio e la convivenza con Stripe e Koala.
+- [x] Rimuovere il motore temporaneo dalla base. Eseguire la prova di indipendenza descritta in apertura, incluse le impronte dei file.
 
 **Criterio di uscita** — Una seconda versione aggiorna codice e interfaccia tramite il solo pacchetto. Un aggiornamento fallito ripristina insieme motore e risorse precedenti.
+
+**Esito locale** — [Pacchetti, configurazione e verbale](configuratore-fase-6.md). Prove su database isolati, systemd utente con HTTP locale e test separato del gate HTTPS. La prova sull'impianto di destinazione resta in fase 7.
 
 ## Fase 7 · Migrare gli impianti esistenti e collaudare
 
 1. Preparare una copia isolata con dati rappresentativi, backup verificato di database, file, registro, configurazione e binari. Registrare conteggi e importi prima della migrazione.
-2. Predisporre strumenti, supervisore e versione di transizione compatibili con il nuovo identificatore. Mantenere il configuratore integrato fino alla commutazione. Preparare il pacchetto firmato e verificare la corrispondenza dei dati.
+2. Predisporre strumenti, supervisore e versione di transizione compatibili con il nuovo identificatore. Mantenere in servizio il vecchio binario con configuratore integrato fino alla commutazione. Preparare il pacchetto firmato e verificare la corrispondenza dei dati.
 3. Con traffico sospeso passare a un solo motore attivo. Provare ordine neutro, ordine stampato, modifica amministrativa, ordine storico e download. Riaprire solo a controlli superati.
 4. Ripetere la procedura inversa. [Il registro attuale](../internal/shopmodules/registry.go) rifiuta identificatori sconosciuti anche se disabilitati. Prima di tornare a un binario precedente privo del nuovo identificatore, rimuovere la relativa voce con strumenti compatibili e verificare le altre installazioni. Conservare i dati commerciali e gli ordini successivi al passaggio.
 5. Confrontare prestazioni e risultati con la fase 0. Consegnare verbale dei test, matrice di compatibilità, procedura di aggiornamento e recupero. Pubblicazione Git e attivazione in produzione restano operazioni separate.

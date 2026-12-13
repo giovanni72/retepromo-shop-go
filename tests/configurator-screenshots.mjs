@@ -24,6 +24,11 @@ try {
                 if (url.origin !== 'https://shop.test') return route.abort();
                 if (route.request().isNavigationRequest())
                     return route.fulfill({ contentType: 'text/html', body: html });
+                if (/\/module-assets\/product-configurator\/[a-f0-9]{64}\/pilot\.(js|css)$/.test(url.pathname)) {
+                    const path = join('modules/product-configurator/assets', url.pathname.split('/').pop());
+                    assets.set(path, (await readFile(path)).length);
+                    return route.fulfill({ path });
+                }
                 if (/^\/build\/assets\/[\w.-]+$/.test(url.pathname)) {
                     const path = 'public' + url.pathname;
                     assets.set(path, (await readFile(path)).length);
@@ -37,7 +42,9 @@ try {
             assert.deepEqual(errors, []);
             const body = await page.locator('body').innerText();
             if (step === 'product') {
-                assert.ok(body.includes(lang === 'it' ? 'Calcola il tuo preventivo' : 'Build your quote'));
+                await page
+                    .getByText(lang === 'it' ? 'Calcola il tuo preventivo' : 'Build your quote', { exact: true })
+                    .waitFor({ timeout: 5000 });
                 await page.locator('#product-quote').screenshot({ path: join(output, lang + '-wizard.png') });
             } else {
                 assert.match(body, /620[.,]00/);

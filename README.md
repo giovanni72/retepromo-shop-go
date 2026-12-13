@@ -602,28 +602,25 @@ gli impianti che devono ancora passare al modulo indipendente. In quel profilo,
 Stripe integrato usa le tre variabili dall’ambiente del negozio quando
 `SHOP_MODULE_ROOT` è vuota.
 
-#### Configuratore in transizione
+#### Configuratore installabile
 
 Lo shop base vende prodotti e singole varianti anche senza configuratore.
-Imposta `SHOP_CONFIGURATOR` allo stesso modo per negozio e amministrazione.
-La scelta viene letta all'avvio. Con la [fase 4](docs/configuratore-fase-4.md)
-il pacchetto 3.0.0 comprende motore e schermate. Aggiorna anche i servizi di gestione
-dei moduli, installa e abilita il pacchetto, poi imposta `SHOP_CONFIGURATOR=module`
-su entrambe le superfici e riavvia. La UI 1 dei pacchetti precedenti consente
-solo l'anteprima sulla nuova base.
+Preventivo neutro, selezione multipla, stampa e gestione delle personalizzazioni
+richiedono il pacchetto firmato `product-configurator` con UI 2 e regole v1.
+Segui la [guida di distribuzione e ripristino](docs/configuratore-fase-6.md).
+Usa lo stesso valore di `SHOP_CONFIGURATOR` per negozio e amministrazione.
+Ogni processo legge la scelta e il registro all'avvio.
 
-Per mantenere temporaneamente `SHOP_CONFIGURATOR=embedded` servono i sorgenti del
-modulo, `npm run build:configurator` e la compilazione dello shop con
-`-tags configurator_embedded`. Con il binario standard questa modalità risulta incompatibile.
+| Valore | Comportamento |
+|---|---|
+| `auto`, vuoto o variabile assente | Usa il pacchetto abilitato. In sua assenza la vendita ordinaria rimane disponibile e le rotte premium rispondono 404 |
+| `absent`, `disabled` | Esclude il motore anche con pacchetto abilitato. I dati restano disponibili. Con i vecchi piloti UI 1 è possibile solo l'anteprima |
+| `module` | Richiede il modulo. Se manca o è incompatibile, le rotte premium rispondono 503 |
+| `unreachable`, `incompatible`, `embedded` o valore sconosciuto | Motore indisponibile, risposta 503 sulle rotte premium |
 
-| Valore | Stato | Comportamento |
-|---|---|---|
-| `absent`, vuoto o variabile assente | Assente | Vendita ordinaria, rotte del configuratore con risposta 404 |
-| `disabled` | Disabilitato | Come sopra, dati conservati |
-| `embedded` | Pronto solo con build dedicata | Motore integrato temporaneo, preventivi neutri e stampati |
-| `module` | Verificato sul socket | UI 2 e regole esterne v1, risposta 503 sulle rotte premium se assenti o incompatibili |
-| `unreachable` | Irraggiungibile | Simulazione di indisponibilità, risposta 503 sulle rotte premium |
-| `incompatible` o valore sconosciuto | Incompatibile | Risposta 503 sulle rotte premium |
+Il profilo temporaneo `configurator_embedded` è stato rimosso. Prima di
+aggiornare un impianto che lo usa, predisponi il passaggio al pacchetto
+e conserva il vecchio binario per il ritorno alla versione precedente.
 
 La [fase 5](docs/configuratore-fase-5.md) introduce la verifica dei carrelli coinvolti
 prima della disattivazione dal pannello Moduli.

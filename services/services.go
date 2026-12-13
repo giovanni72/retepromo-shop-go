@@ -33,8 +33,9 @@ type Services struct {
 
 func New(env *config.Env, app *laravel.App) Services {
 	moduleRoot := env.String(shopmodules.RootEnv, "")
+	mode := env.String("SHOP_CONFIGURATOR", "auto")
 	services := Services{
-		Configurator:    customization.New(env.String("SHOP_CONFIGURATOR", "absent")),
+		Configurator:    customization.New(mode),
 		PaymentGateways: map[string]paymentgateways.Gateway{},
 		SMTP:            mails.NewSMTPStore(env), Updates: appupdates.New(env), moduleRoot: moduleRoot,
 		ErrorJournal: errorjournal.New(env),
@@ -44,7 +45,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	} else if gateway := embeddedStripe(env); gateway != nil {
 		services.PaymentGateways[shopmodules.Stripe] = gateway
 	}
-	if env.String("SHOP_CONFIGURATOR", "") == "module" && services.ModuleConfigurator != nil {
+	if (mode == "module" || mode == "auto" || mode == "") && services.ModuleConfigurator != nil {
 		services.Configurator = customization.External(services.ModuleConfigurator)
 	}
 	var connector koalaprotocol.Connector
@@ -162,17 +163,8 @@ func (s *Services) ConfiguratorState(ctx context.Context) customization.State {
 	return s.Configurator.State()
 }
 
-var EmbeddedViews *shopmodules.Extension
-var EmbeddedAssets map[string][]byte
-
 func (s *Services) ConfiguratorViews() *shopmodules.Extension {
-	if s.Configurator.Active() == nil {
-		return nil
-	}
-	if !s.Configurator.External() {
-		return EmbeddedViews
-	}
-	if s.ModuleConfigurator == nil {
+	if s.Configurator.Active() == nil || s.ModuleConfigurator == nil {
 		return nil
 	}
 	ext := s.ModuleConfigurator.Extension()

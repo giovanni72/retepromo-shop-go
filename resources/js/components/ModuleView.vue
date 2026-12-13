@@ -55,11 +55,7 @@ onMounted(async () => {
         shadow.append(style);
         const [bundle] = await Promise.all([import(/* @vite-ignore */ base + '/pilot.js'), ready]);
         if (!host.value) return;
-        if (
-            (props.extension.version !== 'embedded' && bundle.version !== props.extension.version) ||
-            !bundle[props.view]
-        )
-            throw Error();
+        if (bundle.version !== props.extension.version || !bundle[props.view]) throw Error();
         const root = document.createElement('div');
         shadow.append(root);
         target.value = root;

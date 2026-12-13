@@ -8,18 +8,17 @@ import (
 	"testing"
 
 	"app/database/factories"
-	"app/internal/shopmodules"
+
 	"app/services"
 	"app/support/customization"
-	"app/tests"
+
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 )
 
 func TestConfiguratorUnavailableProtectsShopAndAdmin(t *testing.T) {
-	shop := tests.New(t, embeddedConfigurator())
-	admin := tests.AdminOnSharedDatabase(t, shop, embeddedConfigurator())
+	shop, admin := configuredClients(t)
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
 	id := createPrintProduct(t, shop, admin, 100)
 	variant := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-L")
@@ -81,14 +80,13 @@ func TestConfiguratorUnavailableProtectsShopAndAdmin(t *testing.T) {
 }
 
 func TestConfiguratorDisabledAfterNeutralQuote(t *testing.T) {
-	shop := tests.New(t, embeddedConfigurator())
-	admin := tests.AdminOnSharedDatabase(t, shop, embeddedConfigurator())
+	shop, admin := configuredClients(t)
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
 	id := createPrintProduct(t, shop, admin, 100)
 	enablePrintCheckout(t, admin)
 	variant := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-L")
 	lines := []map[string]any{{"variant_id": variant, "quantity": 4}}
-	shop.PostJSON("/cart/configurations", map[string]any{"product_id": id, "country": "IT", "currency": "EUR", "request_key": "0123456789abcdef0123456789abcdef", "lines": lines, "prints": []any{}, "total_gross": "4000"}).AssertRedirect("/cart?country=IT")
+	shop.PostJSON("/cart/configurations", map[string]any{"revision": quoteRevision(t, shop, lines), "product_id": id, "country": "IT", "currency": "EUR", "request_key": "0123456789abcdef0123456789abcdef", "lines": lines, "prints": []any{}, "total_gross": "4000"}).AssertRedirect("/cart?country=IT")
 	token := shop.Get(printCheckoutURL(t, shop, admin)).Prop[string]("reviewToken")
 	services.From(shop.Context()).Configurator = customization.New("disabled")
 	page := shop.Get("/cart").AssertProp("quote.lines.0.configuration_locked", true).AssertProp("quote.totals.gross", "0")
@@ -109,9 +107,6 @@ func captureConfiguratorPages(t *testing.T, shop, admin *laraveltest.Client, sta
 	if dir == "" {
 		return
 	}
-	previous := services.EmbeddedViews
-	defer func() { services.EmbeddedViews = previous }()
-	services.EmbeddedViews = &shopmodules.Extension{Version: "embedded", Digest: shopmodules.Digest([]byte("offline-ui"))}
 	size := catalogID(t, admin, "catalog_option_values", "name", "L")
 	color := catalogID(t, admin, "catalog_option_values", "name", "Blu")
 	for name, response := range map[string]*webtest.Response{

@@ -7,11 +7,29 @@ output=${3:?Indicare una directory di destinazione}
 target=${4:-$(go env GOOS)}
 arch=${5:-$(go env GOARCH)}
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+if [[ "$target" == all ]]; then
+    platforms=(darwin/arm64 linux/arm64)
+else
+    platforms=("$target/$arch")
+fi
+umask 077
 mkdir -p "$output"
 work=$(mktemp -d)
-trap 'rm -f "$work/module" "$work/shop-module"; rmdir "$work"' EXIT
-PILOT_VERSION="$version" npm run build:configurator
+trap 'rm -rf "$work"' EXIT
+openssl pkey -in "$key" -pubout -out "$work/signer.pem"
 go build -trimpath -o "$work/shop-module" ./cmd/shop-module
-GOOS="$target" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$version -X main.pilotOnly=${PILOT_ONLY:-false}" -o "$work/module" ./modules/product-configurator
-"$work/shop-module" pack --id product-configurator --version "$version" --executable "$work/module" \
-    --key "$key" --output "$output/product-configurator-$version-$target-$arch.rpmodule"
+PILOT_VERSION="$version" npm run build:configurator
+for platform in "${platforms[@]}"; do
+    target=${platform%/*}
+    arch=${platform#*/}
+    name="product-configurator-$version-$target-$arch.rpmodule"
+    GOOS="$target" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath \
+        -ldflags "-X main.version=$version -X main.pilotOnly=${PILOT_ONLY:-false}" -o "$work/module" ./modules/product-configurator
+    "$work/shop-module" pack --id product-configurator --version "$version" --executable "$work/module" \
+        --key "$key" --output "$work/$name" >/dev/null
+    "$work/shop-module" verify --artifact "$work/$name" --key "$work/signer.pem"
+done
+# Publish only verified files, never replacing an existing signed package.
+for file in "$work"/*.rpmodule; do
+    (set -C; cat "$file" > "$output/${file##*/}")
+done

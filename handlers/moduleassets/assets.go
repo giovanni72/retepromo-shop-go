@@ -12,8 +12,7 @@ func Show(r *web.Request) *web.Response {
 	svc := services.From(r)
 	client := svc.ModuleConfigurator
 	digest := r.PathValue("digest")
-	embedded := services.EmbeddedViews != nil && svc.ConfiguratorViews() == services.EmbeddedViews && services.EmbeddedViews.Digest == digest
-	if !embedded && (client == nil || client.Extension().Digest != digest) {
+	if client == nil || client.Extension().Digest != digest {
 		return web.Abort(http.StatusNotFound)
 	}
 	name := r.PathValue("file")
@@ -32,11 +31,7 @@ func Show(r *web.Request) *web.Response {
 	default:
 		return web.Abort(http.StatusNotFound)
 	}
-	data := services.EmbeddedAssets[name]
-	var err error
-	if !embedded {
-		data, err = client.Asset(r, name)
-	}
+	data, err := client.Asset(r, name)
 	if err != nil {
 		return web.Abort(http.StatusServiceUnavailable)
 	}

@@ -22,16 +22,10 @@ import (
 	"go.laravel.com/webtest"
 )
 
-func embeddedConfigurator() laraveltest.Option {
-	return laraveltest.Env(map[string]string{"SHOP_CONFIGURATOR": "embedded"})
-}
-
 func TestPrintCatalogManagement(t *testing.T) {
-	client := tests.NewAdmin(t, embeddedConfigurator())
-	checkCatalogManagement(t, client)
-}
-
-func checkCatalogManagement(t *testing.T, client *laraveltest.Client) {
+	client := tests.NewAdmin(t)
+	useRulesSocket(t, client)
+	client = withRulesVersion(client)
 	const base = "/admin/catalog/customizations"
 	client.Get(base).AssertRedirect("/admin/login")
 	admin := client.ActingAs(new(client.Create(factories.User.State(factories.Admin))))
@@ -105,8 +99,7 @@ func createPrintProduct(t *testing.T, shop, admin *laraveltest.Client, stock int
 }
 
 func TestPrintOffersFollowProductCodeTiersAndExclusions(t *testing.T) {
-	shop := tests.New(t, embeddedConfigurator())
-	admin := tests.AdminOnSharedDatabase(t, shop, embeddedConfigurator())
+	shop, admin := configuredClients(t)
 	operator := admin.Create(factories.User.State(factories.Admin))
 	admin = admin.ActingAs(&operator)
 	const public = "/products/maglia-stampa/customizations"
@@ -212,6 +205,7 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	input["prints"] = prints
 	admin.PutJSON("/admin/settings/artwork", map[string]any{"artwork_required": true}).AssertRedirect("/admin/settings?section=storefront")
 	shop.PostJSON(endpoint, input).AssertUnprocessable().AssertInvalid("artwork")
+	input["revision"] = quoteRevision(t, shop, lines)
 	payload, err := json.Marshal(input)
 	if err != nil {
 		t.Fatal(err)
@@ -231,7 +225,7 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	services.From(shop.Context()).Configurator = customization.New("disabled")
 	shop.Get(basket).AssertProp("quote.lines.0.configuration_locked", true).AssertProp("quote.lines.1.configuration_locked", true).AssertProp("quote.totals.gross", "0")
 	shop.AssertDatabaseCount("print_artworks", 1)
-	services.From(shop.Context()).Configurator = customization.New("embedded")
+	useRulesSocket(t, shop)
 	first := shop.Get(basket).AssertProp("quote.totals.gross", "13330").Prop[int64]("quote.lines.0.id")
 	assignment := db.Table("product_print_codes").WhereEq("product_id", product)
 	if _, err := assignment.Update(shop.Context(), db.Values{"minimum": 11}); err != nil {
@@ -257,6 +251,7 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	input["prints"] = []any{}
 	input["lines"] = []map[string]any{{"variant_id": large, "quantity": 2}}
 	input["total_gross"] = "2000"
+	input["revision"] = quoteRevision(t, shop, input["lines"])
 	shop.PostJSON(endpoint, input).AssertRedirect(basket)
 	shop.Get(basket).AssertProp("quote.totals.gross", "15330").AssertProp("quote.lines.2.quantity", 2)
 	enablePrintCheckout(t, admin)
@@ -321,7 +316,7 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	shop.Get(fmt.Sprintf("/checkout/receipt/%d", order)).AssertProp("order.snapshot.lines.0.prints.0.technique", "Serigrafia 1 colore").AssertProp("order.snapshot.lines.1.prints.0.format", "A3")
 	shop.AssertDatabaseHas("shop_order_stock_movements", db.Values{"order_id": order, "variant_id": large, "quantity": 8, "kind": "debit"}).AssertDatabaseCount("shop_cart_items", 0)
 	checkRetainedPrintPrice(t, admin, adminID, order, combo)
-	services.From(shop.Context()).Configurator = customization.New("embedded")
+	useRulesSocket(t, shop)
 	shop.WithHeader("Accept", "application/json").Upload(endpoint, fields, webtest.FakeImage("files[0]", "logo.png", 2, 2)).AssertUnprocessable().AssertInvalid("configuration")
 	shop.AssertDatabaseCount("shop_cart_items", 0).AssertDatabaseCount("print_artworks", 1)
 	shop.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": large, "quantity": 2}).AssertRedirect(basket)
@@ -381,7 +376,7 @@ func checkRetainedPrintPrice(t *testing.T, admin *laraveltest.Client, adminID, o
 	if _, err = combination.Update(ctx, db.Values{"active": false}); err != nil {
 		t.Fatal(err)
 	}
-	services.From(ctx).Configurator = customization.New("embedded")
+	useRulesSocket(t, admin)
 	draft.Details.V.Lines[0].Quantity -= 2
 	preview, err = checkout.PreviewAdminDraft(ctx, draft)
 	if err != nil || preview.Totals.Gross != 16210 {
@@ -417,7 +412,7 @@ func checkRetainedPrintPrice(t *testing.T, admin *laraveltest.Client, adminID, o
 		t.Fatal(err)
 	}
 	admin.Get(fmt.Sprintf("/admin/orders/%d", orderID)).AssertProp("order.snapshot.lines.0.prints.0.filename", "logo.png")
-	services.From(ctx).Configurator = customization.New("embedded")
+	useRulesSocket(t, admin)
 	if _, err = rate.Update(ctx, db.Values{"unit_cents": unit}); err != nil {
 		t.Fatal(err)
 	}
@@ -466,95 +461,79 @@ func TestAdminOrderDistinguishesIdenticallyNamedArtworkAfterRevision(t *testing.
 }
 
 func TestConfiguratorPrintRuns(t *testing.T) {
-	for _, external := range []bool{false, true} {
-		for _, split := range []bool{false, true} {
-			name := "one-run"
-			if split {
-				name = "two-runs"
-			}
-			if external {
-				name = "module-" + name
-			}
-			t.Run(name, func(t *testing.T) {
-				shop := tests.New(t, embeddedConfigurator())
-				admin := tests.AdminOnSharedDatabase(t, shop, embeddedConfigurator())
-				if external {
-					useRulesSocket(t, shop, admin)
-					shop = withRulesVersion(shop)
-					admin = withRulesVersion(admin)
-				}
-				admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
-				simple := catalogProductData("borsa", "BORSA")
-				simple["status"], simple["price"], simple["stock"] = "published", "12,20", 100
-				simple["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
-				admin.WithoutRedirects().PostJSON(productsPath, simple).AssertStatus(302)
-				shop.Get("/products/borsa").AssertProp("configurator", nil)
-				id := createPrintProduct(t, shop, admin, 100)
-				const product = "/products/maglia-stampa"
-				const basket = "/cart?country=IT"
-				path := fmt.Sprintf("%s/%d/customizations", productsPath, id)
-				large := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-L")
-				medium := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-M")
-				lines := []map[string]any{{"variant_id": large, "quantity": 30}, {"variant_id": medium, "quantity": 20}}
-				shop.Get(product).AssertProp("configurator.minimum", nil)
-				shop.PostJSON(product+"/quote", map[string]any{"lines": lines}).AssertJSONPath("goods_gross", "54000").AssertJSONPath("options", []any{})
-				front := catalogID(t, admin, "print_positions", "name", "Fronte")
-				technique := catalogID(t, admin, "print_types", "name", "Serigrafia 1 colore")
-				assign := func(code string) int64 {
-					t.Helper()
-					codeID := catalogID(t, admin, "print_codes", "code", code)
-					combo, err := db.Table("print_combinations").WhereEq("code_id", codeID).WhereEq("position_id", front).WhereEq("type_id", technique).Value[int64](shop.Context(), "id")
-					if err != nil {
-						t.Fatal(err)
-					}
-					if _, err = db.Table("print_combinations").WhereEq("code_id", codeID).Where("id", "<>", combo).Update(shop.Context(), db.Values{"active": false}); err != nil {
-						t.Fatal(err)
-					}
-					if _, err = db.Table("print_prices").WhereEq("combination_id", combo).Update(shop.Context(), db.Values{"setup_cents": 500}); err != nil {
-						t.Fatal(err)
-					}
-					admin.PutJSON(path, map[string]any{"code_id": codeID, "minimum": 3, "revision": admin.Get(path).Prop[int64]("revision")}).AssertRedirect(path)
-					return combo
-				}
-				assign("A2")
-				shop.PostJSON(product+"/quote", map[string]any{"lines": lines}).AssertJSONPath("options.0.gross", "9000")
-				combo := assign("A1")
-				for _, prefix := range []string{"", "/en"} {
-					shop.Get(prefix+product).AssertProp("configurator.minimum", 3)
-					shop.PostJSON(prefix+product+"/quote", map[string]any{"lines": lines}).AssertJSONPath("goods_gross", "54000").AssertJSONPath("options.0.setup_gross", "500").AssertJSONPath("options.0.gross", "8000")
-				}
-				input := map[string]any{"product_id": id, "country": "IT", "currency": "EUR", "request_key": fmt.Sprintf("%032x", 1), "lines": lines, "prints": []map[string]any{{"combination_id": combo, "format": "A4"}}, "total_gross": "62000"}
-				add := func() {
-					t.Helper()
-					if external {
-						input["revision"] = shop.PostJSON(product+"/quote", map[string]any{"lines": input["lines"]}).AssertOK().JSON[struct {
-							Revision string `json:"revision"`
-						}]().Revision
-					}
-					shop.PostJSON("/cart/configurations", input).AssertRedirect(basket)
-				}
-				if split {
-					input["lines"], input["total_gross"] = lines[:1], "36200"
-					add()
-					input["request_key"], input["lines"], input["total_gross"] = fmt.Sprintf("%032x", 2), lines[1:], "28700"
-				}
-				add()
-				cartPage := shop.Get(basket).AssertProp("quote.lines.0.quantity", 30).AssertProp("quote.lines.1.quantity", 20).AssertProp("quote.lines.0.prints.0.format", "A4")
-				first := cartPage.Prop[string]("quote.lines.0.configuration_id")
-				second := cartPage.Prop[string]("quote.lines.1.configuration_id")
-				if first == "" || second == "" || (first == second) == split {
-					t.Fatal("raggruppamento tirature errato")
-				}
-				if split {
-					cartPage.AssertProp("quote.lines.0.prints.0.gross", "6200").AssertProp("quote.lines.1.prints.0.gross", "4700").AssertProp("quote.totals.gross", "64900").AssertProp("quote.totals.net", "53196").AssertProp("quote.totals.tax", "11704")
-					return
-				}
-				cartPage.AssertProp("quote.lines.0.prints.0.gross", "4800").AssertProp("quote.lines.1.prints.0.gross", "3200").AssertProp("quote.totals.gross", "62000").AssertProp("quote.totals.net", "50819").AssertProp("quote.totals.tax", "11181")
-				if !external {
-					recordConfiguratorBaseline(t, shop, admin, input)
-				}
-			})
+
+	for _, split := range []bool{false, true} {
+		name := "one-run"
+		if split {
+			name = "two-runs"
 		}
+		t.Run(name, func(t *testing.T) {
+			shop, admin := configuredClients(t)
+			admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+			simple := catalogProductData("borsa", "BORSA")
+			simple["status"], simple["price"], simple["stock"] = "published", "12,20", 100
+			simple["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+			admin.WithoutRedirects().PostJSON(productsPath, simple).AssertStatus(302)
+			shop.Get("/products/borsa").AssertProp("configurator", nil)
+			id := createPrintProduct(t, shop, admin, 100)
+			const product = "/products/maglia-stampa"
+			const basket = "/cart?country=IT"
+			path := fmt.Sprintf("%s/%d/customizations", productsPath, id)
+			large := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-L")
+			medium := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-M")
+			lines := []map[string]any{{"variant_id": large, "quantity": 30}, {"variant_id": medium, "quantity": 20}}
+			shop.Get(product).AssertProp("configurator.minimum", nil)
+			shop.PostJSON(product+"/quote", map[string]any{"lines": lines}).AssertJSONPath("goods_gross", "54000").AssertJSONPath("options", []any{})
+			front := catalogID(t, admin, "print_positions", "name", "Fronte")
+			technique := catalogID(t, admin, "print_types", "name", "Serigrafia 1 colore")
+			assign := func(code string) int64 {
+				t.Helper()
+				codeID := catalogID(t, admin, "print_codes", "code", code)
+				combo, err := db.Table("print_combinations").WhereEq("code_id", codeID).WhereEq("position_id", front).WhereEq("type_id", technique).Value[int64](shop.Context(), "id")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err = db.Table("print_combinations").WhereEq("code_id", codeID).Where("id", "<>", combo).Update(shop.Context(), db.Values{"active": false}); err != nil {
+					t.Fatal(err)
+				}
+				if _, err = db.Table("print_prices").WhereEq("combination_id", combo).Update(shop.Context(), db.Values{"setup_cents": 500}); err != nil {
+					t.Fatal(err)
+				}
+				admin.PutJSON(path, map[string]any{"code_id": codeID, "minimum": 3, "revision": admin.Get(path).Prop[int64]("revision")}).AssertRedirect(path)
+				return combo
+			}
+			assign("A2")
+			shop.PostJSON(product+"/quote", map[string]any{"lines": lines}).AssertJSONPath("options.0.gross", "9000")
+			combo := assign("A1")
+			for _, prefix := range []string{"", "/en"} {
+				shop.Get(prefix+product).AssertProp("configurator.minimum", 3)
+				shop.PostJSON(prefix+product+"/quote", map[string]any{"lines": lines}).AssertJSONPath("goods_gross", "54000").AssertJSONPath("options.0.setup_gross", "500").AssertJSONPath("options.0.gross", "8000")
+			}
+			input := map[string]any{"product_id": id, "country": "IT", "currency": "EUR", "request_key": fmt.Sprintf("%032x", 1), "lines": lines, "prints": []map[string]any{{"combination_id": combo, "format": "A4"}}, "total_gross": "62000"}
+			add := func() {
+				t.Helper()
+				input["revision"] = quoteRevision(t, shop, input["lines"])
+				shop.PostJSON("/cart/configurations", input).AssertRedirect(basket)
+			}
+			if split {
+				input["lines"], input["total_gross"] = lines[:1], "36200"
+				add()
+				input["request_key"], input["lines"], input["total_gross"] = fmt.Sprintf("%032x", 2), lines[1:], "28700"
+			}
+			add()
+			cartPage := shop.Get(basket).AssertProp("quote.lines.0.quantity", 30).AssertProp("quote.lines.1.quantity", 20).AssertProp("quote.lines.0.prints.0.format", "A4")
+			first := cartPage.Prop[string]("quote.lines.0.configuration_id")
+			second := cartPage.Prop[string]("quote.lines.1.configuration_id")
+			if first == "" || second == "" || (first == second) == split {
+				t.Fatal("raggruppamento tirature errato")
+			}
+			if split {
+				cartPage.AssertProp("quote.lines.0.prints.0.gross", "6200").AssertProp("quote.lines.1.prints.0.gross", "4700").AssertProp("quote.totals.gross", "64900").AssertProp("quote.totals.net", "53196").AssertProp("quote.totals.tax", "11704")
+				return
+			}
+			cartPage.AssertProp("quote.lines.0.prints.0.gross", "4800").AssertProp("quote.lines.1.prints.0.gross", "3200").AssertProp("quote.totals.gross", "62000").AssertProp("quote.totals.net", "50819").AssertProp("quote.totals.tax", "11181")
+			recordConfiguratorBaseline(t, shop, admin, input)
+		})
 	}
 }
 
@@ -577,7 +556,7 @@ func printCheckoutURL(t *testing.T, shop, admin *laraveltest.Client) string {
 func checkArtworkMerge(t *testing.T, shop *laraveltest.Client, fields url.Values) {
 	t.Helper()
 	customer := createVerifiedCustomer(t, shop, "printed-merge@example.test", models.PrivateCustomer)
-	guest := shop.NewBrowser()
+	guest := withRulesVersion(shop.NewBrowser())
 	guest.Upload("/cart/configurations", fields, webtest.FakeImage("files[0]", "merge.png", 2, 2)).AssertRedirect("/cart?country=IT")
 	id := guest.Get("/cart").Prop[string]("quote.lines.0.configuration_id")
 	svc := services.From(shop.Context())
@@ -586,10 +565,10 @@ func checkArtworkMerge(t *testing.T, shop *laraveltest.Client, fields url.Values
 	page := signed.Get("/cart").AssertProp("mergePending", false).AssertProp("quote.lines.0.configuration_id", id).AssertProp("quote.lines.1.configuration_id", id).AssertProp("quote.lines.1.configuration_locked", true)
 	target := catalogID(t, shop, "shop_carts", "customer_id", customer.ID)
 	shop.AssertDatabaseHas("print_artworks", db.Values{"configuration_id": id, "cart_id": target, "filename": "merge.png"})
-	svc.Configurator = customization.New("embedded")
+	useRulesSocket(t, shop)
 	signed.Get("/cart").AssertProp("quote.totals.gross", "13330").AssertProp("quote.lines.0.prints.0.filename", "merge.png")
 	svc.Configurator = customization.New("disabled")
 	signed.DeleteJSON(fmt.Sprintf("/cart/items/%d?configuration=true", page.Prop[int64]("quote.lines.0.id")), map[string]any{"revision": page.Prop[int64]("revision")}).AssertRedirect("/cart?country=IT")
 	shop.AssertDatabaseCount("print_artworks", 0).AssertDatabaseCount("shop_cart_items", 0)
-	svc.Configurator = customization.New("embedded")
+	useRulesSocket(t, shop)
 }

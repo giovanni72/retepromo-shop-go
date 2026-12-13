@@ -21,8 +21,6 @@ import (
 	"app/tests"
 )
 
-func init() { customization.RegisterEmbedded(rules.Evaluate) }
-
 func rulesSocket(t *testing.T, evaluate func(p.Request) p.Result) (*shopmodules.ConfiguratorClient, context.CancelFunc) {
 	t.Helper()
 	root, err := os.MkdirTemp("/tmp", "rp-rules-")
@@ -235,12 +233,6 @@ func useRulesSocket(t *testing.T, clients ...*laraveltest.Client) {
 	}
 }
 
-func TestConfiguratorModuleCatalogManagement(t *testing.T) {
-	admin := tests.NewAdmin(t)
-	useRulesSocket(t, admin)
-	checkCatalogManagement(t, withRulesVersion(admin))
-}
-
 func withRulesVersion(client *laraveltest.Client) *laraveltest.Client {
 	return client.WithHeader("X-Configurator-Version", services.From(client.Context()).ModuleConfigurator.Extension().Digest)
 }
@@ -292,4 +284,19 @@ func interruptPrintCheckout(t *testing.T, shop *laraveltest.Client, token string
 	shop.Get("/cart").AssertProp("quote.lines.0.configuration_locked", true).AssertProp("quote.lines.0.personalized", true)
 	useRulesSocket(t, shop)
 	shop.Get("/cart").AssertProp("quote.lines.0.prints.0.filename", "logo.png")
+}
+
+func configuredClients(t *testing.T) (*laraveltest.Client, *laraveltest.Client) {
+	t.Helper()
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	useRulesSocket(t, shop, admin)
+	return withRulesVersion(shop), withRulesVersion(admin)
+}
+
+func quoteRevision(t *testing.T, shop *laraveltest.Client, lines any) string {
+	t.Helper()
+	return shop.PostJSON("/products/maglia-stampa/quote", map[string]any{"lines": lines}).AssertOK().JSON[struct {
+		Revision string `json:"revision"`
+	}]().Revision
 }

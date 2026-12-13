@@ -433,6 +433,13 @@ async function refresh() {
                 >
                     {{ moduleInfo(module.id).action }}
                 </Link>
+                <p
+                    v-if="module.id === 'product-configurator' && module.required && module.readiness"
+                    class="text-sm text-zinc-700"
+                >
+                    Per continuare a vendere articoli ordinari anche se il configuratore è irraggiungibile, scegli
+                    «Rendi accessorio». Le configurazioni richiederanno comunque il ricalcolo.
+                </p>
                 <ModuleReadiness
                     v-if="module.required !== undefined"
                     :required="module.required"

@@ -23,18 +23,12 @@ type Engine interface {
 type Configurator struct {
 	state  State
 	engine Engine
-	remote bool
 }
 
 func New(mode string) Configurator {
 	switch mode {
-	case "", "absent":
+	case "", "absent", "auto":
 		return Configurator{}
-	case "embedded":
-		if evaluateEmbedded == nil {
-			return Configurator{state: Incompatible}
-		}
-		return Configurator{state: Ready, engine: embedded{}}
 	case "disabled":
 		return Configurator{state: Disabled}
 	case "unreachable", "module":
@@ -45,10 +39,10 @@ func New(mode string) Configurator {
 }
 
 func External(engine Engine) Configurator {
-	return Configurator{state: Ready, engine: engine, remote: true}
+	return Configurator{state: Ready, engine: engine}
 }
 
-func (c Configurator) External() bool { return c.remote }
+func (c Configurator) External() bool { return c.engine != nil }
 
 func (c Configurator) State() State {
 	if c.state == "" {
@@ -58,14 +52,3 @@ func (c Configurator) State() State {
 }
 
 func (c Configurator) Active() Engine { return c.engine }
-
-// Registered only by the optional transition build and the reference tests.
-var evaluateEmbedded func(p.Request) p.Result
-
-func RegisterEmbedded(fn func(p.Request) p.Result) { evaluateEmbedded = fn }
-
-type embedded struct{}
-
-func (embedded) Evaluate(_ context.Context, in p.Request) (p.Result, error) {
-	return evaluateEmbedded(in), nil
-}

@@ -319,7 +319,7 @@ func (s managedServices) moduleProbes(entries []shopmodules.Entry) ([]func(conte
 			if err != nil {
 				return nil, err
 			}
-			probes = append(probes, client.Ready)
+			probes = append(probes, client.ProbeDeployment)
 		case shopmodules.CatalogSource:
 			client, err := shopmodules.NewKoalaClient(s.moduleRoot, entry)
 			if err != nil {

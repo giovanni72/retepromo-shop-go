@@ -143,18 +143,30 @@ func TestConfiguratorPilot(t *testing.T) {
 		if len(probes) != 1 || !checkModuleProbes(t.Context(), probes) {
 			t.Fatal("module not ready")
 		}
-		fresh := services.New(config.NewEnv(map[string]string{shopmodules.RootEnv: modules}), nil)
+		settings := map[string]string{shopmodules.RootEnv: modules}
+		if strings.HasPrefix(entry.Version, "1.") {
+			settings["SHOP_CONFIGURATOR"] = "absent"
+		}
+		fresh := services.New(config.NewEnv(settings), nil)
 		if !fresh.ModulesReady(ctx) || fresh.ModuleConfigurator == nil {
 			t.Fatal("missing module on startup")
 		}
 		module := fresh.ModuleConfigurator
 		services.From(ctx).ModuleConfigurator = module
 		services.From(client.Context()).ModuleConfigurator = module
-		if entry.Version != "3.0.0" {
+		if strings.HasPrefix(entry.Version, "1.") {
 			page := shop.Get(product).AssertProp("productExtension.version", entry.Version).AssertProp("configurator", nil)
 			inventory := admin.Get(panel).AssertProp("inventory.modules.2.state", "ready").AssertProp("inventory.modules.2.extension.digest", entry.Digest)
 			check(os.WriteFile(filepath.Join(dir, entry.Version+"-product.html"), []byte(page.Body), 0600))
 			check(os.WriteFile(filepath.Join(dir, entry.Version+"-admin.html"), []byte(inventory.Body), 0600))
+		}
+		if strings.HasPrefix(entry.Version, "3.") {
+			if fresh.ConfiguratorState(ctx) != "ready" {
+				t.Fatal("enabled configuration was not auto-detected")
+			}
+			for _, surface := range []*laraveltest.Client{shop, admin} {
+				services.From(surface.Context()).Configurator = fresh.Configurator
+			}
 		}
 		check(os.MkdirAll(filepath.Join(dir, entry.Digest), 0700))
 		base := "/module-assets/product-configurator/" + entry.Digest + "/"
@@ -223,6 +235,27 @@ func TestConfiguratorPilot(t *testing.T) {
 		t.Fatal("missing quote revision")
 	}
 	shop.PostJSON("/cart/configurations", map[string]any{"lines": lines, "revision": revision, "product_id": id, "country": "IT", "currency": "EUR", "total_gross": "2400", "request_key": "0123456789abcdef0123456789abcdef"}).AssertRedirect("/cart?country=IT")
+	var orders []int64
+	if os.Getenv("CONFIGURATOR_BROWSER") == "1" {
+		path := configuratorCheckout(t, admin)
+		orders = append(orders, configuratorOrder(t, shop, path, rulesEntry.Digest, id, variant, 300))
+		admin.PutJSON(panel+"/readiness", map[string]any{"id": rulesEntry.ID, "digest": rulesEntry.Digest, "installation": rulesEntry.InstallationID(), "required": false, "password": password}).AssertStatus(204)
+		stop()
+		if !runtime.ModulesReady(ctx) || runtime.ConfiguratorState(ctx) == "ready" {
+			t.Fatal("optional outage")
+		}
+		admin.Travel(2 * time.Minute)
+		upgrade := activate(upload("3.1.0"))
+		stop = start(upgrade)
+		browserConfigurator(t, shop.NewBrowser(), admin, id, product, "Preventivo di prova B")
+		shop.PostJSON("/products/polo/quote", map[string]any{"lines": lines}).AssertStatus(409)
+		orders = append(orders, configuratorOrder(t, shop, path, upgrade.Digest, id, variant, 400))
+		stop()
+		check(s.changeModule(active, upgrade, rulesEntry, ""))
+		stop = start(rulesEntry)
+		browserConfigurator(t, shop.NewBrowser(), admin, id, product, "Calcola preventivo")
+		shop.PostJSON("/products/polo/quote", map[string]any{"lines": lines}).AssertOK().AssertJSONPath("options.0.gross", "300")
+	}
 	stop()
 	disabled := operate(rulesEntry, releaseagent.ModuleDisable)
 	admin.Get(panel).AssertProp("inventory.modules.2.state", "disabled")
@@ -232,4 +265,23 @@ func TestConfiguratorPilot(t *testing.T) {
 	if fresh.ModuleConfigurator != nil || !fresh.ModulesReady(ctx) {
 		t.Fatal("unexpected services after removal")
 	}
+	for _, surface := range []*laraveltest.Client{shop, admin} {
+		svc := services.From(surface.Context())
+		svc.ModuleConfigurator = nil
+		svc.Configurator = fresh.Configurator
+	}
+	shop.Get(product).AssertProp("configurator", nil)
+	for i, order := range orders {
+		admin.Get(fmt.Sprintf("/admin/orders/%d", order)).AssertProp("order.snapshot.lines.0.prints.0.gross", fmt.Sprint(300+i*100)).AssertProp("order.snapshot.lines.0.prints.0.position", "Fronte")
+	}
+	reinstalled := operate(activate(upload("3.0.0")), releaseagent.ModuleEnable)
+	if reinstalled.InstallationID() == rulesEntry.InstallationID() {
+		t.Fatal("reused installation")
+	}
+	stop = start(reinstalled)
+	if len(orders) > 0 {
+		shop.PostJSON("/products/polo/quote", map[string]any{"lines": lines}).AssertOK().AssertJSONPath("options.0.gross", "300")
+		admin.Get(panel).AssertProp("inventory.modules.2.required", true)
+	}
+	stop()
 }

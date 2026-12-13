@@ -108,6 +108,30 @@ func (c *ConfiguratorClient) contract(ctx context.Context) (ExtensionContract, e
 	return info, nil
 }
 
+// ProbeDeployment checks the executable and both signed assets before traffic reopens.
+// Keep routine readiness checks inexpensive.
+func (c *ConfiguratorClient) ProbeDeployment(ctx context.Context) error {
+	info, err := c.contract(ctx)
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"pilot.js", "pilot.css"} {
+		if _, err := c.Asset(ctx, name); err != nil {
+			return err
+		}
+	}
+	if info.UI == 2 {
+		result, err := c.Evaluate(ctx, p.Request{Operation: "select", Runs: []p.Run{{Quantity: 1}}})
+		if err != nil {
+			return err
+		}
+		if len(result.Selections) != 1 || result.Issue != nil {
+			return ErrContract
+		}
+	}
+	return nil
+}
+
 func (c *ConfiguratorClient) Pilot(ctx context.Context) bool {
 	info, err := c.contract(ctx)
 	return err == nil && info.UI == 1
