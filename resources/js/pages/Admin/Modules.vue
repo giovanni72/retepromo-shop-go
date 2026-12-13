@@ -6,11 +6,13 @@ import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
 import { toast } from '../../components/toast';
+import Alert from '../../components/Alert.vue';
 import Badge from '../../components/Badge.vue';
 import Button from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
 import FormFile from '../../components/FormFile.vue';
 import Icon from '../../components/Icon.vue';
+import type { IconName } from '../../components/icons';
 import Tabs, { type TabItem } from '../../components/Tabs.vue';
 import ModulePublishers from '../../components/admin/ModulePublishers.vue';
 import ModuleReadiness from '../../components/admin/ModuleReadiness.vue';
@@ -26,36 +28,56 @@ const states = {
     unknown: { label: 'Stato sconosciuto', variant: 'secondary' },
 } as const;
 
-const modules = {
+type ModuleInfo = {
+    name: string;
+    description: string;
+    href: string;
+    action: string;
+    icon: IconName;
+    tone: string;
+};
+
+const modules: Record<string, ModuleInfo> = {
     stripe: {
         name: 'Stripe',
         description: 'Pagamenti con carta, verifica degli incassi e rimborsi.',
         href: '/admin/catalog/checkout-methods',
         action: 'Spedizioni e pagamenti',
+        icon: 'card',
+        tone: 'from-indigo-50 to-indigo-100 text-indigo-700 ring-indigo-600/15',
     },
     'product-configurator': {
         name: 'Configuratore prodotti',
         description: 'Preventivi per prodotti con varianti, codici stampa e listini.',
         href: '',
         action: '',
+        icon: 'sliders',
+        tone: 'from-mare-500/5 to-mare-500/15 text-mare-800 ring-mare-600/15',
     },
     'koala-import': {
         name: 'Importazione Koala',
         description: 'Prodotti, categorie, marchi e immagini dalla sorgente Koala.',
         href: '/admin/settings/koala',
         action: 'Impostazioni sorgente',
+        icon: 'box',
+        tone: 'from-amber-50 to-amber-100 text-amber-800 ring-amber-600/15',
     },
-} as const;
+};
 
-function moduleInfo(id: string) {
-    if (id === 'stripe' || id === 'koala-import' || id === 'product-configurator') return modules[id];
-    return {
-        name: id,
-        description: 'Modulo di pagamento online.',
-        href: '/admin/catalog/checkout-methods',
-        action: 'Spedizioni e pagamenti',
-    };
+function moduleInfo(id: string): ModuleInfo {
+    return (
+        modules[id] ?? {
+            name: id,
+            description: 'Modulo di pagamento online.',
+            href: '/admin/catalog/checkout-methods',
+            action: 'Spedizioni e pagamenti',
+            icon: 'card',
+            tone: 'from-zinc-50 to-zinc-100 text-zinc-700 ring-zinc-600/15',
+        }
+    );
 }
+
+const coreFeatures = ['Catalogo', 'Clienti', 'Carrello', 'Ordini', 'Fiscalità', 'Contenuti'];
 
 const actions = {
     enable: 'Abilita',
@@ -76,6 +98,15 @@ const phases = {
     failed: 'Operazione non riuscita',
     recovery: 'Serve il ripristino sul server',
 } as const;
+
+const steps = ['queued', 'preparing', 'stopping', 'activating', 'starting'] as const;
+
+function stepState(phase: keyof typeof phases, step: (typeof steps)[number]) {
+    const current = steps.indexOf(phase as (typeof steps)[number]);
+    const index = steps.indexOf(step);
+    if (current < 0) return phase === 'succeeded' ? 'done' : 'idle';
+    return index < current ? 'done' : index === current ? 'current' : 'idle';
+}
 
 type Proposal = {
     id: string;
@@ -310,163 +341,227 @@ async function refresh() {
 <template>
     <Head title="Moduli" />
 
-    <div class="grid w-full max-w-6xl min-w-0 grid-cols-1 gap-4" :aria-busy="refreshing">
-        <p v-if="refreshError" role="alert" class="text-sm text-red-700">{{ refreshError }}</p>
-
-        <p v-if="inventory.registry === 'unconfigured'" class="text-sm text-zinc-600">
+    <div class="grid w-full max-w-6xl min-w-0 grid-cols-1 gap-5" :aria-busy="refreshing">
+        <Alert v-if="refreshError" tone="error">{{ refreshError }}</Alert>
+        <Alert v-if="inventory.registry === 'unconfigured'">
             Per installare i moduli configura il registro sul server.
-        </p>
-        <p v-else-if="inventory.registry === 'invalid'" role="alert" class="text-sm text-red-700">
+        </Alert>
+        <Alert v-else-if="inventory.registry === 'invalid'" tone="error">
             Il registro dei moduli non è leggibile. Verifica la configurazione sul server.
-        </p>
-
-        <p v-if="inventory.readinessError" role="alert" class="text-sm text-red-700">
+        </Alert>
+        <Alert v-if="inventory.readinessError" tone="error">
             La configurazione di disponibilità è illeggibile. I moduli abilitati sono trattati come necessari.
-        </p>
+        </Alert>
 
         <div
             v-if="operation && operation.phase !== 'succeeded'"
             ref="operationStatus"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3"
-            :class="pending ? 'border-cielo-300 bg-cielo-200/40' : 'border-red-200 bg-red-50'"
+            class="surface-frame grid gap-4 overflow-hidden p-4 sm:px-6"
+            :class="pending ? 'border-cielo-300' : 'border-corallo-200 bg-corallo-200/10'"
         >
-            <p role="status" class="text-sm text-zinc-700">
-                <strong>{{ moduleInfo(operation.proposal.id).name }}</strong> · {{ phases[operation.phase] }}
-                <span v-if="operation.phase === 'failed' && inventory.job?.incompatible">
-                    · Configuratore incompatibile. Verifica le versioni di API, interfaccia e schema prima di installare
-                    un altro pacchetto.</span
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-3">
+                    <span
+                        class="grid size-9 shrink-0 place-items-center rounded-full"
+                        :class="pending ? 'bg-cielo-200/60 text-cielo-900' : 'bg-corallo-200/60 text-corallo-800'"
+                    >
+                        <Icon
+                            :name="pending ? 'refresh' : 'warning'"
+                            size="md"
+                            :class="{ 'motion-safe:animate-spin': pending }"
+                        />
+                    </span>
+                    <p role="status" class="min-w-0 text-sm text-zinc-700">
+                        <strong class="font-semibold text-zinc-950">{{
+                            moduleInfo(operation.proposal.id).name
+                        }}</strong>
+                        · {{ actions[operation.proposal.action] }} · {{ phases[operation.phase] }}
+                        <span v-if="operation.phase === 'failed' && inventory.job?.incompatible" class="block">
+                            Configuratore incompatibile. Verifica le versioni di API, interfaccia e schema prima di
+                            installare un altro pacchetto.</span
+                        >
+                    </p>
+                </div>
+                <Button
+                    v-if="operation.phase === 'failed' && inventory.retry"
+                    type="button"
+                    size="sm"
+                    variant="sabbia"
+                    icon="refresh"
+                    :disabled="uploading || submitting"
+                    @click="chooseRetry"
                 >
-            </p>
-            <Button
-                v-if="operation.phase === 'failed' && inventory.retry"
-                type="button"
-                size="sm"
-                variant="sabbia"
-                :disabled="uploading || submitting"
-                @click="chooseRetry"
-            >
-                Riprova
-            </Button>
+                    Riprova
+                </Button>
+            </div>
+            <ol v-if="pending" class="grid grid-cols-5 gap-1.5" aria-hidden="true">
+                <li v-for="step in steps" :key="step" class="grid gap-1.5">
+                    <span
+                        class="h-1 rounded-full transition-colors duration-300"
+                        :class="{
+                            'bg-cielo-700': stepState(operation.phase, step) === 'done',
+                            'bg-cielo-700 motion-safe:animate-pulse': stepState(operation.phase, step) === 'current',
+                            'bg-zinc-200': stepState(operation.phase, step) === 'idle',
+                        }"
+                    ></span>
+                    <span
+                        class="hidden truncate text-xs sm:block"
+                        :class="stepState(operation.phase, step) === 'idle' ? 'text-zinc-400' : 'text-zinc-700'"
+                        >{{ phases[step] }}</span
+                    >
+                </li>
+            </ol>
         </div>
 
         <Tabs v-model="section" label="Gestione moduli" :items="tabs">
             <template #panel-modules>
-                <div class="surface-frame divide-y divide-zinc-200">
-                    <header class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-                        <h2 class="text-base font-semibold text-zinc-950">Moduli del negozio</h2>
+                <div class="grid gap-5">
+                    <header class="flex flex-wrap items-end justify-between gap-3">
+                        <div class="grid gap-0.5">
+                            <h2 class="text-base font-semibold text-zinc-950">Moduli del negozio</h2>
+                            <p class="text-sm text-zinc-600">Estensioni installate, stato e disponibilità.</p>
+                        </div>
                         <Button size="sm" icon="refresh" variant="secondary" :disabled="refreshing" @click="refresh">{{
                             refreshing ? 'Verifica in corso…' : 'Aggiorna stato'
                         }}</Button>
                     </header>
-                    <article
-                        v-for="module in inventory.modules"
-                        :key="module.id"
-                        class="grid min-w-0 grid-cols-1 gap-3 p-4 sm:px-6 sm:py-5"
-                    >
-                        <div class="flex flex-wrap items-start gap-x-4 gap-y-3">
-                            <div class="flex min-w-0 flex-1 basis-96 items-start gap-3">
-                                <span
-                                    class="grid size-10 shrink-0 place-items-center rounded-xl"
-                                    :class="
-                                        module.id === 'stripe'
-                                            ? 'bg-indigo-50 text-indigo-700'
-                                            : module.id === 'koala-import'
-                                              ? 'bg-amber-50 text-amber-800'
-                                              : 'bg-mare-600/10 text-mare-800'
-                                    "
-                                >
-                                    <Icon
-                                        :name="
-                                            module.id === 'stripe'
-                                                ? 'card'
-                                                : module.id === 'koala-import'
-                                                  ? 'box'
-                                                  : 'sliders'
-                                        "
-                                    />
-                                </span>
-                                <div class="grid min-w-0 gap-1">
-                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                        <h3 class="font-semibold wrap-anywhere text-zinc-950">
-                                            {{ moduleInfo(module.id).name }}
-                                        </h3>
-                                        <Badge dot :variant="states[module.state].variant">{{
+
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                        <article
+                            v-for="module in inventory.modules"
+                            :key="module.id"
+                            class="surface-frame flex min-w-0 flex-col transition-shadow hover:shadow-sm"
+                            :class="[
+                                module.extension ? 'lg:col-span-2' : '',
+                                module.state === 'ready' ? 'ring-1 ring-mare-600/10' : '',
+                            ]"
+                        >
+                            <div class="flex min-w-0 grow flex-col gap-4 p-5">
+                                <div class="flex min-w-0 items-start gap-4">
+                                    <span
+                                        class="grid size-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br ring-1 ring-inset"
+                                        :class="[
+                                            moduleInfo(module.id).tone,
+                                            ['not_installed', 'disabled'].includes(module.state)
+                                                ? 'opacity-60 grayscale'
+                                                : '',
+                                        ]"
+                                    >
+                                        <Icon :name="moduleInfo(module.id).icon" />
+                                    </span>
+                                    <div class="grid min-w-0 flex-1 gap-1.5">
+                                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                                            <h3 class="font-semibold wrap-anywhere text-zinc-950">
+                                                {{ moduleInfo(module.id).name }}
+                                            </h3>
+                                            <span
+                                                v-if="module.version"
+                                                class="rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] leading-4 text-zinc-600 tabular-nums"
+                                                :aria-label="`Versione ${module.version}`"
+                                                >v{{ module.version }}</span
+                                            >
+                                        </div>
+                                        <Badge dot :variant="states[module.state].variant" class="w-fit">{{
                                             states[module.state].label
                                         }}</Badge>
                                     </div>
-                                    <p class="text-sm text-zinc-600">{{ moduleInfo(module.id).description }}</p>
-                                    <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-                                        <span v-if="module.version" class="text-zinc-500 tabular-nums"
-                                            >Versione {{ module.version }}</span
-                                        >
-                                        <Link
-                                            v-if="moduleInfo(module.id).href && can('settings.read')"
-                                            :href="moduleInfo(module.id).href"
-                                            class="inline-flex items-center gap-1 font-semibold text-mare-800 hover:underline"
-                                            >{{ moduleInfo(module.id).action }} <Icon name="external" size="sm"
-                                        /></Link>
-                                    </div>
+                                </div>
+                                <p class="text-sm leading-6 text-zinc-600">{{ moduleInfo(module.id).description }}</p>
+
+                                <div
+                                    v-if="module.pricing_engine || module.extension || module.required !== undefined"
+                                    class="grid min-w-0 gap-3"
+                                >
+                                    <p
+                                        v-if="module.pricing_engine"
+                                        class="flex w-fit items-center gap-1.5 rounded-full bg-mare-500/10 px-2.5 py-1 text-xs font-medium text-mare-800"
+                                    >
+                                        <Icon name="check" size="sm" />Motore attivo per preventivi e listini
+                                    </p>
+                                    <ModuleMount
+                                        v-if="module.extension"
+                                        surface="admin"
+                                        :extension="module.extension"
+                                        :locale="locale"
+                                        theme="admin"
+                                        @refresh="refresh"
+                                    />
+                                    <ModuleReadiness
+                                        v-if="module.required !== undefined"
+                                        :required="module.required"
+                                        :change="submission ? undefined : module.readiness"
+                                        @changed="refresh"
+                                    />
                                 </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-3 sm:pt-1">
-                                <Button
-                                    v-for="proposal in module.actions"
-                                    :key="proposal.action"
-                                    size="sm"
-                                    :variant="
-                                        proposal.action === 'remove'
-                                            ? 'danger-text'
-                                            : ['enable', 'install', 'update'].includes(proposal.action)
-                                              ? 'primary'
-                                              : 'secondary'
-                                    "
-                                    :disabled="uploading || submitting || !!submission"
-                                    @click="choose(proposal)"
-                                    >{{ actions[proposal.action] }}</Button
-                                >
-                                <Button
-                                    v-if="
-                                        module.state === 'not_installed' &&
-                                        !module.actions?.length &&
-                                        inventory.packages &&
-                                        !submission
-                                    "
-                                    size="sm"
-                                    variant="secondary"
-                                    icon="plus"
-                                    @click="openPackages"
-                                    >Carica pacchetto</Button
-                                >
-                            </div>
-                        </div>
-                        <div
-                            v-if="module.pricing_engine || module.extension || module.required !== undefined"
-                            class="grid min-w-0 gap-2 sm:ml-[3.25rem]"
-                        >
-                            <p v-if="module.pricing_engine" class="flex items-center gap-1.5 text-sm text-mare-800">
-                                <Icon name="check" size="md" />Motore attivo per preventivi e listini
-                            </p>
-                            <ModuleMount
-                                v-if="module.extension"
-                                surface="admin"
-                                :extension="module.extension"
-                                :locale="locale"
-                                theme="admin"
-                                @refresh="refresh"
-                            />
 
-                            <ModuleReadiness
-                                v-if="module.required !== undefined"
-                                :required="module.required"
-                                :change="submission ? undefined : module.readiness"
-                                @changed="refresh"
-                            />
+                            <footer
+                                v-if="
+                                    module.actions?.length ||
+                                    (moduleInfo(module.id).href && can('settings.read')) ||
+                                    (module.state === 'not_installed' && inventory.packages && !submission)
+                                "
+                                class="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-zinc-100 bg-zinc-50/70 px-5 py-3"
+                            >
+                                <Link
+                                    v-if="moduleInfo(module.id).href && can('settings.read')"
+                                    :href="moduleInfo(module.id).href"
+                                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-mare-800 hover:underline"
+                                    ><Icon name="settings" size="sm" />{{ moduleInfo(module.id).action }}</Link
+                                >
+                                <span v-else></span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        v-for="proposal in module.actions"
+                                        :key="proposal.action"
+                                        size="sm"
+                                        :variant="
+                                            proposal.action === 'remove'
+                                                ? 'danger-text'
+                                                : ['enable', 'install', 'update'].includes(proposal.action)
+                                                  ? 'primary'
+                                                  : 'secondary'
+                                        "
+                                        :class="proposal.action === 'remove' ? 'px-2 text-xs' : ''"
+                                        :disabled="uploading || submitting || !!submission"
+                                        @click="choose(proposal)"
+                                        >{{ actions[proposal.action] }}</Button
+                                    >
+                                    <Button
+                                        v-if="
+                                            module.state === 'not_installed' &&
+                                            !module.actions?.length &&
+                                            inventory.packages &&
+                                            !submission
+                                        "
+                                        size="sm"
+                                        variant="secondary"
+                                        icon="plus"
+                                        @click="openPackages"
+                                        >Carica pacchetto</Button
+                                    >
+                                </div>
+                            </footer>
+                        </article>
+                    </div>
+
+                    <section
+                        class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-dashed border-zinc-300 px-5 py-4"
+                    >
+                        <div class="grid gap-0.5">
+                            <h3 class="text-sm font-semibold text-zinc-900">Incluso in RetePromo Shop</h3>
+                            <p class="text-xs text-zinc-600">Funzioni di base sempre attive, senza moduli.</p>
                         </div>
-                    </article>
-                    <footer class="rounded-b-xl bg-zinc-50 px-4 py-3 text-xs leading-5 text-zinc-600 sm:px-6">
-                        <strong class="font-semibold text-zinc-800">RetePromo Shop</strong> include catalogo, clienti,
-                        carrello, ordini, fiscalità e contenuti.
-                    </footer>
+                        <ul class="flex flex-wrap gap-1.5 sm:ml-auto">
+                            <li
+                                v-for="feature in coreFeatures"
+                                :key="feature"
+                                class="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700"
+                            >
+                                <Icon name="check" size="sm" class="text-mare-600" />{{ feature }}
+                            </li>
+                        </ul>
+                    </section>
                 </div>
             </template>
             <template #panel-install>
@@ -489,18 +584,20 @@ async function refresh() {
                                     required
                                 />
                             </fieldset>
-                            <p v-if="uploadError" role="alert" class="text-sm text-red-700">{{ uploadError }}</p>
-                            <Button type="submit" class="w-fit" :disabled="!packageFile || uploading || submitting">{{
-                                uploading ? 'Verifica in corso…' : 'Verifica pacchetto'
-                            }}</Button>
+                            <Alert v-if="uploadError" tone="error">{{ uploadError }}</Alert>
+                            <Button
+                                type="submit"
+                                icon="check"
+                                class="w-fit"
+                                :disabled="!packageFile || uploading || submitting"
+                                >{{ uploading ? 'Verifica in corso…' : 'Verifica pacchetto' }}</Button
+                            >
                         </form>
                     </template>
-                    <p v-else-if="inventory.installation === 'cli'" class="text-sm text-zinc-700">
+                    <Alert v-else-if="inventory.installation === 'cli'">
                         L’installazione e l’aggiornamento dei moduli sono disponibili solo da terminale.
-                    </p>
-                    <p v-else class="text-sm text-zinc-600">
-                        Il caricamento dei pacchetti non è disponibile al momento.
-                    </p>
+                    </Alert>
+                    <Alert v-else tone="warning">Il caricamento dei pacchetti non è disponibile al momento.</Alert>
                     <Link
                         v-if="inventory.installation"
                         href="/admin/settings?section=modules"
@@ -522,7 +619,7 @@ async function refresh() {
             v-if="selected"
             ref="confirmation"
             aria-labelledby="module-confirmation-title"
-            class="m-auto max-h-[92dvh] w-[min(94vw,34rem)] overflow-auto rounded-xl bg-white p-5 shadow-xl backdrop:bg-zinc-950/60"
+            class="m-auto max-h-[92dvh] w-[min(94vw,34rem)] overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-zinc-900/5 backdrop:bg-zinc-950/50 backdrop:backdrop-blur-sm"
             @cancel.prevent="!submitting && cancel()"
         >
             <div class="grid gap-4">
@@ -553,9 +650,12 @@ async function refresh() {
                         </p>
                     </template>
                 </div>
-                <dl v-if="packagePreview" class="grid gap-3 text-sm text-zinc-700 sm:grid-cols-2">
+                <dl
+                    v-if="packagePreview"
+                    class="grid gap-3 rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700 ring-1 ring-zinc-200 ring-inset sm:grid-cols-2"
+                >
                     <div>
-                        <dt class="font-semibold">Versione</dt>
+                        <dt class="text-xs font-medium text-zinc-500">Versione</dt>
                         <dd>
                             <template v-if="packagePreview.current_version"
                                 >{{ packagePreview.current_version }} →
@@ -564,11 +664,11 @@ async function refresh() {
                         </dd>
                     </div>
                     <div>
-                        <dt class="font-semibold">Piattaforma</dt>
+                        <dt class="text-xs font-medium text-zinc-500">Piattaforma</dt>
                         <dd>{{ packagePreview.platform }}</dd>
                     </div>
                     <div class="sm:col-span-2">
-                        <dt class="font-semibold">Impronta del firmatario autorizzato</dt>
+                        <dt class="text-xs font-medium text-zinc-500">Impronta del firmatario autorizzato</dt>
                         <dd class="font-mono text-xs break-all">{{ packagePreview.signer_sha256 }}</dd>
                     </div>
                 </dl>

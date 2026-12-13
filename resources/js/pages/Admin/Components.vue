@@ -3,6 +3,7 @@ import { Head, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import Accordion, { type AccordionItem } from '../../components/Accordion.vue';
+import Alert from '../../components/Alert.vue';
 import Badge from '../../components/Badge.vue';
 import Button, { type ButtonVariant } from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
@@ -215,6 +216,18 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
             <Badge variant="primary" dot>Completato</Badge>
             <Badge variant="cielo" dot>In lavorazione</Badge>
             <Badge dot>Bozza</Badge>
+        </div>
+    </Card>
+
+    <Card title="Avvisi">
+        <div class="grid gap-3">
+            <Alert>Per installare i moduli configura il registro sul server.</Alert>
+            <Alert tone="warning">Il caricamento dei pacchetti non è disponibile al momento.</Alert>
+            <Alert tone="error">
+                <strong class="font-semibold">Operazione non riuscita</strong>
+                <span>Verifica la configurazione e riprova.</span>
+                <template #actions><Button size="sm" variant="sabbia">Riprova</Button></template>
+            </Alert>
         </div>
     </Card>
 
