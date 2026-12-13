@@ -621,6 +621,7 @@ Ogni processo legge la scelta e il registro all'avvio.
 Il profilo temporaneo `configurator_embedded` è stato rimosso. Prima di
 aggiornare un impianto che lo usa, predisponi il passaggio al pacchetto
 e conserva il vecchio binario per il ritorno alla versione precedente.
+Consulta il [collaudo di migrazione e la procedura di rientro](docs/configuratore-fase-7/README.md).
 
 La [fase 5](docs/configuratore-fase-5.md) introduce la verifica dei carrelli coinvolti
 prima della disattivazione dal pannello Moduli.

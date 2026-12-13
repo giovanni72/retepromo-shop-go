@@ -572,3 +572,29 @@ func checkArtworkMerge(t *testing.T, shop *laraveltest.Client, fields url.Values
 	shop.AssertDatabaseCount("print_artworks", 0).AssertDatabaseCount("shop_cart_items", 0)
 	useRulesSocket(t, shop)
 }
+
+func TestConfiguredQuoteAppliesDestinationTaxToNetPrintAndGoods(t *testing.T) {
+	shop, admin := configuredClients(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	const taxes = "/admin/catalog/taxes"
+	admin.PutJSON(taxes+"/settings", withFiscalRevision(t, admin, map[string]any{"country": "IT", "price_mode": "exclusive"})).AssertRedirect(taxes)
+	admin.PostJSON(taxes+"/rates", withFiscalRevision(t, admin, map[string]any{"name": "IVA prova", "percentage": "7,25", "active": true})).AssertRedirect(taxes)
+	class := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	rate := catalogID(t, admin, "catalog_tax_rates", "name", "IVA prova")
+	admin.PostJSON(taxes+"/rules", withFiscalRevision(t, admin, map[string]any{"class_id": class, "rate_id": rate, "country": "DE"})).AssertRedirect(taxes)
+	product := createPrintProduct(t, shop, admin, 100)
+	code := catalogID(t, admin, "print_codes", "code", "A1")
+	path := fmt.Sprintf("%s/%d/customizations", productsPath, product)
+	admin.PutJSON(path, map[string]any{"code_id": code, "minimum": 3, "revision": admin.Get(path).Prop[int64]("revision")}).AssertRedirect(path)
+	if _, err := db.Table("print_prices").WhereRaw("combination_id IN (SELECT id FROM print_combinations WHERE code_id=?)", code).Update(shop.Context(), db.Values{"setup_cents": 500, "unit_cents": 150}); err != nil {
+		t.Fatal(err)
+	}
+	variant := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-L")
+	lines := []map[string]any{{"variant_id": variant, "quantity": 10}}
+	for _, tc := range []struct{ country, goods, printing, setup string }{
+		{"IT", "12200", "2440", "610"}, {"DE", "10725", "2145", "536"},
+	} {
+		shop.PostJSON("/products/maglia-stampa/quote", map[string]any{"country": tc.country, "lines": lines}).AssertOK().
+			AssertJSONPath("goods_gross", tc.goods).AssertJSONPath("options.0.gross", tc.printing).AssertJSONPath("options.0.setup_gross", tc.setup)
+	}
+}

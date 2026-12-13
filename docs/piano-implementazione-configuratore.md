@@ -2,7 +2,7 @@
 
 13 dicembre 2026 · Base di analisi `33cf4e0` · [Report di fattibilità](fattibilita-pacchetto-configuratore.md)
 
-**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md), [3](configuratore-fase-3.md), [4](configuratore-fase-4.md) e [5](configuratore-fase-5.md) sono completate in locale. La [fase 6](configuratore-fase-6.md) è verificata in locale su macOS e Linux ARM64. Resta la migrazione della fase 7.
+**Decisione** — Soluzione 3. Un pacchetto firmato installabile dal pannello contiene l'intero configuratore, compresi preventivo neutro, selezione multipla, stampa, grafica e amministrazione. I pacchetti base rimangono sempre presenti. La [fase 0](configuratore-fase-0/README.md) è completata. Le fasi 1, [2](configuratore-fase-2.md), [3](configuratore-fase-3.md), [4](configuratore-fase-4.md) e [5](configuratore-fase-5.md) sono completate in locale. La [fase 6](configuratore-fase-6.md) è verificata in locale su macOS e Linux ARM64. La [fase 7](configuratore-fase-7/README.md) è stata collaudata su copie isolate. La migrazione di un impianto reale resta separata.
 
 **Prova decisiva di indipendenza** — Compilare lo shop senza sorgenti premium, registrare le impronte del binario e degli asset base, installare il pacchetto A, aggiornarlo a B con una modifica visibile e una regola di prezzo diversa, tornare ad A e rimuoverlo. Le impronte dello shop devono rimanere identiche. Il supervisore può riavviare i servizi. Gli ordini acquisiti con entrambe le versioni devono restare consultabili.
 
@@ -125,7 +125,7 @@ node tests/configurator-availability.mjs "$work" "$work/build"
 
 **Criterio di uscita** — Una seconda versione aggiorna codice e interfaccia tramite il solo pacchetto. Un aggiornamento fallito ripristina insieme motore e risorse precedenti.
 
-**Esito locale** — [Pacchetti, configurazione e verbale](configuratore-fase-6.md). Prove su database isolati, systemd utente con HTTP locale e test separato del gate HTTPS. La prova sull'impianto di destinazione resta in fase 7.
+**Esito locale** — [Pacchetti, configurazione e verbale](configuratore-fase-6.md). Prove su database isolati, systemd utente con HTTP locale e test separato del gate HTTPS. La prova sul proxy di destinazione va ripetuta per ogni impianto.
 
 ## Fase 7 · Migrare gli impianti esistenti e collaudare
 
@@ -136,6 +136,8 @@ node tests/configurator-availability.mjs "$work" "$work/build"
 5. Confrontare prestazioni e risultati con la fase 0. Consegnare verbale dei test, matrice di compatibilità, procedura di aggiornamento e recupero. Pubblicazione Git e attivazione in produzione restano operazioni separate.
 
 **Criterio di uscita** — Migrazione e ritorno alla versione precedente ripetibili senza perdita di dati. Nessuna differenza di centesimi, nessuna dipendenza premium nella build base e nessuna regressione funzionale negli acquisti ordinari.
+
+**Esito locale** — [Verbale, matrice e procedura di recupero](configuratore-fase-7/README.md). Verificati andata e ritorno con quattro ordini, due allegati, nessuna differenza di centesimi e Koala conservato. Rilevati aumenti dei tempi e del peso della scheda. Nessuna pubblicazione o attivazione inclusa nel collaudo.
 
 ## Verifiche minime per la consegna
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -115,7 +116,14 @@ func TestConfiguratorModuleMatchesCatalog(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, qty := range []int{1, 2, 3, 4, 5, 9, 10, 20, 30, 40, 49, 50, 100, 200, 500, 1000, 9000, 999999} {
+		quantities := []int{1, 2, 3, 4, 5, 9, 10, 20, 30, 40, 49, 50, 100, 200, 500, 1000, 9000, 999999}
+		for _, tier := range catalog.Tiers {
+			if tier.Active {
+				quantities = append(quantities, max(1, tier.Minimum-1), tier.Minimum, tier.Minimum+1)
+			}
+		}
+		slices.Sort(quantities)
+		for _, qty := range slices.Compact(quantities) {
 			expected, err := old.Offers(ctx, id, qty)
 			if err != nil {
 				t.Fatal(err)
@@ -288,6 +296,18 @@ func interruptPrintCheckout(t *testing.T, shop *laraveltest.Client, token string
 
 func configuredClients(t *testing.T) (*laraveltest.Client, *laraveltest.Client) {
 	t.Helper()
+	if root := os.Getenv("CONFIGURATOR_BENCH_ROOT"); root != "" && os.Getenv("CONFIGURATOR_BASELINE_DIR") != "" {
+		env := laraveltest.Env(map[string]string{shopmodules.RootEnv: root, "SHOP_CONFIGURATOR": "auto"})
+		shop := tests.New(t, env)
+		admin := tests.AdminOnSharedDatabase(t, shop, env)
+		for _, client := range []*laraveltest.Client{shop, admin} {
+			runtime := services.From(client.Context())
+			if runtime.ModuleConfigurator == nil || !runtime.Configurator.External() || runtime.ModuleConfigurator.ProbeDeployment(client.Context()) != nil {
+				t.Fatal("benchmark package unavailable")
+			}
+		}
+		return withRulesVersion(shop), withRulesVersion(admin)
+	}
 	shop := tests.New(t)
 	admin := tests.AdminOnSharedDatabase(t, shop)
 	useRulesSocket(t, shop, admin)

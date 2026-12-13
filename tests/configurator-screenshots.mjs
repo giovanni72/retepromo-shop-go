@@ -55,6 +55,13 @@ try {
                 assets: assets.size,
                 bytes: [...assets.values()].reduce((a, b) => a + b, 0),
             });
+            await page.setViewportSize({ width: 390, height: 844 });
+            if (step === 'product') {
+                await page.locator('#product-quote').waitFor({ state: 'visible' });
+            }
+            await page.screenshot({ fullPage: true, path: join(output, name + '-mobile.png') });
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), name);
+            assert.deepEqual(errors, []);
             await page.close();
         }
     }
