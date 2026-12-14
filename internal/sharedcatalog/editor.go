@@ -21,8 +21,9 @@ type Form struct {
 	Category     string
 }
 type Correction struct {
-	Form   *Form
-	Create bool
+	Uploads map[string][]byte
+	Form    *Form
+	Create  bool
 
 	Supplier                                string
 	Revision, ProductID                     int64
@@ -116,6 +117,24 @@ func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce str
 		}
 		item.Base = &base
 	}
+	if len(edit.Uploads) > 12 {
+		return 0, ErrCorrection
+	}
+	total := 0
+	for name, data := range edit.Uploads {
+		total += len(data)
+		if total > 5<<20 || edit.Form == nil || !k.ValidImagePath(name) || !strings.HasPrefix(name, fmt.Sprintf("central/%x.", sha256.Sum256(data))) || strings.Count(name, ".") != 1 {
+			return 0, ErrCorrection
+		}
+		asset, e := storeAsset(ctx, tx, name, data)
+		if e != nil {
+			return 0, e
+		}
+		if item.Assets == nil {
+			item.Assets = map[string]Asset{}
+		}
+		item.Assets[name] = asset
+	}
 	if item.Product.ID != edit.ProductID || edit.apply(&item) != nil {
 		return 0, ErrCorrection
 	}
@@ -153,6 +172,16 @@ func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce str
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO catalog_objects VALUES ($1,$2) ON CONFLICT DO NOTHING", digest, string(raw)); err != nil {
 		return 0, err
+	}
+	for name := range edit.Uploads {
+		a := item.Assets[name]
+		for _, file := range []string{a.Digest, a.Thumbnail} {
+			if file != "" {
+				if _, err = tx.ExecContext(ctx, "INSERT INTO catalog_attachments VALUES($1,$2) ON CONFLICT DO NOTHING", digest, file); err != nil {
+					return 0, err
+				}
+			}
+		}
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO catalog_attachments SELECT $1,file_digest FROM catalog_attachments WHERE object_digest=$2 ON CONFLICT DO NOTHING`, digest, old); err != nil {
 		return 0, err
@@ -214,7 +243,7 @@ func OpenEditor(ctx context.Context, dsn string) (*Catalog, error) {
  AND NOT EXISTS(SELECT 1 FROM pg_tables WHERE schemaname='public' AND (
  has_table_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'DELETE,TRUNCATE')
  OR has_any_column_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'UPDATE')
- OR (tablename NOT IN ('catalog_events','catalog_entries','catalog_objects','catalog_attachments') AND has_any_column_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'INSERT'))))
+ OR (tablename NOT IN ('catalog_events','catalog_entries','catalog_objects','catalog_attachments','catalog_files') AND has_any_column_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'INSERT'))))
  AND (SELECT bool_and(has_table_privilege(t,'INSERT') AND has_table_privilege(t,'SELECT')) FROM unnest(ARRAY['catalog_events','catalog_objects','catalog_entries','catalog_attachments']) AS t)
  FROM pg_roles WHERE rolname=current_user`).Scan(&safe)
 	if err != nil || !safe {

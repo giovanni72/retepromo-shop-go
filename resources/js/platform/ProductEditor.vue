@@ -83,6 +83,49 @@ function addVariant() {
         color: '',
     });
 }
+const uploads = reactive<Record<string, string>>({});
+const images = computed(() => [...new Set([p.image, ...(p.gallery || [])].filter(Boolean))]);
+function arrange(names: string[]) {
+    p.image = names[0] || '';
+    p.gallery = names.slice(1);
+}
+function move(name: string, index: number) {
+    const names = images.value.filter((n) => n !== name);
+    names.splice(index, 0, name);
+    arrange(names);
+}
+async function upload(event: Event) {
+    const input = event.target as HTMLInputElement;
+    busy.value = true;
+    error.value = '';
+    try {
+        for (const file of Array.from(input.files || [])) {
+            if (
+                file.size + Object.values(uploads).reduce((sum, s) => sum + s.length * 0.75, 0) > 5 * 1024 * 1024 ||
+                Object.keys(uploads).length >= 12
+            )
+                throw Error();
+            const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+            const key =
+                'central/' +
+                Array.from(new Uint8Array(digest), (x) => x.toString(16).padStart(2, '0')).join('') +
+                '.' +
+                file.name.split('.').pop()?.toLowerCase();
+            uploads[key] = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result).split(',')[1]);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+            move(key, images.value.length);
+        }
+    } catch {
+        error.value = 'Verifica il formato e il limite di 12 immagini e 5 MiB per pubblicazione.';
+    } finally {
+        busy.value = false;
+        input.value = '';
+    }
+}
 async function publish() {
     if (busy.value || !review.value) return;
     busy.value = true;
@@ -104,6 +147,11 @@ async function publish() {
                 ProductID: props.item?.ID || 0,
                 Create: create.value,
                 Form: payload,
+                Uploads: Object.fromEntries(
+                    Object.entries(uploads).filter(
+                        ([k]) => images.value.includes(k) || p.variants?.some((v) => v.image === k),
+                    ),
+                ),
             }),
         });
         if (!res.ok) throw Error();
@@ -182,20 +230,54 @@ async function publish() {
                         v-model="form.Editorial.Categories"
                     /></div
             ></template>
-            <template #panel-image
-                ><div class="flex flex-wrap gap-3">
-                    <img
-                        v-for="name in [p.image, ...(p.gallery || [])].filter(Boolean)"
-                        :key="name"
-                        :src="imageURL(c.Revision, p.id, d?.Assets[name]?.Digest || '')"
-                        class="size-32 object-contain"
-                        :alt="p.italian.name"
-                    /></div
-            ></template>
+            <template #panel-image>
+                <label
+                    >Carica immagini · massimo 5 MiB in totale<input
+                        class="form-field"
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.webp"
+                        multiple
+                        :disabled="busy"
+                        @change="upload"
+                /></label>
+                <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                    <div v-for="(name, i) in images" :key="name" class="rounded-xl border border-zinc-200 p-3">
+                        <img
+                            :src="
+                                uploads[name]
+                                    ? 'data:image/' + name.split('.').pop() + ';base64,' + uploads[name]
+                                    : imageURL(c.Revision, p.id, d?.Assets[name]?.Digest || '')
+                            "
+                            class="h-40 w-full object-contain"
+                            :alt="p.italian.name"
+                        />
+                        <strong>{{ i ? 'Galleria ' + i : 'Principale' }}</strong>
+                        <div class="flex flex-wrap">
+                            <Button v-if="i" variant="text" @click="move(name, 0)">Usa come principale</Button
+                            ><Button v-if="i" variant="text" @click="move(name, i - 1)">Prima</Button
+                            ><Button v-if="i + 1 < images.length" variant="text" @click="move(name, i + 1)">Dopo</Button
+                            ><Button variant="danger-text" @click="arrange(images.filter((v) => v !== name))"
+                                >Rimuovi</Button
+                            >
+                        </div>
+                    </div>
+                </div>
+            </template>
             <template #panel-variants>
                 <datalist id="colors"><option v-for="v in c.Vocabulary?.color" :key="v">{{ v }}</option></datalist>
                 <datalist id="sizes"><option v-for="v in c.Vocabulary?.size" :key="v">{{ v }}</option></datalist>
                 <div v-for="(v, i) in p.variants" :key="v.id" class="mb-4 grid gap-3 border-b pb-3 sm:grid-cols-4">
+                    <label
+                        >Immagine<select class="form-field" v-model="v.image">
+                            <option value="">Predefinita</option>
+                            <option v-for="(name, index) in images" :key="name" :value="name">
+                                {{ index ? 'Galleria ' + index : 'Principale' }}
+                            </option>
+                            <option v-if="v.image && !images.includes(v.image)" :value="v.image">
+                                Variante originale
+                            </option>
+                        </select></label
+                    >
                     <label>SKU<input v-model="v.sku" class="form-field" /></label>
                     <label>Colore<input list="colors" v-model="v.color" class="form-field" /></label>
                     <label>Taglia<input list="sizes" v-model="v.size" class="form-field" /></label>

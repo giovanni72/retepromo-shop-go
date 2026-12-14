@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -110,7 +111,7 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 		t.Fatal(err)
 	}
 	pw := rand.Text()
-	_, err = admin.Exec(ctx, "CREATE ROLE catalog_editor LOGIN PASSWORD '"+pw+"'; GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_editor; GRANT SELECT, INSERT ON catalog_events,catalog_entries,catalog_objects,catalog_attachments TO catalog_editor")
+	_, err = admin.Exec(ctx, "CREATE ROLE catalog_editor LOGIN PASSWORD '"+pw+"'; GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_editor; GRANT SELECT, INSERT ON catalog_events,catalog_entries,catalog_objects,catalog_attachments,catalog_files TO catalog_editor")
 	admin.Close(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -163,6 +164,12 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 	edit.Form.Product.Variants = nil
 	edit.Form.Product.Image = ""
 	edit.Form.Product.Gallery = nil
+	image := consoleRequest(p, path, "GET", "", "", true).Body.Bytes()
+	name := fmt.Sprintf("central/%x.png", sha256.Sum256(image))
+	edit.Uploads = map[string][]byte{name: []byte("invalid")}
+	edit.Form.Product.Image = name
+	post(409)
+	edit.Uploads[name] = image
 	post(200)
 	if get("/catalog?model=NUOVO&type=simple").Total != 1 {
 		t.Fatal("creazione")

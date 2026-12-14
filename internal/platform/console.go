@@ -108,7 +108,7 @@ func (p panel) catalogHTTP(w http.ResponseWriter, r *http.Request, a action, ui 
 			return
 		}
 		var edit sharedcatalog.Correction
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512<<10))
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20))
 		dec.DisallowUnknownFields()
 		if dec.Decode(&edit) != nil || dec.Decode(new(any)) != io.EOF {
 			http.Error(w, "Dati non validi", 400)

@@ -203,7 +203,7 @@ func (r *Registry) serveOperator(ctx context.Context, env *config.Env) error {
 		}
 		conn.SetDeadline(time.Now().Add(5 * time.Second))
 		var a action
-		if json.NewDecoder(io.LimitReader(conn, 1<<20)).Decode(&a) == nil {
+		if json.NewDecoder(io.LimitReader(conn, 9<<20)).Decode(&a) == nil {
 			work, cancel := context.WithTimeout(ctx, 9*time.Minute)
 			result, err := op.handle(work, a)
 			cancel()

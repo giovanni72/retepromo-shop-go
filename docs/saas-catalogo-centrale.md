@@ -32,7 +32,7 @@ Usa i processi separati descritti nella [fase 6](saas-fase-6.md). Aggiorna insie
 ```sql
 GRANT CONNECT ON DATABASE retepromo_catalog TO catalog_editor;
 GRANT USAGE ON SCHEMA public TO catalog_editor;
-GRANT SELECT, INSERT ON catalog_events, catalog_entries, catalog_objects, catalog_attachments TO catalog_editor;
+GRANT SELECT, INSERT ON catalog_events, catalog_entries, catalog_objects, catalog_attachments, catalog_files TO catalog_editor;
 ```
 
 4. Imposta `CATALOG_EDITOR_URL` esclusivamente nel processo `platform:operator`, con lo stesso host, porta e database del lettore e con l'utente dedicato. L'operatore verifica i privilegi all'avvio. Non usare il proprietario o il ruolo di importazione. Tutti gli operatori autorizzati di quel servizio possono pubblicare. Ometti la variabile per mantenere la sola lettura.
