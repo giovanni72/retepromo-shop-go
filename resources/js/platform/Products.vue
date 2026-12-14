@@ -6,6 +6,7 @@ import Badge from '../components/Badge.vue';
 import Card from '../components/Card.vue';
 import Icon from '../components/Icon.vue';
 import ProductThumbnail from '../components/admin/ProductThumbnail.vue';
+import KoalaImport from './KoalaImport.vue';
 import CentralList from './CentralList.vue';
 import ProductEditor from './ProductEditor.vue';
 import ProductDetail from './ProductDetail.vue';
@@ -27,52 +28,35 @@ const detail = (p: Product) => catalogURL({ ...f, view: props.view, id: p.ID });
 function search() {
     router.visit(catalogURL({ ...filters.value, page: 1, view: props.view }));
 }
-function changeSupplier() {
-    filters.value.brand = 0;
+function changeSupplier(value: string) {
+    const [code, id] = value.split('|');
+    filters.value.supplier = code;
+    filters.value.brand = Number(id);
     filters.value.category = '';
     filters.value.q = '';
     search();
 }
-const pending = ref(false),
-    message = ref('');
-async function enqueue(supplier: string) {
-    if (
-        pending.value ||
-        !window.confirm('Importare il catalogo completo di ' + supplier + '? I prodotti assenti saranno ritirati.')
-    )
-        return;
-    pending.value = true;
-    message.value = '';
-    try {
-        const res = await fetch('/catalog', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Platform-Confirm': 'publish' },
-            body: JSON.stringify({ Import: true, Supplier: supplier }),
-        });
-        if (!res.ok) throw Error();
-        router.reload();
-    } catch {
-        message.value = 'Richiesta non confermata. Verifica le operazioni in corso.';
-    } finally {
-        pending.value = false;
+const tree = computed(() => {
+    const terms = props.catalog.Tree ?? [];
+    const names = new Set(terms.map((c) => c.Name));
+    const rows: { id: string; name: string; level: number }[] = [];
+    function children(id: number, level: number) {
+        for (const term of terms
+            .filter((t) => (t.Category?.parent_id ?? 0) === id)
+            .sort((a, b) => (a.Category?.sort_order ?? 0) - (b.Category?.sort_order ?? 0))) {
+            rows.push({ id: String(term.ID), name: term.Name, level });
+            children(term.ID, level + 1);
+        }
     }
-}
+    children(0, 0);
+    for (const name of props.catalog.Categories)
+        if (!names.has(name)) rows.push({ id: 'local-' + name, name, level: 0 });
+    return rows;
+});
 </script>
 <template>
-    <Card v-if="view === 'imports'" title="Importazioni Koala">
-        <p v-if="!catalog.Feeds?.length">Nessun profilo Koala abilitato per questo operatore.</p>
-        <div v-for="name in catalog.Feeds" :key="name" class="flex items-center justify-between border-b py-3">
-            {{ name }}<Button :disabled="pending" @click="enqueue(name)">Importa e sincronizza</Button>
-        </div>
-        <p role="alert">{{ message }}</p>
-        <div class="my-4 flex items-center justify-between">
-            <strong>Ultime richieste</strong><Button variant="secondary" @click="router.reload()">Aggiorna</Button>
-        </div>
-        <p v-for="(job, index) in catalog.Imports" :key="index">
-            {{ job.Created }} UTC · {{ job.Supplier }} · {{ job.Status }}
-        </p>
-    </Card>
-    <p v-else-if="!catalog.Publications.length" class="surface-frame p-5">
+    <KoalaImport v-if="view === 'imports'" :catalog="catalog" />
+    <p v-else-if="!catalog.Publications.length && !['categories', 'brands'].includes(view)" class="surface-frame p-5">
         Nessun catalogo pubblicato. Importa una prima revisione dal connettore centrale.
     </p>
     <template v-else-if="view === 'history'">
@@ -91,32 +75,6 @@ async function enqueue(supplier: string) {
             </div>
         </Card>
     </template>
-    <template v-else-if="view === 'suppliers'">
-        <Card title="Cataloghi pubblicati">
-            <p class="text-zinc-500">Ultima revisione per fornitore. Le date sono espresse in UTC.</p>
-            <div
-                v-for="pub in catalog.Publications"
-                :key="pub.Supplier"
-                class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 py-4"
-            >
-                <div>
-                    <Link
-                        class="font-semibold text-mare-800 hover:underline"
-                        :href="catalogURL({ supplier: pub.Supplier })"
-                        >{{ pub.Supplier }}</Link
-                    >
-                    <p class="mt-1 text-xs">{{ pub.Products }} prodotti · Revisione {{ pub.Revision }}</p>
-                </div>
-                <div>
-                    {{ pub.Manual ? 'Correzione' : 'Importazione' }} · {{ pub.Created }}
-                    <p class="mt-1 text-xs text-zinc-500">Disponibilità rilevata il {{ pub.StockDate }}</p>
-                </div>
-                <Link class="font-semibold text-mare-800" :href="catalogURL({ supplier: pub.Supplier })"
-                    >Apri prodotti →</Link
-                >
-            </div>
-        </Card>
-    </template>
     <ProductEditor
         v-else-if="catalog.Editable && (create || item?.Detail)"
         :catalog="catalog"
@@ -128,10 +86,21 @@ async function enqueue(supplier: string) {
     /></template>
     <CentralList v-else-if="view === 'products'" :catalog="catalog" />
     <template v-else>
-        <form class="surface-frame grid items-end gap-3 p-5 sm:grid-cols-2 xl:flex" @submit.prevent="search">
+        <form
+            v-if="!['categories', 'brands', 'options'].includes(view)"
+            class="surface-frame grid items-end gap-3 p-5 sm:grid-cols-2 xl:flex"
+            @submit.prevent="search"
+        >
             <label class="grid min-w-0 flex-1 gap-1.5 font-medium"
-                >Fornitore<select v-model="filters.supplier" class="form-field" @change="changeSupplier">
-                    <option v-for="pub in catalog.Publications" :key="pub.Supplier">{{ pub.Supplier }}</option>
+                >Marchio<select
+                    class="form-field"
+                    :value="f.supplier + '|' + f.brand"
+                    @change="changeSupplier(($event.target as HTMLSelectElement).value)"
+                >
+                    <option :value="f.supplier + '|0'">Seleziona marchio</option>
+                    <option v-for="b in catalog.Directory" :key="b.Supplier + b.ID" :value="b.Supplier + '|' + b.ID">
+                        {{ b.Name }}
+                    </option>
                 </select></label
             >
             <template v-if="!['categories', 'brands', 'options'].includes(view)">
@@ -139,14 +108,6 @@ async function enqueue(supplier: string) {
                     >Categoria<select v-model="filters.category" class="form-field">
                         <option value="">Tutte</option>
                         <option v-for="cat in catalog.Categories" :key="cat">{{ cat }}</option>
-                    </select></label
-                >
-                <label class="grid min-w-0 flex-1 gap-1.5 font-medium"
-                    >Marchio<select v-model="filters.brand" class="form-field">
-                        <option :value="0">Tutti</option>
-                        <option v-for="brand in catalog.Brands" :key="brand.id" :value="brand.id">
-                            {{ brand.name }}
-                        </option>
                     </select></label
                 >
                 <label class="grid min-w-0 flex-[1.4] gap-1.5 font-medium"
@@ -163,9 +124,9 @@ async function enqueue(supplier: string) {
                 </div>
             </template>
         </form>
-        <Card v-if="view === 'options'" title="Opzioni e specifiche del fornitore">
+        <Card v-if="view === 'options'" title="Opzioni e specifiche del catalogo">
             <p class="mb-4">
-                I valori assegnati nelle schede diventano disponibili per gli altri prodotti del fornitore.
+                I valori assegnati nelle schede diventano disponibili per gli altri prodotti del catalogo.
             </p>
             <div
                 v-for="(label, key) in { color: 'Colori', size: 'Taglie', attribute: 'Specifiche' }"
@@ -181,25 +142,26 @@ async function enqueue(supplier: string) {
                 >Gestisci nei prodotti →</Link
             ></Card
         >
-        <Card v-else-if="view === 'categories'" title="Categorie del fornitore">
+        <Card v-else-if="view === 'categories'" title="Categorie">
             <Link
-                v-for="cat in catalog.Categories"
-                :key="cat"
+                v-for="cat in tree"
+                :style="{ paddingLeft: cat.level * 18 + 'px' }"
+                :key="cat.id"
                 class="flex items-center gap-3 border-b border-zinc-100 py-3 font-medium text-mare-800"
-                :href="catalogURL({ supplier: f.supplier, category: cat })"
-                ><Icon name="folder" />{{ cat }} <span class="ml-auto">Vedi prodotti →</span></Link
+                :href="catalogURL({ supplier: f.supplier, category: cat.name })"
+                ><Icon name="folder" />{{ cat.name }} <span class="ml-auto">Vedi prodotti →</span></Link
             >
             <p v-if="!catalog.Categories.length">Nessuna categoria disponibile.</p>
         </Card>
-        <Card v-else-if="view === 'brands'" title="Marchi del fornitore">
+        <Card v-else-if="view === 'brands'" title="Marchi">
             <Link
-                v-for="brand in catalog.Brands"
-                :key="brand.id"
+                v-for="brand in catalog.Directory"
+                :key="brand.Supplier + brand.ID"
                 class="flex items-center gap-3 border-b border-zinc-100 py-3 font-medium text-mare-800"
-                :href="catalogURL({ supplier: f.supplier, brand: brand.id })"
-                ><Icon name="tag" />{{ brand.name }} <span class="ml-auto">Vedi prodotti →</span></Link
+                :href="catalogURL({ supplier: brand.Supplier, brand: brand.ID })"
+                ><Icon name="tag" />{{ brand.Name }} <span class="ml-auto">Vedi prodotti →</span></Link
             >
-            <p v-if="!catalog.Brands.length">Nessun marchio disponibile.</p>
+            <p v-if="!catalog.Directory?.length">Nessun marchio disponibile.</p>
         </Card>
         <template v-else>
             <p v-if="catalog.Unavailable.length" role="alert" class="rounded-lg bg-amber-50 p-4 text-amber-900">
@@ -208,9 +170,7 @@ async function enqueue(supplier: string) {
             <section class="surface-frame overflow-hidden">
                 <header class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                     <div>
-                        <h2 class="font-semibold text-zinc-900">
-                            {{ supplier?.Supplier }} · {{ supplier?.Products ?? 0 }} articoli nel catalogo
-                        </h2>
+                        <h2 class="font-semibold text-zinc-900">{{ supplier?.Products ?? 0 }} articoli nel catalogo</h2>
                         <p class="mt-1 text-xs text-zinc-500">
                             Prezzi netti · Disponibilità del {{ supplier?.StockDate }} UTC
                         </p>

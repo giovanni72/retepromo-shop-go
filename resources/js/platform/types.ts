@@ -21,9 +21,41 @@ export type Report = {
     Failed: boolean;
     Domain: string;
 };
+type Term = {
+    ID: number;
+    Brand: number;
+    Name: string;
+    Code: string;
+    Hex: string[] | null;
+    Category: { parent_id: number | null; active: boolean; sort_order: number } | null;
+};
 export type Catalog = {
+    Directory: { Name: string; Supplier: string; ID: number }[] | null;
+    Tree: Term[] | null;
+    Preview: {
+        Scan: string;
+        Total: number;
+        Brands: { ID: number; Name: string; Count: number }[] | null;
+        Products:
+            | {
+                  ID: number;
+                  Brand: number;
+                  Model: string;
+                  Name: string;
+                  Cost: string;
+                  Currency: string;
+                  Variants: number;
+                  Photos: number;
+              }[]
+            | null;
+        Photos: { Key: string; Group: string; Label: string; Path: string }[] | null;
+        Thumbnails: Record<string, string> | null;
+        Categories: Term[] | null;
+        Manufacturers: Term[] | null;
+        Colors: Term[] | null;
+    } | null;
     Feeds: string[] | null;
-    Imports: { Supplier: string; Created: string; Status: string }[] | null;
+    Imports: { Supplier: string; Created: string; Mode: string; Processed: number; Status: string }[] | null;
     Vocabulary: Record<string, string[]> | null;
     Total: number;
     Filters: { supplier: string; brand: number; category: string; q: string; page: number };

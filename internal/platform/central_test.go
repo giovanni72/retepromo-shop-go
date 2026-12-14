@@ -1,6 +1,8 @@
 package platform
 
 import (
+	k "app/internal/koalaprotocol"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -8,6 +10,8 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"fmt"
+	stdimage "image"
+	"image/png"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -111,7 +115,7 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 		t.Fatal(err)
 	}
 	pw := rand.Text()
-	_, err = admin.Exec(ctx, "CREATE ROLE catalog_editor LOGIN PASSWORD '"+pw+"'; GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_editor; GRANT SELECT, INSERT ON catalog_events,catalog_entries,catalog_objects,catalog_attachments,catalog_files TO catalog_editor; GRANT SELECT, INSERT(id,supplier,actor) ON catalog_import_requests TO catalog_editor")
+	_, err = admin.Exec(ctx, "CREATE ROLE catalog_editor LOGIN PASSWORD '"+pw+"'; GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_editor; GRANT SELECT, INSERT ON catalog_events,catalog_entries,catalog_objects,catalog_attachments,catalog_files TO catalog_editor; GRANT SELECT, INSERT(id,supplier,actor,options) ON catalog_import_requests TO catalog_editor; GRANT SELECT ON catalog_import_preview,catalog_terms TO catalog_editor")
 	admin.Close(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -193,7 +197,7 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 		t.Fatal("bozze visibili")
 	}
 
-	edit = sharedcatalog.Correction{Import: true, Supplier: "supplier"}
+	edit = sharedcatalog.Correction{Import: true, Supplier: "supplier", Selection: &sharedcatalog.ImportOptions{Mode: "full"}}
 	post(409)
 	r.feeds = []string{"supplier"}
 	post(200)
@@ -209,12 +213,12 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 	defer worker.Close()
 	called := 0
 	for range 2 {
-		if e = worker.ProcessImport(ctx, func(name, id string) error {
+		if e = worker.ProcessImport(ctx, func(name, id string, opts sharedcatalog.ImportOptions) (int, error) {
 			called++
-			if name != "supplier" || !strings.HasPrefix(id, "ops-import-") {
+			if opts.Mode != "full" || name != "supplier" || !strings.HasPrefix(id, "ops-import-") {
 				t.Fatal("profilo")
 			}
-			return nil
+			return 2, nil
 		}); e != nil {
 			t.Fatal(e)
 		}
@@ -222,4 +226,87 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 	if called != 1 || get("/catalog?view=imports").Imports[0].Status != "Pubblicata" {
 		t.Fatal("esecuzione import")
 	}
+
+	r.feeds = append(r.feeds, "sample")
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, stdimage.NewRGBA(stdimage.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	source := &testKoala{image: buf.Bytes()}
+	feed := sharedcatalog.Feed{Supplier: "sample", Currency: "EUR", Brands: []int64{7}, ExpectedProducts: 2}
+	queue := func(o sharedcatalog.ImportOptions) {
+		t.Helper()
+		edit = sharedcatalog.Correction{Import: true, Supplier: "sample", Selection: &o}
+		post(200)
+		if err := worker.ProcessImport(ctx, func(name, id string, opts sharedcatalog.ImportOptions) (int, error) {
+			return worker.RunImport(ctx, source, feed, id, opts)
+		}); err != nil {
+			t.Fatal(o.Mode, err)
+		}
+	}
+	for _, mode := range []string{"categories", "brands", "colors", "scan"} {
+		queue(sharedcatalog.ImportOptions{Mode: mode})
+	}
+	view := func() *sharedcatalog.Preview {
+		return get("/catalog?view=imports&supplier=sample&category=colors&brand=7&q=M-B&id=99").Preview
+	}
+	if history := get("/catalog?view=imports&supplier=supplier").Imports; len(history) != 1 || history[0].Supplier != "supplier" {
+		t.Fatal("cronologia mescolata")
+	}
+	v := view()
+	if v.Total != 1 || len(v.Photos) != 2 || len(v.Categories) != 2 || len(v.Manufacturers) != 1 || len(v.Colors) != 1 || v.Colors[0].Hex[0] != "#ff0000" {
+		t.Fatalf("preview %+v", v)
+	}
+	queue(sharedcatalog.ImportOptions{Mode: "photos", Scan: v.Scan, Products: []int64{99}})
+	if len(view().Thumbnails) != 2 {
+		t.Fatal("anteprime")
+	}
+	if rev, err := worker.Latest(ctx, "sample"); err != nil || rev != 0 {
+		t.Fatal("anteprima pubblicata")
+	}
+	for _, bad := range []sharedcatalog.ImportOptions{{Mode: "select", Scan: v.Scan, Brands: []int64{77}}, {Mode: "select", Scan: "old", Products: []int64{99}}, {Mode: "select", Scan: v.Scan, Products: []int64{99}, Omit: map[int64][]string{99: {"invalid"}}}} {
+		edit.Selection = &bad
+		post(409)
+	}
+	queue(sharedcatalog.ImportOptions{Mode: "select", Scan: v.Scan, Brands: []int64{7}, Category: 2, Images: []string{"cover", "gallery"}, Omit: map[int64][]string{99: {"gallery:0"}}})
+	read := func() map[int64]sharedcatalog.Item {
+		rev, err := worker.Latest(ctx, "sample")
+		if err != nil {
+			t.Fatal(err)
+		}
+		items, err := worker.Batch(ctx, rev, []int64{99, 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return items
+	}
+	before := read()
+	if len(before) != 2 || len(before[99].Product.Gallery) != 0 || before[99].CategoryID != 2 || len(before[100].Product.Gallery) != 1 {
+		t.Fatal("selezione immagini")
+	}
+	feed.Categories = map[int64]string{99: "Categoria profilo"}
+	source.extended = true
+	source.image = nil
+	source.retired = true
+	queue(sharedcatalog.ImportOptions{Mode: "select", Scan: v.Scan, Products: []int64{99}})
+	after := read()
+	if len(after) != 2 || after[99].CategoryID != 2 || after[99].Category != "Figlia" || !after[100].PublishedAt.Equal(before[100].PublishedAt) || after[99].Product.Image == "" || after[99].Product.Italian.Name != "Nuovo titolo" {
+		t.Fatal("importazione parziale")
+	}
+	source.retired = false
+	source.image = buf.Bytes()
+	queue(sharedcatalog.ImportOptions{Mode: "full"})
+	if full := read(); full[99].CategoryID != 2 || full[99].Category != "Figlia" {
+		t.Fatal("categoria persa durante riallineamento")
+	}
+	queue(sharedcatalog.ImportOptions{Mode: "scan"})
+	edit.Selection = &sharedcatalog.ImportOptions{Mode: "select", Scan: v.Scan, Products: []int64{99}}
+	post(409)
+}
+func (*testKoala) Categories(context.Context, k.Database) ([]k.Category, error) {
+	parent := int64(1)
+	return []k.Category{{ID: 2, ParentID: &parent, SelectedName: "Figlia", Active: true}, {ID: 1, SelectedName: "Radice", Active: true}}, nil
+}
+func (*testKoala) BrandColors(context.Context, k.Database) ([]k.BrandColor, error) {
+	return []k.BrandColor{{BrandID: 7, Name: "Rosso", Hex: `["#F00"]`}, {BrandID: 9, Name: "Altro", Hex: `["#FFF"]`}}, nil
 }

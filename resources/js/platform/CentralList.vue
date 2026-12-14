@@ -90,7 +90,7 @@ const action = ref('category'),
 async function publish() {
     if (
         busy.value ||
-        !window.confirm('Pubblicare una revisione per ' + selection.value.length + ' prodotti di ' + f.supplier + '?')
+        !window.confirm('Pubblicare una revisione per ' + selection.value.length + ' prodotti del catalogo centrale?')
     )
         return;
     busy.value = true;
@@ -126,6 +126,10 @@ const central = {
     detail: (id: number) => url(filters, f.page, id),
     reset: catalogURL({ supplier: f.supplier }),
 };
+function chooseBrand(value: string) {
+    const [supplier, id] = value.split('|');
+    router.visit(catalogURL({ supplier, brand: Number(id) }));
+}
 </script>
 <template>
     <div v-if="selection.length" class="surface-frame grid gap-3 p-5">
@@ -174,12 +178,15 @@ const central = {
         <template #toolbar
             ><div class="flex flex-wrap items-center justify-between gap-3">
                 <label class="grid gap-1 font-medium"
-                    >Fornitore<select
+                    >Marchio<select
                         class="form-field"
-                        :value="f.supplier"
-                        @change="router.visit(catalogURL({ supplier: ($event.target as HTMLSelectElement).value }))"
+                        :value="f.supplier + '|' + f.brand"
+                        @change="chooseBrand(($event.target as HTMLSelectElement).value)"
                     >
-                        <option v-for="pub in c.Publications" :key="pub.Supplier">{{ pub.Supplier }}</option>
+                        <option :value="f.supplier + '|0'">Seleziona marchio</option>
+                        <option v-for="b in c.Directory" :key="b.Supplier + b.ID" :value="b.Supplier + '|' + b.ID">
+                            {{ b.Name }}
+                        </option>
                     </select></label
                 >
                 <Link

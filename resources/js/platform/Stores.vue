@@ -54,7 +54,7 @@ function requestID() {
         <div v-if="s.Resources" class="rounded-lg bg-zinc-50 p-3">
             {{ s.Resources }}
             <p v-for="supplier in s.Suppliers" :key="supplier">{{ supplier }}</p>
-            <p v-if="!s.Suppliers?.length">Nessun fornitore selezionato</p>
+            <p v-if="!s.Suppliers?.length">Nessun catalogo collegato</p>
         </div>
         <form method="post" class="flex flex-wrap items-center gap-4">
             <input type="hidden" name="domain" :value="s.Domain" /><input
@@ -63,7 +63,7 @@ function requestID() {
                 :value="s.Revision"
             /><input type="hidden" name="request" :value="requestID()" />
             <select class="form-field sm:max-w-xs" name="operation" aria-label="Operazione">
-                <option value="inspect">Risorse e fornitori</option>
+                <option value="inspect">Risorse e sincronizzazione</option>
                 <template v-if="s.State === 'active'"
                     ><option value="invite">Genera invito proprietario</option>
                     <option value="reconcile">Sincronizza una pagina</option></template

@@ -35,20 +35,22 @@ type Supplier struct {
 	Revision   int64  `json:"revision"`
 }
 type Offer struct {
-	InheritedCategory *int64           `json:"-" db:"inherited_category"`
-	InheritedBrand    *int64           `json:"-" db:"inherited_brand"`
-	Revision          int64            `json:"-" db:"revision"`
-	ProductVersion    int64            `json:"product_version" db:"-"`
-	OriginalID        int64            `json:"original_id"`
-	ProductID         *int64           `json:"product_id"`
-	Enabled           bool             `json:"enabled"`
-	Excluded          db.JSON[[]int64] `json:"excluded"`
-	InheritedName     string           `json:"-" db:"inherited_name"`
+	Hidden            db.JSON[[]string] `json:"hidden_images" db:"hidden_images"`
+	InheritedCategory *int64            `json:"-" db:"inherited_category"`
+	InheritedBrand    *int64            `json:"-" db:"inherited_brand"`
+	Revision          int64             `json:"-" db:"revision"`
+	ProductVersion    int64             `json:"product_version" db:"-"`
+	OriginalID        int64             `json:"original_id"`
+	ProductID         *int64            `json:"product_id"`
+	Enabled           bool              `json:"enabled"`
+	Excluded          db.JSON[[]int64]  `json:"excluded"`
+	InheritedName     string            `json:"-" db:"inherited_name"`
 }
 type Change struct {
-	ID       int64   `json:"id"`
-	Enabled  bool    `json:"enabled"`
-	Excluded []int64 `json:"excluded"`
+	Hidden   []string `json:"hidden_images"`
+	ID       int64    `json:"id"`
+	Enabled  bool     `json:"enabled"`
+	Excluded []int64  `json:"excluded"`
 }
 
 func Selection(ctx context.Context, supplier string, ids []int64) (Supplier, []Offer, error) {
@@ -168,10 +170,30 @@ func saveOffer(ctx context.Context, supplier string, rev int64, ch Change, item 
 		name = strings.TrimSpace(p.English.Name)
 	}
 	values := db.Values{"revision": rev, "enabled": ch.Enabled, "excluded": db.NewJSON(ch.Excluded), "retired": false, "inherited_name": name}
+	if ch.Hidden != nil {
+		allowed := map[string]bool{}
+		for _, pic := range item.Pictures() {
+			allowed[pic.Key] = true
+		}
+		for _, name := range previous.Hidden.V {
+			allowed[name] = true
+		}
+		for _, name := range ch.Hidden {
+			if !allowed[name] {
+				return catalog.Invalid("supplier", "Immagine non disponibile.")
+			}
+			delete(allowed, name)
+		}
+		values["hidden_images"] = db.NewJSON(ch.Hidden)
+	}
 	if !ch.Enabled && previous.ProductID == nil {
 		return offers.UpdateOrInsert(ctx, key, values)
 	}
-	category, err := offerReference(ctx, "catalog_categories", supplier, item.Category, item.Category)
+	categoryKey := item.Category
+	if item.CategoryID > 0 {
+		categoryKey = fmt.Sprint("category:", item.CategoryID)
+	}
+	category, err := offerReference(ctx, "catalog_categories", supplier, categoryKey, item.Category)
 	if err != nil {
 		return err
 	}
@@ -489,8 +511,7 @@ func offerReference(ctx context.Context, table, supplier, key, name string) (*in
 	if utf8.RuneCountInString(name) > 120 {
 		return nil, catalog.Invalid("supplier", "Nome categoria o marchio troppo lungo.")
 	}
-	digest := sha256.Sum256([]byte("koala/" + supplier + "/" + key))
-	slug := fmt.Sprintf("supplier-%x", digest[:12])
+	slug := referenceSlug(supplier, key)
 	q := db.Table(table)
 	if _, err := q.InsertOrIgnore(ctx, db.Values{"name": name, "slug": slug}); err != nil {
 		return nil, err
@@ -574,4 +595,10 @@ func extendVariants(ctx context.Context, id int64, supplier string, item sharedc
 		}
 	}
 	return nil
+}
+
+// Keep the original namespace so existing local associations survive upgrades.
+func referenceSlug(supplier, key string) string {
+	digest := sha256.Sum256([]byte("koala/" + supplier + "/" + key))
+	return fmt.Sprintf("supplier-%x", digest[:12])
 }

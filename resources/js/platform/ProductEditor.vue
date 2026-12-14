@@ -172,8 +172,8 @@ async function publish() {
     </div>
     <Card :title="create ? 'Nuovo prodotto' : p.italian.name">
         <p class="mb-4 text-zinc-500">
-            {{ c.Filters.supplier }} · {{ create || d?.Manual ? 'Prodotto centrale' : 'Fornitore · ID ' + p.id }} ·
-            Revisione {{ c.Revision }}
+            {{ create || d?.Manual ? 'Prodotto centrale' : 'Prodotto importato · ID ' + p.id }} · Revisione
+            {{ c.Revision }}
         </p>
         <Tabs v-model="tab" label="Sezioni prodotto" :items="tabs">
             <template #panel-general
@@ -346,7 +346,7 @@ async function publish() {
                             >
                             <p class="whitespace-pre-wrap">{{ d.Base.Product.italian[field] }}</p>
                             <Button variant="text" @click="p.italian[field] = d.Base.Product.italian[field]"
-                                >Ripristina dal fornitore</Button
+                                >Ripristina dati importati</Button
                             >
                         </div>
                         <Button

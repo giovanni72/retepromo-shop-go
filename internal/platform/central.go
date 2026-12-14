@@ -21,6 +21,9 @@ type catalogRequest struct {
 }
 
 type catalogView struct {
+	Directory      []sharedcatalog.BrandLink
+	Tree           []sharedcatalog.Term
+	Preview        *sharedcatalog.Preview
 	Feeds          []string
 	Imports        []sharedcatalog.ImportRequest
 	Vocabulary     map[string][]string
@@ -70,7 +73,7 @@ func (op operator) central(ctx context.Context, a action) (report, error) {
 			return report{Failed: true}, nil
 		}
 		if q.Edit.Import {
-			if !slices.Contains(r.feeds, q.Edit.Supplier) || r.editor.EnqueueImport(ctx, q.Edit.Supplier, a.Actor, a.ID) != nil {
+			if q.Edit.Selection == nil || !slices.Contains(r.feeds, q.Edit.Supplier) || r.editor.EnqueueImport(ctx, q.Edit.Supplier, a.Actor, a.ID, *q.Edit.Selection) != nil {
 				return report{Failed: true}, nil
 			}
 			return report{Message: "Importazione in coda"}, nil
@@ -90,18 +93,41 @@ func (op operator) central(ctx context.Context, a action) (report, error) {
 	if q.View == "imports" {
 		view.Feeds = r.feeds
 		if r.editor != nil && len(r.feeds) > 0 {
-			view.Imports, err = r.editor.Imports(ctx)
+			if view.Filters.Supplier == "" {
+				view.Filters.Supplier = r.feeds[0]
+			}
+			if !slices.Contains(r.feeds, view.Filters.Supplier) {
+				return report{Failed: true}, nil
+			}
+			view.Imports, err = r.editor.Imports(ctx, view.Filters.Supplier)
+			if err == nil {
+				view.Preview, err = r.editor.Preview(ctx, view.Filters, q.ProductID)
+			}
 		}
 		return report{Catalog: view}, err
 	}
-	if q.View == "suppliers" || q.View == "history" {
+	if q.View == "history" {
 		return report{Catalog: view}, nil
 	}
 	result, err := r.catalog.Browse(ctx, &view.Filters)
 	if err != nil {
 		return report{}, err
 	}
+	view.Directory = result.Directory
 	view.Revision, view.Brands, view.Categories, view.More = result.Revision, result.Brands, result.Categories, result.More
+	if q.View == "categories" {
+		view.Tree, err = r.catalog.Terms(ctx, view.Filters.Supplier, "categories", 0)
+		if err != nil {
+			return report{}, err
+		}
+		for i := range view.Tree {
+			if view.Tree[i].Category == nil {
+				return report{}, sharedcatalog.ErrCorrection
+			}
+			view.Tree[i].Category.Italian.Description = ""
+			view.Tree[i].Category.English.Description = ""
+		}
+	}
 	if q.View == "categories" || q.View == "brands" {
 		return report{Catalog: view}, nil
 	}

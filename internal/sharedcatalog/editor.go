@@ -22,11 +22,12 @@ type Form struct {
 	Category     string
 }
 type Correction struct {
-	Import  bool
-	Bulk    *Bulk
-	Uploads map[string][]byte
-	Form    *Form
-	Create  bool
+	Import    bool
+	Selection *ImportOptions
+	Bulk      *Bulk
+	Uploads   map[string][]byte
+	Form      *Form
+	Create    bool
 
 	Supplier                                string
 	Revision, ProductID                     int64
@@ -53,6 +54,9 @@ func (edit Correction) apply(item *Item) error {
 	p.Italian.Name = name
 	p.Italian.Description = strings.TrimSpace(edit.Description)
 	p.Price = edit.Cost
+	if item.Category != strings.TrimSpace(edit.Category) {
+		item.CategoryID = 0
+	}
 	item.Category = strings.TrimSpace(edit.Category)
 	item.List = edit.List
 	item.VariantLists = nil
@@ -144,14 +148,26 @@ func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce str
 	if item.Product.ID != edit.ProductID || edit.apply(&item) != nil {
 		return 0, ErrCorrection
 	}
+	if item.CategoryID == 0 && item.Category != "" {
+		err = tx.QueryRowContext(ctx, "SELECT CASE WHEN count(*)=1 THEN min(source_id) ELSE 0 END FROM catalog_terms WHERE supplier=$1 AND kind='categories' AND name=$2", edit.Supplier, item.Category).Scan(&item.CategoryID)
+		if err != nil {
+			return 0, err
+		}
+	}
 	if edit.Form != nil {
+		if item.Brand.ID == 0 {
+			err = tx.QueryRowContext(ctx, "SELECT coalesce(min(source_id),0) FROM catalog_terms WHERE supplier=$1 AND kind='brands' AND lower(name)=lower($2)", edit.Supplier, item.Brand.Name).Scan(&item.Brand.ID)
+			if err != nil {
+				return 0, err
+			}
+		}
 		if item.Brand.ID == 0 {
 			err = tx.QueryRowContext(ctx, `SELECT coalesce(min((body#>>'{Brand,id}')::bigint) FILTER(WHERE lower(body#>>'{Brand,name}')=lower($2)),greatest(4000000000000,max((body#>>'{Brand,id}')::bigint))+1) FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1`, latest, item.Brand.Name).Scan(&item.Brand.ID)
 			if err != nil {
 				return 0, err
 			}
 		} else {
-			err = tx.QueryRowContext(ctx, `SELECT body#>>'{Brand,name}',coalesce(body#>>'{Brand,logo}','') FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body#>>'{Brand,id}'=$2 LIMIT 1`, latest, fmt.Sprint(item.Brand.ID)).Scan(&item.Brand.Name, &item.Brand.Logo)
+			err = tx.QueryRowContext(ctx, `SELECT body#>>'{Brand,name}',coalesce(body#>>'{Brand,logo}','') FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body#>>'{Brand,id}'=$2 UNION ALL SELECT name,'' FROM catalog_terms WHERE supplier=$3 AND kind='brands' AND source_id::text=$2 LIMIT 1`, latest, fmt.Sprint(item.Brand.ID), edit.Supplier).Scan(&item.Brand.Name, &item.Brand.Logo)
 			if err != nil {
 				return 0, err
 			}
@@ -192,7 +208,7 @@ func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce str
 	if _, err = tx.ExecContext(ctx, `INSERT INTO catalog_attachments SELECT $1,file_digest FROM catalog_attachments WHERE object_digest=$2 ON CONFLICT DO NOTHING`, digest, old); err != nil {
 		return 0, err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO catalog_entries SELECT $1,original_id,CASE WHEN original_id=$2 THEN $3 ELSE object_digest END FROM catalog_entries WHERE revision=$4`, next, edit.ProductID, digest, edit.Revision); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO catalog_entries SELECT $1,original_id,CASE WHEN original_id=$2 THEN $3 ELSE object_digest END,stock_at FROM catalog_entries WHERE revision=$4`, next, edit.ProductID, digest, edit.Revision); err != nil {
 		return 0, err
 	}
 	if edit.Create {
@@ -298,6 +314,9 @@ func (edit Correction) full(item *Item) error {
 		item.Brand.Logo = ""
 	}
 	item.Brand.ID, item.Brand.Name = f.Brand.ID, strings.TrimSpace(f.Brand.Name)
+	if item.Category != strings.TrimSpace(f.Category) {
+		item.CategoryID = 0
+	}
 	item.Product, item.Category, item.Editorial, item.List, item.VariantLists = p, strings.TrimSpace(f.Category), &f.Editorial, f.List, lists
 	return nil
 }

@@ -45,6 +45,9 @@ SELECT source,supplier,$1,published_at FROM catalog_events WHERE revision=$2 RET
 			item.Status = b.Field
 		case "category":
 			item.Category = value
+			if err = tx.QueryRowContext(ctx, "SELECT CASE WHEN count(*)=1 THEN min(source_id) ELSE 0 END FROM catalog_terms JOIN catalog_events USING(supplier) WHERE revision=$1 AND kind='categories' AND name=$2", rev, value).Scan(&item.CategoryID); err != nil {
+				return 0, err
+			}
 		case "attribute":
 			if value == "" {
 				return 0, ErrCorrection
@@ -54,7 +57,7 @@ SELECT source,supplier,$1,published_at FROM catalog_events WHERE revision=$2 RET
 			}
 			item.Editorial.Attributes = strings.TrimSpace(item.Editorial.Attributes + "\n" + value)
 		case "brand":
-			if err = tx.QueryRowContext(ctx, `SELECT body#>>'{Brand,id}',body#>>'{Brand,name}',coalesce(body#>>'{Brand,logo}','') FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body#>>'{Brand,id}'=$2 LIMIT 1`, rev, value).Scan(&item.Brand.ID, &item.Brand.Name, &item.Brand.Logo); err != nil {
+			if err = tx.QueryRowContext(ctx, `SELECT body#>>'{Brand,id}',body#>>'{Brand,name}',coalesce(body#>>'{Brand,logo}','') FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body#>>'{Brand,id}'=$2 UNION ALL SELECT source_id::text,name,'' FROM catalog_terms JOIN catalog_events USING(supplier) WHERE revision=$1 AND kind='brands' AND source_id::text=$2 LIMIT 1`, rev, value).Scan(&item.Brand.ID, &item.Brand.Name, &item.Brand.Logo); err != nil {
 				return 0, err
 			}
 		case "list", "cost":
@@ -81,11 +84,11 @@ SELECT source,supplier,$1,published_at FROM catalog_events WHERE revision=$2 RET
 		if _, err = tx.ExecContext(ctx, "INSERT INTO catalog_attachments SELECT $1,file_digest FROM catalog_attachments WHERE object_digest=$2 ON CONFLICT DO NOTHING", digest, old); err != nil {
 			return 0, err
 		}
-		if _, err = tx.ExecContext(ctx, "INSERT INTO catalog_entries VALUES($1,$2,$3)", next, id, digest); err != nil {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO catalog_entries SELECT $1,$2,$3,stock_at FROM catalog_entries WHERE revision=$4 AND original_id=$2", next, id, digest, rev); err != nil {
 			return 0, err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO catalog_entries SELECT $1,original_id,object_digest FROM catalog_entries WHERE revision=$2 AND NOT(original_id=ANY($3::bigint[]))", next, rev, b.IDs); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO catalog_entries SELECT $1,original_id,object_digest,stock_at FROM catalog_entries WHERE revision=$2 AND NOT(original_id=ANY($3::bigint[]))", next, rev, b.IDs); err != nil {
 		return 0, err
 	}
 	return next, tx.Commit()

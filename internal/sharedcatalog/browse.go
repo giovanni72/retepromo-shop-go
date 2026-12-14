@@ -35,6 +35,7 @@ type Option struct {
 	Size  string `json:"size"`
 }
 type Summary struct {
+	Photos   []Photo  `json:"photos,omitempty"`
 	ID       int64    `json:"id"`
 	Model    string   `json:"model"`
 	Name     string   `json:"name"`
@@ -44,14 +45,18 @@ type Summary struct {
 	Variants []Option `json:"variants"`
 }
 type Results struct {
-	Suppliers  []string  `json:"suppliers"`
-	Brands     []Choice  `json:"brands"`
-	Categories []string  `json:"categories"`
-	Revision   int64     `json:"revision"`
-	Items      []Summary `json:"items"`
-	Total      int
-	Modified   map[int64]string
-	More       bool `json:"more"`
+	BrandColors    int         `json:"brand_colors"`
+	Directory      []BrandLink `json:"directory"`
+	ImportedBrands []int64     `json:"imported_brands"`
+	TreeSize       int         `json:"tree_size"`
+	Suppliers      []string    `json:"suppliers"`
+	Brands         []Choice    `json:"brands"`
+	Categories     []string    `json:"categories"`
+	Revision       int64       `json:"revision"`
+	Items          []Summary   `json:"items"`
+	Total          int
+	Modified       map[int64]string
+	More           bool `json:"more"`
 }
 
 const PageSize = 25
@@ -59,7 +64,7 @@ const PageSize = 25
 func (c *Catalog) Browse(ctx context.Context, f *Filters) (Results, error) {
 	out := Results{Suppliers: []string{}, Brands: []Choice{}, Categories: []string{}, Items: []Summary{}}
 	pool := c.conn.Pool()
-	rows, err := pool.QueryContext(ctx, `SELECT supplier,max(revision) FROM catalog_events WHERE source='koala' AND published_at IS NOT NULL GROUP BY supplier ORDER BY supplier`)
+	rows, err := pool.QueryContext(ctx, `SELECT supplier,max(revision) FROM (SELECT supplier,revision FROM catalog_events WHERE published_at IS NOT NULL UNION ALL SELECT DISTINCT supplier,0 FROM catalog_terms) sources GROUP BY supplier ORDER BY EXISTS(SELECT FROM catalog_terms t WHERE t.supplier=sources.supplier) DESC,supplier`)
 	if err != nil {
 		return out, err
 	}
@@ -78,8 +83,12 @@ func (c *Catalog) Browse(ctx context.Context, f *Filters) (Results, error) {
 			out.Revision = revision
 		}
 	}
-	if rows.Err() != nil || out.Revision == 0 {
+	if rows.Err() != nil || f.Supplier == "" {
 		return out, rows.Err()
+	}
+	out.Directory, err = c.Directory(ctx)
+	if err != nil {
+		return out, err
 	}
 	facets, err := pool.QueryContext(ctx, `SELECT DISTINCT (body->'Brand'->>'id')::bigint,body->'Brand'->>'name',COALESCE(body->>'Category','') FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 ORDER BY 2,3`, out.Revision)
 	if err != nil {
@@ -105,6 +114,40 @@ func (c *Catalog) Browse(ctx context.Context, f *Filters) (Results, error) {
 	}
 	if err = facets.Err(); err != nil {
 		return out, err
+	}
+	if f.Brand > 0 {
+		if err = pool.QueryRowContext(ctx, "SELECT count(*) FROM catalog_terms WHERE supplier=$1 AND kind='colors' AND brand=$2", f.Supplier, f.Brand).Scan(&out.BrandColors); err != nil {
+			return out, err
+		}
+	}
+	names, err := pool.QueryContext(ctx, "SELECT name FROM catalog_terms WHERE supplier=$1 AND kind='categories' ORDER BY name", f.Supplier)
+	if err != nil {
+		return out, err
+	}
+	defer names.Close()
+	for names.Next() {
+		var name string
+		if err = names.Scan(&name); err != nil {
+			return out, err
+		}
+		out.TreeSize++
+		if !categories[name] {
+			categories[name] = true
+			out.Categories = append(out.Categories, name)
+		}
+	}
+	if err = names.Err(); err != nil {
+		return out, err
+	}
+	terms, err := c.Terms(ctx, f.Supplier, "brands", 0)
+	if err != nil {
+		return out, err
+	}
+	for _, term := range terms {
+		out.ImportedBrands = append(out.ImportedBrands, term.ID)
+		if !brands[term.ID] {
+			out.Brands = append(out.Brands, Choice{ID: term.ID, Name: term.Name})
+		}
 	}
 	f.Page = max(1, min(1000000, f.Page))
 	if f.Advanced != nil {
@@ -138,6 +181,7 @@ func (c *Catalog) Browse(ctx context.Context, f *Filters) (Results, error) {
 			name = p.English.Name
 		}
 		row := Summary{ID: p.ID, Model: p.Model, Name: name, Brand: item.Brand.Name, Cost: p.Price, Currency: item.Currency, Variants: []Option{}}
+		row.Photos = item.Pictures()
 		for _, v := range p.Variants {
 			row.Variants = append(row.Variants, Option{v.ID, v.SKU, v.Color, v.Size})
 		}

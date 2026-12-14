@@ -12,20 +12,33 @@ func (b *batch) loadOverrides(ctx context.Context) error {
 	if err := b.tx.QueryRowContext(ctx, "SELECT coalesce(max(revision),0) FROM catalog_events WHERE source='koala' AND supplier=$1 AND published_at IS NOT NULL", b.feed.Supplier).Scan(&rev); err != nil {
 		return err
 	}
-	if _, err := b.tx.ExecContext(ctx, `INSERT INTO catalog_entries SELECT $1,original_id,object_digest FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$2 AND body->>'Manual'='true'`, b.revision, rev); err != nil {
+	b.previous = rev
+	if _, err := b.tx.ExecContext(ctx, `INSERT INTO catalog_entries SELECT $1,original_id,object_digest,coalesce(stock_at,published_at) FROM catalog_entries JOIN catalog_events USING(revision) JOIN catalog_objects ON digest=object_digest WHERE revision=$2 AND body->>'Manual'='true'`, b.revision, rev); err != nil {
 		return err
 	}
-	rows, err := b.tx.QueryContext(ctx, `SELECT body FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body ? 'Base'`, rev)
+	rows, err := b.tx.QueryContext(ctx, `SELECT original_id,CASE WHEN body ? 'Base' THEN body END,
+ coalesce((body->>'CategoryID')::bigint,0),coalesce(body->>'Category','')
+ FROM catalog_entries JOIN catalog_objects ON digest=object_digest
+ WHERE revision=$1 AND (body ? 'Base' OR body ? 'CategoryID')`, rev)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	b.overrides = map[int64]Item{}
+	b.assigned = map[int64]Choice{}
 	for rows.Next() {
 		var raw []byte
 		var item Item
-		if err := rows.Scan(&raw); err != nil {
+		var id int64
+		var assigned Choice
+		if err := rows.Scan(&id, &raw, &assigned.ID, &assigned.Name); err != nil {
 			return err
+		}
+		if assigned.ID > 0 {
+			b.assigned[id] = assigned
+		}
+		if len(raw) == 0 {
+			continue
 		}
 		if err := json.Unmarshal(raw, &item); err != nil {
 			return err
@@ -63,7 +76,9 @@ func mergeSupplier(next *Item, old Item) error {
 	inherit(&p.Italian.Description, o.Italian.Description, b.Italian.Description)
 	inherit(&p.English.Name, o.English.Name, b.English.Name)
 	inherit(&p.English.Description, o.English.Description, b.English.Description)
-	inherit(&next.Category, old.Category, base.Category)
+	if old.Category != base.Category || old.CategoryID != base.CategoryID {
+		next.CategoryID, next.Category = old.CategoryID, old.Category
+	}
 	inherit(&next.Brand, old.Brand, base.Brand)
 	inherit(&p.Image, o.Image, b.Image)
 	if !slices.Equal(o.Gallery, b.Gallery) {

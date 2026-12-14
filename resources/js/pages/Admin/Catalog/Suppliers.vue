@@ -7,6 +7,7 @@ import Card from '../../../components/Card.vue';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 
 type Product = {
+    photos?: { Key: string; Label: string; Path: string; Thumbnail?: string }[];
     id: number;
     model: string;
     name: string;
@@ -27,11 +28,16 @@ const props = defineProps<{
               product_id: number | null;
               enabled: boolean;
               excluded: number[];
+              hidden_images: string[] | null;
           }[]
         | null;
     filters: { supplier: string; brand: number; category: string; q: string; page: number };
     catalog: {
         suppliers: string[];
+        directory: { Name: string; Supplier: string; ID: number }[] | null;
+        tree_size: number;
+        brand_colors: number;
+        imported_brands: number[] | null;
         brands: { id: number; name: string }[];
         categories: string[];
         revision: number;
@@ -48,6 +54,7 @@ const action = useForm({
     product: 0,
     product_version: 0,
     field: '',
+    brand: 0,
     confirm: false,
 });
 const fields = computed(() => [
@@ -59,6 +66,18 @@ const fields = computed(() => [
     ['brand_id', t('Marchio', 'Brand')],
     ...(can('media.write') ? [['image', t('Immagine', 'Image')]] : []),
 ]);
+function importTerms(kind: string) {
+    if (
+        !window.confirm(
+            t('Importare dal catalogo centrale nel tuo negozio?', 'Import from the central catalog into your store?'),
+        )
+    )
+        return;
+    action.brand = kind === 'categories' ? 0 : filters.brand;
+    action.field = kind;
+    action.confirm = true;
+    action.put(url, { preserveState: 'errors' });
+}
 function offer(id: number) {
     return props.offers?.find((o) => o.original_id === id);
 }
@@ -83,7 +102,7 @@ function editLink(id: number, field: string) {
     action.confirm = true;
     action.put(url, { preserveState: 'errors' });
 }
-const title = t('Catalogo fornitori', 'Supplier catalog');
+const title = t('Catalogo centrale', 'Central catalog');
 setLayoutProps({ title });
 const url = '/admin/catalog/suppliers';
 const filters = useForm({ ...props.filters });
@@ -98,6 +117,7 @@ const selection = useForm({
         return {
             id: item.id,
             enabled: offer?.enabled ?? props.supplier.automatic,
+            hidden_images: can('media.write') ? (offer?.hidden_images ?? []) : undefined,
             excluded: offer?.excluded ?? ([] as number[]),
         };
     }),
@@ -118,8 +138,10 @@ function search() {
     filters.page = 1;
     filters.get(url, { preserveState: false });
 }
-function changeSupplier() {
-    filters.brand = 0;
+function changeSupplier(value: string) {
+    const [code, id] = value.split('|');
+    filters.supplier = code;
+    filters.brand = Number(id);
     filters.category = '';
     filters.q = '';
     search();
@@ -133,6 +155,11 @@ function changeMode() {
 function toggle(index: number, id: number) {
     const row = selection.changes[index];
     row.excluded = row.excluded.includes(id) ? row.excluded.filter((x) => x !== id) : [...row.excluded, id];
+}
+function toggleImage(index: number, key: string) {
+    const row = selection.changes[index];
+    const hidden = row.hidden_images ?? [];
+    row.hidden_images = hidden.includes(key) ? hidden.filter((x) => x !== key) : [...hidden, key];
 }
 function move(step: number) {
     router.get(url, { ...props.filters, page: props.filters.page + step });
@@ -157,24 +184,22 @@ function move(step: number) {
         <Card :title="t('Assortimento disponibile', 'Available range')">
             <form class="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-5" @submit.prevent="search">
                 <label class="grid gap-1"
-                    >{{ t('Fornitore', 'Supplier') }}
-                    <select
-                        v-model="filters.supplier"
+                    >{{ t('Marchio', 'Brand')
+                    }}<select
+                        :value="filters.supplier + '|' + filters.brand"
                         class="rounded-lg border border-zinc-300 p-2"
-                        @change="changeSupplier"
+                        @change="changeSupplier(($event.target as HTMLSelectElement).value)"
                     >
-                        <option v-for="name in catalog.suppliers" :key="name" :value="name">{{ name }}</option>
-                    </select>
-                </label>
-                <label class="grid gap-1"
-                    >{{ t('Marchio', 'Brand') }}
-                    <select v-model="filters.brand" class="rounded-lg border border-zinc-300 p-2">
-                        <option :value="0">{{ t('Tutti', 'All') }}</option>
-                        <option v-for="brand in catalog.brands" :key="brand.id" :value="brand.id">
-                            {{ brand.name }}
+                        <option :value="filters.supplier + '|0'">{{ t('Seleziona marchio', 'Choose brand') }}</option>
+                        <option
+                            v-for="b in catalog.directory"
+                            :key="b.Supplier + b.ID"
+                            :value="b.Supplier + '|' + b.ID"
+                        >
+                            {{ b.Name }}
                         </option>
-                    </select>
-                </label>
+                    </select></label
+                >
                 <label class="grid gap-1"
                     >{{ t('Categoria', 'Category') }}
                     <select v-model="filters.category" class="rounded-lg border border-zinc-300 p-2">
@@ -204,7 +229,10 @@ function move(step: number) {
             >
                 <label class="flex items-center gap-2"
                     ><input v-model="selection.automatic" type="checkbox" @change="changeMode" />{{
-                        t('Catalogo completo con novità automatiche', 'Full catalog including new arrivals')
+                        t(
+                            'Tutti i marchi di questo catalogo con novità automatiche',
+                            'Full catalog including new arrivals',
+                        )
                     }}</label
                 >
                 <button
@@ -228,6 +256,42 @@ function move(step: number) {
                     {{ t('Escludi pagina', 'Exclude page') }}
                 </button>
             </div>
+            <div class="my-4 flex flex-wrap items-center gap-4 rounded-lg bg-zinc-50 p-4 text-sm">
+                <strong>{{ t('Dal catalogo centrale', 'From the central catalog') }}</strong>
+                <button
+                    v-if="can('categories.write') && catalog.tree_size"
+                    class="font-semibold text-brand-800"
+                    :disabled="action.processing"
+                    @click="importTerms('categories')"
+                >
+                    {{ t('Importa albero categorie', 'Import category tree') }} ({{ catalog.tree_size }})
+                </button>
+                <template v-if="can('brands.write') && catalog.imported_brands?.includes(filters.brand)">
+                    <button
+                        class="font-semibold text-brand-800"
+                        :disabled="action.processing"
+                        @click="importTerms('brands')"
+                    >
+                        {{ t('Importa marchio', 'Import brand') }} ·
+                        {{ catalog.brands.find((b) => b.id === filters.brand)?.name }}
+                    </button>
+                    <button
+                        v-if="catalog.brand_colors"
+                        class="font-semibold text-brand-800"
+                        :disabled="action.processing"
+                        @click="importTerms('colors')"
+                    >
+                        {{ t('Importa marchio e colori', 'Import brand and colors') }}
+                    </button>
+                </template>
+                <span v-else-if="catalog.imported_brands?.length && can('brands.write')">{{
+                    t(
+                        'Scegli un marchio per importarlo anche senza prodotti.',
+                        'Choose a brand to import it without products.',
+                    )
+                }}</span>
+                <p v-if="action.errors.supplier" role="alert">{{ action.errors.supplier }}</p>
+            </div>
             <ul class="mt-5 divide-y divide-zinc-200" @change="preview = false">
                 <li v-for="(product, index) in catalog.items" :key="product.id" class="py-4 text-sm">
                     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -241,6 +305,32 @@ function move(step: number) {
                         </div>
                         <p class="font-medium tabular-nums">{{ product.cost }} {{ product.currency }}</p>
                     </div>
+                    <details v-if="product.photos?.length && can('media.write')" class="mt-2 text-sm">
+                        <summary class="cursor-pointer text-brand-800">
+                            {{ t('Immagini condivise', 'Shared images') }} · {{ product.photos.length }}
+                        </summary>
+                        <p class="my-2 text-zinc-500">
+                            {{
+                                t(
+                                    'Seleziona le immagini da usare nel negozio. I file restano nel catalogo centrale.',
+                                    'Choose images to use in your store. Files stay in the central catalog.',
+                                )
+                            }}
+                        </p>
+                        <label v-for="photo in product.photos" :key="photo.Key" class="flex items-center gap-2 py-1">
+                            <input
+                                type="checkbox"
+                                :checked="!selection.changes[index].hidden_images?.includes(photo.Key)"
+                                @change="toggleImage(index, photo.Key)"
+                            /><img
+                                v-if="photo.Thumbnail"
+                                :src="url + '/images/' + catalog.revision + '/' + product.id + '/' + photo.Thumbnail"
+                                loading="lazy"
+                                class="size-16 object-contain"
+                                alt=""
+                            />{{ photo.Label }} · {{ photo.Path }}</label
+                        >
+                    </details>
                     <details v-if="offer(product.id)?.product_id" class="mt-2 text-sm">
                         <summary class="cursor-pointer text-brand-800">
                             {{ t('Scheda del negozio', 'Store details') }}
@@ -316,7 +406,7 @@ function move(step: number) {
             <p v-for="error in selection.errors" :key="error" class="text-sm text-red-700">{{ error }}</p>
             <div v-if="preview" class="mb-4 grid gap-2 text-sm">
                 <strong
-                    >{{ filters.supplier }} · {{ enabled }} / {{ catalog.items.length }}
+                    >{{ enabled }} / {{ catalog.items.length }}
                     {{ t('prodotti selezionati su questa pagina', 'products selected on this page') }}</strong
                 >
                 <p>

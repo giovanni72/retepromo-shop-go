@@ -22,6 +22,8 @@ import (
 
 // The supplier mapping is explicit because a Koala manufacturer is a brand.
 type Feed struct {
+	AllTerms          bool `json:"all_terms"`
+	selection         *selection
 	ListPrices        map[int64]string   `json:"list_prices"`
 	VariantListPrices map[int64]string   `json:"variant_list_prices"`
 	Categories        map[int64]string   `json:"categories"`
@@ -43,6 +45,7 @@ type Editorial struct {
 	Slug, SEOTitle, SEODescription, Attributes, Related, Categories string
 }
 type Item struct {
+	CategoryID int64      `json:",omitempty"`
 	Status     string     `json:",omitempty"`
 	Base       *Item      `json:",omitempty"`
 	LockPrices bool       `json:",omitempty"`
@@ -114,6 +117,8 @@ func storeAsset(ctx context.Context, tx *sql.Tx, name string, data []byte) (Asse
 }
 
 type batch struct {
+	assigned  map[int64]Choice
+	previous  int64
 	overrides map[int64]Item
 	tx        *sql.Tx
 	revision  int64
@@ -130,6 +135,15 @@ func (b *batch) add(ctx context.Context, brand k.Brand, p k.Product) error {
 		return fmt.Errorf("prodotto %d: %w", p.ID, err)
 	}
 	item := Item{Category: strings.TrimSpace(b.feed.Categories[p.ID]), Currency: b.feed.Currency, Brand: brand, Product: p, Assets: map[string]Asset{}}
+	if category, ok := b.assigned[p.ID]; ok {
+		item.CategoryID, item.Category = category.ID, category.Name
+	}
+	if b.feed.selection != nil {
+		if err := b.chooseImages(ctx, &item); err != nil {
+			return err
+		}
+		p, brand = item.Product, item.Brand
+	}
 	if list, ok := b.feed.ListPrices[p.ID]; ok {
 		if !amount.MatchString(list) {
 			return errors.New("listino vendita non valido")
@@ -152,7 +166,7 @@ func (b *batch) add(ctx context.Context, brand k.Brand, p k.Product) error {
 		paths = append(paths, v.Image)
 	}
 	for _, name := range paths {
-		if name == "" {
+		if name == "" || item.Assets[name].Digest != "" {
 			continue
 		}
 		if !k.ValidImagePath(name) {
@@ -217,7 +231,7 @@ func (b *batch) add(ctx context.Context, brand k.Brand, p k.Product) error {
 	return err
 }
 
-func (b *batch) load(ctx context.Context) error {
+func (b *batch) walk(ctx context.Context, visit func(context.Context, k.Brand, k.Product) error) error {
 	brands, err := b.connector.BrandRows(ctx, b.feed.Database, true)
 	if err != nil {
 		return err
@@ -245,7 +259,7 @@ func (b *batch) load(ctx context.Context) error {
 				if p.ID <= cursor {
 					return errors.New("ordine prodotti incoerente")
 				}
-				if err = b.add(ctx, brand, p); err != nil {
+				if err = visit(ctx, brand, p); err != nil {
 					return err
 				}
 				cursor = p.ID
@@ -300,10 +314,18 @@ func (c *Catalog) Import(ctx context.Context, connector k.Connector, feed Feed, 
 	if err = b.loadOverrides(ctx); err != nil {
 		return 0, err
 	}
-	if err = b.load(ctx); err != nil {
+	if err = b.walk(ctx, b.selectedProduct); err != nil {
 		return 0, err
 	}
-	if b.matched != len(feed.Documents) || (feed.ExpectedProducts > 0 && feed.ExpectedProducts != b.count) {
+	if feed.selection != nil {
+		if b.count != len(feed.selection.rows) {
+			return 0, ErrCorrection
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO catalog_entries SELECT $1,original_id,object_digest,coalesce(stock_at,published_at) FROM catalog_entries JOIN catalog_events USING(revision) WHERE revision=$2 ON CONFLICT DO NOTHING`, rev, b.previous)
+		if err != nil {
+			return 0, err
+		}
+	} else if b.matched != len(feed.Documents) || (feed.ExpectedProducts > 0 && feed.ExpectedProducts != b.count) {
 		return 0, errors.New("conteggio articoli o collegamenti ai documenti non corrispondenti")
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO catalog_retirements SELECT $1::bigint,original_id FROM catalog_entries

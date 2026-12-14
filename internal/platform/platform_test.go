@@ -22,6 +22,7 @@ import (
 	"app/support/catalogimport"
 	"app/support/checkout"
 	"app/support/offerpricing"
+	"app/support/storefront"
 	"app/support/tenancy"
 	"errors"
 	"github.com/jackc/pgx/v5"
@@ -337,7 +338,19 @@ func TestPlatform(t *testing.T) {
 			if !disabled {
 				t.Fatal("excluded variant restored by synchronization")
 			}
-			check(catalogimport.SelectOffers(adminCtx, "supplier", second, supplier.Version, false, []catalogimport.Change{{ID: 99, Enabled: true}}))
+			check(catalogimport.SelectOffers(adminCtx, "supplier", second, supplier.Version, false, []catalogimport.Change{{ID: 99, Enabled: true, Hidden: []string{"cover"}}}))
+			supplier, offers, e := catalogimport.Selection(adminCtx, "supplier", []int64{99})
+			check(e)
+			if len(offers) != 1 || offers[0].ProductID == nil || len(offers[0].Hidden.V) != 1 {
+				t.Fatal("scelta immagini")
+			}
+			pid := *offers[0].ProductID
+			content, e := storefront.SharedProducts(adminCtx, []int64{pid}, "it")
+			check(e)
+			if content[pid].Image != "" || len(content[pid].Gallery) == 0 {
+				t.Fatal("immagini condivise")
+			}
+			check(catalogimport.SelectOffers(adminCtx, "supplier", second, supplier.Version, false, []catalogimport.Change{{ID: 99, Enabled: true, Hidden: []string{}}}))
 		}
 		_, err = conn.Exec(ctx, "UPDATE catalog_tax_settings SET price_mode='exclusive'")
 		check(err)
@@ -458,6 +471,26 @@ func TestPlatform(t *testing.T) {
 		t.Fatal("automatic assortment not applied exactly once")
 	}
 	exerciseCentral(t, r, dsn)
+	for index, shop := range stores {
+		settings, e := r.settings(shop)
+		check(e)
+		adminCtx := sharedcatalog.WithReader(tenancy.WithStore(g.stores[shop.ID].admin.Context(ctx), tenancy.TenantContext{ID: shop.ID, Origin: settings["APP_URL"]}), r.catalog)
+		if index == 0 {
+			for range 2 {
+				check(catalogimport.ImportTerms(adminCtx, "sample", "categories", 0))
+				check(catalogimport.ImportTerms(adminCtx, "sample", "brands", 7))
+			}
+			check(catalogimport.ImportTerms(adminCtx, "sample", "colors", 7))
+		}
+		conn, e := pgx.Connect(ctx, settings["DATABASE_URL"])
+		check(e)
+		var n int
+		check(conn.QueryRow(ctx, "SELECT count(*) FROM catalog_categories c JOIN catalog_categories p ON p.id=c.parent_id WHERE c.name='Figlia' AND p.name='Radice'").Scan(&n))
+		if (index == 0 && n != 1) || (index != 0 && n != 0) {
+			t.Fatal("isolamento categorie")
+		}
+		conn.Close(ctx)
+	}
 	extendCatalog(t, dsn)
 	check(r.syncStores(ctx, 3))
 	latest, err := r.catalog.Latest(ctx, "supplier")

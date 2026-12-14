@@ -8,6 +8,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+	"io"
+	"strconv"
 
 	"app/internal/sharedcatalog"
 )
@@ -58,6 +60,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 type selection struct {
+	Brand          int64                  `json:"brand"`
 	Field          string                 `json:"field"`
 	Original       int64                  `json:"original"`
 	Product        int64                  `json:"product"`
@@ -81,6 +84,28 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if input.Field == "categories" || input.Field == "brands" || input.Field == "colors" {
+		permission := adminaccess.BrandsWrite
+		if input.Field == "categories" {
+			permission = adminaccess.CategoriesWrite
+		}
+		if err = adminaccess.Require(r, permission); err != nil {
+			return web.Fail(err)
+		}
+		if err = catalogimport.ImportTerms(r, input.Supplier, input.Field, input.Brand); err != nil {
+			return web.Fail(err)
+		}
+		inertia.Flash(r, "toast", "Importazione dal catalogo centrale completata")
+		return web.RedirectRoute("catalog.suppliers", "supplier", input.Supplier, "brand", input.Brand)
+	}
+	for _, change := range input.Changes {
+		if change.Hidden != nil {
+			if err = adminaccess.Require(r, adminaccess.MediaWrite); err != nil {
+				return web.Fail(err)
+			}
+			break
+		}
+	}
 	if input.Field != "" {
 		if input.Field == "detach" || input.Field == "image" {
 			if err = adminaccess.Require(r, adminaccess.MediaWrite); err != nil {
@@ -98,4 +123,23 @@ func Update(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "toast", "Assortimento salvato")
 	return web.RedirectRoute("catalog.suppliers", "supplier", input.Supplier)
+}
+
+func Thumbnail(r *web.Request) *web.Response {
+	c := sharedcatalog.Reader(r)
+	rev, e1 := strconv.ParseInt(r.PathValue("revision"), 10, 64)
+	id, e2 := strconv.ParseInt(r.PathValue("original"), 10, 64)
+	digest := r.PathValue("digest")
+	if c == nil || e1 != nil || e2 != nil || rev <= 0 || id <= 0 || len(digest) != 64 {
+		return web.Abort(404)
+	}
+	items, err := c.Batch(r, rev, []int64{id})
+	if err != nil || !items[id].ShowsThumbnail(digest) {
+		return web.Abort(404)
+	}
+	data, mime, err := c.Image(r, rev, id, digest)
+	if err != nil {
+		return web.Abort(404)
+	}
+	return web.Stream(func(w io.Writer) error { _, err := w.Write(data); return err }).WithHeader("Content-Type", mime).WithHeader("X-Content-Type-Options", "nosniff").WithHeader("Cache-Control", "private, max-age=300")
 }

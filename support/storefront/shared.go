@@ -10,6 +10,7 @@ import (
 )
 
 type link struct {
+	Hidden        db.JSON[[]string] `db:"hidden_images"`
 	Supplier      string
 	ProductID     int64 `db:"product_id"`
 	Revision      int64
@@ -54,6 +55,7 @@ func SharedProducts(ctx context.Context, ids []int64, locale string) (map[int64]
 			if !ok {
 				continue
 			}
+			item.HidePictures(l.Hidden.V)
 			p := item.Product
 			t := p.Italian
 			if locale == "en" || t.Name == "" {

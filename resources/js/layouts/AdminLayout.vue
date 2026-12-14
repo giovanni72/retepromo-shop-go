@@ -39,7 +39,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 excludes: [koalaImportRoutes.products],
             },
             {
-                label: t('Catalogo fornitori', 'Supplier catalog'),
+                label: t('Catalogo centrale', 'Central catalog'),
                 href: '/admin/catalog/suppliers',
                 permission: ['products.write'],
             },

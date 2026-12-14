@@ -13,7 +13,7 @@ const nav = [
     { label: 'Negozi', icon: 'home', href: '/', key: 'stores' },
     { label: 'Prodotti', icon: 'box', href: '/catalog', key: 'products' },
     { label: 'Importazioni Koala', icon: 'refresh', href: '/catalog?view=imports', key: 'imports' },
-    { label: 'Fornitori', icon: 'users', href: '/catalog?view=suppliers', key: 'suppliers' },
+    { label: 'Colori', icon: 'tag', href: '/catalog?view=imports&category=colors', key: 'colors' },
     { label: 'Categorie', icon: 'folder', href: '/catalog?view=categories', key: 'categories' },
     { label: 'Opzioni e specifiche', icon: 'list', href: '/catalog?view=options', key: 'options' },
     { label: 'Marchi', icon: 'tag', href: '/catalog?view=brands', key: 'brands' },
@@ -22,9 +22,11 @@ const nav = [
     { label: 'Storico revisioni', icon: 'refresh', href: '/catalog?view=history', key: 'history' },
 ] as const;
 const current = computed(() =>
-    page.url.startsWith('/catalog')
-        ? (nav.slice(1).find((n) => n.key === new URL(page.url, location.origin).searchParams.get('view')) ?? nav[1])
-        : nav[0],
+    page.url.startsWith('/catalog?view=imports&category=colors')
+        ? nav.find((n) => n.key === 'colors')!
+        : page.url.startsWith('/catalog')
+          ? (nav.slice(1).find((n) => n.key === new URL(page.url, location.origin).searchParams.get('view')) ?? nav[1])
+          : nav[0],
 );
 const title = computed(() => (props.report.Catalog?.Products[0]?.Detail ? 'Scheda prodotto' : current.value.label));
 </script>
@@ -91,7 +93,7 @@ const title = computed(() => (props.report.Catalog?.Products[0]?.Detail ? 'Sched
                     v-if="report.Catalog"
                     :key="page.url + report.Catalog.Revision"
                     :catalog="report.Catalog"
-                    :view="current.key"
+                    :view="current.key === 'colors' ? 'imports' : current.key"
                 />
                 <Stores v-else-if="current.key === 'stores'" :report="report" />
             </main>

@@ -35,12 +35,16 @@ func Open(ctx context.Context, dsn string, writer bool) (*Catalog, error) {
 	if !writer {
 		var ok bool
 		err = conn.Pool().QueryRowContext(ctx, `SELECT NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls)
- AND has_table_privilege('catalog_events','SELECT') AND NOT EXISTS (
- SELECT 1 FROM pg_tables WHERE schemaname='public' AND has_table_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'INSERT,UPDATE,DELETE,TRUNCATE'))
+ AND has_table_privilege('catalog_events','SELECT') AND has_table_privilege('catalog_terms','SELECT')
+ AND NOT has_any_column_privilege('catalog_import_requests','SELECT')
+ AND NOT has_any_column_privilege('catalog_import_preview','SELECT')
+ AND NOT EXISTS (
+ SELECT 1 FROM pg_tables WHERE schemaname='public' AND (has_table_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'DELETE,TRUNCATE')
+ OR has_any_column_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'INSERT,UPDATE')))
  FROM pg_roles WHERE rolname=current_user`).Scan(&ok)
 		if err != nil || !ok {
 			conn.Close()
-			return nil, errors.New("serve un ruolo catalogo di sola lettura")
+			return nil, errors.New("verificare le migrazioni e il ruolo catalogo di sola lettura senza accesso a richieste e anteprime")
 		}
 	}
 	return &Catalog{conn, addr.Path[1:], writer}, nil
@@ -88,6 +92,19 @@ func (c *Catalog) Init(ctx context.Context) error {
 		}
 		_, err := db.Exec(ctx, "CREATE UNIQUE INDEX catalog_one_pending ON catalog_import_requests(supplier) WHERE finished_at IS NULL")
 		return err
+	}}, {Name: "2026_12_14_000004_koala_selection", Run: func(ctx context.Context) error {
+		for _, statement := range []string{
+			`ALTER TABLE catalog_import_requests ADD COLUMN options jsonb NOT NULL DEFAULT '{"Mode":"full"}', ADD COLUMN processed integer NOT NULL DEFAULT 0`,
+			`CREATE TABLE catalog_terms(supplier text NOT NULL,kind text NOT NULL,source_id bigint NOT NULL,brand bigint NOT NULL,name text NOT NULL,body jsonb NOT NULL,PRIMARY KEY(supplier,kind,source_id))`,
+			`CREATE TABLE catalog_import_preview(supplier text NOT NULL, scan text NOT NULL, brand bigint NOT NULL, brand_name text NOT NULL, original_id bigint NOT NULL, model text NOT NULL, name text NOT NULL, sku text NOT NULL, cost text NOT NULL, currency text NOT NULL, variants integer NOT NULL, photos jsonb NOT NULL, previews jsonb NOT NULL DEFAULT '{}', PRIMARY KEY(supplier,original_id))`,
+			`CREATE INDEX catalog_preview_brand ON catalog_import_preview(supplier,brand,original_id)`,
+			`ALTER TABLE catalog_entries ADD COLUMN stock_at timestamptz`,
+		} {
+			if _, err := db.Exec(ctx, statement); err != nil {
+				return err
+			}
+		}
+		return nil
 	}}}}).Migrate(ctx)
 	return err
 }
@@ -140,7 +157,7 @@ func (c *Catalog) AdminBatch(ctx context.Context, revision int64, ids []int64) (
 	if len(ids) > 500 {
 		return nil, errors.New("massimo 500 articoli per lettura")
 	}
-	rows, err := c.conn.Pool().QueryContext(ctx, `SELECT original_id,body,published_at FROM catalog_entries JOIN catalog_events USING(revision)
+	rows, err := c.conn.Pool().QueryContext(ctx, `SELECT original_id,body,coalesce(stock_at,published_at) FROM catalog_entries JOIN catalog_events USING(revision)
  JOIN catalog_objects ON digest=object_digest WHERE published_at IS NOT NULL AND revision=$1 AND original_id=ANY($2::bigint[])`, revision, ids)
 	if err != nil {
 		return nil, err

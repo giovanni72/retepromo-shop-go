@@ -80,11 +80,21 @@ func prepareCatalog(t *testing.T, r *Registry, dsn string) (int64, int64) {
 	check(err)
 	defer admin.Close(ctx)
 	password := rand.Text()
-	_, err = admin.Exec(ctx, "CREATE ROLE catalog_test_reader LOGIN PASSWORD '"+password+"';GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_test_reader;GRANT SELECT ON ALL TABLES IN SCHEMA public TO catalog_test_reader")
+	_, err = admin.Exec(ctx, "CREATE ROLE catalog_test_reader LOGIN PASSWORD '"+password+"';GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_test_reader;GRANT SELECT ON catalog_events,catalog_entries,catalog_objects,catalog_files,catalog_attachments,catalog_retirements,catalog_terms TO catalog_test_reader")
 	check(err)
 	addr, err := url.Parse(dsn)
 	check(err)
 	addr.User = url.UserPassword("catalog_test_reader", password)
+	for _, table := range []string{"catalog_import_preview", "catalog_import_requests"} {
+		_, err = admin.Exec(ctx, "GRANT SELECT(supplier) ON "+table+" TO catalog_test_reader")
+		check(err)
+		if leaked, e := sharedcatalog.Open(ctx, addr.String(), false); e == nil {
+			leaked.Close()
+			t.Fatal("accesso privato consentito", table)
+		}
+		_, err = admin.Exec(ctx, "REVOKE SELECT(supplier) ON "+table+" FROM catalog_test_reader")
+		check(err)
+	}
 	r.catalog, err = sharedcatalog.Open(ctx, addr.String(), false)
 	check(err)
 	t.Cleanup(func() { r.catalog.Close() })
