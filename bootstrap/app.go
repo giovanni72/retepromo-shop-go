@@ -30,11 +30,12 @@ import (
 	"app/support/fiscal"
 	"app/support/regional"
 	"app/support/shoplocale"
+	"app/support/tenancy"
 )
 
 func options() laravel.Options {
 	return laravel.Options{
-		Register:   registerMailers,
+		Register:   registerStore,
 		LogHandler: redactAccountLinkLogs,
 		Routes: laravel.Routes{
 			Web:      routes.Shop,
@@ -62,7 +63,10 @@ func options() laravel.Options {
 	}
 }
 
-func registerMailers(app *laravel.Registrar) error {
+func registerStore(app *laravel.Registrar) error {
+	if err := tenancy.CheckStandalone(app.Env()); err != nil {
+		return err
+	}
 	store := mails.NewSMTPStore(app.Env())
 	app.Mailer("smtp", store.Transport("smtp"))
 	app.Mailer("log", store.Transport("log"))
@@ -74,6 +78,7 @@ func inertiaMiddleware[U auth.Authenticatable](share func(*web.Request) (inertia
 		if appURL, err := url.Parse(cfg.App.URL); err == nil && appURL.Hostname() != "" {
 			m.Replace(middleware.TrustHosts{Hosts: []string{appURL.Hostname()}})
 		}
+		m.Global.Append(tenancy.Single(cfg))
 		m.Web.Append(auth.Session[U]{})
 		m.Web.Append(afterAuth...)
 		m.Web.Append(inertia.Middleware{Share: func(r *web.Request) (inertia.Props, error) {

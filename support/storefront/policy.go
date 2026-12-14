@@ -17,6 +17,7 @@ import (
 
 	"app/support/shoplocale"
 	"app/support/storecontent"
+	"app/support/tenancy"
 )
 
 const (
@@ -50,11 +51,10 @@ func Locale(r *web.Request) string {
 }
 
 func Origin(ctx context.Context) string {
-	u, err := url.Parse(config.From(ctx).App.URL)
-	if err != nil || u.Hostname() == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return ""
+	if tenant, ok := tenancy.Current(ctx); ok {
+		return tenant.Origin
 	}
-	return (&url.URL{Scheme: u.Scheme, Host: u.Host}).String()
+	return tenancy.Origin(config.From(ctx).App.URL)
 }
 
 func AdminPolicy(r *web.Request, next web.Next) *web.Response {

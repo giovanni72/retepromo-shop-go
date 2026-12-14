@@ -81,7 +81,7 @@ func ShopOptions() laravel.Options {
 		if key != "" && key == env.String("APP_KEY", "") {
 			return fmt.Errorf("set SHOP_APP_KEY to a key distinct from APP_KEY")
 		}
-		return registerMailers(registrar)
+		return registerStore(registrar)
 	}
 	configureMiddleware := inertiaMiddleware[models.Customer](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
@@ -203,7 +203,7 @@ func AdminOptions() laravel.Options {
 			cfg.Cache.Prefix == "retepromo_shop:" {
 			return fmt.Errorf("admin session and cache settings must be distinct from the shop settings")
 		}
-		return registerMailers(registrar)
+		return registerStore(registrar)
 	}
 	app.Routes.Web = routes.Admin
 	app.Users = []laravel.UserProvider{laravel.Users[models.User](models.AdminUsers{})}

@@ -23,15 +23,18 @@ I database negozio non hanno privilegi sugli altri negozi. Il catalogo è consul
 ### 0 · Punto di partenza
 
 - [x] Registrare architettura e decisioni commerciali, documentare clustering e misure locali.
-- [ ] Pubblicare il checkpoint su main senza incremento versione o tag.
+- [x] Pubblicare il checkpoint su main senza incremento versione o tag. Commit f0258d1 e 4cb298c, allineamento remoto verificato.
 
 Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limitati insieme, database esterni al gruppo. Con 8 CPU e 16 GiB Go con Node ha servito 260 risposte/s con P99 di 146 ms, PHP-FPM 108,5 con P99 di 313 ms. Picchi web rispettivamente 2452 e 328 MiB. Con 16 CPU e 32 GiB a 100 client, 315,9 contro 172,3 risposte/s. Differenze di catalogo e funzioni, serie brevi, singolo negozio. Queste prove non determinano il numero di abbonati sostenibile.
 
 ### 1 · Audit e contesto
 
-- [ ] Inventariare accessi a DB, servizi, autenticazione, cache, storage, sessioni, code, mail, webhook, pagamenti, moduli, aggiornamenti, backup e dipendenze SQL.
-- [ ] Introdurre modalità single predefinita e saas esplicita, TenantContext per ID, dominio, selezione database, storage, configurazione e moduli. Rifiutare configurazioni incomplete.
-- [ ] Dimostrare isolamento delle richieste prima delle sessioni e assenza di regressioni nello store singolo.
+- [x] Inventariare accessi a DB, servizi, autenticazione, cache, storage, sessioni, code, mail, webhook, pagamenti, moduli, aggiornamenti, backup e dipendenze SQL.
+- [x] Introdurre SHOP_MODE=single predefinito e bloccare l’avvio di saas senza registro. TenantContext conserva ID e origine, mentre database, storage, configurazione e moduli restano nel contesto Laravel.
+- [ ] Attivare saas con selezione delle risorse dedicate dal registro della fase 2.
+- [x] Verificare che il contesto preceda le sessioni dello shop e dell’admin, che rifiuti associazioni discordanti e che lo store singolo superi la suite.
+
+[Audit della fase 1](saas-fase-1.md). Verifiche locali del 14 dicembre 2026 con PostgreSQL 17 isolato, go test ./..., go vet ./... e go test -race ./support/tenancy ./bootstrap superate. Nessun database negozio creato. Nessuna attivazione del SaaS.
 
 ### 2 · Gestione dei negozi
 
