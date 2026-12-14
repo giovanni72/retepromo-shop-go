@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	laravel "go.laravel.com"
@@ -12,10 +14,12 @@ import (
 
 	"app/bootstrap"
 	"app/internal/buildidentity"
+	"app/internal/platform"
 	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
 	"app/services"
 	"app/support/errorjournal"
+	"app/support/tenancy"
 )
 
 func main() {
@@ -51,6 +55,11 @@ func run() error {
 			return err
 		}
 		defer lease.Close()
+	}
+	if env.String(tenancy.ModeEnv, "single") == "saas" {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		return platform.Run(ctx, env, os.Args[1:])
 	}
 	shopOptions := bootstrap.ShopOptions()
 	if len(os.Args) == 3 && os.Args[1] == "deployment-check" {

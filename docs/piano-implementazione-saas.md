@@ -2,6 +2,12 @@
 
 Decisioni del 14 dicembre 2026. Questo documento registra i criteri di uscita e lo stato di ogni fase. Aggiornare le caselle con prove, limiti e decisioni a ogni consegna. Pubblicazione Git e attivazione sono operazioni distinte.
 
+## Procedura obbligatoria di chiusura di ogni fase
+
+1. Verificare i criteri di uscita e aggiornare le caselle con evidenze e limiti. Rivedere il diff completo, inclusi file nuovi, configurazione, migrazioni e compatibilità in modalità single.
+2. Eseguire un audit finale prima di ogni Git update. Controllare isolamento, permessi, credenziali, errori, concorrenza, recupero e regressioni pertinenti. Correggere tutti i problemi rilevati e ripetere audit e test interessati. Registrare esiti e correzioni nel documento di fase. Non pubblicare con rilievi irrisolti.
+3. Verificare i file in staging, eseguire Git update senza versione o tag e controllare l’allineamento remoto. Se la sincronizzazione cambia il codice, ripetere l’audit prima del push. Passare alla fase successiva dopo la verifica. Nessun deploy implicito.
+
 ## Prodotto
 
 Vendere a commercianti di abbigliamento e gadget personalizzati un negozio autonomo sul proprio dominio, con accesso immediato a prodotti, varianti, schede, immagini e listino rivenditori già caricati. Il commerciante sceglie assortimento e prezzi, acquista direttamente dai fornitori e gestisce i propri clienti. Primo lancio assistito con configuratore e ordini, abbonamenti amministrati manualmente.
@@ -31,23 +37,25 @@ Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limita
 
 - [x] Inventariare accessi a DB, servizi, autenticazione, cache, storage, sessioni, code, mail, webhook, pagamenti, moduli, aggiornamenti, backup e dipendenze SQL.
 - [x] Introdurre SHOP_MODE=single predefinito e bloccare l’avvio di saas senza registro. TenantContext conserva ID e origine, mentre database, storage, configurazione e moduli restano nel contesto Laravel.
-- [ ] Attivare saas con selezione delle risorse dedicate dal registro della fase 2.
+- [x] Attivare saas con selezione delle risorse dedicate dal registro della fase 2.
 - [x] Verificare che il contesto preceda le sessioni dello shop e dell’admin, che rifiuti associazioni discordanti e che lo store singolo superi la suite.
 
 [Audit della fase 1](saas-fase-1.md). Verifiche locali del 14 dicembre 2026 con PostgreSQL 17 isolato, go test ./..., go vet ./... e go test -race ./support/tenancy ./bootstrap superate. Nessun database negozio creato. Nessuna attivazione del SaaS.
 
 ### 2 · Gestione dei negozi
 
-- [ ] Registro e migrazioni piattaforma, verifica dominio e TLS, provisioning ripetibile, ruoli PostgreSQL per negozio. Stati in preparazione, attivo, sospeso, manutenzione. Rendere pubblico solo dopo i controlli.
-- [ ] Pool riutilizzati con budget globale, limite per negozio ed espulsione per inattività senza interrompere richieste in corso. Isolare chiavi, cookie, cache, lock, email, file, credenziali e configurazione. Passare ID negozio ai lavori e riconvalidarlo all'esecuzione.
-- [ ] Comandi laravel tenant:create, tenant:list, tenant:status, tenant:migrate, tenant:suspend, tenant:activate, tenant:backup e tenant:restore. Ripristinare DB, file e riferimenti alle revisioni comuni in destinazione separata prima dello scambio.
-- [ ] Tre negozi sulla stessa porta con domini diversi. Nessun accesso incrociato con ID coincidenti o stessa email. Provare recupero di uno senza fermare gli altri.
+- [x] Registro e migrazioni piattaforma, verifica dominio e TLS, provisioning ripetibile, ruoli PostgreSQL per negozio. Stati in preparazione, attivo, sospeso, manutenzione. Rendere pubblico solo dopo i controlli.
+- [x] Pool riutilizzati con budget globale, limite per negozio ed espulsione per inattività senza interrompere richieste in corso. Isolare chiavi, cookie, cache, lock, email, file, credenziali e configurazione. Passare ID negozio ai lavori e riconvalidarlo all'esecuzione.
+- [x] Comandi laravel tenant:create, tenant:list, tenant:status, tenant:migrate, tenant:suspend, tenant:activate, tenant:backup e tenant:restore. Ripristinare DB, file e riferimenti alle revisioni comuni in destinazione separata prima dello scambio.
+- [x] Tre negozi sulla stessa porta con domini diversi. Nessun accesso incrociato con ID coincidenti o stessa email. Provare recupero di uno senza fermare gli altri.
+
+[Audit e procedura della fase 2](saas-fase-2.md). PostgreSQL 17 isolato, test di integrazione con race detector e suite single. Nessuna attivazione commerciale. Verificato il blocco dello scambio con riferimenti discordanti su dati di prova.
 
 ### 3 · Catalogo e Koala
 
 - [ ] Spostare l'importazione Koala sul catalogo centrale in modalità SaaS. Conservare il connettore autonomo in single. Aggiungere successivamente altre fonti.
 - [ ] Identificare articoli tramite sorgente, fornitore e ID originale. Identificare anche le varianti. Importare in preparazione, validare e pubblicare solo revisioni complete. Tracciare ritiri senza distruggere riferimenti storici.
-- [ ] Deduplicare originali, miniature e documenti per contenuto. Proteggere i riferimenti attivi e quelli necessari al ripristino.
+- [ ] Deduplicare originali, miniature e documenti per contenuto. Proteggere i riferimenti attivi e quelli necessari al ripristino. Verificare anche la disponibilità delle revisioni nel catalogo reale durante tenant:restore.
 - [ ] Distribuire eventi versionati e idempotenti con riconciliazione periodica. Una sola importazione deve servire i tre negozi.
 
 ### 4 · Catalogo fornitori nel pannello

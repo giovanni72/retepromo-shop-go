@@ -118,7 +118,7 @@ func restore(ctx context.Context, settings settings, archive string) error {
 	if !absent(settings.media) {
 		return errors.New("Il ripristino richiede un percorso immagini nuovo.")
 	}
-	recorded, err := verifyArchive(ctx, archive)
+	recorded, err := verifyDigest(ctx, archive, settings.expected)
 	if err != nil {
 		return err
 	}

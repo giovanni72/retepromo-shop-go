@@ -1,0 +1,336 @@
+package platform
+
+import (
+	"context"
+	"crypto/rand"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"app/mails"
+	"errors"
+	"github.com/jackc/pgx/v5"
+	"go.laravel.com/config"
+	"go.laravel.com/crypt"
+	"go.laravel.com/hash"
+	"go.laravel.com/mail"
+)
+
+func TestDomains(t *testing.T) {
+	for _, h := range []string{"", "localhost", "a.test.", "a.test:80", "-a.test", "a..test", "a.test/path", "127.0.0.1", "*.test", "a@test.com"} {
+		if _, err := domain(h); err == nil {
+			t.Errorf("accepted %q", h)
+		}
+	}
+}
+
+func TestPlatform(t *testing.T) {
+	dsn := os.Getenv("RP_PLATFORM_TEST_URL")
+	if dsn == "" {
+		t.Skip("requires disposable PostgreSQL cluster")
+	}
+	if !strings.Contains(dsn, "@127.0.0.1:") || !strings.Contains(dsn, "/retepromo_platform_test?") {
+		t.Fatal("requires disposable local platform")
+	}
+	ctx := t.Context()
+	root := t.TempDir()
+	checkMode := os.Chmod(root, 0700)
+	if checkMode != nil {
+		t.Fatal(checkMode)
+	}
+	vars := map[string]string{"APP_ENV": "local", "PLATFORM_DATABASE_URL": dsn, "PLATFORM_KEY": crypt.GenerateKey(crypt.AES256GCM), "TENANT_STORAGE_ROOT": root}
+	r, err := Open(config.NewEnv(vars))
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(err)
+	defer r.Close()
+	check(r.Init(ctx))
+	check(r.Init(ctx))
+	if r.checkReader(ctx, config.NewEnv(vars)) == nil {
+		t.Fatal("web accepted superuser")
+	}
+	passwordWeb := rand.Text()
+	_, err = r.conn.Pool().ExecContext(ctx, "CREATE ROLE platform_http LOGIN PASSWORD '"+passwordWeb+"';GRANT CONNECT ON DATABASE retepromo_platform_test TO platform_http;GRANT SELECT ON platform_stores TO platform_http")
+	check(err)
+	addr, err := url.Parse(dsn)
+	check(err)
+	addr.User = url.UserPassword("platform_http", passwordWeb)
+	vars["PLATFORM_DATABASE_URL"] = addr.String()
+	reader, err := Open(config.NewEnv(vars))
+	check(err)
+	defer reader.Close()
+	check(reader.checkReader(ctx, config.NewEnv(vars)))
+	g := &gateway{registry: reader, limit: 3, stores: map[string]*pair{}}
+	defer g.sweep(context.Background(), true)
+	srv := httptest.NewServer(g)
+	defer srv.Close()
+	get := func(host, path string) int {
+		req, err := http.NewRequest("GET", srv.URL+path, nil)
+		check(err)
+		req.Host = host
+		req.Header.Set("X-Forwarded-Host", "shop1.retepromo.test")
+		res, err := srv.Client().Do(req)
+		check(err)
+		res.Body.Close()
+		return res.StatusCode
+	}
+	srv.Client().CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	var stores []Store
+	for i := 1; i <= 3; i++ {
+		h := fmt.Sprintf("shop%d.retepromo.test", i)
+		s, err := r.Create(ctx, h, dsn)
+		check(err)
+		again, err := r.Create(ctx, h, dsn)
+		check(err)
+		if again != s {
+			t.Fatal("not idempotent")
+		}
+		if get(h, "/up") != 503 {
+			t.Fatal("premature activation")
+		}
+		s, err = r.change(ctx, s, "active")
+		check(err)
+		stores = append(stores, s)
+		values, err := r.settings(s)
+		check(err)
+		conn, err := pgx.Connect(ctx, values["DATABASE_URL"])
+		check(err)
+		_, err = conn.Exec(ctx, "INSERT INTO shop_catalog_revisions VALUES (42),(51)")
+		check(err)
+		_, err = conn.Exec(ctx, "UPDATE store_identity SET name=$1 WHERE id=1", h)
+		check(err)
+		_, err = conn.Exec(ctx, `INSERT INTO users (id,name,email,password,created_at,updated_at) VALUES (10,$1,'same@example.test','disabled',now(),now())`, h)
+		check(err)
+		conn.Close(ctx)
+		check(os.WriteFile(filepath.Join(values["CATALOG_MEDIA_ROOT"], "identity"), []byte(h), 0600))
+		if code := get(h, "/up"); code != 200 {
+			if p := g.stores[s.ID]; p != nil {
+				t.Log(p.err)
+			}
+			t.Fatalf("health %d", code)
+		}
+	}
+	if get("unknown.retepromo.test", "/up") != 404 {
+		t.Fatal("unregistered store served")
+	}
+	a, b := stores[0], stores[1]
+	var version string
+	verify := func(s Store) {
+		req, err := http.NewRequest("GET", srv.URL+"/", nil)
+		check(err)
+		req.Host = s.Domain
+		req.Header.Set("X-Inertia", "true")
+		req.Header.Set("X-Inertia-Version", version)
+		res, err := srv.Client().Do(req)
+		check(err)
+		if res.StatusCode == 409 {
+			res.Body.Close()
+			version = res.Header.Get("X-Inertia-Version")
+			req.Header.Set("X-Inertia-Version", version)
+			res, err = srv.Client().Do(req)
+			check(err)
+		}
+		body, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		check(err)
+		if res.StatusCode != 200 || !strings.Contains(string(body), s.Domain) {
+			t.Errorf("identity %s %d %.150s", s.Domain, res.StatusCode, body)
+		}
+		values, err := r.settings(s)
+		check(err)
+		data, err := os.ReadFile(filepath.Join(values["CATALOG_MEDIA_ROOT"], "identity"))
+		check(err)
+		if string(data) != s.Domain {
+			t.Fatal("media mismatch")
+		}
+		conn, err := pgx.Connect(ctx, values["DATABASE_URL"])
+		check(err)
+		defer conn.Close(ctx)
+		var name string
+		check(conn.QueryRow(ctx, "SELECT name FROM users WHERE id=10 AND email='same@example.test'").Scan(&name))
+		if name != s.Domain {
+			t.Fatal("user mismatch")
+		}
+	}
+	for _, s := range stores {
+		verify(s)
+	}
+	aSettings, err := r.settings(a)
+	check(err)
+	mailStore := mails.NewSMTPStore(config.NewEnv(aSettings))
+	if err := mailStore.Transport("log").Send(g.stores[a.ID].admin.Context(ctx), &mail.Email{}); !errors.Is(err, mails.ErrSMTPInactive) {
+		t.Fatal("unconfigured mail did not fail closed")
+	}
+	password := "ShopA-test-login-1!"
+	digest, err := hash.Make(g.stores[a.ID].admin.Context(ctx), password)
+	check(err)
+	for _, s := range stores {
+		settings, err := r.settings(s)
+		check(err)
+		conn, err := pgx.Connect(ctx, settings["DATABASE_URL"])
+		check(err)
+		_, err = conn.Exec(ctx, "UPDATE users SET is_admin=true,admin_role_id=1,password=$1 WHERE id=10", digest)
+		check(err)
+		conn.Close(ctx)
+	}
+	req, err := http.NewRequest("POST", srv.URL+"/admin/login", strings.NewReader(url.Values{"email": {"same@example.test"}, "password": {password}}.Encode()))
+	check(err)
+	req.Host = a.Domain
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	req.Header.Set("Origin", "http://"+a.Domain)
+	login, err := srv.Client().Do(req)
+	check(err)
+	login.Body.Close()
+	if !strings.HasSuffix(login.Header.Get("Location"), "/admin") {
+		t.Fatalf("login %d %q", login.StatusCode, login.Header.Get("Location"))
+	}
+	for _, s := range stores {
+		req, err := http.NewRequest("GET", srv.URL+"/admin", nil)
+		check(err)
+		req.Host = s.Domain
+		for _, c := range login.Cookies() {
+			if c.Domain != "" {
+				t.Fatal("shared cookie")
+			}
+			req.AddCookie(c)
+		}
+		req.Header.Set("X-Inertia", "true")
+		req.Header.Set("X-Inertia-Version", version)
+		res, err := srv.Client().Do(req)
+		check(err)
+		res.Body.Close()
+		if s == a && res.StatusCode != 200 || s != a && !strings.HasSuffix(res.Header.Get("Location"), "/admin/login") {
+			t.Fatalf("admin replay %s %d", s.Domain, res.StatusCode)
+		}
+	}
+	valuesA, err := r.settings(a)
+	check(err)
+	for _, other := range []string{b.Database, "retepromo_platform_test"} {
+		cross, err := pgx.Connect(ctx, strings.Replace(valuesA["DATABASE_URL"], "/"+a.Database+"?", "/"+other+"?", 1))
+		if err == nil {
+			cross.Close(ctx)
+			t.Fatal("cross-database access")
+		}
+	}
+	check(r.runStore(ctx, b, "tenant:work"))
+	lease := g.acquire(ctx, a)
+
+	a, err = r.change(ctx, a, "maintenance")
+	check(err)
+	if get(a.Domain, "/up") != 503 || get(b.Domain, "/up") != 200 {
+		t.Fatal("maintenance")
+	}
+	g.sweep(ctx, false)
+	if _, err := r.lease(ctx, a, true); err == nil {
+		t.Fatal("recovery while busy")
+	}
+	g.release(lease)
+	g.sweep(ctx, false)
+	if len(g.stores) != 2 {
+		t.Fatal("eviction")
+	}
+
+	bin := os.Getenv("RP_RECOVERY_BIN")
+	dir := filepath.Join(t.TempDir(), "copy")
+	_, err = r.command(ctx, []string{"tenant:backup", a.ID, dir}, dsn, bin)
+	check(err)
+	values, err := r.settings(a)
+	check(err)
+	check(os.WriteFile(filepath.Join(values["CATALOG_MEDIA_ROOT"], "identity"), []byte("lost"), 0600))
+	if _, err = r.recoverStore(ctx, b, "tenant:restore", dir, dsn, bin); err == nil {
+		t.Fatal("cross restore")
+	}
+	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=52 WHERE store_id=$1 AND revision=51", a.ID)
+	check(err)
+	if _, err = r.command(ctx, []string{"tenant:restore", a.ID, dir}, dsn, bin); err == nil {
+		t.Fatal("missing catalog revision accepted")
+	}
+	original, err := r.ByID(ctx, a.ID)
+	check(err)
+	if original != a {
+		t.Fatal("changed live database before checking references")
+	}
+	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=51 WHERE store_id=$1 AND revision=52", a.ID)
+	check(err)
+	result, err := r.command(ctx, []string{"tenant:restore", a.ID, dir}, dsn, bin)
+	check(err)
+	restored := result.(Store)
+	if restored.Database == a.Database || restored.State != "maintenance" {
+		t.Fatal("restore target")
+	}
+	if get(b.Domain, "/up") != 200 {
+		t.Fatal("other store offline")
+	}
+	restored, err = r.change(ctx, restored, "active")
+	check(err)
+	verify(restored)
+	replay, err := http.NewRequest("GET", srv.URL+"/admin", nil)
+	check(err)
+	replay.Host = restored.Domain
+	for _, c := range login.Cookies() {
+		replay.AddCookie(c)
+	}
+	after, err := srv.Client().Do(replay)
+	check(err)
+	after.Body.Close()
+	if !strings.HasSuffix(after.Header.Get("Location"), "/admin/login") {
+		t.Fatal("restored session still active")
+	}
+	verify(b)
+	if get(b.Domain, "/admin/modules") != 404 {
+		t.Fatal("machine operations exposed")
+	}
+	suspended, err := r.change(ctx, b, "suspended")
+	check(err)
+	if get(b.Domain, "/up") != 403 || r.runStore(ctx, suspended, "tenant:work") == nil || r.runStore(ctx, b, "tenant:work") == nil {
+		t.Fatal("suspended store available")
+	}
+	g.sweep(ctx, true)
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Go(func() {
+			host := restored.Domain
+			if i%2 == 0 {
+				host = stores[2].Domain
+			}
+			req, err := http.NewRequest("GET", srv.URL+"/up", nil)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			req.Host = host
+			res, err := srv.Client().Do(req)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			res.Body.Close()
+			if res.StatusCode != 200 {
+				t.Errorf("concurrent status %d", res.StatusCode)
+			}
+		})
+	}
+	wg.Wait()
+	g.mu.Lock()
+	for _, p := range g.stores {
+		p.last = time.Now().Add(-6 * time.Minute)
+	}
+	g.mu.Unlock()
+	g.sweep(ctx, false)
+	if len(g.stores) != 0 {
+		t.Fatal("idle pools not released")
+	}
+}

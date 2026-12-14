@@ -51,7 +51,9 @@ func TrustReleaseProxy(app *laravel.Options) {
 	}
 }
 
-func ShopOptions() laravel.Options {
+func ShopOptions() laravel.Options { return ShopForStore("single") }
+
+func ShopForStore(id string) laravel.Options {
 	app := options()
 	app.Routes.Bare = routes.ShopBare
 	app.Users = []laravel.UserProvider{laravel.Users[models.Customer](models.CustomerUsers{})}
@@ -83,7 +85,7 @@ func ShopOptions() laravel.Options {
 		}
 		return registerStore(registrar)
 	}
-	configureMiddleware := inertiaMiddleware[models.Customer](func(r *web.Request) (inertia.Props, error) {
+	configureMiddleware := inertiaMiddleware[models.Customer](id, func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
 		props["storeBuildVersion"] = inertia.Lazy(func(context.Context) (string, error) {
 			build, err := buildidentity.Current()
@@ -188,7 +190,9 @@ func RouteListOptions() laravel.Options {
 	return app
 }
 
-func AdminOptions() laravel.Options {
+func AdminOptions() laravel.Options { return AdminForStore("single") }
+
+func AdminForStore(id string) laravel.Options {
 	app := options()
 	app.Configure = func(cfg *config.Config, env *config.Env) {
 		configureMediaDisk(cfg, env)
@@ -207,7 +211,7 @@ func AdminOptions() laravel.Options {
 	}
 	app.Routes.Web = routes.Admin
 	app.Users = []laravel.UserProvider{laravel.Users[models.User](models.AdminUsers{})}
-	configureMiddleware := inertiaMiddleware[models.User](func(r *web.Request) (inertia.Props, error) {
+	configureMiddleware := inertiaMiddleware[models.User](id, func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
 		props["adminLocale"] = adminaccess.Locale(r)
 		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {

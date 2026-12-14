@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"maps"
@@ -35,6 +37,9 @@ type manifest struct {
 }
 
 func verifyArchive(ctx context.Context, dir string) (manifest, error) {
+	return verifyDigest(ctx, dir, "")
+}
+func verifyDigest(ctx context.Context, dir, expected string) (manifest, error) {
 	root, err := openDirectory(dir)
 	if err != nil {
 		return manifest{}, errors.New("Impossibile aprire la directory del backup.")
@@ -47,6 +52,9 @@ func verifyArchive(ctx context.Context, dir string) (manifest, error) {
 	data, err := root.ReadFile(manifestFile)
 	if err != nil {
 		return manifest{}, errors.New("Impossibile leggere il manifest del backup.")
+	}
+	if expected != "" && fmt.Sprintf("%x", sha256.Sum256(data)) != expected {
+		return manifest{}, errors.New("Manifest diverso dalla copia registrata")
 	}
 	var recorded manifest
 	if err := json.Unmarshal(data, &recorded); err != nil || recorded.Format != 1 || recorded.Created.IsZero() ||

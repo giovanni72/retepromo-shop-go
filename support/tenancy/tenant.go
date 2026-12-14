@@ -23,6 +23,10 @@ type TenantContext struct {
 
 type tenantKey struct{}
 
+func WithStore(ctx context.Context, t TenantContext) context.Context {
+	return context.WithValue(ctx, tenantKey{}, t)
+}
+
 func Current(ctx context.Context) (TenantContext, bool) {
 	t, ok := ctx.Value(tenantKey{}).(TenantContext)
 	return t, ok
@@ -36,21 +40,16 @@ func Origin(raw string) string {
 	return (&url.URL{Scheme: u.Scheme, Host: u.Host}).String()
 }
 
-// Until the platform registry supplies isolated applications, the ordinary
-// bootstrap must never run a SaaS request or worker on the default database.
+// Never run a SaaS request or worker on the default database.
 func CheckStandalone(env *config.Env) error {
 	switch env.String(ModeEnv, "single") {
 	case "single":
 		return nil
 	case "saas":
-		return errors.New("SHOP_MODE=saas richiede il registro dei negozi, non ancora disponibile")
+		return errors.New("SHOP_MODE=saas richiede il registro dei negozi")
 	default:
 		return errors.New("SHOP_MODE deve essere single o saas")
 	}
-}
-
-func Single(cfg *config.Config) TenantContext {
-	return TenantContext{ID: "single", Origin: Origin(cfg.App.URL)}
 }
 
 func (t TenantContext) Handle(r *web.Request, next web.Next) *web.Response {
@@ -63,5 +62,5 @@ func (t TenantContext) Handle(r *web.Request, next web.Next) *web.Response {
 			return web.Text("Not Found").WithStatus(http.StatusNotFound).WithHeader("Cache-Control", "no-store")
 		}
 	}
-	return next(r.WithContext(context.WithValue(r.Context(), tenantKey{}, t)))
+	return next(r.WithContext(WithStore(r.Context(), t)))
 }
