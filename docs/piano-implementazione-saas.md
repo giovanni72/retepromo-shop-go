@@ -88,8 +88,10 @@ Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limita
 
 ### 7 · Porting Shop 2
 
-- [ ] Matrice completa, parziale, assente o da riprogettare per funzione. Ordine: catalogo e varianti, prezzi, clienti e gruppi, carrello, checkout, ordini, pagamenti e spedizioni, notifiche, personalizzazioni, preventivi e bozze, sincronizzazioni, SEO, contenuti, report e integrazioni.
-- [ ] Acquisto ordinario varianti sempre disponibile. Pacchetto configuratore opzionale con selezione multipla, stampa, grafica e preventivo neutro. Separare installazione centrale e abilitazione commerciale per negozio. Ogni funzione richiede prove su almeno due negozi.
+- [x] Matrice completa, parziale, assente o da riprogettare per funzione. Ordine: catalogo e varianti, prezzi, clienti e gruppi, carrello, checkout, ordini, pagamenti e spedizioni, notifiche, personalizzazioni, preventivi e bozze, sincronizzazioni, SEO, contenuti, report e integrazioni.
+- [x] Acquisto ordinario varianti sempre disponibile. Pacchetto configuratore opzionale con selezione multipla, stampa, grafica e preventivo neutro. Separare installazione centrale e abilitazione commerciale per negozio. Ogni funzione richiede prove su almeno due negozi.
+
+[Matrice Shop 2, prove e audit della fase 7](saas-fase-7.md). Verificato il nucleo commerciale indicato sopra. Restano aperte le differenze di prodotto elencate nella matrice.
 
 ### 8 · Collaudo e pilota
 

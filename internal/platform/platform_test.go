@@ -15,9 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"app/internal/sharedcatalog"
 	"app/mails"
 	"app/support/cart"
 	"app/support/catalog"
+	"app/support/catalogimport"
 	"app/support/checkout"
 	"app/support/offerpricing"
 	"app/support/tenancy"
@@ -95,6 +97,8 @@ func TestPlatform(t *testing.T) {
 	}
 	srv.Client().CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	exercisePanel(t, r, dsn, root)
+	r.modules = os.Getenv("RP_PLATFORM_TEST_MODULES")
+	reader.modules = r.modules
 	var stores []Store
 	for i := 1; i <= 3; i++ {
 		h := fmt.Sprintf("shop%d.retepromo.test", i)
@@ -107,6 +111,9 @@ func TestPlatform(t *testing.T) {
 		}
 		if get(h, "/up") != 503 {
 			t.Fatal("premature activation")
+		}
+		if i > 1 && r.modules != "" {
+			s = enableConfigurator(t, r, s)
 		}
 		s, err = r.change(ctx, s, "active")
 		check(err)
@@ -315,6 +322,17 @@ func TestPlatform(t *testing.T) {
 		conn, err := pgx.Connect(ctx, settings["DATABASE_URL"])
 		check(err)
 		adminCtx := tenancy.WithStore(g.stores[shop.ID].admin.Context(ctx), tenancy.TenantContext{ID: shop.ID, Origin: settings["APP_URL"]})
+		if index == 0 {
+			adminCtx = sharedcatalog.WithReader(adminCtx, r.catalog)
+			supplier, _, err := catalogimport.Selection(adminCtx, "supplier", []int64{99})
+			check(err)
+			var disabled bool
+			check(conn.QueryRow(ctx, `SELECT NOT active FROM catalog_variants v JOIN shop_offer_variants l ON l.variant_id=v.id WHERE l.original_id=74`).Scan(&disabled))
+			if !disabled {
+				t.Fatal("excluded variant restored by synchronization")
+			}
+			check(catalogimport.SelectOffers(adminCtx, "supplier", second, supplier.Version, false, []catalogimport.Change{{ID: 99, Enabled: true}}))
+		}
 		_, err = conn.Exec(ctx, "UPDATE catalog_tax_settings SET price_mode='exclusive'")
 		check(err)
 		amounts := []string{"9", "15", "17"}
@@ -345,10 +363,10 @@ func TestPlatform(t *testing.T) {
 		check(err)
 		var key offerpricing.Key
 		var price int64
-		check(conn.QueryRow(ctx, `SELECT v.product_id,v.id,v.price_cents FROM catalog_variants v JOIN shop_offers o ON o.product_id=v.product_id WHERE o.original_id=99`).Scan(&key.ProductID, &key.VariantID, &price))
+		check(conn.QueryRow(ctx, `SELECT v.product_id,v.id,v.price_cents FROM catalog_variants v JOIN shop_offers o ON o.product_id=v.product_id WHERE o.original_id=99 ORDER BY v.id`).Scan(&key.ProductID, &key.VariantID, &price))
 		proposals, err := offerpricing.Proposals(adminCtx, []int64{key.ProductID})
 		check(err)
-		if len(proposals) != 1 || proposals[0].State != []string{"below", "applied", "review"}[index] {
+		if len(proposals) != 2 || proposals[0].State != []string{"below", "applied", "review"}[index] {
 			t.Fatalf("store %d proposals %+v", index, proposals)
 		}
 		if index != 1 {
@@ -358,7 +376,9 @@ func TestPlatform(t *testing.T) {
 			if index == 0 && offerpricing.Approve(adminCtx, key, proposals[0].Signature, false) == nil {
 				t.Fatal("below cost without consent")
 			}
-			check(offerpricing.Approve(adminCtx, key, proposals[0].Signature, index == 0))
+			for _, proposal := range proposals {
+				check(offerpricing.Approve(adminCtx, offerpricing.Key{ProductID: key.ProductID, VariantID: proposal.VariantID}, proposal.Signature, index == 0))
+			}
 		}
 		check(conn.QueryRow(ctx, "SELECT price_cents FROM catalog_variants WHERE id=$1", key.VariantID).Scan(&price))
 		schedules, err := offerpricing.Load(adminCtx, []int64{key.ProductID})
@@ -369,8 +389,9 @@ func TestPlatform(t *testing.T) {
 		display := fmt.Sprintf("Maglia locale %d", index)
 		var slug string
 		check(conn.QueryRow(ctx, `UPDATE catalog_products SET name=$1,status='published',tax_class_id=(SELECT min(id) FROM catalog_tax_classes WHERE active) WHERE id IN (SELECT product_id FROM shop_offers WHERE original_id=99) RETURNING slug`, display).Scan(&slug))
-		_, err = conn.Exec(ctx, "UPDATE store_identity SET indexing_enabled=true; UPDATE catalog_variants SET active=true")
+		_, err = conn.Exec(ctx, "UPDATE store_identity SET indexing_enabled=true")
 		check(err)
+		exerciseVariant(t, srv, conn, shop, slug, key, r.modules, version)
 		conn.Close(ctx)
 		if catalog.CheckOfferEdit(adminCtx, key.ProductID, true, true, true, 0) == nil {
 			t.Fatal("supplier stock overridden")
@@ -422,7 +443,7 @@ func TestPlatform(t *testing.T) {
 	var active int
 	check(bConn.QueryRow(ctx, "SELECT count(*) FROM shop_offers o JOIN catalog_variants v USING(product_id) WHERE o.enabled AND v.active").Scan(&active))
 	bConn.Close(ctx)
-	if active != 1 {
+	if active != 2 {
 		t.Fatal("automatic assortment not applied exactly once")
 	}
 	extendCatalog(t, dsn)
@@ -439,7 +460,7 @@ func TestPlatform(t *testing.T) {
 		t.Fatal("unapproved sale after supplier cost increase")
 	}
 	updated.Close(ctx)
-	if preserved != "Maglia locale 1" || variants != 2 {
+	if preserved != "Maglia locale 1" || variants != 3 {
 		t.Fatalf("update %s %d", preserved, variants)
 	}
 	valuesA, err := r.settings(a)
