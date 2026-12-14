@@ -1,0 +1,148 @@
+package platform
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"app/internal/sharedcatalog"
+)
+
+func consoleRequest(p panel, path, method, body, origin string, verified bool) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, "https://"+panelDomain+path, strings.NewReader(body))
+	r.Header.Set("X-Inertia", "true")
+	r.Header.Set("Origin", origin)
+	r.Header.Set("X-Platform-Confirm", "publish")
+	r.Header.Set("Content-Type", "application/json")
+	if verified {
+		cert := &x509.Certificate{Raw: []byte("operator")}
+		r.TLS = &tls.ConnectionState{ServerName: panelDomain, VerifiedChains: [][]*x509.Certificate{{cert}}, PeerCertificates: []*x509.Certificate{cert}}
+	}
+	w := httptest.NewRecorder()
+	p.serve(w, r, &consoleAssets{js: []byte("demo")})
+	return w
+}
+
+func TestCentralAccess(t *testing.T) {
+	p := panel{panelDomain, func(context.Context, action) (report, error) { t.Fatal("unexpected access"); return report{}, nil }}
+	for _, path := range []string{"/catalog", "/catalog/image", "/panel.js", "/panel.css"} {
+		if w := consoleRequest(p, path, "GET", "", "", false); w.Code != 404 {
+			t.Error(path, w.Code)
+		}
+	}
+	for _, path := range []string{"/catalog?page=-1", "/catalog?id=5&id=4", "/catalog?digest=1", "/catalog?brand=name"} {
+		if w := consoleRequest(p, path, "GET", "", "", true); w.Code != 400 {
+			t.Error(path, w.Code)
+		}
+	}
+	if w := consoleRequest(p, "/catalog", "POST", "{}", "https://shop.test", true); w.Code != 403 {
+		t.Fatal("cross origin")
+	}
+	if w := consoleRequest(p, "/catalog", "POST", `{"Domain":"unexpected"}`, "https://"+panelDomain, true); w.Code != 400 {
+		t.Fatal("extra fields")
+	}
+}
+
+func exerciseCentral(t *testing.T, r *Registry, dsn string) {
+	t.Helper()
+	ctx := t.Context()
+	p := panel{panelDomain, operator{registry: r}.handle}
+	get := func(path string) *catalogView {
+		t.Helper()
+		w := consoleRequest(p, path, "GET", "", "", true)
+		var response struct {
+			Props struct {
+				Report report `json:"report"`
+			} `json:"props"`
+		}
+		if w.Code != 200 || w.Header().Get("X-Inertia") != "true" || json.Unmarshal(w.Body.Bytes(), &response) != nil || response.Props.Report.Catalog == nil || strings.Contains(w.Body.String(), "postgres://") {
+			t.Fatalf("catalog status %d", w.Code)
+		}
+		return response.Props.Report.Catalog
+	}
+	list := get("/catalog?supplier=supplier&q=maglia&brand=7&category=Sport")
+	if len(list.Products) != 1 || len(list.Products[0].Shops) != 3 || list.Editable || len(list.Unavailable) > 0 {
+		t.Fatalf("unexpected catalog %+v", list)
+	}
+	if len(get("/catalog?q=absent").Products) > 0 {
+		t.Fatal("search")
+	}
+	detail := get("/catalog?id=99").Products[0]
+	if detail.Detail == nil || detail.Thumbnail == "" {
+		t.Fatal("missing details")
+	}
+	path := fmt.Sprintf("/catalog/image?id=99&revision=%d&digest=%s", list.Revision, detail.Thumbnail)
+	if w := consoleRequest(p, path, "GET", "", "", true); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+		t.Fatal("image")
+	}
+	if w := consoleRequest(p, strings.Replace(path, "id=99", "id=998", 1), "GET", "", "", true); w.Code == 200 {
+		t.Fatal("unrelated image")
+	}
+	edit := sharedcatalog.Correction{Supplier: "supplier", ProductID: 99, Revision: list.Revision, Name: "Nuova maglia", Description: "Descrizione", Cost: "12.30", List: "21.10", Category: "Abbigliamento"}
+	for _, v := range detail.Detail.Product.Variants {
+		edit.Variants = append(edit.Variants, sharedcatalog.VariantPrice{ID: v.ID, Cost: "12", List: "20"})
+	}
+	post := func(want int) {
+		t.Helper()
+		body, _ := json.Marshal(edit)
+		w := consoleRequest(p, "/catalog", "POST", string(body), "https://"+panelDomain, true)
+		if w.Code != want {
+			t.Fatalf("save %d want %d", w.Code, want)
+		}
+	}
+	post(409)
+	catalogDSN := strings.Replace(dsn, "/retepromo_platform_test?", "/retepromo_catalog_test?", 1)
+	if bad, err := sharedcatalog.OpenEditor(ctx, catalogDSN); err == nil {
+		bad.Close()
+		t.Fatal("privileged editor")
+	}
+	admin, err := pgx.Connect(ctx, catalogDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pw := rand.Text()
+	_, err = admin.Exec(ctx, "CREATE ROLE catalog_editor LOGIN PASSWORD '"+pw+"'; GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_editor; GRANT SELECT, INSERT ON catalog_events,catalog_entries,catalog_objects,catalog_attachments TO catalog_editor")
+	admin.Close(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(catalogDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.User = url.UserPassword("catalog_editor", pw)
+	writer, err := sharedcatalog.OpenEditor(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	r.editor = writer
+	defer func() { r.editor = nil }()
+	edit.Cost = "-1"
+	post(409)
+	edit.Cost = "12.30"
+	post(200)
+	post(409)
+	history := get("/catalog?view=history")
+	if len(history.Publications) < 2 || !history.Publications[0].Manual || history.Publications[1].Manual {
+		t.Fatal("revision history")
+	}
+	next := get("/catalog?id=99")
+	item := next.Products[0]
+	if next.Revision <= list.Revision || item.Name != edit.Name || item.Cost != edit.Cost || item.Thumbnail != detail.Thumbnail || item.Detail.Product.Variants[0].Price != "12" || !next.Publications[0].Manual || next.Publications[0].StockDate != list.Publications[0].StockDate {
+		t.Fatal("correction lost")
+	}
+	old, err := r.catalog.Batch(ctx, list.Revision, []int64{99})
+	if err != nil || old[99].Product.Italian.Name == edit.Name {
+		t.Fatal("history changed")
+	}
+}

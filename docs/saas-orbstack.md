@@ -1,8 +1,10 @@
 # Demo SaaS su Ubuntu OrbStack
 
-Ambiente locale attivato il 14 dicembre 2026 sulla VM `ubuntu`, revisione applicativa `5e6ee92`. Le modifiche apportate dal browser rimangono salvate. Questa guida descrive l’installazione già predisposta. Il collegamento, il profilo Chrome, i certificati, le credenziali e i dati dimostrativi sono locali e non vengono distribuiti con il repository. Riaprire il collegamento conserva i database.
+Ambiente locale attivato il 14 dicembre 2026 sulla VM `ubuntu`, vetrine alla revisione `5e6ee92`. Il pannello e l’operatore usano il binario locale aggiornato `control`. Le modifiche apportate dal browser rimangono salvate. Questa guida descrive l’installazione già predisposta. Il collegamento, il profilo Chrome, i certificati, le credenziali e i dati dimostrativi sono locali e non vengono distribuiti con il repository. Riaprire il collegamento conserva i database.
 
 ## Accesso dal Mac
+
+Per aprire solo il pannello nel browser abituale usa **[Pannello centrale locale](https://127.0.0.1:18445/)**. Questo indirizzo funziona sul Mac della demo con Ubuntu OrbStack attivo. Il nome `ops.retepromo.test` richiede invece il profilo Chrome dedicato. Entrambi chiedono le stesse credenziali.
 
 1. Apri **RetePromo SaaS.command** sulla Scrivania. Usa le schede del profilo Chrome dedicato. Il collegamento risolve i quattro nomi solo nel profilo della demo, senza modificare il file hosts.
 2. In Finder premi ⌘⇧G e inserisci `~/.local/share/retepromo-saas/accessi.txt`. Il file privato contiene le quattro password. Conserva il file fuori da Git. Se cambi una password dal pannello aggiorna anche la tua copia.
@@ -15,6 +17,10 @@ Ambiente locale attivato il 14 dicembre 2026 sulla VM `ubuntu`, revisione applic
 | `http://shop3.retepromo.test/products` · Promo Studio | Pro | 6 articoli comuni, catalogo proprio, configuratore, sconto 20% sul listino | 15,62 € |
 
 I prezzi indicati valgono per la configurazione iniziale. Il listino in vetrina può mostrare il prezzo per quantità. Prova a passare da 1 a 10 pezzi nella scheda della T-shirt. I dati del fornitore `promo-demo` sono dimostrativi, con immagini del progetto. Il catalogo proprio del terzo negozio include anche esempi fuori stock, in bozza o con categorie inattive. Il numero di schede visibili può differire dal totale amministrativo.
+
+### Catalogo centrale
+
+Apri [Prodotti del catalogo centrale](https://127.0.0.1:18445/catalog). Seleziona il numero accanto alla T-shirt blu per vedere i tre negozi associati. Per provare l’editor senza cambiare la demo usa **Modifica scheda e listino**, controlla il riepilogo e scegli **Annulla**. La pubblicazione interessa tutti i negozi collegati. Vedi la [guida del catalogo centrale](saas-catalogo-centrale.md).
 
 ### Prova di autonomia
 
@@ -32,7 +38,7 @@ I prezzi indicati valgono per la configurazione iniziale. Il listino in vetrina 
 
 Directory Ubuntu `/home/giovanni/rp-saas-demo`, separata dal negozio su 8000. I servizi systemd sono abilitati all'avvio della VM. PostgreSQL 16 usa binari locali e ascolta su loopback alla porta 55439. I database `retepromo_platform_demo` e `retepromo_catalog_demo` sono separati dai tre database negozio. Il gateway su 18180 condivide il cluster Inertia su 13714. Il timer esegue scheduler e worker ogni minuto. Il configuratore firmato 4.0.0 è abilitato sui due negozi Pro.
 
-Il proxy Nginx dedicato sulla VM riceve le vetrine su 18181 e il pannello su 18444 tramite loopback. Il proxy presenta il certificato client al pannello mTLS su 18443 dopo l'autenticazione locale. Il certificato client iniziale scade il 14 dicembre 2027. Prima della scadenza occorre rinnovarlo e ricaricare il proxy. Tutti i processi della demo usano lo stesso utente Linux. Questa configurazione è riservata allo sviluppo locale. Per la produzione separare utenti e chiavi come indicato nella [fase 6](saas-fase-6.md).
+Il proxy Nginx dedicato sulla VM riceve le vetrine su 18181 e il pannello su 18444 (profilo dedicato) e 18445 (accesso diretto dal Mac) tramite loopback. Il proxy presenta il certificato client al pannello mTLS su 18443 dopo l'autenticazione locale. Il certificato client iniziale scade il 14 dicembre 2027. Prima della scadenza occorre rinnovarlo e ricaricare il proxy. Tutti i processi della demo usano lo stesso utente Linux. Questa configurazione è riservata allo sviluppo locale. Per la produzione separare utenti e chiavi come indicato nella [fase 6](saas-fase-6.md).
 
 Controlli dal Mac per stato e log del timer
 

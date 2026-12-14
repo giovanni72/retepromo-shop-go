@@ -14,7 +14,7 @@ Sul Mac apri **RetePromo SaaS.command** dalla Scrivania. Il collegamento avvia u
 | Area | Implementazione | Guida |
 | --- | --- | --- |
 | Avvio e isolamento | `main.go`, `internal/platform`, `support/tenancy` | [Contesto](docs/saas-fase-1.md), [database, provisioning e ripristino](docs/saas-fase-2.md) |
-| Catalogo comune | `internal/sharedcatalog`, connettore Koala per l'importatore centrale | [Revisioni e media](docs/saas-fase-3.md) |
+| Catalogo comune | `internal/sharedcatalog`, connettore Koala per l'importatore centrale | [Catalogo centrale nel pannello](docs/saas-catalogo-centrale.md), [revisioni e media](docs/saas-fase-3.md) |
 | Negozio | `support/catalogimport`, `support/offerpricing`, `handlers/admin/suppliers` | [Selezioni](docs/saas-fase-4.md), [ricarichi, scaglioni e disponibilità](docs/saas-fase-5.md) |
 | Piattaforma | Pannello mTLS, operatore e moduli opzionali | [Gestione centrale](docs/saas-fase-6.md), [confronto funzionale con Shop 2](docs/saas-fase-7.md) |
 | Collaudo e vendita | Cluster SSR condiviso, prove di isolamento e gestione commerciale | [Benchmark](docs/saas-fase-8/README.md), [abbonamenti di prova](docs/saas-fase-9.md) |

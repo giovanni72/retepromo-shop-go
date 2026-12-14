@@ -33,15 +33,43 @@ type panel struct {
 }
 
 func (p panel) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	p.serve(w, req, nil)
+}
+func (p panel) serve(w http.ResponseWriter, req *http.Request, ui *consoleAssets) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if req.Host != p.host || req.URL.Path != "/" || req.URL.RawQuery != "" || req.TLS == nil || req.TLS.ServerName != p.host || len(req.TLS.VerifiedChains) == 0 || len(req.TLS.PeerCertificates) == 0 {
+	if req.Host != p.host || req.TLS == nil || req.TLS.ServerName != p.host || len(req.TLS.VerifiedChains) == 0 || len(req.TLS.PeerCertificates) == 0 {
 		http.NotFound(w, req)
 		return
 	}
 	a := action{Actor: fmt.Sprintf("%x", sha256.Sum256(req.TLS.PeerCertificates[0].Raw))}
+	if ui != nil {
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+		switch req.URL.Path {
+		case "/panel.js", "/panel.css":
+			if req.Method != "GET" {
+				http.NotFound(w, req)
+				return
+			}
+			if req.URL.Path == "/panel.js" {
+				w.Header().Set("Content-Type", "text/javascript")
+				_, _ = w.Write(ui.js)
+			} else {
+				w.Header().Set("Content-Type", "text/css")
+				_, _ = w.Write(ui.css)
+			}
+			return
+		case "/catalog", "/catalog/image":
+			p.catalogHTTP(w, req, a, ui)
+			return
+		}
+	}
+	if req.URL.Path != "/" || req.URL.RawQuery != "" {
+		http.NotFound(w, req)
+		return
+	}
 	switch req.Method {
 	case http.MethodGet:
 	case http.MethodPost:
@@ -75,6 +103,13 @@ func (p panel) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "Verifica lo stato del negozio prima di riprovare.", 503)
 		return
 	}
+	if ui != nil && result.Code == "" {
+		if req.Method == "POST" {
+			req.Header.Del("X-Inertia")
+		}
+		ui.render(w, req, result)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if result.Failed {
 		w.WriteHeader(http.StatusConflict)
@@ -92,7 +127,7 @@ func panelConfig(env *config.Env) (string, string, error) {
 }
 
 func servePanel(ctx context.Context, env *config.Env) error {
-	for _, key := range []string{"PLATFORM_PROVISION_URL", "PLATFORM_DATABASE_URL", "PLATFORM_KEY", "CATALOG_READER_URL"} {
+	for _, key := range []string{"PLATFORM_PROVISION_URL", "PLATFORM_DATABASE_URL", "PLATFORM_KEY", "CATALOG_READER_URL", "CATALOG_EDITOR_URL", "CATALOG_WRITER_URL"} {
 		if env.String(key, "") != "" {
 			return errors.New("rimuovere i segreti operativi dal pannello")
 		}
@@ -110,11 +145,16 @@ func servePanel(ctx context.Context, env *config.Env) error {
 	if err != nil {
 		return errors.New("certificato pannello non valido")
 	}
+	ui, err := loadConsole()
+	if err != nil {
+		return err
+	}
 	listener, err := tls.Listen("tcp", env.String("PLATFORM_PANEL_LISTEN", "127.0.0.1:8443"), &tls.Config{Certificates: []tls.Certificate{cert}, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert, MinVersion: tls.VersionTLS13})
 	if err != nil {
 		return err
 	}
-	return runListener(ctx, listener, socketPanel(host, socket))
+	p := socketPanel(host, socket)
+	return runListener(ctx, listener, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { p.serve(w, r, ui) }))
 }
 func socketPanel(host, socket string) panel {
 	return panel{host: host, call: func(ctx context.Context, a action) (report, error) {
@@ -129,7 +169,7 @@ func socketPanel(host, socket string) panel {
 			return report{}, err
 		}
 		var result report
-		err = json.NewDecoder(io.LimitReader(conn, 4<<20)).Decode(&result)
+		err = json.NewDecoder(io.LimitReader(conn, 20<<20)).Decode(&result)
 		return result, err
 	}}
 }
@@ -163,7 +203,7 @@ func (r *Registry) serveOperator(ctx context.Context, env *config.Env) error {
 		}
 		conn.SetDeadline(time.Now().Add(5 * time.Second))
 		var a action
-		if json.NewDecoder(io.LimitReader(conn, 8192)).Decode(&a) == nil {
+		if json.NewDecoder(io.LimitReader(conn, 1<<20)).Decode(&a) == nil {
 			work, cancel := context.WithTimeout(ctx, 9*time.Minute)
 			result, err := op.handle(work, a)
 			cancel()

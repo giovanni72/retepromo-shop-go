@@ -457,6 +457,7 @@ func TestPlatform(t *testing.T) {
 	if active != 2 {
 		t.Fatal("automatic assortment not applied exactly once")
 	}
+	exerciseCentral(t, r, dsn)
 	extendCatalog(t, dsn)
 	_, err = r.command(ctx, []string{"tenant:reconcile", b.ID}, "", "")
 	check(err)

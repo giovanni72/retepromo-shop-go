@@ -52,7 +52,7 @@ func serveSignup(ctx context.Context, env *config.Env) error {
 		return err
 	}
 	addr, err := deploymentdb.Address(env.String("PLATFORM_SIGNUP_URL", ""), "signup")
-	for _, key := range []string{"PLATFORM_KEY", "PLATFORM_STRIPE_KEY", "PLATFORM_PROVISION_URL", "PLATFORM_DATABASE_URL", "CATALOG_WRITER_URL", "CATALOG_READER_URL", "DATABASE_URL", "PLATFORM_MODULE_ROOT", "PLATFORM_OPERATOR_SOCKET"} {
+	for _, key := range []string{"PLATFORM_KEY", "PLATFORM_STRIPE_KEY", "PLATFORM_PROVISION_URL", "PLATFORM_DATABASE_URL", "CATALOG_EDITOR_URL", "CATALOG_WRITER_URL", "CATALOG_READER_URL", "DATABASE_URL", "PLATFORM_MODULE_ROOT", "PLATFORM_OPERATOR_SOCKET"} {
 		if env.String(key, "") != "" {
 			return errors.New("configurazione registrazione non isolata")
 		}

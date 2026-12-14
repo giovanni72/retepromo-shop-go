@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/bootstrap"
+	"app/internal/deploymentdb"
 	"app/internal/sharedcatalog"
 	"app/support/catalogimport"
 	"app/support/tenancy"
@@ -45,6 +46,18 @@ func Run(ctx context.Context, env *config.Env, args []string) error {
 		defer r.catalog.Close()
 	}
 	if len(args) == 1 && args[0] == "platform:operator" {
+		if dsn := env.String("CATALOG_EDITOR_URL", ""); dsn != "" {
+			reader, e := deploymentdb.Address(env.String("CATALOG_READER_URL", ""), "reader")
+			editor, e2 := deploymentdb.Address(dsn, "editor")
+			if e != nil || e2 != nil || reader.Host != editor.Host || reader.Path != editor.Path || reader.User.Username() == editor.User.Username() {
+				return errors.New("configurazione editor catalogo non valida")
+			}
+			r.editor, err = sharedcatalog.OpenEditor(ctx, dsn)
+			if err != nil {
+				return err
+			}
+			defer r.editor.Close()
+		}
 		return r.serveOperator(ctx, env)
 	}
 	if len(args) == 0 {
@@ -73,20 +86,7 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 		case "tenant:init":
 			return nil, r.Init(ctx)
 		case "tenant:list":
-			rows, err := r.conn.Pool().QueryContext(ctx, "SELECT "+storeFields+" FROM platform_stores WHERE node=$1 ORDER BY domain", r.node)
-			if err != nil {
-				return nil, err
-			}
-			defer rows.Close()
-			stores := []Store{}
-			for rows.Next() {
-				s, err := readStore(rows)
-				if err != nil {
-					return nil, err
-				}
-				stores = append(stores, s)
-			}
-			return stores, rows.Err()
+			return r.stores(ctx)
 		}
 	}
 	if len(args) == 2 && args[0] == "tenant:create" {
@@ -222,7 +222,7 @@ func (r *Registry) checkReader(ctx context.Context, env *config.Env) error {
 	var safe bool
 	err := r.conn.Pool().QueryRowContext(ctx, `SELECT NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
  AND has_table_privilege('platform_stores','SELECT') AND NOT has_table_privilege('platform_stores','INSERT,UPDATE,DELETE,TRUNCATE') FROM pg_roles WHERE rolname=current_user`).Scan(&safe)
-	if err != nil || !safe || env.String("PLATFORM_PROVISION_URL", "") != "" || env.String("CATALOG_WRITER_URL", "") != "" {
+	if err != nil || !safe || env.String("PLATFORM_PROVISION_URL", "") != "" || env.String("CATALOG_WRITER_URL", "") != "" || env.String("CATALOG_EDITOR_URL", "") != "" {
 		return errors.New("il server richiede accesso in sola lettura al registro senza credenziali di provisioning")
 	}
 	return nil

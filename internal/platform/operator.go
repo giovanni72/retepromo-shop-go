@@ -24,6 +24,7 @@ type operator struct {
 }
 
 type action struct {
+	Catalog                                   *catalogRequest
 	PlanRevision                              int64
 	ID, Actor, Operation, Domain, Plan, Until string
 	Revision                                  int64
@@ -31,6 +32,9 @@ type action struct {
 }
 
 type report struct {
+	Catalog               *catalogView
+	Image                 []byte
+	MIME                  string
 	Shops                 []summary
 	Actions               []string
 	Message, Code, Domain string
@@ -57,6 +61,9 @@ func (op operator) handle(ctx context.Context, a action) (report, error) {
 	var inspected summary
 	if !identity.MatchString(a.Actor) {
 		return out, errors.New("identità non valida")
+	}
+	if a.Catalog != nil {
+		return op.central(ctx, a)
 	}
 	r := op.registry
 	if a.Operation != "" {

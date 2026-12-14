@@ -25,6 +25,7 @@ import (
 )
 
 type Registry struct {
+	editor  *sharedcatalog.Catalog
 	node    string
 	ssr     bool
 	modules string
@@ -238,4 +239,21 @@ func (r *Registry) settings(s Store) (map[string]string, error) {
 		values["SHOP_CONFIGURATOR"] = "disabled"
 	}
 	return values, nil
+}
+
+func (r *Registry) stores(ctx context.Context) ([]Store, error) {
+	rows, err := r.conn.Pool().QueryContext(ctx, "SELECT "+storeFields+" FROM platform_stores WHERE node=$1 ORDER BY domain", r.node)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	stores := []Store{}
+	for rows.Next() {
+		s, err := readStore(rows)
+		if err != nil {
+			return nil, err
+		}
+		stores = append(stores, s)
+	}
+	return stores, rows.Err()
 }

@@ -8,6 +8,7 @@
         "dev:schedule": "nodemon --quiet --watch . --watch .env --ext go,mod,sum,env --delay 300ms --signal SIGTERM --exec \"go run . schedule:work\"",
         "dev:vite": "vp dev",
         "build": "vp build",
+        "build:panel": "vp build --config vite.panel.ts",
         "build:configurator": "vp build --config modules/product-configurator/vite.config.ts && if [ \"$PILOT_ONLY\" != true ]; then vp build --config modules/product-configurator/vite.config.ts --mode admin; fi",
         "build:ssr": "vp build && vp build --ssr",
         "ssr": "node bootstrap/ssr/app.js",

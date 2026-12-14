@@ -1,0 +1,158 @@
+package sharedcatalog
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+)
+
+type Correction struct {
+	Supplier                                string
+	Revision, ProductID                     int64
+	Name, Description, Category, Cost, List string
+	Variants                                []VariantPrice
+}
+
+type VariantPrice struct {
+	ID         int64
+	Cost, List string
+}
+
+var ErrCorrection = errors.New("scheda non valida o revisione superata")
+
+func (edit Correction) apply(item *Item) error {
+	p := &item.Product
+	name := strings.TrimSpace(edit.Name)
+	if name == "" || len(edit.Variants) != len(p.Variants) || utf8.RuneCountInString(edit.Category) > 120 || edit.List != "" && !amount.MatchString(edit.List) {
+		return ErrCorrection
+	}
+	p.Italian.Name = name
+	p.Italian.Description = strings.TrimSpace(edit.Description)
+	p.Price = edit.Cost
+	item.Category = strings.TrimSpace(edit.Category)
+	item.List = edit.List
+	item.VariantLists = nil
+	for i, v := range edit.Variants {
+		if v.ID != p.Variants[i].ID || v.List != "" && !amount.MatchString(v.List) {
+			return ErrCorrection
+		}
+		p.Variants[i].Price = v.Cost
+		if v.List != "" {
+			if item.VariantLists == nil {
+				item.VariantLists = map[int64]string{}
+			}
+			item.VariantLists[v.ID] = v.List
+		}
+	}
+	return validate(*p)
+}
+
+// Correct publishes an immutable snapshot using the same lock as Koala imports.
+// The supplier timestamp must not make old stock look newly verified.
+func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce string) (int64, error) {
+	if !c.writer || !key.MatchString(edit.Supplier) || edit.Revision <= 0 || edit.ProductID <= 0 || !key.MatchString(actor) || !key.MatchString(nonce) {
+		return 0, ErrCorrection
+	}
+	tx, err := c.conn.Pool().BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(827462982114)"); err != nil {
+		return 0, err
+	}
+	var raw []byte
+	var old string
+	err = tx.QueryRowContext(ctx, `SELECT body,digest FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE original_id=$1 AND revision=$2 AND revision=(SELECT max(revision) FROM catalog_events WHERE source='koala' AND supplier=$3 AND published_at IS NOT NULL)`, edit.ProductID, edit.Revision, edit.Supplier).Scan(&raw, &old)
+	if err != nil {
+		return 0, err
+	}
+	var item Item
+	if json.Unmarshal(raw, &item) != nil || item.Product.ID != edit.ProductID || edit.apply(&item) != nil {
+		return 0, ErrCorrection
+	}
+	raw, err = json.Marshal(item)
+	if err != nil {
+		return 0, err
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256(raw))
+	if digest == old {
+		return 0, ErrCorrection
+	}
+	var next int64
+	err = tx.QueryRowContext(ctx, `INSERT INTO catalog_events(source,supplier,request_id,published_at)
+ SELECT source,supplier,$1,published_at FROM catalog_events WHERE revision=$2 RETURNING revision`, "ops:"+actor+":"+nonce, edit.Revision).Scan(&next)
+	if err != nil {
+		return 0, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO catalog_objects VALUES ($1,$2) ON CONFLICT DO NOTHING", digest, string(raw)); err != nil {
+		return 0, err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO catalog_attachments SELECT $1,file_digest FROM catalog_attachments WHERE object_digest=$2 ON CONFLICT DO NOTHING`, digest, old); err != nil {
+		return 0, err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO catalog_entries SELECT $1,original_id,CASE WHEN original_id=$2 THEN $3 ELSE object_digest END FROM catalog_entries WHERE revision=$4`, next, edit.ProductID, digest, edit.Revision); err != nil {
+		return 0, err
+	}
+	return next, tx.Commit()
+}
+
+type Publication struct {
+	Supplier           string
+	Revision, Products int64
+	Created, StockDate string
+	Manual             bool
+}
+
+func (c *Catalog) Publications(ctx context.Context, history bool) ([]Publication, error) {
+	source := `SELECT DISTINCT ON (supplier) * FROM catalog_events WHERE source='koala' AND published_at IS NOT NULL ORDER BY supplier,revision DESC`
+	order := "supplier"
+	if history {
+		source = `SELECT * FROM catalog_events WHERE source='koala' AND published_at IS NOT NULL ORDER BY revision DESC LIMIT 50`
+		order = "revision DESC"
+	}
+	rows, err := c.conn.Pool().QueryContext(ctx, `SELECT supplier,revision,(SELECT count(*) FROM catalog_entries e WHERE e.revision=r.revision),
+ to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI'),to_char(published_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI'),request_id LIKE 'ops:%'
+ FROM (`+source+`) r ORDER BY `+order)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []Publication{}
+	for rows.Next() {
+		var p Publication
+		if err := rows.Scan(&p.Supplier, &p.Revision, &p.Products, &p.Created, &p.StockDate, &p.Manual); err != nil {
+			return nil, err
+		}
+		list = append(list, p)
+	}
+	return list, rows.Err()
+}
+
+// OpenEditor permits appending snapshots only. Existing objects, images and
+// published prices must not be mutable through this connection.
+func OpenEditor(ctx context.Context, dsn string) (*Catalog, error) {
+	c, err := Open(ctx, dsn, true)
+	if err != nil {
+		return nil, err
+	}
+	var safe bool
+	err = c.conn.Pool().QueryRowContext(ctx, `SELECT NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication)
+ AND NOT has_database_privilege(current_database(),'CREATE')
+ AND NOT has_schema_privilege('public','CREATE')
+ AND NOT EXISTS(SELECT 1 FROM pg_tables WHERE schemaname='public' AND (
+ has_table_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'DELETE,TRUNCATE')
+ OR has_any_column_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'UPDATE')
+ OR (tablename NOT IN ('catalog_events','catalog_entries','catalog_objects','catalog_attachments') AND has_any_column_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'INSERT'))))
+ AND (SELECT bool_and(has_table_privilege(t,'INSERT') AND has_table_privilege(t,'SELECT')) FROM unnest(ARRAY['catalog_events','catalog_objects','catalog_entries','catalog_attachments']) AS t)
+ FROM pg_roles WHERE rolname=current_user`).Scan(&safe)
+	if err != nil || !safe {
+		c.Close()
+		return nil, errors.New("serve un ruolo dedicato alla pubblicazione di revisioni")
+	}
+	return c, nil
+}

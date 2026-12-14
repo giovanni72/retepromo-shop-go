@@ -2,6 +2,8 @@
 
 Il pannello è un servizio separato. Gli account dei negozi non danno accesso al pannello. Un certificato client emesso dalla CA dedicata permette tutte le operazioni di piattaforma. Riservare il certificato a un singolo operatore e usare una CA privata esclusiva, con certificati di breve durata. Il registro conserva l’impronta SHA-256 del certificato. La gestione dei certificati e la loro revoca restano esterne.
 
+Per abilitare l’interfaccia Vue e le correzioni del [catalogo centrale](saas-catalogo-centrale.md) segui anche le istruzioni per la build e il ruolo editor.
+
 ## Installazione
 
 1. Aggiornare il registro con `tenant:init` prima di riavviare gateway e worker. La quarta migrazione introduce abbonamento manuale, abilitazione del configuratore e registro delle azioni. La modalità singola rimane indipendente.
