@@ -187,6 +187,18 @@ func numericID(id *int64) string {
 	return strconv.FormatInt(*id, 10)
 }
 
+// Tiers holds the live schedule even while a different proposal awaits review.
+// A below-cost exception is valid only for the exact approval that granted it.
+func (old Proposal) stillApproved(base int64, result Result, next Proposal) bool {
+	if base <= 0 || len(result.Tiers) == 0 || base != result.Tiers[0].Cents || old.RuleScope == "legacy" || !slices.Equal(old.Tiers.V, result.Tiers) {
+		return false
+	}
+	if !result.BelowCost {
+		return true
+	}
+	return old.State == "applied" && old.Revision == next.Revision && old.Signature != "" && old.Signature == next.Signature
+}
+
 // Recalculate runs inside the offer transaction. It keeps generated prices
 // private until automatic approval or a merchant decision.
 func Recalculate(ctx context.Context, supplier string, rev int64, source sharedcatalog.Item, automatic bool, rules []Rule, version int64, cfg fiscal.Settings) error {
@@ -252,7 +264,7 @@ func Recalculate(ctx context.Context, supplier string, rev int64, source sharedc
 			p.Proposed = db.NewJSON(result.Tiers)
 			p.Signature = sign(p, version, cfg.Revision, base, product.CategoryID, product.BrandID, product.TaxClassID)
 			switch {
-			case old.State == "applied" && !manual && slices.Equal(old.Tiers.V, result.Tiers) && (!result.BelowCost || old.Revision == rev && old.Signature == p.Signature):
+			case old.stillApproved(base, result, p):
 				p.State = "applied"
 			case result.BelowCost:
 				p.State = "below"
@@ -274,7 +286,11 @@ func Recalculate(ctx context.Context, supplier string, rev int64, source sharedc
 			}
 			p.Blocked = !ready || unsafeSchedule(item.Cost, rate, live)
 			if p.Blocked {
-				if _, err := db.Table("catalog_products").WhereEq("id", id).WhereEq("status", "published").Update(ctx, db.Values{"status": "draft", "revision": db.Raw("revision + 1")}); err != nil {
+				published := db.Table("catalog_products").WhereEq("id", id).WhereEq("status", "published")
+				if key.VariantID != 0 {
+					published = published.WhereIn("id", key.target().WhereEq("active", true).Select("product_id"))
+				}
+				if _, err := published.Update(ctx, db.Values{"status": "draft", "revision": db.Raw("revision + 1")}); err != nil {
 					return err
 				}
 			}

@@ -21,3 +21,20 @@ Anche una sola riga collegata richiede conferma per l'intero ordine. Il negozian
 - Verificati arrotondamento, scaglioni, precedenza, importi mancanti, IVA inclusa, accesso ai costi, selezione, disponibilità, revisione e incassi. Corretti i percorsi di modifica diretta dei prezzi e delle scorte, il riutilizzo di anteprime obsolete, la sospensione dopo aumento costo e la finestra del pagamento. Controllati anche worker, accesso ospite, bonifici, ricevute, operazioni manuali e annullamenti.
 - `bash scripts/test-platform.sh` con PostgreSQL 17 e race detector. Stessa variante a 9, 15 e 17 euro netti in tre database. Il primo negozio approva esplicitamente il sottocosto, il secondo è automatico e il terzo sconta il listino da 20 euro. A 10 pezzi l'anteprima HTTP e il carrello danno 12,30 euro netti per pezzo. Un aumento del costo da 11,50 a 16 euro blocca la precedente offerta del secondo negozio. Prove con sorgente Koala simulata e database reali effimeri.
 - Suite Go e vet, prove HTTP sugli incassi manuali e online con gateway simulato, controllo tipi e lint Vue e build SSR. La build verifica la compilazione. Il collaudo del cluster SSR sotto carico rimane nella fase 8.
+
+## Aggiornamenti del fornitore su tre negozi
+
+Se il fornitore annulla un aumento prima che il negoziante accetti la proposta, la revisione si chiude automaticamente quando il prezzo in uso e tutti gli scaglioni coincidono con la nuova proposta sicura. Le eccezioni sottocosto restano legate alla revisione e alla firma approvate. Una scheda già sospesa resta in bozza anche al rientro del costo o del prodotto. Il negoziante decide quando ripubblicarla.
+
+Le esclusioni del negoziante restano associate all'identificativo della variante anche durante un ritiro temporaneo. Una variante esclusa con prezzo rischioso resta bloccata senza sospendere le altre taglie attive.
+
+Per ripetere la prova eseguire `scripts/test-supplier-sync.sh 1000` con Docker. Senza argomento esegue solo i casi funzionali. Usa un feed Koala simulato, PostgreSQL 17 isolato, tre database negozio e il comando di riconciliazione eseguito in sequenza. Sono esclusi rete esterna, immagini, attese dello scheduler e SSR.
+
+Misura locale del 14 dicembre 2026 con limite di 4 CPU e 4 GiB, 1.000 prodotti e 4.000 varianti per negozio. La prova verifica quantità di righe, revisioni e prezzi locali dopo entrambe le operazioni.
+
+| Operazione | Import centrale | Sincronizzazione complessiva dei tre negozi | Crescita cumulativa DB centrale | Crescita cumulativa dei tre DB negozio |
+| --- | ---: | ---: | ---: | ---: |
+| Primo caricamento | 0,091 s | 9,23 s | 2,6 MiB | 41,3 MiB |
+| Aggiornamento di tutti i costi | 0,057 s | 12,03 s | 5,2 MiB | 66,8 MiB |
+
+Picco del container di 448 MiB, comprensivo di processo Go, PostgreSQL e cache. La crescita misurata con `pg_database_size` include lo spazio riutilizzabile da PostgreSQL. Questi valori descrivono una singola esecuzione locale e non stimano il fabbisogno complessivo della VPS.

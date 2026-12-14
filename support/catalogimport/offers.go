@@ -144,6 +144,15 @@ func saveOffer(ctx context.Context, supplier string, rev int64, ch Change, item 
 	for _, v := range p.Variants {
 		valid[v.ID] = true
 	}
+	// Keep merchant exclusions across temporary gaps in the supplier feed.
+	for _, id := range previous.Excluded.V {
+		if !valid[id] {
+			valid[id] = true
+			if !slices.Contains(ch.Excluded, id) {
+				ch.Excluded = append(ch.Excluded, id)
+			}
+		}
+	}
 	for _, id := range ch.Excluded {
 		if !valid[id] {
 			return catalog.Invalid("supplier", "Variante non disponibile.")
@@ -359,12 +368,7 @@ func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) 
 		}
 		for _, id := range wanted {
 			item := batch[id]
-			ch := Change{ID: id, Enabled: true}
-			for _, v := range item.Product.Variants {
-				if slices.Contains(selected[id].Excluded.V, v.ID) {
-					ch.Excluded = append(ch.Excluded, v.ID)
-				}
-			}
+			ch := Change{ID: id, Enabled: true, Excluded: selected[id].Excluded.V}
 			if err := saveOffer(ctx, s.Code, rev, ch, item); err != nil {
 				return err
 			}
