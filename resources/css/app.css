@@ -207,20 +207,3 @@
 .store-shell[data-theme='essential'] :is(.store-product-card, .store-action) {
     border-radius: 0.25rem;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-    .store-hero [data-enter] {
-        animation: store-hero-enter 260ms ease-out both;
-    }
-
-    @keyframes store-hero-enter {
-        from {
-            opacity: 0;
-            transform: translateY(6px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-}

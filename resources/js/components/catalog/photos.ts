@@ -18,7 +18,7 @@ const layouts = {
         legacy: 'original',
     },
     banner: {
-        sizes: '(max-width: 1151px) calc(100vw - 3rem), 1104px',
+        sizes: '(max-width: 639px) calc(100vw - 2rem), (max-width: 1199px) calc(100vw - 3rem), 1152px',
         last: 'large',
         legacy: 'original',
     },

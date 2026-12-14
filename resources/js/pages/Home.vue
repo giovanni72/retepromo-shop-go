@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 
 import StoreBanners, { type Slide } from '../components/catalog/StoreBanners.vue';
 import ProductCards from '../components/catalog/ProductCards.vue';
@@ -43,30 +43,8 @@ const { text, path, enabled, primary } = useStoreLanguage();
         </template>
     </Head>
 
-    <section
-        aria-labelledby="home-title"
-        class="store-hero grid items-center gap-8 border-b border-zinc-200 pb-9 sm:gap-10"
-        :class="banners.length ? 'lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.3fr)]' : ''"
-    >
-        <div class="grid content-center gap-5 py-5 sm:py-9" data-enter>
-            <h1
-                id="home-title"
-                class="store-display max-w-3xl text-4xl font-semibold tracking-tight break-words text-zinc-900 sm:text-5xl lg:text-6xl"
-            >
-                {{ home.heading }}
-            </h1>
-            <p v-if="home.introduction" class="max-w-[42ch] text-base leading-relaxed text-zinc-700 sm:text-lg">
-                {{ home.introduction }}
-            </p>
-            <Link
-                :href="path('/products')"
-                class="store-action inline-flex min-h-11 w-fit items-center gap-2 rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand-800"
-            >
-                {{ text('Sfoglia il catalogo', 'Browse the catalogue') }}
-            </Link>
-        </div>
-        <StoreBanners :slides="banners" />
-    </section>
+    <h1 class="sr-only">{{ home.heading }}</h1>
+    <StoreBanners :slides="banners" />
 
     <section v-if="showFeatured" class="grid gap-5" aria-labelledby="home-featured">
         <h2 id="home-featured" class="store-display text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
