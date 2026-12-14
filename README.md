@@ -182,9 +182,16 @@ La directory estratta contiene solo binari, licenza e asset. Fornisci la
 configurazione privata e lo storage persistente tramite l’ambiente dei servizi.
 Assegna la scrittura delle directory release all’utente che prepara gli aggiornamenti
 e dai al processo del negozio accesso in lettura ed esecuzione.
-Per SSR serve Node e il comando `node bootstrap/ssr/app.js` dalla directory
-della release. SSR ascolta sulla porta interna 13714 in loopback. `stage`
-prepara il candidato per la verifica e lascia al gestore del servizio il cambio
+Per SSR imposta `INERTIA_SSR=true` e avvia `node bootstrap/ssr/app.js` dalla
+directory della release. Il bundle prodotto da `npm run build:ssr` usa il
+[clustering di Inertia](https://laravel.com/inertia/docs/server-side-rendering)
+sulla porta interna 13714 in loopback. Avvia un solo processo principale
+per release attiva. Inertia crea un worker per ogni unità di parallelismo
+rilevata da Node. Prima di dimensionare la memoria del servizio controlla
+`node -p "require('node:os').availableParallelism()"` nello stesso ambiente
+e misura il consumo dei worker sotto carico.
+
+`stage` prepara il candidato per la verifica e lascia al gestore del servizio il cambio
 della release attiva.
 
 ### Catalogo degli aggiornamenti

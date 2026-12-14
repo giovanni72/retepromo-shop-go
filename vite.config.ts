@@ -21,7 +21,7 @@ export default defineConfig({
             refresh: false,
             detectTls: false,
         }),
-        inertia({ ssr: { host: '127.0.0.1' } }),
+        inertia({ ssr: { host: '127.0.0.1', cluster: true } }),
         vue(),
         tailwindcss(),
     ]),
