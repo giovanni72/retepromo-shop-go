@@ -17,11 +17,12 @@ func WithReader(ctx context.Context, c *Catalog) context.Context {
 func Reader(ctx context.Context) *Catalog { c, _ := ctx.Value(readerKey{}).(*Catalog); return c }
 
 type Filters struct {
-	Supplier string `json:"supplier"`
-	Brand    int64  `json:"brand"`
-	Category string `json:"category"`
-	Search   string `json:"q"`
-	Page     int    `json:"page"`
+	Supplier string            `json:"supplier"`
+	Brand    int64             `json:"brand"`
+	Category string            `json:"category"`
+	Search   string            `json:"q"`
+	Advanced map[string]string `json:"advanced"`
+	Page     int               `json:"page"`
 }
 type Choice struct {
 	ID   int64  `json:"id"`
@@ -48,7 +49,9 @@ type Results struct {
 	Categories []string  `json:"categories"`
 	Revision   int64     `json:"revision"`
 	Items      []Summary `json:"items"`
-	More       bool      `json:"more"`
+	Total      int
+	Modified   map[int64]string
+	More       bool `json:"more"`
 }
 
 const PageSize = 25
@@ -104,6 +107,9 @@ func (c *Catalog) Browse(ctx context.Context, f *Filters) (Results, error) {
 		return out, err
 	}
 	f.Page = max(1, min(1000000, f.Page))
+	if f.Advanced != nil {
+		return c.list(ctx, f, out)
+	}
 	products, err := pool.QueryContext(ctx, `SELECT body FROM catalog_entries JOIN catalog_objects ON digest=object_digest
  WHERE revision=$1 AND ($2::bigint=0 OR (body->'Brand'->>'id')::bigint=$2)
  AND ($3::text='' OR body->>'Category'=$3)

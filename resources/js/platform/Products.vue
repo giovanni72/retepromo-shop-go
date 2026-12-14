@@ -6,6 +6,7 @@ import Badge from '../components/Badge.vue';
 import Card from '../components/Card.vue';
 import Icon from '../components/Icon.vue';
 import ProductThumbnail from '../components/admin/ProductThumbnail.vue';
+import CentralList from './CentralList.vue';
 import ProductDetail from './ProductDetail.vue';
 import { imageURL, catalogURL, money, type Catalog, type Product } from './types';
 const props = defineProps<{ catalog: Catalog; view: string }>();
@@ -14,7 +15,12 @@ const filters = ref({ ...f });
 const supplier = computed(() => props.catalog.Publications.find((p) => p.Supplier === f.supplier));
 const item = computed(() => props.catalog.Products[0]);
 const thumbnail = (p: Product) => (p.Thumbnail ? imageURL(props.catalog.Revision, p.ID, p.Thumbnail) : '');
-const list = (page: number) => catalogURL({ ...f, page, view: props.view });
+function list(page: number) {
+    const params = new URLSearchParams(location.search);
+    params.delete('id');
+    params.set('page', String(page));
+    return '/catalog?' + params;
+}
 const detail = (p: Product) => catalogURL({ ...f, view: props.view, id: p.ID });
 function search() {
     router.visit(catalogURL({ ...filters.value, page: 1, view: props.view }));
@@ -75,6 +81,7 @@ function changeSupplier() {
     <template v-else-if="item?.Detail"
         ><ProductDetail :product="item" :catalog="catalog" :back="list(f.page)"
     /></template>
+    <CentralList v-else-if="view === 'products'" :catalog="catalog" />
     <template v-else>
         <form class="surface-frame grid items-end gap-3 p-5 sm:grid-cols-2 xl:flex" @submit.prevent="search">
             <label class="grid min-w-0 flex-1 gap-1.5 font-medium"

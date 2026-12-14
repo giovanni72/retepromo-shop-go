@@ -58,6 +58,9 @@ func parseCatalog(r *http.Request) (*catalogRequest, error) {
 		return nil, errors.New("filtri non validi")
 	}
 	req := &catalogRequest{View: q.Get("view"), Filters: sharedcatalog.Filters{Supplier: q.Get("supplier"), Category: q.Get("category"), Search: strings.TrimSpace(q.Get("q")), Page: 1}, Digest: q.Get("digest")}
+	if (req.View == "" || req.View == "products") && req.Digest == "" {
+		req.Filters.Advanced = map[string]string{}
+	}
 	for k, v := range q {
 		if len(v) != 1 || !utf8.ValidString(v[0]) || strings.ContainsRune(v[0], 0) || len(v[0]) > 500 {
 			return nil, errors.New("filtro non valido")
@@ -78,6 +81,11 @@ func parseCatalog(r *http.Request) (*catalogRequest, error) {
 			case "revision":
 				req.Revision = n
 			}
+		case "model", "product", "sort", "direction", "status", "type", "per_page", "price", "price_op", "stock", "stock_op", "modified_date":
+			if req.Filters.Advanced == nil {
+				return nil, errors.New("vista non valida")
+			}
+			req.Filters.Advanced[k] = v[0]
 		case "supplier", "category", "q", "digest", "view":
 		default:
 			return nil, errors.New("parametro non valido")
@@ -85,6 +93,9 @@ func parseCatalog(r *http.Request) (*catalogRequest, error) {
 	}
 	if (r.URL.Path == "/catalog/image") != (req.Digest != "") {
 		return nil, errors.New("immagine non valida")
+	}
+	if !sharedcatalog.ValidFilters(req.Filters.Advanced) {
+		return nil, errors.New("filtri non validi")
 	}
 	return req, nil
 }

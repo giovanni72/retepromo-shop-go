@@ -45,6 +45,11 @@ const columns: (DataTableColumn<Row> & { sortKey?: string })[] = [
     { key: 'status', label: 'Stato', sortKey: 'status' },
     { key: 'updated_at', label: 'Modificato', sortKey: 'updated_at' },
 ];
+if (props.central) {
+    columns.splice(9, 0, { key: 'listLabel', label: 'Listino' }, { key: 'shops', label: 'Negozi' });
+    if (!props.central.batch) columns.shift();
+    columns.find((c) => c.key === 'display_price')!.label = 'Costo';
+}
 const tableColumns = computed<DataTableColumn<Row>[]>(() =>
     columns
         .filter((column) => !props.hiddenColumns.includes(column.key))
@@ -60,7 +65,12 @@ const tableColumns = computed<DataTableColumn<Row>[]>(() =>
             return {
                 ...column,
                 sort: {
-                    href: path + '?' + query,
+                    href:
+                        props.central?.url({
+                            ...props.filters,
+                            sort: column.sortKey,
+                            direction: active && ascending ? 'desc' : 'asc',
+                        }) ?? path + '?' + query,
                     direction: active ? (ascending ? 'ascending' : 'descending') : undefined,
                 },
             };
@@ -79,6 +89,7 @@ function toggleColumn(column: string) {
     columnPreferences.clearErrors();
 }
 function saveColumns() {
+    if (props.central) return props.central.save([...columnPreferences.hidden]);
     columnPreferences.put(path + '/columns', { preserveScroll: true });
 }
 const sorts = [
@@ -130,6 +141,7 @@ function toggleAll() {
     selected.value = allSelected.value ? [] : props.products.data.map((row) => row.id);
 }
 function reviewBatch() {
+    if (props.central) return props.central.batch?.(selected.value);
     batch.products = props.products.data
         .filter((row) => selected.value.includes(row.id))
         .map(({ id, revision }) => ({ id, revision }));
@@ -145,28 +157,29 @@ function filterParams(values: Filters) {
     );
 }
 function search() {
-    router.get(path + '?' + filterParams(filters), {}, { preserveScroll: true });
+    router.get(props.central?.url(filters) ?? path + '?' + filterParams(filters), {}, { preserveScroll: true });
 }
 const advancedOpen = ref(Boolean(filters.model || filters.price || filters.stock || filters.modified_date));
 const allowed = useAdminPermissions();
-const canWrite = () => allowed('products.write');
+const canWrite = () => (props.central ? !!props.central.batch : allowed('products.write'));
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
-            <Link v-if="canWrite()" href="/admin/catalog/products/import" class="hover:underline"
-                >Importa prodotti</Link
-            >
-            <Link href="/admin/catalog/options" class="hover:underline">Opzioni e valori</Link>
-            <Link v-if="allowed('categories.read')" href="/admin/catalog/categories" class="hover:underline"
-                >Categorie</Link
-            >
-            <Link v-if="allowed('brands.read')" href="/admin/catalog/brands" class="hover:underline">Marchi</Link>
-        </div>
-        <ButtonLink v-if="canWrite()" :href="`${path}/new`" icon="plus"> Nuovo prodotto </ButtonLink>
-    </div>
-    <Card title="Filtri catalogo">
+    <slot name="toolbar"
+        ><div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
+                <Link v-if="canWrite()" href="/admin/catalog/products/import" class="hover:underline"
+                    >Importa prodotti</Link
+                >
+                <Link href="/admin/catalog/options" class="hover:underline">Opzioni e valori</Link>
+                <Link v-if="allowed('categories.read')" href="/admin/catalog/categories" class="hover:underline"
+                    >Categorie</Link
+                >
+                <Link v-if="allowed('brands.read')" href="/admin/catalog/brands" class="hover:underline">Marchi</Link>
+            </div>
+            <ButtonLink v-if="canWrite()" :href="`${path}/new`" icon="plus"> Nuovo prodotto </ButtonLink>
+        </div> </slot
+    ><Card title="Filtri catalogo">
         <form class="grid grid-cols-2 gap-3 xl:grid-cols-4" @submit.prevent="search">
             <div class="col-span-2 xl:col-span-1">
                 <ModelInput
@@ -265,7 +278,9 @@ const canWrite = () => allowed('products.write');
             </details>
             <div class="col-span-2 flex items-center gap-4 xl:col-span-4">
                 <Button type="submit">Applica filtri</Button>
-                <Link :href="path" class="text-sm font-semibold text-brand-800 hover:underline">Azzera filtri</Link>
+                <Link :href="central?.reset ?? path" class="text-sm font-semibold text-brand-800 hover:underline"
+                    >Azzera filtri</Link
+                >
             </div>
         </form>
     </Card>
@@ -320,23 +335,31 @@ const canWrite = () => allowed('products.write');
             <FormCheckbox v-model="selected" :value="row.id" :aria-label="'Seleziona ' + row.name" />
         </template>
         <template #cell-image_key="{ row }">
-            <ProductThumbnail :src="previewUrl(imageRef(row.media_id, row.image_key))" :name="row.name" />
+            <ProductThumbnail
+                :src="central ? row.image_key || '' : previewUrl(imageRef(row.media_id, row.image_key))"
+                :name="row.name"
+            />
         </template>
         <template #cell-name="{ row }">
-            <Link :href="`${path}/${row.id}`" class="font-semibold text-brand-800 hover:underline">{{ row.name }}</Link>
+            <Link
+                :href="central?.detail(row.id) ?? `${path}/${row.id}`"
+                class="font-semibold text-brand-800 hover:underline"
+                >{{ row.name }}</Link
+            >
         </template>
         <template #cell-has_options="{ row }">{{ row.has_options ? 'Con varianti' : 'Semplice' }}</template>
         <template #cell-category="{ row }">{{ row.category ?? '—' }}</template>
         <template #cell-brand="{ row }">{{ row.brand ?? '—' }}</template>
         <template #cell-display_price="{ row }"
             ><span class="whitespace-nowrap">{{
-                row.display_price == null ? '—' : `${row.has_options ? 'Da ' : ''}${money(row.display_price)}`
+                row.costLabel ??
+                (row.display_price == null ? '—' : `${row.has_options ? 'Da ' : ''}${money(row.display_price)}`)
             }}</span></template
         >
         <template #cell-variant_count="{ row }">
             <Link
                 v-if="row.has_options"
-                :href="`${path}/${row.id}/variants`"
+                :href="central ? central.detail(row.id) + '#variants' : `${path}/${row.id}/variants`"
                 :aria-label="`Varianti di ${row.name}`"
                 class="font-semibold text-brand-800 hover:underline"
                 >{{ row.variant_count }}</Link
@@ -352,9 +375,14 @@ const canWrite = () => allowed('products.write');
             }}</Badge></template
         >
         <template #cell-updated_at="{ row }">{{ row.updated_at ? regionalDate(row.updated_at) : '—' }}</template>
+        <template #cell-shops="{ row }"
+            ><Link v-if="central" :href="central.detail(row.id) + '#shops'" class="font-semibold text-brand-800">{{
+                row.shops
+            }}</Link></template
+        >
         <template #actions="{ row }">
             <Link
-                :href="`${path}/${row.id}`"
+                :href="central?.detail(row.id) ?? `${path}/${row.id}`"
                 :aria-label="`Apri ${row.name}`"
                 class="font-semibold text-brand-800 hover:underline"
             >

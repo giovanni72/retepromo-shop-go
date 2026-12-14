@@ -39,7 +39,7 @@ func TestCentralAccess(t *testing.T) {
 			t.Error(path, w.Code)
 		}
 	}
-	for _, path := range []string{"/catalog?page=-1", "/catalog?id=5&id=4", "/catalog?digest=1", "/catalog?brand=name"} {
+	for _, path := range []string{"/catalog?sort=bad", "/catalog?price_op=bad", "/catalog?per_page=501", "/catalog?page=-1", "/catalog?id=5&id=4", "/catalog?digest=1", "/catalog?brand=name"} {
 		if w := consoleRequest(p, path, "GET", "", "", true); w.Code != 400 {
 			t.Error(path, w.Code)
 		}

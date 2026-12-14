@@ -27,12 +27,14 @@ type catalogView struct {
 	Products       []centralProduct
 	Unavailable    []string
 	Revision       int64
+	Total          int
 	More, Editable bool
 }
 
 type centralProduct struct {
 	ID                                                            int64
 	Model, Name, Brand, Category, Currency, Cost, List, Thumbnail string
+	Modified                                                      string
 	Stock, VariantCount                                           int
 	Shops                                                         []association
 	Detail                                                        *sharedcatalog.Item
@@ -85,6 +87,7 @@ func (op operator) central(ctx context.Context, a action) (report, error) {
 	if q.View == "categories" || q.View == "brands" {
 		return report{Catalog: view}, nil
 	}
+	view.Total = result.Total
 	ids := make([]int64, 0, len(result.Items))
 	if q.ProductID > 0 {
 		ids = append(ids, q.ProductID)
@@ -115,7 +118,7 @@ func (op operator) central(ctx context.Context, a action) (report, error) {
 		if thumb == "" {
 			thumb = asset.Digest
 		}
-		row := centralProduct{ID: id, Name: name, Brand: item.Brand.Name, Model: p.Model, Category: item.Category, Cost: p.Price, List: item.List, Currency: item.Currency, Stock: p.Stock, VariantCount: len(p.Variants), Thumbnail: thumb, Shops: []association{}}
+		row := centralProduct{Modified: result.Modified[id], ID: id, Name: name, Brand: item.Brand.Name, Model: p.Model, Category: item.Category, Cost: p.Price, List: item.List, Currency: item.Currency, Stock: p.Stock, VariantCount: len(p.Variants), Thumbnail: thumb, Shops: []association{}}
 		if len(p.Variants) > 0 {
 			row.Stock = 0
 			for _, v := range p.Variants {

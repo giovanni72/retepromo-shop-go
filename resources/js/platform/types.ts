@@ -22,6 +22,7 @@ export type Report = {
     Domain: string;
 };
 export type Catalog = {
+    Total: number;
     Filters: { supplier: string; brand: number; category: string; q: string; page: number };
     Publications: {
         Supplier: string;
@@ -40,6 +41,7 @@ export type Catalog = {
     Products: Product[];
 };
 export type Product = {
+    Modified: string;
     ID: number;
     Name: string;
     Category: string;

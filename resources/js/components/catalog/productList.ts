@@ -1,5 +1,8 @@
 import type { CatalogReferences, Page, Status } from '../../types/catalog';
 export type Row = {
+    costLabel?: string;
+    listLabel?: string;
+    shops?: number;
     selection?: boolean;
     revision: number;
     id: number;
@@ -37,6 +40,13 @@ export type Filters = {
 };
 
 export type ProductListProps = {
+    central?: {
+        url: (filters: Filters) => string;
+        detail: (id: number) => string;
+        reset: string;
+        save: (hidden: string[]) => void;
+        batch?: (ids: number[]) => void;
+    };
     products: Page<Row>;
     filters: Filters;
     references: CatalogReferences;
