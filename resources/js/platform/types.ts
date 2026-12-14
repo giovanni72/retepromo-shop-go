@@ -22,6 +22,7 @@ export type Report = {
     Domain: string;
 };
 export type Catalog = {
+    Vocabulary: Record<string, string[]> | null;
     Total: number;
     Filters: { supplier: string; brand: number; category: string; q: string; page: number };
     Publications: {

@@ -156,6 +156,9 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 	}
 	edit.Revision = copies.Revision
 	edit.ProductID = 0
+	edit.Form.Brand.ID = 0
+	edit.Form.Brand.Name = "Nuovo marchio"
+	edit.Form.Editorial.Attributes = "Peso 150 g"
 	edit.Form.Product.Model = "NUOVO"
 	edit.Form.Product.Variants = nil
 	edit.Form.Product.Image = ""
@@ -163,5 +166,8 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 	post(200)
 	if get("/catalog?model=NUOVO&type=simple").Total != 1 {
 		t.Fatal("creazione")
+	}
+	if len(get("/catalog?view=options").Vocabulary["attribute"]) != 1 || len(get("/catalog?view=brands").Brands) < 2 {
+		t.Fatal("riferimenti")
 	}
 }

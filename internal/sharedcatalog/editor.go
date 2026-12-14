@@ -111,6 +111,17 @@ func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce str
 		return 0, ErrCorrection
 	}
 	if edit.Form != nil {
+		if item.Brand.ID == 0 {
+			err = tx.QueryRowContext(ctx, `SELECT coalesce(min((body#>>'{Brand,id}')::bigint) FILTER(WHERE lower(body#>>'{Brand,name}')=lower($2)),greatest(4000000000000,max((body#>>'{Brand,id}')::bigint))+1) FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1`, latest, item.Brand.Name).Scan(&item.Brand.ID)
+			if err != nil {
+				return 0, err
+			}
+		} else {
+			err = tx.QueryRowContext(ctx, `SELECT body#>>'{Brand,name}',coalesce(body#>>'{Brand,logo}','') FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body#>>'{Brand,id}'=$2 LIMIT 1`, latest, fmt.Sprint(item.Brand.ID)).Scan(&item.Brand.Name, &item.Brand.Logo)
+			if err != nil {
+				return 0, err
+			}
+		}
 		var duplicate bool
 		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND original_id<>$2 AND lower(body#>>'{Product,model}')=lower($3))`, latest, edit.ProductID, item.Product.Model).Scan(&duplicate)
 		if err != nil || duplicate {
@@ -213,7 +224,7 @@ func (edit Correction) full(item *Item) error {
 	if len(p.Variants) > 0 {
 		p.Kind = "configurable"
 	}
-	if validate(p) != nil || p.Minimum < 0 || p.Packs < 0 || f.Brand.ID < 1 || strings.TrimSpace(f.Brand.Name) == "" || len(f.Brand.Name) > 240 || len(f.Category) > 240 || f.List != "" && !amount.MatchString(f.List) {
+	if validate(p) != nil || p.Minimum < 0 || p.Packs < 0 || f.Brand.ID < 0 || strings.TrimSpace(f.Brand.Name) == "" || len(f.Brand.Name) > 240 || len(f.Category) > 240 || f.List != "" && !amount.MatchString(f.List) {
 		return ErrCorrection
 	}
 	images := append([]string{p.Image}, p.Gallery...)

@@ -178,3 +178,21 @@ func (c *Catalog) Image(ctx context.Context, rev, original int64, digest string)
  JOIN catalog_files ON digest=file_digest WHERE revision=$1 AND original_id=$2 AND digest=$3 AND published_at IS NOT NULL AND content_type LIKE 'image/%'`, rev, original, digest).Scan(&data, &mime)
 	return data, mime, err
 }
+
+func (c *Catalog) Vocabulary(ctx context.Context, rev int64) (map[string][]string, error) {
+	rows, err := c.conn.Pool().QueryContext(ctx, `WITH data AS (SELECT body FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1),options AS (SELECT jsonb_array_elements(nullif(body#>'{Product,variants}','null')) v FROM data)
+SELECT DISTINCT kind,val FROM (SELECT 'color' kind,v->>'color' val FROM options UNION ALL SELECT 'size',v->>'size' FROM options UNION ALL SELECT 'attribute',regexp_split_to_table(body#>>'{Editorial,Attributes}',chr(10)) FROM data) a WHERE coalesce(val,'')<>'' ORDER BY 1,2`, rev)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var kind, v string
+		if err = rows.Scan(&kind, &v); err != nil {
+			return nil, err
+		}
+		out[kind] = append(out[kind], v)
+	}
+	return out, rows.Err()
+}

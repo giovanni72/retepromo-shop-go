@@ -20,6 +20,7 @@ type catalogRequest struct {
 }
 
 type catalogView struct {
+	Vocabulary     map[string][]string
 	Filters        sharedcatalog.Filters
 	Publications   []sharedcatalog.Publication
 	Brands         []sharedcatalog.Choice
@@ -86,6 +87,15 @@ func (op operator) central(ctx context.Context, a action) (report, error) {
 	view.Revision, view.Brands, view.Categories, view.More = result.Revision, result.Brands, result.Categories, result.More
 	if q.View == "categories" || q.View == "brands" {
 		return report{Catalog: view}, nil
+	}
+	if q.ProductID > 0 || q.View == "new" || q.View == "options" {
+		view.Vocabulary, err = r.catalog.Vocabulary(ctx, result.Revision)
+		if err != nil {
+			return report{}, err
+		}
+		if q.View == "options" || q.View == "new" {
+			return report{Catalog: view}, nil
+		}
 	}
 	view.Total = result.Total
 	ids := make([]int64, 0, len(result.Items))

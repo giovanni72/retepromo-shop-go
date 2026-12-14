@@ -97,7 +97,7 @@ function changeSupplier() {
                     <option v-for="pub in catalog.Publications" :key="pub.Supplier">{{ pub.Supplier }}</option>
                 </select></label
             >
-            <template v-if="!['categories', 'brands'].includes(view)">
+            <template v-if="!['categories', 'brands', 'options'].includes(view)">
                 <label class="grid min-w-0 flex-1 gap-1.5 font-medium"
                     >Categoria<select v-model="filters.category" class="form-field">
                         <option value="">Tutte</option>
@@ -126,7 +126,25 @@ function changeSupplier() {
                 </div>
             </template>
         </form>
-        <Card v-if="view === 'categories'" title="Categorie del fornitore">
+        <Card v-if="view === 'options'" title="Opzioni e specifiche del fornitore">
+            <p class="mb-4">
+                I valori assegnati nelle schede diventano disponibili per gli altri prodotti del fornitore.
+            </p>
+            <div
+                v-for="(label, key) in { color: 'Colori', size: 'Taglie', attribute: 'Specifiche' }"
+                :key="key"
+                class="mb-4"
+            >
+                <h3 class="font-semibold">{{ label }}</h3>
+                <div class="flex flex-wrap gap-2">
+                    <Badge v-for="v in catalog.Vocabulary?.[key]" :key="v">{{ v }}</Badge>
+                </div>
+            </div>
+            <Link class="font-semibold text-brand-800" :href="catalogURL({ supplier: f.supplier })"
+                >Gestisci nei prodotti →</Link
+            ></Card
+        >
+        <Card v-else-if="view === 'categories'" title="Categorie del fornitore">
             <Link
                 v-for="cat in catalog.Categories"
                 :key="cat"

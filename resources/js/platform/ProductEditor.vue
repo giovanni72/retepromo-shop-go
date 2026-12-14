@@ -151,12 +151,18 @@ async function publish() {
             ></template>
             <template #panel-organization
                 ><div class="grid gap-4">
-                    <label
+                    <label v-if="form.Brand.id"
                         >Marchio<select class="form-field" v-model="form.Brand">
                             <option v-for="b in c.Brands" :key="b.id" :value="b.id === d?.Brand.id ? d.Brand : b">
                                 {{ b.name }}
                             </option>
                         </select></label
+                    >
+                    <label v-else>Nuovo marchio<input v-model="form.Brand.name" class="form-field" /></label>
+                    <Button
+                        variant="secondary"
+                        @click="form.Brand = form.Brand.id ? { id: 0, name: '' } : clone(c.Brands[0])"
+                        >{{ form.Brand.id ? 'Aggiungi marchio' : 'Scegli marchio esistente' }}</Button
                     >
                     <label
                         >Categoria<input class="form-field" v-model="form.Category" list="categories" /><datalist
@@ -182,10 +188,12 @@ async function publish() {
                     /></div
             ></template>
             <template #panel-variants>
+                <datalist id="colors"><option v-for="v in c.Vocabulary?.color" :key="v">{{ v }}</option></datalist>
+                <datalist id="sizes"><option v-for="v in c.Vocabulary?.size" :key="v">{{ v }}</option></datalist>
                 <div v-for="(v, i) in p.variants" :key="v.id" class="mb-4 grid gap-3 border-b pb-3 sm:grid-cols-4">
                     <label>SKU<input v-model="v.sku" class="form-field" /></label>
-                    <label>Colore<input v-model="v.color" class="form-field" /></label>
-                    <label>Taglia<input v-model="v.size" class="form-field" /></label>
+                    <label>Colore<input list="colors" v-model="v.color" class="form-field" /></label>
+                    <label>Taglia<input list="sizes" v-model="v.size" class="form-field" /></label>
                     <label>Giacenza<input v-model.number="v.stock" type="number" min="0" class="form-field" /></label>
                     <label>Costo<input v-model="v.price" class="form-field" /></label>
                     <label>Listino<input v-model="form.VariantLists[v.id]" class="form-field" /></label>
@@ -194,8 +202,18 @@ async function publish() {
                 </div>
                 <Button variant="secondary" @click="addVariant">Aggiungi variante</Button></template
             >
-            <template #panel-attributes
-                ><label
+            <template #panel-attributes>
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        variant="secondary"
+                        v-for="v in c.Vocabulary?.attribute"
+                        :key="v"
+                        :disabled="form.Editorial.Attributes.split('\n').includes(v)"
+                        @click="form.Editorial.Attributes = [form.Editorial.Attributes, v].filter(Boolean).join('\n')"
+                        >{{ v }}</Button
+                    >
+                </div>
+                <label
                     >Specifiche, una per riga<textarea
                         v-model="form.Editorial.Attributes"
                         rows="8"

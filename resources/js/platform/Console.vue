@@ -14,6 +14,7 @@ const nav = [
     { label: 'Prodotti', icon: 'box', href: '/catalog', key: 'products' },
     { label: 'Fornitori', icon: 'users', href: '/catalog?view=suppliers', key: 'suppliers' },
     { label: 'Categorie', icon: 'folder', href: '/catalog?view=categories', key: 'categories' },
+    { label: 'Opzioni e specifiche', icon: 'list', href: '/catalog?view=options', key: 'options' },
     { label: 'Marchi', icon: 'tag', href: '/catalog?view=brands', key: 'brands' },
     { label: 'Listini e varianti', icon: 'list', href: '/catalog?view=prices', key: 'prices' },
     { label: 'Libreria immagini', icon: 'image', href: '/catalog?view=images', key: 'images' },
