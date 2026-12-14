@@ -122,6 +122,15 @@ func (c *Catalog) Check(ctx context.Context, refs []int64) error {
 	return nil
 }
 func (c *Catalog) Batch(ctx context.Context, revision int64, ids []int64) (map[int64]Item, error) {
+	items, err := c.AdminBatch(ctx, revision, ids)
+	for id, item := range items {
+		if item.Status == "draft" {
+			delete(items, id)
+		}
+	}
+	return items, err
+}
+func (c *Catalog) AdminBatch(ctx context.Context, revision int64, ids []int64) (map[int64]Item, error) {
 	if len(ids) > 500 {
 		return nil, errors.New("massimo 500 articoli per lettura")
 	}

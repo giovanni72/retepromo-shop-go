@@ -42,6 +42,7 @@ export type Catalog = {
     Products: Product[];
 };
 export type Product = {
+    Status: 'published' | 'draft' | '';
     Modified: string;
     ID: number;
     Name: string;

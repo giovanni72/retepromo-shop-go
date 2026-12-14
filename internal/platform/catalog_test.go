@@ -163,7 +163,7 @@ func extendCatalog(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, err := catalog.Batch(ctx, rev, []int64{99, 4000000000001, 4000000000002})
+	items, err := catalog.AdminBatch(ctx, rev, []int64{99, 4000000000001, 4000000000002})
 	item := items[99]
 	if err != nil || len(items) != 3 || item.Base == nil || item.Product.Italian.Name != "Nuova maglia" || item.Base.Product.Italian.Name != "Nuovo titolo" || item.Product.Variants[0].Price != "16.00" || !items[4000000000001].Manual {
 		t.Fatal("personalizzazioni, prezzo o prodotti manuali persi")

@@ -52,6 +52,7 @@ func mergeSupplier(next *Item, old Item) error {
 	if err = json.Unmarshal(raw, &next.Base); err != nil {
 		return err
 	}
+	next.Status = old.Status
 	next.Editorial = old.Editorial
 	next.LockPrices = old.LockPrices
 	p, o, b := &next.Product, old.Product, base.Product

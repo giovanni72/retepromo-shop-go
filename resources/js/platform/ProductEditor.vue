@@ -30,6 +30,7 @@ const p = reactive(
     ),
 );
 const form = reactive({
+    Status: props.item?.Status || (d ? 'published' : 'draft'),
     LockPrices: d?.LockPrices || false,
     Product: p,
     Category: props.item?.Category || '',
@@ -65,6 +66,7 @@ watch(
 );
 function duplicate() {
     create.value = true;
+    form.Status = 'draft';
     p.model += '-COPIA';
     p.italian.name += ' (copia)';
     form.Editorial.Slug = '';
@@ -204,6 +206,12 @@ async function publish() {
             ></template>
             <template #panel-organization
                 ><div class="grid gap-4">
+                    <label
+                        >Stato<select class="form-field" v-model="form.Status">
+                            <option value="draft">Bozza · ritira dai negozi collegati</option>
+                            <option value="published">Pubblicato</option>
+                        </select></label
+                    >
                     <label v-if="form.Brand.id"
                         >Marchio<select class="form-field" v-model="form.Brand">
                             <option v-for="b in c.Brands" :key="b.id" :value="b.id === d?.Brand.id ? d.Brand : b">

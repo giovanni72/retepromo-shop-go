@@ -12,6 +12,7 @@ import (
 )
 
 type Form struct {
+	Status       string
 	LockPrices   bool
 	Product      k.Product
 	Brand        k.Brand
@@ -21,6 +22,7 @@ type Form struct {
 	Category     string
 }
 type Correction struct {
+	Bulk    *Bulk
 	Uploads map[string][]byte
 	Form    *Form
 	Create  bool
@@ -71,7 +73,7 @@ func (edit Correction) apply(item *Item) error {
 // Correct publishes an immutable snapshot using the same lock as Koala imports.
 // The supplier timestamp must not make old stock look newly verified.
 func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce string) (int64, error) {
-	if !c.writer || !key.MatchString(edit.Supplier) || edit.Revision <= 0 || (edit.ProductID <= 0 && !edit.Create) || edit.Create && edit.Form == nil || !key.MatchString(actor) || !key.MatchString(nonce) {
+	if !c.writer || !key.MatchString(edit.Supplier) || edit.Revision <= 0 || (edit.ProductID <= 0 && !edit.Create && edit.Bulk == nil) || edit.Create && edit.Form == nil || !key.MatchString(actor) || !key.MatchString(nonce) {
 		return 0, ErrCorrection
 	}
 	tx, err := c.conn.Pool().BeginTx(ctx, nil)
@@ -88,6 +90,9 @@ func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce str
 	var latest int64
 	if err = tx.QueryRowContext(ctx, "SELECT max(revision) FROM catalog_events WHERE source='koala' AND supplier=$1 AND published_at IS NOT NULL", edit.Supplier).Scan(&latest); err != nil || latest != edit.Revision {
 		return 0, ErrCorrection
+	}
+	if edit.Bulk != nil {
+		return edit.Bulk.publish(ctx, tx, latest, "ops:"+actor+":"+nonce)
 	}
 	if edit.Create && edit.ProductID == 0 {
 		err = tx.QueryRowContext(ctx, `SELECT body->>'Currency' FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 LIMIT 1`, latest).Scan(&item.Currency)
@@ -255,6 +260,12 @@ func OpenEditor(ctx context.Context, dsn string) (*Catalog, error) {
 
 func (edit Correction) full(item *Item) error {
 	f := edit.Form
+	if f.Status != "" {
+		if f.Status != "draft" && f.Status != "published" {
+			return ErrCorrection
+		}
+		item.Status = f.Status
+	}
 	item.LockPrices = f.LockPrices
 	p := f.Product
 	p.ID = item.Product.ID

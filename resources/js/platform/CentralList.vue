@@ -57,7 +57,7 @@ const data: Row[] = c.Products.map((p) => ({
     shops: p.Shops.length,
     display_stock: p.Stock,
     manage_stock: true,
-    status: 'published',
+    status: p.Status || 'published',
     updated_at: p.Modified,
 }));
 const size = filters.per_page;
@@ -82,7 +82,45 @@ function save(value: string[]) {
     hidden.value = value;
     localStorage.setItem(key, JSON.stringify(value));
 }
+const selection = ref<number[]>([]);
+const action = ref('category'),
+    value = ref(''),
+    error = ref(''),
+    busy = ref(false);
+async function publish() {
+    if (
+        busy.value ||
+        !window.confirm('Pubblicare una revisione per ' + selection.value.length + ' prodotti di ' + f.supplier + '?')
+    )
+        return;
+    busy.value = true;
+    error.value = '';
+    try {
+        const res = await fetch('/catalog', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Platform-Confirm': 'publish' },
+            body: JSON.stringify({
+                Supplier: f.supplier,
+                Revision: c.Revision,
+                Bulk: { IDs: selection.value, Field: action.value, Value: value.value },
+            }),
+        });
+        if (!res.ok) throw Error();
+        router.reload();
+    } catch {
+        error.value = 'Nessuna modifica confermata. Verifica valore e revisione.';
+    } finally {
+        busy.value = false;
+    }
+}
 const central = {
+    batch: c.Editable
+        ? (ids: number[]) => {
+              selection.value = [...ids];
+              value.value = '';
+              window.scrollTo(0, 0);
+          }
+        : undefined,
     save,
     url,
     detail: (id: number) => url(filters, f.page, id),
@@ -90,6 +128,41 @@ const central = {
 };
 </script>
 <template>
+    <div v-if="selection.length" class="surface-frame grid gap-3 p-5">
+        <strong>Modifica di {{ selection.length }} prodotti · Revisione {{ c.Revision }}</strong>
+        <p class="max-h-28 overflow-auto">
+            {{
+                data
+                    .filter((p) => selection.includes(p.id))
+                    .map((p) => p.model)
+                    .join(', ')
+            }}
+        </p>
+        <select aria-label="Operazione" class="form-field" v-model="action" @change="value = ''">
+            <option value="category">Categoria</option>
+            <option value="brand">Marchio</option>
+            <option value="attribute">Aggiungi specifica</option>
+            <option value="list">Listino base</option>
+            <option value="cost">Costo base</option>
+            <option value="draft">Ritira dal catalogo</option>
+            <option value="published">Pubblica</option>
+        </select>
+        <select v-if="action === 'brand'" aria-label="Marchio" class="form-field" v-model="value">
+            <option v-for="b in c.Brands" :key="b.id" :value="String(b.id)">{{ b.name }}</option>
+        </select>
+        <input
+            v-else-if="!['draft', 'published'].includes(action)"
+            class="form-field"
+            aria-label="Nuovo valore"
+            v-model="value"
+        />
+        <p v-if="action === 'draft'">I negozi perderanno la disponibilità alla prossima sincronizzazione.</p>
+        <p role="alert">{{ error }}</p>
+        <div class="flex gap-4">
+            <button class="font-semibold text-brand-800" :disabled="busy" @click="publish">Pubblica revisione</button
+            ><button @click="selection = []">Annulla</button>
+        </div>
+    </div>
     <ProductList
         :central="central"
         :filters="filters"

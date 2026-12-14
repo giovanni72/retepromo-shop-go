@@ -111,7 +111,7 @@ func (c *Catalog) Browse(ctx context.Context, f *Filters) (Results, error) {
 		return c.list(ctx, f, out)
 	}
 	products, err := pool.QueryContext(ctx, `SELECT body FROM catalog_entries JOIN catalog_objects ON digest=object_digest
- WHERE revision=$1 AND ($2::bigint=0 OR (body->'Brand'->>'id')::bigint=$2)
+ WHERE revision=$1 AND body->>'Status' IS DISTINCT FROM 'draft' AND ($2::bigint=0 OR (body->'Brand'->>'id')::bigint=$2)
  AND ($3::text='' OR body->>'Category'=$3)
  AND ($4::text='' OR lower(coalesce(body#>>'{Product,model}','')||' '||coalesce(body#>>'{Product,italian,name}','')||' '||coalesce(body#>>'{Product,english,name}','')) LIKE '%'||lower($4)||'%' ESCAPE '!')
  ORDER BY original_id LIMIT $5 OFFSET $6`, out.Revision, f.Brand, f.Category, strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.TrimSpace(f.Search)), PageSize+1, (f.Page-1)*PageSize)
@@ -153,7 +153,7 @@ func (c *Catalog) Latest(ctx context.Context, supplier string) (int64, error) {
 }
 
 func (c *Catalog) IDs(ctx context.Context, rev, after int64) ([]int64, error) {
-	rows, err := c.conn.Pool().QueryContext(ctx, "SELECT original_id FROM catalog_entries WHERE revision=$1 AND original_id>$2 ORDER BY original_id LIMIT 100", rev, after)
+	rows, err := c.conn.Pool().QueryContext(ctx, "SELECT original_id FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body->>'Status' IS DISTINCT FROM 'draft' AND original_id>$2 ORDER BY original_id LIMIT 100", rev, after)
 	if err != nil {
 		return nil, err
 	}

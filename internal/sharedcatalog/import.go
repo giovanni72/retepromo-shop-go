@@ -43,6 +43,7 @@ type Editorial struct {
 	Slug, SEOTitle, SEODescription, Attributes, Related, Categories string
 }
 type Item struct {
+	Status     string     `json:",omitempty"`
 	Base       *Item      `json:",omitempty"`
 	LockPrices bool       `json:",omitempty"`
 	Editorial  *Editorial `json:",omitempty"`

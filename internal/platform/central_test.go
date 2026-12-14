@@ -177,4 +177,19 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 	if len(get("/catalog?view=options").Vocabulary["attribute"]) != 1 || len(get("/catalog?view=brands").Brands) < 2 {
 		t.Fatal("riferimenti")
 	}
+
+	latest := get("/catalog")
+	edit = sharedcatalog.Correction{Supplier: "supplier", Revision: latest.Revision, Bulk: &sharedcatalog.Bulk{IDs: []int64{copies.Products[0].ID, 9999}, Field: "draft"}}
+	post(409)
+	edit.Bulk.IDs = []int64{copies.Products[0].ID, 4000000000002}
+	post(200)
+	post(409)
+	drafts := get("/catalog?status=draft")
+	if drafts.Total != 2 {
+		t.Fatal("bozze")
+	}
+	visible, e := r.catalog.Batch(ctx, drafts.Revision, edit.Bulk.IDs)
+	if e != nil || len(visible) > 0 {
+		t.Fatal("bozze visibili")
+	}
 }

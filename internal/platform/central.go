@@ -33,6 +33,7 @@ type catalogView struct {
 }
 
 type centralProduct struct {
+	Status                                                        string
 	ID                                                            int64
 	Model, Name, Brand, Category, Currency, Cost, List, Thumbnail string
 	Modified                                                      string
@@ -109,7 +110,7 @@ func (op operator) central(ctx context.Context, a action) (report, error) {
 	if len(ids) == 0 {
 		return report{Catalog: view}, nil
 	}
-	items, err := r.catalog.Batch(ctx, result.Revision, ids)
+	items, err := r.catalog.AdminBatch(ctx, result.Revision, ids)
 	if err != nil {
 		return report{}, err
 	}
@@ -128,7 +129,7 @@ func (op operator) central(ctx context.Context, a action) (report, error) {
 		if thumb == "" {
 			thumb = asset.Digest
 		}
-		row := centralProduct{Modified: result.Modified[id], ID: id, Name: name, Brand: item.Brand.Name, Model: p.Model, Category: item.Category, Cost: p.Price, List: item.List, Currency: item.Currency, Stock: p.Stock, VariantCount: len(p.Variants), Thumbnail: thumb, Shops: []association{}}
+		row := centralProduct{Status: item.Status, Modified: result.Modified[id], ID: id, Name: name, Brand: item.Brand.Name, Model: p.Model, Category: item.Category, Cost: p.Price, List: item.List, Currency: item.Currency, Stock: p.Stock, VariantCount: len(p.Variants), Thumbnail: thumb, Shops: []association{}}
 		if len(p.Variants) > 0 {
 			row.Stock = 0
 			for _, v := range p.Variants {
