@@ -44,3 +44,13 @@ GRANT SELECT, INSERT(id,supplier,actor) ON catalog_import_requests TO catalog_ed
 
 4. Imposta `CATALOG_EDITOR_URL` esclusivamente nel processo `platform:operator`, con lo stesso host, porta e database del lettore e con l'utente dedicato. L'operatore verifica i privilegi all'avvio. Non usare il proprietario o il ruolo di importazione. Tutti gli operatori autorizzati di quel servizio possono pubblicare. Ometti la variabile per mantenere la sola lettura.
 5. Riavvia operatore e pannello. Accedi con il certificato autorizzato e verifica `/catalog`. Per l'ambiente locale consulta la [guida OrbStack](saas-orbstack.md).
+
+## Gestione unificata e collaudo
+
+La lista Prodotti usa lo stesso componente dei negozi. Alla selezione multipla segue un riepilogo dei modelli, poi la conferma dell’intera revisione. Per assegnare un marchio nuovo, crealo da Organizzazione su una scheda e pubblica la revisione. Potrai quindi assegnarlo ad altre schede. Categorie, marchi, taglie, colori e specifiche sono derivati dalle schede del fornitore. I valori privi di prodotti associati non costituiscono un archivio separato.
+
+**Nuovo prodotto** e **Duplica prodotto** propongono una bozza nel catalogo del fornitore selezionato. Occorre un catalogo iniziale già importato. Seleziona Pubblicato nella scheda Organizzazione per distribuirla. Usa la bozza per ritirare un articolo senza cancellare revisioni e ordini. La conversione fra prodotto semplice e configurabile può richiedere la verifica delle opzioni nei negozi già collegati.
+
+Per le immagini sono ammessi JPEG, PNG e WebP, fino a 12 file e 5 MiB complessivi per salvataggio. Il proxy deve accettare richieste JSON fino a 8 MiB. Le immagini sono deduplicate per contenuto. I dati dei negozi hanno precedenza per SEO, specifiche e correlati. Inserisci le specifiche una per riga nel formato «Materiale: Cotone». I correlati centrali usano codici modello dello stesso fornitore e sono mostrati solo per prodotti pubblici e abilitati nel negozio senza selezione o regola locale. Slug e categorie aggiuntive centrali rimangono informazioni redazionali. Ogni negozio controlla i propri URL e la navigazione.
+
+Per il collaudo avvia `bash scripts/test-platform-module.sh` con Docker, pg_dump e pg_restore disponibili. Il test usa tre negozi isolati, un connettore di prova e un modulo firmato temporaneo. Verifica pubblicazione concorrente, aggiornamento del feed, nomi locali, bozze, selezioni, prezzi e ordini. La demo Ubuntu usa il fornitore dimostrativo e non contiene profili di importazione Koala reali.

@@ -10,6 +10,7 @@ import (
 )
 
 type link struct {
+	Supplier      string
 	ProductID     int64 `db:"product_id"`
 	Revision      int64
 	OriginalID    int64  `db:"original_id"`
@@ -17,10 +18,12 @@ type link struct {
 }
 
 type SharedContent struct {
-	Published                                          string
-	Stock                                              map[int64]int
-	Name, InheritedName, Description, Image, Thumbnail string
-	Gallery                                            []string
+	SEOTitle, SEODescription, Attributes, Supplier, Related string
+	Revision                                                int64
+	Published                                               string
+	Stock                                                   map[int64]int
+	Name, InheritedName, Description, Image, Thumbnail      string
+	Gallery                                                 []string
 }
 
 func SharedProducts(ctx context.Context, ids []int64, locale string) (map[int64]SharedContent, error) {
@@ -75,6 +78,10 @@ func SharedProducts(ctx context.Context, ids []int64, locale string) (map[int64]
 				}
 			}
 			content := SharedContent{Published: item.PublishedAt.UTC().Format("2006-01-02 15:04 UTC"), Stock: stock, Name: strings.TrimSpace(t.Name), InheritedName: l.InheritedName, Description: t.Description, Image: image(a.Digest), Thumbnail: image(a.Thumbnail)}
+			if e := item.Editorial; e != nil {
+				content.SEOTitle, content.SEODescription, content.Attributes = e.SEOTitle, e.SEODescription, e.Attributes
+				content.Supplier, content.Related, content.Revision = l.Supplier, e.Related, rev
+			}
 			for _, name := range p.Gallery {
 				if file := image(item.Assets[name].Digest); file != "" {
 					content.Gallery = append(content.Gallery, file)

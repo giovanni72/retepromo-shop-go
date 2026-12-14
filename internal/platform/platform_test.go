@@ -459,8 +459,25 @@ func TestPlatform(t *testing.T) {
 	}
 	exerciseCentral(t, r, dsn)
 	extendCatalog(t, dsn)
-	_, err = r.command(ctx, []string{"tenant:reconcile", b.ID}, "", "")
+	latest, err := r.catalog.Latest(ctx, "supplier")
 	check(err)
+	for i, shop := range stores {
+		_, err = r.command(ctx, []string{"tenant:reconcile", shop.ID}, "", "")
+		check(err)
+		settings, e := r.settings(shop)
+		check(e)
+		tenant, e := pgx.Connect(ctx, settings["DATABASE_URL"])
+		check(e)
+		var localName, sharedName string
+		var synced int64
+		var drafts int
+		check(tenant.QueryRow(ctx, `SELECT p.name,o.inherited_name,o.revision FROM shop_offers o JOIN catalog_products p ON p.id=o.product_id WHERE o.original_id=99`).Scan(&localName, &sharedName, &synced))
+		check(tenant.QueryRow(ctx, "SELECT count(*) FROM shop_offers WHERE original_id>4000000000000 AND enabled AND NOT retired").Scan(&drafts))
+		tenant.Close(ctx)
+		if synced != latest || sharedName != "Nuova maglia" || localName != fmt.Sprintf("Maglia locale %d", i) || drafts != 0 {
+			t.Fatalf("propagazione negozio %d: rev %d/%d, centrale %q locale %q bozze %d", i, synced, latest, sharedName, localName, drafts)
+		}
+	}
 	updated, err := pgx.Connect(ctx, bSettings["DATABASE_URL"])
 	check(err)
 	var preserved string
@@ -507,7 +524,7 @@ func TestPlatform(t *testing.T) {
 		}
 		var name string
 		check(local.QueryRow(ctx, "SELECT name FROM catalog_products WHERE id=$1", productID).Scan(&name))
-		if name != "Maglia" {
+		if name != "Nuova maglia" {
 			t.Fatal("restore name failed")
 		}
 	}
@@ -553,7 +570,7 @@ func TestPlatform(t *testing.T) {
 	if _, err = r.recoverStore(ctx, b, "tenant:restore", dir, dsn, bin); err == nil {
 		t.Fatal("cross restore")
 	}
-	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=$2 WHERE store_id=$1 AND revision=$3", a.ID, second+1, second)
+	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=$2 WHERE store_id=$1 AND revision=$3", a.ID, latest+1000, second)
 	check(err)
 	if _, err = r.command(ctx, []string{"tenant:restore", a.ID, dir}, dsn, bin); err == nil {
 		t.Fatal("missing catalog revision accepted")
@@ -563,7 +580,7 @@ func TestPlatform(t *testing.T) {
 	if original != a {
 		t.Fatal("changed live database before checking references")
 	}
-	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=$2 WHERE store_id=$1 AND revision=$3", a.ID, second, second+1)
+	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=$2 WHERE store_id=$1 AND revision=$3", a.ID, second, latest+1000)
 	check(err)
 	result, err := r.command(ctx, []string{"tenant:restore", a.ID, dir}, dsn, bin)
 	check(err)

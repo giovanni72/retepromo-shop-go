@@ -309,7 +309,7 @@ async function publish() {
                     >
                 </div>
                 <label
-                    >Specifiche, una per riga<textarea
+                    >Specifiche, una per riga (es. Materiale: cotone)<textarea
                         v-model="form.Editorial.Attributes"
                         rows="8"
                         class="form-field"
@@ -385,8 +385,12 @@ async function publish() {
         <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
         <template v-if="review"
             ><p class="mb-3">
-                {{ p.italian.name }} · {{ p.model }} · Costo {{ p.price }} · {{ p.variants?.length || 0 }} varianti. I
-                negozi riceveranno la revisione alla sincronizzazione.
+                {{ p.italian.name }} · {{ p.model }} · Costo {{ p.price }} · {{ p.variants?.length || 0 }} varianti.
+                {{
+                    form.Status === 'draft'
+                        ? 'Bozza. La sincronizzazione ritirerà le offerte collegate.'
+                        : 'Pubblicato. I negozi riceveranno la revisione alla sincronizzazione.'
+                }}
             </p>
             <Button :disabled="busy" @click="publish">Conferma pubblicazione</Button
             ><Button variant="text" @click="review = false">Annulla</Button></template

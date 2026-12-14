@@ -1,10 +1,12 @@
 package products
 
 import (
+	"app/internal/sharedcatalog"
 	"context"
 	"database/sql"
 	"errors"
 	"io/fs"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -105,6 +107,12 @@ func Show(r *web.Request) *web.Response {
 	source := shared[item.ID]
 	if item.Name == source.InheritedName && source.Name != "" {
 		item.Name = source.Name
+	}
+	if item.SEOTitle == "" {
+		item.SEOTitle = source.SEOTitle
+	}
+	if item.SEODescription == "" {
+		item.SEODescription = source.SEODescription
 	}
 	if item.Image == "" {
 		item.Image = source.Image
@@ -218,10 +226,32 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if len(specifications) == 0 {
+		for i, line := range strings.Split(source.Attributes, "\n") {
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			name, value, ok := strings.Cut(line, ":")
+			if !ok {
+				name, value = "Specifica", line
+			}
+			specifications = append(specifications, catalog.Specification{GroupName: "Specifiche", GroupNameEN: "Specifications", Name: strings.TrimSpace(name), AttributeValue: catalog.AttributeValue{AttributeID: int64(i + 1), Value: strings.TrimSpace(value)}})
+		}
+	}
 	related := []storefront.Card{}
 	query, err := catalog.PublicRelated(r, models.CatalogProduct{ID: item.ID, CategoryID: item.CategoryID, BrandID: item.BrandID, RelatedMode: item.RelatedMode})
 	if err != nil {
 		return web.Fail(err)
+	}
+	if query == nil && source.Related != "" {
+		ids, e := sharedcatalog.Reader(r).RelatedIDs(r, source.Revision, source.Related)
+		if e != nil {
+			return web.Fail(e)
+		}
+		if len(ids) > 0 {
+			local := db.Table("shop_offers").WhereEq("supplier", source.Supplier).WhereEq("enabled", true).WhereEq("retired", false).WhereIn("original_id", ids).Select("product_id")
+			query = catalog.PublicProducts.Where("id", "<>", item.ID).WhereIn("id", local).OrderBy("id").Limit(4)
+		}
 	}
 	if query != nil {
 		related, err = storefront.Cards(r, query).Get[storefront.Card](r)

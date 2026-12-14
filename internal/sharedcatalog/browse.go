@@ -196,3 +196,26 @@ SELECT DISTINCT kind,val FROM (SELECT 'color' kind,v->>'color' val FROM options 
 	}
 	return out, rows.Err()
 }
+
+func (c *Catalog) RelatedIDs(ctx context.Context, rev int64, codes string) ([]int64, error) {
+	var models []string
+	for code := range strings.SplitSeq(codes, ",") {
+		if v := strings.TrimSpace(code); v != "" {
+			models = append(models, v)
+		}
+	}
+	rows, err := c.conn.Pool().QueryContext(ctx, `SELECT original_id FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body#>>'{Product,model}'=ANY($2::text[]) AND body->>'Status' IS DISTINCT FROM 'draft' ORDER BY original_id LIMIT 100`, rev, models)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err = rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}

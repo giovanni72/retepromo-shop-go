@@ -78,7 +78,7 @@ body#>>'{Brand,name}' brand,body->>'Category' category,coalesce(body->>'Status',
 (p->>'price')::numeric cost,coalesce(jsonb_array_length(nullif(p->'variants','null')),0) variants,
 case when p->>'kind'='simple' then (p->>'stock')::bigint else coalesce((select sum((v->>'stock')::bigint) from jsonb_array_elements(nullif(p->'variants','null')) v where v->>'active'='true'),0) end qty
 FROM products WHERE ($2::bigint=0 OR (body#>>'{Brand,id}')::bigint=$2) AND ($3::text='' OR body->>'Category'=$3)
-AND strpos(lower(concat_ws(' ',p->>'model',p#>>'{italian,name}',p#>>'{english,name}',p->>'variants',body->>'Slug')),lower($4))>0)
+AND strpos(lower(concat_ws(' ',p->>'model',p#>>'{italian,name}',p#>>'{english,name}',p->>'variants',body#>>'{Editorial,Slug}')),lower($4))>0)
 SELECT original_id,modified,count(*) over() FROM rows WHERE ($5='' OR original_id=nullif($5,'')::bigint) AND strpos(lower(model),lower($6))>0 AND ($7='' OR status=$7) AND ($8='' OR (variants>0)=($8='variable')) AND ($9='' OR cost ` + operators[a["price_op"]] + ` nullif($9,'')::numeric) AND ($10='' OR qty ` + operators[a["stock_op"]] + ` nullif($10,'')::bigint) AND ($11='' OR (modified AT TIME ZONE 'Europe/Rome')::date=nullif($11,'')::date) ORDER BY ` + order + `,original_id LIMIT $13 OFFSET $14`
 	rows, err := c.conn.Pool().QueryContext(ctx, query, out.Revision, f.Brand, f.Category, f.Search, a["product"], a["model"], a["status"], a["type"], strings.Replace(a["price"], ",", ".", 1), a["stock"], a["modified_date"], f.Supplier, size, (f.Page-1)*size)
 	if err != nil {

@@ -275,7 +275,7 @@ func (edit Correction) full(item *Item) error {
 	if len(p.Variants) > 0 {
 		p.Kind = "configurable"
 	}
-	if validate(p) != nil || p.Minimum < 0 || p.Packs < 0 || f.Brand.ID < 0 || strings.TrimSpace(f.Brand.Name) == "" || len(f.Brand.Name) > 240 || len(f.Category) > 240 || f.List != "" && !amount.MatchString(f.List) {
+	if validate(p) != nil || p.Minimum < 0 || p.Packs < 0 || f.Brand.ID < 0 || strings.TrimSpace(f.Brand.Name) == "" || utf8.RuneCountInString(f.Brand.Name) > 120 || utf8.RuneCountInString(f.Category) > 120 || len(f.Editorial.Attributes) > 16000 || strings.Count(f.Editorial.Attributes, "\n") >= 100 || len(f.Editorial.Related) > 1000 || utf8.RuneCountInString(f.Editorial.SEOTitle) > 120 || utf8.RuneCountInString(f.Editorial.SEODescription) > 255 || f.List != "" && !amount.MatchString(f.List) {
 		return ErrCorrection
 	}
 	images := append([]string{p.Image}, p.Gallery...)
@@ -290,7 +290,7 @@ func (edit Correction) full(item *Item) error {
 		}
 	}
 	for _, name := range images {
-		if name != "" && item.Assets[name].Digest == "" || name != "" && !k.ValidImagePath(name) {
+		if name != "" && (item.Assets[name].Digest == "" || !k.ValidImagePath(name)) {
 			return ErrCorrection
 		}
 	}

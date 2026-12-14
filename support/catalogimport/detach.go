@@ -103,6 +103,14 @@ func transfer(ctx context.Context, c *sharedcatalog.Catalog, link Offer, p model
 	if p.Slug == strings.ToLower(p.Model) {
 		values["slug"] = "local-" + strings.ToLower(code)
 	}
+	if item.Editorial != nil {
+		if p.SEOTitle == "" {
+			values["seo_title"] = item.Editorial.SEOTitle
+		}
+		if p.SEODescription == "" {
+			values["seo_description"] = item.Editorial.SEODescription
+		}
+	}
 	if p.Description == "" {
 		text := item.Product.Italian.Description
 		if text == "" {

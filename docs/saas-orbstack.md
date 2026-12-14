@@ -1,6 +1,6 @@
 # Demo SaaS su Ubuntu OrbStack
 
-Ambiente locale attivato il 14 dicembre 2026 sulla VM `ubuntu`, vetrine alla revisione `5e6ee92`. Il pannello e l’operatore usano il binario locale aggiornato `control`. Le modifiche apportate dal browser rimangono salvate. Questa guida descrive l’installazione già predisposta. Il collegamento, il profilo Chrome, i certificati, le credenziali e i dati dimostrativi sono locali e non vengono distribuiti con il repository. Riaprire il collegamento conserva i database.
+Ambiente locale attivato il 14 dicembre 2026 sulla VM `ubuntu`, con gestione prodotti unificata. Vetrine e processi programmati usano `shop`, pannello e operatore usano `control`. Le modifiche apportate dal browser rimangono salvate. Questa guida descrive l’installazione già predisposta. Il collegamento, il profilo Chrome, i certificati, le credenziali e i dati dimostrativi sono locali e non vengono distribuiti con il repository. Riaprire il collegamento conserva i database.
 
 ## Accesso dal Mac
 
@@ -20,7 +20,7 @@ I prezzi indicati valgono per la configurazione iniziale. Il listino in vetrina 
 
 ### Catalogo centrale
 
-Apri [Prodotti del catalogo centrale](https://127.0.0.1:18445/catalog). Seleziona il numero accanto alla T-shirt blu per vedere i tre negozi associati. Per provare l’editor senza cambiare la demo usa **Modifica scheda e listino**, controlla il riepilogo e scegli **Annulla**. La pubblicazione interessa tutti i negozi collegati. Vedi la [guida del catalogo centrale](saas-catalogo-centrale.md).
+Apri [Prodotti del catalogo centrale](https://127.0.0.1:18445/catalog). Seleziona il numero accanto alla T-shirt blu per vedere i tre negozi associati. Per provare l’editor senza cambiare la demo modifica un campo, scegli **Verifica modifiche**, controlla il riepilogo e scegli **Annulla**. La pubblicazione interessa tutti i negozi collegati. Vedi la [guida del catalogo centrale](saas-catalogo-centrale.md).
 
 ### Prova di autonomia
 
