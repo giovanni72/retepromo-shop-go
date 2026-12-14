@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CartRemoveButton from '../../../components/cart/CartRemoveButton.vue';
 import ConfigurationDetails from '../../../components/cart/ConfigurationDetails.vue';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
@@ -240,11 +241,17 @@ function save(line: CartLine, remove = false, group = false) {
                                 <input type="hidden" name="_token" :value="csrfToken" />
                                 <input type="hidden" name="revision" :value="revision" />
                                 <input type="hidden" name="country" :value="quote.country" />
-                                <Button variant="sabbia" type="submit" :disabled="form.processing">{{
-                                    line.configuration_id
-                                        ? text('Rimuovi variante', 'Remove variant')
-                                        : text('Rimuovi', 'Remove')
-                                }}</Button>
+                                <CartRemoveButton
+                                    type="submit"
+                                    :disabled="form.processing"
+                                    :label="
+                                        (line.configuration_id
+                                            ? text('Rimuovi variante', 'Remove variant')
+                                            : text('Rimuovi', 'Remove')) +
+                                        ' · ' +
+                                        line.code
+                                    "
+                                />
                             </form>
                         </div>
                     </ConfigurationDetails>
@@ -259,9 +266,11 @@ function save(line: CartLine, remove = false, group = false) {
                         <input type="hidden" name="_token" :value="csrfToken" />
                         <input type="hidden" name="revision" :value="revision" />
                         <input type="hidden" name="country" :value="quote.country" />
-                        <Button variant="sabbia" type="submit" :disabled="form.processing">{{
-                            text('Rimuovi configurazione', 'Remove configuration')
-                        }}</Button>
+                        <CartRemoveButton
+                            type="submit"
+                            :disabled="form.processing"
+                            :label="text('Rimuovi configurazione', 'Remove configuration') + ' · ' + group.code"
+                        />
                     </form>
                 </Card>
             </li>
@@ -310,9 +319,11 @@ function save(line: CartLine, remove = false, group = false) {
                         <input type="hidden" name="_token" :value="csrfToken" />
                         <input type="hidden" name="revision" :value="revision" />
                         <input type="hidden" name="country" :value="quote.country" />
-                        <Button variant="sabbia" type="submit" :disabled="couponForm.processing">{{
-                            text('Rimuovi coupon', 'Remove coupon')
-                        }}</Button>
+                        <CartRemoveButton
+                            type="submit"
+                            :disabled="couponForm.processing"
+                            :label="text('Rimuovi coupon', 'Remove coupon')"
+                        />
                     </form>
                 </div>
                 <p v-if="quote.coupon_error" role="alert" class="text-sm text-red-700">

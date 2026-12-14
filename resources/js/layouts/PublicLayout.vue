@@ -195,13 +195,13 @@ watch(
                         class="grid min-h-11 min-w-11 place-items-center rounded-lg text-xs font-semibold text-brand-800 hover:bg-brand-50"
                         >{{ text('EN', 'IT') }}</Link
                     >
-                    <MiniCart />
                     <Link
                         :href="accountLink.href"
                         class="hidden rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 sm:inline-flex"
                     >
                         {{ accountLink.label }}
                     </Link>
+                    <MiniCart />
                     <details
                         ref="mobileMenu"
                         name="store-header-controls"

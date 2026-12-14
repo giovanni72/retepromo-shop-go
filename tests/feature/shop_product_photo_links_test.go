@@ -76,7 +76,7 @@ func TestProductPhotoLinksStayBoundToVisiblePhotosAndVariants(t *testing.T) {
 	shop.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": variantID, "quantity": 4}).AssertRedirect("/cart?country=IT")
 	shop.Get("/cart").AssertProp("quote.lines.0.variant_id", variantID).AssertProp("quote.lines.0.quantity", 4)
 	const miniCart = "/en/cart?view=minicart&country=IT"
-	shop.Get("/products").AssertHeader("Cache-Control", "private, no-store").AssertProp("cartQuantity", 4)
+	shop.Get("/products").AssertHeader("Cache-Control", "private, no-store").AssertProp("cartQuantity", 4).AssertProp("cartLineCount", 1)
 	line := catalogID(t, shop, "shop_cart_items", "product_id", product)
 	shop.Get(miniCart).AssertOK().AssertHeader("Cache-Control", "private, no-store").
 		AssertHeader("X-Robots-Tag", "noindex, nofollow").AssertJSONPath("quantity", 4).AssertJSONPath("revision", 1).
@@ -90,7 +90,7 @@ func TestProductPhotoLinksStayBoundToVisiblePhotosAndVariants(t *testing.T) {
 	shop.Get(miniCart).AssertJSONPath("quantity", 4)
 	shop.DeleteJSON(remove, map[string]any{"revision": 1, "country": "IT"}).AssertOK().AssertJSONPath("revision", 2).
 		AssertJSONPath("canCheckout", false).AssertJSONPath("quantity", 0)
-	shop.Get("/products").AssertProp("cartQuantity", 0)
+	shop.Get("/products").AssertProp("cartQuantity", 0).AssertProp("cartLineCount", 0)
 
 	item["revision"], item["image_key"], item["gallery"] = 3, ref(rear), []string{ref(main)}
 	admin.PutJSON(edit, item).AssertRedirect(edit)

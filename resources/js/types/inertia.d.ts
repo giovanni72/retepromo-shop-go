@@ -24,6 +24,7 @@ declare module '@inertiajs/core' {
             adminPermissions?: string[];
             customer?: boolean;
             cartQuantity?: number;
+            cartLineCount?: number;
             storeRegional?: RegionalDateOptions;
             contentNavigation?: NavigationPage[];
             catalogNavigation?: StoreNavigation;

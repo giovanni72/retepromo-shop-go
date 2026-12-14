@@ -219,7 +219,7 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 		shop.Upload(endpoint, fields, webtest.FakeImage("files[0]", "logo.png", 2, 2)).AssertRedirect(basket)
 	}
 	shop.AssertDatabaseCount("print_artworks", 1)
-	shop.Get(basket).AssertProp("revision", 1).AssertProp("quote.totals.gross", "13330").
+	shop.Get(basket).AssertProp("cartLineCount", 1).AssertProp("revision", 1).AssertProp("quote.totals.gross", "13330").
 		AssertProp("quote.totals.net", "10926").AssertProp("quote.totals.tax", "2404").AssertProp("quote.lines.0.prints.0.gross", "1518").AssertProp("quote.lines.1.prints.0.format", "A3").
 		AssertProp("quote.lines.0.product_code", "MAGLIA").AssertProp("quote.lines.1.variant_values.0.name", "M")
 	services.From(shop.Context()).Configurator = customization.New("disabled")
@@ -253,7 +253,7 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	input["total_gross"] = "2000"
 	input["revision"] = quoteRevision(t, shop, input["lines"])
 	shop.PostJSON(endpoint, input).AssertRedirect(basket)
-	shop.Get(basket).AssertProp("quote.totals.gross", "15330").AssertProp("quote.lines.2.quantity", 2)
+	shop.Get(basket).AssertProp("cartLineCount", 2).AssertProp("quote.totals.gross", "15330").AssertProp("quote.lines.2.quantity", 2)
 	enablePrintCheckout(t, admin)
 	admin.PostJSON("/admin/catalog/coupons", map[string]any{"code": "STAMPA10", "kind": "percent", "value": "10", "active": true}).AssertRedirect("/admin/catalog/coupons")
 	shop.PutJSON("/cart/coupon", map[string]any{"code": "STAMPA10", "revision": 4}).AssertRedirect(basket)
@@ -269,7 +269,7 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	}
 	shop.Get(basket).AssertProp("quote.totals.gross", "14050")
 	shop.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": medium, "quantity": 2}).AssertRedirect(basket)
-	shop.Get(basket).AssertPropMissing("quote.lines.3.configuration_id").AssertProp("quote.lines.3.variant_values.0.name", "M").AssertProp("quote.lines.3.variant_values.1.name", "Nero")
+	shop.Get(basket).AssertProp("cartLineCount", 3).AssertPropMissing("quote.lines.3.configuration_id").AssertProp("quote.lines.3.variant_values.0.name", "M").AssertProp("quote.lines.3.variant_values.1.name", "Nero")
 	token := shop.Get(printCheckoutURL(t, shop, admin)).AssertProp("quote.totals.gross", "16210").
 		AssertProp("quote.totals.net", "13286").AssertProp("quote.totals.tax", "2924").Prop[string]("reviewToken")
 	if _, err := db.Table("catalog_options").WhereEq("name", "Colore").Update(shop.Context(), db.Values{"name_en": "Colour"}); err != nil {

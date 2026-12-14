@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
+	"sync"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -94,7 +95,15 @@ func ShopOptions() laravel.Options {
 		if models.CurrentCustomer(r) != nil {
 			props["customer"] = true
 		}
-		props["cartQuantity"] = inertia.Lazy(func(ctx context.Context) (int64, error) { return cart.RequestQuantity(ctx, r) })
+		counts := sync.OnceValues(func() (cart.Counts, error) { return cart.RequestCounts(r) })
+		props["cartQuantity"] = inertia.Lazy(func(context.Context) (int64, error) {
+			totals, err := counts()
+			return totals.Quantity, err
+		})
+		props["cartLineCount"] = inertia.Lazy(func(context.Context) (int64, error) {
+			totals, err := counts()
+			return totals.Lines, err
+		})
 		navigation, err := storecontent.Navigation(r)
 		if err != nil {
 			return nil, err

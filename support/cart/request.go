@@ -50,12 +50,20 @@ func GuestToken(r *web.Request) string {
 	return legacy
 }
 
-func RequestQuantity(ctx context.Context, r *web.Request) (int64, error) {
+type Counts struct {
+	Quantity int64
+	Lines    int64
+}
+
+func RequestCounts(r *web.Request) (Counts, error) {
 	owner := RequestOwner(r)
 	if owner.CustomerID == 0 && owner.GuestToken == "" {
-		return 0, nil
+		return Counts{}, nil
 	}
-	return Items.WhereIn("cart_id", owner.carts(ctx).Select("id")).Sum[int64](ctx, "quantity")
+	return Items.WhereIn("cart_id", owner.carts(r).Select("id")).
+		SelectRaw(`COALESCE(SUM(quantity), 0) AS quantity,
+            COUNT(*) FILTER (WHERE configuration_id = '') +
+            COUNT(DISTINCT NULLIF(configuration_id, '')) AS lines`).First[Counts](r)
 }
 
 type guestCookieKey struct{}

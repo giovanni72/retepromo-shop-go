@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CartRemoveButton from './CartRemoveButton.vue';
 import ConfigurationDetails from './ConfigurationDetails.vue';
 import { Link, router, useHttp, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
@@ -36,7 +37,12 @@ const removal = useHttp<{ country: string; revision: number }, Summary>({
     country: '',
     revision: 0,
 });
-const quantity = computed(() => page.props.cartQuantity ?? 0);
+const lineCount = computed(() => page.props.cartLineCount ?? 0);
+function lineDescription(count: number) {
+    return count === 1
+        ? text('1 riga nel carrello', '1 cart line')
+        : text(`${count} righe nel carrello`, `${count} cart lines`);
+}
 const groups = computed(() => groupCartLines(summary.value?.quote.lines ?? []));
 const changedPrices = computed(() => new Set(summary.value?.quote.changed_price_ids));
 const country = computed(
@@ -54,7 +60,14 @@ function destination(route: string, value: string) {
 
 function receive(value: Summary) {
     summary.value = value;
-    if (value.quantity !== quantity.value) router.replaceProp('cartQuantity', value.quantity);
+    const cartLineCount = groups.value.length;
+    if (value.quantity === page.props.cartQuantity && cartLineCount === lineCount.value) return;
+    router.replace({
+        props: (current) => ({ ...current, cartQuantity: value.quantity, cartLineCount }),
+        preserveState: true,
+        preserveScroll: true,
+        preserveFlash: true,
+    });
 }
 
 function name(line: CartLine) {
@@ -99,7 +112,7 @@ function refreshPage() {
         router.replaceProp('reviewToken', undefined);
         router.reload();
     } else if (page.component === 'Shop/Cart/Index') {
-        router.reload({ only: ['quote', 'revision', 'mergePending', 'pendingGuest', 'cartQuantity'] });
+        router.reload({ only: ['quote', 'revision', 'mergePending', 'pendingGuest', 'cartQuantity', 'cartLineCount'] });
     }
 }
 
@@ -172,19 +185,19 @@ async function remove(line: CartLine, index: number) {
         ref="trigger"
         :href="cartHref"
         :aria-label="text('Carrello', 'Shopping cart')"
-        :aria-description="quantity ? text(`${quantity} pezzi`, `${quantity} items`) : undefined"
+        :aria-description="lineCount ? lineDescription(lineCount) : undefined"
         aria-haspopup="dialog"
         :aria-controls="dialogId"
         :aria-expanded="opened"
-        class="relative grid size-11 shrink-0 place-items-center rounded-lg text-zinc-700 hover:bg-zinc-100"
+        class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-0.5 rounded-xl px-1.5 text-zinc-900 transition-colors hover:bg-brand-50 hover:text-brand-800 focus-visible:outline-2 focus-visible:outline-brand-800 sm:ml-1"
         @click="open"
     >
-        <Icon name="cart" />
+        <Icon name="shopping-cart" class="size-6! stroke-[1.8]" />
         <span
-            v-if="quantity"
+            v-if="lineCount"
             aria-hidden="true"
-            class="absolute top-0 right-0 grid min-h-5 min-w-5 place-items-center rounded-full bg-brand-800 px-1 text-[0.6875rem] leading-none font-semibold text-white tabular-nums"
-            >{{ quantity > 99 ? '99+' : quantity }}</span
+            class="grid min-h-5.5 min-w-5.5 -translate-y-1 place-items-center rounded-full bg-brand-800 px-1.5 text-xs leading-none font-bold text-white tabular-nums"
+            >{{ lineCount }}</span
         >
     </a>
     <dialog
@@ -214,7 +227,7 @@ async function remove(line: CartLine, index: number) {
                 :aria-busy="reader.processing || removal.processing"
             >
                 <p v-if="summary" class="sr-only" role="status">
-                    {{ text(`${summary.quantity} pezzi nel carrello`, `${summary.quantity} items in the cart`) }}
+                    {{ lineDescription(groups.length) }}
                 </p>
                 <p v-if="error" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-800">
                     {{ error }}
@@ -289,25 +302,19 @@ async function remove(line: CartLine, index: number) {
                                 >
                                     {{ money(group.gross) }}
                                 </p>
-                                <button
+                                <CartRemoveButton
                                     type="button"
                                     data-remove-line
-                                    class="min-h-9 rounded px-1 text-xs font-medium text-brand-800 enabled:hover:underline disabled:opacity-50"
+                                    :busy="removing === line.id"
                                     :disabled="removing !== undefined"
-                                    :aria-label="
+                                    :label="
                                         text(
                                             `Rimuovi ${name(line)} · ${group.code}`,
                                             `Remove ${name(line)} · ${group.code}`,
                                         )
                                     "
                                     @click="remove(line, index)"
-                                >
-                                    {{
-                                        removing === line.id
-                                            ? text('Rimozione…', 'Removing…')
-                                            : text('Rimuovi', 'Remove')
-                                    }}
-                                </button>
+                                />
                             </div>
                         </li>
                     </ul>

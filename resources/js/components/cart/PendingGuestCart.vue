@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CartRemoveButton from './CartRemoveButton.vue';
 import ConfigurationDetails from './ConfigurationDetails.vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
@@ -140,13 +141,17 @@ function merge() {
                             <input type="hidden" name="_token" :value="csrfToken" />
                             <input type="hidden" name="revision" :value="cart.revision" />
                             <input type="hidden" name="country" :value="country" />
-                            <Button variant="sabbia" type="submit" :disabled="item.processing || merger.processing">
-                                {{
-                                    member.configuration_locked
+                            <CartRemoveButton
+                                type="submit"
+                                :disabled="item.processing || merger.processing"
+                                :label="
+                                    (member.configuration_locked
                                         ? text('Rimuovi configurazione', 'Remove configuration')
-                                        : text('Rimuovi', 'Remove')
-                                }}
-                            </Button>
+                                        : text('Rimuovi', 'Remove')) +
+                                    ' · ' +
+                                    member.code
+                                "
+                            />
                         </form>
                     </div>
                 </ConfigurationDetails>
