@@ -80,7 +80,7 @@ func prepareCatalog(t *testing.T, r *Registry, dsn string) (int64, int64) {
 	check(err)
 	defer admin.Close(ctx)
 	password := rand.Text()
-	_, err = admin.Exec(ctx, "CREATE ROLE catalog_test_reader LOGIN PASSWORD '"+password+"';GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_test_reader;GRANT SELECT ON catalog_events,catalog_entries,catalog_objects,catalog_files,catalog_attachments,catalog_retirements,catalog_terms,catalog_variant_keys TO catalog_test_reader")
+	_, err = admin.Exec(ctx, "CREATE ROLE catalog_test_reader LOGIN PASSWORD '"+password+"';GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_test_reader;GRANT SELECT ON catalog_events,catalog_entries,catalog_objects,catalog_files,catalog_attachments,catalog_retirements,catalog_terms,catalog_shared_variants TO catalog_test_reader")
 	check(err)
 	addr, err := url.Parse(dsn)
 	check(err)
