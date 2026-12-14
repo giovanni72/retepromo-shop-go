@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -23,6 +24,9 @@ import (
 func Run(ctx context.Context, env *config.Env, args []string) error {
 	if len(args) > 0 && (args[0] == "catalog:init" || args[0] == "catalog:import-koala") {
 		return catalogCommand(ctx, env, args)
+	}
+	if len(args) == 1 && args[0] == "platform:signup" {
+		return serveSignup(ctx, env)
 	}
 	if len(args) == 1 && args[0] == "platform:panel" {
 		return servePanel(ctx, env)
@@ -49,6 +53,9 @@ func Run(ctx context.Context, env *config.Env, args []string) error {
 	if args[0] == "serve" {
 		return r.serve(ctx, env, args[1:])
 	}
+	if len(args) > 0 && strings.HasPrefix(args[0], "sales:") {
+		return r.sales(ctx, env, args)
+	}
 	result, err := r.command(ctx, args, env.String("PLATFORM_PROVISION_URL", ""), env.String("SHOP_RECOVERY_BIN", ""))
 	if err != nil {
 		return err
@@ -66,7 +73,7 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 		case "tenant:init":
 			return nil, r.Init(ctx)
 		case "tenant:list":
-			rows, err := r.conn.Pool().QueryContext(ctx, "SELECT "+storeFields+" FROM platform_stores ORDER BY domain")
+			rows, err := r.conn.Pool().QueryContext(ctx, "SELECT "+storeFields+" FROM platform_stores WHERE node=$1 ORDER BY domain", r.node)
 			if err != nil {
 				return nil, err
 			}
@@ -142,7 +149,7 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 }
 
 func (r *Registry) runStore(ctx context.Context, s Store, cmd string) error {
-	if s.State != "active" {
+	if s.State != "active" || s.Expired {
 		return errors.New("negozio non attivo")
 	}
 	lock, err := r.lease(ctx, s, false)

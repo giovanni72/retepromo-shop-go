@@ -103,4 +103,6 @@ Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limita
 
 ### 9 · Vendita automatizzata
 
-- [ ] Registrazione, prova, piani, pagamenti ricorrenti, fatturazione piattaforma, variazioni di piano, moduli aggiuntivi, scadenze, assistenza e distribuzione dei negozi su più VPS.
+- [x] Registrazione, prova, piani, pagamenti ricorrenti, fatturazione piattaforma, variazioni di piano, moduli aggiuntivi, scadenze, assistenza e distribuzione dei negozi su più VPS.
+
+[Configurazione, prove e audit della fase 9](saas-fase-9.md). Attivazione assistita, rinnovi in modalità test, fatture per verifica manuale e distribuzione provata su due nodi logici. Nessun incasso reale o deploy.

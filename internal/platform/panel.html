@@ -19,7 +19,7 @@ aside{border-left:6px solid #075e56}.failed{border-color:#b13c26}hr{border:none;
 {{range .Shops}}<article>
 <header><h2>{{.Domain}}</h2><strong>{{.State}} · rev. {{.Revision}}</strong></header>
 {{if ne .State "active"}}<p>Pubblica il record TXT di <code>_retepromo.{{.Domain}}</code> con valore <code>{{.Challenge}}</code>. Verifica il certificato HTTPS prima di attivare.</p>{{end}}
-<p>{{if .Plan}}{{.Plan}} · {{if .Until}}pagato fino al {{.Until}}{{else}}senza scadenza{{end}}{{else}}Piano da assegnare{{end}} · Configuratore {{if .Configurator}}abilitato{{else}}disabilitato{{end}}</p>
+<p>{{if .Plan}}{{.Plan}} · {{if .Until}}scadenza {{.Until}}{{else}}senza scadenza{{end}}{{else}}Piano da assegnare{{end}} · Configuratore {{if .Configurator}}abilitato{{else}}disabilitato{{end}}</p>
 <p>Backup registrati {{.Backups}} {{if .LastBackup}}· ultimo {{.LastBackup}} UTC{{end}}</p>
 {{if .Resources}}<p>{{.Resources}}</p>{{range .Suppliers}}<p>{{.}}</p>{{else}}<p>Nessun fornitore selezionato</p>{{end}}{{end}}
 <form method="post">{{template "fields" .}}
@@ -30,13 +30,13 @@ aside{border-left:6px solid #075e56}.failed{border-color:#b13c26}hr{border:none;
 {{if ne .State "preparing"}}<option value="suspend">Sospendi</option><option value="maintenance">Metti in manutenzione</option>{{end}}
 {{if eq .State "maintenance"}}<option value="backup">Crea backup</option><option value="migrate">Aggiorna schema</option>{{end}}</select>
 <button>Esegui</button></form>
-<details><summary>Abbonamento manuale e moduli</summary>
+{{if .Managed}}<p>Abbonamento gestito dall’area negozi. Le variazioni del configuratore richiedono la manutenzione.</p>{{else}}<details><summary>Abbonamento manuale e moduli</summary>
 <p><small>Per cambiare i moduli usa la preparazione o la manutenzione. La scadenza è informativa.</small></p>
 <form method="post">{{template "fields" .}}
 <input type="hidden" name="plan_revision" value="{{.PlanRevision}}"><label>Piano <input name="plan" maxlength="60" required value="{{.Plan}}"></label>
 <label>Pagato fino al <input type="date" name="until" value="{{.Until}}"></label>
 <label><input type="checkbox" name="configurator" value="yes" {{if .Configurator}}checked{{end}}> Configuratore</label>
-<button name="operation" value="plan">Salva</button></form></details>
+<button name="operation" value="plan">Salva</button></form></details>{{end}}
 </article>{{end}}
 <details><summary>Ultime operazioni · UTC</summary>{{range .Actions}}<p><small>{{.}}</small></p>{{end}}</details>
 </body></html>

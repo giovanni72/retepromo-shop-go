@@ -195,7 +195,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	case err != nil:
 		reject(503)
 		return
-	case s.State == "suspended":
+	case s.Expired || s.State == "suspended":
 		reject(403)
 		return
 	case s.State != "active":

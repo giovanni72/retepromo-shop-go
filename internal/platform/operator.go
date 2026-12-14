@@ -38,6 +38,7 @@ type report struct {
 }
 
 type summary struct {
+	Managed                                           bool
 	PlanRevision                                      int64
 	Domain, State, Challenge, Plan, Until, LastBackup string
 	Configurator                                      bool
@@ -85,14 +86,14 @@ func (op operator) handle(ctx context.Context, a action) (report, error) {
 			return report{}, err
 		}
 	}
-	rows, err := r.conn.Pool().QueryContext(ctx, `SELECT domain,state,challenge,revision,configurator,plan_revision,plan,coalesce(to_char(paid_until,'YYYY-MM-DD'),''),count(b.digest),coalesce(to_char(max(b.created_at) AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI'),'') FROM platform_stores s LEFT JOIN platform_backups b ON b.store_id=s.id GROUP BY s.id ORDER BY domain`)
+	rows, err := r.conn.Pool().QueryContext(ctx, `SELECT access_until IS NOT NULL,domain,state,challenge,revision,configurator,plan_revision,plan,coalesce(to_char(paid_until,'YYYY-MM-DD'),''),count(b.digest),coalesce(to_char(max(b.created_at) AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI'),'') FROM platform_stores s LEFT JOIN platform_backups b ON b.store_id=s.id WHERE s.node=$1 GROUP BY s.id ORDER BY domain`, r.node)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s summary
-		if err := rows.Scan(&s.Domain, &s.State, &s.Challenge, &s.Revision, &s.Configurator, &s.PlanRevision, &s.Plan, &s.Until, &s.Backups, &s.LastBackup); err != nil {
+		if err := rows.Scan(&s.Managed, &s.Domain, &s.State, &s.Challenge, &s.Revision, &s.Configurator, &s.PlanRevision, &s.Plan, &s.Until, &s.Backups, &s.LastBackup); err != nil {
 			return out, err
 		}
 		if s.Domain == a.Domain && a.Operation == "inspect" && !out.Failed {
@@ -104,7 +105,7 @@ func (op operator) handle(ctx context.Context, a action) (report, error) {
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	audit, err := r.conn.Pool().QueryContext(ctx, `SELECT to_char(started_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI')||' · '||left(actor,12)||' · '||domain||' · '||operation||' · '||CASE WHEN succeeded THEN 'OK' WHEN succeeded IS NULL THEN 'Da verificare' ELSE 'Errore' END FROM platform_actions ORDER BY started_at DESC LIMIT 20`)
+	audit, err := r.conn.Pool().QueryContext(ctx, `SELECT to_char(started_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI')||' · '||left(actor,12)||' · '||domain||' · '||operation||' · '||CASE WHEN succeeded THEN 'OK' WHEN succeeded IS NULL THEN 'Da verificare' ELSE 'Errore' END FROM platform_actions WHERE domain IN (SELECT domain FROM platform_stores WHERE node=$1) ORDER BY started_at DESC LIMIT 20`, r.node)
 	if err != nil {
 		return out, err
 	}
@@ -143,7 +144,7 @@ func (op operator) apply(ctx context.Context, a action) (string, error) {
 		}
 		_, err = r.command(ctx, []string{"tenant:backup", s.ID, filepath.Join(op.backups, s.ID+"-"+a.ID)}, op.provision, op.recovery)
 	case "invite":
-		if s.State != "active" {
+		if s.State != "active" || s.Expired {
 			return "", errors.New("negozio non attivo")
 		}
 		lock, err := r.lease(ctx, s, false)
@@ -182,7 +183,7 @@ func (op operator) apply(ctx context.Context, a action) (string, error) {
 			}
 		}
 		var revision int64
-		err = r.conn.Pool().QueryRowContext(ctx, `UPDATE platform_stores SET plan=$1,paid_until=nullif($2,'')::date,configurator=$3,plan_revision=plan_revision+1,revision=revision+CASE WHEN configurator=$3 THEN 0 ELSE 1 END WHERE id=$4 AND revision=$5 AND plan_revision=$6 RETURNING revision`, a.Plan, a.Until, a.Configurator, s.ID, s.Revision, a.PlanRevision).Scan(&revision)
+		err = r.conn.Pool().QueryRowContext(ctx, `UPDATE platform_stores SET plan=$1,paid_until=nullif($2,'')::date,configurator=$3,plan_revision=plan_revision+1,revision=revision+CASE WHEN configurator=$3 THEN 0 ELSE 1 END WHERE id=$4 AND revision=$5 AND plan_revision=$6 AND access_until IS NULL RETURNING revision`, a.Plan, a.Until, a.Configurator, s.ID, s.Revision, a.PlanRevision).Scan(&revision)
 	default:
 		return "", errors.New("operazione non valida")
 	}

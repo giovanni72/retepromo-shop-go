@@ -632,4 +632,5 @@ func TestPlatform(t *testing.T) {
 	if len(g.stores) != 0 {
 		t.Fatal("idle pools not released")
 	}
+	exerciseSales(t, r, dsn, vars)
 }

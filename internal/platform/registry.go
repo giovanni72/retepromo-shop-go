@@ -25,6 +25,7 @@ import (
 )
 
 type Registry struct {
+	node    string
 	ssr     bool
 	modules string
 	catalog *sharedcatalog.Catalog
@@ -37,6 +38,7 @@ type Registry struct {
 }
 
 type Store struct {
+	Expired      bool   `json:"expired,omitempty"`
 	Configurator bool   `json:"configurator"`
 	ID           string `json:"id"`
 	Domain       string `json:"domain"`
@@ -72,6 +74,10 @@ func domain(raw string) (string, error) {
 }
 
 func Open(env *config.Env) (*Registry, error) {
+	node := env.String("PLATFORM_NODE", "local")
+	if !label.MatchString(node) {
+		return nil, errors.New("PLATFORM_NODE non valido")
+	}
 	addr, err := deploymentdb.Address(env.String("PLATFORM_DATABASE_URL", ""), "retepromo-platform")
 	if err != nil {
 		return nil, errors.New("PLATFORM_DATABASE_URL non valido")
@@ -100,7 +106,7 @@ func Open(env *config.Env) (*Registry, error) {
 	}
 	dsn := addr.String()
 	addr.User = nil
-	return &Registry{ssr: env.Bool("INERTIA_SSR", false), modules: env.String("PLATFORM_MODULE_ROOT", ""), dsn: dsn, conn: conn, address: *addr, key: key, root: filepath.Clean(root), local: env.String("APP_ENV", "production") == "local"}, nil
+	return &Registry{node: node, ssr: env.Bool("INERTIA_SSR", false), modules: env.String("PLATFORM_MODULE_ROOT", ""), dsn: dsn, conn: conn, address: *addr, key: key, root: filepath.Clean(root), local: env.String("APP_ENV", "production") == "local"}, nil
 }
 func (r *Registry) Close() error { return r.conn.Close() }
 
@@ -141,20 +147,20 @@ func (r *Registry) Init(ctx context.Context) error {
 				}
 			}
 			return nil
-		}}}}).Migrate(ctx)
+		}}, {Name: "2026_12_14_000005_platform_sales", Run: salesSchema}}}).Migrate(ctx)
 	return err
 }
 
-const storeFields = "id, domain, state, revision, challenge, database_name, sealed, configurator"
+const storeFields = "id, domain, state, revision, challenge, database_name, sealed, configurator, coalesce(access_until <= now(),false)"
 
 func readStore(row interface{ Scan(...any) error }) (Store, error) {
 	var s Store
-	err := row.Scan(&s.ID, &s.Domain, &s.State, &s.Revision, &s.Challenge, &s.Database, &s.sealed, &s.Configurator)
+	err := row.Scan(&s.ID, &s.Domain, &s.State, &s.Revision, &s.Challenge, &s.Database, &s.sealed, &s.Configurator, &s.Expired)
 	return s, err
 }
 
 func (r *Registry) ByID(ctx context.Context, id string) (Store, error) {
-	return readStore(r.conn.Pool().QueryRowContext(ctx, "SELECT "+storeFields+" FROM platform_stores WHERE id=$1", id))
+	return readStore(r.conn.Pool().QueryRowContext(ctx, "SELECT "+storeFields+" FROM platform_stores WHERE id=$1 AND node=$2", id, r.node))
 }
 func (r *Registry) lookup(ctx context.Context, host string) (Store, error) {
 	if strings.Contains(host, ":") {
@@ -169,7 +175,7 @@ func (r *Registry) lookup(ctx context.Context, host string) (Store, error) {
 	if err != nil {
 		return Store{}, sql.ErrNoRows
 	}
-	return readStore(r.conn.Pool().QueryRowContext(ctx, "SELECT "+storeFields+" FROM platform_stores WHERE domain=$1", host))
+	return readStore(r.conn.Pool().QueryRowContext(ctx, "SELECT "+storeFields+" FROM platform_stores WHERE domain=$1 AND node=$2", host, r.node))
 }
 func (r *Registry) reserve(ctx context.Context, host string) (Store, error) {
 	host, err := domain(host)
@@ -181,8 +187,8 @@ func (r *Registry) reserve(ctx context.Context, host string) (Store, error) {
 	if err != nil {
 		return Store{}, err
 	}
-	_, err = r.conn.Pool().ExecContext(ctx, `INSERT INTO platform_stores(id,domain,database_name,challenge,sealed)
- VALUES($1,$2,$1,$3,$4) ON CONFLICT(domain) DO NOTHING`, id, host, rand.Text(), secret)
+	_, err = r.conn.Pool().ExecContext(ctx, `INSERT INTO platform_stores(id,domain,database_name,challenge,sealed,node)
+ VALUES($1,$2,$1,$3,$4,$5) ON CONFLICT(domain) DO NOTHING`, id, host, rand.Text(), secret, r.node)
 	if err != nil {
 		return Store{}, err
 	}

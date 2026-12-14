@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Area negozi · RetePromo</title>
+<style>
+*{box-sizing:border-box}body{max-width:740px;margin:4vh auto;padding:20px;background:#f4f6f7;color:#152e38;font:16px/1.5 system-ui,sans-serif}
+section,form{padding:22px;margin:18px 0;background:white;border:1px solid #d5dfe2;border-radius:12px}
+h1,h2,p{margin:0 0 12px;overflow-wrap:anywhere}h2{font-size:20px}
+input,textarea,button,select{display:block;width:100%;margin:5px 0 14px;font:inherit;border:1px solid #9aafb3;padding:10px;border-radius:6px}
+button{color:white;background:#075e56;border:none;cursor:pointer;margin-bottom:0}a{color:#075e56}
+</style></head>
+<body><main><h1>RetePromo · Area negozi</h1>
+{{if .Registered}}<section>Richiesta ricevuta. Verificheremo il dominio e ti contatteremo per l’attivazione.</section>{{end}}
+{{if .Domain}}
+<section><h2>{{.Domain}}</h2><p>{{.Plan}} · {{.Status}} · scadenza {{.Until}} UTC</p>
+Configuratore {{if .Configurator}}attivo{{else}}disattivato{{end}}{{if ne .Configurator .Desired}} · modifica in attesa di manutenzione{{end}}</section>
+<section><h2>Richieste recenti</h2>{{range .Messages}}<p>{{.Kind}} · {{.Body}}<br>
+{{if .Link}}<a href="{{.Link}}">Apri Stripe in modalità test</a>{{else if .Reply}}{{.Reply}}{{else}}In lavorazione{{end}}</p>{{else}}Nessuna richiesta aperta.{{end}}</section>
+<form method="post"><h2>Abbonamento di prova e assistenza</h2>
+<p>Usa il portale Stripe per cambiare piano o annullare un abbonamento. I pagamenti sono simulati.</p>
+<label>Operazione<select name="action"><option value="view">Aggiorna richieste</option><option value="support">Contatta l’assistenza</option><option value="checkout">Richiedi pagamento di prova</option><option value="portal">Gestisci abbonamento</option></select></label>
+<label>Piano per il primo pagamento<select name="plan">{{range $name,$price:=.Plans}}<option>{{$name}}</option>{{end}}</select></label>
+<label>Messaggio per l’assistenza<textarea name="body" maxlength="3000"></textarea></label>
+{{template "access"}}<button>Invia</button></form>
+{{else}}
+<form method="post"><h2>Richiedi il tuo negozio</h2><p>Attivazione assistita e prova senza carta.</p>
+<label>Dominio del negozio<input name="domain" required placeholder="negozio.esempio.it"></label>
+<label>Email di contatto<input type="email" name="email" required></label>
+<button name="action" value="signup">Richiedi attivazione</button></form>
+<form method="post"><h2>Hai già un negozio?</h2>{{template "access"}}<button name="action" value="view">Accedi</button></form>
+{{end}}</main></body></html>
+{{define "access"}}<label>Codice riservato del negozio<input name="token" type="password" autocomplete="off" required></label>{{end}}
