@@ -37,13 +37,23 @@ func Run(ctx context.Context, env *config.Env, args []string) error {
 		return err
 	}
 	defer r.Close()
-	needsCatalog := len(args) == 0 || args[0] == "platform:operator" || args[0] == "serve" || args[0] == "tenant:reconcile" || args[0] == "tenant:restore" || args[0] == "tenant:schedule"
+	if err := env.Err(); err != nil {
+		return err
+	}
+	needsCatalog := len(args) == 0 || args[0] == "platform:operator" || args[0] == "serve" || args[0] == "tenant:reconcile" || args[0] == "tenant:restore" || args[0] == "tenant:schedule" || args[0] == "tenant:sync"
 	if addr := env.String("CATALOG_READER_URL", ""); needsCatalog && addr != "" {
 		r.catalog, err = sharedcatalog.Open(ctx, addr, false)
 		if err != nil {
 			return err
 		}
 		defer r.catalog.Close()
+	}
+	if len(args) == 1 && args[0] == "tenant:sync" {
+		workers := env.Int("TENANT_SYNC_WORKERS", 3)
+		if err := env.Err(); err != nil {
+			return err
+		}
+		return r.syncStores(ctx, workers)
 	}
 	if len(args) == 1 && args[0] == "platform:operator" {
 		if dsn := env.String("CATALOG_EDITOR_URL", ""); dsn != "" {
@@ -129,7 +139,9 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 			if syncErr := r.syncEvents(ctx, s, now.Hour() == 0 && now.Minute() == 0); syncErr != nil {
 				return nil, errors.Join(err, syncErr)
 			}
-			err = errors.Join(err, r.runStore(ctx, s, "tenant:reconcile"))
+			if !r.dedicatedSync {
+				err = errors.Join(err, r.runStore(ctx, s, "tenant:reconcile"))
+			}
 		}
 		return nil, err
 	case "tenant:migrate", "tenant:backup", "tenant:restore":
@@ -150,6 +162,23 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 }
 
 func (r *Registry) runStore(ctx context.Context, s Store, cmd string) error {
+	return r.withStore(ctx, s, func(ctx context.Context, app *laravel.App) error {
+		args := []string{"queue:work", "--max-jobs=1", "--stop-when-empty"}
+		if cmd == "tenant:schedule" {
+			args = []string{"schedule:run"}
+		}
+		if cmd == "tenant:setup-code" {
+			args = []string{"admin:setup-code"}
+		}
+
+		if cmd == "tenant:reconcile" {
+			return catalogimport.RefreshOffers(sharedcatalog.WithReader(app.Context(ctx), r.catalog))
+		}
+		return app.Call(ctx, console.New(os.Stdin, os.Stdout, os.Stderr), args...)
+	})
+}
+
+func (r *Registry) withStore(ctx context.Context, s Store, run func(context.Context, *laravel.App) error) error {
 	if s.State != "active" || s.Expired {
 		return errors.New("negozio non attivo")
 	}
@@ -170,18 +199,8 @@ func (r *Registry) runStore(ctx context.Context, s Store, cmd string) error {
 	}
 	defer app.Close()
 	defer app.WaitBackground(context.Background())
-	args := []string{"queue:work", "--max-jobs=1", "--stop-when-empty"}
-	if cmd == "tenant:schedule" {
-		args = []string{"schedule:run"}
-	}
-	if cmd == "tenant:setup-code" {
-		args = []string{"admin:setup-code"}
-	}
 	ctx = tenancy.WithStore(ctx, tenancy.TenantContext{ID: s.ID, Origin: settings["APP_URL"]})
-	if cmd == "tenant:reconcile" {
-		return catalogimport.RefreshOffers(sharedcatalog.WithReader(app.Context(ctx), r.catalog))
-	}
-	return app.Call(ctx, console.New(os.Stdin, os.Stdout, os.Stderr), args...)
+	return run(ctx, app)
 }
 
 func (r *Registry) serve(ctx context.Context, env *config.Env, args []string) error {

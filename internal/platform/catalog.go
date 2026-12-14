@@ -152,6 +152,8 @@ func ensureOffers(ctx context.Context, conn *sql.DB) error {
  blocked boolean NOT NULL DEFAULT false, variant_id bigint NOT NULL DEFAULT 0, tiers jsonb NOT NULL DEFAULT '[]', proposed jsonb NOT NULL DEFAULT '[]',
  state text NOT NULL CHECK(state IN ('pending','review','below','applied','manual')),
  revision bigint NOT NULL, rule_scope text NOT NULL, signature text NOT NULL,PRIMARY KEY(product_id,variant_id))`,
+		`CREATE TABLE IF NOT EXISTS shop_offer_sync(product_id bigint PRIMARY KEY REFERENCES shop_offers(product_id) ON DELETE CASCADE, product_revision bigint NOT NULL, stamp text NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS shop_sync_status(supplier text PRIMARY KEY REFERENCES shop_suppliers(supplier) ON DELETE CASCADE, revision bigint NOT NULL, processed bigint NOT NULL, reused bigint NOT NULL, started_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, failed boolean NOT NULL DEFAULT false)`,
 		`CREATE INDEX IF NOT EXISTS shop_offer_selection ON shop_offers(supplier,enabled,revision)`,
 		`CREATE INDEX IF NOT EXISTS shop_offer_category ON shop_offers(inherited_category)`,
 		`CREATE INDEX IF NOT EXISTS shop_offer_brand ON shop_offers(inherited_brand)`,

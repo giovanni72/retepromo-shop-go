@@ -201,14 +201,14 @@ func (old Proposal) stillApproved(base int64, result Result, next Proposal) bool
 
 // Recalculate runs inside the offer transaction. It keeps generated prices
 // private until automatic approval or a merchant decision.
-func Recalculate(ctx context.Context, supplier string, rev int64, source sharedcatalog.Item, automatic bool, rules []Rule, version int64, cfg fiscal.Settings) error {
+func Recalculate(ctx context.Context, supplier string, rev int64, source sharedcatalog.Item, automatic bool, rules []Rule, version int64, cfg fiscal.Settings) (bool, error) {
 	id, err := db.Table("shop_offers").WhereEq("supplier", supplier).WhereEq("original_id", source.Product.ID).Value[int64](ctx, "product_id")
 	if err != nil {
-		return err
+		return false, err
 	}
 	product, err := catalog.ProductForUpdate(ctx, id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	item := Item{Supplier: supplier, Product: strconv.FormatInt(id, 10), Brand: numericID(product.BrandID), Category: numericID(product.CategoryID), Cost: source.Product.Price, List: source.List}
 	rate := int64(0)
@@ -221,20 +221,23 @@ func Recalculate(ctx context.Context, supplier string, rev int64, source sharedc
 			if errors.Is(err, sql.ErrNoRows) {
 				ready = false
 			} else if err != nil {
-				return err
+				return false, err
 			}
 			rate = tariff.BasisPoints
 		}
 	}
-	update := func(key Key) error {
-		old, err := key.query().First[Proposal](ctx)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		base, err := key.target().Value[int64](ctx, "price_cents")
-		if err != nil {
-			return err
-		}
+	previous, err := Proposals(ctx, []int64{id})
+	if err != nil {
+		return false, err
+	}
+	oldPrices := make(map[int64]Proposal, len(previous))
+	for _, price := range previous {
+		oldPrices[price.VariantID] = price
+	}
+	reusable := true
+	var writes []db.Values
+	update := func(key Key, base int64) error {
+		old := oldPrices[key.VariantID]
 		p := Proposal{ProductID: id, VariantID: key.VariantID, Revision: rev, State: "pending", Proposed: db.NewJSON([]Tier{}), Tiers: old.Tiers}
 		if p.Tiers.V == nil {
 			p.Tiers = db.NewJSON([]Tier{})
@@ -295,30 +298,39 @@ func Recalculate(ctx context.Context, supplier string, rev int64, source sharedc
 				}
 			}
 		}
-		return prices.UpdateOrInsert(ctx, db.Values{"product_id": id, "variant_id": key.VariantID}, db.Values{"blocked": p.Blocked, "revision": rev, "tiers": p.Tiers, "proposed": p.Proposed, "rule_scope": p.RuleScope, "signature": p.Signature, "state": p.State})
+		if p.State != "applied" || p.Blocked || result.BelowCost || manual || !ready || p.RuleScope == "legacy" {
+			reusable = false
+		}
+		writes = append(writes, db.Values{"product_id": id, "variant_id": key.VariantID, "blocked": p.Blocked, "revision": rev, "tiers": p.Tiers, "proposed": p.Proposed, "rule_scope": p.RuleScope, "signature": p.Signature, "state": p.State})
+		return nil
 	}
 	if len(source.Product.Variants) == 0 {
-		return update(Key{id, 0})
-	}
-	rows, err := db.Table("shop_offer_variants").WhereEq("product_id", id).Get[struct{ OriginalID, VariantID int64 }](ctx)
-	if err != nil {
-		return err
-	}
-	ids := map[int64]int64{}
-	for _, row := range rows {
-		ids[row.OriginalID] = row.VariantID
-	}
-	for _, v := range source.Product.Variants {
-		vid := ids[v.ID]
-		if vid == 0 {
-			return errors.New("variante locale non associata")
+		if err := update(Key{id, 0}, product.PriceCents); err != nil {
+			return false, err
 		}
-		item.Variant = strconv.FormatInt(vid, 10)
-		item.Cost = v.Price
-		item.List = source.VariantLists[v.ID]
-		if err = update(Key{id, vid}); err != nil {
-			return err
+	} else {
+		type variantPrice struct{ OriginalID, VariantID, PriceCents int64 }
+		rows, err := db.Select[variantPrice](ctx, `SELECT l.original_id,l.variant_id,v.price_cents FROM shop_offer_variants l JOIN catalog_variants v ON v.id=l.variant_id AND v.product_id=l.product_id WHERE l.product_id=?`, id)
+		if err != nil {
+			return false, err
+		}
+		ids := map[int64]variantPrice{}
+		for _, row := range rows {
+			ids[row.OriginalID] = row
+		}
+		for _, v := range source.Product.Variants {
+			row := ids[v.ID]
+			if row.VariantID == 0 {
+				return false, errors.New("variante locale non associata")
+			}
+			item.Variant = strconv.FormatInt(row.VariantID, 10)
+			item.Cost = v.Price
+			item.List = source.VariantLists[v.ID]
+			if err = update(Key{id, row.VariantID}, row.PriceCents); err != nil {
+				return false, err
+			}
 		}
 	}
-	return nil
+	_, err = prices.Upsert(ctx, writes, []string{"product_id", "variant_id"}, []string{"blocked", "revision", "tiers", "proposed", "rule_scope", "signature", "state"})
+	return reusable, err
 }

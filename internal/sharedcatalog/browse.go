@@ -152,21 +152,24 @@ func (c *Catalog) Latest(ctx context.Context, supplier string) (int64, error) {
 	return rev, err
 }
 
-func (c *Catalog) IDs(ctx context.Context, rev, after int64) ([]int64, error) {
-	rows, err := c.conn.Pool().QueryContext(ctx, "SELECT original_id FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body->>'Status' IS DISTINCT FROM 'draft' AND original_id>$2 ORDER BY original_id LIMIT 100", rev, after)
+func (c *Catalog) SyncPage(ctx context.Context, rev, after int64) ([]int64, map[int64]string, error) {
+	rows, err := c.conn.Pool().QueryContext(ctx, "SELECT original_id,object_digest FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND body->>'Status' IS DISTINCT FROM 'draft' AND original_id>$2 ORDER BY original_id LIMIT 100", rev, after)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
+	digests := map[int64]string{}
 	var ids []int64
 	for rows.Next() {
 		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
+		var digest string
+		if err := rows.Scan(&id, &digest); err != nil {
+			return nil, nil, err
 		}
 		ids = append(ids, id)
+		digests[id] = digest
 	}
-	return ids, rows.Err()
+	return ids, digests, rows.Err()
 }
 
 // Image resolves only media attached to the requested supplier record.

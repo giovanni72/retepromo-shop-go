@@ -4,7 +4,7 @@
 
 Eseguire la migrazione 110 anche in modalità singola. In modalità SaaS usare la manutenzione e `tenant:migrate ID` per ogni negozio esistente. L'operazione prepara anche le tabelle locali delle regole. Gli ordini precedenti conservano importi e stato. Per offerte già presenti al primo aggiornamento salvare le regole e completare la sincronizzazione prima della riapertura.
 
-In **Catalogo fornitori → Prezzi di vendita**, chi ha `products.write` sceglie la modalità automatica o con approvazione per il fornitore visualizzato. Il salvataggio sostituisce le regole del negozio con controllo della versione. La prima soglia è 1, le successive crescenti. Usare il codice del fornitore e gli ID locali per gli altri ambiti. Salvare di nuovo per forzare un ricalcolo dopo modifiche locali a classe IVA, categoria o marchio. Lo scheduler o più esecuzioni di `tenant:reconcile ID` elaborano pagine da 100 articoli. Attendere il completamento prima della pubblicazione.
+In **Catalogo fornitori → Prezzi di vendita**, chi ha `products.write` sceglie la modalità automatica o con approvazione per il fornitore visualizzato. Il salvataggio sostituisce le regole del negozio con controllo della versione. La prima soglia è 1, le successive crescenti. Usare il codice del fornitore e gli ID locali per gli altri ambiti. Salvare di nuovo per forzare un ricalcolo dopo modifiche locali a classe IVA, categoria o marchio. Il [worker dedicato](saas-fase-4.md) elabora le pagine consecutive. In alternativa usare lo scheduler o più esecuzioni di `tenant:reconcile ID` da 100 articoli per fornitore. Attendere il completamento prima della pubblicazione.
 
 Il prezzo Koala è trattato come costo netto. I listini di vendita netti facoltativi sono mappe di stringhe decimali `list_prices` e `variant_list_prices` nel feed centrale, indicizzate dagli ID originali. Se manca il riferimento, la valuta differisce o il prezzo IVA inclusa richiede una classe ancora assente, la proposta resta in attesa. Nessuna conversione valutaria. La disponibilità è quella dichiarata dal fornitore alla pubblicazione della revisione UTC, senza prenotazione.
 
@@ -28,7 +28,7 @@ Se il fornitore annulla un aumento prima che il negoziante accetti la proposta, 
 
 Le esclusioni del negoziante restano associate all'identificativo della variante anche durante un ritiro temporaneo. Una variante esclusa con prezzo rischioso resta bloccata senza sospendere le altre taglie attive.
 
-Per ripetere la prova eseguire `scripts/test-supplier-sync.sh 1000` con Docker. Senza argomento esegue solo i casi funzionali. Usa un feed Koala simulato, PostgreSQL 17 isolato, tre database negozio e il comando di riconciliazione eseguito in sequenza. Sono esclusi rete esterna, immagini, attese dello scheduler e SSR.
+Per ripetere la prova eseguire `scripts/test-supplier-sync.sh 1000` con Docker. Senza argomento esegue solo i casi funzionali. Usa un feed Koala simulato, PostgreSQL 17 isolato, tre database negozio e il worker di sincronizzazione. La misura da 1.000 prodotti qui sotto precede il worker e usa la riconciliazione in sequenza. Per i risultati successivi vedi il [confronto dei carichi](saas-fase-8/sincronizzazione.md). Sono esclusi rete esterna, immagini, attese dello scheduler e SSR.
 
 Misura locale del 14 dicembre 2026 con limite di 4 CPU e 4 GiB, 1.000 prodotti e 4.000 varianti per negozio. La prova verifica quantità di righe, revisioni e prezzi locali dopo entrambe le operazioni.
 

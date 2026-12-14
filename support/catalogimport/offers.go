@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -192,14 +193,30 @@ func saveOffer(ctx context.Context, supplier string, rev int64, ch Change, item 
 		if err := offers.UpdateOrInsert(ctx, key, values); err != nil {
 			return err
 		}
-		for _, v := range p.Variants {
-			vid, err := variants.WhereEq("product_id", id).WhereEq("sku", offerCode(supplier, p.ID, v.ID)).Value[int64](ctx, "id")
+		if len(p.Variants) > 0 {
+			codes := make(map[string]int64, len(p.Variants))
+			for _, v := range p.Variants {
+				codes[offerCode(supplier, p.ID, v.ID)] = v.ID
+			}
+			rows, err := variants.WhereEq("product_id", id).Select("id", "sku").Get[struct {
+				ID  int64
+				SKU string
+			}](ctx)
 			if err != nil {
 				return err
 			}
-			if err = links.Insert(ctx, db.Values{"product_id": id, "original_id": v.ID, "variant_id": vid}); err != nil {
-				return err
+			var values []db.Values
+			for _, row := range rows {
+				original, ok := codes[row.SKU]
+				if !ok {
+					return errors.New("codice variante non associato")
+				}
+				values = append(values, db.Values{"product_id": id, "original_id": original, "variant_id": row.ID})
 			}
+			if len(values) != len(p.Variants) {
+				return errors.New("varianti locali incomplete")
+			}
+			return links.Insert(ctx, values...)
 		}
 		return nil
 	}
@@ -230,14 +247,20 @@ func saveOffer(ctx context.Context, supplier string, rev int64, ch Change, item 
 		if _, err = products.WhereEq("id", id).Update(ctx, fields); err != nil {
 			return err
 		}
-		if _, err = variants.WhereIn("id", links.WhereEq("product_id", id).Select("variant_id")).Update(ctx, db.Values{"active": false}); err != nil {
+		activeIDs := []int64{}
+		for _, v := range p.Variants {
+			if ch.Enabled && valid[v.ID] && v.Active {
+				activeIDs = append(activeIDs, v.ID)
+			}
+		}
+		activeJSON, err := json.Marshal(activeIDs)
+		if err != nil {
 			return err
 		}
-		for _, v := range p.Variants {
-			_, err = variants.WhereIn("id", links.WhereEq("product_id", id).WhereEq("original_id", v.ID).Select("variant_id")).Update(ctx, db.Values{"active": ch.Enabled && valid[v.ID] && v.Active})
-			if err != nil {
-				return err
-			}
+		if _, err = db.Exec(ctx, `UPDATE catalog_variants v SET active=t.enabled FROM
+ (SELECT variant_id,original_id IN (SELECT value::bigint FROM jsonb_array_elements_text(?::jsonb)) AS enabled
+ FROM shop_offer_variants WHERE product_id=?) t WHERE v.id=t.variant_id AND v.product_id=? AND v.active IS DISTINCT FROM t.enabled`, string(activeJSON), id, id); err != nil {
+			return err
 		}
 	}
 	if previous.ProductID != nil && ch.Enabled && len(p.Variants) > 0 {
@@ -284,24 +307,56 @@ func createOfferDraft(ctx context.Context, supplier string, item sharedcatalog.I
 // RefreshOffers handles one bounded page per supplier. The cursor and drafts
 // advance together, so a failed page can be retried after a catalog outage.
 func RefreshOffers(ctx context.Context) error {
-	c := sharedcatalog.Reader(ctx)
-	if c == nil {
-		return errors.New("catalogo non configurato")
-	}
-	stores, err := suppliers.Get[Supplier](ctx)
-	if err != nil {
-		return err
-	}
-	var problems []error
-	for _, s := range stores {
-		if err := refreshSupplier(ctx, c, s); err != nil {
-			problems = append(problems, err)
-		}
-	}
-	return errors.Join(problems...)
+	_, err := RefreshPages(ctx, 1)
+	return err
 }
 
-func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) error {
+// RefreshPages yields between groups of pages so maintenance and other shops can run.
+func RefreshPages(ctx context.Context, limit int) (bool, error) {
+	c := sharedcatalog.Reader(ctx)
+	if c == nil {
+		return false, errors.New("catalogo non configurato")
+	}
+	tracked, err := db.SelectOne[bool](ctx, "SELECT to_regclass('shop_sync_status') IS NOT NULL AND to_regclass('shop_offer_sync') IS NOT NULL")
+	if err != nil {
+		return false, err
+	}
+	var problems []error
+	failed := map[string]bool{}
+	for range limit {
+		stores, err := suppliers.Get[Supplier](ctx)
+		if err != nil {
+			return false, err
+		}
+		more := false
+		for _, s := range stores {
+			if failed[s.Code] {
+				continue
+			}
+			pending := false
+			if err := refreshSupplier(ctx, c, s, tracked, &pending); err != nil {
+				failed[s.Code] = true
+				problems = append(problems, fmt.Errorf("fornitore %s: %w", s.Code, err))
+				if tracked {
+					_, logErr := db.Exec(ctx, `INSERT INTO shop_sync_status(supplier,revision,processed,reused,started_at,updated_at,failed)
+ SELECT supplier,revision,0,0,now(),now(),true FROM shop_suppliers WHERE supplier=? AND version=? AND cursor_id=? AND revision=? AND synced=?
+ ON CONFLICT(supplier) DO UPDATE SET failed=true,updated_at=now()`, s.Code, s.Version, s.CursorID, s.Revision, s.Synced)
+					if logErr != nil {
+						problems = append(problems, logErr)
+					}
+				}
+				continue
+			}
+			more = more || pending
+		}
+		if !more {
+			return false, errors.Join(problems...)
+		}
+	}
+	return true, errors.Join(problems...)
+}
+
+func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier, tracked bool, more *bool) error {
 	rev, err := c.Latest(ctx, s.Code)
 	if err != nil {
 		return err
@@ -310,13 +365,18 @@ func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) 
 		return errors.New("revisione catalogo mancante")
 	}
 	if rev == s.Synced {
-		return nil
+		if tracked {
+			_, err = db.Exec(ctx, `UPDATE shop_sync_status SET failed=false,updated_at=clock_timestamp()
+ WHERE supplier=? AND revision=? AND failed AND EXISTS
+ (SELECT 1 FROM shop_suppliers WHERE supplier=? AND synced=? AND version=?)`, s.Code, rev, s.Code, rev, s.Version)
+		}
+		return err
 	}
 	cursor := s.CursorID
 	if rev != s.Revision {
 		cursor = 0
 	}
-	ids, err := c.IDs(ctx, rev, cursor)
+	ids, digests, err := c.SyncPage(ctx, rev, cursor)
 	if err != nil {
 		return err
 	}
@@ -353,6 +413,7 @@ func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) 
 			return err
 		}
 		if s != current {
+			*more = true
 			return nil
 		}
 		if _, err := db.Table("shop_catalog_revisions").InsertOrIgnore(ctx, db.Values{"revision": rev}); err != nil {
@@ -366,13 +427,36 @@ func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) 
 		if err != nil {
 			return err
 		}
+		stamps := map[int64]string{}
+		if tracked {
+			for _, id := range wanted {
+				stamps[id] = fmt.Sprintf("%s/%d/%d/%d/%t", digests[id], s.Version, version, cfg.Revision, s.AutoPrices)
+			}
+		}
+		reused, err := advanceUnchanged(ctx, s, rev, stamps)
+		if err != nil {
+			return err
+		}
 		for _, id := range wanted {
+			if reused[id] {
+				delete(stamps, id)
+				continue
+			}
 			item := batch[id]
 			ch := Change{ID: id, Enabled: true, Excluded: selected[id].Excluded.V}
 			if err := saveOffer(ctx, s.Code, rev, ch, item); err != nil {
 				return err
 			}
-			if err := offerpricing.Recalculate(ctx, s.Code, rev, item, s.AutoPrices, rules, version, cfg); err != nil {
+			safe, err := offerpricing.Recalculate(ctx, s.Code, rev, item, s.AutoPrices, rules, version, cfg)
+			if err != nil {
+				return err
+			}
+			if !safe && tracked {
+				stamps[id] = ""
+			}
+		}
+		if tracked {
+			if err := recordPage(ctx, s.Code, rev, cursor, len(ids), len(reused), stamps); err != nil {
 				return err
 			}
 		}
@@ -388,6 +472,7 @@ func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) 
 			progress["synced"] = rev
 			progress["cursor_id"] = 0
 		} else {
+			*more = true
 			progress["cursor_id"] = ids[len(ids)-1]
 		}
 		_, err = q.Update(ctx, progress)

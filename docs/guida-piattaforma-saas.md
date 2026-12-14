@@ -80,7 +80,7 @@ Il collegamento tra database è applicativo. Per confrontare due negozi usa forn
 
 1. **Coda.** Controlla la cronologia delle importazioni. Se la richiesta è in attesa, verifica il processo dedicato. Se è fallita, verifica il profilo, il conteggio e i log prima di reinviarla.
 2. **Centro.** Controlla la revisione pubblicata del fornitore e lo stato della scheda. Il numero in **Negozi** include le bozze collegate e abilitate. Non misura quante vetrine vendono il prodotto.
-3. **Negozio.** Apri **Risorse e fornitori**. Il ciclo `tenant:schedule ID` richiama la riconciliazione. **Sincronizza una pagina** o `tenant:reconcile ID` avanza di un massimo di 100 riferimenti per fornitore. Finché `synced` non coincide con la revisione attesa, controlla il cursore. Una pagina piena può richiedere un ulteriore passaggio finale per registrare i ritiri.
+3. **Negozio.** Apri **Risorse e fornitori**. Il [worker dedicato](saas-fase-4.md) esegue `tenant:sync` e prosegue senza attendere il timer tra le pagine. Senza worker dedicato, `tenant:schedule ID` elabora una pagina per ciclo. **Sincronizza una pagina** o `tenant:reconcile ID` avanza di un massimo di 100 riferimenti per fornitore. Finché `synced` non coincide con la revisione attesa, controlla il cursore. Una pagina piena può richiedere un ulteriore passaggio finale per registrare i ritiri.
 4. **Offerta.** Controlla selezione, varianti escluse, personalizzazioni, valuta, classe IVA e listino richiesto. Se cambia la struttura delle opzioni, verifica gli abbinamenti locali. Evita di scollegare il prodotto per risolvere un ritardo di sincronizzazione.
 5. **Vetrina.** Verifica pubblicazione e prezzo delle varianti attive nel dominio corretto. Controlla almeno una quantità per scaglione e confronta il carrello con il listino atteso.
 
@@ -93,7 +93,7 @@ Il collegamento tra database è applicativo. Per confrontare due negozi usa forn
 | Gestione assistita | Creazione, dominio, invito, configuratore opzionale, manutenzione e ripristino per negozio provati localmente. | Ripetere su un dominio esterno con HTTPS, consegna email e ripristino di database, media privati e revisioni comuni. |
 | Catalogo e offerte | Coda Koala, editor centrale, distribuzione, protezioni e personalizzazioni provati su tre negozi. | Confrontare un feed completo autorizzato con le schede pubbliche, incluse immagini, varianti, novità e ritiri. |
 | Parità con Shop 2 | Catalogo, carrello e ordini disponibili. Download riservati e navigazione avanzata parziali. Agenti e carrelli multipli salvati restano aperti nella matrice. | Concordare le funzioni indispensabili al pilota e confrontare preventivi, prezzi e ordini campione con Shop 2. |
-| Capacità | Misure locali separate per SSR e importazione. | Ripetere con 10.000 e 50.000 prodotti, traffico simultaneo, code attive e immagini su VPS. Registrare P95, P99, errori, connessioni, memoria e crescita disco. |
+| Capacità | Misure locali separate per SSR e [importazione su tre negozi fino a 50.000 prodotti](saas-fase-8/sincronizzazione.md). | Misurare la sincronizzazione con traffico simultaneo, code attive e immagini su VPS. Registrare P95, P99, errori, connessioni, memoria e crescita disco. |
 | Abbonamenti | Piani manuali per il pilota. Registrazione, rinnovi e distribuzione su nodi logici collaudati in ambiente di prova. | Verificare rinnovo, insoluto, recupero e fatturazione fiscale prima dell'apertura automatica. |
 
 ### Dimensionamento iniziale

@@ -1,0 +1,50 @@
+    supplier_sync_test.go:257: bulk central=2.887664863s revision=14
+    supplier_sync_test.go:257: bulk shop=1 pages=100 elapsed=50.290934385s
+    supplier_sync_test.go:257: bulk shop=1 pages=200 elapsed=1m53.821767427s
+    supplier_sync_test.go:257: bulk shop=1 pages=300 elapsed=2m22.246820852s
+    supplier_sync_test.go:257: bulk shop=1 pages=400 elapsed=2m50.842112227s
+    supplier_sync_test.go:257: bulk shop=1 pages=500 elapsed=3m19.085909724s
+    supplier_sync_test.go:257: bulk shop=1 sync=3m19.094426526s
+    supplier_sync_test.go:257: bulk shop=2 pages=100 elapsed=34.918348643s
+    supplier_sync_test.go:257: bulk shop=2 pages=200 elapsed=1m3.449297926s
+    supplier_sync_test.go:257: bulk shop=2 pages=300 elapsed=1m32.023666575s
+    supplier_sync_test.go:257: bulk shop=2 pages=400 elapsed=2m0.78883303s
+    supplier_sync_test.go:257: bulk shop=2 pages=500 elapsed=2m29.539207467s
+    supplier_sync_test.go:257: bulk shop=2 sync=2m29.553647316s
+    supplier_sync_test.go:257: bulk shop=3 pages=100 elapsed=35.451332567s
+    supplier_sync_test.go:257: bulk shop=3 pages=200 elapsed=1m4.310246367s
+    supplier_sync_test.go:257: bulk shop=3 pages=300 elapsed=1m33.544626317s
+    supplier_sync_test.go:257: bulk shop=3 pages=400 elapsed=2m1.793537494s
+    supplier_sync_test.go:257: bulk shop=3 pages=500 elapsed=2m30.021676511s
+    supplier_sync_test.go:257: bulk shop=3 sync=2m30.030356477s
+    supplier_sync_test.go:257: bulk products=50000 central=2.887664863s sync_3=8m18.680403945s
+    supplier_sync_test.go:257: bulk cpu=8m25.885749s avg_cores=1.01 cumulative_peak_bytes=1102938112
+    supplier_sync_test.go:270: bulk cumulative growth bytes: central=128704512 shops=1239392256
+    supplier_sync_test.go:257: refresh central=3.296709127s revision=15
+    supplier_sync_test.go:257: refresh shop=1 pages=100 elapsed=35.010190657s
+    supplier_sync_test.go:257: refresh shop=1 pages=200 elapsed=1m9.445539542s
+    supplier_sync_test.go:257: refresh shop=1 pages=300 elapsed=1m44.250094321s
+    supplier_sync_test.go:257: refresh shop=1 pages=400 elapsed=2m19.306464086s
+    supplier_sync_test.go:257: refresh shop=1 pages=500 elapsed=2m54.046227353s
+    supplier_sync_test.go:257: refresh shop=1 sync=2m54.057468405s
+    supplier_sync_test.go:257: refresh shop=2 pages=100 elapsed=34.970600394s
+    supplier_sync_test.go:257: refresh shop=2 pages=200 elapsed=1m9.615250453s
+    supplier_sync_test.go:257: refresh shop=2 pages=300 elapsed=1m44.499429326s
+    supplier_sync_test.go:257: refresh shop=2 pages=400 elapsed=2m18.936074877s
+    supplier_sync_test.go:257: refresh shop=2 pages=500 elapsed=2m53.867509235s
+    supplier_sync_test.go:257: refresh shop=2 sync=2m53.876936793s
+    supplier_sync_test.go:257: refresh shop=3 pages=100 elapsed=30.695679379s
+    supplier_sync_test.go:257: refresh shop=3 pages=200 elapsed=1m1.338398114s
+    supplier_sync_test.go:257: refresh shop=3 pages=300 elapsed=1m31.478262859s
+    supplier_sync_test.go:257: refresh shop=3 pages=400 elapsed=2m1.892024391s
+    supplier_sync_test.go:257: refresh shop=3 pages=500 elapsed=2m32.178901419s
+    supplier_sync_test.go:257: refresh shop=3 sync=2m32.19362969s
+    supplier_sync_test.go:257: refresh products=50000 central=3.296709127s sync_3=8m20.130144594s
+    supplier_sync_test.go:257: refresh cpu=8m34.805655s avg_cores=1.02 cumulative_peak_bytes=1890131968
+    supplier_sync_test.go:270: refresh cumulative growth bytes: central=253952000 shops=1942274048
+--- PASS: TestSupplierSync (1007.39s)
+PASS
+oom 0
+oom_kill 0
+oom_group_kill 0
+container_peak_bytes=1890131968

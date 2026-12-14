@@ -13,6 +13,7 @@ docker run --rm --network none --cpus=4 --memory=4g --memory-swap=4g \
     initdb -D /tmp/pg --auth=trust --encoding=UTF8 --locale=C >/dev/null
     pg_ctl -D /tmp/pg -o "-h 127.0.0.1" -l /tmp/pg.log -w start >/dev/null
     createdb -h 127.0.0.1 retepromo_platform_test
-    ./sync.test -test.run "^TestSupplierSync$" -test.v -test.timeout=30m
+    ./sync.test -test.run "^TestSupplierSync$" -test.v -test.timeout=3h
+    cat /sys/fs/cgroup/memory.events
     echo "container_peak_bytes=$(cat /sys/fs/cgroup/memory.peak)"
     '

@@ -37,6 +37,8 @@ type Registry struct {
 	key     *crypt.Encrypter
 	root    string
 	local   bool
+
+	dedicatedSync bool
 }
 
 type Store struct {
@@ -108,7 +110,12 @@ func Open(env *config.Env) (*Registry, error) {
 	}
 	dsn := addr.String()
 	addr.User = nil
-	return &Registry{node: node, ssr: env.Bool("INERTIA_SSR", false), modules: env.String("PLATFORM_MODULE_ROOT", ""), dsn: dsn, conn: conn, address: *addr, key: key, root: filepath.Clean(root), local: env.String("APP_ENV", "production") == "local"}, nil
+	return &Registry{
+		node: node, ssr: env.Bool("INERTIA_SSR", false), modules: env.String("PLATFORM_MODULE_ROOT", ""),
+		dsn: dsn, conn: conn, address: *addr, key: key, root: filepath.Clean(root),
+		local:         env.String("APP_ENV", "production") == "local",
+		dedicatedSync: env.Bool("TENANT_SYNC_DEDICATED", false),
+	}, nil
 }
 func (r *Registry) Close() error { return r.conn.Close() }
 

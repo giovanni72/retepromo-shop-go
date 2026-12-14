@@ -54,3 +54,17 @@ orb -m ubuntu sudo journalctl -u rp-saas-jobs.service -n 25 --no-pager
 ```
 
 Per aggiornare l'applicazione occorre pubblicare nuovi binari e asset nella directory della demo. Il Git update da solo lascia attiva la revisione precedente. Registrazione pubblica, Stripe e importazione da Koala esterno rimangono disattivati.
+
+## Sincronizzazione dedicata nella demo
+
+Il 14 dicembre 2026, dopo il backup e la migrazione dei tre negozi, è stato attivato `rp-saas-sync.timer`. Avvia `shop tenant:sync` con tre esecutori e attende 15 secondi dal termine del servizio prima di ripartire. Il timer ordinario continua a eseguire scheduler e code ogni minuto con `TENANT_SYNC_DEDICATED=true`. Nessun cambio del processo dedicato alle richieste Koala. I [benchmark](saas-fase-8/sincronizzazione.md) usano database effimeri separati dalla demo.
+
+Dal Mac controlla l'ultimo esito e la prossima esecuzione.
+
+```sh
+orb -m ubuntu systemctl show rp-saas-sync.service -p Result -p ExecMainStatus
+orb -m ubuntu systemctl list-timers rp-saas-sync.timer
+orb -m ubuntu sudo journalctl -u rp-saas-sync.service -n 20 --no-pager
+```
+
+Per ripristinare il comportamento precedente disattiva il timer dedicato, rimuovi il solo override `rp-saas-jobs.service.d/sync.conf` e ricarica systemd. Il processo di recupero della demo usa i comandi locali in `recovery-tools` tramite `recovery-path.env` sul servizio operatore. Questi caricano la libreria PostgreSQL 16 della VM per i soli comandi pg_dump e pg_restore. I percorsi, le unità systemd e le copie di sicurezza sono locali alla VM.

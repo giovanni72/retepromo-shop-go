@@ -47,6 +47,8 @@ python3 scripts/report-platform.py /tmp/rp-capacity docs/saas-fase-8
 
 ## Prova separata di importazione massiva
 
+Il [confronto tra 10.000 e 50.000 prodotti](sincronizzazione.md) riporta i tempi per ciascun negozio, i consumi di CPU e memoria, lo spazio PostgreSQL e il ritardo stimato con lo scheduler della demo.
+
 Il [collaudo della propagazione](../saas-fase-5.md) usa un feed simulato di 1.000 prodotti e tre database negozio. Misura il tempo di aggiornamento di tutti gli articoli, il picco di memoria del container e la crescita dei database. Il benchmark HTTP qui sopra misura invece le risposte delle vetrine con SSR e attività in background. Per dimensionare la VPS resta da misurare il carico simultaneo con immagini, code e cataloghi di dimensioni realistiche.
 
 ## Indicazioni per il pilota

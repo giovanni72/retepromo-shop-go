@@ -459,6 +459,7 @@ func TestPlatform(t *testing.T) {
 	}
 	exerciseCentral(t, r, dsn)
 	extendCatalog(t, dsn)
+	check(r.syncStores(ctx, 3))
 	latest, err := r.catalog.Latest(ctx, "supplier")
 	check(err)
 	for i, shop := range stores {

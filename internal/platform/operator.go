@@ -245,7 +245,19 @@ func (r *Registry) inspect(ctx context.Context, view *summary) error {
 		return err
 	}
 	view.Resources = fmt.Sprintf("Database %s · %d connessioni", size, connections)
-	rows, err := conn.Query(ctx, `SELECT supplier,automatic,synced,revision,cursor_id FROM shop_suppliers ORDER BY supplier`)
+	var tracked bool
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('shop_sync_status') IS NOT NULL").Scan(&tracked); err != nil {
+		return err
+	}
+	query := `SELECT supplier,automatic,synced,revision,cursor_id,0,0,false,'' FROM shop_suppliers ORDER BY supplier`
+	if tracked {
+		query = `SELECT s.supplier,s.automatic,s.synced,s.revision,s.cursor_id,
+ coalesce(t.processed,0),coalesce(t.reused,0),coalesce(t.failed,false),
+ coalesce(to_char(t.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')||' UTC · '||
+ round(extract(epoch from t.updated_at-t.started_at),1)||' s','')
+ FROM shop_suppliers s LEFT JOIN shop_sync_status t USING(supplier) ORDER BY s.supplier`
+	}
+	rows, err := conn.Query(ctx, query)
 	if err != nil {
 		return err
 	}
@@ -253,15 +265,39 @@ func (r *Registry) inspect(ctx context.Context, view *summary) error {
 	for rows.Next() {
 		var code string
 		var automatic bool
-		var synced, revision, cursor int64
-		if err := rows.Scan(&code, &automatic, &synced, &revision, &cursor); err != nil {
+		var synced, revision, cursor, processed, reused int64
+		var failed bool
+		var timing string
+		if err := rows.Scan(&code, &automatic, &synced, &revision, &cursor, &processed, &reused, &failed, &timing); err != nil {
 			return err
 		}
 		mode := "manuale"
 		if automatic {
 			mode = "automatico"
 		}
-		view.Suppliers = append(view.Suppliers, fmt.Sprintf("%s · %s · sincronizzato %d / %d · cursore %d", code, mode, synced, revision, cursor))
+		state := "In attesa"
+		target := revision
+		if r.catalog != nil {
+			target, err = r.catalog.Latest(ctx, code)
+			if err != nil {
+				target = 0
+			}
+		}
+		switch {
+		case failed:
+			state = "Errore, verifica i log del worker"
+		case target == 0 || target < revision:
+			state = "Revisione non disponibile"
+		case synced == target:
+			state = "Allineato"
+		case revision == target && cursor > 0:
+			state = "In corso"
+		}
+		line := fmt.Sprintf("%s · %s · %s · sincronizzato %d / %d · cursore %d", code, mode, state, synced, target, cursor)
+		if timing != "" {
+			line += fmt.Sprintf(" · %d esaminati, %d invariati · %s", processed, reused, timing)
+		}
+		view.Suppliers = append(view.Suppliers, line)
 	}
 	return rows.Err()
 }
