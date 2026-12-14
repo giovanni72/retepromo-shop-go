@@ -22,6 +22,12 @@ I prezzi indicati valgono per la configurazione iniziale. Il listino in vetrina 
 
 Apri [Prodotti del catalogo centrale](https://127.0.0.1:18445/catalog). Seleziona il numero accanto alla T-shirt blu per vedere i tre negozi associati. Per provare l’editor senza cambiare la demo modifica un campo, scegli **Verifica modifiche**, controlla il riepilogo e scegli **Annulla**. La pubblicazione interessa tutti i negozi collegati. Vedi la [guida del catalogo centrale](saas-catalogo-centrale.md).
 
+### Controllo del campione Koala
+
+Oltre a `promo-demo`, la VM dispone del profilo locale `test-fruit-loom`. Cerca il fornitore nel catalogo centrale e verifica le associazioni dell'articolo originale `63751`. Nel profilo Chrome dedicato apri la stessa scheda in [Promo Uno](http://shop1.retepromo.test/products/k-ab502d808ba030bc-63751-0), [shop2](http://shop2.retepromo.test/products/k-ab502d808ba030bc-63751-0) e [shop3](http://shop3.retepromo.test/products/k-ab502d808ba030bc-63751-0). Cambia quantità per confrontare gli scaglioni. Per questo controllo non occorre importare né pubblicare modifiche.
+
+Il 14 dicembre 2026 le tre pagine hanno restituito HTTP 200. La verifica HTTP conferma la raggiungibilità. Per riprodurre aumenti di costo, ritiri e rientri senza alterare la demo usa il [test isolato](saas-fase-5.md).
+
 ### Prova di autonomia
 
 1. In Promo Uno apri `/admin/catalog/suppliers`, scegli `promo-demo` e seleziona un articolo in più, ad esempio la T-shirt rossa. Controlla **Anteprima modifiche** e premi **Conferma e salva**.

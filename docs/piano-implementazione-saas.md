@@ -2,6 +2,12 @@
 
 Decisioni del 14 dicembre 2026. Questo documento registra i criteri di uscita e lo stato di ogni fase. Aggiornare le caselle con prove, limiti e decisioni a ogni consegna. Pubblicazione Git e attivazione sono operazioni distinte.
 
+## Stato del progetto al 14 dicembre 2026
+
+La [guida operativa](guida-piattaforma-saas.md) descrive il sistema attuale. Le caselle registrano le verifiche di ciascuna fase nel relativo ambiente. La fase 7 consegna una matrice di confronto con Shop 2, con funzioni ancora da portare. Le fasi 8 e 9 documentano collaudi locali e simulazioni.
+
+Dopo le nove fasi sono stati aggiunti la [gestione unificata dei prodotti e la coda Koala](saas-catalogo-centrale.md), il [profilo di prova su Ubuntu](saas-orbstack.md) e i [test di propagazione su tre negozi](saas-fase-5.md). Il riferimento per questi ultimi è il commit `b00ca12`.
+
 ## Procedura obbligatoria di chiusura di ogni fase
 
 1. Verificare i criteri di uscita e aggiornare le caselle con evidenze e limiti. Rivedere il diff completo, inclusi file nuovi, configurazione, migrazioni e compatibilità in modalità single.
@@ -103,6 +109,7 @@ Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limita
 
 ### 9 · Vendita automatizzata
 
-- [x] Registrazione, prova, piani, pagamenti ricorrenti, fatturazione piattaforma, variazioni di piano, moduli aggiuntivi, scadenze, assistenza e distribuzione dei negozi su più VPS.
+- [x] In ambiente di prova, verificare registrazione, prova, piani, rinnovi, esportazione fatture, variazioni di piano, moduli, scadenze, assistenza e distribuzione su due nodi logici.
+- [ ] Prima del lancio automatizzato, validare incassi reali, fatturazione fiscale, gestione degli insoluti e distribuzione su VPS distinte.
 
 [Configurazione, prove e audit della fase 9](saas-fase-9.md). Attivazione assistita, rinnovi in modalità test, fatture per verifica manuale e distribuzione provata su due nodi logici. Nessun incasso reale o deploy.

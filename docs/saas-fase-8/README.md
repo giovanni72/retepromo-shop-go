@@ -45,6 +45,10 @@ python3 scripts/report-platform.py /tmp/rp-capacity docs/saas-fase-8
 | 16/32 | 50 | 1792 | 0 | 224.0 | 45.5 | 50.6 | 7.2 → 14.1 | 48.5 | 1828 → 2239 | 1407 | 731 | 26 | 6 | 23 |
 | 16/32 | 100 | 1835 | 0 | 229.4 | 44.7 | 49.3 | 6.2 → 13.3 | 47.4 | 3430 → 3708 | 1675 | 1446 | 25 | 6 | 23 |
 
+## Prova separata di importazione massiva
+
+Il [collaudo della propagazione](../saas-fase-5.md) usa un feed simulato di 1.000 prodotti e tre database negozio. Misura il tempo di aggiornamento di tutti gli articoli, il picco di memoria del container e la crescita dei database. Il benchmark HTTP qui sopra misura invece le risposte delle vetrine con SSR e attività in background. Per dimensionare la VPS resta da misurare il carico simultaneo con immagini, code e cataloghi di dimensioni realistiche.
+
 ## Indicazioni per il pilota
 
 Le 16 misure comprendono 25.292 richieste e 358 cicli in background. Nessun errore osservato, nessun HTML privo di titolo SSR e nessun titolo di un altro negozio. Il picco campionato è stato di 41 connessioni PostgreSQL complessive e 5 connessioni aperte nel pool di lettura del registro. Il budget per il pool resta indipendente dal numero totale di negozi. Con più di sei domini simultaneamente occupati il gateway può rifiutare richieste con 503. Lo scenario misurato non raggiunge tale concorrenza.

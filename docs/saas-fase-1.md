@@ -1,5 +1,7 @@
 # Fase 1 · Inventario e confini del negozio
 
+> Documento storico della fase 1. Per l'architettura SaaS attiva e la separazione dei database consulta la [guida alla piattaforma](guida-piattaforma-saas.md).
+
 Riferimento iniziale 4cb298c. L'inventario descrive responsabilità e percorsi da convertire. Non certifica ancora l'isolamento tra database. In questa fase la sola configurazione avviabile è `SHOP_MODE=single`, predefinita anche senza la variabile. Il bootstrap rifiuta `saas` senza registro e i valori sconosciuti prima di servire richieste o elaborare code.
 
 ## Decisione di isolamento

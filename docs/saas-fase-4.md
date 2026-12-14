@@ -12,6 +12,10 @@ Il normale editor permette prodotti propri e modifiche locali. Il ripristino di 
 
 Lo scollegamento richiede conferma esplicita e media.write. Copia nella libreria privata le immagini ereditate, mantiene i valori personalizzati, acquisisce le descrizioni e lascia un prodotto indipendente in bozza con codici locali. L'esclusione evita che la successiva sincronizzazione automatica lo ricrei. Conservare il backup del singolo negozio e il catalogo centrale secondo le procedure delle fasi precedenti.
 
+## Ritiri e rientri
+
+Un prodotto assente alla fine della sincronizzazione completa passa in bozza con offerta ritirata. Al rientro dello stesso articolo il negoziante decide quando ripubblicare la scheda. Una variante temporaneamente assente conserva la precedente esclusione se riappare con lo stesso ID. Se il rincaro interessa solo una variante esclusa, il blocco del suo prezzo lascia pubblicate le altre varianti sicure. Vedi le [prove di rientro e sottocosto](saas-fase-5.md).
+
 ## Audit del 14 dicembre 2026
 
 Verificati permessi lato server, isolamento tra tre account con ID ed email coincidenti, assenza dei costi di prova nelle risposte pubbliche, conferma e versioni delle modifiche, ripetizione del job, ripristino dei campi, copia delle immagini e regressioni single. Correzioni apportate durante la fase includono lettura separata della versione del prodotto, aggiornamento delle varianti nuove, ripristino dei riferimenti di categoria e marchio, verifica dei prezzi in pubblicazione singola e massiva e gestione dei caratteri speciali nella ricerca.

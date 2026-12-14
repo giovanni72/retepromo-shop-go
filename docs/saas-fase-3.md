@@ -2,6 +2,8 @@
 
 ## Importazione
 
+Per avviare un'importazione dal pannello segui la [configurazione della coda Koala](saas-catalogo-centrale.md). Il profilo descritto qui è comune al comando diretto e al processo che esegue le richieste in coda. La pubblicazione centrale precede la [sincronizzazione separata dei negozi](saas-fase-4.md).
+
 Con SHOP_MODE=saas riservare CATALOG_WRITER_URL al processo di importazione. Creare un database PostgreSQL dedicato retepromo_catalog (eventuale suffisso di ambiente), eseguire `laravel catalog:init` come proprietario e concedere a un ruolo separato CONNECT al database, USAGE sullo schema public e SELECT sulle tabelle. Usare quel ruolo in CATALOG_READER_URL. La creazione revoca i permessi PUBLIC sul database. Il gateway rifiuta la presenza di CATALOG_WRITER_URL. Con SHOP_MODE=single resta attivo il flusso autonomo esistente.
 
 Il comando `laravel catalog:import-koala /percorso/privato/fornitore.json ID_OPERAZIONE` richiede il modulo Koala verificato e abilitato in SHOP_MODULE_ROOT. Aggiornare insieme il modulo e il binario che ne legge le risposte. Il connettore deve restituire product_configurable_id, ora presente come id nel protocollo. Le varianti senza ID vengono rifiutate dal catalogo centrale. Non sono stati installati o pubblicati pacchetti.

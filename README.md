@@ -5,6 +5,8 @@ E-commerce per abbigliamento e gadget personalizzati, sviluppato con Laravel for
 - **SaaS** (`SHOP_MODE=saas`). Il dominio seleziona il negozio prima dell'autenticazione. Ogni commerciante ha il proprio database, amministratori, clienti, ordini, media privati, prezzi e assortimento. L'archivio fornitori e le immagini comuni si condividono tra negozi.
 - **Negozio singolo** (`SHOP_MODE=single`, predefinito). La demo Docker e i comandi di amministrazione tradizionali descritti sotto riguardano questa modalità.
 
+**[Guida alla piattaforma SaaS](docs/guida-piattaforma-saas.md)** · Attivazione di un negozio, diagramma dei database, catalogo Koala, prezzi, ordini, diagnosi degli aggiornamenti e percorso verso il pilota.
+
 ## Prova SaaS su Ubuntu OrbStack
 
 Sul Mac apri **RetePromo SaaS.command** dalla Scrivania. Il collegamento avvia un profilo Chrome dedicato ai tre negozi e al pannello centrale. Le istruzioni per le credenziali, gli scenari e i controlli dei servizi sono nella [guida della demo](docs/saas-orbstack.md). La precedente installazione sulla porta 8000 rimane indipendente.
