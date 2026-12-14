@@ -39,10 +39,11 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 excludes: [koalaImportRoutes.products],
             },
             {
-                label: t('Marchi', 'Brands'),
-                href: '/admin/catalog/brands',
-                permission: ['brands.read'],
+                label: t('Catalogo fornitori', 'Supplier catalog'),
+                href: '/admin/catalog/suppliers',
+                permission: ['products.write'],
             },
+            { label: t('Marchi', 'Brands'), href: '/admin/catalog/brands', permission: ['brands.read'] },
             {
                 label: t('Categorie', 'Categories'),
                 href: '/admin/catalog/categories',
@@ -159,6 +160,15 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     },
 ]);
 function showLink(item: AdminNavLink) {
+    if (item.href === '/admin/catalog/suppliers') return page.props.supplierCatalog && can('products.write');
+    if (
+        page.props.managedShop &&
+        (item.href === koalaImportRoutes.settings ||
+            item.href === koalaImportRoutes.index ||
+            item.href === '/admin/modules' ||
+            item.href === '/admin/updates')
+    )
+        return false;
     return (!item.owner || page.props.admin?.owner) && (!item.permission || can(...item.permission));
 }
 

@@ -85,6 +85,20 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 	for i := range cards {
 		ids[i] = cards[i].ID
 	}
+	shared, err := SharedProducts(ctx, ids, shoplocale.Current(ctx))
+	if err != nil {
+		return err
+	}
+	for i := range cards {
+		if source, ok := shared[cards[i].ID]; ok {
+			if cards[i].Image == "" {
+				cards[i].Image = source.Thumbnail
+			}
+			if cards[i].Name == source.InheritedName {
+				cards[i].Name = source.Name
+			}
+		}
+	}
 	colors, err := cardColors(ctx, ids)
 	if err != nil {
 		return err

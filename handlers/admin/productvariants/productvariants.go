@@ -236,6 +236,9 @@ func Destroy(r *web.Request) *web.Response {
 func touchProduct(ctx context.Context, product models.CatalogProduct) error {
 	values := db.Values{"updated_at": date.Now(ctx), "revision": product.Revision + 1}
 	if product.Status == models.CatalogPublished {
+		if err := catalog.CheckOfferPublication(ctx, product.ID, true, 0); err != nil {
+			return err
+		}
 		active, err := variants.WhereEq("product_id", product.ID).WhereEq("active", true).Exists(ctx)
 		if err != nil {
 			return err

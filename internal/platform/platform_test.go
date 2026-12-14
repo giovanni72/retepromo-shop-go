@@ -73,6 +73,7 @@ func TestPlatform(t *testing.T) {
 	check(err)
 	defer reader.Close()
 	check(reader.checkReader(ctx, config.NewEnv(vars)))
+	reader.catalog = r.catalog
 	g := &gateway{registry: reader, limit: 3, stores: map[string]*pair{}}
 	defer g.sweep(context.Background(), true)
 	srv := httptest.NewServer(g)
@@ -156,7 +157,7 @@ func TestPlatform(t *testing.T) {
 		body, err := io.ReadAll(res.Body)
 		res.Body.Close()
 		check(err)
-		if res.StatusCode != 200 || !strings.Contains(string(body), s.Domain) {
+		if res.StatusCode != 200 || !strings.Contains(string(body), s.Domain) || strings.Contains(string(body), "10.12340") {
 			t.Errorf("identity %s %d %.150s", s.Domain, res.StatusCode, body)
 		}
 		values, err := r.settings(s)
@@ -227,7 +228,167 @@ func TestPlatform(t *testing.T) {
 			t.Fatalf("admin replay %s %d", s.Domain, res.StatusCode)
 		}
 	}
+	for _, authorized := range []bool{false, true} {
+		req, err := http.NewRequest("GET", srv.URL+"/admin/catalog/suppliers?supplier=supplier&brand=7&q=maglia&category=Sport", nil)
+		check(err)
+		req.Host = a.Domain
+		req.Header.Set("X-Inertia", "true")
+		req.Header.Set("X-Inertia-Version", version)
+		if authorized {
+			for _, c := range login.Cookies() {
+				req.AddCookie(c)
+			}
+		}
+		res, err := srv.Client().Do(req)
+		check(err)
+		body, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		check(err)
+		if authorized && (res.StatusCode != 200 || !strings.Contains(string(body), "10.12340")) {
+			t.Fatalf("catalog status %d %.150s", res.StatusCode, body)
+		}
+		if !authorized && (res.StatusCode == 200 || strings.Contains(string(body), "10.12340")) {
+			t.Fatal("supplier pricing available without login")
+		}
+	}
+	payload := fmt.Sprintf(`{"supplier":"supplier","version":0,"revision":%d,"automatic":false,"confirm":true,"changes":[{"id":99,"enabled":true,"excluded":[74]}]}`, second)
+	req, err = http.NewRequest("PUT", srv.URL+"/admin/catalog/suppliers", strings.NewReader(payload))
+	check(err)
+	req.Host = a.Domain
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	req.Header.Set("Origin", "http://"+a.Domain)
+	for _, c := range login.Cookies() {
+		req.AddCookie(c)
+	}
+	save, err := srv.Client().Do(req)
+	check(err)
+	output, err := io.ReadAll(save.Body)
+	save.Body.Close()
+	check(err)
+	if save.StatusCode != 302 && save.StatusCode != 303 {
+		t.Fatalf("save %d %.240s", save.StatusCode, output)
+	}
+	for _, shop := range stores {
+		settings, err := r.settings(shop)
+		check(err)
+		conn, err := pgx.Connect(ctx, settings["DATABASE_URL"])
+		check(err)
+		var count int
+		check(conn.QueryRow(ctx, `SELECT count(*) FROM shop_offers o JOIN catalog_products p ON o.product_id=p.id JOIN catalog_variants v ON p.id=v.product_id WHERE o.enabled AND p.status='draft' AND NOT v.active AND p.description='' AND p.price_cents=0`).Scan(&count))
+		conn.Close(ctx)
+		if (shop == a && count != 1) || (shop != a && count != 0) {
+			t.Fatalf("selection %s %d", shop.Domain, count)
+		}
+	}
+	bSettings, err := r.settings(b)
+	check(err)
+	bConn, err := pgx.Connect(ctx, bSettings["DATABASE_URL"])
+	check(err)
+	_, err = bConn.Exec(ctx, "INSERT INTO shop_suppliers(supplier,automatic) VALUES('supplier',true)")
+	check(err)
+	for range 2 {
+		for _, store := range stores {
+			_, err = r.command(ctx, []string{"tenant:reconcile", store.ID}, "", "")
+			check(err)
+		}
+	}
+	thirdSettings, err := r.settings(stores[2])
+	check(err)
+	third, err := pgx.Connect(ctx, thirdSettings["DATABASE_URL"])
+	check(err)
+	_, err = third.Exec(ctx, "INSERT INTO shop_suppliers(supplier,automatic) VALUES('supplier',true)")
+	check(err)
+	third.Close(ctx)
+	_, err = r.command(ctx, []string{"tenant:reconcile", stores[2].ID}, "", "")
+	check(err)
+	for index, shop := range stores {
+		settings, err := r.settings(shop)
+		check(err)
+		conn, err := pgx.Connect(ctx, settings["DATABASE_URL"])
+		check(err)
+		display := fmt.Sprintf("Maglia locale %d", index)
+		var slug string
+		check(conn.QueryRow(ctx, `UPDATE catalog_products SET name=$1,status='published',tax_class_id=(SELECT min(id) FROM catalog_tax_classes WHERE active) WHERE id IN (SELECT product_id FROM shop_offers WHERE original_id=99) RETURNING slug`, display).Scan(&slug))
+		_, err = conn.Exec(ctx, "UPDATE store_identity SET indexing_enabled=true; UPDATE catalog_variants SET price_cents=1450,stock=50,active=true")
+		check(err)
+		conn.Close(ctx)
+		for _, path := range []string{"/products/" + slug, "/products", "/sitemap-products.xml"} {
+			request, err := http.NewRequest("GET", srv.URL+path, nil)
+			check(err)
+			request.Host = shop.Domain
+			sitemap := strings.Contains(path, "sitemap")
+			if !sitemap {
+				request.Header.Set("X-Inertia", "true")
+				request.Header.Set("X-Inertia-Version", version)
+			}
+			response, err := srv.Client().Do(request)
+			check(err)
+			raw, err := io.ReadAll(response.Body)
+			response.Body.Close()
+			check(err)
+			body := string(raw)
+			if response.StatusCode != 200 || strings.Contains(body, "10.12340") || strings.Contains(body, "11.50") || (!sitemap && (!strings.Contains(body, display) || !strings.Contains(body, "/supplier-media/"))) || (sitemap && !strings.Contains(body, slug)) {
+				t.Fatalf("shared %s %d %.190s", path, response.StatusCode, body)
+			}
+		}
+	}
+	var active int
+	check(bConn.QueryRow(ctx, "SELECT count(*) FROM shop_offers o JOIN catalog_variants v USING(product_id) WHERE o.enabled AND v.active").Scan(&active))
+	bConn.Close(ctx)
+	if active != 1 {
+		t.Fatal("automatic assortment not applied exactly once")
+	}
+	extendCatalog(t, dsn)
+	_, err = r.command(ctx, []string{"tenant:reconcile", b.ID}, "", "")
+	check(err)
+	updated, err := pgx.Connect(ctx, bSettings["DATABASE_URL"])
+	check(err)
+	var preserved string
+	var variants int
+	check(updated.QueryRow(ctx, `SELECT p.name,count(*) FROM catalog_products p JOIN catalog_variants v ON p.id=v.product_id GROUP BY p.name`).Scan(&preserved, &variants))
+	updated.Close(ctx)
+	if preserved != "Maglia locale 1" || variants != 2 {
+		t.Fatalf("update %s %d", preserved, variants)
+	}
 	valuesA, err := r.settings(a)
+	check(err)
+	local, err := pgx.Connect(ctx, valuesA["DATABASE_URL"])
+	check(err)
+	var productID int64
+	check(local.QueryRow(ctx, "SELECT product_id FROM shop_offers WHERE original_id=99").Scan(&productID))
+	_, err = local.Exec(ctx, "UPDATE catalog_products SET name='Personalizzato' WHERE id=$1", productID)
+	check(err)
+	for _, field := range []string{"name", "detach"} {
+		var version, productVersion int64
+		check(local.QueryRow(ctx, "SELECT version FROM shop_suppliers WHERE supplier='supplier'").Scan(&version))
+		check(local.QueryRow(ctx, "SELECT revision FROM catalog_products WHERE id=$1", productID).Scan(&productVersion))
+		body := fmt.Sprintf(`{"supplier":"supplier","version":%d,"original":99,"product":%d,"product_version":%d,"field":%q,"confirm":true}`, version, productID, productVersion, field)
+		change, err := http.NewRequest("PUT", srv.URL+"/admin/catalog/suppliers", strings.NewReader(body))
+		check(err)
+		change.Host = a.Domain
+		change.Header = req.Header.Clone()
+		res, err := srv.Client().Do(change)
+		check(err)
+		data, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		check(err)
+		if res.StatusCode != 302 && res.StatusCode != 303 {
+			t.Fatalf("%s %d %.150s", field, res.StatusCode, data)
+		}
+		var name string
+		check(local.QueryRow(ctx, "SELECT name FROM catalog_products WHERE id=$1", productID).Scan(&name))
+		if name != "Maglia" {
+			t.Fatal("restore name failed")
+		}
+	}
+	var detached bool
+	check(local.QueryRow(ctx, "SELECT media_id IS NOT NULL AND NOT EXISTS(SELECT FROM shop_offers WHERE product_id=$1) FROM catalog_products WHERE id=$1", productID).Scan(&detached))
+	local.Close(ctx)
+	if !detached {
+		t.Fatal("detached product did not retain media")
+	}
 	check(err)
 	for _, other := range []string{b.Database, "retepromo_platform_test"} {
 		cross, err := pgx.Connect(ctx, strings.Replace(valuesA["DATABASE_URL"], "/"+a.Database+"?", "/"+other+"?", 1))

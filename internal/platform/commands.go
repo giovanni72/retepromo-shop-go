@@ -16,6 +16,7 @@ import (
 
 	"app/bootstrap"
 	"app/internal/sharedcatalog"
+	"app/support/catalogimport"
 	"app/support/tenancy"
 )
 
@@ -95,7 +96,10 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 	}
 	switch cmd {
 	case "tenant:reconcile":
-		return nil, r.reconcile(ctx, s)
+		if err := r.reconcile(ctx, s); err != nil {
+			return nil, err
+		}
+		return nil, r.runStore(ctx, s, "tenant:reconcile")
 	case "tenant:status":
 		return s, nil
 	case "tenant:suspend":
@@ -108,7 +112,10 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 		err := r.runStore(ctx, s, cmd)
 		if cmd == "tenant:schedule" && r.catalog != nil {
 			now := time.Now().UTC()
-			err = errors.Join(err, r.syncEvents(ctx, s, now.Hour() == 0 && now.Minute() == 0))
+			if syncErr := r.syncEvents(ctx, s, now.Hour() == 0 && now.Minute() == 0); syncErr != nil {
+				return nil, errors.Join(err, syncErr)
+			}
+			err = errors.Join(err, r.runStore(ctx, s, "tenant:reconcile"))
 		}
 		return nil, err
 	case "tenant:migrate", "tenant:backup", "tenant:restore":
@@ -157,6 +164,9 @@ func (r *Registry) runStore(ctx context.Context, s Store, cmd string) error {
 		args = []string{"admin:setup-code"}
 	}
 	ctx = tenancy.WithStore(ctx, tenancy.TenantContext{ID: s.ID, Origin: settings["APP_URL"]})
+	if cmd == "tenant:reconcile" {
+		return catalogimport.RefreshOffers(sharedcatalog.WithReader(app.Context(ctx), r.catalog))
+	}
 	return app.Call(ctx, console.New(os.Stdin, os.Stdout, os.Stderr), args...)
 }
 

@@ -57,6 +57,7 @@ func ShopBare(route *routing.Router, _ *config.Config) {
 func Shop(route *routing.Router, _ *config.Config) {
 	route.Get("/module-assets/product-configurator/{digest}/{file}", moduleassets.Show)
 	route.Get("/catalog-media/{file}/{size}", products.Image)
+	route.Get("/supplier-media/{product}/{digest}", products.SupplierImage)
 	for _, surface := range []*routing.Router{route, route.Prefix("/en").Name("en."), route.Prefix("/it").Name("it.")} {
 		surface.Middleware(web.MiddlewareFunc(storefront.Localized)).Group(shopPublicRoutes)
 	}

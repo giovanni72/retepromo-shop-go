@@ -21,6 +21,7 @@ import (
 
 // The supplier mapping is explicit because a Koala manufacturer is a brand.
 type Feed struct {
+	Categories       map[int64]string   `json:"categories"`
 	Currency         string             `json:"currency"`
 	DocumentRoot     string             `json:"document_root"`
 	Documents        map[int64][]string `json:"documents"`
@@ -36,6 +37,7 @@ type Asset struct {
 	Thumbnail string
 }
 type Item struct {
+	Category string
 	Currency string
 	Brand    k.Brand
 	Product  k.Product
@@ -111,7 +113,7 @@ func (b *batch) add(ctx context.Context, brand k.Brand, p k.Product) error {
 	if err := validate(p); err != nil {
 		return fmt.Errorf("prodotto %d: %w", p.ID, err)
 	}
-	item := Item{Currency: b.feed.Currency, Brand: brand, Product: p, Assets: map[string]Asset{}}
+	item := Item{Category: strings.TrimSpace(b.feed.Categories[p.ID]), Currency: b.feed.Currency, Brand: brand, Product: p, Assets: map[string]Asset{}}
 	paths := append([]string{brand.Logo, p.Image}, p.Gallery...)
 	for _, v := range p.Variants {
 		paths = append(paths, v.Image)

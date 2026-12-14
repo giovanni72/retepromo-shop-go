@@ -1,0 +1,467 @@
+package catalogimport
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/internal/sharedcatalog"
+	"app/support/catalog"
+)
+
+var suppliers = db.Table("shop_suppliers")
+var offers = db.Table("shop_offers")
+var links = db.Table("shop_offer_variants")
+
+type Supplier struct {
+	Code      string `json:"-" db:"supplier"`
+	Synced    int64  `json:"synced"`
+	CursorID  int64  `json:"cursor_id"`
+	Automatic bool   `json:"automatic"`
+	Version   int64  `json:"version"`
+	Revision  int64  `json:"revision"`
+}
+type Offer struct {
+	InheritedCategory *int64           `json:"-" db:"inherited_category"`
+	InheritedBrand    *int64           `json:"-" db:"inherited_brand"`
+	Revision          int64            `json:"-" db:"revision"`
+	ProductVersion    int64            `json:"product_version" db:"-"`
+	OriginalID        int64            `json:"original_id"`
+	ProductID         *int64           `json:"product_id"`
+	Enabled           bool             `json:"enabled"`
+	Excluded          db.JSON[[]int64] `json:"excluded"`
+	InheritedName     string           `json:"-" db:"inherited_name"`
+}
+type Change struct {
+	ID       int64   `json:"id"`
+	Enabled  bool    `json:"enabled"`
+	Excluded []int64 `json:"excluded"`
+}
+
+func Selection(ctx context.Context, supplier string, ids []int64) (Supplier, []Offer, error) {
+	s, err := suppliers.WhereEq("supplier", supplier).First[Supplier](ctx)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return s, nil, err
+	}
+	if len(ids) == 0 {
+		return s, []Offer{}, nil
+	}
+	rows, err := offers.WhereEq("supplier", supplier).WhereIn("original_id", ids).Get[Offer](ctx)
+	if err != nil || len(rows) == 0 {
+		return s, rows, err
+	}
+	versions, err := products.WhereIn("id", offers.WhereEq("supplier", supplier).WhereIn("original_id", ids).Select("product_id")).Select("id", "revision").Get[struct {
+		ID       int64
+		Revision int64
+	}](ctx)
+	if err != nil {
+		return s, nil, err
+	}
+	byID := map[int64]int64{}
+	for _, p := range versions {
+		byID[p.ID] = p.Revision
+	}
+	for i, row := range rows {
+		if row.ProductID != nil {
+			rows[i].ProductVersion = byID[*row.ProductID]
+		}
+	}
+	return s, rows, err
+}
+
+func SelectOffers(ctx context.Context, supplier string, rev, version int64, auto bool, changes []Change) error {
+	c := sharedcatalog.Reader(ctx)
+	if c == nil || rev <= 0 || len(changes) > 100 {
+		return catalog.Invalid("supplier", "Selezione non valida.")
+	}
+	latest, err := c.Latest(ctx, supplier)
+	if err != nil {
+		return err
+	}
+	if latest != rev {
+		return catalog.Invalid("supplier", "Catalogo aggiornato. Ricarica la selezione.")
+	}
+	ids := make([]int64, 0, len(changes))
+	for _, ch := range changes {
+		if ch.ID <= 0 || slices.Contains(ids, ch.ID) || len(ch.Excluded) > 2000 {
+			return catalog.Invalid("supplier", "Selezione non valida.")
+		}
+		ids = append(ids, ch.ID)
+	}
+	batch, err := c.Batch(ctx, rev, ids)
+	if err != nil {
+		return err
+	}
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := suppliers.InsertOrIgnore(ctx, db.Values{"supplier": supplier}); err != nil {
+			return err
+		}
+		current, err := suppliers.WhereEq("supplier", supplier).LockForUpdate().First[Supplier](ctx)
+		if err != nil {
+			return err
+		}
+		if current.Version != version || current.Revision > rev {
+			return catalog.Invalid("supplier", "Selezione modificata. Ricarica la pagina.")
+		}
+		if _, err := db.Table("shop_catalog_revisions").InsertOrIgnore(ctx, db.Values{"revision": rev}); err != nil {
+			return err
+		}
+		for _, ch := range changes {
+			item, ok := batch[ch.ID]
+			if !ok {
+				return catalog.Invalid("supplier", "Articolo non disponibile.")
+			}
+			if err := saveOffer(ctx, supplier, rev, ch, item); err != nil {
+				return err
+			}
+		}
+		_, err = suppliers.WhereEq("supplier", supplier).Update(ctx, db.Values{"automatic": auto, "version": version + 1, "revision": rev, "cursor_id": 0, "synced": 0})
+		return err
+	})
+}
+
+func saveOffer(ctx context.Context, supplier string, rev int64, ch Change, item sharedcatalog.Item) error {
+	p := item.Product
+	key := db.Values{"supplier": supplier, "original_id": ch.ID}
+	q := offers.WhereEq("supplier", supplier).WhereEq("original_id", ch.ID)
+	previous, err := q.First[Offer](ctx)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	valid := map[int64]bool{}
+	for _, v := range p.Variants {
+		valid[v.ID] = true
+	}
+	for _, id := range ch.Excluded {
+		if !valid[id] {
+			return catalog.Invalid("supplier", "Variante non disponibile.")
+		}
+		delete(valid, id)
+	}
+	if ch.Excluded == nil {
+		ch.Excluded = []int64{}
+	}
+	name := strings.TrimSpace(p.Italian.Name)
+	if name == "" {
+		name = strings.TrimSpace(p.English.Name)
+	}
+	values := db.Values{"revision": rev, "enabled": ch.Enabled, "excluded": db.NewJSON(ch.Excluded), "retired": false, "inherited_name": name}
+	if !ch.Enabled && previous.ProductID == nil {
+		return offers.UpdateOrInsert(ctx, key, values)
+	}
+	category, err := offerReference(ctx, "catalog_categories", supplier, item.Category, item.Category)
+	if err != nil {
+		return err
+	}
+	brand, err := offerReference(ctx, "catalog_brands", supplier, strconv.FormatInt(item.Brand.ID, 10), item.Brand.Name)
+	if err != nil {
+		return err
+	}
+	values["inherited_category"] = category
+	values["inherited_brand"] = brand
+	if previous.ProductID == nil && ch.Enabled {
+		id, err := createOfferDraft(ctx, supplier, item, valid, name, category, brand)
+		if err != nil {
+			return err
+		}
+		values["product_id"] = id
+		if err := offers.UpdateOrInsert(ctx, key, values); err != nil {
+			return err
+		}
+		for _, v := range p.Variants {
+			vid, err := variants.WhereEq("product_id", id).WhereEq("sku", offerCode(supplier, p.ID, v.ID)).Value[int64](ctx, "id")
+			if err != nil {
+				return err
+			}
+			if err = links.Insert(ctx, db.Values{"product_id": id, "original_id": v.ID, "variant_id": vid}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if previous.ProductID != nil {
+		id := *previous.ProductID
+		product, err := catalog.ProductForUpdate(ctx, id)
+		if err != nil {
+			return err
+		}
+		if ch.Enabled && (previous.Revision != rev || !previous.Enabled) {
+			if err := extendVariants(ctx, id, supplier, item, valid); err != nil {
+				return err
+			}
+		}
+		fields := db.Values{"revision": product.Revision + 1, "updated_at": date.Now(ctx)}
+		if !ch.Enabled {
+			fields["status"] = "draft"
+		}
+		if sameReference(product.CategoryID, previous.InheritedCategory) {
+			fields["category_id"] = category
+		}
+		if sameReference(product.BrandID, previous.InheritedBrand) {
+			fields["brand_id"] = brand
+		}
+		if product.Name == previous.InheritedName {
+			fields["name"] = name
+		}
+		if _, err = products.WhereEq("id", id).Update(ctx, fields); err != nil {
+			return err
+		}
+		if _, err = variants.WhereIn("id", links.WhereEq("product_id", id).Select("variant_id")).Update(ctx, db.Values{"active": false}); err != nil {
+			return err
+		}
+		for _, v := range p.Variants {
+			_, err = variants.WhereIn("id", links.WhereEq("product_id", id).WhereEq("original_id", v.ID).Select("variant_id")).Update(ctx, db.Values{"active": ch.Enabled && valid[v.ID] && v.Active})
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if previous.ProductID != nil && ch.Enabled && len(p.Variants) > 0 {
+		active := variants.WhereEq("product_id", *previous.ProductID).WhereEq("active", true)
+		count, err := active.Count(ctx)
+		if err != nil {
+			return err
+		}
+		noPrice, err := active.WhereEq("price_cents", 0).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if count == 0 || noPrice {
+			if _, err := products.WhereEq("id", *previous.ProductID).Update(ctx, db.Values{"status": "draft"}); err != nil {
+				return err
+			}
+		}
+	}
+	return offers.UpdateOrInsert(ctx, key, values)
+}
+
+func offerCode(supplier string, id, variant int64) string {
+	digest := sha256.Sum256([]byte("koala/" + supplier))
+	return fmt.Sprintf("K-%X-%d-%d", digest[:8], id, variant)
+}
+
+func createOfferDraft(ctx context.Context, supplier string, item sharedcatalog.Item, valid map[int64]bool, name string, category, brand *int64) (int64, error) {
+	p := item.Product
+	code := offerCode(supplier, p.ID, 0)
+	draft := Product{Model: code, Slug: strings.ToLower(code), Price: "0", MinimumQuantity: max(1, p.Minimum), Packs: max(1, p.Packs)}
+	draft.Name = name
+	draft.CategoryID = category
+	draft.BrandID = brand
+	if err := offerAxes(ctx, &draft, supplier, item, valid); err != nil {
+		return 0, err
+	}
+	plan, err := planProduct(ctx, draft, map[string]bool{}, false)
+	if err != nil {
+		return 0, err
+	}
+	return createProduct(ctx, plan)
+}
+
+// RefreshOffers handles one bounded page per supplier. The cursor and drafts
+// advance together, so a failed page can be retried after a catalog outage.
+func RefreshOffers(ctx context.Context) error {
+	c := sharedcatalog.Reader(ctx)
+	if c == nil {
+		return errors.New("catalogo non configurato")
+	}
+	stores, err := suppliers.Get[Supplier](ctx)
+	if err != nil {
+		return err
+	}
+	var problems []error
+	for _, s := range stores {
+		if err := refreshSupplier(ctx, c, s); err != nil {
+			problems = append(problems, err)
+		}
+	}
+	return errors.Join(problems...)
+}
+
+func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) error {
+	rev, err := c.Latest(ctx, s.Code)
+	if err != nil {
+		return err
+	}
+	if rev == 0 || rev < s.Revision {
+		return errors.New("revisione catalogo mancante")
+	}
+	if rev == s.Synced {
+		return nil
+	}
+	cursor := s.CursorID
+	if rev != s.Revision {
+		cursor = 0
+	}
+	ids, err := c.IDs(ctx, rev, cursor)
+	if err != nil {
+		return err
+	}
+	_, local, err := Selection(ctx, s.Code, ids)
+	if err != nil {
+		return err
+	}
+	selected := map[int64]Offer{}
+	for _, o := range local {
+		selected[o.OriginalID] = o
+	}
+	wanted := []int64{}
+	for _, id := range ids {
+		o, exists := selected[id]
+		if o.Enabled || (!exists && s.Automatic) {
+			wanted = append(wanted, id)
+		}
+	}
+	batch, err := c.Batch(ctx, rev, wanted)
+	if err != nil {
+		return err
+	}
+	if len(batch) != len(wanted) {
+		return errors.New("revisione catalogo incompleta")
+	}
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		q := suppliers.WhereEq("supplier", s.Code)
+		current, err := q.LockForUpdate().First[Supplier](ctx)
+		if err != nil {
+			return err
+		}
+		if s != current {
+			return nil
+		}
+		if _, err := db.Table("shop_catalog_revisions").InsertOrIgnore(ctx, db.Values{"revision": rev}); err != nil {
+			return err
+		}
+		for _, id := range wanted {
+			item := batch[id]
+			ch := Change{ID: id, Enabled: true}
+			for _, v := range item.Product.Variants {
+				if slices.Contains(selected[id].Excluded.V, v.ID) {
+					ch.Excluded = append(ch.Excluded, v.ID)
+				}
+			}
+			if err := saveOffer(ctx, s.Code, rev, ch, item); err != nil {
+				return err
+			}
+		}
+		progress := db.Values{"revision": rev}
+		if len(ids) < 100 {
+			stale := offers.WhereEq("supplier", s.Code).WhereEq("enabled", true).Where("revision", "<", rev)
+			if _, err := products.WhereIn("id", stale.Select("product_id")).Update(ctx, db.Values{"status": "draft", "revision": db.Raw("revision + 1")}); err != nil {
+				return err
+			}
+			if _, err := stale.Update(ctx, db.Values{"retired": true}); err != nil {
+				return err
+			}
+			progress["synced"] = rev
+			progress["cursor_id"] = 0
+		} else {
+			progress["cursor_id"] = ids[len(ids)-1]
+		}
+		_, err = q.Update(ctx, progress)
+		return err
+	})
+}
+
+func sameReference(a, b *int64) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+func offerReference(ctx context.Context, table, supplier, key, name string) (*int64, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, nil
+	}
+	if utf8.RuneCountInString(name) > 120 {
+		return nil, catalog.Invalid("supplier", "Nome categoria o marchio troppo lungo.")
+	}
+	digest := sha256.Sum256([]byte("koala/" + supplier + "/" + key))
+	slug := fmt.Sprintf("supplier-%x", digest[:12])
+	q := db.Table(table)
+	if _, err := q.InsertOrIgnore(ctx, db.Values{"name": name, "slug": slug}); err != nil {
+		return nil, err
+	}
+	id, err := q.WhereEq("slug", slug).Value[int64](ctx, "id")
+	return &id, err
+}
+
+func offerAxes(ctx context.Context, draft *Product, supplier string, item sharedcatalog.Item, valid map[int64]bool) error {
+	p := item.Product
+	color, size := false, false
+	for _, v := range p.Variants {
+		color = color || v.Color != ""
+		size = size || v.Size != ""
+	}
+	if color {
+		draft.NamedAxes = append(draft.NamedAxes, "Colore")
+	}
+	if size {
+		draft.NamedAxes = append(draft.NamedAxes, "Taglia")
+	}
+	for _, v := range p.Variants {
+		row := Variant{SKU: offerCode(supplier, p.ID, v.ID), Price: "0", Active: v.Active && valid[v.ID]}
+		if color {
+			row.ValueNames = append(row.ValueNames, v.Color)
+		}
+		if size {
+			row.ValueNames = append(row.ValueNames, v.Size)
+		}
+		draft.Variants = append(draft.Variants, row)
+	}
+	if err := resolveNamedOptions(ctx, draft); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func extendVariants(ctx context.Context, id int64, supplier string, item sharedcatalog.Item, valid map[int64]bool) error {
+	var draft Product
+	if err := offerAxes(ctx, &draft, supplier, item, valid); err != nil {
+		return err
+	}
+	options, err := catalog.OptionIDs(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !slices.Equal(options, draft.OptionIDs) {
+		return catalog.Invalid("supplier", "Le opzioni del prodotto sono cambiate. Verifica le varianti prima di aggiornare.")
+	}
+	known, err := links.WhereEq("product_id", id).Select("original_id").Get[int64](ctx)
+	if err != nil {
+		return err
+	}
+	seen := map[int64]bool{}
+	for _, original := range known {
+		seen[original] = true
+	}
+	now := date.Now(ctx)
+	for i, v := range item.Product.Variants {
+		if seen[v.ID] {
+			continue
+		}
+		row := draft.Variants[i]
+		fields, err := planVariant(ctx, options, row, row.SKU, map[string]bool{}, false)
+		if err != nil {
+			return err
+		}
+		fields["product_id"] = id
+		fields["created_at"] = now
+		fields["updated_at"] = now
+		vid, err := variants.InsertGetID(ctx, fields)
+		if err != nil {
+			return err
+		}
+		if err = catalog.SaveVariantValues(ctx, vid, row.ValueIDs); err != nil {
+			return err
+		}
+		if err = links.Insert(ctx, db.Values{"product_id": id, "original_id": v.ID, "variant_id": vid}); err != nil {
+			return err
+		}
+	}
+	return nil
+}

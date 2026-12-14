@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -117,4 +118,20 @@ func (r *Registry) syncEvents(ctx context.Context, s Store, full bool) error {
 			return nil
 		}
 	}
+}
+
+func ensureOffers(ctx context.Context, conn *sql.DB) error {
+	for _, stmt := range []string{
+		`CREATE TABLE IF NOT EXISTS shop_suppliers(supplier text PRIMARY KEY,automatic boolean NOT NULL DEFAULT false,version bigint NOT NULL DEFAULT 0,revision bigint NOT NULL DEFAULT 0, synced bigint NOT NULL DEFAULT 0, cursor_id bigint NOT NULL DEFAULT 0)`,
+		`CREATE TABLE IF NOT EXISTS shop_offers(supplier text REFERENCES shop_suppliers(supplier),original_id bigint NOT NULL,product_id bigint UNIQUE REFERENCES catalog_products(id) ON DELETE CASCADE,revision bigint REFERENCES shop_catalog_revisions(revision),enabled boolean NOT NULL,retired boolean NOT NULL DEFAULT false,excluded jsonb NOT NULL DEFAULT '[]',inherited_name text NOT NULL DEFAULT '',inherited_category bigint REFERENCES catalog_categories(id) ON DELETE SET NULL,inherited_brand bigint REFERENCES catalog_brands(id) ON DELETE SET NULL,PRIMARY KEY(supplier,original_id))`,
+		`CREATE TABLE IF NOT EXISTS shop_offer_variants(product_id bigint REFERENCES shop_offers(product_id) ON DELETE CASCADE ON UPDATE CASCADE,original_id bigint NOT NULL,variant_id bigint UNIQUE REFERENCES catalog_variants(id) ON DELETE CASCADE,PRIMARY KEY(product_id,original_id))`,
+		`CREATE INDEX IF NOT EXISTS shop_offer_selection ON shop_offers(supplier,enabled,revision)`,
+		`CREATE INDEX IF NOT EXISTS shop_offer_category ON shop_offers(inherited_category)`,
+		`CREATE INDEX IF NOT EXISTS shop_offer_brand ON shop_offers(inherited_brand)`,
+	} {
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
 }

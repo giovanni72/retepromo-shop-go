@@ -97,6 +97,21 @@ func Show(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	shared, err := storefront.SharedProducts(r, []int64{item.ID}, locale)
+	if err != nil {
+		return web.Abort(503)
+	}
+	source := shared[item.ID]
+	if item.Name == source.InheritedName && source.Name != "" {
+		item.Name = source.Name
+	}
+	if item.Image == "" {
+		item.Image = source.Image
+	}
+	if item.Description == "" && source.Description != "" {
+		item.Description = source.Description
+		item.DescriptionRich = true
+	}
 	if item.DescriptionRich {
 		item.Description, err = storecontent.SanitizeHTML(item.Description)
 		if err != nil {
@@ -113,6 +128,9 @@ func Show(r *web.Request) *web.Response {
 	photos, err := db.Table("catalog_product_images").WhereEq("product_id", item.ID).SelectRaw(storefront.ImageColumn).OrderBy("position").Get[string](r)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if len(photos) == 0 {
+		photos = source.Gallery
 	}
 	english := locale == "en"
 	// The stored position still identifies values in existing links and variants.

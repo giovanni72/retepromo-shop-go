@@ -124,6 +124,11 @@ func (r *Registry) schema(ctx context.Context, s Store, migrate bool) error {
 			return err
 		}
 	}
+	if migrate {
+		if err := ensureOffers(ctx, conn.Pool()); err != nil {
+			return err
+		}
+	}
 	return operations.CheckUpgrade(conn.Context(ctx), true)
 }
 

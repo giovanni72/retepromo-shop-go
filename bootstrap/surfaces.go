@@ -19,6 +19,7 @@ import (
 	"app/handlers/admin/modulepackages"
 	"app/internal/buildidentity"
 	"app/internal/releaseproxy"
+	"app/internal/sharedcatalog"
 	"app/models"
 	"app/routes"
 	"app/services"
@@ -213,6 +214,8 @@ func AdminForStore(id string) laravel.Options {
 	app.Users = []laravel.UserProvider{laravel.Users[models.User](models.AdminUsers{})}
 	configureMiddleware := inertiaMiddleware[models.User](id, func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
+		props["managedShop"] = id != "single"
+		props["supplierCatalog"] = sharedcatalog.Reader(r) != nil
 		props["adminLocale"] = adminaccess.Locale(r)
 		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {
 			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}

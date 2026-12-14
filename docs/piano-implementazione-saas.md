@@ -62,10 +62,12 @@ Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limita
 
 ### 4 · Catalogo fornitori nel pannello
 
-- [ ] Ricerca, filtri per fornitore, marchio e categoria, costi visibili ai soli amministratori autorizzati, anteprima e conferma massiva. Per fornitore scegliere catalogo automatico con esclusioni oppure selezione manuale. Supportare esclusione di varianti.
-- [ ] Salvare offerte con ID locali stabili, collegamenti centrali, eccezioni e indici di ricerca. Recuperare schede comuni in blocco. Aggiornare filtri, navigazione e sitemap. Non replicare testi completi, documenti o immagini comuni in ciascun DB.
-- [ ] Personalizzare testi, SEO, immagini e categorie per campo. Gli aggiornamenti interessano solo i campi ereditati. Consentire ripristino del singolo campo, distacco esplicito con acquisizione dei contenuti e creazione di prodotti propri.
-- [ ] Verificare tre presentazioni dello stesso prodotto. Un guasto al catalogo non cancella le offerte.
+- [x] Ricerca, filtri per fornitore, marchio e categoria, costi visibili ai soli amministratori autorizzati, anteprima e conferma massiva. Per fornitore scegliere catalogo automatico con esclusioni oppure selezione manuale. Supportare esclusione di varianti.
+- [x] Salvare offerte con ID locali stabili, collegamenti centrali, eccezioni e indici di ricerca. Recuperare schede comuni in blocco. Aggiornare filtri, navigazione e sitemap. Non replicare testi completi, documenti o immagini comuni in ciascun DB.
+- [x] Personalizzare testi, SEO, immagini e categorie per campo. Gli aggiornamenti interessano solo i campi ereditati. Consentire ripristino del singolo campo, distacco esplicito con acquisizione dei contenuti e creazione di prodotti propri.
+- [x] Verificare tre presentazioni dello stesso prodotto. Un guasto al catalogo non cancella le offerte.
+
+[Audit e procedura della fase 4](saas-fase-4.md). Catalogo fornitori, offerte locali in bozza e prove HTTP di tre presentazioni dello stesso prodotto.
 
 ### 5 · Prezzi, disponibilità e ordini
 

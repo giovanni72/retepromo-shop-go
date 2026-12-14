@@ -21,9 +21,9 @@ import (
 
 type testKoala struct {
 	k.Connector
-	image                []byte
-	calls                int
-	retired, interrupted bool
+	image                          []byte
+	calls                          int
+	retired, interrupted, extended bool
 }
 
 func (f *testKoala) BrandRows(context.Context, k.Database, bool) ([]k.Brand, error) {
@@ -35,6 +35,10 @@ func (f *testKoala) Page(_ context.Context, _ k.Database, brand, cursor int64, i
 		return k.ProductPage{}, errors.New("source interrupted")
 	}
 	p := k.Product{ID: 99, Model: "M", Kind: "configurable", Italian: k.Translation{Name: "Maglia"}, Price: "10.12340", Image: "catalog/front.png", Gallery: []string{"catalog/other.png"}, Variants: []k.Variant{{ID: 74, SKU: "M-B", Size: "M", Stock: 10, Active: true, Price: "11.50"}}}
+	if f.extended {
+		p.Italian.Name = "Nuovo titolo"
+		p.Variants = append(p.Variants, k.Variant{ID: 75, SKU: "L-B", Size: "L", Price: "9.80", Active: true})
+	}
 	rows := []k.Product{p}
 	if !f.retired {
 		p.ID = 100
@@ -90,7 +94,7 @@ func prepareCatalog(t *testing.T, r *Registry, dsn string) (int64, int64) {
 	for _, name := range []string{"a.pdf", "b.pdf"} {
 		check(os.WriteFile(filepath.Join(root, name), []byte("%PDF-1.4\n%%EOF"), 0600))
 	}
-	feed := sharedcatalog.Feed{Currency: "EUR", ExpectedProducts: 2, DocumentRoot: root, Documents: map[int64][]string{99: {"a.pdf", "b.pdf"}}, Supplier: "supplier", Brands: []int64{7}}
+	feed := sharedcatalog.Feed{Categories: map[int64]string{99: "Sport"}, Currency: "EUR", ExpectedProducts: 2, DocumentRoot: root, Documents: map[int64][]string{99: {"a.pdf", "b.pdf"}}, Supplier: "supplier", Brands: []int64{7}}
 	first, err := catalog.Import(ctx, source, feed, "start")
 	check(err)
 	again, err := catalog.Import(ctx, source, feed, "start")
@@ -135,4 +139,22 @@ func prepareCatalog(t *testing.T, r *Registry, dsn string) (int64, int64) {
 		t.Fatal("missing revision accepted")
 	}
 	return first, second
+}
+
+func extendCatalog(t *testing.T, dsn string) {
+	t.Helper()
+	ctx := t.Context()
+	catalog, err := sharedcatalog.Open(ctx, strings.Replace(dsn, "/retepromo_platform_test?", "/retepromo_catalog_test?", 1), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer catalog.Close()
+	var img bytes.Buffer
+	if err := png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	_, err = catalog.Import(ctx, &testKoala{image: img.Bytes(), retired: true, extended: true}, sharedcatalog.Feed{Supplier: "supplier", Brands: []int64{7}, Currency: "EUR", Categories: map[int64]string{99: "Sport"}}, "extended")
+	if err != nil {
+		t.Fatal(err)
+	}
 }

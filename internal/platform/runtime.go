@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/bootstrap"
+	"app/internal/sharedcatalog"
 )
 
 // Each resident store holds a shared lock until both applications drain.
@@ -209,7 +210,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		reject(503)
 		return
 	}
-	req = req.Clone(ctx)
+	req = req.Clone(sharedcatalog.WithReader(ctx, g.registry.catalog))
 	req.Host = s.Domain
 	req.URL.Host = ""
 	req.URL.Scheme = ""

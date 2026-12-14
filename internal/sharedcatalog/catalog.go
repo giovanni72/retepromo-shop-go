@@ -70,6 +70,18 @@ func (c *Catalog) Init(ctx context.Context) error {
 			}
 		}
 		return nil
+	}}, {Name: "2026_12_14_000002_supplier_search", Run: func(ctx context.Context) error {
+		for _, statement := range []string{
+			`CREATE EXTENSION IF NOT EXISTS pg_trgm`,
+			`CREATE INDEX catalog_shared_search ON catalog_objects USING gin (lower(coalesce(body#>>'{Product,model}','')||' '||coalesce(body#>>'{Product,italian,name}','')||' '||coalesce(body#>>'{Product,english,name}','')) gin_trgm_ops)`,
+			`CREATE INDEX catalog_shared_filters ON catalog_objects ((body->'Brand'->>'id'),(body->>'Category'))`,
+			`CREATE INDEX catalog_shared_content ON catalog_entries (object_digest,revision)`,
+		} {
+			if _, err := db.Exec(ctx, statement); err != nil {
+				return err
+			}
+		}
+		return nil
 	}}}}).Migrate(ctx)
 	return err
 }
