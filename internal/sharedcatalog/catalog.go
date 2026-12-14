@@ -105,7 +105,7 @@ func (c *Catalog) Init(ctx context.Context) error {
 			}
 		}
 		return nil
-	}}}}).Migrate(ctx)
+	}}, {Name: "2026_12_15_000005_variant_keys", Run: variantIdentities}}}).Migrate(ctx)
 	return err
 }
 

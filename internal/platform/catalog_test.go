@@ -80,7 +80,7 @@ func prepareCatalog(t *testing.T, r *Registry, dsn string) (int64, int64) {
 	check(err)
 	defer admin.Close(ctx)
 	password := rand.Text()
-	_, err = admin.Exec(ctx, "CREATE ROLE catalog_test_reader LOGIN PASSWORD '"+password+"';GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_test_reader;GRANT SELECT ON catalog_events,catalog_entries,catalog_objects,catalog_files,catalog_attachments,catalog_retirements,catalog_terms TO catalog_test_reader")
+	_, err = admin.Exec(ctx, "CREATE ROLE catalog_test_reader LOGIN PASSWORD '"+password+"';GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_test_reader;GRANT SELECT ON catalog_events,catalog_entries,catalog_objects,catalog_files,catalog_attachments,catalog_retirements,catalog_terms,catalog_variant_keys TO catalog_test_reader")
 	check(err)
 	addr, err := url.Parse(dsn)
 	check(err)
@@ -145,6 +145,15 @@ func prepareCatalog(t *testing.T, r *Registry, dsn string) (int64, int64) {
 	a := current[99].Assets["catalog/front.png"]
 	if a.Digest == "" || a.Thumbnail == "" || a != current[99].Assets["catalog/other.png"] || retired != 1 || objects != 2 || files > 3 || current[99].Assets["a.pdf"].Digest == "" || current[99].Assets["a.pdf"] != current[99].Assets["b.pdf"] {
 		t.Fatal("content not deduplicated")
+	}
+	keys, err := r.catalog.VariantKeys(ctx, feed.Supplier, first, []int64{99})
+	check(err)
+	next, err := r.catalog.VariantKeys(ctx, feed.Supplier, second, []int64{99})
+	check(err)
+	foreign, err := r.catalog.VariantKeys(ctx, "another", second, []int64{99})
+	check(err)
+	if keys[99][74] < sharedcatalog.FirstSharedVariant || keys[99][74] != next[99][74] || next[99][76] == next[99][74] || len(foreign) != 0 {
+		t.Fatal("identità variante non stabile o non isolata")
 	}
 	if err = r.catalog.Check(ctx, []int64{second + 1}); err == nil {
 		t.Fatal("missing revision accepted")
