@@ -87,7 +87,7 @@ func (r *Registry) syncEvents(ctx context.Context, s Store, full bool) error {
 	if err != nil {
 		return err
 	}
-	defer lock.Close(context.Background())
+	defer releaseLease(lock)
 	values, err := r.settings(s)
 	if err != nil {
 		return err

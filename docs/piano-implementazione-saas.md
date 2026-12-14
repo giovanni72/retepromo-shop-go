@@ -95,9 +95,11 @@ Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limita
 
 ### 8 · Collaudo e pilota
 
-- [ ] shop1.retepromo.test con selezione manuale, shop2 con configuratore e novità automatiche, shop3 con assortimento misto e prezzi propri, tutti sotto retepromo.test.
-- [ ] Testare sessioni, reset, carrelli, cache, SSR, media privati, code, webhook e credenziali incrociate. Verificare esclusioni, aggiornamenti ripetuti, sottocosto, pagamenti, ritiri e storico, backup e recupero isolato.
-- [ ] Simulare 10, 25, 50 e 100 negozi su 2/4, 4/8, 8/16 e 16/32 CPU/GiB includendo database, cache, code, SSR e importazioni nel budget. Misurare P95/P99, errori, RAM nel tempo, spazio, pool e interferenza tra negozi. Aprire il primo pilota solo dopo isolamento, acquisto e recupero verificati.
+- [x] shop1.retepromo.test con selezione manuale, shop2 con configuratore e novità automatiche, shop3 con assortimento misto e prezzi propri, tutti sotto retepromo.test.
+- [x] Testare sessioni, reset, carrelli, cache, SSR, media privati, code, webhook e credenziali incrociate. Verificare esclusioni, aggiornamenti ripetuti, sottocosto, pagamenti, ritiri e storico, backup e recupero isolato.
+- [x] Simulare 10, 25, 50 e 100 negozi su 2/4, 4/8, 8/16 e 16/32 CPU/GiB includendo database, cache, code, SSR e importazioni nel budget. Misurare P95/P99, errori, RAM nel tempo, spazio, pool e interferenza tra negozi. Aprire il primo pilota solo dopo isolamento, acquisto e recupero verificati.
+
+[Pilota locale, misure e audit della fase 8](saas-fase-8/README.md). Nessuna apertura commerciale.
 
 ### 9 · Vendita automatizzata
 

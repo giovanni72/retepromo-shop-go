@@ -79,7 +79,7 @@ func (r *Registry) Create(ctx context.Context, host, admin string) (Store, error
 	if err != nil {
 		return s, err
 	}
-	defer lock.Close(context.Background())
+	defer releaseLease(lock)
 	if err = r.provision(ctx, s, admin); err != nil {
 		return s, err
 	}
@@ -171,7 +171,7 @@ func (r *Registry) change(ctx context.Context, s Store, state string) (Store, er
 		if err != nil {
 			return s, err
 		}
-		defer lock.Close(context.Background())
+		defer releaseLease(lock)
 		if err := r.schema(ctx, s, false); err != nil {
 			return Store{}, err
 		}

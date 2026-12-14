@@ -1,0 +1,2370 @@
+[
+  {
+    "CPU": 2,
+    "Shops": 10,
+    "Requests": 1183,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 22,
+    "BackgroundErrors": 0,
+    "DBBytes": 166490212,
+    "P50": 17.004,
+    "P95": 80.567,
+    "P99": 96.036,
+    "HotP95": 21.675,
+    "OtherP95": 89.283,
+    "HotAloneP95": 11.206,
+    "Rate": 147.875,
+    "Samples": [
+      {
+        "Millis": 14,
+        "Memory": 624250880,
+        "Anonymous": 189046784,
+        "Connections": 15,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 516,
+        "Memory": 677838848,
+        "Anonymous": 238510080,
+        "Connections": 25,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 1017,
+        "Memory": 725291008,
+        "Anonymous": 284483584,
+        "Connections": 26,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 1523,
+        "Memory": 749240320,
+        "Anonymous": 305827840,
+        "Connections": 24,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 2023,
+        "Memory": 773812224,
+        "Anonymous": 328880128,
+        "Connections": 26,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 2525,
+        "Memory": 814157824,
+        "Anonymous": 366792704,
+        "Connections": 23,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 3025,
+        "Memory": 861638656,
+        "Anonymous": 413429760,
+        "Connections": 27,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 3525,
+        "Memory": 869183488,
+        "Anonymous": 420159488,
+        "Connections": 27,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 4026,
+        "Memory": 884871168,
+        "Anonymous": 436019200,
+        "Connections": 27,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 4526,
+        "Memory": 911122432,
+        "Anonymous": 461303808,
+        "Connections": 29,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 5029,
+        "Memory": 923615232,
+        "Anonymous": 473051136,
+        "Connections": 27,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 5529,
+        "Memory": 929386496,
+        "Anonymous": 478654464,
+        "Connections": 27,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 6030,
+        "Memory": 929366016,
+        "Anonymous": 478236672,
+        "Connections": 26,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 6530,
+        "Memory": 937177088,
+        "Anonymous": 485433344,
+        "Connections": 24,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 7031,
+        "Memory": 945016832,
+        "Anonymous": 493166592,
+        "Connections": 26,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 7532,
+        "Memory": 962093056,
+        "Anonymous": 509820928,
+        "Connections": 27,
+        "RegistryOpen": 4,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 2,
+    "Shops": 25,
+    "Requests": 1021,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 20,
+    "BackgroundErrors": 0,
+    "DBBytes": 391275745,
+    "P50": 20.319,
+    "P95": 91.728,
+    "P99": 102.981,
+    "HotP95": 27.376,
+    "OtherP95": 97.871,
+    "HotAloneP95": 11.681,
+    "Rate": 127.625,
+    "Samples": [
+      {
+        "Millis": 0,
+        "Memory": 1346396160,
+        "Anonymous": 522539008,
+        "Connections": 22,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 501,
+        "Memory": 1351901184,
+        "Anonymous": 522043392,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1002,
+        "Memory": 1344167936,
+        "Anonymous": 514068480,
+        "Connections": 20,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1502,
+        "Memory": 1343471616,
+        "Anonymous": 512098304,
+        "Connections": 20,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2003,
+        "Memory": 1343467520,
+        "Anonymous": 510902272,
+        "Connections": 20,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2503,
+        "Memory": 1357664256,
+        "Anonymous": 524791808,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3005,
+        "Memory": 1353580544,
+        "Anonymous": 519725056,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3513,
+        "Memory": 1348124672,
+        "Anonymous": 513884160,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4013,
+        "Memory": 1353281536,
+        "Anonymous": 517799936,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4516,
+        "Memory": 1358290944,
+        "Anonymous": 522674176,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5019,
+        "Memory": 1358970880,
+        "Anonymous": 523202560,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5519,
+        "Memory": 1358868480,
+        "Anonymous": 523714560,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6020,
+        "Memory": 1353515008,
+        "Anonymous": 518541312,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6521,
+        "Memory": 1358663680,
+        "Anonymous": 523517952,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7026,
+        "Memory": 1354010624,
+        "Anonymous": 518549504,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7527,
+        "Memory": 1365991424,
+        "Anonymous": 530051072,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 2,
+    "Shops": 50,
+    "Requests": 896,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 19,
+    "BackgroundErrors": 0,
+    "DBBytes": 765385820,
+    "P50": 22.037,
+    "P95": 106.659,
+    "P99": 141.212,
+    "HotP95": 31.676,
+    "OtherP95": 118.239,
+    "HotAloneP95": 7.164,
+    "Rate": 112,
+    "Samples": [
+      {
+        "Millis": 0,
+        "Memory": 1676025856,
+        "Anonymous": 230592512,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 507,
+        "Memory": 1694371840,
+        "Anonymous": 244957184,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1010,
+        "Memory": 1724502016,
+        "Anonymous": 274321408,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1510,
+        "Memory": 1725706240,
+        "Anonymous": 275894272,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2011,
+        "Memory": 1730396160,
+        "Anonymous": 281145344,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2520,
+        "Memory": 1741148160,
+        "Anonymous": 291643392,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3021,
+        "Memory": 1773608960,
+        "Anonymous": 324030464,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3529,
+        "Memory": 1794924544,
+        "Anonymous": 345776128,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4030,
+        "Memory": 1828872192,
+        "Anonymous": 379162624,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4533,
+        "Memory": 1826062336,
+        "Anonymous": 376561664,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5048,
+        "Memory": 1824686080,
+        "Anonymous": 375267328,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5550,
+        "Memory": 1857048576,
+        "Anonymous": 407203840,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6056,
+        "Memory": 1869979648,
+        "Anonymous": 420261888,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6556,
+        "Memory": 1888366592,
+        "Anonymous": 438599680,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7062,
+        "Memory": 666693632,
+        "Anonymous": 441032704,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7564,
+        "Memory": 716201984,
+        "Anonymous": 433618944,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 2,
+    "Shops": 100,
+    "Requests": 951,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 19,
+    "BackgroundErrors": 0,
+    "DBBytes": 1515315722,
+    "P50": 22.001,
+    "P95": 100.6,
+    "P99": 117.097,
+    "HotP95": 30.193,
+    "OtherP95": 108.147,
+    "HotAloneP95": 9.464,
+    "Rate": 118.875,
+    "Samples": [
+      {
+        "Millis": 1,
+        "Memory": 2121740288,
+        "Anonymous": 451788800,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 503,
+        "Memory": 2120138752,
+        "Anonymous": 445927424,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1005,
+        "Memory": 2119692288,
+        "Anonymous": 446607360,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1507,
+        "Memory": 2124046336,
+        "Anonymous": 449949696,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2009,
+        "Memory": 2128465920,
+        "Anonymous": 452079616,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2512,
+        "Memory": 2125705216,
+        "Anonymous": 448008192,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3015,
+        "Memory": 2124025856,
+        "Anonymous": 443949056,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3516,
+        "Memory": 2118836224,
+        "Anonymous": 435609600,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4019,
+        "Memory": 2132508672,
+        "Anonymous": 447823872,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4521,
+        "Memory": 2135293952,
+        "Anonymous": 449126400,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5021,
+        "Memory": 2139725824,
+        "Anonymous": 451399680,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5524,
+        "Memory": 2140815360,
+        "Anonymous": 451600384,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6028,
+        "Memory": 2145185792,
+        "Anonymous": 454664192,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6533,
+        "Memory": 2139574272,
+        "Anonymous": 448753664,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7035,
+        "Memory": 2142347264,
+        "Anonymous": 450224128,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7536,
+        "Memory": 2137071616,
+        "Anonymous": 444932096,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 4,
+    "Shops": 10,
+    "Requests": 1865,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 25,
+    "BackgroundErrors": 0,
+    "DBBytes": 166776932,
+    "P50": 11.174,
+    "P95": 50.273,
+    "P99": 59.71,
+    "HotP95": 14.506,
+    "OtherP95": 55.859,
+    "HotAloneP95": 10.394,
+    "Rate": 233.125,
+    "Samples": [
+      {
+        "Millis": 2,
+        "Memory": 707522560,
+        "Anonymous": 252841984,
+        "Connections": 19,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 504,
+        "Memory": 814632960,
+        "Anonymous": 356954112,
+        "Connections": 29,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1004,
+        "Memory": 900096000,
+        "Anonymous": 441667584,
+        "Connections": 34,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1505,
+        "Memory": 945455104,
+        "Anonymous": 483209216,
+        "Connections": 34,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2008,
+        "Memory": 986587136,
+        "Anonymous": 523497472,
+        "Connections": 33,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2508,
+        "Memory": 1018601472,
+        "Anonymous": 553259008,
+        "Connections": 38,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3008,
+        "Memory": 1067229184,
+        "Anonymous": 600399872,
+        "Connections": 41,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3509,
+        "Memory": 1111863296,
+        "Anonymous": 643817472,
+        "Connections": 35,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4011,
+        "Memory": 1153740800,
+        "Anonymous": 685121536,
+        "Connections": 37,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4512,
+        "Memory": 1188302848,
+        "Anonymous": 719417344,
+        "Connections": 39,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5012,
+        "Memory": 1249636352,
+        "Anonymous": 778731520,
+        "Connections": 41,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5515,
+        "Memory": 1269051392,
+        "Anonymous": 797224960,
+        "Connections": 39,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6017,
+        "Memory": 1313124352,
+        "Anonymous": 840794112,
+        "Connections": 41,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6517,
+        "Memory": 1327009792,
+        "Anonymous": 854228992,
+        "Connections": 38,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7017,
+        "Memory": 1346138112,
+        "Anonymous": 873381888,
+        "Connections": 35,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7518,
+        "Memory": 1377701888,
+        "Anonymous": 903974912,
+        "Connections": 34,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 4,
+    "Shops": 25,
+    "Requests": 1514,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 21,
+    "BackgroundErrors": 0,
+    "DBBytes": 391734497,
+    "P50": 13.668,
+    "P95": 58.109,
+    "P99": 65.361,
+    "HotP95": 17.2,
+    "OtherP95": 62.294,
+    "HotAloneP95": 6.155,
+    "Rate": 189.25,
+    "Samples": [
+      {
+        "Millis": 1,
+        "Memory": 1268191232,
+        "Anonymous": 605376512,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 501,
+        "Memory": 1297338368,
+        "Anonymous": 631492608,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1002,
+        "Memory": 1013301248,
+        "Anonymous": 344702976,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1502,
+        "Memory": 1048408064,
+        "Anonymous": 377503744,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2003,
+        "Memory": 1069948928,
+        "Anonymous": 398622720,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2504,
+        "Memory": 1130491904,
+        "Anonymous": 458878976,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3005,
+        "Memory": 1157746688,
+        "Anonymous": 485584896,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3505,
+        "Memory": 1189163008,
+        "Anonymous": 516993024,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4006,
+        "Memory": 1212731392,
+        "Anonymous": 539398144,
+        "Connections": 26,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4506,
+        "Memory": 1239371776,
+        "Anonymous": 565153792,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5009,
+        "Memory": 1275682816,
+        "Anonymous": 600879104,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5510,
+        "Memory": 1291866112,
+        "Anonymous": 617000960,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6010,
+        "Memory": 1322733568,
+        "Anonymous": 647839744,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6511,
+        "Memory": 1355575296,
+        "Anonymous": 680554496,
+        "Connections": 26,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7012,
+        "Memory": 1349976064,
+        "Anonymous": 673767424,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7513,
+        "Memory": 1370996736,
+        "Anonymous": 695103488,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 4,
+    "Shops": 50,
+    "Requests": 1489,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 22,
+    "BackgroundErrors": 0,
+    "DBBytes": 766516316,
+    "P50": 14.13,
+    "P95": 58.417,
+    "P99": 66.007,
+    "HotP95": 16.968,
+    "OtherP95": 62.754,
+    "HotAloneP95": 7.981,
+    "Rate": 186.125,
+    "Samples": [
+      {
+        "Millis": 0,
+        "Memory": 1917210624,
+        "Anonymous": 626835456,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 503,
+        "Memory": 1933541376,
+        "Anonymous": 638320640,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1005,
+        "Memory": 1929318400,
+        "Anonymous": 633516032,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1506,
+        "Memory": 1936576512,
+        "Anonymous": 640450560,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2007,
+        "Memory": 1944985600,
+        "Anonymous": 648187904,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2508,
+        "Memory": 1954471936,
+        "Anonymous": 656879616,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3008,
+        "Memory": 1955794944,
+        "Anonymous": 658591744,
+        "Connections": 26,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3508,
+        "Memory": 1947942912,
+        "Anonymous": 650608640,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4009,
+        "Memory": 1966112768,
+        "Anonymous": 668856320,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4509,
+        "Memory": 2005819392,
+        "Anonymous": 708517888,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5009,
+        "Memory": 2008182784,
+        "Anonymous": 710725632,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5511,
+        "Memory": 2036121600,
+        "Anonymous": 738754560,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6013,
+        "Memory": 2048094208,
+        "Anonymous": 751009792,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6513,
+        "Memory": 2058776576,
+        "Anonymous": 761077760,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7014,
+        "Memory": 2057961472,
+        "Anonymous": 760143872,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7514,
+        "Memory": 2059915264,
+        "Anonymous": 762265600,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 4,
+    "Shops": 100,
+    "Requests": 1451,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 21,
+    "BackgroundErrors": 0,
+    "DBBytes": 1516353198,
+    "P50": 13.93,
+    "P95": 59.54,
+    "P99": 66.918,
+    "HotP95": 17.635,
+    "OtherP95": 63.476,
+    "HotAloneP95": 7.63,
+    "Rate": 181.375,
+    "Samples": [
+      {
+        "Millis": 2,
+        "Memory": 1838088192,
+        "Anonymous": 776048640,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 502,
+        "Memory": 1838559232,
+        "Anonymous": 774496256,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1006,
+        "Memory": 1830371328,
+        "Anonymous": 765235200,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1509,
+        "Memory": 1834115072,
+        "Anonymous": 767221760,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2009,
+        "Memory": 1840500736,
+        "Anonymous": 772296704,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2509,
+        "Memory": 1839050752,
+        "Anonymous": 769589248,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3010,
+        "Memory": 1841881088,
+        "Anonymous": 771248128,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3510,
+        "Memory": 1850216448,
+        "Anonymous": 778440704,
+        "Connections": 26,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4012,
+        "Memory": 1843666944,
+        "Anonymous": 769212416,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4512,
+        "Memory": 1839230976,
+        "Anonymous": 764018688,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5012,
+        "Memory": 1844867072,
+        "Anonymous": 768151552,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5513,
+        "Memory": 1859862528,
+        "Anonymous": 781094912,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6014,
+        "Memory": 1859014656,
+        "Anonymous": 778227712,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6515,
+        "Memory": 1860141056,
+        "Anonymous": 777736192,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7015,
+        "Memory": 1858007040,
+        "Anonymous": 773312512,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7516,
+        "Memory": 1868021760,
+        "Anonymous": 780562432,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 8,
+    "Shops": 10,
+    "Requests": 2066,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 26,
+    "BackgroundErrors": 0,
+    "DBBytes": 166858852,
+    "P50": 11.178,
+    "P95": 40.783,
+    "P99": 47.195,
+    "HotP95": 12.424,
+    "OtherP95": 43.126,
+    "HotAloneP95": 10.147,
+    "Rate": 258.25,
+    "Samples": [
+      {
+        "Millis": 2,
+        "Memory": 818294784,
+        "Anonymous": 362745856,
+        "Connections": 18,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 502,
+        "Memory": 935469056,
+        "Anonymous": 474611712,
+        "Connections": 24,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 1004,
+        "Memory": 998551552,
+        "Anonymous": 535986176,
+        "Connections": 25,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 1505,
+        "Memory": 1058615296,
+        "Anonymous": 593969152,
+        "Connections": 28,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 2005,
+        "Memory": 1127972864,
+        "Anonymous": 662155264,
+        "Connections": 34,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 2507,
+        "Memory": 1180741632,
+        "Anonymous": 712327168,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 3007,
+        "Memory": 1228054528,
+        "Anonymous": 758824960,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 3508,
+        "Memory": 1284239360,
+        "Anonymous": 813813760,
+        "Connections": 40,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 4009,
+        "Memory": 1316687872,
+        "Anonymous": 845918208,
+        "Connections": 34,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 4509,
+        "Memory": 1374351360,
+        "Anonymous": 903204864,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 5010,
+        "Memory": 1406181376,
+        "Anonymous": 935104512,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 5512,
+        "Memory": 1448366080,
+        "Anonymous": 976998400,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 6012,
+        "Memory": 1497014272,
+        "Anonymous": 1024532480,
+        "Connections": 40,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 6513,
+        "Memory": 1539305472,
+        "Anonymous": 1065934848,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 7013,
+        "Memory": 1578766336,
+        "Anonymous": 1103896576,
+        "Connections": 39,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 7514,
+        "Memory": 1622355968,
+        "Anonymous": 1147588608,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 8,
+    "Shops": 25,
+    "Requests": 1795,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 22,
+    "BackgroundErrors": 0,
+    "DBBytes": 392553697,
+    "P50": 12.616,
+    "P95": 45.755,
+    "P99": 52.238,
+    "HotP95": 14.833,
+    "OtherP95": 48.908,
+    "HotAloneP95": 7.115,
+    "Rate": 224.375,
+    "Samples": [
+      {
+        "Millis": 0,
+        "Memory": 1507676160,
+        "Anonymous": 659787776,
+        "Connections": 23,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 501,
+        "Memory": 1570902016,
+        "Anonymous": 716759040,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1001,
+        "Memory": 1583050752,
+        "Anonymous": 727502848,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1502,
+        "Memory": 1510395904,
+        "Anonymous": 654233600,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2002,
+        "Memory": 1545318400,
+        "Anonymous": 688824320,
+        "Connections": 26,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2503,
+        "Memory": 1564315648,
+        "Anonymous": 706785280,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3003,
+        "Memory": 1614995456,
+        "Anonymous": 756731904,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3503,
+        "Memory": 1652862976,
+        "Anonymous": 794783744,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4005,
+        "Memory": 1675292672,
+        "Anonymous": 815706112,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4505,
+        "Memory": 1684996096,
+        "Anonymous": 824717312,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5006,
+        "Memory": 1729134592,
+        "Anonymous": 867393536,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5507,
+        "Memory": 1411018752,
+        "Anonymous": 889192448,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6007,
+        "Memory": 1419362304,
+        "Anonymous": 897638400,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6508,
+        "Memory": 1430048768,
+        "Anonymous": 907268096,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7008,
+        "Memory": 1430384640,
+        "Anonymous": 906805248,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7512,
+        "Memory": 1443463168,
+        "Anonymous": 919044096,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 8,
+    "Shops": 50,
+    "Requests": 1822,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 23,
+    "BackgroundErrors": 0,
+    "DBBytes": 767007836,
+    "P50": 11.949,
+    "P95": 45.265,
+    "P99": 51.109,
+    "HotP95": 13.971,
+    "OtherP95": 48.227,
+    "HotAloneP95": 6.322,
+    "Rate": 227.75,
+    "Samples": [
+      {
+        "Millis": 0,
+        "Memory": 1835499520,
+        "Anonymous": 678682624,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 501,
+        "Memory": 1856065536,
+        "Anonymous": 695906304,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1008,
+        "Memory": 1881559040,
+        "Anonymous": 720142336,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1508,
+        "Memory": 1921978368,
+        "Anonymous": 760791040,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2010,
+        "Memory": 1949511680,
+        "Anonymous": 787410944,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2510,
+        "Memory": 1968041984,
+        "Anonymous": 805449728,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3011,
+        "Memory": 1966907392,
+        "Anonymous": 805191680,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3512,
+        "Memory": 1994821632,
+        "Anonymous": 833433600,
+        "Connections": 26,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4012,
+        "Memory": 2013745152,
+        "Anonymous": 852570112,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4512,
+        "Memory": 2041552896,
+        "Anonymous": 879869952,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5012,
+        "Memory": 2038509568,
+        "Anonymous": 877056000,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5513,
+        "Memory": 2056564736,
+        "Anonymous": 895557632,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6013,
+        "Memory": 2088574976,
+        "Anonymous": 926879744,
+        "Connections": 26,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6514,
+        "Memory": 2135461888,
+        "Anonymous": 974077952,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7016,
+        "Memory": 2175799296,
+        "Anonymous": 1014677504,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7517,
+        "Memory": 2205708288,
+        "Anonymous": 1045061632,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 8,
+    "Shops": 100,
+    "Requests": 1701,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 23,
+    "BackgroundErrors": 0,
+    "DBBytes": 1516582574,
+    "P50": 12.54,
+    "P95": 47.862,
+    "P99": 56.814,
+    "HotP95": 15.061,
+    "OtherP95": 51.799,
+    "HotAloneP95": 7.527,
+    "Rate": 212.625,
+    "Samples": [
+      {
+        "Millis": 1,
+        "Memory": 3435044864,
+        "Anonymous": 1055027200,
+        "Connections": 20,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 502,
+        "Memory": 3430965248,
+        "Anonymous": 1050595328,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1002,
+        "Memory": 3430645760,
+        "Anonymous": 1049694208,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1503,
+        "Memory": 1702137856,
+        "Anonymous": 1054654464,
+        "Connections": 26,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2003,
+        "Memory": 1795739648,
+        "Anonymous": 1052033024,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2503,
+        "Memory": 1842569216,
+        "Anonymous": 1081368576,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3004,
+        "Memory": 1861758976,
+        "Anonymous": 1096192000,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3504,
+        "Memory": 1885765632,
+        "Anonymous": 1118453760,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4005,
+        "Memory": 1906241536,
+        "Anonymous": 1131053056,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4505,
+        "Memory": 1929961472,
+        "Anonymous": 1135828992,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5006,
+        "Memory": 1964351488,
+        "Anonymous": 1162956800,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5506,
+        "Memory": 1978904576,
+        "Anonymous": 1172185088,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6007,
+        "Memory": 2005610496,
+        "Anonymous": 1190551552,
+        "Connections": 19,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6508,
+        "Memory": 2054582272,
+        "Anonymous": 1238118400,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7008,
+        "Memory": 2091147264,
+        "Anonymous": 1269608448,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7511,
+        "Memory": 2099941376,
+        "Anonymous": 1274761216,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 16,
+    "Shops": 10,
+    "Requests": 2037,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 26,
+    "BackgroundErrors": 0,
+    "DBBytes": 166809700,
+    "P50": 11.25,
+    "P95": 40.532,
+    "P99": 47.443,
+    "HotP95": 12.235,
+    "OtherP95": 42.964,
+    "HotAloneP95": 6.844,
+    "Rate": 254.625,
+    "Samples": [
+      {
+        "Millis": 1,
+        "Memory": 1058160640,
+        "Anonymous": 593178624,
+        "Connections": 14,
+        "RegistryOpen": 3,
+        "Resident": 6
+      },
+      {
+        "Millis": 502,
+        "Memory": 1167835136,
+        "Anonymous": 697225216,
+        "Connections": 23,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 1003,
+        "Memory": 1294536704,
+        "Anonymous": 822181888,
+        "Connections": 24,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 1503,
+        "Memory": 1382461440,
+        "Anonymous": 908075008,
+        "Connections": 28,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 2004,
+        "Memory": 1420267520,
+        "Anonymous": 943091712,
+        "Connections": 26,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 2505,
+        "Memory": 1451655168,
+        "Anonymous": 974110720,
+        "Connections": 28,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 3005,
+        "Memory": 1532088320,
+        "Anonymous": 1051889664,
+        "Connections": 37,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 3506,
+        "Memory": 1587519488,
+        "Anonymous": 1106890752,
+        "Connections": 39,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 4007,
+        "Memory": 1588793344,
+        "Anonymous": 1108525056,
+        "Connections": 34,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 4508,
+        "Memory": 1633611776,
+        "Anonymous": 1151156224,
+        "Connections": 34,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 5008,
+        "Memory": 1687691264,
+        "Anonymous": 1205583872,
+        "Connections": 40,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 5511,
+        "Memory": 1759768576,
+        "Anonymous": 1276923904,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 6012,
+        "Memory": 1807171584,
+        "Anonymous": 1323868160,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 6512,
+        "Memory": 1850146816,
+        "Anonymous": 1366237184,
+        "Connections": 34,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 7012,
+        "Memory": 1906683904,
+        "Anonymous": 1422524416,
+        "Connections": 38,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 7513,
+        "Memory": 1957732352,
+        "Anonymous": 1473175552,
+        "Connections": 40,
+        "RegistryOpen": 4,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 16,
+    "Shops": 25,
+    "Requests": 1874,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 23,
+    "BackgroundErrors": 0,
+    "DBBytes": 392594657,
+    "P50": 12.13,
+    "P95": 43.543,
+    "P99": 47.886,
+    "HotP95": 13.623,
+    "OtherP95": 45.508,
+    "HotAloneP95": 6.671,
+    "Rate": 234.25,
+    "Samples": [
+      {
+        "Millis": 0,
+        "Memory": 1817870336,
+        "Anonymous": 960421888,
+        "Connections": 23,
+        "RegistryOpen": 4,
+        "Resident": 6
+      },
+      {
+        "Millis": 500,
+        "Memory": 1751941120,
+        "Anonymous": 888823808,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1000,
+        "Memory": 1721995264,
+        "Anonymous": 855871488,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1501,
+        "Memory": 1750716416,
+        "Anonymous": 881934336,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2005,
+        "Memory": 1716621312,
+        "Anonymous": 847544320,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2508,
+        "Memory": 1753829376,
+        "Anonymous": 884613120,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3009,
+        "Memory": 1788768256,
+        "Anonymous": 917962752,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3509,
+        "Memory": 1821736960,
+        "Anonymous": 950960128,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4010,
+        "Memory": 1849765888,
+        "Anonymous": 978010112,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4511,
+        "Memory": 1880264704,
+        "Anonymous": 1008222208,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5011,
+        "Memory": 1896624128,
+        "Anonymous": 1023787008,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5511,
+        "Memory": 1907777536,
+        "Anonymous": 1035816960,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6012,
+        "Memory": 1962721280,
+        "Anonymous": 1090506752,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6512,
+        "Memory": 1994432512,
+        "Anonymous": 1120120832,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7013,
+        "Memory": 2008264704,
+        "Anonymous": 1133973504,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7513,
+        "Memory": 2027405312,
+        "Anonymous": 1153249280,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 16,
+    "Shops": 50,
+    "Requests": 1792,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 23,
+    "BackgroundErrors": 0,
+    "DBBytes": 766999644,
+    "P50": 12.234,
+    "P95": 45.467,
+    "P99": 50.62,
+    "HotP95": 14.138,
+    "OtherP95": 48.465,
+    "HotAloneP95": 7.156,
+    "Rate": 224,
+    "Samples": [
+      {
+        "Millis": 0,
+        "Memory": 1916702720,
+        "Anonymous": 1056583680,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 500,
+        "Memory": 1962311680,
+        "Anonymous": 1096454144,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1000,
+        "Memory": 1991819264,
+        "Anonymous": 1125306368,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1505,
+        "Memory": 2018926592,
+        "Anonymous": 1150713856,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2006,
+        "Memory": 2048872448,
+        "Anonymous": 1179971584,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2507,
+        "Memory": 2089480192,
+        "Anonymous": 1219846144,
+        "Connections": 26,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3011,
+        "Memory": 2113257472,
+        "Anonymous": 1241276416,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3514,
+        "Memory": 2135252992,
+        "Anonymous": 1262653440,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4014,
+        "Memory": 2177843200,
+        "Anonymous": 1305710592,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4516,
+        "Memory": 2189979648,
+        "Anonymous": 1317212160,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5016,
+        "Memory": 2211192832,
+        "Anonymous": 1338929152,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5517,
+        "Memory": 2242265088,
+        "Anonymous": 1368969216,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6018,
+        "Memory": 2261159936,
+        "Anonymous": 1388670976,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6518,
+        "Memory": 2292170752,
+        "Anonymous": 1418776576,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7019,
+        "Memory": 2330992640,
+        "Anonymous": 1458728960,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7519,
+        "Memory": 2347954176,
+        "Anonymous": 1475211264,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  },
+  {
+    "CPU": 16,
+    "Shops": 100,
+    "Requests": 1835,
+    "Errors": 0,
+    "MissingSSR": 0,
+    "WrongShop": 0,
+    "Background": 23,
+    "BackgroundErrors": 0,
+    "DBBytes": 1516552714,
+    "P50": 11.736,
+    "P95": 44.72,
+    "P99": 49.299,
+    "HotP95": 13.253,
+    "OtherP95": 47.361,
+    "HotAloneP95": 6.231,
+    "Rate": 229.375,
+    "Samples": [
+      {
+        "Millis": 0,
+        "Memory": 3596632064,
+        "Anonymous": 1493721088,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 501,
+        "Memory": 3619848192,
+        "Anonymous": 1516408832,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1002,
+        "Memory": 3617292288,
+        "Anonymous": 1514676224,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 1504,
+        "Memory": 3645644800,
+        "Anonymous": 1541840896,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2004,
+        "Memory": 3664384000,
+        "Anonymous": 1560932352,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 2504,
+        "Memory": 3676205056,
+        "Anonymous": 1572200448,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3005,
+        "Memory": 3727699968,
+        "Anonymous": 1622904832,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 3506,
+        "Memory": 3760476160,
+        "Anonymous": 1652113408,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4007,
+        "Memory": 3793285120,
+        "Anonymous": 1685581824,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 4507,
+        "Memory": 3844935680,
+        "Anonymous": 1734914048,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5007,
+        "Memory": 3848228864,
+        "Anonymous": 1738170368,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 5508,
+        "Memory": 3863633920,
+        "Anonymous": 1752465408,
+        "Connections": 21,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6009,
+        "Memory": 3873943552,
+        "Anonymous": 1746968576,
+        "Connections": 25,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 6509,
+        "Memory": 3875905536,
+        "Anonymous": 1744683008,
+        "Connections": 22,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7009,
+        "Memory": 3881451520,
+        "Anonymous": 1751670784,
+        "Connections": 23,
+        "RegistryOpen": 5,
+        "Resident": 6
+      },
+      {
+        "Millis": 7510,
+        "Memory": 3887902720,
+        "Anonymous": 1756872704,
+        "Connections": 24,
+        "RegistryOpen": 5,
+        "Resident": 6
+      }
+    ]
+  }
+]

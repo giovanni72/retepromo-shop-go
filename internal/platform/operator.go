@@ -150,7 +150,7 @@ func (op operator) apply(ctx context.Context, a action) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		defer lock.Close(context.Background())
+		defer releaseLease(lock)
 		values, err := r.settings(s)
 		if err != nil {
 			return "", err
@@ -221,7 +221,7 @@ func (r *Registry) inspect(ctx context.Context, view *summary) error {
 	if err != nil {
 		return err
 	}
-	defer lock.Close(context.Background())
+	defer releaseLease(lock)
 	values, err := r.settings(s)
 	if err != nil {
 		return err

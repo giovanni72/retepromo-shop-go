@@ -25,6 +25,7 @@ import (
 )
 
 type Registry struct {
+	ssr     bool
 	modules string
 	catalog *sharedcatalog.Catalog
 	dsn     string
@@ -99,7 +100,7 @@ func Open(env *config.Env) (*Registry, error) {
 	}
 	dsn := addr.String()
 	addr.User = nil
-	return &Registry{modules: env.String("PLATFORM_MODULE_ROOT", ""), dsn: dsn, conn: conn, address: *addr, key: key, root: filepath.Clean(root), local: env.String("APP_ENV", "production") == "local"}, nil
+	return &Registry{ssr: env.Bool("INERTIA_SSR", false), modules: env.String("PLATFORM_MODULE_ROOT", ""), dsn: dsn, conn: conn, address: *addr, key: key, root: filepath.Clean(root), local: env.String("APP_ENV", "production") == "local"}, nil
 }
 func (r *Registry) Close() error { return r.conn.Close() }
 
@@ -216,6 +217,7 @@ func (r *Registry) settings(s Store) (map[string]string, error) {
 		scheme = "http"
 	}
 	values := map[string]string{
+		"INERTIA_SSR":           strconv.FormatBool(r.ssr),
 		"SESSION_SECURE_COOKIE": strconv.FormatBool(scheme == "https"), "APP_ENV": env, "APP_DEBUG": "false", "APP_URL": scheme + "://" + s.Domain,
 		"APP_KEY": c.AppKey, "SHOP_APP_KEY": c.ShopKey,
 		"DATABASE_URL": addr.String(), "DB_MAX_CONNECTIONS": "4",

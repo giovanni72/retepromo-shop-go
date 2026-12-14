@@ -41,6 +41,15 @@ func (r *Registry) lease(ctx context.Context, s Store, exclusive bool) (*pgx.Con
 	return nil, errors.New("negozio occupato o stato cambiato")
 }
 
+// These sessions are dedicated to a single lease. Wait for PostgreSQL to
+// acknowledge release before the next operation tries to acquire it.
+func releaseLease(conn *pgx.Conn) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	defer conn.Close(ctx)
+	_, _ = conn.Exec(ctx, "SELECT pg_advisory_unlock_all()")
+}
+
 type pair struct {
 	store       Store
 	shop, admin *laravel.App
@@ -59,7 +68,7 @@ func (p *pair) close() {
 		}
 	}
 	if p.lock != nil {
-		p.lock.Close(context.Background())
+		releaseLease(p.lock)
 	}
 }
 func (r *Registry) start(ctx context.Context, p *pair) error {

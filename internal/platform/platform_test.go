@@ -210,6 +210,7 @@ func TestPlatform(t *testing.T) {
 		check(err)
 		conn.Close(ctx)
 	}
+	exerciseIsolation(t, g, srv, stores)
 	req, err := http.NewRequest("POST", srv.URL+"/admin/login", strings.NewReader(url.Values{"email": {"same@example.test"}, "password": {password}}.Encode()))
 	check(err)
 	req.Host = a.Domain
@@ -313,7 +314,12 @@ func TestPlatform(t *testing.T) {
 	check(err)
 	_, err = third.Exec(ctx, "INSERT INTO shop_suppliers(supplier,automatic) VALUES('supplier',true)")
 	check(err)
+	_, err = third.Exec(ctx, `INSERT INTO catalog_products(name,model,slug,price_cents,stock,status,tax_class_id,created_at,updated_at) VALUES('Articolo privato','OWN-3','own-3',1575,7,'published',(SELECT min(id) FROM catalog_tax_classes WHERE active),now(),now())`)
+	check(err)
 	third.Close(ctx)
+	if get(stores[2].Domain, "/products/own-3") != 200 || get(a.Domain, "/products/own-3") != 404 || get(b.Domain, "/products/own-3") != 404 {
+		t.Fatal("private product visibility")
+	}
 	_, err = r.command(ctx, []string{"tenant:reconcile", stores[2].ID}, "", "")
 	check(err)
 	for index, shop := range stores {
@@ -440,6 +446,11 @@ func TestPlatform(t *testing.T) {
 			}
 		}
 	}
+	if b.Configurator {
+		checkPrivateArtwork(t, srv, stores[1:], password)
+	}
+	var frozen string
+	check(bConn.QueryRow(ctx, `SELECT snapshot::text FROM shop_orders WHERE id=1`).Scan(&frozen))
 	var active int
 	check(bConn.QueryRow(ctx, "SELECT count(*) FROM shop_offers o JOIN catalog_variants v USING(product_id) WHERE o.enabled AND v.active").Scan(&active))
 	bConn.Close(ctx)
@@ -458,6 +469,11 @@ func TestPlatform(t *testing.T) {
 	check(updated.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM shop_selling_prices s JOIN catalog_products p ON p.id=s.product_id WHERE s.blocked AND s.state='below' AND p.status='draft')`).Scan(&held))
 	if !held {
 		t.Fatal("unapproved sale after supplier cost increase")
+	}
+	var currentSnapshot string
+	check(updated.QueryRow(ctx, `SELECT snapshot::text FROM shop_orders WHERE id=1`).Scan(&currentSnapshot))
+	if currentSnapshot != frozen {
+		t.Fatal("catalog update changed order history")
 	}
 	updated.Close(ctx)
 	if preserved != "Maglia locale 1" || variants != 3 {

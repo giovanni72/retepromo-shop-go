@@ -132,7 +132,7 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 		if err != nil {
 			return nil, err
 		}
-		defer lock.Close(context.Background())
+		defer releaseLease(lock)
 		if cmd == "tenant:migrate" {
 			return s, r.schema(ctx, s, true)
 		}
@@ -149,7 +149,7 @@ func (r *Registry) runStore(ctx context.Context, s Store, cmd string) error {
 	if err != nil {
 		return err
 	}
-	defer lock.Close(context.Background())
+	defer releaseLease(lock)
 	settings, err := r.settings(s)
 	if err != nil {
 		return err
