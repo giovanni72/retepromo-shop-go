@@ -113,6 +113,9 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 				return err
 			}
 		}
+		if fulfillment && order.SupplierPending {
+			return catalog.Invalid("action", "Conferma prima la disponibilità del fornitore.")
+		}
 		if err := order.checkRevisions(operation.StatusRevision, operation.CommercialRevision); err != nil {
 			return err
 		}

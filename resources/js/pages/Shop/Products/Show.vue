@@ -28,6 +28,7 @@ const { locale, enabled, primary, path, text } = useStoreLanguage();
 const page = usePage();
 
 const props = defineProps<{
+    supplierAvailability?: { asOf: string; stock: Record<number, number> } | null;
     product: Offer & {
         id: number;
         slug: string;
@@ -208,6 +209,16 @@ const availability = computed(() => {
     if (props.axes.length && !variant.value) {
         if (!props.variants.length) return text('Non disponibile', 'Unavailable');
         if (props.product.available) return text('Seleziona una variante', 'Select a variant');
+    }
+    if (props.supplierAvailability) {
+        const data = props.supplierAvailability;
+        return (
+            text('Disponibilità indicativa da confermare', 'Estimated availability subject to confirmation') +
+            ' · ' +
+            (data.stock[variant.value?.id ?? 0] ?? 0) +
+            ' · ' +
+            data.asOf
+        );
     }
     return (variant.value?.available ?? props.product.available)
         ? text('Disponibile', 'In stock')

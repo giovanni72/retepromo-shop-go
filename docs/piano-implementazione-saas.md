@@ -71,11 +71,13 @@ Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limita
 
 ### 5 · Prezzi, disponibilità e ordini
 
-- [ ] Costo comune netto distinto dal prezzo pubblico. Ricarico sul costo, sconto sul listino vendita distinto, prezzo fisso e scaglioni quantità. Con costo 10 e listino 20, +30% produce 13 e sconto 10% produce 18, IVA esclusa.
-- [ ] Precedenza senza cumulo: manuale variante, variante, prodotto, categoria commerciale principale, marchio, fornitore, negozio. Applicare gli scaglioni della regola vincente. Aritmetica decimale, mantenere precisione sorgente fino alla conversione in unità monetarie finali.
-- [ ] Per fornitore scegliere ricalcolo automatico o anteprima con approvazione. Prezzi manuali invariati, sottocosto da approvare esplicitamente, prezzo non calcolabile in attesa. Mai esporre costi in JSON pubblico, HTML, SSR o preventivi.
-- [ ] Integrare IVA, gruppi e promozioni con lo stesso prezzo in catalogo, configuratore, carrello e checkout. Conservare gli importi storici. Verificare prezzi diversi per lo stesso articolo nei tre negozi.
-- [ ] Mostrare disponibilità indicativa con data, senza scalare il magazzino comune. Conferma del negoziante prima dell'incasso se manca prenotazione garantita. Conservare movimenti, rettifiche e annullamenti del magazzino proprio.
+- [x] Costo comune netto distinto dal prezzo pubblico. Ricarico sul costo, sconto sul listino vendita distinto, prezzo fisso e scaglioni quantità. Con costo 10 e listino 20, +30% produce 13 e sconto 10% produce 18, IVA esclusa.
+- [x] Precedenza senza cumulo: manuale variante, variante, prodotto, categoria commerciale principale, marchio, fornitore, negozio. Applicare gli scaglioni della regola vincente. Aritmetica decimale, mantenere precisione sorgente fino alla conversione in unità monetarie finali.
+- [x] Per fornitore scegliere ricalcolo automatico o anteprima con approvazione. Prezzi manuali invariati, sottocosto da approvare esplicitamente, prezzo non calcolabile in attesa. Mai esporre costi in JSON pubblico, HTML, SSR o preventivi.
+- [x] Integrare IVA, gruppi e promozioni con lo stesso prezzo in catalogo, configuratore, carrello e checkout. Conservare gli importi storici. Verificare prezzi diversi per lo stesso articolo nei tre negozi.
+- [x] Mostrare disponibilità indicativa con data, senza scalare il magazzino comune. Conferma del negoziante prima dell'incasso se manca prenotazione garantita. Conservare movimenti, rettifiche e annullamenti del magazzino proprio.
+
+[Configurazione, prove e audit della fase 5](saas-fase-5.md)
 
 ### 6 · Amministrazione centrale
 

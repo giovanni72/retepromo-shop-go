@@ -37,6 +37,7 @@ func (f *testKoala) Page(_ context.Context, _ k.Database, brand, cursor int64, i
 	p := k.Product{ID: 99, Model: "M", Kind: "configurable", Italian: k.Translation{Name: "Maglia"}, Price: "10.12340", Image: "catalog/front.png", Gallery: []string{"catalog/other.png"}, Variants: []k.Variant{{ID: 74, SKU: "M-B", Size: "M", Stock: 10, Active: true, Price: "11.50"}}}
 	if f.extended {
 		p.Italian.Name = "Nuovo titolo"
+		p.Variants[0].Price = "16.00"
 		p.Variants = append(p.Variants, k.Variant{ID: 75, SKU: "L-B", Size: "L", Price: "9.80", Active: true})
 	}
 	rows := []k.Product{p}
@@ -94,7 +95,7 @@ func prepareCatalog(t *testing.T, r *Registry, dsn string) (int64, int64) {
 	for _, name := range []string{"a.pdf", "b.pdf"} {
 		check(os.WriteFile(filepath.Join(root, name), []byte("%PDF-1.4\n%%EOF"), 0600))
 	}
-	feed := sharedcatalog.Feed{Categories: map[int64]string{99: "Sport"}, Currency: "EUR", ExpectedProducts: 2, DocumentRoot: root, Documents: map[int64][]string{99: {"a.pdf", "b.pdf"}}, Supplier: "supplier", Brands: []int64{7}}
+	feed := sharedcatalog.Feed{VariantListPrices: map[int64]string{74: "20"}, Categories: map[int64]string{99: "Sport"}, Currency: "EUR", ExpectedProducts: 2, DocumentRoot: root, Documents: map[int64][]string{99: {"a.pdf", "b.pdf"}}, Supplier: "supplier", Brands: []int64{7}}
 	first, err := catalog.Import(ctx, source, feed, "start")
 	check(err)
 	again, err := catalog.Import(ctx, source, feed, "start")

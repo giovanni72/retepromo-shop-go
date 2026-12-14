@@ -88,7 +88,7 @@ function printReceipt() {
             }}</Button>
         </div>
         <Card
-            v-if="onlinePayment"
+            v-if="onlinePayment && !order.supplier_pending"
             :title="text('Pagamento online', 'Online payment')"
             class="online-payment-panel print:hidden"
         >
@@ -156,6 +156,14 @@ function printReceipt() {
             </form>
             <p v-if="paymentError" class="text-sm text-red-700" role="alert">{{ paymentError }}</p>
         </Card>
+        <p v-if="order.supplier_pending && order.status === 'placed'" class="rounded-lg bg-amber-50 p-4">
+            {{
+                text(
+                    'Disponibilità in verifica. Attendi la conferma del negozio prima di pagare.',
+                    'Awaiting availability. Please wait for store confirmation before paying.',
+                )
+            }}
+        </p>
         <OrderDetails :order="order" show-payment-date />
     </article>
 </template>

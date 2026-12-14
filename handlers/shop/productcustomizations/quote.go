@@ -13,6 +13,7 @@ import (
 	"app/support/catalog"
 	"app/support/customization"
 	"app/support/fiscal"
+	"app/support/offerpricing"
 	"app/support/shoplocale"
 )
 
@@ -112,6 +113,10 @@ func Quote(r *web.Request) *web.Response {
 	for _, quantity := range inCart {
 		existing += int64(quantity)
 	}
+	prices, err := offerpricing.Load(r, []int64{p.ID})
+	if err != nil {
+		return web.Fail(err)
+	}
 	tier := group.TierFor(existing + int64(total))
 	snapshot, err := customization.Snapshot(r, p.ID)
 	if err != nil {
@@ -119,7 +124,7 @@ func Quote(r *web.Request) *web.Response {
 	}
 	in := protocol.Request{Operation: "quote", Catalog: snapshot, Minimum: p.MinimumQuantity, Packs: p.Packs, ManageStock: p.ManageStock, Existing: existing, Currency: tariff.Currency, PriceMode: tariff.PriceMode, DiscountBP: tier.BasisPoints}
 	for _, v := range variants {
-		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, Revision: v.Revision, UnitCents: tier.Unit(v.PriceCents), Stock: v.Stock, InCart: inCart[v.ID], Quantity: quantities[v.ID]})
+		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, Revision: v.Revision, UnitCents: tier.Unit(prices.Price(p.ID, v.ID, existing+int64(total), v.PriceCents)), Stock: v.Stock, InCart: inCart[v.ID], Quantity: quantities[v.ID]})
 	}
 	result, err := services.From(r).Configurator.Active().Evaluate(r, in)
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	k "app/internal/koalaprotocol"
@@ -21,11 +22,13 @@ import (
 
 // The supplier mapping is explicit because a Koala manufacturer is a brand.
 type Feed struct {
-	Categories       map[int64]string   `json:"categories"`
-	Currency         string             `json:"currency"`
-	DocumentRoot     string             `json:"document_root"`
-	Documents        map[int64][]string `json:"documents"`
-	ExpectedProducts int                `json:"expected_products"`
+	ListPrices        map[int64]string   `json:"list_prices"`
+	VariantListPrices map[int64]string   `json:"variant_list_prices"`
+	Categories        map[int64]string   `json:"categories"`
+	Currency          string             `json:"currency"`
+	DocumentRoot      string             `json:"document_root"`
+	Documents         map[int64][]string `json:"documents"`
+	ExpectedProducts  int                `json:"expected_products"`
 
 	Supplier string       `json:"supplier"`
 	Brands   []int64      `json:"brands"`
@@ -37,11 +40,14 @@ type Asset struct {
 	Thumbnail string
 }
 type Item struct {
-	Category string
-	Currency string
-	Brand    k.Brand
-	Product  k.Product
-	Assets   map[string]Asset
+	PublishedAt  time.Time        `json:"-"`
+	List         string           `json:",omitempty"`
+	VariantLists map[int64]string `json:",omitempty"`
+	Category     string
+	Currency     string
+	Brand        k.Brand
+	Product      k.Product
+	Assets       map[string]Asset
 }
 
 var currency = regexp.MustCompile(`^[A-Z]{3}$`)
@@ -114,6 +120,23 @@ func (b *batch) add(ctx context.Context, brand k.Brand, p k.Product) error {
 		return fmt.Errorf("prodotto %d: %w", p.ID, err)
 	}
 	item := Item{Category: strings.TrimSpace(b.feed.Categories[p.ID]), Currency: b.feed.Currency, Brand: brand, Product: p, Assets: map[string]Asset{}}
+	if list, ok := b.feed.ListPrices[p.ID]; ok {
+		if !amount.MatchString(list) {
+			return errors.New("listino vendita non valido")
+		}
+		item.List = list
+	}
+	for _, v := range p.Variants {
+		if list, ok := b.feed.VariantListPrices[v.ID]; ok {
+			if !amount.MatchString(list) {
+				return errors.New("listino vendita variante non valido")
+			}
+			if item.VariantLists == nil {
+				item.VariantLists = map[int64]string{}
+			}
+			item.VariantLists[v.ID] = list
+		}
+	}
 	paths := append([]string{brand.Logo, p.Image}, p.Gallery...)
 	for _, v := range p.Variants {
 		paths = append(paths, v.Image)

@@ -6,6 +6,7 @@ import (
 
 	"app/support/customergroups"
 	"app/support/fiscal"
+	"app/support/offerpricing"
 )
 
 func (o Owner) QuantitySchedule(ctx context.Context) (customergroups.Group, error) {
@@ -15,22 +16,27 @@ func (o Owner) QuantitySchedule(ctx context.Context) (customergroups.Group, erro
 	return customergroups.Schedule(ctx, nil)
 }
 
-func (o Owner) PreviewUnit(ctx context.Context, group customergroups.Group, productID int64, addition int, unit int64, tariff fiscal.Tariff) (*fiscal.Totals, error) {
-	if len(group.Tiers) == 0 {
+func (o Owner) PreviewUnit(ctx context.Context, group customergroups.Group, productID, variantID int64, addition int, unit int64, tariff fiscal.Tariff) (*fiscal.Totals, error) {
+	prices, err := offerpricing.Load(ctx, []int64{productID})
+	if err != nil {
+		return nil, err
+	}
+	if len(group.Tiers) == 0 && len(prices) == 0 {
 		return nil, nil
 	}
 	existing, err := o.QuantityForPreview(ctx, group, productID)
 	tier := group.TierFor(existing + int64(addition))
-	if err != nil || tier.BasisPoints == 0 {
+	retail := prices.Price(productID, variantID, existing+int64(addition), unit)
+	if err != nil || (tier.BasisPoints == 0 && retail == unit) {
 		return nil, err
 	}
-	totals := tariff.Line(tier.Unit(unit), 1)
+	totals := tariff.Line(tier.Unit(retail), 1)
 	return &totals, nil
 }
 
 // QuantityForPreview includes items that would be merged from the guest cart.
 func (o Owner) QuantityForPreview(ctx context.Context, group customergroups.Group, productID int64) (int64, error) {
-	if len(group.Tiers) == 0 {
+	if len(group.Tiers) == 0 && !offerpricing.Managed(ctx) {
 		return 0, nil
 	}
 	items, err := o.previewItems(ctx)

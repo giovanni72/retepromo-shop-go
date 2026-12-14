@@ -2,6 +2,7 @@ package storefront
 
 import (
 	"context"
+	"slices"
 
 	"go.laravel.com/db"
 
@@ -9,6 +10,7 @@ import (
 	"app/support/customergroups"
 	"app/support/fiscal"
 	"app/support/media"
+	"app/support/offerpricing"
 	"app/support/shoplocale"
 )
 
@@ -99,6 +101,21 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 			}
 		}
 	}
+	schedules, err := offerpricing.Load(ctx, ids)
+	if err != nil {
+		return err
+	}
+	type activeVariant struct{ ID, ProductID, PriceCents int64 }
+	byProduct := map[int64][]activeVariant{}
+	if len(schedules) > 0 {
+		variants, err := db.Table("catalog_variants").WhereIn("product_id", ids).WhereEq("active", true).Select("id", "product_id", "price_cents").Get[activeVariant](ctx)
+		if err != nil {
+			return err
+		}
+		for _, v := range variants {
+			byProduct[v.ProductID] = append(byProduct[v.ProductID], v)
+		}
+	}
 	colors, err := cardColors(ctx, ids)
 	if err != nil {
 		return err
@@ -146,11 +163,24 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 			}
 			rates[row.TaxClassID] = tariff
 		}
-		row.Tiers = make([]CardTier, 0, len(tiers))
-		for j := len(tiers) - 1; j >= 0; j-- {
-			if tiers[j].BasisPoints > 0 {
-				row.Tiers = append(row.Tiers, CardTier{Quantity: tiers[j].MinimumQuantity, PriceCents: tariff.Line(tiers[j].Unit(row.PriceCents), 1).Gross})
+		breaks := schedules.Breaks(row.ID)
+		for _, tier := range tiers {
+			if tier.BasisPoints > 0 {
+				breaks = append(breaks, tier.MinimumQuantity)
 			}
+		}
+		slices.Sort(breaks)
+		row.Tiers = make([]CardTier, 0, len(breaks))
+		for _, quantity := range slices.Compact(breaks) {
+			retail := schedules.Price(row.ID, 0, quantity, row.PriceCents)
+			for i, v := range byProduct[row.ID] {
+				price := schedules.Price(row.ID, v.ID, quantity, v.PriceCents)
+				if i == 0 || price < retail {
+					retail = price
+				}
+			}
+			tier := (customergroups.Group{Tiers: tiers}).TierFor(quantity)
+			row.Tiers = append(row.Tiers, CardTier{Quantity: quantity, PriceCents: tariff.Line(tier.Unit(retail), 1).Gross})
 		}
 		row.PriceCents = tariff.Line(row.PriceCents, 1).Gross
 	}

@@ -96,6 +96,7 @@ func EditLink(ctx context.Context, supplier string, version, original, productID
 }
 
 func transfer(ctx context.Context, c *sharedcatalog.Catalog, link Offer, p models.CatalogProduct, item sharedcatalog.Item, values db.Values, created *[]media.File) error {
+	values["manage_stock"] = true
 	values["status"] = models.CatalogDraft
 	code := rand.Text()[:10]
 	values["model"] = "LOCAL-" + strings.ToUpper(code)

@@ -3,6 +3,7 @@ package suppliers
 import (
 	"app/support/adminaccess"
 	"app/support/catalogimport"
+	"app/support/offerpricing"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -31,11 +32,29 @@ func Index(r *web.Request) *web.Response {
 	for _, item := range results.Items {
 		ids = append(ids, item.ID)
 	}
+	version, err := offerpricing.Version(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	rules, err := offerpricing.Rules(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	supplier, offers, err := catalogimport.Selection(r, f.Supplier, ids)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Catalog/Suppliers", inertia.Props{"filters": f, "catalog": results, "supplier": supplier, "offers": offers})
+	var products []int64
+	for _, o := range offers {
+		if o.Enabled && o.ProductID != nil {
+			products = append(products, *o.ProductID)
+		}
+	}
+	proposals, err := offerpricing.Proposals(r, products)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Catalog/Suppliers", inertia.Props{"filters": f, "catalog": results, "supplier": supplier, "offers": offers, "priceVersion": version, "priceRules": rules, "proposals": proposals})
 }
 
 type selection struct {

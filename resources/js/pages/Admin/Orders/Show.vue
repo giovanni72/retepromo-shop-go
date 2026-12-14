@@ -186,6 +186,11 @@ watch(
     },
 );
 const change = useForm({ order_id: props.order.id });
+const supplier = useForm({
+    action: 'confirm_supplier',
+    commercial_revision: props.order.commercial_revision,
+    confirm: false,
+});
 const receipt = useForm({});
 const reconciliation = useForm({ payment: '' });
 const eventErrors = computed(() => errors('event', form.errors));
@@ -257,7 +262,7 @@ const actions = computed(() => {
         result.push({ value: 'tracking', label: 'Aggiorna tracciamento' });
     if (!online && order.payment_status === 'pending' && unshipped)
         result.push({ value: 'cancel', label: 'Annulla ordine' });
-    return result;
+    return order.supplier_pending ? result.filter((item) => item.value === 'cancel') : result;
 });
 const selectedAvailable = computed(() => actions.value.some((action) => action.value === form.action));
 const operationLost = computed(() => props.orderForms?.failed === 'event' && !selectedAvailable.value);
@@ -349,6 +354,26 @@ const canWrite = () => allowed('orders.write');
         </ul>
     </section>
     <Head :title="order.reference" />
+    <section v-if="order.supplier_pending && order.status === 'placed'" class="grid gap-3 rounded-lg bg-amber-50 p-4">
+        <p>Pagamento sospeso fino alla conferma della disponibilità del fornitore.</p>
+        <form
+            v-if="canWrite()"
+            class="grid gap-2"
+            @submit.prevent="supplier.post(path + '/events', { preserveState: 'errors' })"
+        >
+            <label
+                ><input v-model="supplier.confirm" type="checkbox" required /> Ho verificato la disponibilità di tutte
+                le righe dell’ordine.</label
+            >
+            <button
+                class="justify-self-start rounded-lg bg-brand-800 px-4 py-2 text-white"
+                :disabled="!supplier.confirm || supplier.processing"
+            >
+                Conferma e abilita il pagamento
+            </button>
+            <p v-if="supplier.errors.action">{{ supplier.errors.action }}</p>
+        </form>
+    </section>
     <h1 v-if="!enhanced" class="text-lg font-semibold">{{ order.reference }}</h1>
     <Link href="/admin/orders" class="w-fit text-sm font-medium text-brand-800 hover:underline">← Ordini</Link>
     <div class="flex flex-wrap items-center justify-between gap-3">

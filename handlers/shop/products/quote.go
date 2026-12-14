@@ -10,6 +10,7 @@ import (
 	"app/support/customergroups"
 	"app/support/customization"
 	"app/support/fiscal"
+	"app/support/offerpricing"
 )
 
 type priceExample struct {
@@ -56,13 +57,17 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 	if sample == nil {
 		return nil, nil
 	}
+	prices, err := offerpricing.Load(ctx, []int64{p.ID})
+	if err != nil {
+		return nil, err
+	}
 	data := &configuratorData{Minimum: result.Minimum, SampleSKU: sample.SKU, Examples: []priceExample{}}
 	for _, example := range result.Examples {
 		qty := example.Quantity
 		if qty < 1 || qty > catalog.MaxQuantity {
 			return nil, nil
 		}
-		cost := group.TierFor(existing + int64(qty)).Unit(sample.PriceCents)
+		cost := group.TierFor(existing + int64(qty)).Unit(prices.Price(p.ID, sample.ID, existing+int64(qty), sample.PriceCents))
 		gross := tariff.Line(cost, qty).Gross
 		row := priceExample{Quantity: qty, Neutral: (gross + int64(qty)/2) / int64(qty)}
 		if cheapest := example.Cheapest; cheapest != nil {

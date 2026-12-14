@@ -209,7 +209,9 @@ func StoreEvent(r *web.Request) *web.Response {
 		return web.InvalidErrors(invalid)
 	}
 	user := models.CurrentUser(r)
-	if input.Action == checkout.RecordPayment {
+	if input.Action == checkout.ConfirmSupplier {
+		err = checkout.ConfirmAvailability(r, id, user, input.CommercialRevision)
+	} else if input.Action == checkout.RecordPayment {
 		err = checkout.RecordManualPayment(r, id, user, input.PaymentReference, input.Reason, input.CommercialRevision, input.StatusRevision)
 	} else {
 		err = checkout.Operate(r, id, user, input.OrderOperation)

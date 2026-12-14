@@ -206,7 +206,7 @@ func buildNotification(ctx context.Context, order Order, kind, locale string, re
 		message := &mails.OrderReceipt{OrderID: order.ID, OrderReference: order.Reference, Locale: locale, Updated: order.CommercialRevision > 0,
 			Paid: order.PaymentStatus == "paid", ManualPayment: kind == mails.Payment, CustomerAreaURL: detailURL,
 			OrderMailSummary: orderMailSummary(snapshot, locale)}
-		if !message.Paid {
+		if !message.Paid && !order.SupplierPending {
 			_, message.PaymentInstructions = snapshot.Payment.localized(locale)
 			if bank := snapshot.Payment.Bank; bank != nil {
 				message.BankBeneficiary, message.BankIBAN, message.BankBIC = bank.Beneficiary, bank.IBAN, bank.BIC

@@ -17,6 +17,8 @@ type link struct {
 }
 
 type SharedContent struct {
+	Published                                          string
+	Stock                                              map[int64]int
 	Name, InheritedName, Description, Image, Thumbnail string
 	Gallery                                            []string
 }
@@ -66,7 +68,13 @@ func SharedProducts(ctx context.Context, ids []int64, locale string) (map[int64]
 				return fmt.Sprintf("/supplier-media/%d/%s", l.ProductID, hash)
 			}
 			a := item.Assets[p.Image]
-			content := SharedContent{Name: strings.TrimSpace(t.Name), InheritedName: l.InheritedName, Description: t.Description, Image: image(a.Digest), Thumbnail: image(a.Thumbnail)}
+			stock := map[int64]int{0: p.Stock}
+			for _, v := range p.Variants {
+				if v.Active {
+					stock[v.ID] = v.Stock
+				}
+			}
+			content := SharedContent{Published: item.PublishedAt.UTC().Format("2006-01-02 15:04 UTC"), Stock: stock, Name: strings.TrimSpace(t.Name), InheritedName: l.InheritedName, Description: t.Description, Image: image(a.Digest), Thumbnail: image(a.Thumbnail)}
 			for _, name := range p.Gallery {
 				if file := image(item.Assets[name].Digest); file != "" {
 					content.Gallery = append(content.Gallery, file)

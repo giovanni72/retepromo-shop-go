@@ -125,7 +125,7 @@ func (c *Catalog) Batch(ctx context.Context, revision int64, ids []int64) (map[i
 	if len(ids) > 500 {
 		return nil, errors.New("massimo 500 articoli per lettura")
 	}
-	rows, err := c.conn.Pool().QueryContext(ctx, `SELECT original_id,body FROM catalog_entries JOIN catalog_events USING(revision)
+	rows, err := c.conn.Pool().QueryContext(ctx, `SELECT original_id,body,published_at FROM catalog_entries JOIN catalog_events USING(revision)
  JOIN catalog_objects ON digest=object_digest WHERE published_at IS NOT NULL AND revision=$1 AND original_id=ANY($2::bigint[])`, revision, ids)
 	if err != nil {
 		return nil, err
@@ -135,10 +135,10 @@ func (c *Catalog) Batch(ctx context.Context, revision int64, ids []int64) (map[i
 	for rows.Next() {
 		var id int64
 		var raw []byte
-		if err := rows.Scan(&id, &raw); err != nil {
+		var item Item
+		if err := rows.Scan(&id, &raw, &item.PublishedAt); err != nil {
 			return nil, err
 		}
-		var item Item
 		if err := json.Unmarshal(raw, &item); err != nil {
 			return nil, err
 		}

@@ -57,6 +57,16 @@ func TestManualPaymentRecordsTheFrozenOrderAndIsIdempotent(t *testing.T) {
 	form["commercial_revision"], form["status_revision"] = 2, 1
 	admin.PostJSON(endpoint, form).AssertUnprocessable().AssertJSONPath("errors.status_revision.0", "Lo stato dell’ordine è cambiato. Ricarica la pagina e riprova.")
 	form["status_revision"] = 3
+	if _, err := checkout.Orders.WhereEq("id", id).Update(ctx, db.Values{"supplier_pending": true}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(endpoint, form).AssertUnprocessable().AssertJSONPath("errors.action.0", "Conferma prima la disponibilità del fornitore.")
+	confirm := map[string]any{"action": checkout.ConfirmSupplier, "confirm": true, "commercial_revision": 1}
+	admin.PostJSON(endpoint, confirm).AssertUnprocessable()
+	confirm["commercial_revision"] = 2
+	admin.PostJSON(endpoint, confirm).AssertRedirect(path)
+	admin.PostJSON(endpoint, confirm).AssertUnprocessable()
+	admin.AssertDatabaseHas("shop_supplier_confirmations", db.Values{"order_id": id, "revision": 2, "admin_id": user.ID})
 	admin.PostJSON(endpoint, form).AssertRedirect(path)
 	receipt := db.Values{"order_id": id, "amount_cents": 2730, "currency": "USD", "method_code": checkout.BankTransfer,
 		"reference": "TRX-123", "administrator_id": user.ID, "administrator_name": user.Name}

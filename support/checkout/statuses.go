@@ -52,7 +52,7 @@ type OrderView struct {
 }
 
 func (view OrderView) CustomerReceipt() OrderView {
-	if view.Status != "placed" || view.PaymentStatus != "pending" || view.GrossCents == 0 {
+	if view.SupplierPending || view.Status != "placed" || view.PaymentStatus != "pending" || view.GrossCents == 0 {
 		view.Snapshot.V.Payment.Bank = nil
 		view.Snapshot.V.Payment.Instructions = ""
 		view.Snapshot.V.Payment.InstructionsEN = ""
@@ -118,7 +118,7 @@ func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercia
 		values := db.Values{}
 		preparing := target.Role == StatusPreparing && order.FulfillmentStatus == "pending"
 		if preparing {
-			if order.PaymentStatus == StatusRefunded {
+			if order.SupplierPending || order.PaymentStatus == StatusRefunded {
 				return catalog.Invalid("status_id", "L’ordine non può essere messo in preparazione.")
 			}
 			values["fulfillment_status"] = StatusPreparing
@@ -140,7 +140,7 @@ func statusForRole(ctx context.Context, role string) (OrderStatus, error) {
 func insertOrder(ctx context.Context, values db.Values, payment Option, adminID *int64) (int64, error) {
 	var target OrderStatus
 	var err error
-	if payment.InitialStatusID == nil {
+	if payment.InitialStatusID == nil || values["supplier_pending"] == true {
 		target, err = statusForRole(ctx, StatusAwaiting)
 	} else {
 		target, err = OrderStatuses.SharedLock().Find[OrderStatus](ctx, *payment.InitialStatusID)

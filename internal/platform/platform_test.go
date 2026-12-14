@@ -16,6 +16,11 @@ import (
 	"time"
 
 	"app/mails"
+	"app/support/cart"
+	"app/support/catalog"
+	"app/support/checkout"
+	"app/support/offerpricing"
+	"app/support/tenancy"
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"go.laravel.com/config"
@@ -308,12 +313,88 @@ func TestPlatform(t *testing.T) {
 		check(err)
 		conn, err := pgx.Connect(ctx, settings["DATABASE_URL"])
 		check(err)
+		adminCtx := tenancy.WithStore(g.stores[shop.ID].admin.Context(ctx), tenancy.TenantContext{ID: shop.ID, Origin: settings["APP_URL"]})
+		_, err = conn.Exec(ctx, "UPDATE catalog_tax_settings SET price_mode='exclusive'")
+		check(err)
+		amounts := []string{"9", "15", "17"}
+		rules := []offerpricing.Rule{{Scope: "store", Method: "fixed", Steps: []offerpricing.Step{{Minimum: 1, Amount: amounts[index]}, {Minimum: 10, Amount: "12.30"}}}}
+		if index == 2 {
+			rules[0].Method = "discount"
+			rules[0].Steps = []offerpricing.Step{{Minimum: 1, Amount: "15"}, {Minimum: 10, Amount: "38.5"}}
+		}
+		if index == 0 {
+			request, err := http.NewRequest("PUT", srv.URL+"/admin/catalog/suppliers/prices", strings.NewReader(`{"supplier":"supplier","version":0,"automatic":true,"confirm":true,"prices":[{"scope":"store","target":"","method":"fixed","steps":[{"minimum":1,"amount":"9"},{"minimum":10,"amount":"12.30"}]}]}`))
+			check(err)
+			request.Host = shop.Domain
+			request.Header = req.Header.Clone()
+			res, err := srv.Client().Do(request)
+			check(err)
+			data, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			if res.StatusCode != 302 && res.StatusCode != 303 {
+				t.Fatalf("prices %d %.200s", res.StatusCode, data)
+			}
+		} else {
+			check(offerpricing.Save(adminCtx, 0, "supplier", index == 1, rules))
+		}
+		if offerpricing.Save(adminCtx, 0, "supplier", true, rules) == nil {
+			t.Fatal("stale edit accepted")
+		}
+		_, err = r.command(ctx, []string{"tenant:reconcile", shop.ID}, "", "")
+		check(err)
+		var key offerpricing.Key
+		var price int64
+		check(conn.QueryRow(ctx, `SELECT v.product_id,v.id,v.price_cents FROM catalog_variants v JOIN shop_offers o ON o.product_id=v.product_id WHERE o.original_id=99`).Scan(&key.ProductID, &key.VariantID, &price))
+		proposals, err := offerpricing.Proposals(adminCtx, []int64{key.ProductID})
+		check(err)
+		if len(proposals) != 1 || proposals[0].State != []string{"below", "applied", "review"}[index] {
+			t.Fatalf("store %d proposals %+v", index, proposals)
+		}
+		if index != 1 {
+			if price != 0 || offerpricing.Approve(adminCtx, key, "stale", true) == nil {
+				t.Fatal("price applied prematurely")
+			}
+			if index == 0 && offerpricing.Approve(adminCtx, key, proposals[0].Signature, false) == nil {
+				t.Fatal("below cost without consent")
+			}
+			check(offerpricing.Approve(adminCtx, key, proposals[0].Signature, index == 0))
+		}
+		check(conn.QueryRow(ctx, "SELECT price_cents FROM catalog_variants WHERE id=$1", key.VariantID).Scan(&price))
+		schedules, err := offerpricing.Load(adminCtx, []int64{key.ProductID})
+		check(err)
+		if price != []int64{900, 1500, 1700}[index] || schedules.Price(key.ProductID, key.VariantID, 10, price) != 1230 {
+			t.Fatalf("store %d retail %d %+v", index, price, schedules)
+		}
 		display := fmt.Sprintf("Maglia locale %d", index)
 		var slug string
 		check(conn.QueryRow(ctx, `UPDATE catalog_products SET name=$1,status='published',tax_class_id=(SELECT min(id) FROM catalog_tax_classes WHERE active) WHERE id IN (SELECT product_id FROM shop_offers WHERE original_id=99) RETURNING slug`, display).Scan(&slug))
-		_, err = conn.Exec(ctx, "UPDATE store_identity SET indexing_enabled=true; UPDATE catalog_variants SET price_cents=1450,stock=50,active=true")
+		_, err = conn.Exec(ctx, "UPDATE store_identity SET indexing_enabled=true; UPDATE catalog_variants SET active=true")
 		check(err)
 		conn.Close(ctx)
+		if catalog.CheckOfferEdit(adminCtx, key.ProductID, true, true, true, 0) == nil {
+			t.Fatal("supplier stock overridden")
+		}
+		quote, err := cart.QuoteItems(adminCtx, []cart.Item{{ProductID: key.ProductID, VariantID: key.VariantID, Quantity: 10}}, "IT", cart.QuoteTerms{})
+		check(err)
+		if len(quote.Lines) != 1 || quote.Lines[0].StockManaged || quote.Lines[0].UnitCents != 1230 || quote.Lines[0].Totals == nil || quote.Lines[0].Totals.Net != 12300 {
+			t.Fatalf("quantity quote %+v", quote.Lines)
+		}
+		needs, err := checkout.NeedsConfirmation(adminCtx, quote.Lines)
+		check(err)
+		if !needs {
+			t.Fatal("supplier checkout without confirmation")
+		}
+		preview, err := http.NewRequest("GET", fmt.Sprintf("%s/products/%s/price?quantity=10&country=IT&variant_id=%d", srv.URL, slug, key.VariantID), nil)
+		check(err)
+		preview.Host = shop.Domain
+		result, err := srv.Client().Do(preview)
+		check(err)
+		data, err := io.ReadAll(result.Body)
+		result.Body.Close()
+		check(err)
+		if result.StatusCode != 200 || !strings.Contains(string(data), `"net":1230`) {
+			t.Fatalf("preview %d %.150s", result.StatusCode, data)
+		}
 		for _, path := range []string{"/products/" + slug, "/products", "/sitemap-products.xml"} {
 			request, err := http.NewRequest("GET", srv.URL+path, nil)
 			check(err)
@@ -329,6 +410,9 @@ func TestPlatform(t *testing.T) {
 			response.Body.Close()
 			check(err)
 			body := string(raw)
+			if path == "/products/"+slug && (!strings.Contains(body, `"supplierAvailability":{`) || !strings.Contains(body, " UTC") || !strings.Contains(body, fmt.Sprintf(`"%d":10`, key.VariantID))) {
+				t.Fatal("missing dated supplier availability")
+			}
 			if response.StatusCode != 200 || strings.Contains(body, "10.12340") || strings.Contains(body, "11.50") || (!sitemap && (!strings.Contains(body, display) || !strings.Contains(body, "/supplier-media/"))) || (sitemap && !strings.Contains(body, slug)) {
 				t.Fatalf("shared %s %d %.190s", path, response.StatusCode, body)
 			}
@@ -348,6 +432,11 @@ func TestPlatform(t *testing.T) {
 	var preserved string
 	var variants int
 	check(updated.QueryRow(ctx, `SELECT p.name,count(*) FROM catalog_products p JOIN catalog_variants v ON p.id=v.product_id GROUP BY p.name`).Scan(&preserved, &variants))
+	var held bool
+	check(updated.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM shop_selling_prices s JOIN catalog_products p ON p.id=s.product_id WHERE s.blocked AND s.state='below' AND p.status='draft')`).Scan(&held))
+	if !held {
+		t.Fatal("unapproved sale after supplier cost increase")
+	}
 	updated.Close(ctx)
 	if preserved != "Maglia locale 1" || variants != 2 {
 		t.Fatalf("update %s %d", preserved, variants)

@@ -16,6 +16,8 @@ import (
 
 	"app/internal/sharedcatalog"
 	"app/support/catalog"
+	"app/support/fiscal"
+	"app/support/offerpricing"
 )
 
 var suppliers = db.Table("shop_suppliers")
@@ -23,12 +25,13 @@ var offers = db.Table("shop_offers")
 var links = db.Table("shop_offer_variants")
 
 type Supplier struct {
-	Code      string `json:"-" db:"supplier"`
-	Synced    int64  `json:"synced"`
-	CursorID  int64  `json:"cursor_id"`
-	Automatic bool   `json:"automatic"`
-	Version   int64  `json:"version"`
-	Revision  int64  `json:"revision"`
+	AutoPrices bool   `json:"auto_prices"`
+	Code       string `json:"-" db:"supplier"`
+	Synced     int64  `json:"synced"`
+	CursorID   int64  `json:"cursor_id"`
+	Automatic  bool   `json:"automatic"`
+	Version    int64  `json:"version"`
+	Revision   int64  `json:"revision"`
 }
 type Offer struct {
 	InheritedCategory *int64           `json:"-" db:"inherited_category"`
@@ -173,6 +176,9 @@ func saveOffer(ctx context.Context, supplier string, rev int64, ch Change, item 
 		if err != nil {
 			return err
 		}
+		if _, err = products.WhereEq("id", id).Update(ctx, db.Values{"manage_stock": false}); err != nil {
+			return err
+		}
 		values["product_id"] = id
 		if err := offers.UpdateOrInsert(ctx, key, values); err != nil {
 			return err
@@ -199,7 +205,7 @@ func saveOffer(ctx context.Context, supplier string, rev int64, ch Change, item 
 				return err
 			}
 		}
-		fields := db.Values{"revision": product.Revision + 1, "updated_at": date.Now(ctx)}
+		fields := db.Values{"manage_stock": false, "revision": product.Revision + 1, "updated_at": date.Now(ctx)}
 		if !ch.Enabled {
 			fields["status"] = "draft"
 		}
@@ -328,6 +334,10 @@ func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) 
 		return errors.New("revisione catalogo incompleta")
 	}
 	return db.Transaction(ctx, func(ctx context.Context) error {
+		cfg, err := fiscal.Lock(ctx)
+		if err != nil {
+			return err
+		}
 		q := suppliers.WhereEq("supplier", s.Code)
 		current, err := q.LockForUpdate().First[Supplier](ctx)
 		if err != nil {
@@ -339,6 +349,14 @@ func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) 
 		if _, err := db.Table("shop_catalog_revisions").InsertOrIgnore(ctx, db.Values{"revision": rev}); err != nil {
 			return err
 		}
+		rules, err := offerpricing.Rules(ctx)
+		if err != nil {
+			return err
+		}
+		version, err := offerpricing.Version(ctx)
+		if err != nil {
+			return err
+		}
 		for _, id := range wanted {
 			item := batch[id]
 			ch := Change{ID: id, Enabled: true}
@@ -348,6 +366,9 @@ func refreshSupplier(ctx context.Context, c *sharedcatalog.Catalog, s Supplier) 
 				}
 			}
 			if err := saveOffer(ctx, s.Code, rev, ch, item); err != nil {
+				return err
+			}
+			if err := offerpricing.Recalculate(ctx, s.Code, rev, item, s.AutoPrices, rules, version, cfg); err != nil {
 				return err
 			}
 		}

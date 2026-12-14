@@ -18,7 +18,7 @@ func (item PaymentAttempt) UsesElements() bool {
 }
 
 func (item PaymentAttempt) CanStart(ctx context.Context, order Order) bool {
-	return order.Status == "placed" && order.PaymentStatus == "pending" && item.CancelRequestedAt == nil &&
+	return !order.SupplierPending && order.Status == "placed" && order.PaymentStatus == "pending" && item.CancelRequestedAt == nil &&
 		date.Now(ctx).Before(item.ExpiresAt) && (item.State == "creating" || item.State == paymentgateways.Open)
 }
 

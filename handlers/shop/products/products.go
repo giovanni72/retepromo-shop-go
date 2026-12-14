@@ -18,6 +18,7 @@ import (
 	"app/support/catalog"
 	"app/support/fiscal"
 	"app/support/media"
+	"app/support/offerpricing"
 	"app/support/shoplocale"
 	"app/support/storecontent"
 	"app/support/storefront"
@@ -245,6 +246,10 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	schedules, err := offerpricing.Load(r, []int64{item.ID})
+	if err != nil {
+		return web.Fail(err)
+	}
 	var preview *unitPreview
 	if len(axes) == 0 || selected != nil {
 		var variantID int64
@@ -252,7 +257,7 @@ func Show(r *web.Request) *web.Response {
 		if selected != nil {
 			variantID, unit = selected.ID, selected.PriceCents
 		}
-		totals, err := owner.PreviewUnit(r, group, item.ID, quantity, unit, tariff)
+		totals, err := owner.PreviewUnit(r, group, item.ID, variantID, quantity, unit, tariff)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -271,9 +276,29 @@ func Show(r *web.Request) *web.Response {
 	if len(variants) > 0 {
 		extension = services.From(r).ProductExtension(r)
 	}
-	return inertia.Render("Shop/Products/Show", inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
+	var availability inertia.Props
+	if source.Published != "" {
+		stock := map[int64]int{}
+		if len(variants) == 0 {
+			stock[0] = source.Stock[0]
+		} else {
+			rows, err := db.Table("shop_offer_variants").WhereEq("product_id", item.ID).Get[struct{ VariantID, OriginalID int64 }](r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			originals := map[int64]int64{}
+			for _, row := range rows {
+				originals[row.VariantID] = row.OriginalID
+			}
+			for _, v := range variants {
+				stock[v.ID] = source.Stock[originals[v.ID]]
+			}
+		}
+		availability = inertia.Props{"asOf": source.Published, "stock": stock}
+	}
+	return inertia.Render("Shop/Products/Show", inertia.Props{"supplierAvailability": availability, "product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
 		"axes": axes, "variants": variants, "selection": detailSelection{Values: values, Photo: filter.Photo, Quantity: quantity}, "unitPreview": preview,
-		"quantityPricing": len(group.Tiers) > 0, "configurator": configurator, "productExtension": extension, "configuratorViews": views,
+		"quantityPricing": len(group.Tiers) > 0 || len(schedules.Breaks(item.ID)) > 0, "configurator": configurator, "productExtension": extension, "configuratorViews": views,
 		"tariff": tariff, "taxCountries": countries, "defaultTaxCountry": settings.Country, "specifications": specifications, "related": related,
 		"firstQuantity": firstQuantity, "packs": item.Packs, "publicOrigin": storefront.Origin(r),
 		"csrfToken": r.Session().Token()}).WithHeader("Cache-Control", "private, no-store")

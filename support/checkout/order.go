@@ -77,6 +77,7 @@ func (s Snapshot) CustomerLocale(defaultLocale string) string {
 }
 
 type Order struct {
+	SupplierPending    bool              `json:"supplier_pending"`
 	DisplayStatusID    int64             `json:"-"`
 	StatusRevision     int64             `json:"status_revision"`
 	CommercialRevision int64             `json:"commercial_revision"`
@@ -364,6 +365,11 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 		} else {
 			values["customer_id"] = customer.ID
 		}
+		pendingSupplier, err := NeedsConfirmation(ctx, snapshot.Lines)
+		if err != nil {
+			return "", err
+		}
+		values["supplier_pending"] = pendingSupplier
 		id, err := insertOrder(ctx, values, snapshot.Payment, nil)
 		if err != nil {
 			return "", err

@@ -340,7 +340,11 @@ func compareMerchandise(a, b cart.ItemKey) int {
 }
 
 func saveCommercialOrder(ctx context.Context, order Order, customerID *int64, snapshot Snapshot, adminID int64) (id, revision int64, err error) {
-	values := db.Values{"gross_cents": snapshot.Totals.Gross, "snapshot": db.NewJSON(snapshot)}
+	pending, err := NeedsConfirmation(ctx, snapshot.Lines)
+	if err != nil {
+		return 0, 0, err
+	}
+	values := db.Values{"supplier_pending": pending, "gross_cents": snapshot.Totals.Gross, "snapshot": db.NewJSON(snapshot)}
 	if order.ID != 0 {
 		revision = order.CommercialRevision + 1
 		values["commercial_revision"] = revision

@@ -2,6 +2,7 @@
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
+import SupplierPrices, { type PriceRule, type Proposal } from '../../../components/SupplierPrices.vue';
 import Card from '../../../components/Card.vue';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 
@@ -15,7 +16,10 @@ type Product = {
     variants: { id: number; sku: string; color: string; size: string }[];
 };
 const props = defineProps<{
-    supplier: { automatic: boolean; version: number };
+    priceVersion: number;
+    priceRules: PriceRule[];
+    proposals: Proposal[] | null;
+    supplier: { auto_prices: boolean; automatic: boolean; version: number };
     offers:
         | {
               original_id: number;
@@ -299,6 +303,14 @@ function move(step: number) {
                 </button>
             </div>
         </Card>
+        <SupplierPrices
+            v-if="catalog.revision"
+            :supplier="props.filters.supplier"
+            :version="priceVersion"
+            :rules="priceRules"
+            :automatic="supplier.auto_prices"
+            :proposals="proposals ?? []"
+        />
         <Card v-if="catalog.revision" :title="t('Assortimento del negozio', 'Store selection')">
             <p v-for="error in action.errors" :key="error" class="text-sm text-red-700">{{ error }}</p>
             <p v-for="error in selection.errors" :key="error" class="text-sm text-red-700">{{ error }}</p>

@@ -141,6 +141,19 @@ func testOnlineCheckout(t *testing.T, currency string) {
 	for _, action := range []string{"payment", "shipment", "cancel"} {
 		admin.PostJSON(adminPath+"/events", map[string]any{"action": action, "reason": "Verifica", "confirm": true}).AssertUnprocessable()
 	}
+	if _, err := checkout.Orders.WhereEq("id", id).Update(shop.Context(), db.Values{"supplier_pending": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkout.RunOnlinePayments(shop.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkout.ProgressOnlinePayment(shop.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	if gateway.creates != 0 {
+		t.Fatal("payment before supplier confirmation")
+	}
+	admin.PostJSON(adminPath+"/events", map[string]any{"action": checkout.ConfirmSupplier, "confirm": true, "commercial_revision": 0}).AssertRedirect(adminPath)
 	gateway.loseCreateResponse = true
 	browser.PostJSON(path+"/payment", nil).AssertUnprocessable()
 	firstCharge := gateway.charge

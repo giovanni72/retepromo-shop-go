@@ -15,6 +15,7 @@ import (
 	"app/support/coupons"
 	"app/support/customergroups"
 	"app/support/fiscal"
+	"app/support/offerpricing"
 	"app/support/shoplocale"
 )
 
@@ -351,6 +352,14 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		quantityByVariant[item.Key()] += item.Quantity
 		quantityByProduct[item.ProductID] += int64(item.Quantity)
 	}
+	ids := make([]int64, 0, len(quantityByProduct))
+	for id := range quantityByProduct {
+		ids = append(ids, id)
+	}
+	schedules, err := offerpricing.Load(ctx, ids)
+	if err != nil {
+		return quote, err
+	}
 	if len(variants) > 0 {
 		rows, err := merchandiseQuery(true).WhereIn("v.id", variants).Get[Merchandise](ctx)
 		if err != nil {
@@ -407,7 +416,8 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		tier := group.TierFor(quantityByProduct[item.ProductID])
 		price, overridden := terms.Prices[item.ConfiguredKey()]
 		if !overridden {
-			price = LinePrice{tier.Unit(offer.UnitCents), offer.UnitCents, tier.BasisPoints, group.NameIT}
+			retail := schedules.Price(item.ProductID, item.VariantID, quantityByProduct[item.ProductID], offer.UnitCents)
+			price = LinePrice{tier.Unit(retail), retail, tier.BasisPoints, group.NameIT}
 		}
 		totals := Totals(tariff.Line(price.UnitCents, item.Quantity))
 		line.Totals = &totals
