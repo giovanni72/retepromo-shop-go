@@ -22,6 +22,7 @@ type Form struct {
 	Category     string
 }
 type Correction struct {
+	Import  bool
 	Bulk    *Bulk
 	Uploads map[string][]byte
 	Form    *Form
@@ -248,7 +249,7 @@ func OpenEditor(ctx context.Context, dsn string) (*Catalog, error) {
  AND NOT EXISTS(SELECT 1 FROM pg_tables WHERE schemaname='public' AND (
  has_table_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'DELETE,TRUNCATE')
  OR has_any_column_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'UPDATE')
- OR (tablename NOT IN ('catalog_events','catalog_entries','catalog_objects','catalog_attachments','catalog_files') AND has_any_column_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'INSERT'))))
+ OR (tablename NOT IN ('catalog_events','catalog_entries','catalog_objects','catalog_attachments','catalog_files','catalog_import_requests') AND has_any_column_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'INSERT'))))
  AND (SELECT bool_and(has_table_privilege(t,'INSERT') AND has_table_privilege(t,'SELECT')) FROM unnest(ARRAY['catalog_events','catalog_objects','catalog_entries','catalog_attachments']) AS t)
  FROM pg_roles WHERE rolname=current_user`).Scan(&safe)
 	if err != nil || !safe {

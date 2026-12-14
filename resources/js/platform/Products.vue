@@ -33,9 +33,46 @@ function changeSupplier() {
     filters.value.q = '';
     search();
 }
+const pending = ref(false),
+    message = ref('');
+async function enqueue(supplier: string) {
+    if (
+        pending.value ||
+        !window.confirm('Importare il catalogo completo di ' + supplier + '? I prodotti assenti saranno ritirati.')
+    )
+        return;
+    pending.value = true;
+    message.value = '';
+    try {
+        const res = await fetch('/catalog', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Platform-Confirm': 'publish' },
+            body: JSON.stringify({ Import: true, Supplier: supplier }),
+        });
+        if (!res.ok) throw Error();
+        router.reload();
+    } catch {
+        message.value = 'Richiesta non confermata. Verifica le operazioni in corso.';
+    } finally {
+        pending.value = false;
+    }
+}
 </script>
 <template>
-    <p v-if="!catalog.Publications.length" class="surface-frame p-5">
+    <Card v-if="view === 'imports'" title="Importazioni Koala">
+        <p v-if="!catalog.Feeds?.length">Nessun profilo Koala abilitato per questo operatore.</p>
+        <div v-for="name in catalog.Feeds" :key="name" class="flex items-center justify-between border-b py-3">
+            {{ name }}<Button :disabled="pending" @click="enqueue(name)">Importa e sincronizza</Button>
+        </div>
+        <p role="alert">{{ message }}</p>
+        <div class="my-4 flex items-center justify-between">
+            <strong>Ultime richieste</strong><Button variant="secondary" @click="router.reload()">Aggiorna</Button>
+        </div>
+        <p v-for="(job, index) in catalog.Imports" :key="index">
+            {{ job.Created }} UTC · {{ job.Supplier }} · {{ job.Status }}
+        </p>
+    </Card>
+    <p v-else-if="!catalog.Publications.length" class="surface-frame p-5">
         Nessun catalogo pubblicato. Importa una prima revisione dal connettore centrale.
     </p>
     <template v-else-if="view === 'history'">

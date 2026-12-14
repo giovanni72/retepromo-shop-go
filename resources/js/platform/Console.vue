@@ -12,6 +12,7 @@ const open = ref(false);
 const nav = [
     { label: 'Negozi', icon: 'home', href: '/', key: 'stores' },
     { label: 'Prodotti', icon: 'box', href: '/catalog', key: 'products' },
+    { label: 'Importazioni Koala', icon: 'refresh', href: '/catalog?view=imports', key: 'imports' },
     { label: 'Fornitori', icon: 'users', href: '/catalog?view=suppliers', key: 'suppliers' },
     { label: 'Categorie', icon: 'folder', href: '/catalog?view=categories', key: 'categories' },
     { label: 'Opzioni e specifiche', icon: 'list', href: '/catalog?view=options', key: 'options' },

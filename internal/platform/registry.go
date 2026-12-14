@@ -25,6 +25,7 @@ import (
 )
 
 type Registry struct {
+	feeds   []string
 	editor  *sharedcatalog.Catalog
 	node    string
 	ssr     bool

@@ -82,6 +82,12 @@ func (c *Catalog) Init(ctx context.Context) error {
 			}
 		}
 		return nil
+	}}, {Name: "2026_12_14_000003_import_requests", Run: func(ctx context.Context) error {
+		if _, err := db.Exec(ctx, `CREATE TABLE catalog_import_requests(id text PRIMARY KEY,supplier text NOT NULL,actor text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),finished_at timestamptz,succeeded boolean)`); err != nil {
+			return err
+		}
+		_, err := db.Exec(ctx, "CREATE UNIQUE INDEX catalog_one_pending ON catalog_import_requests(supplier) WHERE finished_at IS NULL")
+		return err
 	}}}}).Migrate(ctx)
 	return err
 }

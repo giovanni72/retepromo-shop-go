@@ -50,7 +50,7 @@ func run() error {
 	}
 	env := config.ReadEnv(config.Root())
 	root := env.String(shopmodules.RootEnv, "")
-	catalogCommand := len(os.Args) > 1 && (os.Args[1] == "catalog:init" || os.Args[1] == "catalog:import-koala")
+	catalogCommand := len(os.Args) > 1 && (os.Args[1] == "catalog:process-imports" || os.Args[1] == "catalog:init" || os.Args[1] == "catalog:import-koala")
 	if env.String(tenancy.ModeEnv, "single") == "saas" && !catalogCommand {
 		root = env.String("PLATFORM_MODULE_ROOT", "")
 	}

@@ -23,7 +23,7 @@ import (
 )
 
 func Run(ctx context.Context, env *config.Env, args []string) error {
-	if len(args) > 0 && (args[0] == "catalog:init" || args[0] == "catalog:import-koala") {
+	if len(args) > 0 && (args[0] == "catalog:process-imports" || args[0] == "catalog:init" || args[0] == "catalog:import-koala") {
 		return catalogCommand(ctx, env, args)
 	}
 	if len(args) == 1 && args[0] == "platform:signup" {
@@ -57,6 +57,7 @@ func Run(ctx context.Context, env *config.Env, args []string) error {
 				return err
 			}
 			defer r.editor.Close()
+			r.feeds = strings.Fields(env.String("CATALOG_IMPORT_SUPPLIERS", ""))
 		}
 		return r.serveOperator(ctx, env)
 	}

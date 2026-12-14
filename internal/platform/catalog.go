@@ -7,6 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,7 +29,19 @@ func catalogCommand(ctx context.Context, env *config.Env, args []string) error {
 	if args[0] == "catalog:init" && len(args) == 1 {
 		return c.Init(ctx)
 	}
-	if args[0] != "catalog:import-koala" || len(args) != 3 {
+	if args[0] == "catalog:process-imports" && len(args) == 1 {
+		root := env.String("CATALOG_IMPORT_ROOT", "")
+		if !filepath.IsAbs(root) || !privateDir(root) {
+			return errors.New("cartella import privata mancante")
+		}
+		return c.ProcessImport(ctx, func(supplier, id string) error {
+			if !slices.Contains(strings.Fields(env.String("CATALOG_IMPORT_SUPPLIERS", "")), supplier) {
+				return errors.New("fornitore non abilitato")
+			}
+			return catalogCommand(ctx, env, []string{"catalog:import-koala", filepath.Join(root, supplier+".json"), id, supplier})
+		})
+	}
+	if args[0] != "catalog:import-koala" || (len(args) != 3 && len(args) != 4) {
 		return errors.New("uso: catalog:import-koala FILE ID_OPERAZIONE")
 	}
 	info, err := os.Lstat(args[1])
@@ -37,6 +52,9 @@ func catalogCommand(ctx context.Context, env *config.Env, args []string) error {
 	var feed sharedcatalog.Feed
 	if err != nil || json.Unmarshal(data, &feed) != nil || feed.Database.TLSMode != "verify_identity" || (feed.Files.TLSMode != "required" && feed.Files.TLSMode != "implicit") {
 		return errors.New("configurazione Koala non valida, verificare TLS")
+	}
+	if len(args) == 4 && args[3] != feed.Supplier {
+		return errors.New("fornitore diverso dal profilo")
 	}
 	d, f := feed.Database, feed.Files
 	source := koalasource.Settings{Host: d.Host, Port: d.Port, Database: d.Database, Username: d.Username, TLSMode: d.TLSMode, LanguageID: d.LanguageID, Currency: feed.Currency}

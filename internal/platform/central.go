@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -20,6 +21,8 @@ type catalogRequest struct {
 }
 
 type catalogView struct {
+	Feeds          []string
+	Imports        []sharedcatalog.ImportRequest
 	Vocabulary     map[string][]string
 	Filters        sharedcatalog.Filters
 	Publications   []sharedcatalog.Publication
@@ -66,6 +69,12 @@ func (op operator) central(ctx context.Context, a action) (report, error) {
 		if r.editor == nil || !actionID.MatchString(a.ID) {
 			return report{Failed: true}, nil
 		}
+		if q.Edit.Import {
+			if !slices.Contains(r.feeds, q.Edit.Supplier) || r.editor.EnqueueImport(ctx, q.Edit.Supplier, a.Actor, a.ID) != nil {
+				return report{Failed: true}, nil
+			}
+			return report{Message: "Importazione in coda"}, nil
+		}
 		rev, err := r.editor.Correct(ctx, *q.Edit, a.Actor, a.ID)
 		if err != nil {
 			return report{Failed: true}, nil
@@ -77,6 +86,13 @@ func (op operator) central(ctx context.Context, a action) (report, error) {
 	view.Publications, err = r.catalog.Publications(ctx, q.View == "history")
 	if err != nil {
 		return report{}, err
+	}
+	if q.View == "imports" {
+		view.Feeds = r.feeds
+		if r.editor != nil && len(r.feeds) > 0 {
+			view.Imports, err = r.editor.Imports(ctx)
+		}
+		return report{Catalog: view}, err
 	}
 	if q.View == "suppliers" || q.View == "history" {
 		return report{Catalog: view}, nil

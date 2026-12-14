@@ -111,7 +111,7 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 		t.Fatal(err)
 	}
 	pw := rand.Text()
-	_, err = admin.Exec(ctx, "CREATE ROLE catalog_editor LOGIN PASSWORD '"+pw+"'; GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_editor; GRANT SELECT, INSERT ON catalog_events,catalog_entries,catalog_objects,catalog_attachments,catalog_files TO catalog_editor")
+	_, err = admin.Exec(ctx, "CREATE ROLE catalog_editor LOGIN PASSWORD '"+pw+"'; GRANT CONNECT ON DATABASE retepromo_catalog_test TO catalog_editor; GRANT SELECT, INSERT ON catalog_events,catalog_entries,catalog_objects,catalog_attachments,catalog_files TO catalog_editor; GRANT SELECT, INSERT(id,supplier,actor) ON catalog_import_requests TO catalog_editor")
 	admin.Close(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -191,5 +191,35 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 	visible, e := r.catalog.Batch(ctx, drafts.Revision, edit.Bulk.IDs)
 	if e != nil || len(visible) > 0 {
 		t.Fatal("bozze visibili")
+	}
+
+	edit = sharedcatalog.Correction{Import: true, Supplier: "supplier"}
+	post(409)
+	r.feeds = []string{"supplier"}
+	post(200)
+	post(409)
+	jobs := get("/catalog?view=imports").Imports
+	if len(jobs) != 1 || jobs[0].Supplier != "supplier" {
+		t.Fatal("coda import")
+	}
+	worker, e := sharedcatalog.Open(ctx, catalogDSN, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer worker.Close()
+	called := 0
+	for range 2 {
+		if e = worker.ProcessImport(ctx, func(name, id string) error {
+			called++
+			if name != "supplier" || !strings.HasPrefix(id, "ops-import-") {
+				t.Fatal("profilo")
+			}
+			return nil
+		}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if called != 1 || get("/catalog?view=imports").Imports[0].Status != "Pubblicata" {
+		t.Fatal("esecuzione import")
 	}
 }

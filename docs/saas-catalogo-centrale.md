@@ -2,7 +2,7 @@
 
 ## Consultazione
 
-Apri **Catalogo centrale → Prodotti** nel pannello operatori. Il catalogo è consultabile anche senza permessi di pubblicazione. Nel selettore, il primo fornitore in ordine alfabetico viene proposto all'apertura. I filtri per categoria, marchio e nome o modello agiscono sul fornitore scelto. La pagina contiene al massimo 25 prodotti.
+Apri **Catalogo centrale → Prodotti** nel pannello operatori. Il catalogo è consultabile anche senza permessi di pubblicazione. Nel selettore, il primo fornitore in ordine alfabetico viene proposto all'apertura. I filtri per categoria, marchio e nome o modello agiscono sul fornitore scelto. La lista condivisa propone 25, 50, 100 o 500 prodotti e salva le colonne centrali nel browser.
 
 - **Prodotti** mostra immagini, modello, varianti, categoria, marchio, costo netto rivenditore, listino netto di riferimento e disponibilità indicativa. Per i prodotti con varianti, la disponibilità è la somma delle varianti attive. Il costo e il listino della riga sono quelli della scheda base.
 - **Negozi** nella tabella apre le associazioni dell'articolo. Sono contate le offerte abilitate e non ritirate del nodo corrente, comprese le bozze. Sono distinti stato del negozio, stato della scheda e revisione locale. Il controllo esclude i negozi in preparazione e segnala eventuali letture incomplete. Un prodotto scollegato è privato e non figura tra le associazioni.
@@ -12,14 +12,20 @@ Apri **Catalogo centrale → Prodotti** nel pannello operatori. Il catalogo è c
 
 ## Correzione di una scheda
 
-1. Apri un prodotto e scegli **Modifica scheda e listino**. Se appare **Sola lettura**, controlla la configurazione dell'operatore.
+1. Apri un prodotto per accedere alle schede di modifica. Se appare **Sola lettura**, controlla la configurazione dell'operatore.
 2. Modifica nome e descrizione italiani, categoria, costo o listino. Gli importi sono netti nella valuta del fornitore. Sono accettati punto e virgola come separatori decimali. Gli importi delle varianti sono indipendenti da quelli della scheda base. Un listino vuoto può impedire il calcolo dei prezzi basati sullo sconto.
-3. Controlla il riepilogo, spunta la conferma e scegli **Pubblica revisione**. Ogni ulteriore modifica richiede di confermare nuovamente. Se una pubblicazione concorrente ha cambiato la revisione del fornitore, ricarica la scheda prima di riprovare.
+3. Controlla il riepilogo, scegli **Verifica modifiche** e **Conferma pubblicazione**. Ogni ulteriore modifica richiede di confermare nuovamente. Se una pubblicazione concorrente ha cambiato la revisione del fornitore, ricarica la scheda prima di riprovare.
 4. Verifica lo storico. Le sincronizzazioni dei singoli negozi applicano la nuova revisione rispettando assortimenti, personalizzazioni locali e politiche di prezzo. Nel pannello **Negozi** puoi verificare **Risorse e fornitori** e avviare **Sincronizza una pagina**. Per la logica di approvazione consulta la [guida ai prezzi](saas-fase-5.md).
 
 Una correzione pubblica una revisione completa e riutilizza i riferimenti agli oggetti esistenti. Non cambia la data della rilevazione delle scorte. Le revisioni precedenti rimangono consultabili dal sistema per le offerte già collegate e i ripristini. L'identificativo tecnico della correzione registra l'impronta dell'operatore e un codice casuale. Nella demo il certificato del proxy è condiviso.
 
-**Una nuova importazione può sostituire le correzioni centrali.** Per una modifica permanente aggiorna anche la sorgente. L'aggiunta di fornitori, il caricamento di nuovi prodotti, immagini e marchi e l'aggiornamento delle disponibilità seguono ancora il [flusso di importazione centrale](saas-fase-3.md).
+## Importazioni Koala
+
+Prima di abilitare la coda esegui `catalog:init` con il ruolo di migrazione per aggiungere la tabella delle richieste. Configura `CATALOG_IMPORT_SUPPLIERS` con i codici autorizzati separati da spazi sia per l’operatore sia per il processo di importazione. I profili privati sono esclusivi del secondo processo. Imposta `CATALOG_IMPORT_ROOT` a una directory assoluta 0700 con un file 0600 per fornitore denominato `CODICE.json`, secondo il [formato del connettore](saas-fase-3.md). Usa il modulo firmato attivo e il ruolo di scrittura del catalogo. Esegui `catalog:process-imports` periodicamente, ad esempio ogni minuto. Il comando estrae una richiesta e usa il medesimo import completo della CLI. Per ridurre il rischio di ritiri involontari configura il conteggio atteso nel profilo.
+
+In **Importazioni Koala**, conferma il fornitore e aggiorna la cronologia per controllare l’esito. Una richiesta rimane in attesa finché il processo dedicato non la esegue. Gli errori richiedono un nuovo invio dopo la verifica dei log. La sincronizzazione nei negozi segue i rispettivi comandi pianificati.
+
+Le personalizzazioni editoriali registrate con la nuova scheda prevalgono sul feed successivo per gli articoli ancora presenti. Costi e listini seguono il fornitore salvo blocco esplicito nella sezione Sincronizzazione. Le giacenze importate tornano al dato del fornitore. I prodotti creati manualmente restano nel catalogo. Le bozze centrali ritirano le offerte al completamento della sincronizzazione. Gli ordini storici restano invariati.
 
 ## Installazione e permessi
 
@@ -33,6 +39,7 @@ Usa i processi separati descritti nella [fase 6](saas-fase-6.md). Aggiorna insie
 GRANT CONNECT ON DATABASE retepromo_catalog TO catalog_editor;
 GRANT USAGE ON SCHEMA public TO catalog_editor;
 GRANT SELECT, INSERT ON catalog_events, catalog_entries, catalog_objects, catalog_attachments, catalog_files TO catalog_editor;
+GRANT SELECT, INSERT(id,supplier,actor) ON catalog_import_requests TO catalog_editor;
 ```
 
 4. Imposta `CATALOG_EDITOR_URL` esclusivamente nel processo `platform:operator`, con lo stesso host, porta e database del lettore e con l'utente dedicato. L'operatore verifica i privilegi all'avvio. Non usare il proprietario o il ruolo di importazione. Tutti gli operatori autorizzati di quel servizio possono pubblicare. Ometti la variabile per mantenere la sola lettura.
