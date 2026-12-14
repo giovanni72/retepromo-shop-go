@@ -1,0 +1,83 @@
+# RetePromo Shop Go · Piano di implementazione SaaS
+
+Decisioni del 14 dicembre 2026. Questo documento registra i criteri di uscita e lo stato di ogni fase. Aggiornare le caselle con prove, limiti e decisioni a ogni consegna. Pubblicazione Git e attivazione sono operazioni distinte.
+
+## Prodotto
+
+Vendere a commercianti di abbigliamento e gadget personalizzati un negozio autonomo sul proprio dominio, con accesso immediato a prodotti, varianti, schede, immagini e listino rivenditori già caricati. Il commerciante sceglie assortimento e prezzi, acquista direttamente dai fornitori e gestisce i propri clienti. Primo lancio assistito con configuratore e ordini, abbonamenti amministrati manualmente.
+
+## Architettura approvata
+
+Un solo server Laravel Go con vetrina e amministrazione sulla stessa porta, domini verificati, cluster SSR Inertia condiviso. Nessun fork del framework e nessuna copia del software per commerciante. Tre responsabilità PostgreSQL distinte.
+
+| Archivio | Responsabilità |
+| --- | --- |
+| retepromo_platform | ID immutabile del negozio, domini verificati e canonico, stato, riferimenti protetti alle credenziali, moduli, quote, versioni, audit, abbonamenti |
+| retepromo_catalog | Fornitori, marchi, prodotti, varianti, codici originali, categorie, attributi, colori, taglie, traduzioni, listino costi unico, eventuali listini vendita, disponibilità datata, revisioni e riferimenti ai media |
+| shop_000001 e successivi | Credenziali DB dedicate, identità, amministratori, clienti, offerte, personalizzazioni, prodotti privati, categorie, prezzi, carrelli, preventivi, ordini, SMTP, pagamenti, spedizioni, configuratore, cache e sessioni proprie |
+
+I database negozio non hanno privilegi sugli altri negozi. Il catalogo è consultabile tramite un servizio con accesso in lettura. Solo l'importatore centrale scrive. File comuni deduplicati, file privati separati. Le informazioni del negozio si risolvono prima dell'autenticazione. Nessuna selezione del database da input del browser. Un dominio ignoto non ha negozio di ripiego.
+
+## Fasi e criteri di uscita
+
+### 0 · Punto di partenza
+
+- [x] Registrare architettura e decisioni commerciali, documentare clustering e misure locali.
+- [ ] Pubblicare il checkpoint su main senza incremento versione o tag.
+
+Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limitati insieme, database esterni al gruppo. Con 8 CPU e 16 GiB Go con Node ha servito 260 risposte/s con P99 di 146 ms, PHP-FPM 108,5 con P99 di 313 ms. Picchi web rispettivamente 2452 e 328 MiB. Con 16 CPU e 32 GiB a 100 client, 315,9 contro 172,3 risposte/s. Differenze di catalogo e funzioni, serie brevi, singolo negozio. Queste prove non determinano il numero di abbonati sostenibile.
+
+### 1 · Audit e contesto
+
+- [ ] Inventariare accessi a DB, servizi, autenticazione, cache, storage, sessioni, code, mail, webhook, pagamenti, moduli, aggiornamenti, backup e dipendenze SQL.
+- [ ] Introdurre modalità single predefinita e saas esplicita, TenantContext per ID, dominio, selezione database, storage, configurazione e moduli. Rifiutare configurazioni incomplete.
+- [ ] Dimostrare isolamento delle richieste prima delle sessioni e assenza di regressioni nello store singolo.
+
+### 2 · Gestione dei negozi
+
+- [ ] Registro e migrazioni piattaforma, verifica dominio e TLS, provisioning ripetibile, ruoli PostgreSQL per negozio. Stati in preparazione, attivo, sospeso, manutenzione. Rendere pubblico solo dopo i controlli.
+- [ ] Pool riutilizzati con budget globale, limite per negozio ed espulsione per inattività senza interrompere richieste in corso. Isolare chiavi, cookie, cache, lock, email, file, credenziali e configurazione. Passare ID negozio ai lavori e riconvalidarlo all'esecuzione.
+- [ ] Comandi laravel tenant:create, tenant:list, tenant:status, tenant:migrate, tenant:suspend, tenant:activate, tenant:backup e tenant:restore. Ripristinare DB, file e riferimenti alle revisioni comuni in destinazione separata prima dello scambio.
+- [ ] Tre negozi sulla stessa porta con domini diversi. Nessun accesso incrociato con ID coincidenti o stessa email. Provare recupero di uno senza fermare gli altri.
+
+### 3 · Catalogo e Koala
+
+- [ ] Spostare l'importazione Koala sul catalogo centrale in modalità SaaS. Conservare il connettore autonomo in single. Aggiungere successivamente altre fonti.
+- [ ] Identificare articoli tramite sorgente, fornitore e ID originale. Identificare anche le varianti. Importare in preparazione, validare e pubblicare solo revisioni complete. Tracciare ritiri senza distruggere riferimenti storici.
+- [ ] Deduplicare originali, miniature e documenti per contenuto. Proteggere i riferimenti attivi e quelli necessari al ripristino.
+- [ ] Distribuire eventi versionati e idempotenti con riconciliazione periodica. Una sola importazione deve servire i tre negozi.
+
+### 4 · Catalogo fornitori nel pannello
+
+- [ ] Ricerca, filtri per fornitore, marchio e categoria, costi visibili ai soli amministratori autorizzati, anteprima e conferma massiva. Per fornitore scegliere catalogo automatico con esclusioni oppure selezione manuale. Supportare esclusione di varianti.
+- [ ] Salvare offerte con ID locali stabili, collegamenti centrali, eccezioni e indici di ricerca. Recuperare schede comuni in blocco. Aggiornare filtri, navigazione e sitemap. Non replicare testi completi, documenti o immagini comuni in ciascun DB.
+- [ ] Personalizzare testi, SEO, immagini e categorie per campo. Gli aggiornamenti interessano solo i campi ereditati. Consentire ripristino del singolo campo, distacco esplicito con acquisizione dei contenuti e creazione di prodotti propri.
+- [ ] Verificare tre presentazioni dello stesso prodotto. Un guasto al catalogo non cancella le offerte.
+
+### 5 · Prezzi, disponibilità e ordini
+
+- [ ] Costo comune netto distinto dal prezzo pubblico. Ricarico sul costo, sconto sul listino vendita distinto, prezzo fisso e scaglioni quantità. Con costo 10 e listino 20, +30% produce 13 e sconto 10% produce 18, IVA esclusa.
+- [ ] Precedenza senza cumulo: manuale variante, variante, prodotto, categoria commerciale principale, marchio, fornitore, negozio. Applicare gli scaglioni della regola vincente. Aritmetica decimale, mantenere precisione sorgente fino alla conversione in unità monetarie finali.
+- [ ] Per fornitore scegliere ricalcolo automatico o anteprima con approvazione. Prezzi manuali invariati, sottocosto da approvare esplicitamente, prezzo non calcolabile in attesa. Mai esporre costi in JSON pubblico, HTML, SSR o preventivi.
+- [ ] Integrare IVA, gruppi e promozioni con lo stesso prezzo in catalogo, configuratore, carrello e checkout. Conservare gli importi storici. Verificare prezzi diversi per lo stesso articolo nei tre negozi.
+- [ ] Mostrare disponibilità indicativa con data, senza scalare il magazzino comune. Conferma del negoziante prima dell'incasso se manca prenotazione garantita. Conservare movimenti, rettifiche e annullamenti del magazzino proprio.
+
+### 6 · Amministrazione centrale
+
+- [ ] Pannello su dominio separato con identità piattaforma, creazione assistita, verifica dominio, invito proprietario, moduli, fornitori, stato sincronizzazioni, risorse, backup e gestione manuale abbonamenti.
+- [ ] Attivare uno store dal pannello senza interventi su codice o DB, riprendendo provisioning interrotti senza duplicazioni.
+
+### 7 · Porting Shop 2
+
+- [ ] Matrice completa, parziale, assente o da riprogettare per funzione. Ordine: catalogo e varianti, prezzi, clienti e gruppi, carrello, checkout, ordini, pagamenti e spedizioni, notifiche, personalizzazioni, preventivi e bozze, sincronizzazioni, SEO, contenuti, report e integrazioni.
+- [ ] Acquisto ordinario varianti sempre disponibile. Pacchetto configuratore opzionale con selezione multipla, stampa, grafica e preventivo neutro. Separare installazione centrale e abilitazione commerciale per negozio. Ogni funzione richiede prove su almeno due negozi.
+
+### 8 · Collaudo e pilota
+
+- [ ] shop1.retepromo.test con selezione manuale, shop2 con configuratore e novità automatiche, shop3 con assortimento misto e prezzi propri, tutti sotto retepromo.test.
+- [ ] Testare sessioni, reset, carrelli, cache, SSR, media privati, code, webhook e credenziali incrociate. Verificare esclusioni, aggiornamenti ripetuti, sottocosto, pagamenti, ritiri e storico, backup e recupero isolato.
+- [ ] Simulare 10, 25, 50 e 100 negozi su 2/4, 4/8, 8/16 e 16/32 CPU/GiB includendo database, cache, code, SSR e importazioni nel budget. Misurare P95/P99, errori, RAM nel tempo, spazio, pool e interferenza tra negozi. Aprire il primo pilota solo dopo isolamento, acquisto e recupero verificati.
+
+### 9 · Vendita automatizzata
+
+- [ ] Registrazione, prova, piani, pagamenti ricorrenti, fatturazione piattaforma, variazioni di piano, moduli aggiuntivi, scadenze, assistenza e distribuzione dei negozi su più VPS.
