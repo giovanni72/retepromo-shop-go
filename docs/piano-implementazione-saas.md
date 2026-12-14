@@ -81,8 +81,10 @@ Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limita
 
 ### 6 · Amministrazione centrale
 
-- [ ] Pannello su dominio separato con identità piattaforma, creazione assistita, verifica dominio, invito proprietario, moduli, fornitori, stato sincronizzazioni, risorse, backup e gestione manuale abbonamenti.
-- [ ] Attivare uno store dal pannello senza interventi su codice o DB, riprendendo provisioning interrotti senza duplicazioni.
+- [x] Pannello su dominio separato con identità piattaforma, creazione assistita, verifica dominio, invito proprietario, moduli, fornitori, stato sincronizzazioni, risorse, backup e gestione manuale abbonamenti.
+- [x] Attivare uno store dal pannello senza interventi su codice o DB, riprendendo provisioning interrotti senza duplicazioni.
+
+[Configurazione, prove e audit della fase 6](saas-fase-6.md)
 
 ### 7 · Porting Shop 2
 

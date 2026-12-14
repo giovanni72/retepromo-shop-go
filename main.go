@@ -49,7 +49,12 @@ func run() error {
 		defer lock.Close()
 	}
 	env := config.ReadEnv(config.Root())
-	if root := env.String(shopmodules.RootEnv, ""); root != "" {
+	root := env.String(shopmodules.RootEnv, "")
+	catalogCommand := len(os.Args) > 1 && (os.Args[1] == "catalog:init" || os.Args[1] == "catalog:import-koala")
+	if env.String(tenancy.ModeEnv, "single") == "saas" && !catalogCommand {
+		root = env.String("PLATFORM_MODULE_ROOT", "")
+	}
+	if root != "" {
 		lease, err := shopmodules.Lock(root, false, false)
 		if err != nil {
 			return err

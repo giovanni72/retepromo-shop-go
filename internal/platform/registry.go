@@ -25,6 +25,7 @@ import (
 )
 
 type Registry struct {
+	modules string
 	catalog *sharedcatalog.Catalog
 	dsn     string
 	conn    *db.DB
@@ -35,13 +36,14 @@ type Registry struct {
 }
 
 type Store struct {
-	ID        string `json:"id"`
-	Domain    string `json:"domain"`
-	State     string `json:"state"`
-	Revision  int64  `json:"revision"`
-	Challenge string `json:"challenge,omitempty"`
-	Database  string `json:"database"`
-	sealed    string
+	Configurator bool   `json:"configurator"`
+	ID           string `json:"id"`
+	Domain       string `json:"domain"`
+	State        string `json:"state"`
+	Revision     int64  `json:"revision"`
+	Challenge    string `json:"challenge,omitempty"`
+	Database     string `json:"database"`
+	sealed       string
 }
 
 type credentials struct {
@@ -97,7 +99,7 @@ func Open(env *config.Env) (*Registry, error) {
 	}
 	dsn := addr.String()
 	addr.User = nil
-	return &Registry{dsn: dsn, conn: conn, address: *addr, key: key, root: filepath.Clean(root), local: env.String("APP_ENV", "production") == "local"}, nil
+	return &Registry{modules: env.String("PLATFORM_MODULE_ROOT", ""), dsn: dsn, conn: conn, address: *addr, key: key, root: filepath.Clean(root), local: env.String("APP_ENV", "production") == "local"}, nil
 }
 func (r *Registry) Close() error { return r.conn.Close() }
 
@@ -127,15 +129,26 @@ func (r *Registry) Init(ctx context.Context) error {
 		}}, {Name: "2026_12_14_000003_backup_revisions", Run: func(ctx context.Context) error {
 			_, err := db.Exec(ctx, `CREATE TABLE platform_backup_revisions(store_id text NOT NULL,digest text NOT NULL,revision bigint NOT NULL CHECK(revision>0),PRIMARY KEY(store_id,digest,revision),FOREIGN KEY(store_id,digest) REFERENCES platform_backups(store_id,digest))`)
 			return err
+		}}, {Name: "2026_12_14_000004_platform_operations", Run: func(ctx context.Context) error {
+			for _, stmt := range []string{
+				`ALTER TABLE platform_stores ADD COLUMN configurator boolean NOT NULL DEFAULT false, ADD COLUMN plan_revision bigint NOT NULL DEFAULT 0, ADD COLUMN plan text NOT NULL DEFAULT '', ADD COLUMN paid_until date`,
+				`CREATE TABLE platform_actions(request_id text PRIMARY KEY, actor text NOT NULL, operation text NOT NULL, domain text NOT NULL, started_at timestamptz NOT NULL DEFAULT now(), completed_at timestamptz, succeeded boolean)`,
+				`CREATE INDEX platform_actions_recent ON platform_actions(started_at DESC)`,
+			} {
+				if _, err := db.Exec(ctx, stmt); err != nil {
+					return err
+				}
+			}
+			return nil
 		}}}}).Migrate(ctx)
 	return err
 }
 
-const storeFields = "id, domain, state, revision, challenge, database_name, sealed"
+const storeFields = "id, domain, state, revision, challenge, database_name, sealed, configurator"
 
 func readStore(row interface{ Scan(...any) error }) (Store, error) {
 	var s Store
-	err := row.Scan(&s.ID, &s.Domain, &s.State, &s.Revision, &s.Challenge, &s.Database, &s.sealed)
+	err := row.Scan(&s.ID, &s.Domain, &s.State, &s.Revision, &s.Challenge, &s.Database, &s.sealed, &s.Configurator)
 	return s, err
 }
 
@@ -202,12 +215,19 @@ func (r *Registry) settings(s Store) (map[string]string, error) {
 		env = "local"
 		scheme = "http"
 	}
-	return map[string]string{
+	values := map[string]string{
 		"SESSION_SECURE_COOKIE": strconv.FormatBool(scheme == "https"), "APP_ENV": env, "APP_DEBUG": "false", "APP_URL": scheme + "://" + s.Domain,
 		"APP_KEY": c.AppKey, "SHOP_APP_KEY": c.ShopKey,
 		"DATABASE_URL": addr.String(), "DB_MAX_CONNECTIONS": "4",
 		"CATALOG_MEDIA_ROOT":    filepath.Join(r.root, s.ID, s.Database, "media"),
 		"ERROR_JOURNAL_ENABLED": "false", "CACHE_STORE": "database", "SESSION_DRIVER": "database", "QUEUE_CONNECTION": "database",
 		"MAIL_MAILER": "smtp", "MAIL_FROM_ADDRESS": "noreply@" + s.Domain, "PLATFORM_STORE_ID": s.ID, "BROADCAST_CONNECTION": "discard", "OTEL_SDK_DISABLED": "true",
-	}, nil
+	}
+	if s.Configurator {
+		values["SHOP_CONFIGURATOR"] = "module"
+		values["SHOP_MODULE_ROOT"] = r.modules
+	} else {
+		values["SHOP_CONFIGURATOR"] = "disabled"
+	}
+	return values, nil
 }

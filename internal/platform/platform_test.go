@@ -94,6 +94,7 @@ func TestPlatform(t *testing.T) {
 		return res.StatusCode
 	}
 	srv.Client().CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	exercisePanel(t, r, dsn, root)
 	var stores []Store
 	for i := 1; i <= 3; i++ {
 		h := fmt.Sprintf("shop%d.retepromo.test", i)

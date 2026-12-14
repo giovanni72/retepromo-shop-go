@@ -24,18 +24,24 @@ func Run(ctx context.Context, env *config.Env, args []string) error {
 	if len(args) > 0 && (args[0] == "catalog:init" || args[0] == "catalog:import-koala") {
 		return catalogCommand(ctx, env, args)
 	}
+	if len(args) == 1 && args[0] == "platform:panel" {
+		return servePanel(ctx, env)
+	}
 	r, err := Open(env)
 	if err != nil {
 		return err
 	}
 	defer r.Close()
-	needsCatalog := len(args) == 0 || args[0] == "serve" || args[0] == "tenant:reconcile" || args[0] == "tenant:restore" || args[0] == "tenant:schedule"
+	needsCatalog := len(args) == 0 || args[0] == "platform:operator" || args[0] == "serve" || args[0] == "tenant:reconcile" || args[0] == "tenant:restore" || args[0] == "tenant:schedule"
 	if addr := env.String("CATALOG_READER_URL", ""); needsCatalog && addr != "" {
 		r.catalog, err = sharedcatalog.Open(ctx, addr, false)
 		if err != nil {
 			return err
 		}
 		defer r.catalog.Close()
+	}
+	if len(args) == 1 && args[0] == "platform:operator" {
+		return r.serveOperator(ctx, env)
 	}
 	if len(args) == 0 {
 		return r.serve(ctx, env, nil)

@@ -41,7 +41,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		ErrorJournal: errorjournal.New(env),
 	}
 	if moduleRoot != "" {
-		services.ModuleError = services.loadModules(moduleRoot)
+		services.ModuleError = services.loadModules(moduleRoot, env.String("PLATFORM_STORE_ID", "") != "")
 	} else if gateway := embeddedStripe(env); gateway != nil {
 		services.PaymentGateways[shopmodules.Stripe] = gateway
 	}
@@ -56,13 +56,17 @@ func New(env *config.Env, app *laravel.App) Services {
 	return services
 }
 
-func (s *Services) loadModules(root string) error {
+func (s *Services) loadModules(root string, store bool) error {
 	entries, err := shopmodules.Load(root)
 	if err != nil {
 		return err
 	}
-	s.moduleEntries = entries
 	for _, entry := range entries {
+		// Only the stateless configurator can use a shared installation.
+		if store && entry.ID != shopmodules.Configurator {
+			continue
+		}
+		s.moduleEntries = append(s.moduleEntries, entry)
 		capability := shopmodules.Capability(entry.ID)
 		if !entry.Enabled && capability != shopmodules.PaymentGateway {
 			continue
