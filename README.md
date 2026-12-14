@@ -1,5 +1,12 @@
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
+## RetePromo Shop Go · Negozio singolo
+
+Su Ubuntu OrbStack il negozio e il pannello di amministrazione condividono
+un unico server e un unico database PostgreSQL. Apri la [vetrina](http://localhost:8000/)
+o il [pannello](http://localhost:8000/admin). La [guida operativa](docs/negozio-orbstack.md)
+spiega come verificare la release attiva, i moduli e le code.
+
 ## Demo locale con Docker Compose
 
 Avvia la demo dai sorgenti con Docker e Compose.
@@ -49,8 +56,10 @@ Linux della piattaforma indicata nel manifesto (`linux/arm64` o `linux/amd64`).
 
 ## Shop e amministrazione
 
-In locale, `npm run dev` avvia un solo server Go per lo shop e il pannello
-amministrativo, oltre a Vite e al worker delle email. Visita
+Per sviluppare dai sorgenti, `npm run dev` avvia un solo server Go per lo shop
+e il pannello, oltre a Vite, al worker delle code e allo scheduler.
+La porta predefinita deve essere libera. Se usi già la release OrbStack
+sulla 8000, evita di avviare un secondo server sulla stessa porta. Visita
 `http://localhost:8000/` per lo shop e `http://localhost:8000/admin` per il
 pannello.
 
