@@ -169,9 +169,6 @@ func applyBulkChange(ctx context.Context, form bulkForm, row models.CatalogProdu
 		if err != nil {
 			return err
 		}
-		if err := catalog.CheckOfferPublication(ctx, row.ID, configured, row.PriceCents); err != nil {
-			return err
-		}
 		if configured {
 			if err := catalog.ValidatePublicationVariants(ctx, row.ID); err != nil {
 				var invalid *web.InputError

@@ -166,22 +166,7 @@ func renderCheckout(r *web.Request, view *checkoutDetailsView) *web.Response {
 	}
 	filter.ShippingID, filter.PaymentID = quote.Selection.ShippingID, quote.Selection.PaymentID
 	quote.MethodsChanged = quote.MethodsChanged || filter.MethodsChanged
-	pendingSupplier, err := checkout.NeedsConfirmation(r, quote.Cart.Lines)
-	if err != nil {
-		return web.Fail(err)
-	}
-	publicQuote := quote
-	if pendingSupplier {
-		publicQuote.Payment = append([]checkout.Option(nil), quote.Payment...)
-		for i := range publicQuote.Payment {
-			option := &publicQuote.Payment[i]
-			option.Bank = nil
-			option.Instructions = ""
-			option.InstructionsEN = ""
-		}
-	}
-	props["supplierPending"] = pendingSupplier
-	props["quote"] = publicQuote
+	props["quote"] = quote
 	props["selection"] = inertia.Props{"address": filter.AddressID, "shipping": filter.ShippingID, "payment": filter.PaymentID, "country": filter.Country}
 	var valid checkout.Details
 	if draft != nil {

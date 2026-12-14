@@ -13,11 +13,10 @@ import (
 )
 
 type settings struct {
-	expected string
-	envPath  string
-	values   map[string]string
-	media    string
-	db       *url.URL
+	envPath string
+	values  map[string]string
+	media   string
+	db      *url.URL
 }
 
 func readSettings(path string) (settings, error) {

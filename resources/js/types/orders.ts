@@ -33,7 +33,6 @@ export type OrderSnapshot = {
     coupon?: { code: string; discount: string };
 };
 export type Order = {
-    supplier_pending?: boolean;
     currency: string;
     id: number;
     reference: string;

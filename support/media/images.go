@@ -94,8 +94,6 @@ type Copies struct {
 	profiles  map[string][]byte
 }
 
-func (copies Copies) ThumbnailBytes() []byte { return bytes.Clone(copies.thumbnail) }
-
 func (f File) Original() string {
 	return f.StorageKey + "/original"
 }

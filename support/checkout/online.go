@@ -248,7 +248,7 @@ func claimPayment(ctx context.Context, orderID int64, paid bool) (*PaymentAttemp
 	}
 	return db.TransactionValue(ctx, func(ctx context.Context) (*PaymentAttempt, error) {
 		now := date.Now(ctx)
-		query := PaymentAttempts.WhereNotExists(Orders.WhereColumn("shop_orders.id", "=", "shop_payment_attempts.order_id").WhereEq("supplier_pending", true)).Where("next_check_at", "<=", now).
+		query := PaymentAttempts.Where("next_check_at", "<=", now).
 			WhereGroup(func(q *db.Query) *db.Query {
 				return q.WhereNull("lease_until").OrWhere("lease_until", "<=", now)
 			}).WhereGroup(func(q *db.Query) *db.Query {

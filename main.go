@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	laravel "go.laravel.com"
@@ -14,12 +12,10 @@ import (
 
 	"app/bootstrap"
 	"app/internal/buildidentity"
-	"app/internal/platform"
 	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
 	"app/services"
 	"app/support/errorjournal"
-	"app/support/tenancy"
 )
 
 func main() {
@@ -49,22 +45,12 @@ func run() error {
 		defer lock.Close()
 	}
 	env := config.ReadEnv(config.Root())
-	root := env.String(shopmodules.RootEnv, "")
-	catalogCommand := len(os.Args) > 1 && (os.Args[1] == "catalog:process-imports" || os.Args[1] == "catalog:init" || os.Args[1] == "catalog:import-koala")
-	if env.String(tenancy.ModeEnv, "single") == "saas" && !catalogCommand {
-		root = env.String("PLATFORM_MODULE_ROOT", "")
-	}
-	if root != "" {
+	if root := env.String(shopmodules.RootEnv, ""); root != "" {
 		lease, err := shopmodules.Lock(root, false, false)
 		if err != nil {
 			return err
 		}
 		defer lease.Close()
-	}
-	if env.String(tenancy.ModeEnv, "single") == "saas" {
-		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer cancel()
-		return platform.Run(ctx, env, os.Args[1:])
 	}
 	shopOptions := bootstrap.ShopOptions()
 	if len(os.Args) == 3 && os.Args[1] == "deployment-check" {

@@ -102,7 +102,6 @@ type Product struct {
 }
 
 type Variant struct {
-	ID     int64  `json:"id,omitempty"`
 	SKU    string `json:"sku"`
 	Color  string `json:"color"`
 	Size   string `json:"size"`

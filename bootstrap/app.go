@@ -30,12 +30,11 @@ import (
 	"app/support/fiscal"
 	"app/support/regional"
 	"app/support/shoplocale"
-	"app/support/tenancy"
 )
 
 func options() laravel.Options {
 	return laravel.Options{
-		Register:   registerStore,
+		Register:   registerMailers,
 		LogHandler: redactAccountLinkLogs,
 		Routes: laravel.Routes{
 			Web:      routes.Shop,
@@ -63,22 +62,18 @@ func options() laravel.Options {
 	}
 }
 
-func registerStore(app *laravel.Registrar) error {
-	if err := tenancy.CheckStandalone(app.Env()); err != nil {
-		return err
-	}
+func registerMailers(app *laravel.Registrar) error {
 	store := mails.NewSMTPStore(app.Env())
 	app.Mailer("smtp", store.Transport("smtp"))
 	app.Mailer("log", store.Transport("log"))
 	return nil
 }
 
-func inertiaMiddleware[U auth.Authenticatable](id string, share func(*web.Request) (inertia.Props, error), afterAuth ...web.Middleware) func(*laravel.Middleware, *config.Config) {
+func inertiaMiddleware[U auth.Authenticatable](share func(*web.Request) (inertia.Props, error), afterAuth ...web.Middleware) func(*laravel.Middleware, *config.Config) {
 	return func(m *laravel.Middleware, cfg *config.Config) {
 		if appURL, err := url.Parse(cfg.App.URL); err == nil && appURL.Hostname() != "" {
 			m.Replace(middleware.TrustHosts{Hosts: []string{appURL.Hostname()}})
 		}
-		m.Global.Prepend(tenancy.TenantContext{ID: id, Origin: tenancy.Origin(cfg.App.URL)})
 		m.Web.Append(auth.Session[U]{})
 		m.Web.Append(afterAuth...)
 		m.Web.Append(inertia.Middleware{Share: func(r *web.Request) (inertia.Props, error) {

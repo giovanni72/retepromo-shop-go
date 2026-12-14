@@ -49,13 +49,12 @@ type storedSMTP struct {
 }
 
 type SMTPStore struct {
-	managedOnly bool
-	key         *crypt.Encrypter
-	legacy      SMTP
+	key    *crypt.Encrypter
+	legacy SMTP
 }
 
 func NewSMTPStore(env *config.Env) SMTPStore {
-	return SMTPStore{managedOnly: env.String("PLATFORM_STORE_ID", "") != "", key: appsecrets.FromEnv(env, "smtp-credentials:v1"), legacy: SMTP{
+	return SMTPStore{key: appsecrets.FromEnv(env, "smtp-credentials:v1"), legacy: SMTP{
 		Host: env.String("MAIL_HOST", ""), Port: env.String("MAIL_PORT", "587"),
 		Encryption: env.String("MAIL_ENCRYPTION", "starttls"), Username: env.String("MAIL_USERNAME", ""), Password: env.String("MAIL_PASSWORD", ""),
 	}}
@@ -80,10 +79,6 @@ func (s SMTPStore) View(ctx context.Context) (SMTPView, error) {
 	}
 	view := SMTPView{SMTPSettings: SMTPSettings{Port: 587, Security: "starttls", TimeoutSeconds: 15,
 		SenderEmail: cfg.FromAddress, SenderName: cfg.FromName}, Source: "log"}
-	if s.managedOnly {
-		view.Source = "panel"
-		return view, nil
-	}
 	if cfg.Mailer == "smtp" {
 		view.Source = "environment"
 		view.Enabled, view.Host, view.Security, view.Username = true, s.legacy.Host, s.legacy.Encryption, s.legacy.Username
@@ -240,9 +235,6 @@ func (t smtpTransport) Send(ctx context.Context, email *mail.Email) error {
 		return ErrSMTPRevision
 	}
 	if stored.Revision == 0 {
-		if t.store.managedOnly {
-			return ErrSMTPInactive
-		}
 		return t.legacy.Send(ctx, email)
 	}
 	transport, err := t.store.configured(stored)

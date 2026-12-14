@@ -97,15 +97,6 @@ func (f *ProductFields) Validate(ctx context.Context, id int64, variable, wasVar
 	if err := ValidateProductReferences(ctx, f, published); err != nil {
 		return nil, err
 	}
-	price, _ := values["price_cents"].(int64)
-	if err := CheckOfferEdit(ctx, id, variable, wasVariable, f.ManageStock, price); err != nil {
-		return nil, err
-	}
-	if published {
-		if err := CheckOfferPublication(ctx, id, variable, price); err != nil {
-			return nil, err
-		}
-	}
 	if published && variable {
 		if err := ValidatePublicationVariants(ctx, id); err != nil {
 			return nil, err

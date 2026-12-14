@@ -50,11 +50,9 @@ func run(ctx context.Context, args []string) error {
 	flags.Usage = func() { fmt.Fprintln(flags.Output(), usage) }
 	env := flags.String("env", "", "File di configurazione privato")
 	timeout := flags.Duration("timeout", time.Hour, "Tempo massimo per tutta l’operazione")
-	var expected string
 	pathFlag := "output"
 	if args[0] == "restore" {
 		pathFlag = "backup"
-		flags.StringVar(&expected, "manifest-sha256", "", "Digest registrato dalla piattaforma")
 	}
 	path := flags.String(pathFlag, "", "Directory del backup")
 	if err := flags.Parse(args[1:]); err != nil {
@@ -72,7 +70,6 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	settings.expected = expected
 	archive, err := canonicalPath(*path)
 	if err != nil {
 		return err

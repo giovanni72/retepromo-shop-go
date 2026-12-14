@@ -19,7 +19,6 @@ import (
 	"app/handlers/admin/modulepackages"
 	"app/internal/buildidentity"
 	"app/internal/releaseproxy"
-	"app/internal/sharedcatalog"
 	"app/models"
 	"app/routes"
 	"app/services"
@@ -52,9 +51,7 @@ func TrustReleaseProxy(app *laravel.Options) {
 	}
 }
 
-func ShopOptions() laravel.Options { return ShopForStore("single") }
-
-func ShopForStore(id string) laravel.Options {
+func ShopOptions() laravel.Options {
 	app := options()
 	app.Routes.Bare = routes.ShopBare
 	app.Users = []laravel.UserProvider{laravel.Users[models.Customer](models.CustomerUsers{})}
@@ -84,9 +81,9 @@ func ShopForStore(id string) laravel.Options {
 		if key != "" && key == env.String("APP_KEY", "") {
 			return fmt.Errorf("set SHOP_APP_KEY to a key distinct from APP_KEY")
 		}
-		return registerStore(registrar)
+		return registerMailers(registrar)
 	}
-	configureMiddleware := inertiaMiddleware[models.Customer](id, func(r *web.Request) (inertia.Props, error) {
+	configureMiddleware := inertiaMiddleware[models.Customer](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
 		props["storeBuildVersion"] = inertia.Lazy(func(context.Context) (string, error) {
 			build, err := buildidentity.Current()
@@ -191,9 +188,7 @@ func RouteListOptions() laravel.Options {
 	return app
 }
 
-func AdminOptions() laravel.Options { return AdminForStore("single") }
-
-func AdminForStore(id string) laravel.Options {
+func AdminOptions() laravel.Options {
 	app := options()
 	app.Configure = func(cfg *config.Config, env *config.Env) {
 		configureMediaDisk(cfg, env)
@@ -208,14 +203,12 @@ func AdminForStore(id string) laravel.Options {
 			cfg.Cache.Prefix == "retepromo_shop:" {
 			return fmt.Errorf("admin session and cache settings must be distinct from the shop settings")
 		}
-		return registerStore(registrar)
+		return registerMailers(registrar)
 	}
 	app.Routes.Web = routes.Admin
 	app.Users = []laravel.UserProvider{laravel.Users[models.User](models.AdminUsers{})}
-	configureMiddleware := inertiaMiddleware[models.User](id, func(r *web.Request) (inertia.Props, error) {
+	configureMiddleware := inertiaMiddleware[models.User](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
-		props["managedShop"] = id != "single"
-		props["supplierCatalog"] = sharedcatalog.Reader(r) != nil
 		props["adminLocale"] = adminaccess.Locale(r)
 		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {
 			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}

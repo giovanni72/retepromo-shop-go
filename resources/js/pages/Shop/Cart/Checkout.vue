@@ -35,7 +35,6 @@ type Option = {
 };
 type Selection = { address: number; country: string; shipping: number; payment: number };
 const props = defineProps<{
-    supplierPending?: boolean;
     quote: {
         currency: string;
         cart: { lines: CartLine[]; totals: Totals; country: string; changed_price_ids?: number[] };
@@ -170,14 +169,6 @@ function changeCountry(value: string | undefined) {
     <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">
         {{ text('Consegna e pagamento', 'Checkout') }}
     </h1>
-    <p v-if="supplierPending" class="rounded-lg bg-amber-50 p-4 text-sm">
-        {{
-            text(
-                'Il negoziante verificherà la disponibilità prima del pagamento.',
-                'The store will confirm availability before payment.',
-            )
-        }}
-    </p>
     <Link
         :href="path('/cart?country=' + quote.cart.country + (mergePending ? '#unione-carrelli' : ''))"
         class="w-fit text-sm font-medium text-brand-800 hover:underline"

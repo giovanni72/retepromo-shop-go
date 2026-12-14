@@ -107,13 +107,6 @@ func save(r *web.Request, variantID int64) *web.Response {
 		if err != nil {
 			return err
 		}
-		linked, err := catalog.LinkedOffer(ctx, productID)
-		if err != nil {
-			return err
-		}
-		if linked && (variantID == 0 || price != existing.PriceCents || form.Active != existing.Active) {
-			return catalog.Invalid("price", "Gestisci selezione e prezzi delle varianti dal catalogo fornitori.")
-		}
 		image := media.Reference{ImageKey: existing.ImageKey, MediaID: existing.MediaID}
 		if form.ImageKey.Present {
 			var valid bool
@@ -223,13 +216,6 @@ func Destroy(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		linked, err := catalog.LinkedOffer(ctx, productID)
-		if err != nil {
-			return err
-		}
-		if linked {
-			return catalog.Invalid("confirm", "Escludi questa variante dal catalogo fornitori.")
-		}
 		owned := variants.WhereEq("product_id", productID).WhereEq("id", id)
 		count, err := owned.WhereEq("revision", *form.Revision).Delete(ctx)
 		if err != nil {
@@ -250,9 +236,6 @@ func Destroy(r *web.Request) *web.Response {
 func touchProduct(ctx context.Context, product models.CatalogProduct) error {
 	values := db.Values{"updated_at": date.Now(ctx), "revision": product.Revision + 1}
 	if product.Status == models.CatalogPublished {
-		if err := catalog.CheckOfferPublication(ctx, product.ID, true, 0); err != nil {
-			return err
-		}
 		active, err := variants.WhereEq("product_id", product.ID).WhereEq("active", true).Exists(ctx)
 		if err != nil {
 			return err

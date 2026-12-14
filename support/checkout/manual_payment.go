@@ -47,9 +47,6 @@ func RecordManualPayment(ctx context.Context, id int64, administrator *models.Us
 		if err != nil {
 			return err
 		}
-		if order.SupplierPending {
-			return catalog.Invalid("action", "Conferma prima la disponibilità del fornitore.")
-		}
 		previous, err := LoadManualPayment(ctx, id)
 		if err != nil {
 			return err

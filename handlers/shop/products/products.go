@@ -1,12 +1,10 @@
 package products
 
 import (
-	"app/internal/sharedcatalog"
 	"context"
 	"database/sql"
 	"errors"
 	"io/fs"
-	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -20,7 +18,6 @@ import (
 	"app/support/catalog"
 	"app/support/fiscal"
 	"app/support/media"
-	"app/support/offerpricing"
 	"app/support/shoplocale"
 	"app/support/storecontent"
 	"app/support/storefront"
@@ -100,27 +97,6 @@ func Show(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	shared, err := storefront.SharedProducts(r, []int64{item.ID}, locale)
-	if err != nil {
-		return web.Abort(503)
-	}
-	source := shared[item.ID]
-	if item.Name == source.InheritedName && source.Name != "" {
-		item.Name = source.Name
-	}
-	if item.SEOTitle == "" {
-		item.SEOTitle = source.SEOTitle
-	}
-	if item.SEODescription == "" {
-		item.SEODescription = source.SEODescription
-	}
-	if item.Image == "" {
-		item.Image = source.Image
-	}
-	if item.Description == "" && source.Description != "" {
-		item.Description = source.Description
-		item.DescriptionRich = true
-	}
 	if item.DescriptionRich {
 		item.Description, err = storecontent.SanitizeHTML(item.Description)
 		if err != nil {
@@ -137,9 +113,6 @@ func Show(r *web.Request) *web.Response {
 	photos, err := db.Table("catalog_product_images").WhereEq("product_id", item.ID).SelectRaw(storefront.ImageColumn).OrderBy("position").Get[string](r)
 	if err != nil {
 		return web.Fail(err)
-	}
-	if len(photos) == 0 {
-		photos = source.Gallery
 	}
 	english := locale == "en"
 	// The stored position still identifies values in existing links and variants.
@@ -226,32 +199,10 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if len(specifications) == 0 {
-		for i, line := range strings.Split(source.Attributes, "\n") {
-			if strings.TrimSpace(line) == "" {
-				continue
-			}
-			name, value, ok := strings.Cut(line, ":")
-			if !ok {
-				name, value = "Specifica", line
-			}
-			specifications = append(specifications, catalog.Specification{GroupName: "Specifiche", GroupNameEN: "Specifications", Name: strings.TrimSpace(name), AttributeValue: catalog.AttributeValue{AttributeID: int64(i + 1), Value: strings.TrimSpace(value)}})
-		}
-	}
 	related := []storefront.Card{}
 	query, err := catalog.PublicRelated(r, models.CatalogProduct{ID: item.ID, CategoryID: item.CategoryID, BrandID: item.BrandID, RelatedMode: item.RelatedMode})
 	if err != nil {
 		return web.Fail(err)
-	}
-	if query == nil && source.Related != "" {
-		ids, e := sharedcatalog.Reader(r).RelatedIDs(r, source.Revision, source.Related)
-		if e != nil {
-			return web.Fail(e)
-		}
-		if len(ids) > 0 {
-			local := db.Table("shop_offers").WhereEq("supplier", source.Supplier).WhereEq("enabled", true).WhereEq("retired", false).WhereIn("original_id", ids).Select("product_id")
-			query = catalog.PublicProducts.Where("id", "<>", item.ID).WhereIn("id", local).OrderBy("id").Limit(4)
-		}
 	}
 	if query != nil {
 		related, err = storefront.Cards(r, query).Get[storefront.Card](r)
@@ -276,10 +227,6 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	schedules, err := offerpricing.Load(r, []int64{item.ID})
-	if err != nil {
-		return web.Fail(err)
-	}
 	var preview *unitPreview
 	if len(axes) == 0 || selected != nil {
 		var variantID int64
@@ -287,7 +234,7 @@ func Show(r *web.Request) *web.Response {
 		if selected != nil {
 			variantID, unit = selected.ID, selected.PriceCents
 		}
-		totals, err := owner.PreviewUnit(r, group, item.ID, variantID, quantity, unit, tariff)
+		totals, err := owner.PreviewUnit(r, group, item.ID, quantity, unit, tariff)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -306,29 +253,9 @@ func Show(r *web.Request) *web.Response {
 	if len(variants) > 0 {
 		extension = services.From(r).ProductExtension(r)
 	}
-	var availability inertia.Props
-	if source.Published != "" {
-		stock := map[int64]int{}
-		if len(variants) == 0 {
-			stock[0] = source.Stock[0]
-		} else {
-			rows, err := db.Table("shop_offer_variants").WhereEq("product_id", item.ID).Get[struct{ VariantID, OriginalID int64 }](r)
-			if err != nil {
-				return web.Fail(err)
-			}
-			originals := map[int64]int64{}
-			for _, row := range rows {
-				originals[row.VariantID] = row.OriginalID
-			}
-			for _, v := range variants {
-				stock[v.ID] = source.Stock[originals[v.ID]]
-			}
-		}
-		availability = inertia.Props{"asOf": source.Published, "stock": stock}
-	}
-	return inertia.Render("Shop/Products/Show", inertia.Props{"supplierAvailability": availability, "product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
+	return inertia.Render("Shop/Products/Show", inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
 		"axes": axes, "variants": variants, "selection": detailSelection{Values: values, Photo: filter.Photo, Quantity: quantity}, "unitPreview": preview,
-		"quantityPricing": len(group.Tiers) > 0 || len(schedules.Breaks(item.ID)) > 0, "configurator": configurator, "productExtension": extension, "configuratorViews": views,
+		"quantityPricing": len(group.Tiers) > 0, "configurator": configurator, "productExtension": extension, "configuratorViews": views,
 		"tariff": tariff, "taxCountries": countries, "defaultTaxCountry": settings.Country, "specifications": specifications, "related": related,
 		"firstQuantity": firstQuantity, "packs": item.Packs, "publicOrigin": storefront.Origin(r),
 		"csrfToken": r.Session().Token()}).WithHeader("Cache-Control", "private, no-store")

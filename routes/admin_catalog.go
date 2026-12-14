@@ -23,8 +23,6 @@ import (
 	"app/handlers/admin/productcolumns"
 	"app/handlers/admin/products"
 	"app/handlers/admin/productvariants"
-	"app/handlers/admin/supplierprices"
-	"app/handlers/admin/suppliers"
 	"app/handlers/admin/taxes"
 	"app/support/adminaccess"
 )
@@ -65,11 +63,6 @@ func adminCatalog(route *routing.Router) {
 		route.Delete(path+"/{entry}", directory.Destroy).Middleware(taxWrite)
 	}
 	route.Prefix("/catalog").Group(func(route *routing.Router) {
-		route.Put("/suppliers/prices", supplierprices.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
-		route.Post("/suppliers/prices", supplierprices.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
-		route.Put("/suppliers", suppliers.Update).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
-		route.Get("/suppliers/images/{revision}/{original}/{digest}", suppliers.Thumbnail).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
-		route.Get("/suppliers", suppliers.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite)).Name("catalog.suppliers")
 		route.Get("/products", products.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead)).Name("catalog.products")
 		route.Get("/products/new", products.Create).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
 		route.Get("/products/import", products.ImportPage).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
