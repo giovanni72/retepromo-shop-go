@@ -117,6 +117,9 @@ func (r *Registry) schema(ctx context.Context, s Store, migrate bool) error {
 		}
 	}
 	if migrate {
+		if _, err := conn.Pool().ExecContext(ctx, `CREATE TABLE IF NOT EXISTS shop_catalog_events(revision bigint PRIMARY KEY CHECK(revision>0),source text NOT NULL,supplier text NOT NULL,received_at timestamptz NOT NULL DEFAULT now())`); err != nil {
+			return err
+		}
 		if _, err := conn.Pool().ExecContext(ctx, `CREATE TABLE IF NOT EXISTS shop_catalog_revisions(revision bigint PRIMARY KEY CHECK(revision>0))`); err != nil {
 			return err
 		}

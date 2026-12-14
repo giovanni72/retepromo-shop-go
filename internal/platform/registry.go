@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"app/internal/deploymentdb"
+	"app/internal/sharedcatalog"
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
@@ -24,6 +25,7 @@ import (
 )
 
 type Registry struct {
+	catalog *sharedcatalog.Catalog
 	dsn     string
 	conn    *db.DB
 	address url.URL

@@ -115,6 +115,9 @@ func (r *Registry) recoverStore(ctx context.Context, s Store, cmd, dir, admin, b
 	if !slices.Equal(refs, pinned) {
 		return s, errors.New("riferimenti al catalogo discordanti")
 	}
+	if err := r.catalog.Check(ctx, refs); err != nil {
+		return s, err
+	}
 	if _, err = db.Exec(ctx, `TRUNCATE sessions,shop_sessions,cache,shop_cache,cache_locks,shop_cache_locks,admin_assisted_resets,customer_assisted_resets;
  UPDATE users SET remember_token=NULL,admin_access_version=admin_access_version+1;
  UPDATE customers SET remember_token=NULL,access_version=access_version+1;

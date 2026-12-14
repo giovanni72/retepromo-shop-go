@@ -15,15 +15,27 @@ import (
 	"go.laravel.com/console"
 
 	"app/bootstrap"
+	"app/internal/sharedcatalog"
 	"app/support/tenancy"
 )
 
 func Run(ctx context.Context, env *config.Env, args []string) error {
+	if len(args) > 0 && (args[0] == "catalog:init" || args[0] == "catalog:import-koala") {
+		return catalogCommand(ctx, env, args)
+	}
 	r, err := Open(env)
 	if err != nil {
 		return err
 	}
 	defer r.Close()
+	needsCatalog := len(args) == 0 || args[0] == "serve" || args[0] == "tenant:reconcile" || args[0] == "tenant:restore" || args[0] == "tenant:schedule"
+	if addr := env.String("CATALOG_READER_URL", ""); needsCatalog && addr != "" {
+		r.catalog, err = sharedcatalog.Open(ctx, addr, false)
+		if err != nil {
+			return err
+		}
+		defer r.catalog.Close()
+	}
 	if len(args) == 0 {
 		return r.serve(ctx, env, nil)
 	}
@@ -82,6 +94,8 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 		return nil, err
 	}
 	switch cmd {
+	case "tenant:reconcile":
+		return nil, r.reconcile(ctx, s)
 	case "tenant:status":
 		return s, nil
 	case "tenant:suspend":
@@ -91,7 +105,12 @@ func (r *Registry) command(ctx context.Context, args []string, admin, bin string
 	case "tenant:activate":
 		return r.change(ctx, s, "active")
 	case "tenant:work", "tenant:schedule", "tenant:setup-code":
-		return nil, r.runStore(ctx, s, cmd)
+		err := r.runStore(ctx, s, cmd)
+		if cmd == "tenant:schedule" && r.catalog != nil {
+			now := time.Now().UTC()
+			err = errors.Join(err, r.syncEvents(ctx, s, now.Hour() == 0 && now.Minute() == 0))
+		}
+		return nil, err
 	case "tenant:migrate", "tenant:backup", "tenant:restore":
 		if s.State != "maintenance" {
 			return nil, errors.New("mettere il negozio in manutenzione")
@@ -180,7 +199,7 @@ func (r *Registry) checkReader(ctx context.Context, env *config.Env) error {
 	var safe bool
 	err := r.conn.Pool().QueryRowContext(ctx, `SELECT NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
  AND has_table_privilege('platform_stores','SELECT') AND NOT has_table_privilege('platform_stores','INSERT,UPDATE,DELETE,TRUNCATE') FROM pg_roles WHERE rolname=current_user`).Scan(&safe)
-	if err != nil || !safe || env.String("PLATFORM_PROVISION_URL", "") != "" {
+	if err != nil || !safe || env.String("PLATFORM_PROVISION_URL", "") != "" || env.String("CATALOG_WRITER_URL", "") != "" {
 		return errors.New("il server richiede accesso in sola lettura al registro senza credenziali di provisioning")
 	}
 	return nil

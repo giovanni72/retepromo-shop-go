@@ -53,10 +53,12 @@ Prova Ubuntu OrbStack ARM64, due serie di 24 client, Nginx e applicazione limita
 
 ### 3 · Catalogo e Koala
 
-- [ ] Spostare l'importazione Koala sul catalogo centrale in modalità SaaS. Conservare il connettore autonomo in single. Aggiungere successivamente altre fonti.
-- [ ] Identificare articoli tramite sorgente, fornitore e ID originale. Identificare anche le varianti. Importare in preparazione, validare e pubblicare solo revisioni complete. Tracciare ritiri senza distruggere riferimenti storici.
-- [ ] Deduplicare originali, miniature e documenti per contenuto. Proteggere i riferimenti attivi e quelli necessari al ripristino. Verificare anche la disponibilità delle revisioni nel catalogo reale durante tenant:restore.
-- [ ] Distribuire eventi versionati e idempotenti con riconciliazione periodica. Una sola importazione deve servire i tre negozi.
+- [x] Spostare l'importazione Koala sul catalogo centrale in modalità SaaS. Conservare il connettore autonomo in single. Aggiungere successivamente altre fonti.
+- [x] Identificare articoli tramite sorgente, fornitore e ID originale. Identificare anche le varianti. Importare in preparazione, validare e pubblicare solo revisioni complete. Tracciare ritiri senza distruggere riferimenti storici.
+- [x] Deduplicare originali, miniature e documenti per contenuto. Proteggere i riferimenti attivi e quelli necessari al ripristino. Verificare anche la disponibilità delle revisioni nel catalogo reale durante tenant:restore.
+- [x] Distribuire eventi versionati e idempotenti con riconciliazione periodica. Una sola importazione deve servire i tre negozi.
+
+[Audit e procedura della fase 3](saas-fase-3.md). Tre negozi su PostgreSQL 17 isolato, sorgente Koala simulata e nessun import commerciale.
 
 ### 4 · Catalogo fornitori nel pannello
 

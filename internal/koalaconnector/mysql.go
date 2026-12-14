@@ -179,7 +179,7 @@ func loadVariants(ctx context.Context, tx *sql.Tx, products []koalaprotocol.Prod
 		LEFT(COALESCE(size,''),81) AS size, COALESCE(CAST(price AS CHAR),'') AS price, COALESCE(quantity,0) AS quantity,
 		COALESCE(status,0) <> 0 AS active, ` + image + ` AS image, product_configurable_id
 		FROM ko_product_configurable WHERE product_id = ? ORDER BY product_configurable_id LIMIT ` + strconv.Itoa(koalaprotocol.VariantLimit+1) + `)`
-	rows, err := tx.QueryContext(ctx, `SELECT product_id, sku, color, size, price, quantity, active, image FROM (`+
+	rows, err := tx.QueryContext(ctx, `SELECT product_id, sku, color, size, price, quantity, active, image, product_configurable_id FROM (`+
 		unionRows(query, len(ids))+`) AS variants ORDER BY product_id, product_configurable_id`, ids...)
 	if err != nil {
 		return koalaprotocol.ErrUnavailable
@@ -188,7 +188,7 @@ func loadVariants(ctx context.Context, tx *sql.Tx, products []koalaprotocol.Prod
 	for rows.Next() {
 		var id int64
 		var variant koalaprotocol.Variant
-		if err := rows.Scan(&id, &variant.SKU, &variant.Color, &variant.Size, &variant.Price, &variant.Stock, &variant.Active, &variant.Image); err != nil || byID[id] == nil {
+		if err := rows.Scan(&id, &variant.SKU, &variant.Color, &variant.Size, &variant.Price, &variant.Stock, &variant.Active, &variant.Image, &variant.ID); err != nil || byID[id] == nil {
 			return koalaprotocol.ErrUnavailable
 		}
 		byID[id].Variants = append(byID[id].Variants, variant)

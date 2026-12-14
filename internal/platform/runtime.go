@@ -193,7 +193,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	clean := path.Clean(req.URL.Path)
-	for _, prefix := range []string{"/admin/modules", "/admin/updates", "/admin/settings/koala"} {
+	for _, prefix := range []string{"/admin/modules", "/admin/updates", "/admin/settings/koala", "/admin/catalog/products/import/koala", "/admin/catalog/import/koala", "/admin/catalog/references/import/koala"} {
 		if clean == prefix || strings.HasPrefix(clean, prefix+"/") {
 			reject(404)
 			return

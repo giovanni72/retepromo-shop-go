@@ -61,6 +61,7 @@ func TestPlatform(t *testing.T) {
 	if r.checkReader(ctx, config.NewEnv(vars)) == nil {
 		t.Fatal("web accepted superuser")
 	}
+	first, second := prepareCatalog(t, r, dsn)
 	passwordWeb := rand.Text()
 	_, err = r.conn.Pool().ExecContext(ctx, "CREATE ROLE platform_http LOGIN PASSWORD '"+passwordWeb+"';GRANT CONNECT ON DATABASE retepromo_platform_test TO platform_http;GRANT SELECT ON platform_stores TO platform_http")
 	check(err)
@@ -107,7 +108,17 @@ func TestPlatform(t *testing.T) {
 		check(err)
 		conn, err := pgx.Connect(ctx, values["DATABASE_URL"])
 		check(err)
-		_, err = conn.Exec(ctx, "INSERT INTO shop_catalog_revisions VALUES (42),(51)")
+		check(r.syncEvents(ctx, s, false))
+		_, err = conn.Exec(ctx, "DELETE FROM shop_catalog_events WHERE revision=$1", first)
+		check(err)
+		check(r.reconcile(ctx, s))
+		check(r.reconcile(ctx, s))
+		var count int
+		check(conn.QueryRow(ctx, "SELECT count(*) FROM shop_catalog_events").Scan(&count))
+		if count != 2 {
+			t.Fatal("missing or duplicate events")
+		}
+		_, err = conn.Exec(ctx, "INSERT INTO shop_catalog_revisions VALUES ($1),($2)", first, second)
 		check(err)
 		_, err = conn.Exec(ctx, "UPDATE store_identity SET name=$1 WHERE id=1", h)
 		check(err)
@@ -253,7 +264,7 @@ func TestPlatform(t *testing.T) {
 	if _, err = r.recoverStore(ctx, b, "tenant:restore", dir, dsn, bin); err == nil {
 		t.Fatal("cross restore")
 	}
-	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=52 WHERE store_id=$1 AND revision=51", a.ID)
+	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=$2 WHERE store_id=$1 AND revision=$3", a.ID, second+1, second)
 	check(err)
 	if _, err = r.command(ctx, []string{"tenant:restore", a.ID, dir}, dsn, bin); err == nil {
 		t.Fatal("missing catalog revision accepted")
@@ -263,7 +274,7 @@ func TestPlatform(t *testing.T) {
 	if original != a {
 		t.Fatal("changed live database before checking references")
 	}
-	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=51 WHERE store_id=$1 AND revision=52", a.ID)
+	_, err = r.conn.Pool().ExecContext(ctx, "UPDATE platform_backup_revisions SET revision=$2 WHERE store_id=$1 AND revision=$3", a.ID, second, second+1)
 	check(err)
 	result, err := r.command(ctx, []string{"tenant:restore", a.ID, dir}, dsn, bin)
 	check(err)

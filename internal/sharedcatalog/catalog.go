@@ -1,0 +1,136 @@
+// Package sharedcatalog owns immutable supplier snapshots. A published snapshot
+// doubles as a durable event, so consumers can catch up without a message broker.
+package sharedcatalog
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"regexp"
+
+	"github.com/jackc/pgx/v5"
+	"go.laravel.com/db"
+	"go.laravel.com/db/postgres"
+
+	"app/internal/deploymentdb"
+)
+
+type Catalog struct {
+	conn   *db.DB
+	name   string
+	writer bool
+}
+
+var catalogPath = regexp.MustCompile(`^/retepromo_catalog(_[a-z0-9_]+)?$`)
+
+func Open(ctx context.Context, dsn string, writer bool) (*Catalog, error) {
+	addr, err := deploymentdb.Address(dsn, "retepromo-catalog")
+	if err != nil || !catalogPath.MatchString(addr.Path) {
+		return nil, errors.New("URL database catalogo non valido")
+	}
+	conn, err := db.Open(db.Config{URL: addr.String(), MaxConnections: 4}, postgres.Driver)
+	if err != nil {
+		return nil, errors.New("database catalogo non disponibile")
+	}
+	if !writer {
+		var ok bool
+		err = conn.Pool().QueryRowContext(ctx, `SELECT NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls)
+ AND has_table_privilege('catalog_events','SELECT') AND NOT EXISTS (
+ SELECT 1 FROM pg_tables WHERE schemaname='public' AND has_table_privilege(quote_ident(schemaname)||'.'||quote_ident(tablename),'INSERT,UPDATE,DELETE,TRUNCATE'))
+ FROM pg_roles WHERE rolname=current_user`).Scan(&ok)
+		if err != nil || !ok {
+			conn.Close()
+			return nil, errors.New("serve un ruolo catalogo di sola lettura")
+		}
+	}
+	return &Catalog{conn, addr.Path[1:], writer}, nil
+}
+
+func (c *Catalog) Close() error { return c.conn.Close() }
+
+func (c *Catalog) Init(ctx context.Context) error {
+	if !c.writer {
+		return errors.New("catalogo in sola lettura")
+	}
+	if _, err := c.conn.Pool().ExecContext(ctx, "REVOKE ALL ON DATABASE "+pgx.Identifier{c.name}.Sanitize()+" FROM PUBLIC"); err != nil {
+		return err
+	}
+	_, err := (db.Migrator{DB: c.conn, Migrations: []db.Migration{{Name: "2026_12_14_000001_supplier_revisions", Run: func(ctx context.Context) error {
+		for _, statement := range []string{
+			`CREATE TABLE catalog_events(revision bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, source text NOT NULL,supplier text NOT NULL,request_id text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),published_at timestamptz,UNIQUE(source,supplier,request_id))`,
+			`CREATE INDEX catalog_events_current ON catalog_events(source,supplier,revision DESC) WHERE published_at IS NOT NULL`,
+			`CREATE TABLE catalog_files(digest text PRIMARY KEY,content_type text NOT NULL,content bytea NOT NULL)`,
+			`CREATE TABLE catalog_objects(digest text PRIMARY KEY,body jsonb NOT NULL)`,
+			`CREATE TABLE catalog_attachments(object_digest text REFERENCES catalog_objects(digest),file_digest text REFERENCES catalog_files(digest),PRIMARY KEY(object_digest,file_digest))`,
+			`CREATE TABLE catalog_entries(revision bigint REFERENCES catalog_events(revision),original_id bigint CHECK(original_id>0),object_digest text NOT NULL REFERENCES catalog_objects(digest),PRIMARY KEY(revision,original_id))`,
+			`CREATE TABLE catalog_retirements(revision bigint REFERENCES catalog_events(revision),original_id bigint NOT NULL,PRIMARY KEY(revision,original_id))`,
+		} {
+			if _, err := db.Exec(ctx, statement); err != nil {
+				return err
+			}
+		}
+		return nil
+	}}}}).Migrate(ctx)
+	return err
+}
+
+type Event struct {
+	Revision         int64
+	Source, Supplier string
+}
+
+func (c *Catalog) Events(ctx context.Context, after int64) ([]Event, error) {
+	rows, err := c.conn.Pool().QueryContext(ctx, "SELECT revision,source,supplier FROM catalog_events WHERE published_at IS NOT NULL AND revision>$1 ORDER BY revision LIMIT 100", after)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []Event
+	for rows.Next() {
+		var e Event
+		if err := rows.Scan(&e.Revision, &e.Source, &e.Supplier); err != nil {
+			return nil, err
+		}
+		result = append(result, e)
+	}
+	return result, rows.Err()
+}
+func (c *Catalog) Check(ctx context.Context, refs []int64) error {
+	if len(refs) == 0 {
+		return nil
+	}
+	if c == nil {
+		return errors.New("catalogo necessario per il ripristino")
+	}
+	var n int
+	err := c.conn.Pool().QueryRowContext(ctx, "SELECT count(*) FROM catalog_events WHERE published_at IS NOT NULL AND revision=ANY($1::bigint[])", refs).Scan(&n)
+	if err != nil || n != len(refs) {
+		return errors.New("revisioni comuni mancanti o non disponibili")
+	}
+	return nil
+}
+func (c *Catalog) Batch(ctx context.Context, revision int64, ids []int64) (map[int64]Item, error) {
+	if len(ids) > 500 {
+		return nil, errors.New("massimo 500 articoli per lettura")
+	}
+	rows, err := c.conn.Pool().QueryContext(ctx, `SELECT original_id,body FROM catalog_entries JOIN catalog_events USING(revision)
+ JOIN catalog_objects ON digest=object_digest WHERE published_at IS NOT NULL AND revision=$1 AND original_id=ANY($2::bigint[])`, revision, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[int64]Item{}
+	for rows.Next() {
+		var id int64
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			return nil, err
+		}
+		var item Item
+		if err := json.Unmarshal(raw, &item); err != nil {
+			return nil, err
+		}
+		result[id] = item
+	}
+	return result, rows.Err()
+}
