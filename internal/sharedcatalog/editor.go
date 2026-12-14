@@ -12,6 +12,7 @@ import (
 )
 
 type Form struct {
+	LockPrices   bool
 	Product      k.Product
 	Brand        k.Brand
 	Editorial    Editorial
@@ -101,11 +102,19 @@ func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce str
 	}
 	if edit.Create {
 		item.Manual = true
+		item.Base = nil
 		err = tx.QueryRowContext(ctx, `SELECT greatest(4000000000000,coalesce(max(original_id),0))+1 FROM catalog_entries JOIN catalog_events USING(revision) WHERE supplier=$1`, edit.Supplier).Scan(&edit.ProductID)
 		if err != nil {
 			return 0, err
 		}
 		item.Product.ID = edit.ProductID
+	}
+	if !item.Manual && item.Base == nil {
+		var base Item
+		if json.Unmarshal(raw, &base) != nil {
+			return 0, ErrCorrection
+		}
+		item.Base = &base
 	}
 	if item.Product.ID != edit.ProductID || edit.apply(&item) != nil {
 		return 0, ErrCorrection
@@ -217,6 +226,7 @@ func OpenEditor(ctx context.Context, dsn string) (*Catalog, error) {
 
 func (edit Correction) full(item *Item) error {
 	f := edit.Form
+	item.LockPrices = f.LockPrices
 	p := f.Product
 	p.ID = item.Product.ID
 	p.Model = strings.TrimSpace(p.Model)

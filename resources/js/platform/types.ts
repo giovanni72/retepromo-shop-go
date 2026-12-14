@@ -58,6 +58,8 @@ export type Product = {
     Detail: {
         Brand: { id: number; name: string; logo: string };
         Manual?: boolean;
+        LockPrices?: boolean;
+        Base?: NonNullable<Product['Detail']> & { Category: string; List?: string };
         Editorial?: {
             Slug: string;
             SEOTitle: string;

@@ -43,8 +43,10 @@ type Editorial struct {
 	Slug, SEOTitle, SEODescription, Attributes, Related, Categories string
 }
 type Item struct {
-	Editorial *Editorial `json:",omitempty"`
-	Manual    bool       `json:",omitempty"`
+	Base       *Item      `json:",omitempty"`
+	LockPrices bool       `json:",omitempty"`
+	Editorial  *Editorial `json:",omitempty"`
+	Manual     bool       `json:",omitempty"`
 
 	PublishedAt  time.Time        `json:"-"`
 	List         string           `json:",omitempty"`
@@ -111,6 +113,7 @@ func storeAsset(ctx context.Context, tx *sql.Tx, name string, data []byte) (Asse
 }
 
 type batch struct {
+	overrides map[int64]Item
 	tx        *sql.Tx
 	revision  int64
 	connector k.Connector
@@ -183,6 +186,11 @@ func (b *batch) add(ctx context.Context, brand k.Brand, p k.Product) error {
 				return err
 			}
 			item.Assets[name] = a
+		}
+	}
+	if prior, ok := b.overrides[p.ID]; ok {
+		if err := mergeSupplier(&item, prior); err != nil {
+			return err
 		}
 	}
 	b.count++
@@ -287,6 +295,9 @@ func (c *Catalog) Import(ctx context.Context, connector k.Connector, feed Feed, 
 			return 0, err
 		}
 		defer b.docs.Close()
+	}
+	if err = b.loadOverrides(ctx); err != nil {
+		return 0, err
 	}
 	if err = b.load(ctx); err != nil {
 		return 0, err

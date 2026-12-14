@@ -465,7 +465,7 @@ func TestPlatform(t *testing.T) {
 	check(err)
 	var preserved string
 	var variants int
-	check(updated.QueryRow(ctx, `SELECT p.name,count(*) FROM catalog_products p JOIN catalog_variants v ON p.id=v.product_id GROUP BY p.name`).Scan(&preserved, &variants))
+	check(updated.QueryRow(ctx, `SELECT p.name,count(*) FROM catalog_products p JOIN catalog_variants v ON p.id=v.product_id JOIN shop_offers o ON o.product_id=p.id WHERE o.original_id=99 GROUP BY p.name`).Scan(&preserved, &variants))
 	var held bool
 	check(updated.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM shop_selling_prices s JOIN catalog_products p ON p.id=s.product_id WHERE s.blocked AND s.state='below' AND p.status='draft')`).Scan(&held))
 	if !held {

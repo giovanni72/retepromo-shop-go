@@ -30,6 +30,7 @@ const p = reactive(
     ),
 );
 const form = reactive({
+    LockPrices: d?.LockPrices || false,
     Product: p,
     Category: props.item?.Category || '',
     Brand: clone(d?.Brand ?? c.Brands[0] ?? { id: 1, name: 'Generico' }),
@@ -41,7 +42,11 @@ const form = reactive({
 });
 const create = ref(!d);
 const tab = ref(location.hash === '#variants' ? 'variants' : location.hash === '#shops' ? 'shops' : 'general');
-const tabs = [...sections.filter((s) => s.id !== 'delete'), { id: 'shops', label: 'Distribuzione' }];
+const tabs = [
+    ...sections.filter((s) => s.id !== 'delete'),
+    { id: 'sync', label: 'Sincronizzazione' },
+    { id: 'shops', label: 'Distribuzione' },
+];
 const busy = ref(false),
     review = ref(false),
     error = ref('');
@@ -68,7 +73,7 @@ function duplicate() {
 function addVariant() {
     const variants = (p.variants ??= []);
     variants.push({
-        id: Math.max(0, ...variants.map((v) => v.id)) + 1,
+        id: Math.max(4000000000000, ...variants.map((v) => v.id)) + 1,
         sku: '',
         price: p.price,
         stock: 0,
@@ -230,6 +235,51 @@ async function publish() {
                 ><ModelInput id="english" label="Nome inglese" v-model="p.english.name" /><label
                     >Descrizione inglese<textarea v-model="p.english.description" class="form-field" rows="8" /></label
             ></template>
+            <template #panel-sync>
+                <p v-if="create || d?.Manual">Prodotto centrale indipendente dal feed.</p>
+                <div v-else class="grid gap-4">
+                    <p>
+                        I testi personalizzati restano al prossimo import. Giacenze e disponibilità seguono il
+                        fornitore.
+                    </p>
+                    <label
+                        ><input type="checkbox" v-model="form.LockPrices" /> Mantieni costi e listini personalizzati al
+                        prossimo import, incluse le varianti</label
+                    >
+                    <template v-if="d?.Base">
+                        <div v-for="field in ['name', 'description'] as const" :key="field">
+                            <strong
+                                >{{ field === 'name' ? 'Nome' : 'Descrizione' }} ·
+                                {{
+                                    p.italian[field] === d.Base.Product.italian[field] ? 'Ereditato' : 'Personalizzato'
+                                }}</strong
+                            >
+                            <p class="whitespace-pre-wrap">{{ d.Base.Product.italian[field] }}</p>
+                            <Button variant="text" @click="p.italian[field] = d.Base.Product.italian[field]"
+                                >Ripristina dal fornitore</Button
+                            >
+                        </div>
+                        <Button
+                            variant="secondary"
+                            @click="
+                                form.Category = d.Base.Category;
+                                form.Brand = clone(d.Base.Brand);
+                            "
+                            >Ripristina categoria e marchio</Button
+                        >
+                        <Button
+                            variant="secondary"
+                            @click="
+                                Object.assign(p, clone(d.Base.Product));
+                                form.List = d.Base.List || '';
+                                form.VariantLists = clone(d.Base.VariantLists || {});
+                                form.LockPrices = false;
+                            "
+                            >Ripristina dati prodotto, immagini e prezzi</Button
+                        >
+                    </template>
+                </div>
+            </template>
             <template #panel-shops
                 ><p v-if="create || !item?.Shops.length">Nessun negozio associato sul nodo.</p>
                 <template v-else
