@@ -1,0 +1,44 @@
+# Demo SaaS su Ubuntu OrbStack
+
+Ambiente locale attivato il 14 dicembre 2026 sulla VM `ubuntu`, revisione applicativa `5e6ee92`. Le modifiche apportate dal browser rimangono salvate. Questa guida descrive l’installazione già predisposta. Il collegamento, il profilo Chrome, i certificati, le credenziali e i dati dimostrativi sono locali e non vengono distribuiti con il repository. Riaprire il collegamento conserva i database.
+
+## Accesso dal Mac
+
+1. Apri **RetePromo SaaS.command** sulla Scrivania. Usa le schede del profilo Chrome dedicato. Il collegamento risolve i quattro nomi solo nel profilo della demo, senza modificare il file hosts.
+2. In Finder premi ⌘⇧G e inserisci `~/.local/share/retepromo-saas/accessi.txt`. Il file privato contiene le quattro password. Conserva il file fuori da Git. Se cambi una password dal pannello aggiorna anche la tua copia.
+3. Per la richiesta di autenticazione di `https://ops.retepromo.test/` usa l'utente `ops`. Per amministrare un negozio apri la sua scheda e sostituisci `/products` con `/admin/login` nella barra degli indirizzi. Usa l'email e la password di quel negozio.
+
+| Vetrina | Piano | Cosa provare | T-shirt blu, 1 pezzo IVA inclusa |
+| --- | --- | --- | ---: |
+| `http://shop1.retepromo.test/products` · Promo Uno | Base | 2 articoli scelti manualmente, acquisto ordinario, ricarico 50% | 10,98 € |
+| `http://shop2.retepromo.test/products` · Promo Print | Pro | 6 articoli automatici, configuratore, ricarico 75% | 12,81 € |
+| `http://shop3.retepromo.test/products` · Promo Studio | Pro | 6 articoli comuni, catalogo proprio, configuratore, sconto 20% sul listino | 15,62 € |
+
+I prezzi indicati valgono per la configurazione iniziale. Il listino in vetrina può mostrare il prezzo per quantità. Prova a passare da 1 a 10 pezzi nella scheda della T-shirt. I dati del fornitore `promo-demo` sono dimostrativi, con immagini del progetto. Il catalogo proprio del terzo negozio include anche esempi fuori stock, in bozza o con categorie inattive. Il numero di schede visibili può differire dal totale amministrativo.
+
+### Prova di autonomia
+
+1. In Promo Uno apri `/admin/catalog/suppliers`, scegli `promo-demo` e seleziona un articolo in più, ad esempio la T-shirt rossa. Controlla **Anteprima modifiche** e premi **Conferma e salva**.
+2. Apri la bozza nel catalogo locale, assegna la classe **IVA 22% · IT** e salva senza pubblicare.
+3. Se la prima sincronizzazione è avvenuta prima dell’assegnazione dell’IVA, il prezzo può restare a zero. Riapri la pagina del fornitore e riconferma la selezione invariata per avviare un nuovo calcolo. Attendi il ciclo successivo del timer oppure usa **Sincronizza una pagina** per Promo Uno dal pannello centrale.
+4. Controlla il prezzo delle varianti attive prima di pubblicare. Per la T-shirt rossa della demo il prezzo iniziale atteso è 10,98 € per un pezzo. Se il prezzo resta a zero, lascia il prodotto in bozza e verifica [regole e proposte](saas-fase-5.md). Dopo la pubblicazione controlla che gli altri due assortimenti siano rimasti invariati.
+
+### Altre prove
+
+- Dal pannello centrale seleziona **Risorse e fornitori**, spunta la conferma e invia. I tre proprietari sono già configurati. Un eventuale nuovo dominio richiede anche il relativo instradamento locale.
+- Per completare un ordine imposta destinazione, spedizione e metodo di pagamento di prova nel singolo negozio. Le disponibilità comuni sono indicative. Nessun acquisto presso i fornitori, incasso reale o invio SMTP è stato configurato.
+
+## Servizi e manutenzione
+
+Directory Ubuntu `/home/giovanni/rp-saas-demo`, separata dal negozio su 8000. I servizi systemd sono abilitati all'avvio della VM. PostgreSQL 16 usa binari locali e ascolta su loopback alla porta 55439. I database `retepromo_platform_demo` e `retepromo_catalog_demo` sono separati dai tre database negozio. Il gateway su 18180 condivide il cluster Inertia su 13714. Il timer esegue scheduler e worker ogni minuto. Il configuratore firmato 4.0.0 è abilitato sui due negozi Pro.
+
+Il proxy Nginx dedicato sulla VM riceve le vetrine su 18181 e il pannello su 18444 tramite loopback. Il proxy presenta il certificato client al pannello mTLS su 18443 dopo l'autenticazione locale. Il certificato client iniziale scade il 14 dicembre 2027. Prima della scadenza occorre rinnovarlo e ricaricare il proxy. Tutti i processi della demo usano lo stesso utente Linux. Questa configurazione è riservata allo sviluppo locale. Per la produzione separare utenti e chiavi come indicato nella [fase 6](saas-fase-6.md).
+
+Controlli dal Mac per stato e log del timer
+
+```sh
+orb -m ubuntu sudo systemctl list-units 'rp-saas-*'
+orb -m ubuntu sudo journalctl -u rp-saas-jobs.service -n 25 --no-pager
+```
+
+Per aggiornare l'applicazione occorre pubblicare nuovi binari e asset nella directory della demo. Il Git update da solo lascia attiva la revisione precedente. Registrazione pubblica, Stripe e importazione da Koala esterno rimangono disattivati.

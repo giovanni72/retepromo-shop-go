@@ -1,4 +1,25 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# RetePromo Shop Go
+
+E-commerce per abbigliamento e gadget personalizzati, sviluppato con Laravel for Go, Inertia, Vue e PostgreSQL. Il progetto supporta due modalità.
+
+- **SaaS** (`SHOP_MODE=saas`). Il dominio seleziona il negozio prima dell'autenticazione. Ogni commerciante ha il proprio database, amministratori, clienti, ordini, media privati, prezzi e assortimento. L'archivio fornitori e le immagini comuni si condividono tra negozi.
+- **Negozio singolo** (`SHOP_MODE=single`, predefinito). La demo Docker e i comandi di amministrazione tradizionali descritti sotto riguardano questa modalità.
+
+## Prova SaaS su Ubuntu OrbStack
+
+Sul Mac apri **RetePromo SaaS.command** dalla Scrivania. Il collegamento avvia un profilo Chrome dedicato ai tre negozi e al pannello centrale. Le istruzioni per le credenziali, gli scenari e i controlli dei servizi sono nella [guida della demo](docs/saas-orbstack.md). La precedente installazione sulla porta 8000 rimane indipendente.
+
+## Struttura e avanzamento
+
+| Area | Implementazione | Guida |
+| --- | --- | --- |
+| Avvio e isolamento | `main.go`, `internal/platform`, `support/tenancy` | [Contesto](docs/saas-fase-1.md), [database, provisioning e ripristino](docs/saas-fase-2.md) |
+| Catalogo comune | `internal/sharedcatalog`, connettore Koala per l'importatore centrale | [Revisioni e media](docs/saas-fase-3.md) |
+| Negozio | `support/catalogimport`, `support/offerpricing`, `handlers/admin/suppliers` | [Selezioni](docs/saas-fase-4.md), [ricarichi, scaglioni e disponibilità](docs/saas-fase-5.md) |
+| Piattaforma | Pannello mTLS, operatore e moduli opzionali | [Gestione centrale](docs/saas-fase-6.md), [confronto funzionale con Shop 2](docs/saas-fase-7.md) |
+| Collaudo e vendita | Cluster SSR condiviso, prove di isolamento e gestione commerciale | [Benchmark](docs/saas-fase-8/README.md), [abbonamenti di prova](docs/saas-fase-9.md) |
+
+Il [piano SaaS](docs/piano-implementazione-saas.md) registra le fasi 0–9 e i relativi audit. La demo usa l'attivazione assistita e i piani manuali. Restano da verificare la parità funzionale indicata nella matrice Shop 2, i carichi reali, i servizi di fatturazione e le VPS fisiche.
 
 ## Demo locale con Docker Compose
 
