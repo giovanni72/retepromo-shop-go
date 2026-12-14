@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import ProductList from '../components/catalog/ProductList.vue';
 import type { Filters, Row } from '../components/catalog/productList';
 import { catalogURL, imageURL, money, type Catalog } from './types';
@@ -109,7 +109,12 @@ const central = {
                         <option v-for="pub in c.Publications" :key="pub.Supplier">{{ pub.Supplier }}</option>
                     </select></label
                 >
-                <span>{{ c.Total }} prodotti · Revisione {{ c.Revision }}</span>
+                <Link
+                    v-if="c.Editable"
+                    class="rounded-lg bg-brand-800 px-4 py-2 font-semibold text-white"
+                    :href="catalogURL({ supplier: f.supplier, view: 'new' })"
+                    >Nuovo prodotto</Link
+                ><span>{{ c.Total }} prodotti · Revisione {{ c.Revision }}</span>
             </div>
             <p v-if="c.Unavailable.length">Associazioni incomplete per {{ c.Unavailable.join(', ') }}</p></template
         >

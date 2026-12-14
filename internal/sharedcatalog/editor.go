@@ -1,6 +1,7 @@
 package sharedcatalog
 
 import (
+	k "app/internal/koalaprotocol"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -10,7 +11,18 @@ import (
 	"unicode/utf8"
 )
 
+type Form struct {
+	Product      k.Product
+	Brand        k.Brand
+	Editorial    Editorial
+	List         string
+	VariantLists map[int64]string
+	Category     string
+}
 type Correction struct {
+	Form   *Form
+	Create bool
+
 	Supplier                                string
 	Revision, ProductID                     int64
 	Name, Description, Category, Cost, List string
@@ -25,6 +37,9 @@ type VariantPrice struct {
 var ErrCorrection = errors.New("scheda non valida o revisione superata")
 
 func (edit Correction) apply(item *Item) error {
+	if edit.Form != nil {
+		return edit.full(item)
+	}
 	p := &item.Product
 	name := strings.TrimSpace(edit.Name)
 	if name == "" || len(edit.Variants) != len(p.Variants) || utf8.RuneCountInString(edit.Category) > 120 || edit.List != "" && !amount.MatchString(edit.List) {
@@ -54,7 +69,7 @@ func (edit Correction) apply(item *Item) error {
 // Correct publishes an immutable snapshot using the same lock as Koala imports.
 // The supplier timestamp must not make old stock look newly verified.
 func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce string) (int64, error) {
-	if !c.writer || !key.MatchString(edit.Supplier) || edit.Revision <= 0 || edit.ProductID <= 0 || !key.MatchString(actor) || !key.MatchString(nonce) {
+	if !c.writer || !key.MatchString(edit.Supplier) || edit.Revision <= 0 || (edit.ProductID <= 0 && !edit.Create) || edit.Create && edit.Form == nil || !key.MatchString(actor) || !key.MatchString(nonce) {
 		return 0, ErrCorrection
 	}
 	tx, err := c.conn.Pool().BeginTx(ctx, nil)
@@ -67,13 +82,40 @@ func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce str
 	}
 	var raw []byte
 	var old string
-	err = tx.QueryRowContext(ctx, `SELECT body,digest FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE original_id=$1 AND revision=$2 AND revision=(SELECT max(revision) FROM catalog_events WHERE source='koala' AND supplier=$3 AND published_at IS NOT NULL)`, edit.ProductID, edit.Revision, edit.Supplier).Scan(&raw, &old)
+	var item Item
+	var latest int64
+	if err = tx.QueryRowContext(ctx, "SELECT max(revision) FROM catalog_events WHERE source='koala' AND supplier=$1 AND published_at IS NOT NULL", edit.Supplier).Scan(&latest); err != nil || latest != edit.Revision {
+		return 0, ErrCorrection
+	}
+	if edit.Create && edit.ProductID == 0 {
+		err = tx.QueryRowContext(ctx, `SELECT body->>'Currency' FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 LIMIT 1`, latest).Scan(&item.Currency)
+		item.Assets = map[string]Asset{}
+	} else {
+		err = tx.QueryRowContext(ctx, `SELECT body,digest FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE original_id=$1 AND revision=$2`, edit.ProductID, latest).Scan(&raw, &old)
+		if err == nil {
+			err = json.Unmarshal(raw, &item)
+		}
+	}
 	if err != nil {
 		return 0, err
 	}
-	var item Item
-	if json.Unmarshal(raw, &item) != nil || item.Product.ID != edit.ProductID || edit.apply(&item) != nil {
+	if edit.Create {
+		item.Manual = true
+		err = tx.QueryRowContext(ctx, `SELECT greatest(4000000000000,coalesce(max(original_id),0))+1 FROM catalog_entries JOIN catalog_events USING(revision) WHERE supplier=$1`, edit.Supplier).Scan(&edit.ProductID)
+		if err != nil {
+			return 0, err
+		}
+		item.Product.ID = edit.ProductID
+	}
+	if item.Product.ID != edit.ProductID || edit.apply(&item) != nil {
 		return 0, ErrCorrection
+	}
+	if edit.Form != nil {
+		var duplicate bool
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM catalog_entries JOIN catalog_objects ON digest=object_digest WHERE revision=$1 AND original_id<>$2 AND lower(body#>>'{Product,model}')=lower($3))`, latest, edit.ProductID, item.Product.Model).Scan(&duplicate)
+		if err != nil || duplicate {
+			return 0, ErrCorrection
+		}
 	}
 	raw, err = json.Marshal(item)
 	if err != nil {
@@ -97,6 +139,11 @@ func (c *Catalog) Correct(ctx context.Context, edit Correction, actor, nonce str
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO catalog_entries SELECT $1,original_id,CASE WHEN original_id=$2 THEN $3 ELSE object_digest END FROM catalog_entries WHERE revision=$4`, next, edit.ProductID, digest, edit.Revision); err != nil {
 		return 0, err
+	}
+	if edit.Create {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO catalog_entries VALUES($1,$2,$3)", next, edit.ProductID, digest); err != nil {
+			return 0, err
+		}
 	}
 	return next, tx.Commit()
 }
@@ -155,4 +202,40 @@ func OpenEditor(ctx context.Context, dsn string) (*Catalog, error) {
 		return nil, errors.New("serve un ruolo dedicato alla pubblicazione di revisioni")
 	}
 	return c, nil
+}
+
+func (edit Correction) full(item *Item) error {
+	f := edit.Form
+	p := f.Product
+	p.ID = item.Product.ID
+	p.Model = strings.TrimSpace(p.Model)
+	p.Kind = "simple"
+	if len(p.Variants) > 0 {
+		p.Kind = "configurable"
+	}
+	if validate(p) != nil || p.Minimum < 0 || p.Packs < 0 || f.Brand.ID < 1 || strings.TrimSpace(f.Brand.Name) == "" || len(f.Brand.Name) > 240 || len(f.Category) > 240 || f.List != "" && !amount.MatchString(f.List) {
+		return ErrCorrection
+	}
+	images := append([]string{p.Image}, p.Gallery...)
+	lists := map[int64]string{}
+	for _, v := range p.Variants {
+		images = append(images, v.Image)
+		if price := f.VariantLists[v.ID]; price != "" {
+			if !amount.MatchString(price) {
+				return ErrCorrection
+			}
+			lists[v.ID] = price
+		}
+	}
+	for _, name := range images {
+		if name != "" && item.Assets[name].Digest == "" || name != "" && !k.ValidImagePath(name) {
+			return ErrCorrection
+		}
+	}
+	if f.Brand.ID != item.Brand.ID {
+		item.Brand.Logo = ""
+	}
+	item.Brand.ID, item.Brand.Name = f.Brand.ID, strings.TrimSpace(f.Brand.Name)
+	item.Product, item.Category, item.Editorial, item.List, item.VariantLists = p, strings.TrimSpace(f.Category), &f.Editorial, f.List, lists
+	return nil
 }

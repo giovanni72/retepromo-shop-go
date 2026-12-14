@@ -55,9 +55,27 @@ export type Product = {
     Thumbnail: string;
     Shops: { Domain: string; Status: string; State: string; Revision: number }[];
     Detail: {
+        Brand: { id: number; name: string; logo: string };
+        Manual?: boolean;
+        Editorial?: {
+            Slug: string;
+            SEOTitle: string;
+            SEODescription: string;
+            Attributes: string;
+            Related: string;
+            Categories: string;
+        };
         Assets: Record<string, { Digest: string; Thumbnail: string }>;
         VariantLists?: Record<string, string>;
         Product: {
+            id: number;
+            model: string;
+            kind: string;
+            price: string;
+            stock: number;
+            minimum: number;
+            packs: number;
+            english: { name: string; description: string };
             italian: { name: string; description: string };
             variants:
                 | {

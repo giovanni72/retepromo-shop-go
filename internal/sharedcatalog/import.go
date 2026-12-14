@@ -39,7 +39,13 @@ type Asset struct {
 	Digest    string
 	Thumbnail string
 }
+type Editorial struct {
+	Slug, SEOTitle, SEODescription, Attributes, Related, Categories string
+}
 type Item struct {
+	Editorial *Editorial `json:",omitempty"`
+	Manual    bool       `json:",omitempty"`
+
 	PublishedAt  time.Time        `json:"-"`
 	List         string           `json:",omitempty"`
 	VariantLists map[int64]string `json:",omitempty"`

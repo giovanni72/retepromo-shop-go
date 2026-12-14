@@ -7,9 +7,11 @@ import Card from '../components/Card.vue';
 import Icon from '../components/Icon.vue';
 import ProductThumbnail from '../components/admin/ProductThumbnail.vue';
 import CentralList from './CentralList.vue';
+import ProductEditor from './ProductEditor.vue';
 import ProductDetail from './ProductDetail.vue';
 import { imageURL, catalogURL, money, type Catalog, type Product } from './types';
 const props = defineProps<{ catalog: Catalog; view: string }>();
+const create = new URLSearchParams(location.search).get('view') === 'new';
 const f = props.catalog.Filters;
 const filters = ref({ ...f });
 const supplier = computed(() => props.catalog.Publications.find((p) => p.Supplier === f.supplier));
@@ -78,6 +80,12 @@ function changeSupplier() {
             </div>
         </Card>
     </template>
+    <ProductEditor
+        v-else-if="catalog.Editable && (create || item?.Detail)"
+        :catalog="catalog"
+        :item="create ? undefined : item"
+        :back="create ? catalogURL({ supplier: f.supplier }) : list(f.page)"
+    />
     <template v-else-if="item?.Detail"
         ><ProductDetail :product="item" :catalog="catalog" :back="list(f.page)"
     /></template>

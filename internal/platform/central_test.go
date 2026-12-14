@@ -145,4 +145,23 @@ func exerciseCentral(t *testing.T, r *Registry, dsn string) {
 	if err != nil || old[99].Product.Italian.Name == edit.Name {
 		t.Fatal("history changed")
 	}
+
+	edit = sharedcatalog.Correction{Revision: next.Revision, Supplier: "supplier", ProductID: 99, Create: true, Form: &sharedcatalog.Form{Product: item.Detail.Product, Brand: item.Detail.Brand, Category: "Sport"}}
+	post(409)
+	edit.Form.Product.Model = "COPIA"
+	post(200)
+	copies := get("/catalog?model=COPIA&sort=stock&per_page=500")
+	if copies.Total != 1 || len(copies.Products) != 1 || copies.Products[0].ID == 99 {
+		t.Fatal("duplicazione")
+	}
+	edit.Revision = copies.Revision
+	edit.ProductID = 0
+	edit.Form.Product.Model = "NUOVO"
+	edit.Form.Product.Variants = nil
+	edit.Form.Product.Image = ""
+	edit.Form.Product.Gallery = nil
+	post(200)
+	if get("/catalog?model=NUOVO&type=simple").Total != 1 {
+		t.Fatal("creazione")
+	}
 }
