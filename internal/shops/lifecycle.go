@@ -41,18 +41,34 @@ func (n *Network) lockDomain(host string) func() {
 	}
 }
 
-func (n *Network) acquire(ctx context.Context) error {
+const primaryLock = "retepromo:saaS:web"
+const guardLock = "retepromo:saaS:guard"
+
+func (n *Network) lockSession(ctx context.Context, key string) (*pgx.Conn, error) {
 	c, err := pgx.Connect(ctx, n.provision.String())
 	if err != nil {
-		return errors.New("registro negozi non raggiungibile")
-	}
-	n.lease = c
-	if _, err = c.Exec(ctx, "SET idle_session_timeout=0"); err != nil {
-		return err
+		return nil, errors.New("registro negozi non raggiungibile")
 	}
 	var locked bool
-	if err = c.QueryRow(ctx, "SELECT pg_try_advisory_lock(hashtextextended('retepromo:saaS:web',0))").Scan(&locked); err != nil || !locked {
-		return errors.New("registro SaaS già in uso o blocco non disponibile")
+	if _, err = c.Exec(ctx, "SET idle_session_timeout=0"); err == nil {
+		err = c.QueryRow(ctx, "SELECT pg_try_advisory_lock(hashtextextended($1,0))", key).Scan(&locked)
+	}
+	if err != nil || !locked {
+		_ = c.Close(ctx)
+		return nil, errors.New("registro SaaS già in uso o blocco non disponibile")
+	}
+	return c, nil
+}
+
+func (n *Network) acquire(ctx context.Context) error {
+	var err error
+	n.lease, err = n.lockSession(ctx, primaryLock)
+	if err != nil {
+		return err
+	}
+	n.guard, err = n.lockSession(ctx, guardLock)
+	if err != nil {
+		return err
 	}
 	cfg, err := pgxpool.ParseConfig(n.provision.String())
 	if err != nil {
@@ -66,6 +82,41 @@ func (n *Network) acquire(ctx context.Context) error {
 }
 
 func (n *Network) Lost() <-chan struct{} { return n.lost }
+
+// Every contender needs both locks. Repair a dropped session only while the
+// surviving session still guarantees continuous ownership.
+func (n *Network) checkLease() bool {
+	ping := func(c *pgx.Conn) bool {
+		if c == nil {
+			return false
+		}
+		ctx, stop := context.WithTimeout(n.life, 3*time.Second)
+		defer stop()
+		return c.Ping(ctx) == nil
+	}
+	primary, guard := ping(n.lease), ping(n.guard)
+	if primary == guard {
+		return primary
+	}
+	lost, keeper, key := &n.lease, n.guard, primaryLock
+	if primary {
+		lost, keeper, key = &n.guard, n.lease, guardLock
+	}
+	if *lost != nil {
+		_ = (*lost).Close(context.Background())
+	}
+	ctx, stop := context.WithTimeout(n.life, 3*time.Second)
+	defer stop()
+	var err error
+	*lost, err = n.lockSession(ctx, key)
+	if err != nil {
+		slog.Warn("Registro SaaS con una sola connessione di controllo")
+	} else {
+		slog.Info("Ridondanza del registro SaaS ripristinata")
+	}
+	return ping(keeper)
+}
+
 func (n *Network) monitor() {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
@@ -74,10 +125,7 @@ func (n *Network) monitor() {
 		case <-n.life.Done():
 			return
 		case <-ticker.C:
-			ctx, stop := context.WithTimeout(n.life, 3*time.Second)
-			err := n.lease.Ping(ctx)
-			stop()
-			if err != nil {
+			if !n.checkLease() {
 				if n.life.Err() == nil {
 					close(n.lost)
 					n.cancel()

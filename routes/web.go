@@ -100,19 +100,21 @@ func AdminEndpoints(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Middleware(auth.Authenticate{}).Name("logout")
 		route.Middleware(auth.Authenticate{}, web.MiddlewareFunc(requireAdmin)).Group(func(route *routing.Router) {
 			owner := web.MiddlewareFunc(adminaccess.RequireOwner)
-			createLimit := middleware.ThrottlePerMinute(5).WithBucket("central-store")
-			route.Get("/shops", shops.Index).Middleware(owner)
-			route.Get("/shops/database-history", shops.DatabaseHistory{}.Index).Middleware(owner)
-			route.Get("/shops/modules", shops.Modules{}.Index).Middleware(owner)
-			route.Post("/shops/modules", shops.Modules{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-shop-modules"))
-			route.Post("/shops/deletions", shops.Deletions{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-shop-deletions"))
-			route.Post("/shops/catalog", shops.Catalog{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-catalog-access"))
-			route.Post("/shops", shops.Store).Middleware(owner, createLimit)
-			route.Post("/shops/progress", shops.Provisions{}.Show).Middleware(owner)
-			route.Post("/shops/restarts", shops.Restarts{}.Store).Middleware(owner, middleware.ThrottlePerMinute(5).WithBucket("central-restart"))
-			route.Post("/shops/setup-access", shops.SetupAccess{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-setup-access"))
-			route.Post("/shops/handovers", shops.Handovers{}.Store).Middleware(owner, middleware.ThrottlePerMinute(5).WithBucket("central-handover"))
-			route.Post("/shops/setup-codes", shops.SetupCodes{}.Store).Middleware(owner, middleware.ThrottlePerMinute(5).WithBucket("central-setup-code"))
+			route.Middleware(owner, web.MiddlewareFunc(requireNetwork)).Group(func(route *routing.Router) {
+				createLimit := middleware.ThrottlePerMinute(5).WithBucket("central-store")
+				route.Get("/shops", shops.Index)
+				route.Get("/shops/database-history", shops.DatabaseHistory{}.Index)
+				route.Get("/shops/modules", shops.Modules{}.Index)
+				route.Post("/shops/modules", shops.Modules{}.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-shop-modules"))
+				route.Post("/shops/deletions", shops.Deletions{}.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-shop-deletions"))
+				route.Post("/shops/catalog", shops.Catalog{}.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-catalog-access"))
+				route.Post("/shops", shops.Store).Middleware(createLimit)
+				route.Post("/shops/progress", shops.Provisions{}.Show)
+				route.Post("/shops/restarts", shops.Restarts{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-restart"))
+				route.Post("/shops/setup-access", shops.SetupAccess{}.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-setup-access"))
+				route.Post("/shops/handovers", shops.Handovers{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-handover"))
+				route.Post("/shops/setup-codes", shops.SetupCodes{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-setup-code"))
+			})
 			route.Get("/", dashboard.Show).Name("dashboard")
 			accountCredentials := middleware.ThrottlePerMinute(6).WithBucket("admin-account-credentials")
 			route.Get("/account", accounts.Edit).Name("account")
@@ -297,6 +299,14 @@ func requireAdmin(r *web.Request, next web.Next) *web.Response {
 	ctx := adminaccess.WithRole(r.Context(), role)
 	ctx = operationlog.WithActor(ctx, user.ID)
 	return next(r.WithContext(ctx)).WithHeader("Cache-Control", "no-store")
+}
+
+func requireNetwork(r *web.Request, next web.Next) *web.Response {
+	svc := services.From(r)
+	if svc.Managed || svc.Network == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	return next(r)
 }
 
 func localManagement(r *web.Request, next web.Next) *web.Response {

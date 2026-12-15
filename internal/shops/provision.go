@@ -116,6 +116,10 @@ func (n *Network) Enqueue(ctx context.Context, s Store, a *Assistance, actor int
 func (n *Network) runProvision(key string, s Store, a *Assistance) {
 	result := ProvisionResult{State: "failed"}
 	defer func() {
+		if recover() != nil {
+			result = ProvisionResult{State: "failed"}
+			slog.Error("Errore imprevisto di creazione", "domain", s.Domain)
+		}
 		ctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
 		if _, err := n.registry.Exec(ctx, "UPDATE public.managed_provisioning SET state=$2,finished_at=now() WHERE token_hash=$1", key, result.State); err != nil {

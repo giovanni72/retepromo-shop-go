@@ -1,0 +1,157 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"sync"
+	"syscall"
+	"time"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/console"
+	"go.laravel.com/db"
+
+	"app/bootstrap"
+	"app/internal/shopmodules"
+	"app/services"
+	"app/support/catalogimport"
+	"app/support/errorjournal"
+	"app/support/media"
+)
+
+type runtimeConfig struct {
+	Env    map[string]string
+	Stripe *shopmodules.TenantConnection
+	Socket string
+}
+
+func runShopRuntime() error {
+	var spec runtimeConfig
+	in := json.NewDecoder(os.Stdin)
+	if in.Decode(&spec) != nil || spec.Env["MANAGED_SHOP"] == "" || spec.Socket == "" {
+		return errors.New("configurazione del processo negozio assente")
+	}
+	env := config.NewEnv(spec.Env)
+	life, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	options, workerOptions := bootstrap.ShopOptions(), bootstrap.QueueWorkerOptions()
+	options.Env = env
+	workerOptions.Env = env.With(map[string]string{"DB_MAX_CONNECTIONS": strconv.Itoa(env.Int("SHOP_BACKGROUND_POOL", 4))})
+	if env.Bool("SHOP_TRUST_PROXY", false) {
+		bootstrap.TrustReleaseProxy(&options)
+	}
+	if writer := errorjournal.New(env).Start(); writer != nil {
+		defer writer.Close()
+		options.LogHandler = bootstrap.WithErrorJournal(writer)
+		workerOptions.LogHandler = options.LogHandler
+	}
+	shop, err := bootstrap.NewServer(options)
+	if err != nil {
+		return err
+	}
+	defer shop.Close()
+
+	worker, err := laravel.New(workerOptions)
+	if err != nil {
+		return err
+	}
+	defer worker.Close()
+	pools := map[string]*sql.DB{"web": db.From(shop.Context(life)).Pool(), "worker": db.From(worker.Context(life)).Pool()}
+	if idle := env.Int("SHOPS_DB_IDLE_SECONDS", 0); idle > 0 {
+		for _, p := range pools {
+			p.SetConnMaxIdleTime(time.Duration(idle) * time.Second)
+		}
+	}
+	if spec.Stripe != nil {
+		client := spec.Stripe.Client()
+		for _, app := range []*laravel.App{shop, worker} {
+			services.From(app.Context(life)).SetShopStripe(client)
+		}
+	}
+	listener, err := net.Listen("unix", spec.Socket)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	out := json.NewEncoder(os.Stdout)
+	report := func() error {
+		return out.Encode(map[string]sql.DBStats{"web": pools["web"].Stats(), "worker": pools["worker"].Stats()})
+	}
+	if err = report(); err != nil {
+		return err
+	}
+	var start bool
+	if in.Decode(&start) != nil || !start {
+		return nil
+	}
+	// The input pipe closes when the parent exits, including an unexpected exit.
+	go func() { var stop bool; _ = in.Decode(&stop); cancel() }()
+	var tasks sync.WaitGroup
+	run := func(app *laravel.App, args ...string) {
+		tasks.Go(func() {
+			for life.Err() == nil {
+				err := runService(func() error { return app.Call(life, console.New(nil, io.Discard, io.Discard), args...) })
+				if err != nil && life.Err() == nil {
+					laravel.Report(app.Context(life), err)
+				}
+				if life.Err() != nil || errors.Is(err, context.Canceled) {
+					return
+				}
+				slog.Warn("Riavvio servizio negozio", "shop", env.String("MANAGED_SHOP", ""), "command", args[0])
+				select {
+				case <-life.Done():
+					return
+				case <-time.After(5 * time.Second):
+				}
+			}
+		})
+	}
+	archive := media.SharedArchive{Root: filepath.Join(filepath.Dir(filepath.Dir(env.String("CATALOG_MEDIA_ROOT", ""))), "shared-catalog")}
+
+	queues := "default"
+	if services.From(worker.Context(life)).Koala.ModuleEnabled() {
+		queues += ",koala"
+	}
+	run(worker, "queue:work", "--queue="+queues, "--concurrency=2")
+	run(shop, "schedule:work")
+
+	storefront := catalogimport.SharedImages(shop, archive, shop.Context)
+	server := http.Server{ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.RemoteAddr = r.Header.Get(peerHeader)
+		r.Header.Del(peerHeader)
+		storefront.ServeHTTP(w, r)
+	})}
+	stopped := make(chan error, 1)
+	go func() { stopped <- server.Serve(listener) }()
+	tick := time.NewTicker(5 * time.Second)
+	defer tick.Stop()
+	for life.Err() == nil {
+		select {
+		case <-life.Done():
+		case err = <-stopped:
+			cancel()
+		case <-tick.C:
+			if err = report(); err != nil {
+				cancel()
+			}
+		}
+	}
+	deadline, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
+	_ = server.Shutdown(deadline)
+	tasks.Wait()
+	_ = shop.WaitBackground(deadline)
+	_ = worker.WaitBackground(deadline)
+	return err
+}

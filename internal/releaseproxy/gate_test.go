@@ -92,3 +92,26 @@ func TestAttestationAcceptsOnlyLocalReadsOfProbeRoutes(t *testing.T) {
 		t.Fatal("a request outside the probe contract received an attestation")
 	}
 }
+
+func TestNetworkNginxPreservesPublicAuthorityOnlyInNetworkMode(t *testing.T) {
+	cfg := Config{origin: &url.URL{Scheme: "https", Host: "central.test:8443"}, upstream: &url.URL{Scheme: "http", Host: "127.0.0.1:8000"}, settings: Settings{GateDirectory: "/gate"}, namespace: "test"}
+	for _, network := range []bool{false, true} {
+		cfg.Network = network
+		fragments, err := cfg.Nginx("/output")
+		if err != nil {
+			t.Fatal(err)
+		}
+		authority := "central.test:8443"
+		if network {
+			authority = "$http_host"
+		}
+		for _, line := range []string{"proxy_set_header Host " + authority + ";", "proxy_set_header X-Forwarded-Host " + authority + ";", "proxy_set_header X-Forwarded-Proto https;", "proxy_set_header X-Forwarded-For $remote_addr;", "proxy_set_header X-Forwarded-Port 8443;"} {
+			if !strings.Contains(fragments.Server, line) {
+				t.Fatal(line)
+			}
+		}
+		if !strings.Contains(fragments.HTTP, "https://"+authority+"$request_uri") {
+			t.Fatal("origine Inertia errata")
+		}
+	}
+}

@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"go.laravel.com/config"
+
 	"app/internal/diskatomic"
 	"app/internal/releaseagent"
 	"app/internal/releasecontrol"
@@ -16,7 +18,15 @@ import (
 )
 
 func loadProxy(spec deploymentEnv, root string) (*releaseproxy.Config, error) {
-	return releaseproxy.Load(spec.values[releaseproxy.ConfigEnv], root, spec.values["APP_URL"])
+	proxy, err := releaseproxy.Load(spec.values[releaseproxy.ConfigEnv], root, spec.values["APP_URL"])
+	if proxy != nil {
+		env := config.NewEnv(spec.values)
+		proxy.Network = env.Bool("SHOPS_ENABLED", false)
+		if err := env.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return proxy, err
 }
 
 func proxyCommand(action string, args []string, flags *flag.FlagSet) error {

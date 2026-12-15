@@ -513,6 +513,10 @@ include /etc/nginx/retepromo/negozio/server.conf;
 ```
 
 Il frammento definisce `location /` e instrada le richieste al negozio.
+In [modalità SaaS](docs/negozi.md) imposta `SHOPS_ENABLED=true` anche nel file
+letto da `proxy-config`. Rigenera i frammenti al cambio di modalità. Includi
+`http.conf` una sola volta e `server.conf` nei virtual host autorizzati.
+Il proxy conserva il dominio pubblico e la porta per ciascun negozio.
 Carica il frammento nel virtual host HTTPS corrispondente e verifica con
 `nginx -t` prima del reload amministrativo. Per la prima configurazione
 mantieni l’accesso al virtual host riservato all’operatore e al loopback.

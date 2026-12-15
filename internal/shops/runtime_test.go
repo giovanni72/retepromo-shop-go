@@ -18,7 +18,7 @@ func TestShopRuntime(t *testing.T) {
 	read := func(s string) (map[string]runtimeOptions, error) {
 		return readRuntime(config.NewEnv(map[string]string{"SHOPS_RUNTIME": s}))
 	}
-	for _, bad := range []string{"{", "{}{}", "[]", `{"invalid":{}}`, `{"*":{"pool":-1}}`, `{"*":{"background_pool":5}}`, `{"*":{"concurrency":10001}}`, `{"*":{"srr":true}}`, `{"*":{"ssr":null}}`} {
+	for _, bad := range []string{`{"*":{"parallelism":0}}`, `{"*":{"memory_mib":-1}}`, "{", "{}{}", "[]", `{"invalid":{}}`, `{"*":{"pool":-1}}`, `{"*":{"background_pool":5}}`, `{"*":{"concurrency":10001}}`, `{"*":{"srr":true}}`, `{"*":{"ssr":null}}`} {
 		if _, err := read(bad); err == nil {
 			t.Errorf("accepted %s", bad)
 		}
@@ -62,7 +62,7 @@ func TestShopPressureIsolation(t *testing.T) {
 		t.Fatal("incorrect accounting")
 	}
 	<-full.slots
-	full.report("central.test", nil)
+	full.report("central.test", nil, nil)
 	if full.requests != 0 || full.rejected != 0 {
 		t.Fatal("window not cleared")
 	}
@@ -137,5 +137,33 @@ func TestDatabaseBudget(t *testing.T) {
 	}
 	if usage.limit != limits.budget || usage.open != 0 || usage.busy != 0 {
 		t.Fatal(usage)
+	}
+}
+
+func TestNetworkDefaults(t *testing.T) {
+	env := config.NewEnv(nil)
+	settings, err := readRuntime(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits, err := readPoolLimits(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	central, _ := url.Parse("http://localhost:8000")
+	provision, _ := url.Parse("postgres://manager@localhost/db")
+	n := Network{central: central, provision: provision, settings: settings, root: t.TempDir()}
+	s := Store{Domain: "uno.test", ID: "one"}
+	if n.options(s.Domain).Concurrency != 16 || limits.budget != -1 || n.environment(s).String("SHOP_DATABASE_BACKUPS", "") == "" {
+		t.Fatal("protezione predefinita assente")
+	}
+	n.skipBackup = true
+	if n.environment(s).String("SHOP_DATABASE_BACKUPS", "") != "" {
+		t.Fatal("flag ignorato")
+	}
+	n.secureCookie = true
+	n.trustedProxy = true
+	if !n.environment(s).Bool("SESSION_SECURE_COOKIE", false) || !n.environment(s).Bool("SHOP_TRUST_PROXY", false) {
+		t.Fatal("policy HTTPS mancante")
 	}
 }

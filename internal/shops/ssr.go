@@ -3,21 +3,24 @@ package shops
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.laravel.com/config"
 )
 
-type renderTraffic struct{}
 type renderTransport struct {
+	fallbacks  atomic.Uint64
 	next       http.RoundTripper
 	endpoint   string
 	timeout    time.Duration
@@ -28,21 +31,64 @@ type renderTransport struct {
 	generation uint64
 }
 
-// Laravel Go v0.3.0 uses http.DefaultClient for Inertia SSR. Install once
-// before starting services, and intercept only marked renderer requests.
-func InstallRenderer(env *config.Env) error {
+// Laravel Go v0.3 calls http.DefaultClient directly. Give each site's Inertia
+// client its own loopback endpoint and circuit without changing process globals.
+type Renderer struct {
+	server    *http.Server
+	transport *renderTransport
+}
+
+func (r *Renderer) Close() {
+	if r != nil {
+		_ = r.server.Close()
+	}
+}
+func (r *Renderer) TakeFallbacks() uint64 {
+	if r == nil {
+		return 0
+	}
+	return r.transport.fallbacks.Swap(0)
+}
+
+func OpenRenderer(env *config.Env) (*config.Env, *Renderer, error) {
 	ms, err := strconv.Atoi(env.String("SHOPS_SSR_TIMEOUT_MS", "1200"))
 	if err != nil || ms < 50 || ms > 5000 {
-		return errors.New("SHOPS_SSR_TIMEOUT_MS deve essere fra 50 e 5000")
+		return nil, nil, errors.New("SHOPS_SSR_TIMEOUT_MS deve essere fra 50 e 5000")
 	}
-	client := *http.DefaultClient
-	base := client.Transport
-	if base == nil {
-		base = http.DefaultTransport
+	if !env.Bool("INERTIA_SSR", false) {
+		return env, nil, env.Err()
 	}
-	client.Transport = &renderTransport{next: base, endpoint: strings.TrimRight(env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"), "/") + "/render", timeout: time.Duration(ms) * time.Millisecond}
-	http.DefaultClient = &client
-	return nil
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return nil, nil, err
+	}
+	g := &renderTransport{next: http.DefaultTransport, endpoint: strings.TrimRight(env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"), "/") + "/render", timeout: time.Duration(ms) * time.Millisecond}
+	path := "/" + rand.Text()
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST "+path+"/render", func(w http.ResponseWriter, r *http.Request) {
+		req, err := http.NewRequestWithContext(r.Context(), "POST", g.endpoint, http.MaxBytesReader(w, r.Body, 32<<20))
+		if err != nil {
+			w.WriteHeader(503)
+			return
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.ContentLength = r.ContentLength
+		resp, err := g.RoundTrip(req)
+		if err != nil {
+			w.WriteHeader(503)
+			return
+		}
+		defer resp.Body.Close()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.Copy(w, resp.Body)
+	})
+	srv := &http.Server{Handler: mux, ReadTimeout: 5 * time.Second, WriteTimeout: 6 * time.Second, IdleTimeout: 30 * time.Second}
+	go func() {
+		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("Server SSR locale interrotto")
+		}
+	}()
+	return env.With(map[string]string{"INERTIA_SSR_URL": "http://" + listener.Addr().String() + path}), &Renderer{srv, g}, nil
 }
 
 func (g *renderTransport) allow() (uint64, bool) {
@@ -81,12 +127,8 @@ func (g *renderTransport) finish(gen uint64, ok bool) {
 	}
 }
 func (g *renderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	t, _ := req.Context().Value(renderTraffic{}).(*traffic)
-	if t == nil || req.Method != "POST" || req.URL.String() != g.endpoint {
-		return g.next.RoundTrip(req)
-	}
 	fallback := func() (*http.Response, error) {
-		t.fallbacks.Add(1)
+		g.fallbacks.Add(1)
 		// Inertia treats JSON null as a client render, including during Vite warmup.
 		return &http.Response{Request: req, StatusCode: 200, Status: "200 OK", Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader("null")), ContentLength: 4}, nil
 	}
@@ -103,7 +145,7 @@ func (g *renderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err == nil {
 		defer resp.Body.Close()
 		if resp.StatusCode == http.StatusOK {
-			data, readErr := io.ReadAll(resp.Body)
+			data, readErr := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 			var page struct {
 				Body string
 				Head []string

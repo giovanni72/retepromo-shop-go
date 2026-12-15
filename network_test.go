@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -34,10 +35,30 @@ import (
 	"app/support/adminsetup"
 )
 
+func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == "shop-runtime" {
+		main()
+		return
+	}
+	os.Exit(m.Run())
+}
+
 func TestShopNetwork(t *testing.T) {
 	dsn := os.Getenv("NETWORK_TEST_URL")
 	if dsn == "" {
-		t.Skip("scripts/test-shop-network.sh")
+		if testing.Short() {
+			t.Skip("rete SaaS esclusa con -short")
+		}
+		binary, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.CommandContext(t.Context(), "bash", "scripts/test-shop-network.sh", binary)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatal(err)
+		}
+		return
 	}
 	u, err := url.Parse(dsn)
 	if err != nil || u.Hostname() != "127.0.0.1" || u.Path != "/shop_network_test" {
@@ -64,7 +85,8 @@ func TestShopNetwork(t *testing.T) {
 	env := config.NewEnv(map[string]string{
 		"APP_ENV": "production", "BCRYPT_ROUNDS": "4", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"DATABASE_URL": dsn, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"),
-		"SHOPS_ROOT": t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
+		"RELEASE_PROXY_CONFIG": "test",
+		"SHOPS_ROOT":           t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"SHOPS_PROVISION_URL": provisionURL.String(), "INERTIA_SSR": "false",
 		"SESSION_DRIVER": "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
 		"CATALOG_MEDIA_ROOT": t.TempDir(), "OTEL_SDK_DISABLED": "true",
@@ -73,17 +95,22 @@ func TestShopNetwork(t *testing.T) {
 	renderer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { attempts.Add(1); w.WriteHeader(503) }))
 	defer renderer.Close()
 	originalClient := http.DefaultClient
-	defer func() { http.DefaultClient = originalClient }()
+
 	env = env.With(map[string]string{"INERTIA_SSR": "true", "INERTIA_SSR_URL": renderer.URL})
-	check(shops.InstallRenderer(env))
+	centralEnv, relay, err := shops.OpenRenderer(env)
+	check(err)
+	defer relay.Close()
+	if http.DefaultClient != originalClient {
+		t.Fatal("client HTTP globale sostituito")
+	}
 	opts := bootstrap.AdminOptions()
-	opts.Env = env
+	opts.Env = centralEnv
 	admin, err := laravel.New(opts)
 	check(err)
 	defer admin.Close()
 	check(admin.Call(ctx, console.New(nil, io.Discard, io.Discard), "migrate", "--force"))
 	options := bootstrap.ShopOptions()
-	options.Env = env
+	options.Env = centralEnv
 	bootstrap.MountAdmin(&options, admin)
 	app, err := laravel.New(options)
 	check(err)
@@ -105,8 +132,30 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatal("secondo centrale attivo")
 	}
 	var terminated bool
-	check(db.QueryRow(ctx, `SELECT pg_terminate_backend(pid) FROM pg_locks JOIN pg_stat_activity USING(pid)
- WHERE locktype='advisory' AND granted AND datname=current_database() AND usename='network_provision'`).Scan(&terminated))
+	check(db.QueryRow(ctx, `SELECT pg_terminate_backend(pid,3000) FROM pg_locks JOIN pg_stat_activity USING(pid)
+ WHERE locktype='advisory' AND granted AND datname=current_database() AND usename='network_provision' LIMIT 1`).Scan(&terminated))
+	if !terminated {
+		t.Fatal("sessione non terminata")
+	}
+	deadlineRepair := time.Now().Add(12 * time.Second)
+	for {
+		var held int
+		check(db.QueryRow(ctx, `SELECT count(*) FROM pg_locks JOIN pg_stat_activity USING(pid) WHERE locktype='advisory' AND granted AND datname=current_database() AND usename='network_provision'`).Scan(&held))
+		if held == 2 {
+			break
+		}
+		if time.Now().After(deadlineRepair) {
+			t.Fatal("ridondanza del lock non ripristinata")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if duplicate, e := shops.New(ctx, env, openShop); e == nil {
+		duplicate.Close()
+		t.Fatal("secondo centrale dopo recupero")
+	}
+	_, err = db.Exec(ctx, `SELECT pg_terminate_backend(pid) FROM pg_locks JOIN pg_stat_activity USING(pid)
+ WHERE locktype='advisory' AND granted AND datname=current_database() AND usename='network_provision'`)
+	check(err)
 	select {
 	case <-failed.Lost():
 	case <-time.After(12 * time.Second):
@@ -259,6 +308,33 @@ func TestShopNetwork(t *testing.T) {
 		if rows != 0 {
 			t.Fatal("dati ereditati dal centrale")
 		}
+		for _, client := range []struct {
+			peer, ip string
+			secure   bool
+		}{
+			{"127.0.0.1:23456", "192.0.2.55", true}, {"192.0.2.88:3210", "192.0.2.88", false},
+		} {
+			req := httptest.NewRequest("GET", "http://"+host+"/admin/setup", nil)
+			req.RemoteAddr = client.peer
+			req.Header.Set("X-Forwarded-Proto", "https")
+			req.Header.Set("X-Forwarded-For", "192.0.2.55")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			found := false
+			for _, c := range w.Result().Cookies() {
+				if c.Name == "retepromo_admin_session" {
+					found = true
+				}
+				if c.Secure != client.secure {
+					t.Fatalf("cookie %s Secure=%t", c.Name, c.Secure)
+				}
+			}
+			var recorded bool
+			check(tenant.QueryRow(ctx, "SELECT EXISTS(SELECT FROM sessions WHERE ip_address=$1)", client.ip).Scan(&recorded))
+			if !found || !recorded {
+				t.Fatalf("proxy %s: sessione=%t IP=%t HTTP=%d", client.peer, found, recorded, w.Code)
+			}
+		}
 		check(tenant.Close(ctx))
 		request(host, "/setup", nil, 302)
 		page := request(host, "/admin/setup", nil, 200)
@@ -276,6 +352,45 @@ func TestShopNetwork(t *testing.T) {
 		}
 		request(host, "/admin/setup", map[string]any{"token": created.Code, "name": "Attore", "email": "wrong@example.test", "password": password, "password_confirmation": password, "store_name": host, "primary": "it", "italian": true}, 422)
 		setup(host, created.Code, "owner@uno.test")
+		req := httptest.NewRequest("GET", "http://"+host+"/", nil)
+		req.RemoteAddr = "127.0.0.1:23456"
+		req.Header.Set("X-Forwarded-Proto", "https")
+		req.Header.Set("X-Forwarded-For", "192.0.2.77")
+		req.Header.Set("X-Forwarded-Host", "central.test")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		secure := false
+		for _, cookie := range w.Result().Cookies() {
+			if cookie.Name == "retepromo_shop_session" {
+				secure = cookie.Secure
+			}
+		}
+		if !secure || w.Code != 200 {
+			t.Fatalf("sessione vetrina senza HTTPS, stato %d", w.Code)
+		}
+		if host == "uno.central.test" {
+			for i := range 12 {
+				ip, status := "192.0.2.77", 422
+				if i == 10 {
+					status = 429
+				}
+				if i == 11 {
+					ip = "192.0.2.78"
+				}
+				r := httptest.NewRequest("POST", "http://"+host+"/admin/login", strings.NewReader("{}"))
+				r.RemoteAddr = "127.0.0.1:23456"
+				r.Header.Set("Content-Type", "application/json")
+				r.Header.Set("Accept", "application/json")
+				r.Header.Set("Sec-Fetch-Site", "same-origin")
+				r.Header.Set("X-Forwarded-For", ip)
+				r.Header.Set("X-Forwarded-Proto", "https")
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, r)
+				if w.Code != status {
+					t.Fatalf("login %d IP %s: %d atteso %d", i, ip, w.Code, status)
+				}
+			}
+		}
 		request(host, "/admin/catalog/central", nil, 404)
 		if host == "uno.central.test" {
 			access := map[string]any{"domain": host, "reference": refs[host], "enabled": true, "revision": 0, "password": "errata"}
@@ -496,8 +611,15 @@ func TestShopNetwork(t *testing.T) {
 	defer other.Close(ctx)
 	_, err = other.Exec(ctx, "INSERT INTO migrations(migration,batch) VALUES('2099_unknown',99)")
 	check(err)
+	var monitored atomic.Pointer[shopProcess]
 	restart := func() {
-		n, err = shops.New(ctx, env, openShop)
+		n, err = shops.New(ctx, env, func(ctx context.Context, config *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
+			site, e := openShop(ctx, config, first, report)
+			if e == nil && config.String("APP_URL", "") == "http://uno.central.test" {
+				monitored.Store(site.Handler.(*shopProcess))
+			}
+			return site, e
+		})
 		check(err)
 		svc.Network = n
 		handler = n.Handler(app)
@@ -562,7 +684,7 @@ func TestShopNetwork(t *testing.T) {
 	n.Close()
 	_, err = tenant.Exec(ctx, "DROP INDEX catalog_products_admin_name")
 	check(err)
-	env = env.With(map[string]string{"APP_URL": "http://localhost:8000"})
+	env = env.With(map[string]string{"APP_URL": "http://localhost:8000", "SHOPS_SKIP_LOCAL_BACKUP": "true"})
 	t.Setenv("PATH", t.TempDir())
 	restart()
 	if local := n.List(ctx)[0].Database; local.Added != 5 || local.Backup != "" || local.Failure != "" {
@@ -621,7 +743,7 @@ func TestShopNetwork(t *testing.T) {
 	n.Close()
 	_, err = db.Exec(ctx, "ALTER ROLE network_provision RESET idle_session_timeout")
 	check(err)
-	env = env.With(map[string]string{"APP_URL": "http://central.test"})
+	env = env.With(map[string]string{"APP_URL": "http://central.test", "SHOPS_SKIP_LOCAL_BACKUP": "false"})
 	restart()
 	const path = "/admin/shops/modules"
 	change := func(domain string, version int, add, remove []string, keys any, want int) string {
@@ -685,6 +807,72 @@ func TestShopNetwork(t *testing.T) {
 	if len(encrypted) == 0 || strings.Contains(string(encrypted)+body+request("central.test", "/admin/shops", nil, 200), keys["secret"]) {
 		t.Fatal("segreti Stripe non protetti")
 	}
+	nextKey := crypt.GenerateKey(crypt.AES256CBC)
+	if shops.RotateKey(ctx, env, nextKey) == nil {
+		t.Fatal("rotazione con servizio attivo")
+	}
+	n.Close()
+	n = nil
+	_, err = db.Exec(ctx, "UPDATE managed_shops SET stripe_credentials=$1 WHERE domain=$2", []byte("corrupt"), assisted)
+	check(err)
+	if shops.RotateKey(ctx, env, nextKey) == nil {
+		t.Fatal("rotazione con dati danneggiati")
+	}
+	_, err = db.Exec(ctx, "UPDATE managed_shops SET stripe_credentials=$1 WHERE domain=$2", encrypted, assisted)
+	check(err)
+	check(shops.RotateKey(ctx, env, nextKey))
+	if stale, e := shops.New(ctx, env, openShop); e == nil {
+		stale.Close()
+		t.Fatal("vecchia chiave accettata")
+	}
+	env = env.With(map[string]string{"SHOPS_KEY": nextKey})
+	secondKey := crypt.GenerateKey(crypt.AES256CBC)
+	check(shops.RotateKey(ctx, env, secondKey))
+	env = env.With(map[string]string{"SHOPS_KEY": secondKey})
+	var archive []byte
+	check(db.QueryRow(ctx, "SELECT previous_keys FROM managed_shops WHERE domain='secondo.test'").Scan(&archive))
+	_, err = db.Exec(ctx, "UPDATE managed_shops SET previous_keys=$1 WHERE domain='secondo.test'", []byte("corrupt"))
+	check(err)
+	restart()
+	request("secondo.test", "/", nil, 503)
+	request("uno.central.test", "/admin", nil, 200)
+	n.Close()
+	n = nil
+	_, err = db.Exec(ctx, "UPDATE managed_shops SET previous_keys=$1 WHERE domain='secondo.test'", archive)
+	check(err)
+	restart()
+	for _, s := range n.List(ctx) {
+		if s.Status == "unavailable" || s.Reference == refs[s.Domain] || s.StripeUnavailable {
+			t.Fatal("rotazione incompleta", s.Domain)
+		}
+		refs[s.Domain] = s.Reference
+	}
+	request(assisted, webhook, map[string]any{}, 400)
+	request("uno.central.test", "/admin", nil, 200)
+	process := monitored.Load()
+	adminApp := process.admin.(*laravel.App)
+	laravel.Report(adminApp.Context(ctx), errors.New("verifica-journal-negozio"))
+	deadlineJournal := time.Now().Add(4 * time.Second)
+	for !strings.Contains(request("uno.central.test", "/admin/error-logs", nil, 200), "verifica-journal-negozio") {
+		if time.Now().After(deadlineJournal) {
+			t.Fatal("registro del negozio vuoto")
+		}
+		time.Sleep(40 * time.Millisecond)
+	}
+	if strings.Contains(request("secondo.test", "/admin/error-logs", nil, 200), "verifica-journal-negozio") {
+		t.Fatal("registro condiviso")
+	}
+	child := process.child.Load()
+	check(child.Kill())
+	request(assisted, webhook, map[string]any{}, 400)
+	waitChild := time.Now().Add(10 * time.Second)
+	for process.child.Load() == child || !process.online.Load() {
+		if time.Now().After(waitChild) {
+			t.Fatal("negozio non riavviato")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	request("uno.central.test", "/health/live", nil, 200)
 	const deletion = "/admin/shops/deletions"
 	remove := func(s shops.Store, mode string, status int) string {
 		t.Helper()

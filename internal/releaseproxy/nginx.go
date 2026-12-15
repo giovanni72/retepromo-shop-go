@@ -21,6 +21,11 @@ func (c *Config) Nginx(directory string) (Fragments, error) {
 		return Fragments{}, errors.New("serve un percorso Nginx assoluto separato dalla directory del gate")
 	}
 	ns := c.namespace
+	authority, origin := c.origin.Host, c.origin.String()
+	if c.Network {
+		authority = "$http_host"
+		origin = "https://$http_host"
+	}
 	var http bytes.Buffer
 	fmt.Fprintf(&http, "map \"$realip_remote_addr|$ssl_server_name|$request_method|$http_x_retepromo_update_probe|$uri\" $%s_probe {\n    default 0;\n", ns)
 	routes := make([]string, len(probeRoutes))
@@ -36,7 +41,7 @@ func (c *Config) Nginx(directory string) (Fragments, error) {
     "~^(GET|HEAD):true$" "%[2]s$request_uri";
     "~:true$" "%[2]s/";
 }
-`, ns, c.origin.String())
+`, ns, origin)
 
 	policy, err := maintenance.ContentSecurityPolicy()
 	if err != nil {
@@ -116,6 +121,6 @@ location / {
     proxy_send_timeout 60s;
 }
 `, ns, c.Marker(), directory, gatewayHeader, gatewayVersion, maintenanceHeader, policy,
-		c.upstream.String(), c.origin.Host, port, tokenHeader, ChallengeHeader, ProofHeader)
+		c.upstream.String(), authority, port, tokenHeader, ChallengeHeader, ProofHeader)
 	return Fragments{HTTP: http.String(), Server: server, Maintenance: maintenance.Page}, nil
 }

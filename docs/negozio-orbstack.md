@@ -7,12 +7,15 @@ eseguire il setup o avviare Docker Compose.
 
 ## Configurazione verificata il 15 dicembre 2026
 
-La VM `ubuntu` serve la preview Linux ARM64 **`0.4.0-dev.115`** sulla porta 8000.
+La VM `ubuntu` serve la preview Linux ARM64 **`0.4.0-dev.117`** sulla porta 8000.
+La preview 116 ha portato il registro alla versione 4. Il processo web gestisce
+il routing e l'amministrazione, con un processo figlio per vetrina, coda e
+scheduler di ogni negozio. Sono registrati `negozio1.localhost` e `test-ssr.localhost`.
 Il centrale usa Inertia SSR con `INERTIA_SSR=true` in `store.env`.
 Il servizio utente persistente `rp-shop-ssr.service` esegue Node dalla release
 `control/current` e ascolta su `127.0.0.1:13714`. Il bundle usa `cluster: true`
 (12 worker osservati). Il supervisore gestisce il servizio con
-`--ssr rp-shop-ssr.service`. Negozio 1 usa lo stesso renderer.
+`--ssr rp-shop-ssr.service`. I due negozi usano lo stesso renderer.
 La configurazione del web in `shops.env` contiene inoltre
 
 ```dotenv
@@ -41,8 +44,8 @@ l'occupazione effettiva del server condiviso prima di aggiungere negozi.
 Il [budget](negozi.md#limiti-del-processo-web-saas) genera avvisi nel journal e
 blocca le nuove creazioni oltre soglia. Con questa configurazione il settimo
 secondario richiederebbe 85 connessioni sui 75 posti dei pool applicativi.
-Tieni conto anche delle quattro connessioni aggiuntive per lock e pool del registro
-nel margine di 15, lasciandone 11 per le altre operazioni nel caso di picco.
+Tieni conto anche delle cinque connessioni aggiuntive nella versione con doppio lock per lock e pool del registro
+nel margine di 15, lasciandone 10 per le altre operazioni nel caso di picco.
 Per leggere le metriche degli ultimi 5 minuti
 
 ```sh
@@ -145,13 +148,14 @@ orb list
 orb -m ubuntu curl -fsS http://127.0.0.1:13714/health
 curl -fsS http://localhost:8000/health/ready
 curl -fsS -H 'Host: negozio1.localhost:8000' http://127.0.0.1:8000/health/ready
+curl -fsS -H 'Host: test-ssr.localhost:8000' http://127.0.0.1:8000/health/ready
 orb -m ubuntu systemctl --user list-units --all 'rp-shop-*'
 orb -m ubuntu bash -lc 'cd ~/.local/share/rp-shop && bin/shop-release deployment-status --root "$PWD/control"'
 orb -m ubuntu bash -ec 'pid=$(systemctl --user show -p MainPID --value rp-shop-web.service); readlink /proc/$pid/exe; sha256sum /proc/$pid/exe'
 orb -m ubuntu journalctl --user -u rp-shop-web.service -g "Controllo database negozi" -n 1 --no-pager
 ```
 
-Entrambe le sonde devono restituire `ready`. Verifica che `active.version` indichi
+Le tre sonde devono restituire `ready`. Verifica che `active.version` indichi
 la release attesa e che `fenced` sia `false`. Confronta il percorso del processo
 con `active.directory` e la sua impronta con `active.binary_sha256`. Se la VM è spenta, esegui
 `orb start ubuntu` e ripeti i controlli. Per diagnosticare problemi del server
@@ -167,13 +171,20 @@ orb -m ubuntu journalctl --user -u rp-shop-koala.service -u rp-shop-koala-queue.
 La VM continua a eseguire la release attiva dopo un cambio di ramo o un push.
 Per aggiornarla segui la procedura dei [pacchetti firmati](../README.md#pacchetti-applicativi-firmati)
 con canale `preview`, sequenza crescente e chiave pubblica locale `release.pub.pem`.
-Per questa preview con dati fittizi usa `bin/shop-release-dev activate --skip-local-backup`
+Per le preview 116 e 117 usa `bin/shop-release activate` con `pg-client/bin`
+nel `PATH` per salvare e verificare il backup del centrale. Solo per dati
+di prova sacrificabili puoi usare `bin/shop-release-dev activate --skip-local-backup`
 con gli stessi argomenti di attivazione. L’opzione è limitata al canale `preview`
 con `APP_URL=http://localhost:8000`. Restano attivi i controlli di firma, schema
 e disponibilità. Il comando standard e il supervisore continuano a richiedere
 il backup. Prima di usarli, verifica che il ruolo del backup possa leggere
 `public.managed_shops`, `public.managed_shop_history`, `public.managed_module_history`,
-`public.managed_registry_migrations`, `public.managed_provisioning` e le sequenze dei due storici.
+`public.managed_registry_migrations`, `public.managed_provisioning`, `public.managed_key_state` e le sequenze dei due storici.
+
+Per i negozi gestiti la nuova versione richiede il backup prima delle migrazioni
+anche su localhost. L’eventuale eccezione locale `SHOPS_SKIP_LOCAL_BACKUP=true`
+è separata da `--skip-local-backup`. Vedi la [guida SaaS](negozi.md) per
+la migrazione del registro, la rotazione della chiave e i processi separati.
 
 Annota quali servizi sono attivi.
 Ferma i processi che scrivono sul database, il server, il supervisore e i servizi

@@ -223,6 +223,10 @@ func TestStripeWebhookAuthenticatesExactPayloadAndTimestamp(t *testing.T) {
 	if err != nil || event.Reference != "known" || event.SessionID != "cs_test_fixture" {
 		t.Fatalf("unexpected webhook event: %+v, %v", event, err)
 	}
+	other := []byte(strings.Replace(string(payload), "{", `{"account":"acct_other",`, 1))
+	if _, err := gateway.Event(other, signature(other, now), now); !errors.Is(err, paymentgateways.ErrInvalidEvent) {
+		t.Fatal("accepted a signed event for another account")
+	}
 	modified := append(append([]byte{}, payload...), byte(10))
 	if _, err := gateway.Event(modified, signature(payload, now), now); !errors.Is(err, paymentgateways.ErrInvalidEvent) {
 		t.Fatal("accepted modified webhook payload")

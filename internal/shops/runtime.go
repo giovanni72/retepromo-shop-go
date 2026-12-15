@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"go.laravel.com/config"
@@ -20,6 +19,8 @@ import (
 
 type runtimeOptions struct {
 	Pool           int  `json:"pool"`
+	Parallelism    int  `json:"parallelism"`
+	MemoryMiB      int  `json:"memory_mib"`
 	BackgroundPool int  `json:"background_pool"`
 	SSR            bool `json:"ssr"`
 	Concurrency    int  `json:"concurrency"`
@@ -31,7 +32,8 @@ func readRuntime(env *config.Env) (map[string]runtimeOptions, error) {
 	if json.Unmarshal([]byte(env.String("SHOPS_RUNTIME", "{}")), &raw) != nil || raw == nil {
 		return nil, invalid
 	}
-	settings := map[string]runtimeOptions{}
+	defaults := runtimeOptions{Concurrency: 16, Parallelism: 2, MemoryMiB: 256}
+	settings := map[string]runtimeOptions{"*": defaults}
 	for host, data := range raw {
 		domain, err := Domain(host)
 		if host != "*" && (err != nil || domain != host) {
@@ -46,15 +48,18 @@ func readRuntime(env *config.Env) (map[string]runtimeOptions, error) {
 				return nil, invalid
 			}
 		}
-		var opts runtimeOptions
-		if defaults, ok := raw["*"]; ok && host != "*" {
-			if json.Unmarshal(defaults, &opts) != nil {
+		opts := defaults
+		if wildcard, ok := raw["*"]; ok && host != "*" {
+			if json.Unmarshal(wildcard, &opts) != nil {
 				return nil, invalid
 			}
 		}
 		decoder := json.NewDecoder(bytes.NewReader(data))
 		decoder.DisallowUnknownFields()
-		if len(data) == 0 || data[0] != '{' || decoder.Decode(&opts) != nil || opts.Pool < 0 || opts.Pool > 1000 || opts.BackgroundPool < 0 || opts.BackgroundPool > 4 || opts.Concurrency < 0 || opts.Concurrency > 10000 {
+		if len(data) == 0 || data[0] != '{' || decoder.Decode(&opts) != nil ||
+			opts.Pool < 0 || opts.Pool > 1000 || opts.BackgroundPool < 0 || opts.BackgroundPool > 4 ||
+			opts.Concurrency < 0 || opts.Concurrency > 10000 || opts.Parallelism < 1 || opts.Parallelism > 1024 ||
+			opts.MemoryMiB < 32 || opts.MemoryMiB > 1048576 {
 			return nil, invalid
 		}
 		settings[host] = opts
@@ -87,7 +92,16 @@ func readPoolLimits(env *config.Env) (poolLimits, error) {
 		{"SHOPS_DB_IDLE_SECONDS", &limits.idleSeconds, 86400},
 		{"SHOPS_DB_BUDGET", &limits.budget, 100000},
 	} {
-		v, err := strconv.Atoi(env.String(setting.name, "0"))
+		fallback := "0"
+		if setting.name == "SHOPS_DB_BUDGET" {
+			fallback = "auto"
+		}
+		raw := env.String(setting.name, fallback)
+		if setting.name == "SHOPS_DB_BUDGET" && raw == "auto" {
+			limits.budget = -1
+			continue
+		}
+		v, err := strconv.Atoi(raw)
 		if err != nil || v < 0 || v > setting.max {
 			return limits, errors.New(setting.name + " non valido")
 		}
@@ -143,7 +157,7 @@ func (u *poolUsage) add(pools Pools) {
 type Pools map[string]*sql.DB
 
 type traffic struct {
-	fallbacks                                 atomic.Uint64
+	renderer                                  *Renderer
 	samples                                   [2048]int64
 	slots                                     chan struct{}
 	mu                                        sync.Mutex
@@ -189,7 +203,7 @@ func (t *traffic) serve(w http.ResponseWriter, r *http.Request, h http.Handler) 
 		t.slowest = max(t.slowest, duration)
 		t.mu.Unlock()
 	}()
-	h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), renderTraffic{}, t)))
+	h.ServeHTTP(w, r)
 }
 
 func (t *traffic) wait(w http.ResponseWriter, r *http.Request, start time.Time) bool {
@@ -224,7 +238,7 @@ func (t *traffic) wait(w http.ResponseWriter, r *http.Request, start time.Time) 
 	return false
 }
 
-func (t *traffic) report(host string, pools Pools) {
+func (t *traffic) report(host string, pools Pools, child map[string]sql.DBStats) {
 	t.mu.Lock()
 	count := t.requests
 	samples := slices.Clone(t.samples[:min(count, len(t.samples))])
@@ -233,16 +247,20 @@ func (t *traffic) report(host string, pools Pools) {
 	t.requests, t.peak, t.rejected, t.elapsed, t.slowest, t.queued = 0, active, 0, 0, 0, 0
 	t.mu.Unlock()
 	slices.Sort(samples)
-	args := []any{"shop", host, "ssr_fallbacks", t.fallbacks.Swap(0), "requests", count, "mean_us", mean.Microseconds(), "max_us", slowest.Microseconds(), "active", active, "peak", peak, "waiting", waiting, "queue_ms", queued.Milliseconds(), "rejected", denied}
+	args := []any{"shop", host, "ssr_fallbacks", t.renderer.TakeFallbacks(), "requests", count, "mean_us", mean.Microseconds(), "max_us", slowest.Microseconds(), "active", active, "peak", peak, "waiting", waiting, "queue_ms", queued.Milliseconds(), "rejected", denied}
 	if size := len(samples); size > 0 {
 		args = append(args, "samples", size, "p95_us", samples[(95*size-1)/100], "p99_us", samples[(99*size-1)/100])
 	}
-	for name, pool := range pools {
-		if pool == nil {
-			continue
-		}
-		s := pool.Stats()
+	addPool := func(name string, s sql.DBStats) {
 		args = append(args, slog.Group(name, "open", s.OpenConnections, "busy", s.InUse, "limit", s.MaxOpenConnections, "waits", s.WaitCount, "wait_ms", s.WaitDuration.Milliseconds()))
+	}
+	for name, pool := range pools {
+		if pool != nil {
+			addPool(name, pool.Stats())
+		}
+	}
+	for name, s := range child {
+		addPool(name, s)
 	}
 	slog.Info("SaaS traffic", args...)
 }
@@ -257,7 +275,7 @@ func (n *Network) LogTraffic(ctx context.Context, central Pools) {
 		case <-ticker.C:
 			var usage poolUsage
 			usage.add(central)
-			n.centralTraffic.report(n.central.Hostname(), central)
+			n.centralTraffic.report(n.central.Hostname(), central, nil)
 			n.mu.RLock()
 			sites := make(map[string]*Instance, len(n.sites))
 			for host, site := range n.sites {
@@ -267,7 +285,16 @@ func (n *Network) LogTraffic(ctx context.Context, central Pools) {
 			for host, site := range sites {
 				if site != nil && site.traffic != nil {
 					usage.add(site.Pools)
-					site.traffic.report(host, site.Pools)
+					var child map[string]sql.DBStats
+					if site.ChildStats != nil {
+						child = site.ChildStats()
+						for _, s := range child {
+							usage.limit += s.MaxOpenConnections
+							usage.open += s.OpenConnections
+							usage.busy += s.InUse
+						}
+					}
+					site.traffic.report(host, site.Pools, child)
 				}
 			}
 			if n.limits.budget > 0 {

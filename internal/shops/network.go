@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -25,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.laravel.com/config"
 
+	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
 )
 
@@ -49,6 +51,7 @@ type DatabaseReport struct {
 }
 
 type Store struct {
+	previousKeys   []byte
 	assistedSecret []byte
 	SMTPReady      bool `json:"smtpReady"`
 
@@ -70,6 +73,9 @@ type Store struct {
 }
 
 type Instance struct {
+	Prepare      func(context.Context) error
+	Available    func() bool
+	ChildStats   func() map[string]sql.DBStats
 	SetInitial   func(int64, time.Time)
 	SMTPReady    func(context.Context) bool
 	requests     sync.WaitGroup
@@ -91,19 +97,22 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
-	life     context.Context
-	cancel   context.CancelFunc
-	lost     chan struct{}
-	tasks    sync.WaitGroup
-	lease    *pgx.Conn
-	registry *pgxpool.Pool
-	openings chan struct{}
-	locks    map[string]*domainLock
-	retries  map[string]time.Time
-	stripeMu sync.Mutex
+	life         context.Context
+	cancel       context.CancelFunc
+	lost         chan struct{}
+	tasks        sync.WaitGroup
+	lease, guard *pgx.Conn
+	registry     *pgxpool.Pool
+	openings     chan struct{}
+	locks        map[string]*domainLock
+	retries      map[string]time.Time
+	stripeMu     sync.Mutex
 
-	centralCost int
-	provisions  map[string]*provisionTask
+	trustedProxy, secureCookie, skipBackup, disableJournal bool
+	journalDays                                            int
+	ssrTimeout                                             string
+	centralCost                                            int
+	provisions                                             map[string]*provisionTask
 
 	management            sync.RWMutex
 	limits                poolLimits
@@ -141,12 +150,12 @@ func Domain(raw string) (string, error) {
 }
 
 func New(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
-	return start(ctx, env, open, false)
+	return start(ctx, env, open, false, "")
 }
 func NewServing(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
-	return start(ctx, env, open, true)
+	return start(ctx, env, open, true, "")
 }
-func start(ctx context.Context, env *config.Env, open Factory, async bool) (*Network, error) {
+func start(ctx context.Context, env *config.Env, open Factory, async bool, nextKey string) (*Network, error) {
 	limits, err := readPoolLimits(env)
 	if err != nil {
 		return nil, err
@@ -155,7 +164,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool) (*Net
 	if err != nil {
 		return nil, err
 	}
-	limit, err := strconv.Atoi(env.String("SHOPS_CENTRAL_CONCURRENCY", "0"))
+	limit, err := strconv.Atoi(env.String("SHOPS_CENTRAL_CONCURRENCY", "24"))
 	if err != nil || limit < 0 || limit > 10000 {
 		return nil, errors.New("SHOPS_CENTRAL_CONCURRENCY non valido")
 	}
@@ -187,13 +196,26 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool) (*Net
 	if info, e := os.Lstat(root); e != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("directory negozi non privata")
 	}
+	skipBackup := env.Bool("SHOPS_SKIP_LOCAL_BACKUP", false)
+	if skipBackup && (origin.Scheme != "http" || (origin.Hostname() != "localhost" && !net.ParseIP(origin.Hostname()).IsLoopback())) {
+		return nil, errors.New("SHOPS_SKIP_LOCAL_BACKUP richiede HTTP su loopback")
+	}
 	n := &Network{
-		central: origin, settings: settings, limits: limits,
+		trustedProxy:   env.String(releaseproxy.ConfigEnv, "") != "",
+		secureCookie:   origin.Scheme == "https" || env.Bool("SESSION_SECURE_COOKIE", false),
+		skipBackup:     skipBackup,
+		journalDays:    env.Int("ERROR_JOURNAL_MAX_FILES", 30),
+		disableJournal: !env.Bool("ERROR_JOURNAL_ENABLED", true),
+		ssrTimeout:     env.String("SHOPS_SSR_TIMEOUT_MS", "1200"),
+		central:        origin, settings: settings, limits: limits,
 		ssrURL:         env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"),
 		centralTraffic: newTraffic(limit),
 		provision:      provision, root: root, key: key,
 		moduleRoot: env.String("SHOP_MODULE_ROOT", ""), open: open,
 		stores: map[string]Store{}, sites: map[string]*Instance{},
+	}
+	if err := env.Err(); err != nil {
+		return nil, err
 	}
 	n.life, n.cancel = context.WithCancel(ctx)
 	n.lost = make(chan struct{})
@@ -215,6 +237,11 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool) (*Net
 		return nil, err
 	}
 	registry := n.registry
+	if n.limits.budget < 0 {
+		if err := registry.QueryRow(ctx, "SELECT greatest(1,(current_setting('max_connections')::int-current_setting('superuser_reserved_connections')::int-coalesce(current_setting('reserved_connections',true)::int,0))*3/4)").Scan(&n.limits.budget); err != nil {
+			return nil, err
+		}
+	}
 	var dedicated bool
 	if err = registry.QueryRow(ctx, "SELECT NOT rolsuper AND rolcreatedb AND rolcreaterole FROM pg_roles WHERE rolname=current_user").Scan(&dedicated); err != nil || !dedicated {
 		return nil, errors.New("serve un ruolo dedicato CREATEDB CREATEROLE senza superuser")
@@ -222,14 +249,20 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool) (*Net
 	if err = n.migrateRegistry(ctx, centralDB.User.Username()); err != nil {
 		return nil, err
 	}
-	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret FROM public.managed_shops")
+	if err = n.verifyKey(ctx); err != nil {
+		return nil, err
+	}
+	if nextKey != "" {
+		return nil, n.rotate(ctx, nextKey)
+	}
+	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret,previous_keys FROM public.managed_shops")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s Store
-		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret); err != nil {
+		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret, &s.previousKeys); err != nil {
 			return nil, err
 		}
 		if domain, e := Domain(s.Domain); s.Modules == nil || e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
@@ -262,12 +295,39 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool) (*Net
 	return n, nil
 }
 
+func (n *Network) openSafely(ctx context.Context, env *config.Env, first bool, report *DatabaseReport) (site *Instance, err error) {
+	defer func() {
+		if recover() != nil {
+			report.ManualOnly = true
+			err = errors.New("errore imprevisto di apertura")
+		}
+	}()
+	return n.open(ctx, env, first, report)
+}
+
 func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instance, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	s.Database = DatabaseReport{}
-	site, err := n.open(ctx, n.environment(*s), first, &s.Database)
-	if site != nil {
+	previous, err := n.previous(s.ID, s.previousKeys)
+	if err != nil {
+		s.Database.ManualOnly = true
+		s.Database.Failure = "Archivio delle chiavi applicative non leggibile."
+		return nil, err
+	}
+	env, renderer, err := OpenRenderer(n.environment(*s).With(map[string]string{"APP_PREVIOUS_KEYS": previous}))
+	if err != nil {
+		return nil, err
+	}
+	site, err := n.openSafely(ctx, env, first, &s.Database)
+	if site == nil {
+		renderer.Close()
+		if err == nil {
+			err = errors.New("istanza del negozio mancante")
+		}
+	} else {
+		closeSite := site.Close
+		site.Close = func() { defer renderer.Close(); closeSite() }
 		if s.AssistedOwnerID > 0 && site.SetInitial != nil {
 			a, e := n.access(*s)
 			if e != nil {
@@ -280,10 +340,17 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 		}
 		n.limits.configureIdle(site.Pools)
 		site.traffic = newTraffic(n.options(s.Domain).Concurrency)
+		site.traffic.renderer = renderer
 	}
 	s.StripeUnavailable = false
 	if err == nil && slices.Contains(s.Modules, shopmodules.Stripe) {
 		s.StripeUnavailable = n.connectStripe(ctx, *s, site) != nil
+	}
+	if err == nil && site != nil && site.Prepare != nil {
+		if err = site.Prepare(ctx); err != nil {
+			site.Close()
+			site = nil
+		}
 	}
 	s.Database.CheckedAt = time.Now().UTC().Format(time.RFC3339)
 	if err != nil && s.Database.Failure == "" {
@@ -306,7 +373,7 @@ func (n *Network) List(ctx context.Context) []Store {
 	stores := make([]Store, 0, len(n.stores))
 	for _, s := range n.stores {
 		s.Status = "unavailable"
-		if site := n.sites[s.Domain]; site != nil {
+		if site := n.sites[s.Domain]; site != nil && (site.Available == nil || site.Available()) {
 			s.Status = "setup"
 			if site.Completed() {
 				s.Status = "active"
@@ -356,8 +423,12 @@ func (n *Network) List(ctx context.Context) []Store {
 	return stores
 }
 
+func (n *Network) CentralRenderer(renderer *Renderer) { n.centralTraffic.renderer = renderer }
+
 func (n *Network) Handler(central http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Domain selection and both Laravel surfaces must use the same authority.
+		r.Header.Del("X-Forwarded-Host")
 		host := strings.ToLower(r.Host)
 		if strings.EqualFold(host, n.central.Host) {
 			n.centralTraffic.serve(w, r, central)
@@ -396,6 +467,9 @@ func (n *Network) Close() {
 	if n.lease != nil {
 		defer n.lease.Close(context.Background())
 	}
+	if n.guard != nil {
+		defer n.guard.Close(context.Background())
+	}
 	if n.registry != nil {
 		defer n.registry.Close()
 	}
@@ -405,10 +479,11 @@ func (n *Network) Close() {
 	sites := n.sites
 	n.sites = nil
 	n.mu.Unlock()
+	var closing sync.WaitGroup
 	for _, site := range sites {
-		site.requests.Wait()
-		site.Close()
+		closing.Go(func() { site.requests.Wait(); site.Close() })
 	}
+	closing.Wait()
 }
 
 func (n *Network) reference(id string) string {
@@ -442,7 +517,26 @@ func (n *Network) environment(s Store) *config.Env {
 	if ssr && n.ssrURL != "" {
 		values["INERTIA_SSR_URL"] = n.ssrURL
 	}
-	if n.central.String() != "http://localhost:8000" && n.central.String() != "http://localhost:8000/" {
+	values["SHOP_PARALLELISM"] = strconv.Itoa(opts.Parallelism)
+	values["SHOP_MEMORY_MIB"] = strconv.Itoa(opts.MemoryMiB)
+	values["SHOPS_DB_IDLE_SECONDS"] = strconv.Itoa(n.limits.idleSeconds)
+
+	if n.trustedProxy {
+		values["SHOP_TRUST_PROXY"] = "true"
+	}
+	if n.secureCookie {
+		values["SESSION_SECURE_COOKIE"] = "true"
+	}
+	if n.journalDays > 0 {
+		values["ERROR_JOURNAL_MAX_FILES"] = strconv.Itoa(n.journalDays)
+	}
+	if n.disableJournal {
+		values["ERROR_JOURNAL_ENABLED"] = "false"
+	}
+	if n.ssrTimeout != "" {
+		values["SHOPS_SSR_TIMEOUT_MS"] = n.ssrTimeout
+	}
+	if !n.skipBackup {
 		values["SHOP_DATABASE_BACKUPS"] = filepath.Join(n.root, s.ID, "backups")
 	}
 	if len(s.Modules) > 0 {

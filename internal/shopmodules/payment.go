@@ -116,6 +116,7 @@ type paymentResponse struct {
 }
 
 type PaymentClient struct {
+	tenantSocket   string
 	token          string
 	expect         Health
 	client         *http.Client

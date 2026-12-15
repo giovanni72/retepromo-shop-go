@@ -35,6 +35,7 @@ type Settings struct {
 }
 
 type Config struct {
+	Network   bool
 	settings  Settings
 	origin    *url.URL
 	upstream  *url.URL
@@ -112,7 +113,7 @@ func (c *Config) Matches(other *Config) bool {
 	if c == nil || other == nil {
 		return c == other
 	}
-	return c.digest == other.digest
+	return c.Network == other.Network && c.digest == other.digest
 }
 
 func (c *Config) MatchesUpstream(probe *url.URL) bool {

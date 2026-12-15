@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"regexp"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
 	"app/support/errorjournal"
@@ -14,6 +15,27 @@ var accountLinkPath = regexp.MustCompile(`(/reset-password/|/register/activation
 
 func redactAccountLinkLogs(next slog.Handler, _ *config.Env) (slog.Handler, error) {
 	return accountLinkLogHandler{next}, nil
+}
+
+// NewServer installs the process logger normally set by App.Run. Only the
+// main HTTP application of a process may install the default logger.
+func NewServer(options laravel.Options) (*laravel.App, error) {
+	decorate := options.LogHandler
+	var handler slog.Handler
+	options.LogHandler = func(h slog.Handler, env *config.Env) (slog.Handler, error) {
+		if decorate == nil {
+			handler = h
+			return h, nil
+		}
+		logger, err := decorate(h, env)
+		handler = logger
+		return logger, err
+	}
+	app, err := laravel.New(options)
+	if err == nil && handler != nil {
+		slog.SetDefault(slog.New(handler))
+	}
+	return app, err
 }
 
 func WithErrorJournal(writer *errorjournal.Writer) func(slog.Handler, *config.Env) (slog.Handler, error) {

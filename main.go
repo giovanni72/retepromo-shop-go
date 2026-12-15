@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+
 	"os"
 	"time"
 
@@ -27,6 +28,9 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) == 2 && os.Args[1] == "shop-runtime" {
+		return runShopRuntime()
+	}
 	if len(os.Args) == 2 && os.Args[1] == "build-info" {
 		identity, err := buildidentity.Current()
 		if err != nil {
@@ -59,6 +63,11 @@ func run() error {
 	}
 	if len(os.Args) > 1 && os.Args[1] != "serve" {
 		switch os.Args[1] {
+		case "shops:rotate-key":
+			if len(os.Args) != 2 || !env.Bool("SHOPS_ENABLED", false) {
+				return fmt.Errorf("serve la modalità SaaS e nessun argomento")
+			}
+			return shops.RotateKey(context.Background(), env, os.Getenv("SHOPS_NEXT_KEY"))
 		case "queue:work":
 			laravel.Run(bootstrap.QueueWorkerOptions())
 		case "route:list":
@@ -69,12 +78,16 @@ func run() error {
 		return nil
 	}
 
+	adminOptions := bootstrap.AdminOptions()
+	var renderer *shops.Renderer
 	if env.Bool("SHOPS_ENABLED", false) {
-		if err := shops.InstallRenderer(env); err != nil {
+		shopOptions.Env, renderer, err = shops.OpenRenderer(env)
+		if err != nil {
 			return err
 		}
+		defer renderer.Close()
+		adminOptions.Env = shopOptions.Env
 	}
-	adminOptions := bootstrap.AdminOptions()
 	if env.String(releaseproxy.ConfigEnv, "") != "" {
 		bootstrap.TrustReleaseProxy(&shopOptions)
 		bootstrap.TrustReleaseProxy(&adminOptions)
@@ -91,14 +104,19 @@ func run() error {
 	defer admin.Close()
 	bootstrap.MountAdmin(&shopOptions, admin)
 
-	app, err := laravel.New(shopOptions)
+	newApp := laravel.New
+	if env.Bool("SHOPS_ENABLED", false) {
+		newApp = bootstrap.NewServer
+	}
+	app, err := newApp(shopOptions)
 	if err != nil {
 		return err
 	}
 	defer app.Close()
 
 	if env.Bool("SHOPS_ENABLED", false) {
-		err = serveNetwork(env, app, admin)
+
+		err = serveNetwork(env, app, admin, renderer)
 	} else {
 		err = app.Run(context.Background())
 	}

@@ -22,6 +22,8 @@ var registryMigrations = []string{
  state text NOT NULL, started_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz);
  CREATE UNIQUE INDEX managed_provisioning_active ON public.managed_provisioning(domain) WHERE finished_at IS NULL;
  ALTER TABLE public.managed_shops ADD COLUMN assisted_secret bytea;`,
+	`ALTER TABLE public.managed_shops ADD COLUMN previous_keys bytea;
+ CREATE TABLE public.managed_key_state(singleton boolean PRIMARY KEY CHECK(singleton), fingerprint bytea NOT NULL, generation bigint NOT NULL);`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {
@@ -50,7 +52,7 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 			}
 		}
 		reader := pgx.Identifier{user}.Sanitize()
-		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning TO "+reader); err != nil {
+		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning, public.managed_key_state TO "+reader); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq TO "+reader); err != nil {

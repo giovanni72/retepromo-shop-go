@@ -58,4 +58,8 @@ for i in {1..60}; do
 done
 port=$(docker port "$container" 5432/tcp | cut -d: -f2)
 export NETWORK_TEST_URL="postgres://postgres:$POSTGRES_PASSWORD@127.0.0.1:$port/shop_network_test?sslmode=disable"
-go test -count=1 -run '^TestShopNetwork$' -v .
+if [[ $# == 1 ]]; then
+    "$1" -test.run '^TestShopNetwork$' -test.v
+else
+    go test -count=1 -run '^TestShopNetwork$' -v .
+fi

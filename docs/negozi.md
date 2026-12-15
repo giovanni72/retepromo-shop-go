@@ -76,11 +76,15 @@ Imposta queste variabili nell’ambiente privato del server web centrale.
 | `SHOPS_PROVISION_URL` | URL PostgreSQL del ruolo dedicato, con host, porta e database identici alla connessione di scrittura del centrale. Parametri ammessi `sslmode` e `sslrootcert` |
 
 Conserva `SHOPS_KEY` in un backup riservato. Determina le chiavi applicative e
-le password PostgreSQL dei negozi. Sostituirla senza una migrazione dedicata
-interrompe l’accesso. Il processo web acquisisce un lock esclusivo di sessione PostgreSQL.
-Una seconda istanza aggiornata sullo stesso registro si arresta. Il controllo
-della connessione avviene ogni cinque secondi con timeout di tre secondi.
-Se la connessione cade, il processo chiude il server HTTP ed esce.
+le password PostgreSQL dei negozi. Il registro conserva l’impronta e la generazione
+del segreto in `public.managed_key_state`. Una chiave diversa blocca l’avvio.
+
+Il centrale acquisisce due lock esclusivi su sessioni PostgreSQL indipendenti.
+Per avviare un’altra istanza servono entrambi. Ogni cinque secondi il server
+controlla le sessioni con timeout di tre secondi per verifica. Se ne perde una,
+la ricrea mantenendo l’altra. Se perde entrambe o non riesce a confermare la
+continuità del lock residuo, chiude HTTP ed esce. Prevedi un supervisore con
+`Restart=on-failure`. Il centrale rimane un punto comune di disponibilità.
 Ferma la vecchia release prima del primo passaggio a questa versione. Avvia il normale comando `serve` dopo la build. Mantieni i servizi
 di coda e scheduler del negozio centrale.
 
@@ -91,6 +95,32 @@ lo stesso protocollo e la stessa porta del centrale. Tutte le richieste passano
 per lo stesso server. Un host sconosciuto riceve HTTP 421. Per prove locali
 usa nomi come `centrale.test:8000` e `uno.centrale.test:8000` risolti sullo
 stesso indirizzo. Anche i controlli HTTP devono usare l’host corretto.
+
+Con `SHOPS_ENABLED=true` nel file usato da `shop-release proxy-config`, i frammenti
+nginx inoltrano `$http_host` e sovrascrivono gli header di provenienza. Rigenera
+entrambi i frammenti dopo il cambio di modalità, limita i virtual host ai domini
+autorizzati, verifica con `nginx -t` e ricarica nginx. In modalità singola
+rimane l’origine fissa. Con `RELEASE_PROXY_CONFIG` configurato, il centrale e
+i negozi si fidano soltanto di `127.0.0.1` e `::1`. Riserva il listener Go
+al proxy. Con origine HTTPS le sessioni dei negozi richiedono sempre Secure.
+Anche `SESSION_SECURE_COOKIE=true` sul centrale viene propagata.
+
+## Rotazione della chiave di rete
+
+1. Salva un backup coordinato di registro, ruoli, database, media e chiavi. Completa eventuali rimozioni sospese. La versione 4 del registro impedisce il riavvio di versioni che conoscono soltanto le prime tre migrazioni.
+2. Ferma il servizio web SaaS. Conserva la vecchia `SHOPS_KEY` nell’ambiente del comando. Genera e conserva in un gestore di segreti una nuova chiave casuale indipendente di almeno 32 caratteri.
+3. Fornisci la nuova chiave al solo processo del comando tramite `SHOPS_NEXT_KEY`. Esegui `./retepromo shops:rotate-key` con la configurazione della release e l’utente del servizio. Evita segreti negli argomenti o nella cronologia.
+4. Dopo il successo sostituisci `SHOPS_KEY` nella configurazione privata e rimuovi `SHOPS_NEXT_KEY`. Riavvia e verifica tutti i domini e i moduli. Aggiorna i riferimenti di gestione aprendo nuovamente il pannello.
+
+Il comando esige l’esclusiva e aggiorna in una transazione password PostgreSQL,
+credenziali assistite, segreti Stripe e impronta. Se la conferma del commit va
+persa, controlla la generazione in `managed_key_state` prima di procedere.
+Una rotazione completata richiede la nuova chiave. Le precedenti chiavi
+applicative, cifrate separatamente per negozio, restano leggibili attraverso
+`APP_PREVIOUS_KEYS` per decifrare i dati preesistenti. Conserva le vecchie
+chiavi principali fuori linea per i backup storici. In caso di compromissione
+revoca anche le credenziali esterne, invalida le sessioni e pianifica la
+ricifratura dei dati storici prima di ritirare le chiavi applicative precedenti.
 
 ## Dati e moduli
 
@@ -103,7 +133,14 @@ La registrazione avviene solo dopo creazione del database da `template0`,
 migrazioni e generazione del codice. Il ruolo e il database di ciascun negozio
 hanno lo stesso identificativo casuale. I media risiedono sotto
 `SHOPS_ROOT/<id>/media`. Le sessioni, le cache e le code usano il database
-del rispettivo negozio. Il server avvia worker e scheduler per ciascuno.
+del rispettivo negozio. Ogni vetrina ha un processo figlio con worker e scheduler,
+un socket Unix privato e un canale per configurazione e stato. Il figlio riceve
+la configurazione del proprio negozio. Il centrale conserva routing, pannelli
+admin, migrazioni e accesso al catalogo condiviso. Se un figlio termina,
+il centrale ritenta dopo 1, 2, 4 secondi e così via fino a 30 secondi.
+Il registro degli errori del singolo negozio raccoglie gli errori delle sue
+applicazioni in `SHOPS_ROOT/<id>/error-journal`. Rispetta `ERROR_JOURNAL_ENABLED`
+e `ERROR_JOURNAL_MAX_FILES`, mantenendo separato il percorso del centrale.
 
 Puoi scegliere i moduli alla creazione e aggiungerli in seguito. I negozi condividono i
 binari dei moduli abilitati sul server. L’accesso a Moduli, Aggiornamenti
@@ -164,7 +201,10 @@ contratto del modulo e il formato delle chiavi. La validità remota delle chiavi
 richiede il collegamento al provider.
 
 Il servizio web avvia il binario installato con un processo, un socket privato e
-un token distinti per negozio. Il registro centrale conserva le chiavi cifrate
+un token distinti per negozio. Dopo l’avvio il supervisore verifica Stripe ogni
+dieci secondi. Dopo tre controlli falliti o un’uscita inattesa riprova con
+attesa progressiva da 1 a 30 secondi, verificando pacchetto e versione.
+Il registro centrale conserva le chiavi cifrate
 con AES-GCM e una chiave derivata da `SHOPS_KEY` e dall’identificativo del negozio.
 La riattivazione recupera la configurazione salvata. Per ruotare le chiavi dello
 stesso account seleziona **Aggiorna credenziali**. Conserva una copia separata
@@ -217,11 +257,13 @@ la lettura dell’archivio con `pg_restore` prima di procedere. Rendi entrambi i
 comandi disponibili nel PATH del servizio web. Gli archivi dei singoli database
 restano in `SHOPS_ROOT/<id>/backups/`, con nomi riportati nel riepilogo.
 Pianifica conservazione e copia fuori dal server. I media sono separati.
-L’installazione locale con APP_URL uguale a `http://localhost:8000` salta il
-backup dei negozi. All’avvio il ruolo di provisioning concede al ruolo
+Il backup è attivo anche su localhost. Esclusivamente per dati di sviluppo
+su HTTP con host localhost o IP di loopback, `SHOPS_SKIP_LOCAL_BACKUP=true`
+consente di omettere il backup prima della migrazione dei negozi. Il flag
+non cambia i backup di rimozione o quelli della release centrale. All’avvio il ruolo di provisioning concede al ruolo
 di scrittura del centrale il solo permesso aggiuntivo di lettura su
 `public.managed_shops`, `public.managed_shop_history`, `public.managed_module_history`,
-`public.managed_registry_migrations`, `public.managed_provisioning`
+`public.managed_registry_migrations`, `public.managed_provisioning`, `public.managed_key_state`
 e sulle sequenze `public.managed_shop_history_id_seq` e
 `public.managed_module_history_id_seq` per consentire il dump con `pg_dump`.
 
@@ -255,8 +297,16 @@ esegui come utente normale.
 
 ```sh
 npm run build:ssr
+go test -count=1 ./...
+# Per eseguire solo la rete
 bash scripts/test-shop-network.sh
 ```
+
+La suite ordinaria include il test SaaS e il collaudo nginx TLS in Docker.
+`-short` esclude queste due prove. I test feature e carrello avviano PostgreSQL
+temporaneo quando `DATABASE_URL` non è esportata. Se la esporti, usa solo un
+cluster di test dedicato. Il workflow SaaS esegue la suite su push, pull
+request, avvio manuale e ogni notte sul ramo predefinito.
 
 La prova crea un PostgreSQL temporaneo su loopback, compila i quattro moduli e usa richieste HTTP in memoria. Verifica configurazione iniziale,
 rifiuto delle richieste non ammesse, tre negozi su host diversi, permessi
@@ -283,16 +333,17 @@ SHOPS_CENTRAL_CONCURRENCY=24
 
 - `pool` indica il massimo di connessioni web del negozio (1–1000, assente o 0 vale 4). Per admin e worker `background_pool` imposta separatamente lo stesso massimo per ciascuno (1–4, assente o 0 usa il minore fra `pool` e 4). Per il centrale resta `DB_MAX_CONNECTIONS`. Somma i massimi di tutti i processi, comprese le repliche, lasciando margine per manutenzione e altri client PostgreSQL. Sei secondari da 8+4+4 possono già richiedere 96 connessioni.
 - `ssr` abilita Inertia sul singolo dominio. Il centrale usa `INERTIA_SSR`. Tutti i domini abilitati usano lo stesso renderer indicato da `INERTIA_SSR_URL`, normalmente su loopback alla porta 13714. Avvia il servizio della release e verifica sia `/health` del renderer sia l'HTML di ogni dominio.
-- `SHOPS_SSR_TIMEOUT_MS` limita l’attesa del renderer condiviso in modalità SaaS (50–5000 ms, predefinito 1200). Dopo tre errori consecutivi il rendering passa al browser per dieci secondi. Una sola richiesta prova il recupero. Il journal riporta `ssr_fallbacks` per dominio. Il server Vite di sviluppo resta escluso.
-- `concurrency` e `SHOPS_CENTRAL_CONCURRENCY` limitano GET e HEAD per processo e dominio, inclusi gli asset gestiti da Go. Valori da 0 (nessun limite predefinito) a 10000. Le sonde sotto `/health/` sono escluse. La coda ammette fino a quattro volte il limite per due secondi, poi risponde HTTP 429 con `Retry-After: 1`. Le scritture restano fuori dal limite.
-- Ogni 30 secondi il web scrive `SaaS traffic` nel journal per dominio. Durata media e massima includono la coda, P95 e P99 usano fino alle ultime 2048 risposte della finestra, in microsecondi. Sono disponibili richieste attive, picco, attese e rifiuti. Per ogni pool, `open`, `busy` e `limit` sono istantanei, `waits` e `wait_ms` cumulativi dalla creazione del pool. CPU e RAM di Go e Node sono condivise, misurabili a livello di servizio.
+- `SHOPS_SSR_TIMEOUT_MS` limita l’attesa del renderer condiviso in modalità SaaS (50–5000 ms, predefinito 1200). Un endpoint su loopback per dominio separa i contatori e i timeout, senza cambiare il client HTTP globale. Dopo tre errori consecutivi sullo stesso dominio il rendering passa al browser per dieci secondi. Una sola richiesta prova il recupero. Il journal riporta `ssr_fallbacks` per dominio. Il server Vite di sviluppo resta escluso.
+- `concurrency` e `SHOPS_CENTRAL_CONCURRENCY` limitano GET e HEAD per processo e dominio, inclusi gli asset gestiti da Go. Il limite predefinito è 16 per negozio e 24 per il centrale. Zero disattiva il limite, il massimo è 10000. Le sonde sotto `/health/` sono escluse. La coda ammette fino a quattro volte il limite per due secondi, poi risponde HTTP 429 con `Retry-After: 1`. Le scritture restano fuori dal limite.
+- Ogni 30 secondi il web scrive `SaaS traffic` nel journal per dominio. Durata media e massima includono la coda, P95 e P99 usano fino alle ultime 2048 risposte della finestra, in microsecondi. Sono disponibili richieste attive, picco, attese e rifiuti. Per ogni pool, `open`, `busy` e `limit` sono istantanei, `waits` e `wait_ms` cumulativi dalla creazione del pool. Le statistiche dei processi figli sono campionate ogni cinque secondi.
+- `parallelism` imposta `GOMAXPROCS` per il figlio (1–1024, predefinito 2). `memory_mib` imposta `GOMEMLIMIT` (32–1048576 MiB, predefinito 256). Sono parametri del runtime Go. Le quote rigide richiedono limiti del sistema operativo. Il renderer Node rimane condiviso.
 
 ### Limiti del processo web SaaS
 
 - `SHOPS_ADMIN_POOL` (1–1000) stabilisce il massimo del pool admin centrale. Zero mantiene il valore di configurazione del database.
 - `SHOPS_DB_IDLE_SECONDS` (1–86400) rilascia le connessioni inattive dei pool predefiniti del processo web dopo il tempo indicato. Zero conserva il comportamento del framework. I servizi esterni delle code e dello scheduler leggono le loro impostazioni.
-- `SHOPS_DB_BUDGET` (1–100000) abilita il riepilogo `SaaS database pools` ogni 30 secondi. Zero lo disattiva. Il conteggio somma i massimi configurati dei pool predefiniti del processo web centrale e dei negozi caricati, compresi i worker interni. Se il margine è negativo, il journal emette un avviso. Il centrale rifiuta nuove creazioni che supererebbero il budget, contando anche i negozi registrati indisponibili e le prenotazioni in coda. I negozi già registrati continuano ad avviarsi. Zero disattiva anche il controllo preventivo.
-- Fuori da questo budget considera una connessione dedicata al lock, fino a tre connessioni del pool del registro e le ulteriori connessioni temporanee delle operazioni di gestione.
+- `SHOPS_DB_BUDGET=auto` riserva ai pool il 75% delle connessioni PostgreSQL non riservate. Un valore esplicito (1–100000) abilita il riepilogo `SaaS database pools` ogni 30 secondi. Zero lo disattiva. Il conteggio somma i massimi configurati dei pool predefiniti del processo web centrale e dei negozi caricati, compresi i worker interni. Se il margine è negativo, il journal emette un avviso. Il centrale rifiuta nuove creazioni che supererebbero il budget, contando anche i negozi registrati indisponibili e le prenotazioni in coda. I negozi già registrati continuano ad avviarsi. Zero disattiva anche il controllo preventivo.
+- Fuori da questo budget considera due connessioni dedicate ai lock, fino a tre connessioni del pool del registro e le ulteriori connessioni temporanee delle operazioni di gestione.
 - Prima di aggiungere un dominio riserva spazio per altri processi, provisioning, repliche, sovrapposizioni durante i riavvii e utenze riservate. Un profilo di dominio con `pool=6` e `background_pool=2` aggiunge fino a 10 connessioni per processo web.
 
 ### PgBouncer

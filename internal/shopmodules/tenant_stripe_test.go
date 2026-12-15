@@ -1,0 +1,65 @@
+package shopmodules
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestTenantStripeSupervisorRestartsAndStops(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	dir, err := os.MkdirTemp("/tmp", "rp-stripe-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	build := exec.CommandContext(ctx, "go", "build", "-o", filepath.Join(dir, Executable), "../../modules/stripe")
+	if output, e := build.CombinedOutput(); e != nil {
+		t.Fatalf("%v %s", e, output)
+	}
+	token, err := NewInstallationID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	socket := Socket(dir, Stripe)
+	env := []string{"STRIPE_ACCOUNT_ID=acct_demo", "STRIPE_SECRET_KEY=sk_test_fixture", "STRIPE_WEBHOOK_SECRET=whsec_fixture"}
+	policy, err := checkPolicy(dir, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding := TenantConnection{Socket: socket, Token: token, Expect: Health{Descriptor: Descriptor{ID: Stripe, Version: "1.0.0", Protocol: Protocol, Capability: PaymentGateway}, Policy: policy}}
+	client := binding.Client()
+	launch := func() (*exec.Cmd, error) { return launchStripe(dir, socket, token, env) }
+	first, err := launch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	ready := make(chan struct{}, 1)
+	go func() {
+		defer close(done)
+		superviseStripe(ctx, first, launch, client.Ready, ready)
+	}()
+	wait := func(ch <-chan struct{}) {
+		t.Helper()
+		select {
+		case <-ch:
+		case <-time.After(6 * time.Second):
+			t.Fatal("supervisore bloccato")
+		}
+	}
+	wait(ready)
+	if err = first.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	wait(ready)
+	if err = client.Ready(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	wait(done)
+}

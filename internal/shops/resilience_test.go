@@ -48,9 +48,9 @@ func TestRendererTimeoutFallbackAndRecovery(t *testing.T) {
 	}))
 	defer server.Close()
 	g := &renderTransport{next: http.DefaultTransport, endpoint: server.URL + "/render", timeout: 100 * time.Millisecond}
-	traffic := newTraffic(0)
+
 	render := func() string {
-		ctx := context.WithValue(t.Context(), renderTraffic{}, traffic)
+		ctx := t.Context()
 		req, err := http.NewRequestWithContext(ctx, "POST", g.endpoint, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -71,8 +71,8 @@ func TestRendererTimeoutFallbackAndRecovery(t *testing.T) {
 			t.Fatal("expected browser rendering")
 		}
 	}
-	if calls.Load() != 3 || traffic.fallbacks.Load() != 4 {
-		t.Fatal(calls.Load(), traffic.fallbacks.Load())
+	if calls.Load() != 3 || g.fallbacks.Load() != 4 {
+		t.Fatal(calls.Load(), g.fallbacks.Load())
 	}
 	g.until = time.Now().Add(-time.Second)
 	if render() == "null" || !g.until.IsZero() || g.failures != 0 {
@@ -109,5 +109,51 @@ func TestProvisionDoesNotReturnReplacedCredentials(t *testing.T) {
 	result, err := n.ProvisionStatus(t.Context(), "ticket", 1)
 	if err != nil || result.InitialPassword != "" || result.Store != nil {
 		t.Fatal("credenziali obsolete disponibili")
+	}
+}
+
+func TestIndependentRenderers(t *testing.T) {
+	original := http.DefaultClient
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Header.Get("Authorization") != "" || r.URL.Path != "/render" {
+			t.Error("richiesta SSR inattesa")
+		}
+		w.WriteHeader(503)
+	}))
+	defer server.Close()
+	env := config.NewEnv(map[string]string{"INERTIA_SSR": "true", "INERTIA_SSR_URL": server.URL})
+	a, first, err := OpenRenderer(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	b, second, err := OpenRenderer(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	for _, shop := range []*config.Env{a, a, a, a, b} {
+		resp, err := http.Post(shop.String("INERTIA_SSR_URL", "")+"/render", "application/json", http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || string(data) != "null" {
+			t.Fatal("fallback SSR mancante")
+		}
+	}
+	if original != http.DefaultClient || calls.Load() != 4 || first.TakeFallbacks() != 4 || second.TakeFallbacks() != 1 {
+		t.Fatal("stato SSR condiviso")
+	}
+}
+
+func TestOpeningPanicIsIsolated(t *testing.T) {
+	n := Network{open: func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error) { panic("private") }}
+	var report DatabaseReport
+	if site, err := n.openSafely(t.Context(), config.NewEnv(nil), false, &report); site != nil || err == nil || !report.ManualOnly {
+		t.Fatal("apertura interrotta senza isolamento")
 	}
 }
