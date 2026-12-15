@@ -1,0 +1,159 @@
+package catalogimport
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"go.laravel.com/db"
+
+	"app/models"
+	"app/support/catalog"
+	"app/support/media"
+)
+
+var links = db.Table("catalog_central_links")
+
+type CentralSource struct {
+	MediaRoot string
+	Archive   media.SharedArchive
+}
+
+type CentralProduct struct {
+	ID          int64
+	Item        Product
+	ManageStock bool
+}
+
+func price(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
+
+// Export reads only the public catalog. Never forward a central database ID as a local media reference.
+func (s CentralSource) Export(ctx context.Context, id int64) (CentralProduct, error) {
+	var result CentralProduct
+	p, err := catalog.PublicProducts.WhereEq("id", id).First[models.CatalogProduct](ctx)
+	if err != nil {
+		return result, err
+	}
+	item := Product{Translation: catalog.Translation{Name: p.Name, Description: p.Description, DescriptionRich: &p.DescriptionRich, SEOTitle: p.SEOTitle, SEODescription: p.SEODescription}, Model: p.Model, Slug: p.Slug, Price: price(p.PriceCents), Stock: p.Stock, MinimumQuantity: p.MinimumQuantity, Packs: p.Packs}
+	translations, err := db.Table("catalog_products_translations").WhereEq("entity_id", id).WhereEq("locale", "en").Get[catalog.Translation](ctx)
+	if err != nil {
+		return result, err
+	}
+	if len(translations) > 0 {
+		item.English = &translations[0]
+	}
+	seen := map[int64]*string{}
+	publish := func(ref media.Reference) (*string, error) {
+		if ref.MediaID == nil {
+			if ref.ImageKey != nil && !strings.HasPrefix(*ref.ImageKey, "https://") {
+				return nil, errors.New("immagine centrale non trasferibile")
+			}
+			return ref.ImageKey, nil
+		}
+		if url := seen[*ref.MediaID]; url != nil {
+			return url, nil
+		}
+		file, e := media.Images.WhereEq("id", *ref.MediaID).WhereNull("trashed_at").WhereEq("purging", false).First[media.File](ctx)
+		if e != nil {
+			return nil, e
+		}
+		url, e := s.Archive.Publish(ctx, s.MediaRoot, file)
+		if e != nil {
+			return nil, e
+		}
+		seen[*ref.MediaID] = &url
+		return &url, nil
+	}
+	item.ImageKey, err = publish(media.Reference{MediaID: p.MediaID, ImageKey: p.ImageKey})
+	if err != nil {
+		return result, err
+	}
+	gallery, err := catalog.ProductGallery(ctx, id)
+	if err != nil {
+		return result, err
+	}
+	var images []string
+	for _, key := range gallery {
+		ref, ok := media.ParseReference(&key, catalog.ValidImage)
+		if !ok {
+			return result, errors.New("immagine galleria non valida")
+		}
+		url, e := publish(ref)
+		if e != nil {
+			return result, e
+		}
+		if url != nil && (item.ImageKey == nil || *url != *item.ImageKey) && !slices.Contains(images, *url) {
+			images = append(images, *url)
+		}
+	}
+	item.Gallery = &images
+	axes, err := db.Select[string](ctx, `SELECT o.name FROM catalog_product_options po JOIN catalog_options o ON o.id=po.option_id WHERE po.product_id=? ORDER BY po.position`, id)
+	if err != nil {
+		return result, err
+	}
+	item.NamedAxes = axes
+	rows, err := variants.WhereEq("product_id", id).WhereEq("active", true).OrderBy("id").Get[models.CatalogVariant](ctx)
+	if err != nil {
+		return result, err
+	}
+	if len(rows) > 0 {
+		labels, err := db.Select[catalog.OptionValue](ctx, `SELECT DISTINCT v.id,v.name FROM catalog_option_values v JOIN catalog_variant_values vv ON vv.value_id=v.id JOIN catalog_variants cv ON cv.id=vv.variant_id WHERE cv.product_id=?`, id)
+		if err != nil {
+			return result, err
+		}
+		names := map[int64]string{}
+		for _, label := range labels {
+			names[label.ID] = label.Name
+		}
+		for _, v := range rows {
+			url, e := publish(media.Reference{MediaID: v.MediaID, ImageKey: v.ImageKey})
+			if e != nil {
+				return result, e
+			}
+			variant := Variant{SKU: v.SKU, Price: price(v.PriceCents), Stock: v.Stock, Active: true, ImageKey: url}
+			for _, value := range v.ValueIDs.V {
+				variant.ValueNames = append(variant.ValueNames, names[value])
+			}
+			item.Variants = append(item.Variants, variant)
+		}
+	}
+	return CentralProduct{ID: id, Item: item, ManageStock: p.ManageStock}, nil
+}
+
+func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
+	var id int64
+	created := false
+	err := db.Transaction(ctx, func(tx context.Context) error {
+		prior, err := links.WhereEq("central_id", p.ID).Pluck[int64](tx, "product_id")
+		if err != nil {
+			return err
+		}
+		if len(prior) > 0 {
+			id = prior[0]
+			return nil
+		}
+		item := p.Item
+		item.Variants = slices.Clone(item.Variants)
+		if err = resolveNamedOptions(tx, &item); err != nil {
+			return err
+		}
+		plan, err := planProduct(tx, item, map[string]bool{}, false)
+		if err != nil {
+			return err
+		}
+		plan.Values["manage_stock"] = p.ManageStock
+		id, err = createProduct(tx, plan)
+		if err != nil {
+			return err
+		}
+		created = true
+		return links.Insert(tx, db.Values{"product_id": id, "central_id": p.ID, "baseline": db.NewJSON(p.Item)})
+	})
+	if err != nil {
+		return 0, false, fmt.Errorf("importazione centrale %s: %w", strconv.FormatInt(p.ID, 10), err)
+	}
+	return id, created, nil
+}

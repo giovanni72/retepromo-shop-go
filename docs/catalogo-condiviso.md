@@ -28,3 +28,18 @@ Tenere entrambe le radici fuori dalla document root. Non esporre v1 come
 directory statica. L'handler Go richiede un controllo sul digest per negozio.
 Test ripetuto cinque volte e vet su support/media, inclusi otto publisher
 concorrenti, deduplicazione, cancellazione sorgente, profili e accesso negato.
+
+## Fase 3 — importazione sperimentale e audit
+
+Ripetere con `bash scripts/test-shared-catalog.sh` dalla radice su Mac con
+OrbStack, Ubuntu, Docker e almeno mille gruppi immagine locali. Il test copia
+il campione in una directory temporanea Linux e usa un PostgreSQL 17 effimero.
+Il catalogo sorgente contiene articoli sintetici con file reali. I database
+rp_shared_lab_shop1_test_1, shop2 e shop3 hanno ricevuto ciascuno 1.000 bozze,
+1.000 collegamenti, zero registrazioni media locali. Tempi della sola importazione
+in transazione di test 1,23 / 1,31 / 1,29 s, intera prova 52,02 s.
+Verificati retry, galleria, opzioni con ID diversi, varianti e rifiuto delle bozze
+sorgente. Passati vet e due regressioni su import e libreria. Le classi IVA,
+le categorie e i marchi restano scelte locali. Le URL HTTPS esterne rimangono
+esterne. Le immagini relative del centrale prive di media registrato vengono
+rifiutate per evitare collegamenti errati. Nessun negozio attivo aggiornato.
