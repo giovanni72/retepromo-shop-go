@@ -25,15 +25,20 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/crypt"
 	"go.laravel.com/hash"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/mailtest"
 
 	"app/bootstrap"
 	"app/database/migrations"
 	"app/internal/deploymentdb"
 	"app/internal/shops"
+	"app/mails"
 	"app/models"
 	"app/services"
 	"app/support/adminsetup"
 	"app/support/appsecrets"
+	"app/support/checkout"
+	"app/support/customerregistration"
 )
 
 func TestMain(m *testing.M) {
@@ -222,6 +227,9 @@ func TestShopNetwork(t *testing.T) {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		jar.SetCookies(r.URL, w.Result().Cookies())
+		if w.Header().Get(adminsetup.CompletedHeader) != "" {
+			t.Fatal("header interno del setup esposto")
+		}
 		if w.Code != status {
 			t.Fatalf("%s %s%s: %d want %d %.240s", method, host, path, w.Code, status, w.Body.String())
 		}
@@ -345,6 +353,27 @@ func TestShopNetwork(t *testing.T) {
 			t.Fatal("email del proprietario esposta o setup non vincolato")
 		}
 		if host == "uno.central.test" {
+			invalid := map[string]any{"token": strings.Repeat("a", adminsetup.CodeLength), "name": "Owner", "password": password, "password_confirmation": password, "store_name": host, "primary": "it", "italian": true}
+			request(host, "/admin/setup", invalid, 422)
+			body, err := json.Marshal(invalid)
+			check(err)
+			r := httptest.NewRequest("POST", "http://"+host+"/admin/setup", strings.NewReader(string(body)))
+			r.Header.Set("Accept", "text/html, application/xhtml+xml")
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("X-Inertia", "true")
+			r.Header.Set("X-Requested-With", "XMLHttpRequest")
+			r.Header.Set("Sec-Fetch-Site", "same-origin")
+			r.Header.Set("Referer", r.URL.String())
+			for _, c := range jar.Cookies(r.URL) {
+				r.AddCookie(c)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			jar.SetCookies(r.URL, w.Result().Cookies())
+			if w.Code != 302 || w.Header().Get("Location") != r.URL.String() || n.List(ctx)[0].Status != "setup" {
+				t.Fatal("il redirect di validazione ha chiuso il setup")
+			}
+			request(host, "/admin/setup", nil, 200)
 			rotated := request("central.test", "/admin/shops/setup-codes", map[string]any{"domain": host, "reference": refs[host], "password": password}, 200)
 			var next struct{ Code string }
 			check(json.Unmarshal([]byte(rotated), &next))
@@ -355,6 +384,11 @@ func TestShopNetwork(t *testing.T) {
 		}
 		request(host, "/admin/setup", map[string]any{"token": created.Code, "name": "Attore", "email": "wrong@example.test", "password": password, "password_confirmation": password, "store_name": host, "primary": "it", "italian": true}, 422)
 		setup(host, created.Code, "owner@uno.test")
+		for _, store := range n.List(ctx) {
+			if store.Domain == host && store.Status != "active" {
+				t.Fatal("setup completato non comunicato al centrale")
+			}
+		}
 		req := httptest.NewRequest("GET", "http://"+host+"/", nil)
 		req.RemoteAddr = "127.0.0.1:23456"
 		req.Header.Set("X-Forwarded-Proto", "https")
@@ -818,6 +852,46 @@ func TestShopNetwork(t *testing.T) {
 	check(err)
 	_, err = shopDB.Exec(ctx, "UPDATE store_smtp_settings SET password_ciphertext=$1 WHERE id=1", oldCipher)
 	check(err)
+	oldStorefront, err := crypt.New(appsecrets.ShopKey(oldShopEnv.String("APP_KEY", ""), 32), crypt.AES256CBC)
+	check(err)
+	_, err = shopDB.Exec(ctx, "UPDATE store_smtp_settings SET revision=1, enabled=false WHERE id=1")
+	check(err)
+	confirmation := func(conn *pgx.Conn, name, outcome string) string {
+		t.Helper()
+		token := fmt.Sprintf("%x", sha256.Sum256([]byte(name)))
+		digest := fmt.Sprintf("%x", sha256.Sum256([]byte(token)))
+		email := name + "@example.test"
+		link := "http://uno.central.test/register/activation/" + token
+		var customer, id int64
+		check(conn.QueryRow(ctx, `INSERT INTO customers(first_name,last_name,email,password,active,created_at,updated_at)
+ VALUES('Test','Cliente',$1,'unused',false,now(),now()) RETURNING id`, email).Scan(&customer))
+		_, e := conn.Exec(ctx, `INSERT INTO customer_email_confirmations(customer_id,email,digest,expires_at,last_sent_at) VALUES($1,$2,$3,now()+interval '1 day',now())`, customer, email, digest)
+		check(e)
+		attempts := 0
+		if outcome != "" {
+			attempts = checkout.ReceiptAttempts
+		}
+		check(conn.QueryRow(ctx, `INSERT INTO shop_order_receipts(kind,confirmation_customer_id,attempts,next_attempt_at,created_at,payload)
+ VALUES('confirmation',$1,$2,now(),now(),jsonb_build_object('Recipient',jsonb_build_object('Email',$3::text),'Locale','it',
+ 'ConfirmationDigest',$4::text,'ConfirmationCiphertext',$5::text)) RETURNING id`, customer, attempts, email, digest, oldStorefront.EncryptString(link)).Scan(&id))
+		if outcome != "" {
+			_, e = conn.Exec(ctx, `INSERT INTO shop_order_notification_attempts(token,notification_id,number,started_at,finished_at,outcome) VALUES($1,$2,$3,now(),now(),$4)`, name, id, attempts, outcome)
+			check(e)
+		}
+		return link
+	}
+	pending := confirmation(shopDB, "pending", "")
+	recovered := confirmation(shopDB, "exhausted", "transient")
+	confirmation(shopDB, "permanent", "permanent")
+	confirmation(shopDB, "expired", "transient")
+	_, err = shopDB.Exec(ctx, `UPDATE customer_email_confirmations SET expires_at=(now() AT TIME ZONE 'UTC') +
+		CASE WHEN email='expired@example.test' THEN interval '-10 minutes' ELSE interval '10 minutes' END
+		WHERE email IN ('exhausted@example.test','expired@example.test')`)
+	check(err)
+	// Laravel stores timestamps in UTC even when PostgreSQL sessions use local time.
+	databaseName := pgx.Identifier{shopDB.Config().Database}.Sanitize()
+	_, err = shopDB.Exec(ctx, "ALTER DATABASE "+databaseName+" SET timezone TO 'Europe/Rome'")
+	check(err)
 	check(shopDB.Close(ctx))
 	if shops.RetireKeys(ctx, env) == nil {
 		t.Fatal("ritiro con rete in esecuzione")
@@ -862,6 +936,46 @@ func TestShopNetwork(t *testing.T) {
 	}
 	newDB, err := pgx.Connect(ctx, newShopEnv.String("DATABASE_URL", ""))
 	check(err)
+	_, err = newDB.Exec(ctx, "ALTER DATABASE "+databaseName+" RESET timezone")
+	check(err)
+	var excluded int
+	check(newDB.QueryRow(ctx, `SELECT count(*) FROM shop_order_receipts r JOIN customer_email_confirmations c
+		ON c.customer_id=r.confirmation_customer_id WHERE c.email IN ('expired@example.test','permanent@example.test')
+		AND r.attempts=r.attempt_limit`).Scan(&excluded))
+	if excluded != 2 {
+		t.Fatal("riattivata una conferma scaduta o con errore permanente")
+	}
+	_, err = newDB.Exec(ctx, `UPDATE store_smtp_settings SET enabled=true,host='smtp.example.test',username='fixture',sender_email='sender@example.test' WHERE id=1`)
+	check(err)
+	if !t.Run("confirmations_before_retirement", func(t *testing.T) {
+		options := bootstrap.ShopOptions()
+		options.Env = newShopEnv
+		client := laraveltest.New(t, options)
+		sent := mailtest.New(client)
+		if e := checkout.SendReceipts(client.Context()); e != nil {
+			t.Fatal(e)
+		}
+		delivered := sent.Sent[mails.CustomerActivation]()
+		if len(delivered) != 2 {
+			t.Fatalf("conferme inviate: %d", len(delivered))
+		}
+		expected := map[string]bool{pending: true, recovered: true}
+		for _, message := range delivered {
+			link := message.Mailable.URL
+			if !expected[link] {
+				t.Fatal("link di conferma alterato")
+			}
+			delete(expected, link)
+			valid, e := customerregistration.ValidConfirmation(client.Context(), strings.TrimPrefix(link, "http://uno.central.test/register/activation/"))
+			if e != nil || !valid {
+				t.Fatal("link non valido", e)
+			}
+		}
+		client.AssertDatabaseHas("shop_order_receipts", map[string]any{"attempts": checkout.ReceiptAttempts + 1, "attempt_limit": 2 * checkout.ReceiptAttempts})
+	}) {
+		t.FailNow()
+	}
+	retiredLink := confirmation(newDB, "retirement", "transient")
 	_, err = newDB.Exec(ctx, "UPDATE store_smtp_settings SET password_ciphertext='damaged' WHERE id=1")
 	check(err)
 	if shops.RetireKeys(ctx, env) == nil {
@@ -871,6 +985,15 @@ func TestShopNetwork(t *testing.T) {
 	check(err)
 	check(shops.RetireKeys(ctx, env))
 	check(shops.RetireKeys(ctx, env))
+	var retiredCipher string
+	check(newDB.QueryRow(ctx, `SELECT payload->>'ConfirmationCiphertext' FROM shop_order_receipts WHERE attempts=$1 AND attempt_limit=$2`, checkout.ReceiptAttempts, 2*checkout.ReceiptAttempts).Scan(&retiredCipher))
+	newStorefront, err := crypt.New(appsecrets.ShopKey(newShopEnv.String("APP_KEY", ""), 32), crypt.AES256CBC)
+	check(err)
+	if plain, e := newStorefront.DecryptString(retiredCipher); e != nil || plain != retiredLink {
+		t.Fatal("conferma non recuperata al ritiro")
+	}
+	_, err = newDB.Exec(ctx, "UPDATE store_smtp_settings SET enabled=false WHERE id=1")
+	check(err)
 	var resealed string
 	check(newDB.QueryRow(ctx, "SELECT password_ciphertext FROM store_smtp_settings WHERE id=1").Scan(&resealed))
 	current := appsecrets.FromEnv(newShopEnv.With(map[string]string{"SHOP_DECRYPT_KEYS": ""}), purpose)

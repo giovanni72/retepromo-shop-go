@@ -22,7 +22,7 @@ import (
 
 var Receipts = db.Table("shop_order_receipts")
 
-const ReceiptAttempts = 8
+const ReceiptAttempts = mails.ReceiptAttempts
 const TestReceiptAttempts = 3
 const ReceiptKind = "receipt"
 const paidOfflineReceiptSequence int64 = 1

@@ -21,6 +21,7 @@ import (
 )
 
 const CodeLength = 43
+const CompletedHeader = "X-Retepromo-Setup-Completed"
 const ValidFor = time.Hour
 
 var (

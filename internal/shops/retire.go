@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 
+	"app/mails"
 	"app/support/appsecrets"
 )
 
@@ -65,20 +66,10 @@ func (n *Network) retire(ctx context.Context, s Store) error {
 				return err
 			}
 		}
-		key := env.String("APP_KEY", "")
-		previous := []string{key}
-		for _, k := range env.List("SHOP_DECRYPT_KEYS") {
-			previous = append(previous, k, appsecrets.ShopKey(k, 32))
-		}
-		cipher, err := crypt.New(appsecrets.ShopKey(key, 32), crypt.AES256CBC, previous...)
-		if err != nil {
-			return errKey
-		}
-		if err = reseal(ctx, tx, cipher, "SELECT id,payload->>'ConfirmationCiphertext' FROM shop_order_receipts WHERE payload ? 'ConfirmationCiphertext' FOR UPDATE",
-			"UPDATE shop_order_receipts SET payload=jsonb_set(payload,'{ConfirmationCiphertext}',to_jsonb($1::text)) WHERE id=$2"); err != nil {
+		if err := rekeyConfirmations(ctx, tx, env, true); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, "DELETE FROM sessions; DELETE FROM shop_sessions")
+		_, err := tx.Exec(ctx, "DELETE FROM sessions; DELETE FROM shop_sessions")
 		return err
 	})
 	if err != nil {
@@ -112,6 +103,85 @@ func reseal(ctx context.Context, tx pgx.Tx, cipher *crypt.Encrypter, query, upda
 		tag, err := tx.Exec(ctx, update, cipher.EncryptString(plain), r.ID)
 		if err != nil || tag.RowsAffected() != 1 {
 			return errKey
+		}
+	}
+	return nil
+}
+
+// PrepareConfirmations runs before the scheduler starts, even if retirement is deferred.
+func PrepareConfirmations(ctx context.Context, env *config.Env) error {
+	if len(env.List("SHOP_DECRYPT_KEYS")) == 0 {
+		return nil
+	}
+	conn, err := pgx.Connect(ctx, env.String("DATABASE_URL", ""))
+	if err != nil {
+		return errors.New("database non disponibile")
+	}
+	defer conn.Close(context.Background())
+	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		return rekeyConfirmations(ctx, tx, env, false)
+	})
+}
+
+func rekeyConfirmations(ctx context.Context, tx pgx.Tx, env *config.Env, retiring bool) error {
+	// Match Laravel's UTC timestamps when using a direct pgx connection.
+	if _, err := tx.Exec(ctx, "SET LOCAL TIME ZONE 'UTC'"); err != nil {
+		return err
+	}
+	key := env.String("APP_KEY", "")
+	current, err := crypt.New(appsecrets.ShopKey(key, 32), crypt.AES256CBC)
+	if err != nil {
+		return errKey
+	}
+	var previous []string
+	for _, k := range env.List("SHOP_DECRYPT_KEYS") {
+		previous = append(previous, k, appsecrets.ShopKey(k, 32))
+	}
+	legacy, err := crypt.New(key, crypt.AES256CBC, previous...)
+	if err != nil {
+		return errKey
+	}
+	rows, err := tx.Query(ctx, `SELECT id,coalesce(payload->>'ConfirmationCiphertext','') FROM shop_order_receipts
+		WHERE kind='confirmation' AND payload ? 'ConfirmationCiphertext' FOR UPDATE`)
+	if err != nil {
+		return err
+	}
+	type confirmation struct {
+		ID    int64
+		Value string
+	}
+	records, err := pgx.CollectRows(rows, pgx.RowToStructByPos[confirmation])
+	if err != nil {
+		return err
+	}
+	for _, r := range records {
+		if _, err := current.DecryptString(r.Value); err == nil {
+			continue
+		}
+		plain, err := legacy.DecryptString(r.Value)
+		if err != nil {
+			// A corrupt message must not take the shop offline or allow retirement.
+			if retiring {
+				return errKey
+			}
+			continue
+		}
+		tag, err := tx.Exec(ctx, `UPDATE shop_order_receipts SET payload=jsonb_set(payload,'{ConfirmationCiphertext}',to_jsonb($1::text)) WHERE id=$2`, current.EncryptString(plain), r.ID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return errKey
+		}
+		// Old schedulers recorded decryption errors as transient. Keep the attempt history.
+		_, err = tx.Exec(ctx, `UPDATE shop_order_receipts AS r SET attempt_limit=attempts+$2, next_attempt_at=now()
+			FROM shop_order_notification_attempts a, customer_email_confirmations c
+			WHERE r.id=$1 AND r.sent_at IS NULL AND r.discarded_at IS NULL AND r.attempts>=r.attempt_limit
+			AND (r.lease_until IS NULL OR r.lease_until<=now())
+			AND a.notification_id=r.id AND a.number=r.attempts AND a.outcome='transient'
+			AND c.customer_id=r.confirmation_customer_id AND c.digest=r.payload->>'ConfirmationDigest' AND c.expires_at>now()`, r.ID, mails.ReceiptAttempts)
+		if err != nil {
+			return err
 		}
 	}
 	return nil

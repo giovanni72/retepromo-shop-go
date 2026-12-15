@@ -110,6 +110,9 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 	}
 	err = upgradeShop(ctx, shop, env, first, report)
 	_ = shop.Close()
+	if err == nil {
+		err = shops.PrepareConfirmations(ctx, env)
+	}
 	if err != nil {
 		admin.Close()
 		return nil, err

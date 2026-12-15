@@ -123,10 +123,12 @@ func Store(r *web.Request) *web.Response {
 	case err != nil:
 		return web.Fail(err)
 	}
+	response := web.RedirectRoute("login")
 	if svc := services.From(r); svc.Managed {
 		svc.SetupComplete.Store(true)
+		response = response.WithHeader(adminsetup.CompletedHeader, "1")
 	}
 	inertia.ClearHistory(r)
 	inertia.Flash(r, "toast", adminaccess.Text(r, "Configurazione completata. Accedi con il nuovo account.", "Setup complete. Sign in with your new account."))
-	return web.RedirectRoute("login")
+	return response
 }

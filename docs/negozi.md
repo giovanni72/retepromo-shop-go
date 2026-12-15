@@ -121,6 +121,17 @@ devono autenticarsi di nuovo e richiedere nuovi link di verifica. I processi
 HTTP non caricano lo storico in `APP_PREVIOUS_KEYS`. Fino al ritiro, i servizi
 che decifrano le credenziali e il worker possono leggere i dati precedenti.
 
+I link di attivazione della registrazione cliente sono token monouso. Prima
+di avviare lo scheduler, ogni negozio ricifra i link in coda con la chiave
+corrente della vetrina. Anche il ritiro esegue questo passaggio se il negozio
+non è ancora ripartito. La scadenza originale di 24 ore resta invariata.
+
+Durante la ricifratura, una conferma ancora valida che ha esaurito i tentativi
+con un ultimo errore transitorio riceve altri otto tentativi. Lo storico resta
+intatto. Un riavvio successivo con la stessa chiave non rinnova i tentativi.
+Gli errori permanenti restano nel registro email. Se il link è già scaduto,
+il cliente può richiedere una nuova conferma.
+
 ### Ritirare le chiavi precedenti
 
 1. Prima della manutenzione esegui un backup coordinato di registro, database e

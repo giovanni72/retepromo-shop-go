@@ -14,6 +14,8 @@ import (
 	"app/support/appsecrets"
 )
 
+const ReceiptAttempts = 8
+
 var smtpSettingsTable = db.Table("store_smtp_settings")
 
 var (

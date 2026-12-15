@@ -21,6 +21,7 @@ import (
 
 	"app/internal/shopmodules"
 	"app/internal/tenantbox"
+	"app/support/adminsetup"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 )
@@ -130,7 +131,9 @@ func (p *shopProcess) prepare(ctx context.Context) error {
 		r.Out.Header.Set(expiryHeader, strconv.FormatInt(p.access.expires.Unix(), 10))
 		p.access.mu.RUnlock()
 	}, ModifyResponse: func(res *http.Response) error {
-		if res.Request.Method == http.MethodPost && res.Request.URL.Path == "/admin/setup" && (res.StatusCode == 302 || res.StatusCode == 303) {
+		completed := res.Header.Get(adminsetup.CompletedHeader) == "1"
+		res.Header.Del(adminsetup.CompletedHeader)
+		if completed && res.Request.Method == http.MethodPost && res.Request.URL.Path == "/admin/setup" {
 			p.setupDone()
 		}
 		return nil
