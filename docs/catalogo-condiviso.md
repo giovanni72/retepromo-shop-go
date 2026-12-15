@@ -43,3 +43,15 @@ sorgente. Passati vet e due regressioni su import e libreria. Le classi IVA,
 le categorie e i marchi restano scelte locali. Le URL HTTPS esterne rimangono
 esterne. Le immagini relative del centrale prive di media registrato vengono
 rifiutate per evitare collegamenti errati. Nessun negozio attivo aggiornato.
+
+## Fase 4 — misura e audit del disco
+
+Il test Linux conta i blocchi allocati con du -s -B1 sulla radice comune
+(conta una volta sola gli inode condivisi). Controllo con tre copie reali
+cp -R --reflink=never. Il campione ha 987 digest su 1.000 prodotti.
+Centrale 212.504.576 byte, centrale più archivio 212.504.576 byte, nessun
+incremento dopo ciascun negozio. Copie di controllo 637.513.728 byte, esattamente
+tre volte la sorgente. Risparmio 75% dei blocchi media rispetto agli 850.018.304
+byte delle quattro copie. Esclusi PostgreSQL, metadati non conteggiati da du,
+backup e file personalizzati. Il risultato dipende dal filesystem. In particolare
+il mount Mac e la radice Linux della preview possono richiedere una copia comune.

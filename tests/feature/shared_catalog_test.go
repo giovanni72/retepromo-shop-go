@@ -5,7 +5,10 @@ import (
 	"go.laravel.com/laraveltest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -52,6 +55,7 @@ func TestSharedCatalogLab(t *testing.T) {
 			t.Fatal(i, e)
 		}
 	}
+	before := diskBytes(t, root)
 	for n := 1; n <= 3; n++ {
 		shop := labShop(t, n)
 		start := time.Now()
@@ -75,7 +79,37 @@ func TestSharedCatalogLab(t *testing.T) {
 			t.Fatal(e)
 		}
 		t.Log(n, names, count, time.Since(start))
+		if actual := diskBytes(t, root); actual != before {
+			t.Fatalf("shop %d added %d bytes", n, actual-before)
+		}
 	}
+	control := t.TempDir()
+	for i := range 3 {
+		dst := filepath.Join(control, strconv.Itoa(i))
+		if data, err := exec.Command("cp", "-R", "--reflink=never", source.MediaRoot, dst).CombinedOutput(); err != nil {
+			t.Fatal(err, string(data))
+		}
+	}
+	copies := diskBytes(t, control)
+	centralBytes := diskBytes(t, source.MediaRoot)
+	bundles, err := filepath.Glob(filepath.Join(source.Archive.Root, "v1", "*", "*", "original"))
+	if err != nil || len(bundles) == 0 || len(bundles) > 1000 || before >= centralBytes+copies {
+		t.Fatal(len(bundles), before, copies, err)
+	}
+	t.Logf("bundles=%d source=%d shared_total=%d control_copies=%d saved=%d", len(bundles), centralBytes, before, copies, centralBytes+copies-before)
+}
+
+func diskBytes(t *testing.T, root string) int64 {
+	t.Helper()
+	data, err := exec.Command("du", "-s", "-B1", root).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	size, err := strconv.ParseInt(strings.Fields(string(data))[0], 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return size
 }
 
 func TestCentralImportOptionsAndVisibility(t *testing.T) {
