@@ -22,6 +22,7 @@ import (
 )
 
 type activation struct {
+	skipLocalBackup                                        bool
 	root, candidate, env, keyPath, feed, expected, channel string
 	lease                                                  *os.File
 }
@@ -41,6 +42,9 @@ func deploymentCommand(action string, args []string, flags *flag.FlagSet, key *s
 		return deploymentStatus(*root)
 	}
 	var request activation
+	if action == "activate" {
+		flags.BoolVar(&request.skipLocalBackup, "skip-local-backup", false, "Salta il backup solo per la preview di sviluppo su localhost:8000")
+	}
 	flags.StringVar(&request.candidate, "candidate", "", "Directory della release già preparata")
 	flags.StringVar(&request.env, "env", "", "File di configurazione privato del servizio")
 	flags.StringVar(&request.feed, "feed", "", "Distribuzione firmata della release selezionata")
@@ -76,6 +80,9 @@ func (request activation) apply(ctx context.Context, action string) error {
 	spec, err := readDeploymentEnv(request.env)
 	if err != nil {
 		return err
+	}
+	if request.skipLocalBackup && !localPreview(request.channel, spec.values["APP_URL"]) {
+		return errors.New("backup obbligatorio fuori dalla preview locale su localhost:8000")
 	}
 	key, err := releasefeed.ReadPublicKey(request.keyPath)
 	if err != nil {
@@ -214,11 +221,6 @@ func (request activation) upgrade(ctx context.Context, state releasecontrol.Stat
 	if err != nil || !info.IsDir() || info.Mode().Perm()&0o077 != 0 {
 		return errors.New("serve una directory backups privata")
 	}
-	snapshot, err := spec.snapshot(backups)
-	if err != nil {
-		return err
-	}
-	defer os.Remove(snapshot)
 	backupName := time.Now().UTC().Format("20060102T150405Z") + "-" + rand.Text()
 	backup := filepath.Join(backups, backupName)
 	log, err := os.OpenFile(backup+".log", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -236,15 +238,24 @@ func (request activation) upgrade(ctx context.Context, state releasecontrol.Stat
 	if err := request.run(ctx, target, spec, log, appFile, "deployment-check", "plan"); err != nil {
 		return fmt.Errorf("controllo preliminare fallito: %w", err)
 	}
-	if err := request.run(ctx, state.Active, spec, log, recoveryFile, "backup", "--env", snapshot, "--output", backup); err != nil {
-		return fmt.Errorf("backup coordinato fallito: %w", err)
-	}
-	if err := request.run(ctx, state.Active, spec, log, recoveryFile, "verify", backup); err != nil {
-		return fmt.Errorf("verifica del backup fallita: %w", err)
-	}
-	state.Pending.Phase = releasecontrol.BackedUp
-	if err := releasecontrol.Save(request.root, state); err != nil {
-		return err
+	if request.skipLocalBackup {
+		fmt.Fprintln(log, "Preview locale con dati di sviluppo: backup omesso su richiesta.")
+	} else {
+		snapshot, err := spec.snapshot(backups)
+		if err != nil {
+			return err
+		}
+		defer os.Remove(snapshot)
+		if err := request.run(ctx, state.Active, spec, log, recoveryFile, "backup", "--env", snapshot, "--output", backup); err != nil {
+			return fmt.Errorf("backup coordinato fallito: %w", err)
+		}
+		if err := request.run(ctx, state.Active, spec, log, recoveryFile, "verify", backup); err != nil {
+			return fmt.Errorf("verifica del backup fallita: %w", err)
+		}
+		state.Pending.Phase = releasecontrol.BackedUp
+		if err := releasecontrol.Save(request.root, state); err != nil {
+			return err
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -346,4 +357,8 @@ func switchCurrent(root string, old, target releasecontrol.Release) error {
 		return err
 	}
 	return diskatomic.SyncDir(root)
+}
+
+func localPreview(channel, origin string) bool {
+	return channel == releasefeed.Preview && origin == "http://localhost:8000"
 }
