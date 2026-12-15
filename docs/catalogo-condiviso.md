@@ -1,5 +1,10 @@
 # Immagini del catalogo condiviso
 
+Nella [preview OrbStack](negozio-orbstack.md) il modulo Catalogo centrale 1.1.0
+è installato e attivo. Per assegnarlo a un negozio e importare prodotti segui
+la [procedura della fase 7](#fase-7--modulo-indipendente-catalogo-centrale).
+I risultati degli audit sotto descrivono le prove svolte nelle singole fasi.
+
 ## Fase 1 — inventario e audit del 15 dicembre 2026
 
 Eseguire con Python 3.11 o successivo su un archivio stabile, una volta per radice fisica.
@@ -101,23 +106,53 @@ Il centrale deve usare la nuova build della piattaforma, delle risorse Vue
 e degli strumenti di gestione dei moduli. Applicare le migrazioni del centrale
 e dei negozi. Preparare il pacchetto per la stessa piattaforma di destinazione
 con `go build -o module ./modules/central-catalog` e `shop-module pack --id
-central-catalog --version 1.0.0 --executable module --output central.rpmodule`.
+central-catalog --version 1.1.0 --executable module --output central.rpmodule`.
 Per distribuzione tramite pannello usare la firma del publisher autorizzato
 con --key e configurare l'unità del modulo nel supervisore. La prova automatica
 usa un registro CLI effimero con verifica del digest. Non installa pacchetti
 nel registro della preview.
 
 1. Nel centrale attivare il modulo e avviarne il servizio.
-2. In **Negozi** selezionare **Catalogo centrale** alla creazione o abilitare
-   l'accesso su un negozio esistente confermando la password del proprietario.
+2. In **Negozi** selezionare **Catalogo centrale** alla creazione oppure
+   aprire **Gestisci moduli** sul negozio esistente, selezionare **Catalogo centrale**
+   e confermare con la password del proprietario del centrale.
 3. Nel negozio, con permesso di scrittura prodotti, aprire **Catalogo → Catalogo
-   centrale**. Cercare per nome o modello e selezionare fino a 25 articoli
-   pubblici per pagina. Il modulo applica il ricarico percentuale intero
-   al prezzo centrale, con arrotondamento al centesimo. Gli articoli entrano
+   centrale**. Filtrare per marchio (anche **Senza marchio**), cercare per
+   nome o modello e scegliere 10, 20, 25, 50 o 100 prodotti per pagina.
+   Il browser conserva la scelta per 180 giorni. Il valore iniziale è 25.
+   Ogni nuova importazione richiede una sola classe fiscale locale attiva
+   con lo stesso nome (senza distinzione tra maiuscole e minuscole) e la
+   stessa aliquota di base attiva del centrale. Se manca o è ambigua, il
+   negozio blocca solo quel prodotto prima di creare il marchio o la bozza.
+   In **Impostazioni → Fiscalità** verificare **Aliquote** e **Classi fiscali**,
+   poi riprovare. La sincronizzazione preserva la classe fiscale locale.
+   Prima di creare la bozza, il negozio riusa il marchio collegato oppure
+   cerca una corrispondenza univoca per nome, anche nella traduzione inglese.
+   Se manca, serve il permesso di scrittura sui marchi. Il negozio importa
+   nome, slug, descrizione, ordine, traduzione inglese e logo (media
+   registrato o URL HTTPS). In caso di conflitto o errore sul prodotto
+   annulla anche la creazione del marchio. La sincronizzazione lascia
+   invariato il marchio dei prodotti già importati. La lista mostra la miniatura e il prezzo centrale, a partire dal minimo
+   delle varianti attive per gli articoli con opzioni. In importazione e sincronizzazione
+   prezzi il modulo applica uno sconto (0–100%) o un ricarico (0–1000%)
+   in percentuale intera al prezzo centrale di ogni variante o prodotto semplice, con arrotondamento al centesimo. Gli articoli entrano
    in bozza. Verificare classe IVA, categoria e prezzo prima di pubblicarli.
+   La bozza importa i campioni necessari alle varianti attive. Il colore del
+   marchio ha precedenza su quello generico. Il negozio riusa i campioni già
+   presenti e ricava le famiglie cromatiche per i filtri della vetrina.
+   Le texture condivise sono autorizzate per singolo campione.
 4. Per gli articoli collegati scegliere **Sincronizzazione**. Confermare i
    campi da sostituire. I singoli articoli sono transazionali e ripetibili.
+   Per recuperare solo i colori deselezionare le immagini e attivare soltanto
+   **Aggiorna colori e campioni cromatici**. Il negozio aggiunge i campioni
+   mancanti e aggiorna quelli del centrale ancora attivi e mai personalizzati.
+   I campioni sono condivisi tra i prodotti che li usano nel negozio.
+   Se un colore resta senza campione, il riepilogo lo segnala senza bloccare
+   l'importazione.
    La pagina invia una richiesta per articolo. Lasciarla aperta fino all'esito.
+   La finestra mostra il prodotto in lavorazione e il numero di articoli elaborati.
+   Al termine, **Vedi riepilogo** riapre gli esiti e gli eventuali errori finché
+   si rimane sulla stessa pagina e non si avvia un'altra operazione.
 5. Revocare l'accesso da **Negozi** per bloccare nuove operazioni. Il servizio
    immagini continua a usare le autorizzazioni nel database del negozio.
 

@@ -2,9 +2,14 @@ package centralimports
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
+	"time"
 
+	"go.laravel.com/cookie"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -15,9 +20,15 @@ import (
 	"app/support/catalogimport"
 )
 
+const pageSizeCookie = "retepromo_admin_central_page_size"
+
+var pageSizes = []int{10, 20, 25, 50, 100}
+
 type filters struct {
-	Search string `json:"q"`
-	After  int64  `json:"after"`
+	PerPage int    `json:"per_page"`
+	Brand   int64  `json:"brand"`
+	Search  string `json:"q"`
+	After   int64  `json:"after"`
 }
 
 type input struct {
@@ -25,6 +36,7 @@ type input struct {
 	Action  string `json:"action"`
 	Markup  int    `json:"markup"`
 	Stock   bool   `json:"stock"`
+	Colors  bool   `json:"colors"`
 	Images  bool   `json:"images"`
 	Prices  bool   `json:"prices"`
 	Restore bool   `json:"restore"`
@@ -43,14 +55,47 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	f.Search = strings.TrimSpace(f.Search)
-	if len(f.Search) > 240 || f.After < 0 {
+	if len(f.Search) > 240 || f.After < 0 || f.Brand < -1 {
 		return web.Invalid("q", "Controlla i filtri.")
 	}
-	rows, more, err := svc.Offers(r, f.Search, f.After)
+	saved := r.CookieValue(pageSizeCookie)
+	remember := f.PerPage != 0 && strconv.Itoa(f.PerPage) != saved
+	if f.PerPage == 0 {
+		f.PerPage, _ = strconv.Atoi(saved)
+		if !slices.Contains(pageSizes, f.PerPage) {
+			f.PerPage = 25
+		}
+	} else if !slices.Contains(pageSizes, f.PerPage) {
+		return web.Abort(400)
+	}
+	page, err := svc.Offers(r, f.Search, f.Brand, f.After, f.PerPage)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Catalog/Central", inertia.Props{"items": rows, "more": more, "search": f.Search, "after": f.After})
+	response := inertia.Render("Admin/Catalog/Central", inertia.Props{
+		"perPage": f.PerPage, "pageSizes": pageSizes,
+		"items": page.Items, "more": page.More, "currency": page.Currency,
+		"brands": page.Brands, "brand": f.Brand, "search": f.Search, "after": f.After,
+	})
+	if remember {
+		preference := cookie.New(pageSizeCookie, strconv.Itoa(f.PerPage), 180*24*time.Hour)
+		preference.Path = "/admin/catalog/central"
+		return response.WithCookie(preference)
+	}
+	return response
+}
+
+func Show(r *web.Request) *web.Response {
+	svc := services.From(r)
+	id, err := r.PathInt("product")
+	if err != nil || id <= 0 || !svc.CentralEnabled() {
+		return web.Abort(404)
+	}
+	path, err := svc.Central.Thumbnail(r, id)
+	if err != nil {
+		return web.Abort(404)
+	}
+	return web.File(path).WithHeader("Content-Type", "image/png").WithHeader("Cache-Control", "private, max-age=120").WithHeader("X-Content-Type-Options", "nosniff")
 }
 
 func Store(r *web.Request) *web.Response {
@@ -62,20 +107,25 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if f.ID <= 0 || f.Markup < 0 || f.Markup > 1000 || (f.Action != "import" && f.Action != "sync") || (f.Action == "sync" && !f.Images && !f.Prices && !f.Stock) || (f.Restore && (!f.Images || f.Action != "sync")) {
-		return web.Invalid("id", "Controlla prodotto, campi e ricarico.")
+	if f.ID <= 0 || f.Markup < -100 || f.Markup > 1000 || (f.Action != "import" && f.Action != "sync") || (f.Action == "sync" && !f.Images && !f.Prices && !f.Stock && !f.Colors) || (f.Restore && (!f.Images || f.Action != "sync")) {
+		return web.Invalid("id", "Controlla prodotto, campi e percentuale.")
 	}
 	if svc.ModuleCentral.Ready(r) != nil {
 		return web.Abort(503)
 	}
-	p, err := svc.Offer(r, f.ID, f.Markup)
+	var sync *catalogimport.SyncOptions
+	if f.Action == "sync" {
+		sync = &catalogimport.SyncOptions{Images: f.Images, Stock: f.Stock, Prices: f.Prices, Restore: f.Restore, Colors: f.Colors}
+	}
+	p, err := svc.Offer(r, f.ID, f.Markup, sync)
 	if err != nil {
-		return web.Invalid("id", "Prodotto non disponibile. Controlla immagini e ricarico.")
+		return web.Invalid("id", "Prodotto non disponibile. Controlla immagini e percentuale.")
 	}
 	if !svc.CentralEnabled() {
 		return web.Abort(404)
 	}
 	created := false
+	missing := []string{}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		role, e := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite)
 		if e != nil {
@@ -84,14 +134,26 @@ func Store(r *web.Request) *web.Response {
 		if f.Restore && !role.Has(adminaccess.MediaRead) {
 			return catalog.Invalid("restore", "Serve il permesso di lettura dei media.")
 		}
-		if f.Action == "sync" {
-			return p.Sync(ctx, catalogimport.SyncOptions{Images: f.Images, Stock: f.Stock, Prices: f.Prices, Restore: f.Restore})
+		if sync != nil {
+			e = p.Sync(ctx, *sync)
+		} else {
+			_, created, e = p.Import(ctx)
 		}
-		_, created, e = p.Import(ctx)
+		if e == nil && (created || f.Colors && sync != nil) {
+			missing, e = p.MissingColors(ctx)
+		}
 		return e
 	})
+	if errors.Is(err, catalogimport.ErrTaxClassMatch) {
+		return web.Invalid("tax_class_id", p.TaxClass.ImportWarning())
+	}
+	for _, problem := range []error{catalogimport.ErrBrandConflict, catalogimport.ErrBrandPermission} {
+		if errors.Is(err, problem) {
+			return web.Invalid("id", problem.Error())
+		}
+	}
 	if err != nil {
 		return web.Invalid("id", "Operazione annullata. Verifica permessi, codici, varianti, valuta e modalità IVA.")
 	}
-	return web.JSON(map[string]bool{"created": created}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"created": created, "missing_colors": missing}).WithHeader("Cache-Control", "no-store")
 }

@@ -67,6 +67,7 @@ func adminCatalog(route *routing.Router) {
 		route.Get("/products", products.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead)).Name("catalog.products")
 		route.Get("/products/new", products.Create).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
 		route.Get("/central", centralimports.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Get("/central/{product}/thumbnail", centralimports.Show).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
 		route.Post("/central", centralimports.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite), middleware.ThrottlePerMinute(120).WithBucket("central-catalog")).Limits(web.Limits{Body: 4096})
 		route.Get("/products/import", products.ImportPage).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
 		route.Post("/products/import/preview", products.ImportPreview).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite)).Limits(web.Limits{Body: 8 * products.ImportLimit})

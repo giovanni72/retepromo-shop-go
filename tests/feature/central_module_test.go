@@ -2,16 +2,23 @@ package feature_test
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
 
 	"app/database/factories"
 	"app/internal/shopmodules"
+	"app/models"
 	"app/services"
+	"app/support/catalog"
+	"app/support/catalogimport"
 	"app/tests"
 )
 
@@ -37,6 +44,27 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	ctx := central.Context()
+	brand, err := db.Table("catalog_brands").InsertGetID(ctx, db.Values{"name": "Polo Club", "slug": "polo-club", "description": "Abbigliamento", "logo_key": "https://example.test/logo.png"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Table("catalog_brands_translations").Insert(ctx, db.Values{"entity_id": brand, "locale": "en", "name": "Polo Club", "description": "Clothing"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"brand_id": brand}); err != nil {
+		t.Fatal(err)
+	}
+	addProduct := func(model string, brandID any) int64 {
+		t.Helper()
+		next, e := db.Table("catalog_products").InsertGetID(ctx, db.Values{"name": "Polo blu", "model": model, "slug": strings.ToLower(model), "status": "published", "tax_class_id": tax, "brand_id": brandID, "price_cents": 900, "created_at": time.Now(), "updated_at": time.Now()})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return next
+	}
+	noBrand := addProduct("TEST-B", nil)
+	second := addProduct("TEST-C", brand)
 	tenant := labShop(t, 2)
 	admin := tests.AdminOnSharedDatabase(t, tenant, laraveltest.Env(map[string]string{"MANAGED_SHOP": "tenant", "SHOP_ALLOWED_MODULES": shopmodules.CentralCatalog, shopmodules.RootEnv: root}))
 	svc := services.From(admin.Context())
@@ -49,20 +77,184 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	owner := admin.Create(factories.User.State(factories.Admin))
 	admin = admin.ActingAs(&owner)
 	admin.Get(centralPath+"?q=Polo").AssertOK().AssertInertia("Admin/Catalog/Central").AssertProp("items.0.model", "TEST-A").AssertProp("centralCatalogEnabled", true)
+	admin.Get(fmt.Sprintf("%s?brand=%d&q=blu", centralPath, brand)).AssertOK().AssertProp("brands.0.name", "Polo Club").AssertProp("items.0.id", second).AssertProp("items.0.brand", "Polo Club").AssertProp("items.0.price_cents", 900).AssertProp("items.0.has_options", false)
+	variable := catalogimport.CentralProduct{TaxClass: catalogimport.CentralTaxClass{Name: "IVA 22% · IT", BasisPoints: 2200}, ID: 99, Item: catalogimport.Product{
+		Translation: catalog.Translation{Name: "Felpa"}, Model: "FELPA", Slug: "felpa", MinimumQuantity: 1, Packs: 1, NamedAxes: []string{"Taglia"},
+		Variants: []catalogimport.Variant{
+			{SKU: "FELPA-L", ValueNames: []string{"L"}, Price: "18.00", Active: true},
+			{SKU: "FELPA-M", ValueNames: []string{"M"}, Price: "14.34", Active: true},
+			{SKU: "FELPA-S", ValueNames: []string{"S"}, Price: "1.00", Active: false},
+		},
+	}}
+	variableID, _, err := variable.Import(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Table("catalog_products").WhereEq("id", variableID).Update(ctx, db.Values{"status": "published", "tax_class_id": tax, "brand_id": brand, "price_cents": 0}); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(fmt.Sprintf("%s?brand=%d&q=FELPA", centralPath, brand)).AssertOK().
+		AssertProp("items.0.has_options", true).AssertProp("items.0.variants", 2).AssertProp("items.0.price_cents", 1434)
+	rootMedia := t.TempDir()
+	svc.Central.Source.MediaRoot = rootMedia
+	if err = os.Mkdir(filepath.Join(rootMedia, "photo"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(rootMedia, "photo", "thumbnail.png"), []byte("preview"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fileID, err := db.Table("media_files").InsertGetID(ctx, db.Values{"folder_id": 1, "name": "photo", "storage_key": "photo", "content_type": "image/png", "width": 1, "height": 1, "byte_size": 7, "created_at": time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Table("catalog_products").WhereEq("id", noBrand).Update(ctx, db.Values{"media_id": fileID}); err != nil {
+		t.Fatal(err)
+	}
+	thumb := fmt.Sprintf("%s/%d/thumbnail", centralPath, noBrand)
+	admin.Get(centralPath+"?brand=-1").AssertProp("items.0.id", noBrand).AssertProp("items.0.thumbnail", thumb)
+	admin.Get(thumb).AssertOK().AssertHeader("Content-Type", "image/png")
+	admin.NewBrowser().ActingAs(&guest).Get(thumb).AssertForbidden()
+	if _, err = db.Table("catalog_products").WhereEq("id", noBrand).Update(ctx, db.Values{"status": "draft"}); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(thumb).AssertStatus(404)
+	if err = db.Table("catalog_brands").Insert(admin.Context(), db.Values{"name": "Altro", "slug": "altro"}); err != nil {
+		t.Fatal(err)
+	}
 	data := map[string]any{"id": id, "action": "import", "markup": 1001}
 	admin.PostJSON(centralPath, data).AssertUnprocessable()
+	data["markup"] = -101
+	admin.PostJSON(centralPath, data).AssertUnprocessable()
 	data["markup"] = 20
+	const roles = "/admin/settings/roles"
+	admin.PostJSON(roles, map[string]any{"name": "Solo prodotti", "permissions": []string{"products.write"}}).AssertRedirect(roles)
+	roleID := catalogID(t, admin, "admin_roles", "name", "Solo prodotti")
+	delegate := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &roleID
+	}))
+	operator := admin.NewBrowser().ActingAs(&delegate)
+	operator.PostJSON(centralPath, data).AssertUnprocessable().AssertJSONPath("errors.id.0", catalogimport.ErrBrandPermission.Error())
+	invalid := addProduct("invalid-model", brand)
+	admin.PostJSON(centralPath, map[string]any{"id": invalid, "action": "import"}).AssertUnprocessable()
+	admin.AssertDatabaseCount("catalog_central_brands", 0)
+	admin.AssertDatabaseCount("catalog_brands", 1)
 	admin.PostJSON(centralPath, data).AssertOK().AssertJSONPath("created", true)
 	admin.PostJSON(centralPath, data).AssertOK().AssertJSONPath("created", false)
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-A", "price_cents": 1559, "status": "draft"})
+	localBrand := catalogID(t, admin, "catalog_brands", "slug", "polo-club")
+	admin.AssertDatabaseHas("catalog_brands", db.Values{"id": localBrand, "description": "Abbigliamento", "logo_key": "https://example.test/logo.png"})
+	admin.AssertDatabaseHas("catalog_brands_translations", db.Values{"entity_id": localBrand, "description": "Clothing"})
+	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-A", "brand_id": localBrand})
+	if _, err = db.Table("catalog_brands").WhereEq("id", localBrand).Update(admin.Context(), db.Values{"name": "Nome locale"}); err != nil {
+		t.Fatal(err)
+	}
+	operator.PostJSON(centralPath, map[string]any{"id": second, "action": "import"}).AssertOK()
+	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-C", "brand_id": localBrand})
+	admin.AssertDatabaseHas("catalog_brands", db.Values{"id": localBrand, "name": "Nome locale"})
+	admin.AssertDatabaseCount("catalog_central_brands", 1)
+	existing, err := db.Table("catalog_brands").InsertGetID(ctx, db.Values{"name": "ALTRO", "slug": "altro-centrale"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := addProduct("TEST-D", existing)
+	operator.PostJSON(centralPath, map[string]any{"id": other, "action": "import"}).AssertOK()
+	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-D", "brand_id": catalogID(t, admin, "catalog_brands", "slug", "altro")})
+	admin.AssertDatabaseCount("catalog_brands", 2)
 	local := catalogID(t, admin, "catalog_products", "model", "TEST-A")
 	admin.Get(centralPath).AssertProp("items.0.local_id", local)
+	admin.PostJSON(centralPath, map[string]any{"id": variableID, "action": "import", "markup": -10}).AssertOK()
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": "FELPA-M", "price_cents": 1291})
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": "FELPA-L", "price_cents": 1620})
 	data["action"] = "sync"
 	data["prices"] = true
+	data["markup"] = -20
+	admin.PostJSON(centralPath, data).AssertOK()
+	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-A", "price_cents": 1039})
 	data["markup"] = 0
 	admin.PostJSON(centralPath, data).AssertOK()
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-A", "price_cents": 1299})
+	admin.Get(centralPath).AssertProp("perPage", 25)
+	var cursor int64
+	for i := 1; i <= 11; i++ {
+		productID := addProduct(fmt.Sprintf("TEST-PAGE-%02d", i), brand)
+		if i == 10 {
+			cursor = productID
+		}
+	}
+	filter := fmt.Sprintf("%s?brand=%d&q=TEST-PAGE", centralPath, brand)
+	admin.Get(filter+"&per_page=10").AssertProp("perPage", 10).AssertProp("more", true).AssertProp("items.9.id", cursor)
+	admin.Get(fmt.Sprintf("%s&after=%d", filter, cursor)).AssertProp("perPage", 10).AssertProp("more", false).AssertProp("items.0.model", "TEST-PAGE-11")
+	admin.Get(filter+"&per_page=100").AssertProp("more", false).AssertProp("items.10.model", "TEST-PAGE-11")
+	admin.Get(filter + "&per_page=999").AssertStatus(400)
 	svc.ModuleCentral = nil
 	admin.PostJSON(centralPath, data).AssertStatus(404)
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": local, "model": "TEST-A"})
+}
+
+func TestCentralImportRequiresMatchingLocalTaxClass(t *testing.T) {
+	root := os.Getenv("CENTRAL_TEST_ROOT")
+	if root == "" {
+		t.Skip("run scripts/test-central-module.sh")
+	}
+	central := tests.New(t)
+	tenant := labShop(t, 3)
+	admin := tests.AdminOnSharedDatabase(t, tenant, laraveltest.Env(map[string]string{"MANAGED_SHOP": "tenant", "SHOP_ALLOWED_MODULES": shopmodules.CentralCatalog, shopmodules.RootEnv: root}))
+	services.From(admin.Context()).Central = &services.CentralCatalog{Context: func(context.Context) context.Context { return central.Context() }}
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	ctx := central.Context()
+	local := admin.Context()
+	const name = "IVA speciale"
+	add := func(ctx context.Context, table string, values db.Values) int64 {
+		t.Helper()
+		id, err := db.Table(table).InsertGetID(ctx, values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	update := func(table string, id int64, values db.Values) {
+		t.Helper()
+		if _, err := db.Table(table).WhereEq("id", id).Update(local, values); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rate := add(ctx, "catalog_tax_rates", db.Values{"name": "Centrale", "basis_points": 750})
+	class := add(ctx, "catalog_tax_classes", db.Values{"name": name, "rate_id": rate})
+	brand := add(ctx, "catalog_brands", db.Values{"name": "Test IVA", "slug": "test-iva"})
+	product := add(ctx, "catalog_products", db.Values{"model": "TEST-IVA", "name": "Test IVA", "slug": "test-iva", "brand_id": brand, "status": "published", "tax_class_id": class, "price_cents": 1200, "created_at": time.Now(), "updated_at": time.Now()})
+	data := map[string]any{"action": "import", "id": product}
+	blocked := func() {
+		t.Helper()
+		admin.PostJSON(centralPath, data).AssertUnprocessable().AssertJSONPath("errors.tax_class_id.0", "Prodotto non importato. In Impostazioni → Fiscalità verifica che ci sia una sola classe attiva «IVA speciale» con aliquota attiva del 7,50%. Configurala e riprova.")
+		admin.AssertDatabaseMissing("catalog_products", db.Values{"model": "TEST-IVA"})
+		admin.AssertDatabaseMissing("catalog_brands", db.Values{"slug": "test-iva"})
+		admin.AssertDatabaseCount("catalog_central_links", 0)
+	}
+	blocked()
+	localRate := add(local, "catalog_tax_rates", db.Values{"name": "Locale", "basis_points": 750})
+	other := add(local, "catalog_tax_classes", db.Values{"name": "Altro nome", "rate_id": localRate})
+	blocked()
+	localClass := add(local, "catalog_tax_classes", db.Values{"name": name, "rate_id": localRate})
+	if localClass == class {
+		t.Fatal("expected independent tax class IDs")
+	}
+	update("catalog_tax_rates", localRate, db.Values{"basis_points": 751})
+	blocked()
+	update("catalog_tax_rates", localRate, db.Values{"basis_points": 750, "active": false})
+	blocked()
+	update("catalog_tax_rates", localRate, db.Values{"active": true})
+	update("catalog_tax_classes", localClass, db.Values{"active": false})
+	blocked()
+	update("catalog_tax_classes", localClass, db.Values{"active": true})
+	update("catalog_tax_classes", other, db.Values{"name": "IVA SPECIALE"})
+	blocked()
+	update("catalog_tax_classes", other, db.Values{"name": "Altro nome"})
+	admin.PostJSON(centralPath, data).AssertOK().AssertJSONPath("created", true)
+	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-IVA", "status": "draft", "tax_class_id": localClass})
+	id := catalogID(t, admin, "catalog_products", "model", "TEST-IVA")
+	update("catalog_products", id, db.Values{"tax_class_id": nil})
+	admin.PostJSON(centralPath, data).AssertOK().AssertJSONPath("created", false)
+	admin.PostJSON(centralPath, map[string]any{"id": product, "action": "sync", "prices": true, "markup": 10}).AssertOK()
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "tax_class_id": nil, "price_cents": 1320})
 }

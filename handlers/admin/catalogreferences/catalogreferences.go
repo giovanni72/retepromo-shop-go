@@ -205,6 +205,15 @@ func save(r *web.Request, kind string, id int64, filters *directoryFilters) *web
 			if updated == 0 {
 				return sql.ErrNoRows
 			}
+			if kind == "brands" && input.LogoKey.Present {
+				grants := db.Table("catalog_image_grants").WhereEq("brand_id", id)
+				if logo.ImageKey != nil {
+					grants = grants.Where("digest", "<>", media.SharedHash(*logo.ImageKey))
+				}
+				if _, err := grants.Delete(ctx); err != nil {
+					return err
+				}
+			}
 		}
 		if input.English != nil {
 			return catalog.SaveReferenceEnglish(ctx, table, id, input.English)

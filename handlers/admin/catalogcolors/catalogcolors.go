@@ -150,7 +150,7 @@ func attachColors(ctx context.Context, brand int64, rows []row) error {
 		WhereRaw("(brand_id IS NULL OR brand_id = ?)", brand).
 		Select("id", "brand_id", "value_id", "code", "hex_codes", "active", "imported").
 		SelectRaw(catalog.SwatchImage + " AS image").
-		SelectRaw("COALESCE('media:' || media_id, '') AS media").SelectRaw("edited_at IS NOT NULL AS edited").Get[color](ctx)
+		SelectRaw("COALESCE('media:' || media_id, image_key, '') AS media").SelectRaw("edited_at IS NOT NULL AS edited").Get[color](ctx)
 	if err != nil {
 		return err
 	}
@@ -187,12 +187,12 @@ func Update(r *web.Request) *web.Response {
 	input.Code = strings.TrimSpace(input.Code)
 	var invalid validation.Errors
 	catalog.CheckText(&invalid, "code", input.Code, 40, false, false)
-	// Only library images: they are tracked as used and cannot be deleted while a swatch shows them.
-	image, validImage := media.ParseReference(&input.Image, func(string) bool { return false })
+	// An imported image may only be retained on the same swatch.
+	image, validImage := media.ParseReference(&input.Image, catalog.ValidImage)
 	if !validImage {
 		invalid.Add("image", "Scegli un’immagine dalla libreria.")
 	}
-	if len(input.HexCodes) > 3 || (len(input.HexCodes) == 0 && image.MediaID == nil) {
+	if len(input.HexCodes) > 3 || (len(input.HexCodes) == 0 && image.MediaID == nil && image.ImageKey == nil) {
 		invalid.Add("hex_codes", "Indica da uno a tre colori o scegli un’immagine.")
 	}
 	for i, hex := range input.HexCodes {
@@ -224,11 +224,26 @@ func Update(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		_, err := db.Exec(ctx, fmt.Sprintf(`INSERT INTO catalog_brand_colors (value_id, brand_id, code, hex_codes, media_id, active, edited_at, created_at, updated_at)
+		if image.ImageKey != nil {
+			now := date.Now(ctx)
+			count, err := db.Table("catalog_brand_colors").WhereEq("value_id", value).
+				WhereRaw("brand_id IS NOT DISTINCT FROM ?::bigint", brand).
+				WhereEq("image_key", *image.ImageKey).WhereNull("media_id").
+				Update(ctx, db.Values{"code": input.Code, "hex_codes": db.NewJSON(input.HexCodes), "active": input.Active, "edited_at": now, "updated_at": now})
+			if err == nil && count == 0 {
+				return catalog.Invalid("image", "Il campione è cambiato. Ricarica la pagina e riprova.")
+			}
+			return err
+		}
+		colorID, err := db.SelectOne[int64](ctx, fmt.Sprintf(`INSERT INTO catalog_brand_colors (value_id, brand_id, code, hex_codes, media_id, active, edited_at, created_at, updated_at)
 			VALUES (?, ?::bigint, ?, ?::jsonb, ?::bigint, ?, now(), now(), now())
 			ON CONFLICT %s DO UPDATE SET code = excluded.code, hex_codes = excluded.hex_codes, media_id = excluded.media_id,
-				image_key = NULL, active = excluded.active, edited_at = now(), updated_at = now()`, conflict(brand)),
+				image_key = NULL, active = excluded.active, edited_at = now(), updated_at = now() RETURNING id`, conflict(brand)),
 			value, brand, input.Code, db.NewJSON(input.HexCodes), image.MediaID, input.Active)
+		if err != nil {
+			return err
+		}
+		_, err = db.Table("catalog_image_grants").WhereEq("color_id", colorID).Delete(ctx)
 		return err
 	})
 	if err != nil {

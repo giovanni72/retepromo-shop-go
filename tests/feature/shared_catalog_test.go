@@ -155,7 +155,7 @@ func TestCentralImportOptionsAndVisibility(t *testing.T) {
 	shop := labShop(t, 1)
 	img := "https://example.test/variant.png"
 	item := catalogimport.Product{Translation: catalog.Translation{Name: "Polo"}, Model: "POLO", Slug: "polo", MinimumQuantity: 1, Packs: 1, NamedAxes: []string{"Taglia"}, Gallery: &[]string{img}, Variants: []catalogimport.Variant{{SKU: "POLO-M", ValueNames: []string{"M"}, Price: "15.30", Stock: 7, Active: true, ImageKey: &img}}}
-	p := catalogimport.CentralProduct{ID: 99, Item: item, ManageStock: true}
+	p := catalogimport.CentralProduct{TaxClass: catalogimport.CentralTaxClass{Name: "IVA 22% · IT", BasisPoints: 2200}, ID: 99, Item: item, ManageStock: true}
 	id, _, err := p.Import(central.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -222,7 +222,7 @@ func TestCentralImportPersonalization(t *testing.T) {
 	ctx := shop.Context()
 	url := func(name string) string { return media.SharedPrefix + strings.Repeat(name, 64) + "/original" }
 	a, b, c, d := url("a"), url("b"), url("c"), url("d")
-	p := catalogimport.CentralProduct{ID: 38, ManageStock: true, Item: catalogimport.Product{Translation: catalog.Translation{Name: "Tazza"}, Model: "TAZZA", Slug: "tazza", Price: "9.00", Stock: 45, Packs: 1, MinimumQuantity: 1, ImageKey: &a, Gallery: &[]string{b, c}}}
+	p := catalogimport.CentralProduct{TaxClass: catalogimport.CentralTaxClass{Name: "IVA 22% · IT", BasisPoints: 2200}, ID: 38, ManageStock: true, Item: catalogimport.Product{Translation: catalog.Translation{Name: "Tazza"}, Model: "TAZZA", Slug: "tazza", Price: "9.00", Stock: 45, Packs: 1, MinimumQuantity: 1, ImageKey: &a, Gallery: &[]string{b, c}}}
 	id, _, err := p.Import(ctx)
 	if err != nil {
 		t.Fatal(err)

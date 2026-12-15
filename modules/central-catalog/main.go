@@ -13,7 +13,7 @@ import (
 	"app/internal/shopmodules"
 )
 
-var version = "1.0.0"
+var version = "1.1.0"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -42,7 +42,7 @@ func run(args []string) error {
 }
 
 func prices(input shopmodules.Pricing) ([]int64, error) {
-	if input.Markup < 0 || input.Markup > 1000 || len(input.Cents) < 1 || len(input.Cents) > 2001 {
+	if input.Markup < -100 || input.Markup > 1000 || len(input.Cents) < 1 || len(input.Cents) > 2001 {
 		return nil, shopmodules.ErrCentral
 	}
 	out := make([]int64, len(input.Cents))

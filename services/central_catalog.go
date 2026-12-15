@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"go.laravel.com/db"
@@ -10,6 +11,8 @@ import (
 	"app/internal/shopmodules"
 	"app/support/catalog"
 	"app/support/catalogimport"
+	"app/support/fiscal"
+	"app/support/media"
 )
 
 type CentralCatalog struct {
@@ -27,10 +30,27 @@ type CentralRow struct {
 	Model      string `json:"model"`
 	Name       string `json:"name"`
 	PriceCents int64  `json:"price_cents"`
+	Brand      string `json:"brand"`
+	Category   string `json:"category"`
+	Thumbnail  string `json:"thumbnail"`
+	HasOptions bool   `json:"has_options"`
+	Variants   int64  `json:"variants"`
 	LocalID    int64  `json:"local_id"`
 }
 
-const CentralPage = 25
+func (c *CentralCatalog) Thumbnail(ctx context.Context, id int64) (string, error) {
+	central, done := c.read(ctx)
+	defer done()
+	product := catalog.PublicProducts.WhereEq("id", id).WhereColumn("catalog_products.media_id", "=", "media_files.id")
+	file, err := media.Images.WhereNull("trashed_at").WhereEq("purging", false).WhereExists(product).First[media.File](central)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsLocal(file.StorageKey) || filepath.Base(file.StorageKey) != file.StorageKey || file.StorageKey == "." {
+		return "", shopmodules.ErrCentral
+	}
+	return filepath.Join(c.Source.MediaRoot, file.Thumbnail()), nil
+}
 
 // Start from the central application scope without inheriting a tenant transaction or identity.
 func (c *CentralCatalog) read(parent context.Context) (context.Context, func()) {
@@ -39,54 +59,100 @@ func (c *CentralCatalog) read(parent context.Context) (context.Context, func()) 
 	return c.Context(ctx), func() { stop(); cancel() }
 }
 
-func (s *Services) Offers(ctx context.Context, search string, after int64) ([]CentralRow, bool, error) {
+type CentralOffers struct {
+	Items    []CentralRow
+	More     bool
+	Brands   []CentralBrand
+	Currency string
+}
+
+type CentralBrand struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func (s *Services) Offers(ctx context.Context, search string, brand, after int64, perPage int) (CentralOffers, error) {
+	var page CentralOffers
 	if !s.CentralEnabled() {
-		return nil, false, shopmodules.ErrCentral
+		return page, shopmodules.ErrCentral
 	}
 	central, done := s.Central.read(ctx)
 	defer done()
+	settings, err := fiscal.Load(central)
+	if err != nil {
+		return page, err
+	}
+	page.Currency = settings.Currency
+	page.Brands, err = catalog.ActiveBrands.
+		WhereExists(catalog.PublicProducts.WhereColumn("catalog_products.brand_id", "=", "catalog_brands.id")).
+		Select("id", "name").OrderByRaw("lower(name)").OrderBy("id").Get[CentralBrand](central)
+	if err != nil {
+		return page, err
+	}
 	q := catalog.PublicProducts.Where("id", ">", after)
+	if brand > 0 {
+		q = q.WhereEq("brand_id", brand)
+	} else if brand == -1 {
+		q = q.WhereNull("brand_id")
+	}
 	if search != "" {
 		pattern := catalog.ContainsPattern(search)
 		q = q.WhereRaw("(name ILIKE ? OR model ILIKE ?)", pattern, pattern)
 	}
-	rows, err := q.Select("id", "name", "model", "price_cents").OrderBy("id").Limit(CentralPage + 1).Get[CentralRow](central)
+	const hasOptions = "EXISTS (SELECT 1 FROM catalog_product_options o WHERE o.product_id = catalog_products.id)"
+	rows, err := q.Select("id", "name", "model").
+		SelectRaw(hasOptions + " AS has_options").
+		SelectRaw("CASE WHEN " + hasOptions + " THEN (SELECT min(v.price_cents) FROM catalog_variants v WHERE v.product_id = catalog_products.id AND v.active) ELSE catalog_products.price_cents END AS price_cents").
+		SelectRaw(`
+ CASE WHEN media_id IS NOT NULL THEN '/admin/catalog/central/' || id || '/thumbnail' WHEN image_key LIKE 'https://%' THEN image_key ELSE '' END AS thumbnail,
+ COALESCE((SELECT name FROM catalog_brands WHERE id=catalog_products.brand_id),'') AS brand,
+ COALESCE((SELECT name FROM catalog_categories WHERE id=catalog_products.category_id),'') AS category,
+ (SELECT count(*) FROM catalog_variants WHERE product_id=catalog_products.id AND active) AS variants`).OrderBy("id").Limit(perPage + 1).Get[CentralRow](central)
 	if err != nil {
-		return nil, false, err
+		return page, err
 	}
-	more := len(rows) > CentralPage
-	if more {
-		rows = rows[:CentralPage]
+	page.More = len(rows) > perPage
+	if page.More {
+		rows = rows[:perPage]
 	}
+	page.Items = rows
 	if len(rows) == 0 {
-		return []CentralRow{}, false, nil
+		page.Items = []CentralRow{}
+		return page, nil
 	}
 	ids := make([]int64, len(rows))
+	byID := make(map[int64]*CentralRow, len(rows))
 	for i, r := range rows {
+		if !catalog.ValidImage(r.Thumbnail) {
+			rows[i].Thumbnail = ""
+		}
 		ids[i] = r.ID
+		byID[r.ID] = &rows[i]
 	}
 	links, err := db.Table("catalog_central_links").WhereIn("central_id", ids).SelectRaw("central_id AS id, product_id AS local_id").Get[CentralRow](ctx)
 	if err != nil {
-		return nil, false, err
+		return page, err
 	}
 	for _, link := range links {
-		for i, r := range rows {
-			if r.ID == link.ID {
-				rows[i].LocalID = link.LocalID
-			}
-		}
+		byID[link.ID].LocalID = link.LocalID
 	}
-	return rows, more, nil
+	return page, nil
 }
 
-func (s *Services) Offer(ctx context.Context, id int64, markup int) (catalogimport.CentralProduct, error) {
+func (s *Services) Offer(ctx context.Context, id int64, markup int, sync *catalogimport.SyncOptions) (catalogimport.CentralProduct, error) {
 	if !s.CentralEnabled() {
 		return catalogimport.CentralProduct{}, shopmodules.ErrCentral
 	}
 	central, done := s.Central.read(ctx)
 	defer done()
-	p, err := s.Central.Source.Export(central, id)
-	if err != nil {
+	var p catalogimport.CentralProduct
+	var err error
+	if sync != nil {
+		p, err = s.Central.Source.ExportForSync(central, id, *sync)
+	} else {
+		p, err = s.Central.Source.Export(central, id)
+	}
+	if err != nil || (sync != nil && !sync.Prices) {
 		return p, err
 	}
 	fields := []*string{&p.Item.Price}

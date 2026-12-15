@@ -41,7 +41,7 @@ digest=$("$work/tool" pack --id product-configurator --version 4.0.0 --executabl
 "$work/tool" run --root "$NETWORK_TEST_MODULES" --id product-configurator &
 config_worker=$!
 go build -o "$work/central" ./modules/central-catalog
-digest=$("$work/tool" pack --id central-catalog --version 1.0.0 --executable "$work/central" --output "$work/central.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+digest=$("$work/tool" pack --id central-catalog --version 1.1.0 --executable "$work/central" --output "$work/central.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
 "$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/central.rpmodule" --expect "$digest" >/dev/null
 "$work/tool" enable --root "$NETWORK_TEST_MODULES" --id central-catalog >/dev/null
 "$work/tool" run --root "$NETWORK_TEST_MODULES" --id central-catalog &

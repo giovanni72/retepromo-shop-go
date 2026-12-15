@@ -4,7 +4,15 @@
 
 Il negozio esistente può gestire altri negozi dal pannello del proprietario.
 Ogni dominio o sottodominio riceve un database nuovo e un setup indipendente.
-La funzione è opzionale. Leggi la [guida al centrale e alla creazione dei negozi](docs/negozi.md).
+La [guida ai negozi](docs/negozi.md) descrive il setup assistito, la consegna
+e l’eliminazione con backup completo, solo database o senza backup.
+Da **Negozi → Gestisci moduli** puoi modificare le assegnazioni prima e dopo
+la consegna. Ogni negozio può vendere senza moduli aggiuntivi.
+
+Il [Catalogo centrale](docs/catalogo-condiviso.md) importa i dati nel database
+del negozio e condivide le immagini identiche. Funziona anche senza configuratore
+prodotti o Koala. [Stripe per negozio](docs/negozi.md#stripe-per-negozio)
+usa credenziali dedicate e può restare inattivo nel centrale.
 
 ## RetePromo Shop Go · Installazione locale
 
@@ -533,6 +541,9 @@ la configurazione con `nginx -t` prima di ricaricarla. Il frammento server e
 la pagina HTML generata condividono la stessa policy di sicurezza.
 
 ### Moduli nativi installabili
+
+Per un negozio gestito dal centrale segui la [procedura di assegnazione](docs/negozi.md#gestione-di-un-negozio-esistente).
+Le istruzioni Stripe qui sotto riguardano il negozio singolo o il centrale.
 
 La build base restituisce `compiled_modules: []` in `build-info`. Compila
 Stripe separatamente per il sistema operativo e l’architettura del negozio,

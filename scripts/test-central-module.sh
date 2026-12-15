@@ -12,7 +12,7 @@ trap cleanup EXIT
 export CENTRAL_TEST_ROOT="$lab/modules"
 go build -o "$lab/tool" ./cmd/shop-module
 go build -o "$lab/module" ./modules/central-catalog
-digest=$("$lab/tool" pack --id central-catalog --version 1.0.0 --executable "$lab/module" --output "$lab/central.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+digest=$("$lab/tool" pack --id central-catalog --version 1.1.0 --executable "$lab/module" --output "$lab/central.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
 "$lab/tool" install --root "$CENTRAL_TEST_ROOT" --artifact "$lab/central.rpmodule" --expect "$digest" >/dev/null
 "$lab/tool" enable --root "$CENTRAL_TEST_ROOT" --id central-catalog >/dev/null
 "$lab/tool" run --root "$CENTRAL_TEST_ROOT" --id central-catalog &

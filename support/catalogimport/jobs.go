@@ -377,7 +377,7 @@ func processItem(ctx context.Context, job Job, item Item, product Product, canRe
 			ctx = operationlog.WithActor(ctx, *job.OwnerID)
 		}
 		id, err := operationlog.TransactionValue(ctx, func(tx context.Context) (int64, error) {
-			if err := resolveNamedOptions(tx, &product); err != nil {
+			if err := resolveNamedOptions(tx, &product, nil); err != nil {
 				return 0, err
 			}
 			plan, err := planProduct(tx, product, nil, canReadMedia)

@@ -1,25 +1,58 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import CentralImportProgress, { type CatalogBatch } from '../../../components/admin/CentralImportProgress.vue';
+import ProductThumbnail from '../../../components/admin/ProductThumbnail.vue';
 import Card from '../../../components/Card.vue';
 import Button from '../../../components/Button.vue';
 import { jsonRequest } from '../../../types/requests';
 
-type Row = { id: number; name: string; model: string; local_id: number };
-const props = defineProps<{ items: Row[]; more: boolean; search: string; after: number }>();
+type Row = {
+    id: number;
+    name: string;
+    model: string;
+    brand: string;
+    category: string;
+    variants: number;
+    thumbnail: string;
+    has_options: boolean;
+    price_cents: number;
+    local_id: number;
+};
+const props = defineProps<{
+    items: Row[];
+    perPage: number;
+    pageSizes: number[];
+    brands: { id: number; name: string }[];
+    brand: number;
+    currency: string;
+    more: boolean;
+    search: string;
+    after: number;
+}>();
 setLayoutProps({ title: 'Catalogo centrale' });
 const path = '/admin/catalog/central';
+const size = ref(props.perPage);
 const query = ref(props.search);
+const brand = ref(props.brand);
+const money = computed(() => new Intl.NumberFormat('it-IT', { style: 'currency', currency: props.currency }));
 const action = ref<'import' | 'sync'>('import');
-const markup = ref(0);
+const adjustment = ref<'markup' | 'discount'>('markup');
+const percent = ref<number | ''>(0);
+const limit = computed(() => (adjustment.value === 'discount' ? 100 : 1000));
+const markup = computed(() => (adjustment.value === 'discount' ? -1 : 1) * Number(percent.value));
+const validPercent = computed(
+    () => percent.value !== '' && Number.isInteger(percent.value) && percent.value >= 0 && percent.value <= limit.value,
+);
 const images = ref(true);
+const colors = ref(false);
 const stock = ref(false);
 const prices = ref(false);
 const restore = ref(false);
 const selected = ref<number[]>([]);
 const busy = ref(false);
-const progress = ref('');
-const failures = ref<string[]>([]);
+const batch = ref<CatalogBatch | null>(null);
+const showProgress = ref(false);
 const eligible = computed(() =>
     props.items.filter((row) => (action.value === 'import' ? !row.local_id : !!row.local_id)),
 );
@@ -27,10 +60,29 @@ const disabled = computed(
     () =>
         busy.value ||
         !selected.value.length ||
-        (action.value === 'sync' && !images.value && !stock.value && !prices.value),
+        ((action.value === 'import' || prices.value) && !validPercent.value) ||
+        (action.value === 'sync' && !images.value && !colors.value && !stock.value && !prices.value),
 );
 function visit(after = 0) {
-    router.get(path, { q: query.value.trim(), after });
+    busy.value = true;
+    router.get(
+        path,
+        {
+            q: query.value.trim(),
+            brand: brand.value,
+            per_page: size.value,
+            after: query.value.trim() === props.search && brand.value === props.brand ? after : 0,
+        },
+        {
+            preserveState: true,
+            onSuccess: () => {
+                selected.value = [];
+                batch.value = null;
+                restore.value = false;
+            },
+            onFinish: () => (busy.value = false),
+        },
+    );
 }
 async function submit() {
     if (disabled.value) return;
@@ -45,51 +97,101 @@ async function submit() {
         )
     )
         return;
-    busy.value = true;
-    failures.value = [];
-    let done = 0;
     const list = eligible.value.filter((row) => selected.value.includes(row.id));
+    if (!list.length) return;
+    busy.value = true;
+    batch.value = { sync, total: list.length, current: list[0], completed: 0, skipped: 0, failures: [], warnings: [] };
+    showProgress.value = true;
     for (const row of list) {
-        progress.value = `Elaborazione di ${row.model} · ${done + failures.value.length + 1} di ${list.length}`;
+        batch.value.current = row;
         try {
-            await jsonRequest(path, 'post', {
+            const result = await jsonRequest<{ created: boolean; missing_colors: string[] | null }>(path, 'post', {
                 id: row.id,
                 action: action.value,
                 markup: !sync || prices.value ? markup.value : 0,
                 stock: stock.value,
                 images: images.value,
+                colors: sync && colors.value,
                 prices: prices.value,
                 restore: replace,
             });
-            done++;
+            if (sync || result.created) batch.value.completed++;
+            else batch.value.skipped++;
+            if (result.missing_colors?.length) {
+                batch.value.warnings.push(row.model + ' · Colori senza campione: ' + result.missing_colors.join(', '));
+            }
         } catch (e) {
-            failures.value.push(row.model + ' · ' + (e instanceof Error ? e.message : 'Operazione non riuscita'));
+            batch.value.failures.push(row.model + ' · ' + (e instanceof Error ? e.message : 'Operazione non riuscita'));
         }
     }
     selected.value = [];
     restore.value = false;
-    progress.value = `Completati ${done} di ${list.length} prodotti.`;
+    batch.value.current = null;
     router.reload({ only: ['items', 'more'], onFinish: () => (busy.value = false) });
 }
 </script>
 
 <template>
     <Head title="Catalogo centrale" />
-    <div class="mx-auto grid max-w-6xl gap-5">
+    <CentralImportProgress v-if="batch && showProgress" :batch="batch" @close="showProgress = false" />
+    <div class="w-full min-w-0">
         <Card title="Prodotti del catalogo centrale">
-            <form class="flex flex-wrap gap-2" @submit.prevent="visit()">
-                <input
-                    v-model="query"
-                    type="search"
-                    aria-label="Cerca per nome o modello"
-                    placeholder="Cerca per nome o modello"
-                    maxlength="120"
-                    class="min-w-0 grow rounded-lg border border-zinc-300 px-3 py-2 text-sm"
-                    :disabled="busy"
-                />
-                <Button type="submit" variant="secondary" :disabled="busy">Cerca</Button>
+            <form
+                class="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
+                @submit.prevent="visit()"
+            >
+                <label class="grid min-w-0 gap-1 text-sm font-medium"
+                    >Marchio
+                    <select
+                        v-model="brand"
+                        class="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 font-normal"
+                        :disabled="busy"
+                        @change="visit()"
+                    >
+                        <option :value="0">Tutti i marchi</option>
+                        <option :value="-1">Senza marchio</option>
+                        <option v-for="option in brands" :key="option.id" :value="option.id">{{ option.name }}</option>
+                    </select></label
+                >
+                <label class="grid gap-1 text-sm font-medium"
+                    >Nome o modello
+                    <input
+                        v-model="query"
+                        type="search"
+                        aria-label="Cerca per nome o modello"
+                        placeholder="Cerca per nome o modello"
+                        maxlength="120"
+                        class="h-10 min-w-0 rounded-lg font-normal border border-zinc-300 px-3 py-2 text-sm"
+                        :disabled="busy"
+                    />
+                </label>
+                <label class="grid gap-1 text-sm font-medium"
+                    >Prodotti per pagina
+                    <select
+                        v-model="size"
+                        class="h-10 rounded-lg border border-zinc-300 bg-white px-3 font-normal"
+                        :disabled="busy"
+                        @change="visit()"
+                    >
+                        <option v-for="n in pageSizes" :key="n" :value="n">{{ n }}</option>
+                    </select>
+                </label>
+                <div class="flex gap-2">
+                    <Button type="submit" variant="secondary" :disabled="busy">Cerca</Button>
+                    <Button
+                        v-if="brand || query || search || props.brand"
+                        variant="text"
+                        :disabled="busy"
+                        @click="
+                            query = '';
+                            brand = 0;
+                            visit();
+                        "
+                        >Azzera</Button
+                    >
+                </div>
             </form>
-            <fieldset :disabled="busy" class="grid gap-4 text-sm">
+            <fieldset :disabled="busy" class="grid min-w-0 gap-3 border-t border-zinc-100 pt-4 text-sm">
                 <div class="flex flex-wrap gap-2">
                     <Button
                         :variant="action === 'import' ? 'primary' : 'secondary'"
@@ -110,9 +212,10 @@ async function submit() {
                         >Sincronizzazione</Button
                     >
                 </div>
-                <p v-if="action === 'import'">
-                    I prodotti saranno salvati in bozza con varianti attive e immagini condivise. Prima di pubblicarli
-                    verifica prezzi, categoria e classe IVA.
+                <p v-if="action === 'import'" class="text-zinc-600">
+                    Per importare un prodotto serve una classe fiscale attiva con lo stesso nome e la stessa aliquota
+                    del centrale. Il negozio importa i marchi e i campioni colore mancanti e salva i prodotti in bozza
+                    con varianti attive e immagini condivise. Prima di pubblicarli verifica prezzi e categoria.
                 </p>
                 <div v-else class="grid gap-2">
                     <label
@@ -123,31 +226,55 @@ async function submit() {
                         ><input v-model="restore" type="checkbox" /> Ripristina anche le foto personalizzate, incluse
                         galleria e varianti</label
                     >
+                    <label
+                        ><input v-model="colors" type="checkbox" /> Aggiorna colori e campioni cromatici mantenendo le
+                        personalizzazioni locali</label
+                    >
                     <label><input v-model="stock" type="checkbox" /> Sostituisci le giacenze gestite</label>
                     <label><input v-model="prices" type="checkbox" /> Sostituisci i prezzi di vendita</label>
                 </div>
                 <form class="grid gap-3" @submit.prevent="submit">
-                    <label v-if="action === 'import' || prices" class="flex flex-wrap items-center gap-2"
-                        >Ricarico sul prezzo centrale (%)
-                        <input
-                            v-model.number="markup"
-                            type="number"
-                            min="0"
-                            max="1000"
-                            required
-                            class="w-24 rounded-lg border border-zinc-300 p-2"
-                    /></label>
+                    <div v-if="action === 'import' || prices" class="flex flex-wrap items-center gap-2">
+                        <label for="price-adjustment" class="font-medium">Sul prezzo centrale</label>
+                        <select
+                            id="price-adjustment"
+                            v-model="adjustment"
+                            class="h-10 rounded-lg border border-zinc-300 bg-white px-3"
+                        >
+                            <option value="markup">Ricarico</option>
+                            <option value="discount">Sconto</option>
+                        </select>
+                        <label class="flex items-center gap-2">
+                            <input
+                                v-model.number="percent"
+                                aria-label="Percentuale"
+                                type="number"
+                                min="0"
+                                :max="limit"
+                                step="1"
+                                required
+                                class="h-10 w-24 rounded-lg border border-zinc-300 p-2"
+                            />
+                            %
+                        </label>
+                        <span v-if="!validPercent" role="alert" class="text-red-700"
+                            >Inserisci un intero da 0 a {{ limit }}.</span
+                        >
+                        <span v-else-if="markup === -100" class="text-amber-900">Tutti i prezzi saranno azzerati.</span>
+                        <span v-else-if="!markup" class="text-zinc-500">Prezzi invariati rispetto al centrale</span>
+                    </div>
                     <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-zinc-50 p-3">
                         <label
                             ><input
                                 type="checkbox"
+                                class="size-4 align-middle accent-mare-700"
                                 :checked="!!eligible.length && selected.length === eligible.length"
                                 :disabled="!eligible.length"
                                 @change="
                                     selected = selected.length === eligible.length ? [] : eligible.map((row) => row.id)
                                 "
                             />
-                            Seleziona disponibili in pagina</label
+                            Seleziona disponibili ({{ eligible.length }} su {{ items.length }} in pagina)</label
                         >
                         <Button type="submit" :disabled="disabled"
                             >{{ action === 'import' ? 'Importa in bozza' : 'Sincronizza' }} ({{
@@ -155,33 +282,101 @@ async function submit() {
                             }})</Button
                         >
                     </div>
-                    <p role="status">{{ progress }}</p>
-                    <ul v-if="failures.length" role="alert" class="text-red-700">
-                        <li v-for="error in failures" :key="error">{{ error }}</li>
-                    </ul>
-                    <p v-if="!items.length">Nessun prodotto pubblicato corrisponde alla ricerca.</p>
                     <div
-                        v-for="row in items"
-                        :key="row.id"
-                        class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3"
+                        v-if="batch && !batch.current"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-1"
+                        :class="
+                            batch.failures.length || batch.warnings.length
+                                ? 'bg-amber-50 text-amber-900'
+                                : 'bg-mare-500/10 text-mare-800'
+                        "
                     >
-                        <label class="flex min-w-0 items-center gap-3"
-                            ><input
-                                v-model="selected"
-                                type="checkbox"
-                                :disabled="!eligible.includes(row)"
-                                :value="row.id"
-                            /><span class="break-words"
-                                ><strong class="block text-zinc-900">{{ row.name }}</strong>{{ row.model }}</span
-                            ></label
+                        <span
+                            >{{ batch.sync ? 'Sincronizzati' : 'Importati in bozza' }} {{ batch.completed }} su
+                            {{ batch.total
+                            }}<span v-if="batch.warnings.length"> · Avvisi {{ batch.warnings.length }}</span
+                            ><span v-if="batch.failures.length"> · Errori {{ batch.failures.length }}</span></span
                         >
-                        <Link
-                            v-if="row.local_id && !busy"
-                            :href="'/admin/catalog/products/' + row.local_id"
-                            class="text-mare-800 underline"
-                            >Apri prodotto locale</Link
+                        <Button variant="text" size="sm" @click="showProgress = true">Vedi riepilogo</Button>
+                    </div>
+                    <p v-if="!items.length">Nessun prodotto pubblicato corrisponde alla ricerca.</p>
+                    <div v-else class="divide-y divide-zinc-100">
+                        <div
+                            class="hidden grid-cols-[1rem_4rem_minmax(0,2fr)_minmax(0,1fr)_6rem_7rem_8rem] gap-3 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-600 lg:grid"
                         >
-                        <span v-else-if="!row.local_id" class="text-zinc-500">Da importare</span>
+                            <span><span class="sr-only">Selezione</span></span
+                            ><span class="text-center">Immagine</span><span>Prodotto e modello</span
+                            ><span>Marchio e categoria</span><span class="text-right">Varianti attive</span
+                            ><span class="text-right">Prezzo centrale</span><span class="text-right">Nel negozio</span>
+                        </div>
+                        <div
+                            v-for="row in items"
+                            :key="row.id"
+                            class="grid grid-cols-2 items-center gap-2 rounded-md px-3 py-3 hover:bg-zinc-50 lg:grid-cols-[1rem_4rem_minmax(0,2fr)_minmax(0,1fr)_6rem_7rem_8rem] lg:gap-3"
+                            :class="{ 'bg-mare-50': selected.includes(row.id) }"
+                        >
+                            <div
+                                class="col-span-2 grid grid-cols-[1rem_4rem_minmax(0,1fr)] items-center gap-3 lg:contents"
+                            >
+                                <input
+                                    :id="`central-product-${row.id}`"
+                                    v-model="selected"
+                                    type="checkbox"
+                                    class="size-4 enabled:cursor-pointer accent-mare-700"
+                                    :disabled="!eligible.includes(row)"
+                                    :value="row.id"
+                                />
+                                <div class="grid place-items-center">
+                                    <ProductThumbnail :src="row.thumbnail" :name="row.name" />
+                                </div>
+                                <label
+                                    :for="`central-product-${row.id}`"
+                                    class="min-w-0 break-words"
+                                    :class="{ 'cursor-pointer': eligible.includes(row) }"
+                                >
+                                    <strong class="block font-semibold text-zinc-900">{{ row.name }}</strong
+                                    ><span class="text-xs text-zinc-500">{{ row.model }}</span></label
+                                >
+                            </div>
+                            <div class="col-span-2 min-w-0 break-words lg:col-span-1">
+                                <span class="block font-medium">{{ row.brand || 'Senza marchio' }}</span
+                                ><span class="text-xs text-zinc-500">{{ row.category || 'Senza categoria' }}</span>
+                            </div>
+                            <span class="tabular-nums lg:text-right"
+                                ><span class="lg:hidden">Varianti attive · </span>{{ row.variants }}</span
+                            >
+                            <span class="text-right font-medium tabular-nums"
+                                ><span class="text-xs font-normal lg:hidden">Centrale · </span
+                                >{{ row.has_options ? 'Da ' : '' }}{{ money.format(row.price_cents / 100) }}
+                                <span
+                                    v-if="
+                                        (action === 'import' || prices) &&
+                                        validPercent &&
+                                        markup &&
+                                        eligible.includes(row)
+                                    "
+                                    class="block text-xs text-mare-800"
+                                    >Con {{ adjustment === 'discount' ? 'sconto' : 'ricarico' }}
+                                    {{ row.has_options ? 'da ' : ''
+                                    }}{{
+                                        money.format(Math.round((row.price_cents * (100 + markup)) / 100) / 100)
+                                    }}</span
+                                ></span
+                            >
+                            <div class="col-span-2 lg:col-span-1 lg:text-right">
+                                <Link
+                                    v-if="row.local_id && !busy"
+                                    :href="'/admin/catalog/products/' + row.local_id"
+                                    class="font-medium text-mare-800 underline"
+                                    >Apri locale</Link
+                                >
+                                <span
+                                    v-else
+                                    class="inline-block rounded-full bg-zinc-100 px-2 py-1 text-xs text-zinc-600"
+                                    >{{ row.local_id ? 'Collegato' : 'Da importare' }}</span
+                                >
+                            </div>
+                        </div>
                     </div>
                 </form>
                 <div class="flex justify-between">

@@ -16,11 +16,14 @@ import (
 )
 
 type SyncOptions struct {
+	Colors  bool
 	Images  bool
 	Restore bool
 	Stock   bool
 	Prices  bool
 }
+
+func (o SyncOptions) ColorsOnly() bool { return o.Colors && !o.Images && !o.Stock && !o.Prices }
 
 type centralLink struct {
 	ProductID int64            `json:"product_id"`
@@ -39,7 +42,7 @@ func (p CentralProduct) checkPrices(ctx context.Context) error {
 }
 
 func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
-	if !opts.Images && !opts.Stock && !opts.Prices {
+	if !opts.Images && !opts.Stock && !opts.Prices && !opts.Colors {
 		return errors.New("nessun campo da aggiornare")
 	}
 	return db.Transaction(ctx, func(tx context.Context) error {
@@ -72,6 +75,14 @@ func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
 		}
 		if !slices.EqualFunc(axes, base.NamedAxes, strings.EqualFold) {
 			return errors.New("opzioni locali modificate")
+		}
+		if opts.Colors {
+			if err = p.saveColors(tx, current.ID, true); err != nil {
+				return err
+			}
+			if opts.ColorsOnly() {
+				return nil
+			}
 		}
 		now := date.Now(tx)
 		values := db.Values{"revision": current.Revision + 1, "updated_at": now}

@@ -111,11 +111,14 @@ della configurazione, prima della consegna o dopo la consegna. Conferma con
 la password centrale e **Salva modifiche**. Si riavvia soltanto il negozio
 interessato. Se è indisponibile, le modifiche valgono dal prossimo avvio riuscito.
 La pagina rifiuta modifiche basate su una revisione superata o su un negozio
-eliminato e ricreato con lo stesso dominio.
+eliminato e ricreato con lo stesso dominio. Anche l’azione dedicata a Catalogo
+centrale verifica il riferimento del negozio e la revisione dei moduli. In caso
+di conflitto ricarica l’elenco e ricontrolla le selezioni prima di confermare.
 
 **Storico moduli** mostra la configurazione iniziale rilevata e le successive
 variazioni con data, ora e ID del proprietario. Il registro salva assegnazioni e
-storico nella stessa istruzione SQL. Le disattivazioni conservano le impostazioni.
+storico nella stessa istruzione SQL. In `public.managed_module_history` registra
+anche se sono cambiate le credenziali, senza riportarne i valori. Le disattivazioni conservano le impostazioni.
 Puoi anche tornare alle sole funzioni di base.
 
 | Modulo | Prima di disattivare |
@@ -134,7 +137,8 @@ Installa il pacchetto Stripe verificato nel centrale. Puoi lasciarlo inattivo
 nel centrale. Dopo aver creato il negozio scegli **Gestisci moduli → Stripe**.
 Inserisci ID account dedicato, chiave segreta, segreto del webhook e,
 per Elements, chiave pubblicabile. Usa l’indirizzo del negozio seguito da
-`/api/payments/stripe/webhook`. Per le chiavi live serve HTTPS. Abilita il metodo
+`/api/payments/stripe/webhook`. Per le chiavi live serve HTTPS anche
+alla riattivazione del modulo e al riavvio del servizio. Abilita il metodo
 di pagamento nelle impostazioni del negozio. Il test locale di avvio controlla il
 contratto del modulo e il formato delle chiavi. La validità remota delle chiavi
 richiede il collegamento al provider.
@@ -195,8 +199,9 @@ Pianifica conservazione e copia fuori dal server. I media sono separati.
 L’installazione locale con APP_URL uguale a `http://localhost:8000` salta il
 backup dei negozi. All’avvio il ruolo di provisioning concede al ruolo
 di scrittura del centrale il solo permesso aggiuntivo di lettura su
-`public.managed_shops`, `public.managed_shop_history` e sulla sequenza dello
-storico, necessario a `pg_dump`.
+`public.managed_shops`, `public.managed_shop_history`, `public.managed_module_history`
+e sulle sequenze `public.managed_shop_history_id_seq` e
+`public.managed_module_history_id_seq` per consentire il dump con `pg_dump`.
 
 In caso di errore il negozio coinvolto risponde HTTP 503 e i suoi processi
 restano fermi. Gli altri negozi proseguono. Verifica il motivo nel riepilogo
