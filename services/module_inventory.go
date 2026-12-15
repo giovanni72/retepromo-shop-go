@@ -38,17 +38,16 @@ type ModuleInventory struct {
 }
 
 func (s *Services) ModuleInventory(ctx context.Context, owner bool) ModuleInventory {
-	inventory := ModuleInventory{Registry: "ready", Modules: []ModuleStatus{
-		{ID: shopmodules.Stripe, State: "not_installed"},
-		{ID: shopmodules.Koala, State: "not_installed"},
-		{ID: shopmodules.Configurator, State: "not_installed"},
-		{ID: shopmodules.CentralCatalog, State: "not_installed"},
-	}}
+	inventory := ModuleInventory{Registry: "ready"}
+	for _, def := range shopmodules.Builtins() {
+		status := ModuleStatus{ID: def.ID, State: "not_installed"}
+		if s.moduleRoot == "" && def.ID == shopmodules.Stripe && s.PaymentGateways[def.ID] != nil {
+			status.State = "embedded"
+		}
+		inventory.Modules = append(inventory.Modules, status)
+	}
 	if s.moduleRoot == "" {
 		inventory.Registry = "unconfigured"
-		if s.PaymentGateways[shopmodules.Stripe] != nil {
-			inventory.Modules[0].State = "embedded"
-		}
 		return inventory
 	}
 	entries, err := shopmodules.Load(s.moduleRoot)

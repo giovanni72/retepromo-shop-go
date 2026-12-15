@@ -52,3 +52,10 @@ func TestCheckoutHidesAnUnavailableOptionalPaymentModule(t *testing.T) {
 		t.Fatal("webhook and retry code lost the configured provider")
 	}
 }
+
+func TestUnavailableSharedModuleIsNotOfferedOrAssignable(t *testing.T) {
+	s := Services{moduleEntries: []shopmodules.Entry{{ID: shopmodules.Koala, Enabled: true, Version: "1.0.0"}}}
+	if s.CanShare(t.Context(), shopmodules.Koala) || len(s.AvailableModules(t.Context())) != 0 {
+		t.Fatal("connettore assente")
+	}
+}

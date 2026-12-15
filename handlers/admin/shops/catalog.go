@@ -35,7 +35,7 @@ func (Catalog) Store(r *web.Request) *web.Response {
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
 		return web.Fail(err)
 	}
-	if *f.Enabled && (svc.ModuleCentral == nil || svc.ModuleCentral.Ready(r) != nil) {
+	if *f.Enabled && !svc.CanShare(r, shopmodules.CentralCatalog) {
 		return web.Invalid("enabled", "Attiva il modulo Catalogo centrale prima di assegnarlo.")
 	}
 	change := shops.ModuleChange{Revision: f.Revision, Actor: models.CurrentUser(r).ID}

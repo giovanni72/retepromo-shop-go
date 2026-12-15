@@ -221,29 +221,16 @@ func (s *Services) ModuleReady(ctx context.Context, id string) bool {
 	return false
 }
 
-func (s *Services) AvailableModules() []string {
+func (s *Services) CanShare(ctx context.Context, id string) bool {
+	return shopmodules.Shared(id) && (id != shopmodules.Configurator || s.Configurator.External()) && s.ModuleReady(ctx, id)
+}
+
+func (s *Services) AvailableModules(ctx context.Context) []string {
 	ids := []string{}
-	for _, e := range s.moduleEntries {
-		if !e.Enabled {
-			continue
+	for _, entry := range s.moduleEntries {
+		if s.CanShare(ctx, entry.ID) {
+			ids = append(ids, entry.ID)
 		}
-		switch e.ID {
-		case shopmodules.CentralCatalog:
-			if s.ModuleCentral == nil {
-				continue
-			}
-		case shopmodules.Koala:
-			if s.ModuleKoala == nil {
-				continue
-			}
-		case shopmodules.Configurator:
-			if !s.Configurator.External() {
-				continue
-			}
-		default:
-			continue
-		}
-		ids = append(ids, e.ID)
 	}
 	return ids
 }

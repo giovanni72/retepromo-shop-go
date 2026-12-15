@@ -1,0 +1,141 @@
+# Gestire più reti e ripristinare un nodo
+
+I due strumenti si eseguono dalla radice del progetto. Per distribuirli
+compilare con `go build -o /percorso/bin/ ./cmd/network-plan ./cmd/network-recovery`.
+Non avviano servizi e non modificano la configurazione in uso.
+
+## Distribuzione dei domini
+
+Ogni nodo ospita un centrale autonomo e i negozi del suo registro. Usare
+database, chiavi, percorsi e supervisori distinti. Anche il catalogo centrale
+e la gestione amministrativa restano locali al nodo. Per espandere la capacità
+aprire i nuovi negozi sul centrale prescelto e aggiungere i loro domini al piano.
+Cambiare un indirizzo nella mappa non trasferisce dati o credenziali.
+Per un singolo centrale continua a valere la [configurazione ordinaria](negozi.md).
+
+Esempio di `nodi.json` per due reti indipendenti.
+
+```json
+[
+  {
+    "central": "centrale-a.example.it",
+    "address": "10.10.0.11:8443",
+    "shops": ["uno.example.it", "due.example.it"],
+    "central_cost": 24,
+    "budget": 70,
+    "runtime": {"*": {"pool": 6, "background_pool": 2}}
+  },
+  {
+    "central": "centrale-b.example.it",
+    "address": "10.10.0.12:8443",
+    "shops": ["tre.example.it"],
+    "central_cost": 24,
+    "budget": 70
+  }
+]
+```
+
+Inserire tutti i domini, inclusi quelli momentaneamente indisponibili.
+Usare indirizzi IP privati con porta e nomi DNS minuscoli esatti. Indicare
+in `central_cost` il massimo complessivo dei pool del centrale, in `budget`
+il numero effettivo di connessioni assegnate ai pool e in `runtime` lo stesso
+oggetto JSON di `SHOPS_RUNTIME`. Se il budget è automatico ricavare il valore
+numerico dal journal. Riservare a parte le connessioni di servizio indicate
+nella [guida ai pool](negozi.md#prestazioni-per-dominio).
+
+```sh
+go run ./cmd/network-plan nodi.json > nodi.candidato.conf
+```
+
+Il comando applica il calcolo del provisioning. Nell’esempio la prima rete
+impegna al massimo 46 connessioni e la seconda 37. Dominio o indirizzo
+duplicato, parametri non validi e budget superato interrompono la generazione.
+Il piano è statico. Rigenerarlo dopo ogni variazione e conservare la versione
+precedente per il rientro.
+
+1. Sul bilanciatore predisporre Nginx con `stream` e `ssl_preread` e una porta
+   443 libera. Includere il file generato dentro `stream {}`. La direttiva
+   `map_hash_bucket_size` deve apparire una sola volta nel blocco. Evitare
+   qualsiasi indirizzo che riporti al listener del bilanciatore. Un nome SNI
+   sconosciuto o assente chiude la connessione. Non è previsto il passaggio
+   automatico a un altro registro in caso di guasto.
+2. Sui nodi predisporre un listener Nginx **privato** con, per esempio,
+   `listen 10.10.0.11:8443 ssl proxy_protocol;`, `real_ip_header proxy_protocol;`
+   e `set_real_ip_from` limitato all’IP del bilanciatore. Limitare anche
+   l’accesso di rete a quell’IP. Il bilanciatore inoltra TLS e invia PROXY
+   protocol. I certificati e i controlli HTTP restano sui nodi. Conservare
+   separato il listener locale usato dalle sonde di aggiornamento.
+3. Configurare certificati e `server_name` per i soli domini del nodo.
+   Rifiutare richieste con Host diverso dal nome TLS e configurare
+   `APP_URL` con l’origine pubblica HTTPS, senza la porta privata.
+   Mantenere i frammenti di release del nodo. Verificare anche la gestione
+   della porta 80 e il rinnovo dei certificati secondo la propria installazione.
+4. Verificare con `nginx -t` e collaudare un dominio per ogni nodo, il rifiuto
+   di un nome sconosciuto e l’IP client prima di cambiare il DNS pubblico.
+
+Per il collaudo isolato usare `bash scripts/test-network-plan.sh`. Per misurare
+il solo instradamento Go, eseguire il comando seguente. Il P99 considera fino
+alle ultime 65.536 misure per scenario. Il test seriale usa risposte sintetiche
+e lascia fuori rete, rendering, processi figli e PostgreSQL. Per dimensionare
+i server misurare anche le pagine reali, i tempi di attesa e le risorse dei nodi.
+
+```sh
+go test ./internal/shops -run '^$' -bench BenchmarkDomainRouting -benchtime=100000x -benchmem
+```
+
+## Backup coordinato a freddo
+
+Questa procedura copia **l’intero cluster PostgreSQL dedicato** del nodo,
+compresi ruoli, registro e database. Richiede la stessa versione principale
+e un sistema compatibile per il ripristino fisico. Per un singolo negozio
+vedi [shop-recovery](../README.md#backup-e-ripristino).
+
+- Programmare una finestra di manutenzione. Fermare applicazioni, scheduler,
+  worker, moduli, supervisori e altri scrittori. Arrestare regolarmente PostgreSQL
+  e impedirne il riavvio per tutta la copia. Rendere disponibile `pg_controldata`
+  della stessa versione nel PATH. Il comando controlla lo stato del cluster,
+  ma non gestisce i servizi.
+- Usare cinque directory assolute separate. `postgres` è PGDATA, `shops` è
+  SHOPS_ROOT inclusi media e archivio comune, `media` è CATALOG_MEDIA_ROOT del
+  centrale, `modules` è la radice dei pacchetti installati (vuota se assenti).
+  In `private` raccogliere il file `.env` completo, le chiavi, le configurazioni
+  esterne di PostgreSQL, i segreti dei moduli e i riferimenti alla release.
+  La verifica del file `.env` controlla solo presenza e dimensione.
+- Verificare la disponibilità degli artefatti della release e delle estensioni
+  PostgreSQL. Sono esclusi percorsi esterni alle cinque directory. Link simbolici,
+  tablespace esterni collegati e file speciali, inclusi socket residui, bloccano
+  la copia. Usare directory stabili sotto controllo dell’amministratore.
+- Preparare una destinazione nuova su un volume privato cifrato, con spazio
+  per l’intera copia. **I dati e le chiavi sono in chiaro nella directory.**
+  Conservare l’impronta SHA-256 separatamente in un archivio fidato.
+
+```sh
+network-recovery backup --postgres /srv/postgres/data --shops /srv/saas/shops \
+  --media /srv/saas/media --modules /srv/saas/modules --private /srv/saas/private \
+  --output /backup/rete-a-001
+```
+
+Il comando rilegge l’origine e la copia, sincronizza i dati e pubblica la
+directory senza sovrascrivere una destinazione esistente. Conservare l’impronta
+stampata e una copia cifrata fuori dal nodo. Pianificare conservazione e prove
+periodiche su un host isolato. Impostare `SHA256` con l’impronta conservata.
+
+```sh
+network-recovery verify --input /backup/rete-a-001 --sha256 "$SHA256"
+network-recovery restore --input /backup/rete-a-001 --sha256 "$SHA256" \
+  --output /recupero/rete-a-001
+```
+
+Il ripristino ricostruisce le cinque directory nella destinazione nuova.
+I permessi dei file ordinari sono conservati. Le directory sono private e
+l’utente della copia diventa proprietario. Riassegnare proprietari e gruppi
+ai servizi corretti, verificare ACL e percorsi assoluti, chiavi e configurazioni
+prima del riavvio. Avviare PostgreSQL isolato, verificare database e ruoli, poi
+provare centrale, accessi ai negozi, immagini e moduli con invii e pagamenti
+esterni disabilitati. Passare al nodo recuperato solo dopo le verifiche e con
+il precedente fermo. Nessun comando sovrascrive i servizi correnti.
+
+`bash scripts/test-network-recovery.sh` ripete il collaudo in Docker senza rete
+con PostgreSQL 17, dati sintetici e una copia alterata. Il test verifica anche
+il riavvio del database ripristinato. La prova periodica sui propri archivi
+resta necessaria per verificare configurazioni, permessi e segreti reali.

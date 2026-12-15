@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { type Line, type Item, type Customer, lookup, useDraftSearch } from '../../../composables/draftSearch';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -18,17 +19,6 @@ import { useStoreMoney } from '../../../composables/storeMoney';
 import { freeShippingKind, shippingKinds } from '../../../types/cart';
 import type { OrderSnapshot } from '../../../types/orders';
 
-type Line = {
-    configuration_id?: string;
-    product_id: number;
-    variant_id: number;
-    name: string;
-    code: string;
-    quantity: number | null;
-    price: string;
-};
-type Item = Omit<Line, 'quantity' | 'price'> & { minimum_quantity: number; packs: number; price_cents: number };
-type Customer = { id: number; first_name: string; last_name: string; email: string };
 type Details = {
     customer_id: number | null;
     customer: CheckoutDetails & { billing: Record<string, string>; billing_same: boolean };
@@ -42,7 +32,7 @@ type Details = {
     locale?: string;
 };
 type Method = { id: number; name: string; kind: string; active: boolean; countries: string[] | null };
-type SearchResult = Item | Customer;
+
 const { money } = useStoreMoney();
 const { t } = useAdminLanguage();
 const allowed = useAdminPermissions();
@@ -86,11 +76,7 @@ onMounted(() => {
 });
 const page = usePage();
 const section = ref(props.section || 'items');
-const searches = ref({ items: props.itemSearch ?? '', customers: props.customerSearch ?? '' });
-const searchResults = ref({ items: props.itemsFound ?? [], customers: props.customersFound ?? [] });
-const searchDone = ref({ items: !!props.itemsFound, customers: !!props.customersFound });
-const loading = ref({ items: false, customers: false });
-const lookupError = ref('');
+const { searches, searchResults, searchDone, loading, lookupError, search } = useDraftSearch(props);
 const tabs = computed(() => [
     { id: 'items', label: 'Articoli', count: form.details.lines.length },
     { id: 'customer', label: 'Cliente' },
@@ -179,29 +165,6 @@ function remove() {
     deletion.revision = props.draft.revision;
     deletion.confirm = true;
     deletion.delete(path);
-}
-async function lookup<T>(path: string): Promise<T> {
-    const response = await fetch(path, { headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error('Richiesta non riuscita.');
-    return response.json();
-}
-async function search(kind: 'items' | 'customers') {
-    const term = searches.value[kind].trim();
-    if (term.length < 2 || loading.value[kind]) return;
-    lookupError.value = '';
-    loading.value[kind] = true;
-    try {
-        const found = await lookup<SearchResult[]>(
-            '/admin/orders/drafts/' + kind + '?' + new URLSearchParams({ q: term }),
-        );
-        if (kind === 'items') searchResults.value.items = found as Item[];
-        else searchResults.value.customers = found as Customer[];
-        searchDone.value[kind] = true;
-    } catch {
-        lookupError.value = 'La ricerca non è disponibile. Riprova.';
-    } finally {
-        loading.value[kind] = false;
-    }
 }
 function includesItem(item: Item) {
     return form.details.lines.some(

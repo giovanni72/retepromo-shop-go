@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useProductTabs, sections, fieldBelongsTo, sectionHasErrors } from '../../../composables/productTabs';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { Head, Link, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
@@ -106,42 +107,6 @@ const primaryImageField = useTemplateRef<HTMLElement>('primaryImageField');
 const activeTab = ref(props.section || 'general');
 const enhanced = ref(false);
 const galleryPicker = ref(false);
-const sections: (TabItem & { fields: string[] })[] = [
-    {
-        id: 'general',
-        label: 'Generale',
-        icon: 'box',
-        fields: ['name', 'description', 'model', 'slug', 'seo_title', 'seo_description'],
-    },
-    {
-        id: 'commerce',
-        label: 'Prezzo e disponibilità',
-        icon: 'tag',
-        fields: [
-            'price',
-            'price_mode',
-            'currency',
-            'stock',
-            'manage_stock',
-            'minimum_quantity',
-            'packs',
-            'tax_class_id',
-        ],
-    },
-    {
-        id: 'organization',
-        label: 'Organizzazione',
-        icon: 'settings',
-        fields: ['status', 'category_id', 'category_ids', 'brand_id'],
-    },
-    { id: 'image', label: 'Immagini', icon: 'image', fields: ['image_key', 'gallery'] },
-    { id: 'variants', label: 'Opzioni e varianti', icon: 'cart', fields: ['option_ids'] },
-    { id: 'attributes', label: 'Specifiche', fields: ['attributes'] },
-    { id: 'related', label: 'Correlati', fields: ['related_mode', 'related_ids'] },
-    { id: 'english', label: 'Traduzione inglese', icon: 'pencil', fields: ['english'] },
-    { id: 'delete', label: 'Eliminazione', fields: [] },
-];
-
 function productData() {
     const saved = {
         copy: {
@@ -259,37 +224,7 @@ const unmappedError = computed(
         )?.[1],
 );
 
-function fieldBelongsTo(field: string, name: string) {
-    return field === name || field.startsWith(`${name}.`);
-}
-
-function sectionHasErrors(fields: string[], validation: Record<string, string | undefined>) {
-    return Object.entries(validation).some(
-        ([field, message]) => message && fields.some((name) => fieldBelongsTo(field, name)),
-    );
-}
-
-function openTabFromHash() {
-    const section = tabs.value.find(({ id }) => window.location.hash === `#panel-${id}`);
-    if (section) activeTab.value = section.id;
-}
-
-function rememberTab() {
-    const editorPath = editing ? productUrl : `${path}/new`;
-    const hash = `#panel-${activeTab.value}`;
-    if (window.location.pathname === editorPath && window.location.hash !== hash) {
-        window.history.replaceState(window.history.state, '', hash);
-    }
-}
-
-onMounted(() => {
-    enhanced.value = true;
-    openTabFromHash();
-    window.addEventListener('hashchange', openTabFromHash);
-});
-onBeforeUnmount(() => window.removeEventListener('hashchange', openTabFromHash));
-watch(activeTab, rememberTab, { flush: 'post' });
-
+const rememberTab = useProductTabs(tabs, activeTab, enhanced, editing ? productUrl : path + '/new');
 async function showSaveError(validation: Record<string, string | undefined>) {
     const section = sections.find(({ fields }) => sectionHasErrors(fields, validation));
     if (section) {

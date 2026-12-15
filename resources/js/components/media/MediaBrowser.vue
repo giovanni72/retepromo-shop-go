@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMediaFolders } from '../../composables/mediaFolders';
 import FormCheckbox from '../FormCheckbox.vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import { useAdminPermissions } from '../../composables/adminPermissions';
@@ -71,35 +72,12 @@ let request: AbortController | undefined;
 let detailRequest: AbortController | undefined;
 
 const picker = computed(() => props.selectionLimit !== undefined);
-const currentFolder = computed(() => folders.value.find(({ id }) => id === folder.value));
-const children = computed(() => folders.value.filter(({ parent_id }) => parent_id === folder.value));
-const foldersByID = computed(() => new Map(folders.value.map((item) => [item.id, item])));
-function folderPath(id: number) {
-    const path: MediaFolder[] = [];
-    const visited = new Set<number>();
-    let item = foldersByID.value.get(id);
-    while (item && !visited.has(item.id)) {
-        visited.add(item.id);
-        path.unshift(item);
-        item = item.parent_id === null ? undefined : foldersByID.value.get(item.parent_id);
-    }
-    return path;
-}
-const crumbs = computed(() => folderPath(folder.value));
+const { currentFolder, children, crumbs, folderOptions, parentOptions } = useMediaFolders(folders, folder, folderLabel);
 function folderLabel(item: MediaFolder) {
     if (item.parent_id !== null) return item.name;
     return props.personal ? t('File personali', 'Personal files') : t('Libreria', 'Library');
 }
 
-const folderOptions = computed(() =>
-    folders.value.map((item) => {
-        const path = folderPath(item.id);
-        return { value: String(item.id), label: path.map(folderLabel).join(' / '), path };
-    }),
-);
-const parentOptions = computed(() =>
-    folderOptions.value.filter(({ path }) => !path.some(({ id }) => id === folder.value)),
-);
 const formats = computed(() => [
     { value: '', label: t('Tutti', 'All') },
     ...['png', 'jpeg', 'webp'].map((value) => ({ value, label: value.toUpperCase() })),

@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { useConfiguratorSteps } from './useConfiguratorSteps';
 import { useVersion } from './version';
 import ConfiguredCartButton from './ConfiguredCartButton.vue';
 import { positionImage } from './positionImages';
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import type { ConfiguratorData, ProductQuote, QuoteAxis, QuoteOption, QuotePrices, QuoteVariant } from './productQuote';
 import { averageGross } from '@/types/cart';
 import { minorMoney } from '@/types/catalog';
@@ -15,9 +16,6 @@ import type { PhotoPresentation } from '@/components/catalog/photos';
 import { compareValues } from '@/components/catalog/sizes';
 
 const version = useVersion();
-
-type Mode = 'neutral' | 'print';
-type Step = 'supply' | 'quantity' | 'print' | 'review';
 
 const props = defineProps<{
     productId: number;
@@ -43,10 +41,11 @@ const uid = useId();
 const t = (it: string, en: string) => (props.locale === 'en' ? en : it);
 const money = (cents: string | number | bigint, currency = props.currency) =>
     minorMoney(String(cents), currency, props.locale === 'en' ? 'en-GB' : 'it-IT');
-const initialMode = (): Mode | null => (props.catalog.minimum === null ? 'neutral' : null);
-const mode = ref<Mode | null>(initialMode());
-const initialStep = (): Step => (props.catalog.minimum === null ? 'quantity' : 'supply');
-const step = ref<Step>(initialStep());
+const { initialMode, initialStep, mode, step, steps, stepIndex, stepNames, choose, goToStep, back, advance } =
+    useConfiguratorSteps(
+        () => props.catalog.minimum,
+        () => ready.value,
+    );
 const quantities = ref<Record<number, number | string>>({});
 const selections = ref<Record<number, { id: number; a3: boolean }>>({});
 const chosenGroup = ref<number>();
@@ -259,19 +258,6 @@ const quote = computed<ProductQuote | null>(() => {
 });
 watch(quote, (value) => emit('change', value), { immediate: true });
 const avg = computed(() => (quote.value ? averageGross(quote.value.totalGross, quote.value.quantity) : null));
-const steps = computed<Step[]>(() => {
-    const visible: Step[] = props.catalog.minimum === null ? [] : ['supply'];
-    visible.push('quantity');
-    if (mode.value === 'print') visible.push('print', 'review');
-    return visible;
-});
-const stepIndex = computed(() => Math.max(0, steps.value.indexOf(step.value)));
-const stepNames = computed<Record<Step, [string, string]>>(() => ({
-    supply: ['Fornitura', 'Supply'],
-    quantity: ['Colori e quantità', 'Colours and quantities'],
-    print: ['Stampa', 'Printing'],
-    review: ['File e conferma', 'Artwork and confirmation'],
-}));
 const printable = computed(
     () =>
         !!result.value &&
@@ -287,24 +273,6 @@ const groupPieces = (id: number) =>
     props.variants
         .filter((v) => groupAxis.value && v.value_ids[groupAxis.value.position - 1] === id)
         .reduce((sum, v) => sum + (Number(quantities.value[v.id]) || 0), 0);
-const configurator = useTemplateRef<HTMLElement>('configurator');
-const stepHeading = useTemplateRef<HTMLElement>('stepHeading');
-async function goToStep(next: Step) {
-    step.value = next;
-    await nextTick();
-    stepHeading.value?.focus({ preventScroll: true });
-    configurator.value?.scrollIntoView({ block: 'start' });
-}
-function choose(kind: Mode) {
-    mode.value = kind;
-    void goToStep('quantity');
-}
-function advance() {
-    if (ready.value) void goToStep(steps.value[stepIndex.value + 1] ?? step.value);
-}
-function back() {
-    void goToStep(steps.value[stepIndex.value - 1] ?? 'quantity');
-}
 function restart() {
     files.value = {};
     quantities.value = {};

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"go.laravel.com/config"
 )
 
 var ErrBudget = errors.New("Budget PostgreSQL insufficiente per questo negozio. Verifica i pool prima di continuare.")
@@ -194,4 +195,18 @@ func (n *Network) Recent(ctx context.Context, actor int64) ([]Creation, error) {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Creation])
+}
+
+// PlannedConnections applies the same per-domain reserves used by provisioning.
+func PlannedConnections(runtime string, domains []string) (int, error) {
+	settings, err := readRuntime(config.NewEnv(map[string]string{"SHOPS_RUNTIME": runtime}))
+	if err != nil {
+		return 0, err
+	}
+	n := Network{settings: settings}
+	total := 0
+	for _, domain := range domains {
+		total += n.cost(domain)
+	}
+	return total, nil
 }

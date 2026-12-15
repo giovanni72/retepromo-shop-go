@@ -63,3 +63,24 @@ func TestVerifiedModuleRequiresTrustedSignatureAndExactExecutable(t *testing.T) 
 		t.Fatalf("legacy CLI verification regressed: %v", err)
 	}
 }
+
+func TestManagedModuleSelection(t *testing.T) {
+	var all []string
+	for id, label := range Labels() {
+		if label == "" || Capability(id) == "" {
+			t.Fatal(id)
+		}
+		all = append(all, id)
+	}
+	if len(all) != len(Builtins()) || !ValidSelection(all, nil) || !ValidSelection(nil, nil) || !Shared(Koala) || Shared(Stripe) || Shared("payment-test") {
+		t.Fatal("assegnazioni")
+	}
+	for _, bad := range [][]string{{Stripe, Stripe}, {Koala, Koala}, {"payment-test"}, {"unknown"}} {
+		if ValidSelection(bad, nil) || ValidSelection(nil, bad) {
+			t.Fatal(bad)
+		}
+	}
+	if ValidSelection([]string{Koala}, []string{Koala}) {
+		t.Fatal("modifica contraddittoria")
+	}
+}

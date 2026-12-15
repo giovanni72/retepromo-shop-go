@@ -2,16 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 
 import Icon from './Icon.vue';
-import type { IconName } from './icons';
-
-export interface TabItem {
-    id: string;
-    label: string;
-    icon?: IconName;
-    count?: number;
-    indicator?: 'changes' | 'error';
-    disabled?: boolean;
-}
+import type { TabItem } from './tabs';
+export type { TabItem } from './tabs';
 
 const props = defineProps<{ label: string; items: readonly TabItem[]; expanded?: boolean }>();
 const model = defineModel<string>();

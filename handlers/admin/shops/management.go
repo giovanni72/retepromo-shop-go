@@ -2,7 +2,6 @@ package shops
 
 import (
 	"errors"
-	"slices"
 
 	"go.laravel.com/web"
 
@@ -41,8 +40,7 @@ func (Modules) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	allowed := svc.AvailableModules()
-	if f.Revision == nil || len(f.Modules)+len(f.Remove) > 4 || len(f.Domain) > 253 || len(f.Reference) != 32 || len(f.Password) > 1024 {
+	if f.Revision == nil || !shopmodules.ValidSelection(f.Modules, f.Remove) || len(f.Domain) > 253 || len(f.Reference) != 32 || len(f.Password) > 1024 {
 		return web.Invalid("modules", "Controlla il negozio e i moduli selezionati.")
 	}
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
@@ -52,7 +50,7 @@ func (Modules) Store(r *web.Request) *web.Response {
 		if id == shopmodules.Stripe && svc.Network.StripeAvailable() {
 			continue
 		}
-		if !slices.Contains(allowed, id) || !svc.ModuleReady(r, id) {
+		if !svc.CanShare(r, id) {
 			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
 		}
 	}

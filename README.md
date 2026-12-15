@@ -9,6 +9,11 @@ e l’eliminazione con backup completo, solo database o senza backup.
 Da **Negozi → Gestisci moduli** puoi modificare le assegnazioni prima e dopo
 la consegna. Ogni negozio può vendere senza moduli aggiuntivi.
 
+La [guida all’architettura](docs/architettura.md) indica dove aggiungere
+funzioni di base, moduli opzionali e operazioni della rete SaaS.
+La [guida operativa di rete](docs/rete-operativa.md) descrive il dimensionamento
+dei pool, la distribuzione dei domini e il backup e ripristino di un nodo.
+
 Il [Catalogo centrale](docs/catalogo-condiviso.md) importa i dati nel database
 del negozio e condivide le immagini identiche. Funziona anche senza configuratore
 prodotti o Koala. [Stripe per negozio](docs/negozi.md#stripe-per-negozio)
@@ -140,8 +145,11 @@ dipendenza di `public.catalog_color_families` da `public.catalog_hex_family`
 anche per il ripristino delle colonne generate con `search_path` vuoto.
 Gli archivi già creati conservano la definizione precedente.
 
-`shop-recovery` salva insieme PostgreSQL, l’intero archivio immagini locale e la
-configurazione privata. Compila lo strumento su macOS o Linux e usa `pg_dump` e
+`shop-recovery` salva il database del negozio, la sua directory media locale e la
+configurazione privata. Per ripristinare la rete SaaS occorre coordinare anche
+registro, ruoli, chiavi, database e media dei singoli negozi. Includi separatamente
+`SHOPS_ROOT/shared-catalog` se usi il [Catalogo centrale](docs/catalogo-condiviso.md).
+Compila lo strumento su macOS o Linux e usa `pg_dump` e
 `pg_restore` compatibili con il server. Prepara una directory privata fuori dal
 repository e dall’archivio immagini.
 
@@ -597,12 +605,14 @@ i nuovi tentativi usano la pagina ospitata di Stripe. Ogni tentativo conserva
 la modalità scelta alla conferma dell’ordine. Il modulo integrato richiede
 JavaScript nel browser.
 
-I moduli di pagamento aggiuntivi usano un identificatore `payment-…` e
+Nel negozio singolo e nel centrale i moduli di pagamento aggiuntivi usano un identificatore `payment-…` e
 dichiarano la capacità `payment-gateway` nel descrittore. Il pacchetto segue
 lo stesso flusso di verifica e installazione. Il file privato usa chiavi
 `PAYMENT_*`. Il modulo espone il contratto di pagamento sul proprio socket
 e può dichiarare `webhook_header` in `--describe-config`. La firma predefinita
 usa `X-Payment-Signature` su `/api/payments/{provider}/webhook`.
+I negozi gestiti escludono i gateway del centrale. Al momento l’unico
+gateway assegnabile da **Gestisci moduli** è [Stripe con credenziali proprie](docs/negozi.md#stripe-per-negozio).
 
 Lo scheduler registra un metodo inizialmente disattivato per ogni modulo
 verificato. Per registrarlo subito usa `laravel payments:register-methods`.

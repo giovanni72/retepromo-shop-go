@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { type Store, creationLabels, useShopProvisioning } from '../../composables/shopProvisioning';
 import { Head, setLayoutProps } from '@inertiajs/vue3';
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import ShopManagement from '../../components/admin/ShopManagement.vue';
 
 import ShopDatabaseHistory from '../../components/admin/ShopDatabaseHistory.vue';
@@ -8,33 +9,11 @@ import Card from '../../components/Card.vue';
 import Button from '../../components/Button.vue';
 import { jsonRequest } from '../../types/requests';
 
-type Store = {
-    smtpReady: boolean;
-    revision: number;
-    stripeConfigured: boolean;
-    stripeUnavailable?: boolean;
-    stripePackageBlocked?: boolean;
-    reference: string;
-    removal?: string;
-    status: 'setup' | 'assisted' | 'active' | 'unavailable';
-    domain: string;
-    url: string;
-    name: string;
-    email: string;
-    modules: string[];
-    database: {
-        checkedAt: string;
-        applied: number;
-        added: number;
-        failure?: string;
-        next?: string;
-        backup?: string;
-    };
-};
 const props = defineProps<{
     stores: Store[];
     creations: { domain: string; state: 'failed' | 'queued' | 'running' | 'interrupted' }[];
     available: string[];
+    labels: Record<string, string>;
     stripeAvailable: boolean;
     release: string;
     target: number;
@@ -58,12 +37,6 @@ const visible = computed(() =>
 function checkedAt(value: string) {
     return new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' });
 }
-const labels: Record<string, string> = {
-    stripe: 'Stripe',
-    'central-catalog': 'Catalogo centrale',
-    'koala-import': 'Importazione Koala',
-    'product-configurator': 'Configuratore prodotti',
-};
 const blank = () => ({
     name: '',
     domain: '',
@@ -78,35 +51,7 @@ const blank = () => ({
 const form = ref(blank());
 const password = ref('');
 const restarting = ref(false);
-const progress = ref('');
-const abort = new AbortController();
-onUnmounted(() => abort.abort());
-const creationLabels = {
-    queued: 'In coda',
-    running: 'Creazione in corso',
-    failed: 'Creazione non riuscita',
-    interrupted: 'Creazione interrotta. Verifica le risorse prima di riprovare.',
-};
-type Provision = {
-    state: keyof typeof creationLabels | 'completed';
-    store?: Store;
-    code?: string;
-    initialPassword?: string;
-};
-async function waitForStore(token: string) {
-    while (!abort.signal.aborted) {
-        const res = await jsonRequest<Provision>('/admin/shops/progress', 'post', { token }, abort.signal);
-        if (res.state === 'completed') {
-            if (!res.store || !(res.code || res.initialPassword))
-                throw new Error('Negozio creato. Aggiorna l’elenco per recuperare l’accesso.');
-            return { ...res, store: res.store, code: res.initialPassword || res.code || '' };
-        }
-        if (res.state === 'failed' || res.state === 'interrupted') throw new Error(creationLabels[res.state]);
-        progress.value = creationLabels[res.state];
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-    }
-    throw new Error('Verifica interrotta.');
-}
+const { progress, waitForStore } = useShopProvisioning();
 const renew = ref<Store>();
 const accessMode = ref(false);
 const replace = ref(false);

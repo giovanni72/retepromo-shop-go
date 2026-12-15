@@ -3,7 +3,6 @@ package shops
 import (
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -13,6 +12,7 @@ import (
 
 	"app/database/migrations"
 	"app/internal/buildidentity"
+	"app/internal/shopmodules"
 	"app/internal/shops"
 	"app/models"
 	"app/services"
@@ -74,8 +74,11 @@ func Index(r *web.Request) *web.Response {
 	}
 	plan, planErr := operations.PlanUpgrade(r)
 	return inertia.Render("Admin/Shops", inertia.Props{
-		"stripeAvailable": svc.Network.StripeAvailable(), "stores": svc.Network.List(r), "available": svc.AvailableModules(),
-		"release": build.DisplayVersion(), "target": len(migrations.All),
+		"stripeAvailable": svc.Network.StripeAvailable(),
+		"stores":          svc.Network.List(r),
+		"available":       svc.AvailableModules(r),
+		"labels":          shopmodules.Labels(),
+		"release":         build.DisplayVersion(), "target": len(migrations.All),
 		"creations": creations, "centralReady": planErr == nil && plan.Next == "",
 	})
 }
@@ -92,9 +95,11 @@ func Store(r *web.Request) *web.Response {
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
 		return web.Fail(err)
 	}
-	allowed := svc.AvailableModules()
-	for i, id := range input.Modules {
-		if !slices.Contains(allowed, id) || slices.Contains(input.Modules[:i], id) {
+	if !shopmodules.ValidSelection(input.Modules, nil) {
+		return web.Invalid("modules", "Controlla i moduli selezionati.")
+	}
+	for _, id := range input.Modules {
+		if !svc.CanShare(r, id) {
 			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
 		}
 	}

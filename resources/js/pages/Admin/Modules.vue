@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { describeModule } from '../../components/admin/moduleInfo';
 import ModuleMount, { type ModuleExtension } from '../../components/ModuleMount.vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import ModelInput from '../../components/catalog/ModelInput.vue';
@@ -12,7 +13,6 @@ import Button from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
 import FormFile from '../../components/FormFile.vue';
 import Icon from '../../components/Icon.vue';
-import type { IconName } from '../../components/icons';
 import Tabs, { type TabItem } from '../../components/Tabs.vue';
 import ModulePublishers from '../../components/admin/ModulePublishers.vue';
 import ModuleReadiness from '../../components/admin/ModuleReadiness.vue';
@@ -28,61 +28,8 @@ const states = {
     unknown: { label: 'Stato sconosciuto', variant: 'secondary' },
 } as const;
 
-type ModuleInfo = {
-    name: string;
-    description: string;
-    href: string;
-    action: string;
-    icon: IconName;
-    tone: string;
-};
-
-const modules: Record<string, ModuleInfo> = {
-    stripe: {
-        name: 'Stripe',
-        description: 'Pagamenti con carta, verifica degli incassi e rimborsi.',
-        href: '/admin/catalog/checkout-methods',
-        action: 'Spedizioni e pagamenti',
-        icon: 'card',
-        tone: 'from-indigo-50 to-indigo-100 text-indigo-700 ring-indigo-600/15',
-    },
-    'product-configurator': {
-        name: 'Configuratore prodotti',
-        description: 'Preventivi per prodotti con varianti, codici stampa e listini.',
-        href: '',
-        action: '',
-        icon: 'sliders',
-        tone: 'from-mare-500/5 to-mare-500/15 text-mare-800 ring-mare-600/15',
-    },
-    'central-catalog': {
-        name: 'Catalogo centrale',
-        description: 'Importazione e sincronizzazione per i negozi abilitati, anche senza configuratore.',
-        href: '',
-        action: '',
-        icon: 'box',
-        tone: 'from-mare-500/5 to-mare-500/15 text-mare-800 ring-mare-600/15',
-    },
-    'koala-import': {
-        name: 'Importazione Koala',
-        description: 'Prodotti, categorie, marchi e immagini dalla sorgente Koala.',
-        href: '/admin/settings/koala',
-        action: 'Impostazioni sorgente',
-        icon: 'box',
-        tone: 'from-amber-50 to-amber-100 text-amber-800 ring-amber-600/15',
-    },
-};
-
-function moduleInfo(id: string): ModuleInfo {
-    return (
-        modules[id] ?? {
-            name: id,
-            description: 'Modulo di pagamento online.',
-            href: '/admin/catalog/checkout-methods',
-            action: 'Spedizioni e pagamenti',
-            icon: 'card',
-            tone: 'from-zinc-50 to-zinc-100 text-zinc-700 ring-zinc-600/15',
-        }
-    );
+function moduleInfo(id: string) {
+    return describeModule(id, props.labels);
 }
 
 const coreFeatures = ['Catalogo', 'Clienti', 'Carrello', 'Ordini', 'Fiscalità', 'Contenuti'];
@@ -153,7 +100,7 @@ type Inventory = {
     job?: { proposal: Proposal; phase: keyof typeof phases; incompatible?: boolean };
 };
 
-const props = defineProps<{ inventory: Inventory }>();
+const props = defineProps<{ inventory: Inventory; labels: Record<string, string> }>();
 const inventory = ref(props.inventory);
 watch(
     () => props.inventory,

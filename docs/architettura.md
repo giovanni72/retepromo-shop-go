@@ -1,0 +1,88 @@
+# Architettura e sviluppo delle funzioni
+
+L’applicazione è un monolite modulare in Go con interfaccia Inertia e Vue.
+Il binario principale gestisce il negozio singolo oppure il centrale SaaS.
+Ogni negozio gestito esegue lo stesso codice in un processo dedicato.
+I pacchetti opzionali hanno eseguibili separati. La vendita ordinaria deve
+funzionare anche con l’elenco dei moduli vuoto.
+
+## Dove intervenire
+
+| Funzione | Punti di ingresso | Verifica principale |
+| --- | --- | --- |
+| Vetrina o pannello | `bootstrap/surfaces.go`, `routes/`, `handlers/`, `resources/js/pages/` | Utente, permesso, risposta HTTP e dati Inertia della superficie corretta |
+| Regola commerciale comune | Dominio esistente in `support/`, modelli e migrazioni | Stesso risultato da tutti i percorsi che applicano la regola |
+| Operazione asincrona | `jobs/`, `commands/schedule.go`, registrazione in `bootstrap/app.go` | Ripresa dopo interruzione e assenza di effetti duplicati |
+| Funzione opzionale | `modules/`, contratti in `internal/`, collegamento in `services/` | Negozio senza modulo, con modulo attivo e con servizio indisponibile |
+| Gestione dei negozi | `handlers/admin/shops/`, `internal/shops/`, `network.go` | Operazione riservata al centrale, isolamento degli altri domini |
+
+Vetrina e pannello condividono il database del negozio. Usano provider di
+autenticazione e cookie distinti. Le autorizzazioni delle azioni amministrative
+si verificano sul server anche quando la voce di menu è nascosta.
+Per ordini e carrello, riutilizzare le operazioni in `support/checkout` e
+`support/cart`. Conservare le verifiche di revisione e le transazioni quando
+più utenti possono modificare gli stessi dati.
+
+## Dati e processi
+
+Le migrazioni in `database/migrations` riguardano il centrale e i singoli negozi.
+Il registro della rete segue una sequenza separata in `internal/shops/registry.go`.
+Per una modifica allo schema verificare sia un database nuovo sia l’aggiornamento
+di uno esistente. Il percorso di aggiornamento dei negozi passa da
+`network_upgrade.go` e `support/operations/upgrades.go`. Il dump prima della
+migrazione copre il database. Per i media e l’archivio condiviso serve una
+[copia coordinata](../README.md#backup-e-ripristino).
+
+Il centrale mantiene l’esclusiva sul registro PostgreSQL. Il modello attuale
+prevede un solo centrale attivo. Un secondo processo web SaaS sullo stesso
+registro viene rifiutato. Prima di aumentare il numero di negozi verificare il
+[budget delle connessioni](negozi.md#prestazioni-per-dominio). Con i valori
+predefiniti ogni negozio aggiunge un massimo configurato di 13 connessioni
+(4 vetrina, 4 pannello, 4 worker e 1 gestione), oltre ai costi comuni della rete.
+
+Nel processo figlio, `shop_runtime.go` avvia il worker su `default` e aggiunge
+`koala` se abilitato. Una coda dedicata richiede un consumatore anche nei negozi
+gestiti. Per lo scheduler dei negozi usare il contesto dell’applicazione,
+come per `media:prune` in `commands/schedule.go`. Un sottoprocesso CLI che
+eredita l’ambiente del centrale può operare sul database sbagliato.
+
+## Estendere i moduli
+
+Il registro in `internal/shopmodules/bundle.go` alimenta l’inventario iniziale,
+le etichette delle pagine Moduli e Negozi e la validazione delle selezioni.
+Una nuova voce estende il limite delle variazioni ammesse in un salvataggio.
+Non sono ammesse selezioni duplicate, sconosciute o contraddittorie.
+
+1. Registrare identificatore, nome, capacità e possibilità di condivisione.
+   Definire il contratto e collegare il client in `services/services.go`.
+   Verificare il comportamento con modulo assente, disabilitato o irraggiungibile.
+2. Creazione, modifica e attivazione del Catalogo centrale usano `CanShare`.
+   La disponibilità viene ricontrollata al salvataggio. Stripe richiede
+   credenziali per negozio e segue il percorso di assegnazione dedicato.
+   I gateway generici `payment-*` del centrale restano esclusi dai negozi gestiti.
+3. Per descrizioni, icone e azioni specifiche estendere
+   `resources/js/components/admin/moduleInfo.ts`. Un nuovo modulo senza
+   scheda dedicata usa il nome del registro e una descrizione generica.
+4. Verificare i file e i socket esposti in `shop_process.go`. Se il modulo
+   lascia operazioni in corso, definire quando la disattivazione è sicura
+   in `internal/shops/manage.go` e verificare anche la rimozione globale.
+
+## Interfaccia e gestione operativa
+
+I composable in `resources/js/composables` separano la ricerca nelle bozze
+ordine, gli errori dei moduli ordine, la navigazione fra schede prodotto,
+le cartelle media e il controllo della creazione dei negozi. La navigazione
+del configuratore resta nel suo pacchetto in `ui/useConfiguratorSteps.ts`.
+
+Per distribuire i domini su più centrali indipendenti e per il ripristino
+fisico di un nodo vedere la [guida operativa](rete-operativa.md).
+
+## Collaudo
+
+Per la suite ordinaria seguire il [collaudo isolato](negozi.md#collaudo-isolato).
+Il workflow [SaaS](../.github/workflows/saas.yml) esegue controllo TypeScript,
+test JavaScript, build client e SSR, analisi Go e test Go. Esegue anche le prove isolate
+del Catalogo centrale, del routing TLS e del ripristino di un nodo.
+Le prove dell’[isolamento Linux](negozi.md#isolamento-dei-processi-linux) e della
+[migrazione del configuratore](configuratore-fase-7/README.md) hanno procedure
+separate. Per modifiche a questi ambiti eseguire anche la prova pertinente.

@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 
 	"app/internal/buildidentity"
 	"app/internal/releasefeed"
@@ -57,16 +58,58 @@ type Verified struct {
 
 var paymentModuleID = regexp.MustCompile(`^payment-[a-z0-9]+(-[a-z0-9]+)*$`)
 
+type Definition struct {
+	ID, Label, Capability string
+	Shared                bool
+}
+
+var definitions = [...]Definition{
+	{Stripe, "Stripe", PaymentGateway, false},
+	{Koala, "Importazione Koala", CatalogSource, true},
+	{Configurator, "Configuratore prodotti", ProductExtension, true},
+	{CentralCatalog, "Catalogo centrale", CatalogImport, true},
+}
+
+func Builtins() []Definition { return slices.Clone(definitions[:]) }
+
+func definition(id string) Definition {
+	for _, d := range definitions {
+		if d.ID == id {
+			return d
+		}
+	}
+	return Definition{}
+}
+
+func Labels() map[string]string {
+	labels := make(map[string]string, len(definitions))
+	for _, d := range definitions {
+		labels[d.ID] = d.Label
+	}
+	return labels
+}
+
+func Shared(id string) bool { return definition(id).Shared }
+
+func ValidSelection(add, remove []string) bool {
+	if len(add)+len(remove) > len(definitions) {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, ids := range [][]string{add, remove} {
+		for _, id := range ids {
+			if definition(id).ID == "" || seen[id] {
+				return false
+			}
+			seen[id] = true
+		}
+	}
+	return true
+}
+
 func Capability(id string) string {
-	switch id {
-	case Stripe:
-		return PaymentGateway
-	case Configurator:
-		return ProductExtension
-	case CentralCatalog:
-		return CatalogImport
-	case Koala:
-		return CatalogSource
+	if d := definition(id); d.ID != "" {
+		return d.Capability
 	}
 	if len(id) <= 40 && paymentModuleID.MatchString(id) {
 		return PaymentGateway

@@ -164,8 +164,10 @@ La registrazione avviene solo dopo creazione del database da `template0`,
 migrazioni e generazione del codice. Il ruolo e il database di ciascun negozio
 hanno lo stesso identificativo casuale. I media risiedono sotto
 `SHOPS_ROOT/<id>/media`. Le sessioni, le cache e le code usano il database
-del rispettivo negozio. Ogni negozio ha un processo figlio per vetrina, pannello
-amministrativo, worker e scheduler. Il centrale conserva routing, migrazioni,
+del rispettivo negozio. Per ogni negozio gestito il centrale avvia un unico
+processo figlio `shop-runtime` che esegue vetrina, pannello amministrativo,
+worker e scheduler. Il riavvio del processo coinvolge tutti e quattro.
+Il centrale conserva routing, migrazioni,
 gestione dell'account iniziale e controllo della rete. Un socket Unix dedicato
 espone le operazioni del catalogo pubblico ai soli negozi abilitati.
 Se un figlio termina,
@@ -196,8 +198,11 @@ Solo per test e sviluppo HTTP su loopback, localhost o domini .test puoi
 scegliere `SHOPS_ISOLATION=development`. Questa opzione disabilita sandbox e
 quote del kernel. La suite portabile la seleziona esplicitamente.
 
-Puoi scegliere i moduli alla creazione e aggiungerli in seguito. I negozi condividono i
-binari dei moduli abilitati sul server. L’accesso a Moduli, Aggiornamenti
+Alla creazione puoi lasciare vuota la selezione o scegliere fra Configuratore
+prodotti, Importazione Koala e Catalogo centrale, se disponibili. Per Stripe
+usa **Gestisci moduli** dopo la creazione e configura le credenziali dedicate.
+Il pannello verifica nuovamente la disponibilità dei moduli condivisi al salvataggio.
+I negozi condividono i binari dei moduli abilitati sul server. L’accesso a Moduli, Aggiornamenti
 e Negozi rimane al centrale. Le impostazioni della sorgente Koala devono
 essere configurate separatamente in ogni negozio autorizzato. Senza il
 modulo, menu e collegamenti di importazione sono nascosti e le pagine e
@@ -210,7 +215,7 @@ La scheda del negozio verifica la configurazione SMTP. Per provare l’invio
 apri le impostazioni email del negozio dal link e avvia il test manuale.
 Prima dell’uso pubblico verifica SMTP, pagamenti, imposte e spedizioni
 per ogni singolo negozio. Pianifica separatamente backup di database,
-ruoli, registro, chiavi e media. Il ripristino coordinato dei negozi resta manuale.
+ruoli, registro, chiavi e media. Per un cluster dedicato è disponibile il [ripristino a freddo del nodo](rete-operativa.md#backup-coordinato-a-freddo).
 In caso di interruzione forzata durante la creazione verifica eventuali
 risorse non registrate prima di riprovare.
 
@@ -366,7 +371,17 @@ temporaneo quando `DATABASE_URL` non è esportata. Se la esporti, usa solo un
 cluster di test dedicato. Il workflow SaaS esegue la suite su push, pull
 request, avvio manuale e ogni notte sul ramo predefinito.
 
-La prova crea un PostgreSQL temporaneo su loopback, compila i quattro moduli e usa richieste HTTP in memoria. Verifica configurazione iniziale,
+Il workflow usa la modalità `development` per la rete. Per verificare anche
+Bubblewrap e le quote del kernel segui le [prove Linux](#isolamento-dei-processi-linux).
+Il workflow esegue anche le seguenti prove su ambienti temporanei separati.
+
+```sh
+bash scripts/test-central-module.sh
+bash scripts/test-network-plan.sh
+bash scripts/test-network-recovery.sh
+```
+
+La prova di rete `test-shop-network.sh` crea un PostgreSQL temporaneo su loopback, compila i quattro moduli e usa richieste HTTP in memoria. Verifica configurazione iniziale,
 rifiuto delle richieste non ammesse, tre negozi su host diversi, permessi
 PostgreSQL, moduli, riavvio e annullamento di una creazione fallita. Simula anche
 una migrazione mancante, registri incompatibili, errori di backup, fallimento
@@ -378,6 +393,9 @@ tentativo automatico di riapertura di un negozio temporaneamente indisponibile.
 Alla fine arresta solo il container e i processi della prova.
 
 ## Prestazioni per dominio
+
+Per pianificare i pool e distribuire domini tra registri indipendenti vedi
+[Distribuzione dei domini](rete-operativa.md#distribuzione-dei-domini).
 
 Imposta le variabili nell'ambiente del servizio web SaaS e riavvialo.
 I domini sono minuscoli, senza schema o porta. Il profilo di dominio eredita i campi omessi

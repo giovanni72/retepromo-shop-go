@@ -37,3 +37,6 @@ jobs:
             - run: npm run build:ssr
             - run: go vet ./...
             - run: go test -count=1 ./...
+            - run: bash scripts/test-central-module.sh
+            - run: bash scripts/test-network-plan.sh
+            - run: bash scripts/test-network-recovery.sh

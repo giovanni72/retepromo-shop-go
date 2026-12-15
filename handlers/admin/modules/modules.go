@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/internal/shopmodules"
 	"app/services"
 	"app/support/adminaccess"
 	"app/support/moduleinstall"
@@ -38,5 +39,5 @@ func Index(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.JSON(inventory).WithHeader("Cache-Control", "no-store")
 	}
-	return inertia.Render("Admin/Modules", inertia.Props{"inventory": inventory}).WithHeader("Cache-Control", "no-store")
+	return inertia.Render("Admin/Modules", inertia.Props{"inventory": inventory, "labels": shopmodules.Labels()}).WithHeader("Cache-Control", "no-store")
 }

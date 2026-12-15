@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { type OrderForms, useOrderForms } from '../../../composables/orderForms';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useOrderPaymentAction } from '../../../composables/orderPaymentAction';
@@ -91,15 +92,7 @@ const props = defineProps<{
     refundIssue: string;
     canRefund: boolean;
     csrfToken: string;
-    orderForms: {
-        operation: string;
-        event_key: string;
-        note_key: string;
-        failed: string;
-        input: Record<string, string>;
-        errors: Record<string, string>;
-        stale: boolean;
-    } | null;
+    orderForms: OrderForms;
 }>();
 setLayoutProps({ title: props.order.reference });
 const path = '/admin/orders/' + props.order.id;
@@ -108,18 +101,7 @@ onMounted(() => {
     enhanced.value = true;
 });
 
-function oldInput(scope: string, field: string) {
-    return props.orderForms?.failed === scope ? props.orderForms.input[field] : undefined;
-}
-function errors(scope: string, local: Record<string, string | undefined>) {
-    return { ...(props.orderForms?.failed === scope ? props.orderForms.errors : {}), ...local };
-}
-function blocked(scope: string) {
-    return props.orderForms?.failed === scope && props.orderForms.stale;
-}
-function scopeFor(formName: string) {
-    return formName + ':' + props.order.id;
-}
+const { oldInput, errors, blocked, scopeFor } = useOrderForms(props);
 const restoredAction = props.orderForms?.operation ?? '';
 const labels = {
     preparation: 'Preparazione avviata',
