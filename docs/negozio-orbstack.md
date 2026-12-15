@@ -1,4 +1,4 @@
-# Negozio singolo su Ubuntu OrbStack
+# Retepromo Go SaaS su Ubuntu OrbStack
 
 Su Mac apri la [vetrina](http://localhost:8000/), il [catalogo](http://localhost:8000/products)
 o l’[amministrazione](http://localhost:8000/admin). Il pannello richiede un account
@@ -7,10 +7,23 @@ eseguire il setup o avviare Docker Compose.
 
 ## Configurazione verificata il 15 dicembre 2026
 
-La VM `ubuntu` esegue la preview Linux ARM64 `0.4.0-dev.84` compilata dal
-commit `f0258d1`. Catalogo, clienti, ordini e impostazioni appartengono
-allo stesso negozio. PostgreSQL gestisce anche le code (`QUEUE_CONNECTION=database`).
+La VM `ubuntu` esegue la preview Linux ARM64 `0.4.0-dev.88` compilata da
+`feature/saas` con le modifiche locali successive a `5ed36c5`. Il negozio
+esistente è il centrale. La pagina Negozi include il setup assistito,
+la consegna al cliente e il riepilogo **Aggiornamento database**.
+Da questa preview **Storico aggiornamenti** conserva gli esiti anche dopo
+i riavvii. Il primo controllo ha registrato un negozio già in linea con
+114 migrazioni su 114 e nessun errore. Per controllare gli avvii successivi usa
+`journalctl --user -u rp-shop-web.service -g "Controllo database negozi"` nella VM.
+PostgreSQL gestisce anche le code (`QUEUE_CONNECTION=database`).
 Il rendering lato server è disattivato (`INERTIA_SSR=false`).
+
+Accedi come proprietario e apri [Negozi](http://localhost:8000/admin/shops).
+Usa `localhost:8000` per il centrale. Il server distingue i negozi tramite
+il nome richiesto dal browser. Per una prova locale inserisci un hostname
+come `negozio.localhost` senza porta. Il link di setup aggiunge la porta
+8000. Il nome deve risolversi sul Mac verso il loopback. Consulta la
+[guida alla creazione dei negozi](negozi.md) per i dettagli.
 
 I percorsi seguenti sono relativi a `~/.local/share/rp-shop/` nella VM.
 
@@ -18,6 +31,8 @@ I percorsi seguenti sono relativi a `~/.local/share/rp-shop/` nella VM.
 | --- | --- |
 | `control/current` | Collegamento alla release attiva in `control/releases/` |
 | `store.env` | Configurazione privata del negozio, inclusa la connessione PostgreSQL |
+| `shops.env` | Configurazione privata del centrale, caricata solo da `rp-shop-web.service` tramite `~/.config/systemd/user/rp-shop-web.service.d/shops.conf` |
+| `shops/` | Directory privata per i media dei negozi creati dal centrale |
 | `bin/shop-release` | Strumento per verificare e attivare i pacchetti firmati |
 | `modules/` | Moduli installati nel negozio |
 
@@ -55,6 +70,13 @@ orb -m ubuntu journalctl --user -u rp-shop-koala.service -u rp-shop-koala-queue.
 La VM continua a eseguire la release attiva dopo un cambio di ramo o un push.
 Per aggiornarla segui la procedura dei [pacchetti firmati](../README.md#pacchetti-applicativi-firmati)
 con canale `preview`, sequenza crescente e chiave pubblica locale `release.pub.pem`.
-Prima dell’attivazione verifica il backup e annota quali servizi sono attivi.
+Per questa preview con dati fittizi usa `bin/shop-release-dev activate --skip-local-backup`
+con gli stessi argomenti di attivazione. L’opzione è limitata al canale `preview`
+con `APP_URL=http://localhost:8000`. Restano attivi i controlli di firma, schema
+e disponibilità. Il comando standard e il supervisore continuano a richiedere
+il backup. Prima di usarli, verifica che il ruolo del backup possa leggere
+`public.managed_shops` e `public.managed_shop_history`, create dal ruolo di provisioning.
+
+Annota quali servizi sono attivi.
 Ferma i processi che scrivono sul database, il server e il supervisore durante
 il cambio di release. Riavvia i servizi precedentemente attivi e ripeti i controlli.

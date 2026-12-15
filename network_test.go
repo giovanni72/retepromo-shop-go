@@ -1,0 +1,483 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/console"
+	"go.laravel.com/crypt"
+
+	"app/bootstrap"
+	"app/database/migrations"
+	"app/internal/deploymentdb"
+	"app/internal/shops"
+	"app/services"
+	"app/support/adminsetup"
+)
+
+func TestShopNetwork(t *testing.T) {
+	dsn := os.Getenv("NETWORK_TEST_URL")
+	if dsn == "" {
+		t.Skip("scripts/test-shop-network.sh")
+	}
+	u, err := url.Parse(dsn)
+	if err != nil || u.Hostname() != "127.0.0.1" || u.Path != "/shop_network_test" {
+		t.Fatal("serve un cluster temporaneo")
+	}
+	ctx := context.Background()
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	provisionURL := *u
+	pw, _ := u.User.Password()
+	provisionURL.User = url.UserPassword("network_provision", pw)
+	db, err := pgx.Connect(ctx, dsn)
+	check(err)
+	if len(pw) != 48 || strings.Trim(pw, "0123456789abcdef") != "" {
+		t.Fatal("use test script")
+	}
+	_, err = db.Exec(ctx, "CREATE ROLE network_provision LOGIN CREATEDB CREATEROLE PASSWORD '"+pw+"'; GRANT CREATE ON SCHEMA public TO network_provision")
+	check(err)
+	defer db.Close(ctx)
+	env := config.NewEnv(map[string]string{
+		"APP_ENV": "production", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
+		"DATABASE_URL": dsn, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"),
+		"SHOPS_ROOT": t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
+		"SHOPS_PROVISION_URL": provisionURL.String(), "INERTIA_SSR": "false",
+		"SESSION_DRIVER": "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
+		"CATALOG_MEDIA_ROOT": t.TempDir(), "OTEL_SDK_DISABLED": "true",
+	})
+	opts := bootstrap.AdminOptions()
+	opts.Env = env
+	admin, err := laravel.New(opts)
+	check(err)
+	defer admin.Close()
+	check(admin.Call(ctx, console.New(nil, io.Discard, io.Discard), "migrate", "--force"))
+	options := bootstrap.ShopOptions()
+	options.Env = env
+	bootstrap.MountAdmin(&options, admin)
+	app, err := laravel.New(options)
+	check(err)
+	defer app.Close()
+	_, err = db.Exec(ctx, "CREATE ROLE network_reader LOGIN NOSUPERUSER PASSWORD '"+pw+"'")
+	check(err)
+	reader := *u
+	reader.User = url.UserPassword("network_reader", pw)
+	env = env.With(map[string]string{"DATABASE_URL": reader.String()})
+	failed, err := shops.New(ctx, env, func(context.Context, *config.Env, bool, *shops.DatabaseReport) (*shops.Instance, error) {
+		return nil, errors.New("errore simulato prima della pubblicazione")
+	})
+	check(err)
+	if _, _, err = failed.Create(ctx, shops.Store{Domain: "rollback.test"}, nil); err == nil {
+		t.Fatal("installazione fallita pubblicata")
+	}
+	failed.Close()
+	check(deploymentdb.PostgresCommand(ctx, &reader, nil, io.Discard, "pg_dump", "--no-password", "--format=custom", "--table=public.managed_shops", "--table=public.managed_shop_history", "--table=public.managed_shop_history_id_seq"))
+	var writable bool
+	check(db.QueryRow(ctx, `SELECT has_table_privilege('network_reader','managed_shops','INSERT,UPDATE,DELETE') OR has_table_privilege('network_reader','managed_shop_history','INSERT,UPDATE,DELETE')`).Scan(&writable))
+	if writable {
+		t.Fatal("il lettore del backup può modificare il registro")
+	}
+	var remnants int
+	check(db.QueryRow(ctx, `SELECT (SELECT count(*) FROM pg_database WHERE datname ~ '^shop_[a-f0-9]{24}$') +
+ (SELECT count(*) FROM pg_roles WHERE rolname ~ '^shop_[a-f0-9]{24}$') + (SELECT count(*) FROM managed_shops)`).Scan(&remnants))
+	if remnants != 0 {
+		t.Fatal("risorse residue dopo annullamento")
+	}
+	n, err := shops.New(ctx, env, openShop)
+	check(err)
+	defer func() {
+		if n != nil {
+			n.Close()
+		}
+	}()
+	svc := services.From(admin.Context(ctx))
+	svc.Network = n
+	handler := n.Handler(app)
+	jar, _ := cookiejar.New(nil)
+	request := func(host, path string, data map[string]any, status int) string {
+		t.Helper()
+		method := "GET"
+		if data != nil {
+			method = "POST"
+		}
+		body, err := json.Marshal(data)
+		check(err)
+		r := httptest.NewRequest(method, "http://"+host+path, strings.NewReader(string(body)))
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Accept", "application/json")
+		if data == nil {
+			r.Header.Set("Accept", "text/html")
+		}
+		for _, c := range jar.Cookies(r.URL) {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		jar.SetCookies(r.URL, w.Result().Cookies())
+		if w.Code != status {
+			t.Fatalf("%s %s%s: %d want %d %.240s", method, host, path, w.Code, status, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	const password = "A-password-for-the-first-owner"
+	setup := func(host, code, email string) {
+		t.Helper()
+		form := map[string]any{"token": code, "name": "Owner", "password": password, "password_confirmation": password, "store_name": host, "primary": "it", "italian": true}
+		if host == "central.test" {
+			form["email"] = email
+		}
+		request(host, "/admin/setup", form, 302)
+		request(host, "/admin/login", map[string]any{"email": email, "password": password}, 302)
+		request(host, "/admin", nil, 200)
+	}
+	code, err := adminsetup.IssueCode(admin.Context(ctx))
+	check(err)
+	setup("central.test", code, "admin@central.test")
+	request("unknown.test", "/", nil, 421)
+	request("central.test", "/admin/shops", nil, 200)
+	request("central.test", "/admin/shops", map[string]any{"name": "Negozio", "domain": "error.test", "email": "owner@uno.test", "password": "errata"}, 422)
+	if len(n.List(ctx)) != 0 {
+		t.Fatal("negozio inatteso")
+	}
+	data := map[string]any{"name": "Nuovo", "domain": "uno.central.test", "email": "owner@uno.test", "password": password, "modules": []string{"stripe"}}
+	request("central.test", "/admin/shops", data, 422)
+	data["modules"] = []string{}
+	for _, host := range []string{"uno.central.test", "secondo.test"} {
+		data["domain"] = host
+		if host == "secondo.test" {
+			data["modules"] = []string{"koala-import"}
+		}
+		result := request("central.test", "/admin/shops", data, 201)
+		var created struct {
+			Code  string
+			Store shops.Store
+		}
+		check(json.Unmarshal([]byte(result), &created))
+		if created.Store.Domain != host || len(created.Code) != adminsetup.CodeLength || strings.Contains(result, "postgres:") {
+			t.Fatal("risposta creazione")
+		}
+		if created.Store.Status != "setup" {
+			t.Fatal("stato iniziale inatteso")
+		}
+		var database string
+		check(db.QueryRow(ctx, "select id from managed_shops where domain=$1", host).Scan(&database))
+		dest := *u
+		dest.Path = "/" + database
+		tenant, err := pgx.Connect(ctx, dest.String())
+		check(err)
+		var rows int
+		check(tenant.QueryRow(ctx, `SELECT (SELECT count(*) FROM users)+(SELECT count(*) FROM catalog_products)+(SELECT count(*) FROM shop_orders)`).Scan(&rows))
+		if rows != 0 {
+			t.Fatal("dati ereditati dal centrale")
+		}
+		check(tenant.Close(ctx))
+		request(host, "/setup", nil, 302)
+		page := request(host, "/admin/setup", nil, 200)
+		if strings.Contains(page, "owner@uno.test") || !strings.Contains(page, "fixedOwner") {
+			t.Fatal("email del proprietario esposta o setup non vincolato")
+		}
+		if host == "uno.central.test" {
+			rotated := request("central.test", "/admin/shops/setup-codes", map[string]any{"domain": host, "password": password}, 200)
+			var next struct{ Code string }
+			check(json.Unmarshal([]byte(rotated), &next))
+			if next.Code == created.Code {
+				t.Fatal("codice non ruotato")
+			}
+			created.Code = next.Code
+		}
+		request(host, "/admin/setup", map[string]any{"token": created.Code, "name": "Attore", "email": "wrong@example.test", "password": password, "password_confirmation": password, "store_name": host, "primary": "it", "italian": true}, 422)
+		setup(host, created.Code, "owner@uno.test")
+		for _, path := range []string{"/admin/shops", "/admin/modules", "/admin/updates"} {
+			request(host, path, nil, 404)
+		}
+		koalaStatus := 404
+		if host == "secondo.test" {
+			koalaStatus = 200
+		}
+		request(host, "/admin/settings/koala", nil, koalaStatus)
+		request(host, "/admin/catalog/import/koala", nil, koalaStatus)
+		request(host, "/products", nil, 200)
+	}
+	if _, _, err := n.Create(ctx, shops.Store{Domain: "secondo.test"}, nil); !errors.Is(err, shops.ErrTaken) {
+		t.Fatal("dominio duplicato")
+	}
+	const assisted = "assistito.test"
+	data["domain"] = assisted
+	data["assisted"] = true
+	data["owner_name"] = "Mario Rossi"
+	data["primary"] = "en"
+	data["bilingual"] = true
+	data["demo"] = true
+	var start struct {
+		Store                 shops.Store
+		InitialPassword, Code string
+	}
+	check(json.Unmarshal([]byte(request("central.test", "/admin/shops", data, 201)), &start))
+	if start.Code != "" || start.Store.Status != "assisted" || len(start.InitialPassword) < 16 || start.InitialPassword == password {
+		t.Fatal("accesso assistito")
+	}
+	tenantURL := *u
+	var database string
+	check(db.QueryRow(ctx, "SELECT id FROM managed_shops WHERE domain=$1", assisted).Scan(&database))
+	tenantURL.Path = "/" + database
+	tenant, err := pgx.Connect(ctx, tenantURL.String())
+	check(err)
+	defer tenant.Close(ctx)
+	var configured bool
+	check(tenant.QueryRow(ctx, `SELECT EXISTS(SELECT FROM store_identity WHERE name='Nuovo' AND primary_locale='en' AND english_enabled AND italian_enabled)
+ AND EXISTS(SELECT FROM users WHERE name='Mario Rossi' AND email='owner@uno.test' AND admin_locale='en')
+ AND EXISTS(SELECT FROM catalog_products)`).Scan(&configured))
+	if !configured {
+		t.Fatal("lingue, proprietario o catalogo demo mancanti")
+	}
+	login := func(pw string, status int) {
+		request(assisted, "/admin/login", map[string]any{"email": data["email"], "password": pw}, status)
+	}
+	login(start.InitialPassword, 302)
+	request(assisted, "/admin", nil, 200)
+	request(assisted, "/admin/setup", nil, 302)
+	request(assisted, "/admin/shops/handovers", map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
+	issue := func(host, pw string, status int) string {
+		body := request("central.test", "/admin/shops/handovers", map[string]any{"domain": host, "password": pw}, status)
+		if status != 200 {
+			return ""
+		}
+		var out struct{ Code string }
+		check(json.Unmarshal([]byte(body), &out))
+		if len(out.Code) != 64 {
+			t.Fatal("codice consegna")
+		}
+		return out.Code
+	}
+	issue("secondo.test", password, 422)
+	issue(assisted, "errata", 422)
+	first := issue(assisted, password, 200)
+	var expires bool
+	check(tenant.QueryRow(ctx, `SELECT expires_at BETWEEN now()+interval '29 minutes' AND now()+interval '31 minutes' FROM admin_assisted_resets`).Scan(&expires))
+	if !expires {
+		t.Fatal("scadenza codice inattesa")
+	}
+	const historyPath = "/admin/shops/database-history"
+	history := func(query string) shops.HistoryPage {
+		t.Helper()
+		var h shops.HistoryPage
+		body := request("central.test", historyPath+query, nil, 200)
+		check(json.Unmarshal([]byte(body), &h))
+		if strings.Contains(body, dsn) || strings.Contains(body, start.InitialPassword) || strings.Contains(body, first) || strings.Contains(body, "owner@uno.test") {
+			t.Fatal("dati privati nello storico")
+		}
+		return h
+	}
+	request("secondo.test", historyPath, nil, 404)
+	request("central.test", historyPath+"?outcome=bad", nil, 400)
+	createdEntries := history("?outcome=created").Entries
+	if len(createdEntries) != 3 || createdEntries[0].Domain != assisted || createdEntries[0].Report.Applied != len(migrations.All) || createdEntries[0].Release == "" {
+		t.Fatal("creazione nello storico", createdEntries)
+	}
+	page := request("central.test", "/admin/shops", nil, 200)
+	if strings.Contains(page, first) || strings.Contains(page, start.InitialPassword) {
+		t.Fatal("credenziali esposte nella lista")
+	}
+	request("central.test", "/admin/shops/setup-codes", map[string]any{"domain": "secondo.test", "password": password}, 422)
+
+	var count int
+	check(db.QueryRow(ctx, "select count(*) from pg_database where datname ~ '^shop_[a-f0-9]{24}$'").Scan(&count))
+	if count != 3 {
+		t.Fatalf("database creati: %d", count)
+	}
+	var shared bool
+	check(db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM managed_shops a JOIN managed_shops b ON a.id<>b.id
+ WHERE has_database_privilege(a.id,b.id,'CONNECT'))`).Scan(&shared))
+	if shared {
+		t.Fatal("un ruolo può accedere al database di un altro negozio")
+	}
+	n.Close()
+	n, err = shops.New(ctx, env, openShop)
+	check(err)
+	svc.Network = n
+	handler = n.Handler(app)
+	if n.List(ctx)[0].Status != "assisted" {
+		t.Fatal("consegna persa al riavvio")
+	}
+	second := issue(assisted, password, 200)
+	adminJar := jar
+	jar, _ = cookiejar.New(nil)
+	const chosen = "Password-scelta-dal-cliente"
+	redeem := func(token string, status int) {
+		request(assisted, "/admin/reset", map[string]any{"token": token, "password": chosen, "password_confirmation": chosen}, status)
+	}
+	redeem(first, 422)
+	redeem(second, 302)
+	redeem(second, 422)
+	login(start.InitialPassword, 422)
+	login(chosen, 302)
+	request(assisted, "/admin", nil, 200)
+	jar = adminJar
+	request(assisted, "/admin", nil, 302)
+	issue(assisted, password, 422)
+	for _, store := range n.List(ctx) {
+		if store.Status != "active" {
+			t.Fatal(store.Status)
+		}
+	}
+	request("uno.central.test", "/admin", nil, 200)
+	request("secondo.test", "/admin", nil, 200)
+	request("secondo.test", "/admin/catalog/import/koala", nil, 200)
+	request("uno.central.test", "/admin/catalog/import/koala", nil, 404)
+	n.Close()
+	// Simulate the previous release on one shop, and a newer unknown schema on another.
+	downgrade := func() {
+		_, err = tenant.Exec(ctx, `DROP INDEX catalog_products_admin_name,catalog_products_admin_search,catalog_products_translations_name_search,catalog_variants_inactive_sku_search;
+ DELETE FROM migrations WHERE migration='2026_12_13_000109_admin_product_indexes'`)
+		check(err)
+	}
+	downgrade()
+	check(db.QueryRow(ctx, "SELECT id FROM managed_shops WHERE domain='secondo.test'").Scan(&database))
+	tenantURL.Path = "/" + database
+	other, err := pgx.Connect(ctx, tenantURL.String())
+	check(err)
+	defer other.Close(ctx)
+	_, err = other.Exec(ctx, "INSERT INTO migrations(migration,batch) VALUES('2099_unknown',99)")
+	check(err)
+	restart := func() {
+		n, err = shops.New(ctx, env, openShop)
+		check(err)
+		svc.Network = n
+		handler = n.Handler(app)
+	}
+	restart()
+	reports := n.List(ctx)
+	updated := reports[0].Database
+	if updated.Added != 1 || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
+		t.Fatalf("upgrade: %+v", updated)
+	}
+	backup := filepath.Join(env.String("SHOPS_ROOT", ""), reports[0].ID, "backups", updated.Backup)
+	if info, e := os.Stat(backup); e != nil || info.Size() == 0 || info.Mode().Perm() != 0600 {
+		t.Fatal("backup mancante")
+	}
+	if reports[1].Database.Failure == "" || reports[1].Status != "unavailable" || reports[2].Database.Added != 0 {
+		t.Fatal("isolamento errore")
+	}
+	request("secondo.test", "/", nil, 503)
+	request("uno.central.test", "/admin", nil, 200)
+	request(assisted, "/admin/login", nil, 200)
+	page = request("central.test", "/admin/shops", nil, 200)
+	if !strings.Contains(page, "checkedAt") || !strings.Contains(page, "Registro incompatibile") || strings.Contains(page, dsn) {
+		t.Fatal("riepilogo centrale")
+	}
+	n.Close()
+	_, err = other.Exec(ctx, "DELETE FROM migrations WHERE migration='2099_unknown'")
+	check(err)
+	restart()
+	for _, s := range n.List(ctx) {
+		if s.Database.Added != 0 || s.Database.Failure != "" || s.Database.Backup != "" || s.Database.Applied != len(migrations.All) {
+			t.Fatal("riavvio non idempotente", s.Database)
+		}
+	}
+	events := history("?domain=assistito.test&outcome=updated").Entries
+	if len(events) != 1 || events[0].Report.Backup != updated.Backup || events[0].Target != len(migrations.All) || len(events[0].Report.Migrations) != 1 || events[0].Report.Migrations[0] != "2026_12_13_000109_admin_product_indexes" {
+		t.Fatal("aggiornamento perso al riavvio", events)
+	}
+	failures := history("?outcome=failed").Entries
+	if len(failures) != 1 || failures[0].Domain != "secondo.test" || failures[0].Report.Failure == "" {
+		t.Fatal("errore non conservato")
+	}
+	request("secondo.test", "/admin", nil, 200)
+	n.Close()
+	downgrade()
+	original := os.Getenv("PATH")
+	t.Setenv("PATH", t.TempDir())
+	restart()
+	if failed := n.List(ctx)[0]; failed.Status != "unavailable" || failed.Database.Next == "" || !strings.Contains(failed.Database.Failure, "Backup") {
+		t.Fatal("backup fallito non bloccante", failed.Database)
+	}
+	n.Close()
+	t.Setenv("PATH", original)
+	_, err = tenant.Exec(ctx, "CREATE INDEX catalog_products_admin_name ON catalog_products(lower(name),id)")
+	check(err)
+	restart()
+	failedReport := n.List(ctx)[0].Database
+	if failedReport.Backup == "" || failedReport.Next == "" || !strings.Contains(failedReport.Failure, "Migrazione") {
+		t.Fatal("migrazione fallita non isolata", failedReport)
+	}
+	request(assisted, "/", nil, 503)
+	request("secondo.test", "/admin", nil, 200)
+	n.Close()
+	_, err = tenant.Exec(ctx, "DROP INDEX catalog_products_admin_name")
+	check(err)
+	env = env.With(map[string]string{"APP_URL": "http://localhost:8000"})
+	t.Setenv("PATH", t.TempDir())
+	restart()
+	if local := n.List(ctx)[0].Database; local.Added != 1 || local.Backup != "" || local.Failure != "" {
+		t.Fatal("ripresa locale senza backup", local)
+	}
+	var preserved bool
+	check(tenant.QueryRow(ctx, "SELECT EXISTS(SELECT FROM users WHERE email='owner@uno.test') AND EXISTS(SELECT FROM catalog_products) AND to_regclass('catalog_products_admin_name') IS NOT NULL").Scan(&preserved))
+	if !preserved {
+		t.Fatal("dati o indice mancanti dopo migrazione")
+	}
+	entries, err := n.History(ctx, "", "", 0)
+	check(err)
+	if len(entries.Entries) != 20 || entries.Before == 0 {
+		t.Fatal("prima pagina storico", len(entries.Entries))
+	}
+	older, err := n.History(ctx, "", "", entries.Before)
+	check(err)
+	if len(older.Entries) != 1 || older.Entries[0].ID >= entries.Before || older.Before != 0 {
+		t.Fatal("paginazione storico", older)
+	}
+	errorsPage, err := n.History(ctx, assisted, "failed", 0)
+	check(err)
+	if len(errorsPage.Entries) != 2 || errorsPage.Entries[0].Report.Next == "" || errorsPage.Entries[0].Report.Backup == "" || !strings.Contains(errorsPage.Entries[1].Report.Failure, "Backup") {
+		t.Fatal("storico errori incompleto")
+	}
+	n.Close()
+	_, err = db.Exec(ctx, `INSERT INTO managed_shop_history(shop_id,domain,release,target)
+ SELECT id,domain,'interrupted-test',1 FROM managed_shops WHERE domain=$1`, assisted)
+	check(err)
+	restart()
+	interrupted, err := n.History(ctx, assisted, "incomplete", 0)
+	check(err)
+	if len(interrupted.Entries) != 1 || interrupted.Entries[0].Report != nil || interrupted.Entries[0].Release != "interrupted-test" {
+		t.Fatal("controllo interrotto perso")
+	}
+	n.Close()
+	// The registry connection can expire while a tenant is being migrated.
+	_, err = db.Exec(ctx, "ALTER ROLE network_provision SET idle_session_timeout='500ms'")
+	check(err)
+	delayed := false
+	n, err = shops.New(ctx, env, func(ctx context.Context, env *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
+		if !delayed {
+			delayed = true
+			time.Sleep(1200 * time.Millisecond)
+		}
+		return openShop(ctx, env, first, report)
+	})
+	check(err)
+	latest, err := n.History(ctx, "", "", 0)
+	check(err)
+	for _, event := range latest.Entries[:3] {
+		if event.Outcome != "current" || event.Report == nil {
+			t.Fatal("controllo perso dopo disconnessione dello storico", event)
+		}
+	}
+
+}

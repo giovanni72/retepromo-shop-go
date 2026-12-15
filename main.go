@@ -91,7 +91,11 @@ func run() error {
 	}
 	defer app.Close()
 
-	err = app.Run(context.Background())
+	if env.Bool("SHOPS_ENABLED", false) {
+		err = serveNetwork(env, app, admin)
+	} else {
+		err = app.Run(context.Background())
+	}
 	deadline, cancel := context.WithTimeout(context.Background(), admin.Config().Server.ShutdownTimeout+time.Second)
 	defer cancel()
 	if waitErr := admin.WaitBackground(deadline); err == nil {

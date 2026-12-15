@@ -39,9 +39,9 @@ const mediaStates: Record<MediaState, string> = {
 const pauseMessages: Record<string, string> = {
     pricing: 'Le impostazioni fiscali del lotto sono cambiate.',
     permission: 'L’operatore che ha avviato il lotto ha perso l’accesso all’importazione.',
-    source: 'La sorgente Koala è cambiata. Ripristina la configurazione usata per il lotto.',
-    source_read: 'Il database Koala non è raggiungibile. Verifica la connessione e riprendi il lotto.',
-    source_language: 'La lingua configurata non è disponibile in Koala.',
+    source: 'La sorgente è cambiata. Ripristina la configurazione usata per il lotto.',
+    source_read: 'Il database della sorgente non è raggiungibile. Verifica la connessione e riprendi il lotto.',
+    source_language: 'La lingua configurata non è disponibile nella sorgente.',
     ftp_source: 'La sorgente immagini è cambiata. Ripristina la configurazione FTPS usata per il lotto.',
     ftp_read: 'Il trasferimento delle immagini è interrotto. Verifica la connessione FTPS e riprendi il lotto.',
     target_brand: 'Il marchio locale del lotto non è più attivo.',

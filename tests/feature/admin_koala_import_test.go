@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
@@ -17,13 +18,16 @@ import (
 	"app/internal/shopmodules"
 	"app/jobs"
 	"app/models"
+	"app/services"
 	"app/support/catalogimport"
 	"app/support/koalaimport"
+	"app/support/koalasource"
 	"app/tests"
 )
 
 func TestKoalaImportIndexRequiresAnImportPermission(t *testing.T) {
 	client := tests.NewAdmin(t)
+	services.From(client.Context()).Koala = koalasource.NewStore(config.NewEnv(nil), new(shopmodules.KoalaClient))
 	const path = "/admin/catalog/import/koala"
 	const roles = "/admin/settings/roles"
 	client.Get(path).AssertRedirect("/admin/login")

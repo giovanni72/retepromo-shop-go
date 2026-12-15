@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if ! command -v pg_dump >/dev/null && [[ -x /opt/homebrew/opt/libpq/bin/pg_dump ]]; then
+    export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+fi
+export POSTGRES_PASSWORD
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+container=$(docker run --rm -d -e POSTGRES_PASSWORD -e POSTGRES_DB=shop_network_test -p 127.0.0.1::5432 postgres:17-alpine)
+worker=
+work=
+cleanup() {
+    if [[ -n ${worker:-} ]]; then
+        kill "$worker" 2>/dev/null || true
+        wait "$worker" || true
+    fi
+    docker stop -t 2 "$container" >/dev/null
+    if [[ -n ${work:-} ]]; then rm -rf -- "$work"; fi
+}
+trap cleanup EXIT
+work=$(mktemp -d /tmp/shops-test.XXXXXXXX)
+export NETWORK_TEST_MODULES="$work/modules"
+go build -o "$work/tool" ./cmd/shop-module
+go build -o "$work/koala" ./modules/koala-import
+digest=$("$work/tool" pack --id koala-import --version 1.0.0 --executable "$work/koala" --output "$work/koala.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+"$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/koala.rpmodule" --expect "$digest" >/dev/null
+"$work/tool" enable --root "$NETWORK_TEST_MODULES" --id koala-import >/dev/null
+"$work/tool" run --root "$NETWORK_TEST_MODULES" --id koala-import &
+worker=$!
+for i in {1..60}; do
+    if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+    sleep 0.5
+done
+port=$(docker port "$container" 5432/tcp | cut -d: -f2)
+export NETWORK_TEST_URL="postgres://postgres:$POSTGRES_PASSWORD@127.0.0.1:$port/shop_network_test?sslmode=disable"
+go test -count=1 -run '^TestShopNetwork$' -v .

@@ -107,7 +107,10 @@ function parents() {
         <Link v-if="can('products.read')" href="/admin/catalog/products" class="hover:underline"
             >Torna ai prodotti</Link
         >
-        <Link v-if="writable.length" href="/admin/catalog/references/import/koala" class="hover:underline"
+        <Link
+            v-if="$page.props.koalaEnabled && writable.length"
+            href="/admin/catalog/references/import/koala"
+            class="hover:underline"
             >Importa da Koala</Link
         >
     </div>

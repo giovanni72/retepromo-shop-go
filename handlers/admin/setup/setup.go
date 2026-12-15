@@ -3,6 +3,7 @@ package setup
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/authforms"
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/adminsetup"
 	"app/support/shoplocale"
@@ -31,11 +33,15 @@ type form struct {
 
 func (f *form) Rules(r *web.Request) (validation.Rules, error) {
 	label := func(it, en string) string { return adminaccess.Text(r, it, en) }
+	email := rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255))
+	if services.From(r).Managed {
+		email = rule.Field(&f.Email, rule.Email, rule.Max(255))
+	}
 	return validation.For(f,
 		rule.Field(&f.StoreName, rule.Required, rule.Max(80)).Label(label("Nome del negozio", "Store name")),
 		rule.Field(&f.Token, rule.Required, rule.Min(adminsetup.CodeLength), rule.Max(adminsetup.CodeLength)).Label(label("Codice di configurazione", "Setup code")),
 		rule.Field(&f.Name, rule.Required, rule.Max(255)).Label(label("Nome del proprietario", "Owner name")),
-		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255)).Label("Email"),
+		email.Label("Email"),
 		rule.Field(&f.Password, rule.Required, rule.Min(12), hash.Password).Label("Password"),
 		rule.Field(&f.PasswordConfirmation, rule.Required, rule.Same(&f.Password)).Label(label("Conferma password", "Confirm password")),
 		rule.Field(&f.Primary, rule.Required, rule.In("it", "en")).Label(label("Lingua principale", "Primary language")),
@@ -60,6 +66,11 @@ func Create(r *web.Request) *web.Response {
 	}
 	props := inertia.Props{"storeName": store.Name, "languages": store.Languages, "canInstallDemo": demo,
 		"ownerName": authforms.OldText(r, "name"), "ownerEmail": authforms.OldText(r, "email")}
+	if svc := services.From(r); svc.Managed {
+		props["storeName"] = svc.StoreName
+		props["ownerEmail"] = ""
+		props["fixedOwner"] = true
+	}
 	if _, submitted := r.Session().OldInput("store_name"); submitted {
 		props["storeName"] = authforms.OldText(r, "store_name")
 		props["languages"] = shoplocale.Languages{Primary: authforms.OldText(r, "primary"), Italian: oldChecked(r, "italian"), English: oldChecked(r, "english")}
@@ -90,6 +101,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("primary", adminaccess.Text(r, "Scegli una lingua principale tra quelle abilitate.", "Choose one of the enabled languages as the primary language."))
 	}
 
+	if svc := services.From(r); svc.Managed {
+		if svc.OwnerEmail == "" || (input.Email != "" && !strings.EqualFold(input.Email, svc.OwnerEmail)) {
+			return web.Invalid("token", adminaccess.Text(r, "Il codice di configurazione non è valido.", "The setup code is invalid."))
+		}
+		input.Owner.Email = svc.OwnerEmail
+	}
 	input.Owner.Locale = adminaccess.Locale(r)
 	err = adminsetup.Complete(r, input.Token, adminsetup.Installation{
 		Owner: input.Owner, StoreName: input.StoreName, Languages: languages, Demo: input.Demo,
@@ -105,6 +122,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("demo", adminaccess.Text(r, "Il catalogo dimostrativo richiede un catalogo vuoto.", "The demo catalogue requires an empty catalogue."))
 	case err != nil:
 		return web.Fail(err)
+	}
+	if svc := services.From(r); svc.Managed {
+		svc.SetupComplete.Store(true)
 	}
 	inertia.ClearHistory(r)
 	inertia.Flash(r, "toast", adminaccess.Text(r, "Configurazione completata. Accedi con il nuovo account.", "Setup complete. Sign in with your new account."))

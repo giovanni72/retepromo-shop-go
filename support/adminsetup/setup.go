@@ -51,6 +51,10 @@ type Installation struct {
 	Demo      bool
 }
 
+func Completed(ctx context.Context) (bool, error) {
+	return stateTable.Value[bool](db.Writer(ctx), "completed")
+}
+
 func Available(ctx context.Context) (bool, error) {
 	pending, err := stateTable.WhereEq("completed", false).Where("expires_at", ">", date.Now(ctx)).Exists(db.Writer(ctx))
 	if err != nil || !pending {

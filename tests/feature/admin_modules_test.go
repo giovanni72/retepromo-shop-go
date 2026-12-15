@@ -48,10 +48,23 @@ func TestAdminModuleInventoryRequiresOperationsAccess(t *testing.T) {
 	}))
 	catalog := client.NewBrowser().ActingAs(&operator)
 	catalog.Get(path).AssertForbidden()
+	catalog.Get("/admin/shops").AssertForbidden()
+	catalog.Get("/admin/shops/database-history").AssertForbidden()
+	catalog.PostJSON("/admin/shops/handovers", nil).AssertForbidden()
+	catalog.PostJSON("/admin/shops/setup-codes", nil).AssertForbidden()
+	catalog.PostJSON("/admin/shops", nil).AssertForbidden()
+	admin.Get("/admin/shops").AssertNotFound()
 	const importPath = productsPath + "/import/koala"
-	catalog.Get(importPath).AssertProp("moduleEnabled", false)
-	catalog.PostJSON(importPath+"/brands", nil).AssertUnprocessable().
-		AssertJSONPath("errors.brand_id.0", "Abilita il modulo Importazione Koala per leggere la sorgente.")
+	catalog.Get(importPath).AssertNotFound()
+	catalog.PostJSON(importPath+"/brands", nil).AssertNotFound()
+	admin.Get("/admin").AssertProp("koalaEnabled", false)
+	for _, path := range []string{"/admin/catalog/import/koala", "/admin/settings/koala", "/admin/catalog/references/import/koala"} {
+		admin.Get(path).AssertNotFound()
+	}
+	admin.PutJSON("/admin/settings/koala", nil).AssertNotFound()
+	admin.PutJSON("/admin/settings/koala/ftp", nil).AssertNotFound()
+	admin.PostJSON(importPath, nil).AssertNotFound()
+	admin.PostJSON("/admin/catalog/references/import/koala", nil).AssertNotFound()
 }
 
 func TestKoalaModuleInventoryReportsLiveInstalledVersion(t *testing.T) {

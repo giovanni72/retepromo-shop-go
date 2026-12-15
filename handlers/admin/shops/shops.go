@@ -1,0 +1,155 @@
+package shops
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/database/migrations"
+	"app/internal/buildidentity"
+	"app/internal/shops"
+	"app/models"
+	"app/services"
+	"app/support/adminaccess"
+	"app/support/adminsetup"
+	"app/support/operations"
+)
+
+type credentials struct {
+	Domain   string `json:"domain"`
+	Password string `json:"password"`
+}
+
+type form struct {
+	Assisted  bool     `json:"assisted"`
+	OwnerName string   `json:"owner_name"`
+	Primary   string   `json:"primary"`
+	Bilingual bool     `json:"bilingual"`
+	Demo      bool     `json:"demo"`
+	Domain    string   `json:"domain"`
+	Password  string   `json:"password"`
+	Name      string   `json:"name"`
+	Email     string   `json:"email" transform:"lowercase"`
+	Modules   []string `json:"modules"`
+}
+
+func (f *form) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Domain, rule.Required, rule.Max(253)),
+		rule.Field(&f.Password, rule.Required, rule.Max(1024)),
+		rule.Field(&f.OwnerName, rule.Max(255)),
+		rule.Field(&f.Name, rule.Required, rule.Max(80)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255)),
+	)
+}
+
+func (f *credentials) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Domain, rule.Required, rule.Max(253)),
+		rule.Field(&f.Password, rule.Required, rule.Max(1024)),
+	)
+}
+
+func Index(r *web.Request) *web.Response {
+	svc := services.From(r)
+	if svc.Network == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	build, err := buildidentity.Current()
+	if err != nil {
+		return web.Fail(err)
+	}
+	plan, planErr := operations.PlanUpgrade(r)
+	return inertia.Render("Admin/Shops", inertia.Props{
+		"stores": svc.Network.List(r), "available": svc.AvailableModules(),
+		"release": build.DisplayVersion(), "target": len(migrations.All),
+		"centralReady": planErr == nil && plan.Next == "",
+	})
+}
+
+func Store(r *web.Request) *web.Response {
+	svc := services.From(r)
+	if svc.Network == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	input, err := r.Validate[form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
+		return web.Fail(err)
+	}
+	allowed := svc.AvailableModules()
+	for i, id := range input.Modules {
+		if !slices.Contains(allowed, id) || slices.Contains(input.Modules[:i], id) {
+			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
+		}
+	}
+	var assistance *shops.Assistance
+	if input.Assisted {
+		if strings.TrimSpace(input.OwnerName) == "" {
+			return web.Invalid("owner_name", "Inserisci il nome del proprietario.")
+		}
+		if input.Primary != "it" && input.Primary != "en" {
+			return web.Invalid("primary", "Scegli italiano o inglese.")
+		}
+		assistance = &shops.Assistance{OwnerName: strings.TrimSpace(input.OwnerName), Primary: input.Primary, Bilingual: input.Bilingual, Demo: input.Demo}
+	}
+	s, code, err := svc.Network.Create(r, shops.Store{Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}, assistance)
+	switch {
+	case errors.Is(err, shops.ErrDomain):
+		return web.Invalid("domain", "Inserisci un dominio o sottodominio diverso dal centrale, senza protocollo, porta o percorso.")
+	case errors.Is(err, shops.ErrTaken):
+		return web.Invalid("domain", "Questo dominio è già assegnato o in preparazione.")
+	case err != nil:
+		return web.Invalid("domain", "Creazione non riuscita. Controlla la configurazione del database e dei media.")
+	}
+	result := map[string]any{"store": s}
+	if input.Assisted {
+		result["initialPassword"] = code
+	} else {
+		result["code"] = code
+	}
+	return web.JSON(result).WithStatus(http.StatusCreated).WithHeader("Cache-Control", "no-store")
+}
+
+type SetupCodes struct{}
+type Handovers struct{}
+
+func (SetupCodes) Store(r *web.Request) *web.Response { return issueCode(r, false) }
+func (Handovers) Store(r *web.Request) *web.Response  { return issueCode(r, true) }
+
+func issueCode(r *web.Request, handover bool) *web.Response {
+	svc := services.From(r)
+	if svc.Network == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	input, err := r.Validate[credentials]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
+		return web.Fail(err)
+	}
+	if handover {
+		code, err := svc.Network.Handover(r, input.Domain)
+		if err != nil {
+			return web.Invalid("domain", "Consegna non disponibile. Aggiorna la lista e verifica lo stato del negozio.")
+		}
+		return web.JSON(map[string]string{"code": code}).WithHeader("Cache-Control", "no-store")
+	}
+	code, err := svc.Network.Issue(r, input.Domain)
+	if errors.Is(err, adminsetup.ErrClosed) {
+		return web.Invalid("domain", "Il proprietario ha già completato la configurazione.")
+	}
+	if err != nil {
+		return web.Invalid("domain", "Impossibile generare il codice per questo negozio.")
+	}
+	return web.JSON(map[string]string{"code": code}).WithHeader("Cache-Control", "no-store")
+}

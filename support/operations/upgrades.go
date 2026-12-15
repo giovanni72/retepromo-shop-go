@@ -10,23 +10,44 @@ import (
 )
 
 func CheckUpgrade(ctx context.Context, ready bool) error {
-	status, err := (db.Migrator{DB: db.From(ctx), Migrations: migrations.All}).Status(ctx)
+	plan, err := PlanUpgrade(ctx)
 	if err != nil {
-		return errors.New("impossibile verificare il registro delle migrazioni")
+		return err
 	}
-	applied, pending := 0, 0
-	for _, migration := range status {
-		if !migration.Registered || (migration.Batch > 0 && pending > 0) {
-			return errors.New("le migrazioni già applicate non sono un prefisso di quelle della release")
-		}
-		if migration.Batch == 0 {
-			pending++
-		} else {
-			applied++
-		}
-	}
-	if applied == 0 || (ready && pending > 0) {
+	if ready && plan.Next != "" {
 		return errors.New("il registro non corrisponde allo schema richiesto per questa fase")
 	}
 	return nil
+}
+
+type UpgradePlan struct {
+	Pending []string
+	Applied int
+	Next    string
+}
+
+func PlanUpgrade(ctx context.Context) (UpgradePlan, error) {
+	var plan UpgradePlan
+	status, err := (db.Migrator{DB: db.From(ctx), Migrations: migrations.All}).Status(ctx)
+	if err != nil {
+		return plan, errors.New("impossibile verificare il registro delle migrazioni")
+	}
+
+	for _, migration := range status {
+		if !migration.Registered || migration.Batch < 0 || (migration.Batch > 0 && plan.Next != "") {
+			return plan, errors.New("Registro incompatibile. Sono presenti migrazioni sconosciute o fuori ordine.")
+		}
+		if migration.Batch == 0 {
+			plan.Pending = append(plan.Pending, migration.Name)
+			if plan.Next == "" {
+				plan.Next = migration.Name
+			}
+		} else {
+			plan.Applied++
+		}
+	}
+	if plan.Applied == 0 {
+		return plan, errors.New("il registro delle migrazioni è vuoto")
+	}
+	return plan, nil
 }

@@ -19,6 +19,7 @@ import (
 	"app/handlers/admin/modulepackages"
 	"app/internal/buildidentity"
 	"app/internal/releaseproxy"
+	"app/internal/shops"
 	"app/models"
 	"app/routes"
 	"app/services"
@@ -212,6 +213,13 @@ func AdminOptions() laravel.Options {
 		props["adminLocale"] = adminaccess.Locale(r)
 		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {
 			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}
+			svc := services.From(r)
+			props["koalaEnabled"] = svc.Koala.ModuleEnabled()
+			props["managedShop"] = svc.Managed
+			if svc.Network != nil {
+				props["name"] = shops.Name
+			}
+			props["shopNetwork"] = svc.Network != nil && *user.AdminRoleID == models.OwnerRoleID
 			props["adminCsrfToken"] = r.Session().Token()
 			state := services.From(r).ConfiguratorState(r)
 			props["configuratorState"] = state

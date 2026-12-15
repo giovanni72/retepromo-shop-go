@@ -103,7 +103,9 @@ function commit() {
     <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
         <Link href="/admin/catalog/products" class="w-fit hover:underline">Torna ai prodotti</Link>
         <Link href="/admin/catalog/products/import/jobs" class="w-fit hover:underline">Storico importazioni</Link>
-        <Link href="/admin/catalog/products/import/koala" class="w-fit hover:underline">Importa da Koala</Link>
+        <Link v-if="$page.props.koalaEnabled" href="/admin/catalog/products/import/koala" class="w-fit hover:underline"
+            >Importa da Koala</Link
+        >
     </div>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card title="Importa prodotti in bozza">

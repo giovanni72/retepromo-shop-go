@@ -1,9 +1,15 @@
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
-## RetePromo Shop Go · Negozio singolo
+## Retepromo Go SaaS
 
-Su Ubuntu OrbStack il negozio e il pannello di amministrazione condividono
-un unico server e un unico database PostgreSQL. Apri la [vetrina](http://localhost:8000/)
+Il negozio esistente può gestire altri negozi dal pannello del proprietario.
+Ogni dominio o sottodominio riceve un database nuovo e un setup indipendente.
+La funzione è opzionale. Leggi la [guida al centrale e alla creazione dei negozi](docs/negozi.md).
+
+## RetePromo Shop Go · Installazione locale
+
+Su Ubuntu OrbStack il negozio centrale e il pannello di amministrazione condividono
+il database PostgreSQL del centrale. Apri la [vetrina](http://localhost:8000/)
 o il [pannello](http://localhost:8000/admin). La [guida operativa](docs/negozio-orbstack.md)
 spiega come verificare la release attiva, i moduli e le code.
 

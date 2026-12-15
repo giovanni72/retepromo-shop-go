@@ -22,7 +22,7 @@ const can = useAdminPermissions();
             >Importa prodotti</Link
         >
         <Link
-            v-if="can('categories.write', 'brands.write')"
+            v-if="$page.props.koalaEnabled && can('categories.write', 'brands.write')"
             href="/admin/catalog/references/import/koala"
             class="hover:underline"
             >Importa categorie e marchi</Link

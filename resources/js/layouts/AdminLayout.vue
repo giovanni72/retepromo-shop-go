@@ -13,8 +13,8 @@ import { useAdminPermissions } from '../composables/adminPermissions';
 import { koalaImportRoutes } from '../types/catalog-import';
 import type { NavGroup, NavItem } from '../types/navigation';
 
-type AdminNavLink = NavItem & { permission?: string[]; owner?: boolean };
-type AdminNavGroup = Omit<NavGroup, 'children'> & { children: AdminNavLink[] };
+type AdminNavLink = NavItem & { localOnly?: boolean; permission?: string[]; owner?: boolean };
+type AdminNavGroup = Omit<NavGroup, 'children'> & { needsKoala?: boolean; children: AdminNavLink[] };
 
 defineProps<{ title?: string }>();
 
@@ -27,6 +27,9 @@ watchEffect(() => {
     if (typeof document !== 'undefined') document.documentElement.lang = locale.value;
 });
 const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
+    ...(page.props.shopNetwork
+        ? [{ label: t('Negozi', 'Stores'), href: '/admin/shops', icon: 'box' as const, owner: true }]
+        : []),
     { label: 'Dashboard', href: '/admin', icon: 'dashboard', exact: true },
     {
         label: t('Catalogo', 'Catalogue'),
@@ -75,6 +78,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         ],
     },
     {
+        needsKoala: true,
         label: t('Importazione Koala', 'Koala import'),
         icon: 'box',
         children: [
@@ -136,7 +140,13 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             { label: t('Ruoli', 'Roles'), href: '/admin/settings/roles', permission: ['roles.read'] },
         ],
     },
-    { label: t('Moduli', 'Modules'), href: '/admin/modules', icon: 'box', permission: ['operations.read'] },
+    {
+        localOnly: true,
+        label: t('Moduli', 'Modules'),
+        href: '/admin/modules',
+        icon: 'box',
+        permission: ['operations.read'],
+    },
     {
         label: 'Utility',
         icon: 'folder',
@@ -148,7 +158,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             ...(page.props.errorJournalEnabled
                 ? [{ label: t('Registro errori', 'Error log'), href: '/admin/error-logs', owner: true }]
                 : []),
-            { label: t('Aggiornamenti', 'Updates'), href: '/admin/updates', owner: true },
+            { localOnly: true, label: t('Aggiornamenti', 'Updates'), href: '/admin/updates', owner: true },
             { label: t('Componenti', 'Components'), href: '/admin/components', permission: ['operations.read'] },
             {
                 label: t('Registro operazioni', 'Operation log'),
@@ -159,12 +169,17 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     },
 ]);
 function showLink(item: AdminNavLink) {
-    return (!item.owner || page.props.admin?.owner) && (!item.permission || can(...item.permission));
+    return (
+        (!item.localOnly || !page.props.managedShop) &&
+        (!item.owner || page.props.admin?.owner) &&
+        (!item.permission || can(...item.permission))
+    );
 }
 
 const navigation = computed(() =>
     items.value.flatMap<NavItem | NavGroup>((item) => {
         if (!('children' in item)) return showLink(item) ? [item] : [];
+        if (item.needsKoala && !page.props.koalaEnabled) return [];
         const children = item.children.filter(showLink);
         return children.length ? [{ ...item, children }] : [];
     }),

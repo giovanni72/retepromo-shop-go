@@ -23,6 +23,23 @@ var ErrRecoveryExpired = errors.New("codice di recupero non valido o scaduto")
 var recoveryCodes = db.Table("admin_assisted_resets")
 
 func IssueRecovery(ctx context.Context, email string, writeCode func(string) error) error {
+	return issueRecovery(ctx, email, 0, writeCode)
+}
+
+func IssueHandover(ctx context.Context, email string, ownerID int64) (string, error) {
+	if ownerID <= 0 {
+		return "", ErrRecoveryExpired
+	}
+	var token string
+	err := issueRecovery(ctx, email, ownerID, func(code string) error { token = code; return nil })
+	return token, err
+}
+
+func PendingHandover(ctx context.Context, email string, ownerID int64) (bool, error) {
+	return Users.WhereEq("id", ownerID).WhereEq("email", email).WhereEq("is_admin", true).WhereEq("admin_active", true).WhereEq("admin_role_id", models.OwnerRoleID).WhereEq("admin_access_version", 0).Exists(db.Writer(ctx))
+}
+
+func issueRecovery(ctx context.Context, email string, ownerID int64, writeCode func(string) error) error {
 	var raw [RecoveryCodeLength / 2]byte
 	rand.Read(raw[:])
 	code := hex.EncodeToString(raw[:])
@@ -35,6 +52,9 @@ func IssueRecovery(ctx context.Context, email string, writeCode func(string) err
 		}
 		if err != nil {
 			return err
+		}
+		if ownerID != 0 && (user.ID != ownerID || *user.AdminRoleID != models.OwnerRoleID || user.AdminAccessVersion != 0) {
+			return ErrRecoveryExpired
 		}
 		if _, err := recoveryCodes.Upsert(ctx, []db.Values{{
 			"user_id": user.ID, "digest": recoveryDigest(code), "access_version": user.AdminAccessVersion,

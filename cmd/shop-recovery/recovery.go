@@ -47,7 +47,7 @@ func backup(ctx context.Context, settings settings, output string) error {
 		return err
 	}
 	if err := newFile(filepath.Join(stage, databaseFile), func(file *os.File) error {
-		return postgresCommand(ctx, settings.db, nil, file, "pg_dump", "--format=custom", "--quote-all-identifiers", "--no-password")
+		return deploymentdb.PostgresCommand(ctx, settings.db, nil, file, "pg_dump", "--format=custom", "--quote-all-identifiers", "--no-password")
 	}); err != nil {
 		return errors.New("pg_dump non ha completato il backup. Verifica gli strumenti PostgreSQL e i permessi di lettura.")
 	}
@@ -162,7 +162,7 @@ func restore(ctx context.Context, settings settings, archive string) error {
 	if err := publishMedia(ctx, stagedMedia, settings.media); err != nil {
 		return err
 	}
-	if err := postgresCommand(ctx, settings.db, dump, nil, "pg_restore", "--single-transaction", "--exit-on-error",
+	if err := deploymentdb.PostgresCommand(ctx, settings.db, dump, nil, "pg_restore", "--single-transaction", "--exit-on-error",
 		"--no-owner", "--no-privileges", "--no-password", "--dbname", settings.db.Path[1:]); err != nil {
 		return errors.New("Ripristino PostgreSQL fallito o esito incerto. Le immagini sono conservate. Verifica entrambe le destinazioni prima di riprovare.")
 	}
@@ -217,7 +217,7 @@ func checkDump(ctx context.Context, dir string) error {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return errors.New("Impossibile leggere il dump PostgreSQL.")
 	}
-	if err := postgresCommand(ctx, nil, file, nil, "pg_restore", "--list"); err != nil {
+	if err := deploymentdb.PostgresCommand(ctx, nil, file, nil, "pg_restore", "--list"); err != nil {
 		return errors.New("pg_restore non riesce a leggere l’indice del dump PostgreSQL.")
 	}
 	return nil

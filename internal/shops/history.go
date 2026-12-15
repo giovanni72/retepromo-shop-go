@@ -1,0 +1,118 @@
+package shops
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"app/database/migrations"
+	"app/internal/buildidentity"
+)
+
+const historySchema = `
+CREATE TABLE IF NOT EXISTS public.managed_shop_history (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ shop_id text NOT NULL,
+ domain text NOT NULL,
+ started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ release text NOT NULL,
+ target integer NOT NULL,
+ outcome text NOT NULL DEFAULT 'incomplete',
+ report jsonb
+);
+CREATE INDEX IF NOT EXISTS managed_shop_history_domain ON public.managed_shop_history(domain,id DESC);
+CREATE INDEX IF NOT EXISTS managed_shop_history_outcome ON public.managed_shop_history(outcome,id DESC);`
+
+type HistoryEntry struct {
+	ID        int64           `json:"id"`
+	Domain    string          `json:"domain"`
+	StartedAt time.Time       `json:"startedAt"`
+	Release   string          `json:"release"`
+	Target    int             `json:"target"`
+	Outcome   string          `json:"outcome"`
+	Report    *DatabaseReport `json:"report"`
+}
+
+type HistoryPage struct {
+	Entries []HistoryEntry `json:"entries"`
+	Before  int64          `json:"before"`
+}
+
+func (n *Network) prepareHistory(ctx context.Context, conn *pgxpool.Pool) error {
+	build, err := buildidentity.Current()
+	if err != nil {
+		return err
+	}
+	n.release = build.DisplayVersion()
+	_, err = conn.Exec(ctx, historySchema)
+	return err
+}
+
+func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store) error {
+	_, err := conn.Exec(ctx, `WITH created AS (
+ INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id)
+ VALUES($1,$2,$3,$4,$5,$6) RETURNING id,domain
+ )
+ INSERT INTO public.managed_shop_history(shop_id,domain,release,target,outcome,report)
+ SELECT id,domain,$7,$8,'created',$9 FROM created`,
+		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database)
+	return err
+}
+
+func (n *Network) reopen(ctx context.Context, conn *pgxpool.Pool, s *Store) (*Instance, error) {
+	// Persist the attempt before touching the tenant. A crash leaves an incomplete entry.
+	var id int64
+	err := conn.QueryRow(ctx, `INSERT INTO public.managed_shop_history(shop_id,domain,release,target)
+ VALUES($1,$2,$3,$4) RETURNING id`, s.ID, s.Domain, n.release, len(migrations.All)).Scan(&id)
+	if err != nil {
+		s.Database = DatabaseReport{CheckedAt: time.Now().UTC().Format(time.RFC3339), Failure: "Impossibile registrare il controllo nel centrale."}
+		return nil, err
+	}
+	site, openErr := n.initialize(ctx, s, false)
+	outcome := "current"
+	if openErr != nil {
+		outcome = "failed"
+	} else if s.Database.Added > 0 {
+		outcome = "updated"
+	}
+	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if tag, err := conn.Exec(finish, `UPDATE public.managed_shop_history SET outcome=$2,report=$3 WHERE id=$1`, id, outcome, s.Database); err != nil || tag.RowsAffected() != 1 {
+		slog.Error("Esito del controllo non salvato", "domain", s.Domain, "id", id)
+	}
+	return site, openErr
+}
+
+func (n *Network) History(ctx context.Context, domain, outcome string, before int64) (HistoryPage, error) {
+	const size = 20
+	page := HistoryPage{Entries: make([]HistoryEntry, 0, size)}
+	conn, err := pgx.Connect(ctx, n.provision.String())
+	if err != nil {
+		return page, errors.New("registro negozi non raggiungibile")
+	}
+	defer conn.Close(context.Background())
+	rows, err := conn.Query(ctx, `SELECT id,domain,started_at,release,target,outcome,report
+ FROM public.managed_shop_history
+ WHERE ($1='' OR domain=$1) AND ($2='' OR outcome=$2) AND ($3::bigint=0 OR id<$3)
+ ORDER BY id DESC LIMIT $4`, domain, outcome, before, size+1)
+	if err != nil {
+		return page, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if len(page.Entries) == size {
+			page.Before = page.Entries[size-1].ID
+			break
+		}
+		var entry HistoryEntry
+		if err = rows.Scan(&entry.ID, &entry.Domain, &entry.StartedAt, &entry.Release, &entry.Target, &entry.Outcome, &entry.Report); err != nil {
+			return page, err
+		}
+		page.Entries = append(page.Entries, entry)
+	}
+	return page, rows.Err()
+}

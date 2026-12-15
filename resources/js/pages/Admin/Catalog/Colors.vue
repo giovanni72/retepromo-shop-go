@@ -76,7 +76,7 @@ function save() {
 
 function remove(value: Value) {
     const question = value.color?.imported
-        ? `Disattivare il colore di «${value.name}» in ${paletteName.value}? L’import Koala non lo riattiverà.`
+        ? `Disattivare il colore di «${value.name}» in ${paletteName.value}? L’importazione non lo riattiverà.`
         : `Rimuovere il colore di «${value.name}» da ${paletteName.value}?`;
     if (!window.confirm(question)) return;
     removal.delete(`${base}/${value.id}` + query(), {
@@ -150,7 +150,7 @@ function remove(value: Value) {
                                     <template v-if="value.color.code"> · codice {{ value.color.code }}</template>
                                     <template v-if="!value.color.active"> · disattivato</template>
                                     <template v-if="value.color.imported && value.color.edited">
-                                        · modificato qui, l’import Koala non lo cambia</template
+                                        · modificato qui, l’importazione non lo cambia</template
                                     >
                                 </template>
                                 <template v-else-if="value.general">Usa il colore generale</template>

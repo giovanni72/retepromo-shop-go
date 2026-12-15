@@ -2,12 +2,15 @@ package services
 
 import (
 	"context"
+	"slices"
+	"sync/atomic"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
 	"app/internal/koalaprotocol"
 	"app/internal/shopmodules"
+	"app/internal/shops"
 	"app/mails"
 	"app/support/appupdates"
 	"app/support/customization"
@@ -17,6 +20,11 @@ import (
 )
 
 type Services struct {
+	SetupComplete      *atomic.Bool
+	Network            *shops.Network
+	Managed            bool
+	OwnerEmail         string
+	StoreName          string
 	Configurator       customization.Configurator
 	PaymentGateways    map[string]paymentgateways.Gateway
 	SMTP               mails.SMTPStore
@@ -35,14 +43,17 @@ func New(env *config.Env, app *laravel.App) Services {
 	moduleRoot := env.String(shopmodules.RootEnv, "")
 	mode := env.String("SHOP_CONFIGURATOR", "auto")
 	services := Services{
+		SetupComplete: new(atomic.Bool),
+		Managed:       env.String("MANAGED_SHOP", "") != "",
+		OwnerEmail:    env.String("SHOP_OWNER_EMAIL", ""), StoreName: env.String("APP_NAME", ""),
 		Configurator:    customization.New(mode),
 		PaymentGateways: map[string]paymentgateways.Gateway{},
 		SMTP:            mails.NewSMTPStore(env), Updates: appupdates.New(env), moduleRoot: moduleRoot,
 		ErrorJournal: errorjournal.New(env),
 	}
 	if moduleRoot != "" {
-		services.ModuleError = services.loadModules(moduleRoot)
-	} else if gateway := embeddedStripe(env); gateway != nil {
+		services.ModuleError = services.loadModules(moduleRoot, env.List("SHOP_ALLOWED_MODULES"))
+	} else if gateway := embeddedStripe(env); gateway != nil && !services.Managed {
 		services.PaymentGateways[shopmodules.Stripe] = gateway
 	}
 	if (mode == "module" || mode == "auto" || mode == "") && services.ModuleConfigurator != nil {
@@ -56,10 +67,15 @@ func New(env *config.Env, app *laravel.App) Services {
 	return services
 }
 
-func (s *Services) loadModules(root string) error {
+func (s *Services) loadModules(root string, allowed []string) error {
 	entries, err := shopmodules.Load(root)
 	if err != nil {
 		return err
+	}
+	if s.Managed {
+		entries = slices.DeleteFunc(entries, func(e shopmodules.Entry) bool {
+			return shopmodules.Capability(e.ID) == shopmodules.PaymentGateway || !slices.Contains(allowed, e.ID)
+		})
 	}
 	s.moduleEntries = entries
 	for _, entry := range entries {
@@ -177,4 +193,27 @@ func (s *Services) ProductExtension(ctx context.Context) *shopmodules.Extension 
 	}
 	ext := s.ModuleConfigurator.Extension()
 	return &ext
+}
+
+func (s *Services) AvailableModules() []string {
+	ids := []string{}
+	for _, e := range s.moduleEntries {
+		if !e.Enabled {
+			continue
+		}
+		switch e.ID {
+		case shopmodules.Koala:
+			if s.ModuleKoala == nil {
+				continue
+			}
+		case shopmodules.Configurator:
+			if !s.Configurator.External() {
+				continue
+			}
+		default:
+			continue
+		}
+		ids = append(ids, e.ID)
+	}
+	return ids
 }

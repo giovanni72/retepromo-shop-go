@@ -1,0 +1,428 @@
+<script setup lang="ts">
+import { Head, setLayoutProps } from '@inertiajs/vue3';
+import { computed, nextTick, ref } from 'vue';
+import ShopDatabaseHistory from '../../components/admin/ShopDatabaseHistory.vue';
+import Card from '../../components/Card.vue';
+import Button from '../../components/Button.vue';
+import { jsonRequest } from '../../types/requests';
+
+type Store = {
+    status: 'setup' | 'assisted' | 'active' | 'unavailable';
+    domain: string;
+    url: string;
+    name: string;
+    email: string;
+    modules: string[];
+    database: {
+        checkedAt: string;
+        applied: number;
+        added: number;
+        failure?: string;
+        next?: string;
+        backup?: string;
+    };
+};
+const props = defineProps<{
+    stores: Store[];
+    available: string[];
+    release: string;
+    target: number;
+    centralReady: boolean;
+}>();
+setLayoutProps({ title: 'Gestione negozi' });
+const stores = ref([...props.stores]);
+const historyDomain = ref<string>();
+const failed = computed(() => stores.value.filter((store) => store.database.failure).length);
+const upgraded = computed(
+    () => stores.value.filter((store) => !store.database.failure && store.database.added > 0).length,
+);
+const filter = ref<'all' | 'failed' | 'upgraded'>('all');
+const visible = computed(() =>
+    stores.value.filter(({ database }) => {
+        if (filter.value === 'failed') return !!database.failure;
+        if (filter.value === 'upgraded') return !database.failure && database.added > 0;
+        return true;
+    }),
+);
+function checkedAt(value: string) {
+    return new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' });
+}
+const labels: Record<string, string> = {
+    'koala-import': 'Importazione Koala',
+    'product-configurator': 'Configuratore prodotti',
+};
+const blank = () => ({
+    name: '',
+    domain: '',
+    email: '',
+    modules: [] as string[],
+    assisted: false,
+    owner_name: '',
+    primary: 'it',
+    bilingual: false,
+    demo: false,
+});
+const form = ref(blank());
+const password = ref('');
+const renew = ref<Store>();
+const busy = ref(false);
+const error = ref('');
+const setup = ref<{ store: Store; url: string; code: string; kind: 'setup' | 'login' | 'handover' }>();
+const editor = ref<HTMLFormElement>();
+const resultBox = ref<HTMLElement>();
+const statuses = {
+    setup: 'Da configurare',
+    assisted: 'Da consegnare',
+    active: 'Configurato',
+    unavailable: 'Non disponibile',
+};
+const titles = {
+    setup: 'Configurazione del cliente',
+    login: 'Accesso per il setup assistito',
+    handover: 'Consegna al cliente',
+};
+function choose(shop?: Store) {
+    renew.value = shop;
+    error.value = '';
+    password.value = '';
+    setup.value = undefined;
+    void nextTick(() => editor.value?.scrollIntoView({ block: 'start' }));
+}
+async function submit() {
+    if (busy.value) return;
+    busy.value = true;
+    error.value = '';
+    setup.value = undefined;
+    try {
+        const current = renew.value;
+        if (current) {
+            const handover = current.status === 'assisted';
+            const result = await jsonRequest<{ code: string }>(
+                handover ? '/admin/shops/handovers' : '/admin/shops/setup-codes',
+                'post',
+                {
+                    domain: current.domain,
+                    password: password.value,
+                },
+            );
+            setup.value = {
+                store: current,
+                kind: handover ? 'handover' : 'setup',
+                url: current.url + (handover ? '/admin/reset' : '/setup'),
+                code: result.code,
+            };
+            renew.value = undefined;
+        } else {
+            const result = await jsonRequest<{ store: Store; code: string; initialPassword?: string }>(
+                '/admin/shops',
+                'post',
+                {
+                    ...form.value,
+                    password: password.value,
+                },
+            );
+            stores.value.unshift(result.store);
+            filter.value = 'all';
+            historyDomain.value = undefined;
+            setup.value = {
+                store: result.store,
+                kind: result.initialPassword ? 'login' : 'setup',
+                url: result.store.url + (result.initialPassword ? '/admin/login' : '/setup'),
+                code: result.initialPassword ?? result.code,
+            };
+            form.value = blank();
+        }
+        await nextTick();
+        resultBox.value?.focus();
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+    } finally {
+        password.value = '';
+        busy.value = false;
+    }
+}
+</script>
+<template>
+    <Head title="Gestione negozi" />
+    <div class="grid items-start gap-5 text-sm xl:grid-cols-[minmax(20rem,26rem)_1fr]">
+        <Card
+            :title="renew?.status === 'assisted' ? 'Consegna al cliente' : renew ? 'Rigenera codice' : 'Nuovo negozio'"
+        >
+            <form ref="editor" class="grid scroll-mt-24 gap-4" @submit.prevent="submit">
+                <fieldset :disabled="busy" class="grid min-w-0 gap-4">
+                    <template v-if="!renew">
+                        <label
+                            >Nome del negozio<input
+                                v-model.trim="form.name"
+                                required
+                                maxlength="80"
+                                class="form-field mt-1"
+                        /></label>
+                        <label
+                            >Dominio o sottodominio<input
+                                v-model.trim="form.domain"
+                                required
+                                maxlength="253"
+                                placeholder="negozio.esempio.it"
+                                class="form-field mt-1"
+                                autocapitalize="off"
+                        /></label>
+                        <label
+                            >Email del proprietario<input
+                                v-model.trim="form.email"
+                                type="email"
+                                required
+                                maxlength="255"
+                                class="form-field mt-1"
+                        /></label>
+                        <fieldset class="grid gap-2">
+                            <legend class="mb-2 font-semibold">Chi configura il negozio?</legend>
+                            <label
+                                v-for="option in [false, true]"
+                                :key="String(option)"
+                                class="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+                                :class="form.assisted === option ? 'border-mare-600 bg-mare-50' : 'border-zinc-200'"
+                            >
+                                <input
+                                    v-model="form.assisted"
+                                    type="radio"
+                                    name="mode"
+                                    :value="option"
+                                    class="mt-1 accent-mare-700"
+                                />
+                                <span
+                                    ><strong>{{ option ? 'Noi per il cliente' : 'Il cliente' }}</strong
+                                    ><span class="mt-1 block text-xs text-zinc-600">{{
+                                        option
+                                            ? 'Accedi al pannello e prepara il negozio. Consegna l’accesso quando è pronto.'
+                                            : 'Consegna al cliente il link e il codice per il setup autonomo.'
+                                    }}</span></span
+                                >
+                            </label>
+                        </fieldset>
+                        <div v-if="form.assisted" class="grid gap-3">
+                            <label
+                                >Nome del proprietario<input
+                                    v-model.trim="form.owner_name"
+                                    required
+                                    maxlength="255"
+                                    class="form-field mt-1"
+                            /></label>
+                            <label
+                                >Lingua principale<select v-model="form.primary" class="form-field mt-1">
+                                    <option value="it">Italiano</option>
+                                    <option value="en">Inglese</option>
+                                </select></label
+                            >
+                            <label
+                                ><input v-model="form.bilingual" type="checkbox" /> Abilita anche
+                                {{ form.primary === 'it' ? 'l’inglese' : 'l’italiano' }}</label
+                            >
+                            <label><input v-model="form.demo" type="checkbox" /> Carica il catalogo dimostrativo</label>
+                        </div>
+                        <fieldset class="grid gap-2 rounded-lg bg-zinc-50 p-4">
+                            <legend class="sr-only">Moduli</legend>
+                            <strong>Moduli aggiuntivi</strong>
+                            <p class="text-zinc-600">Senza moduli aggiuntivi resta disponibile la vendita ordinaria.</p>
+                            <label v-for="id in available" :key="id" class="flex items-center gap-2"
+                                ><input v-model="form.modules" type="checkbox" :value="id" />{{
+                                    labels[id] ?? id
+                                }}</label
+                            >
+                            <p v-if="!available.length">Nessun modulo assegnabile attivo nel centrale.</p>
+                        </fieldset>
+                        <p class="text-xs text-zinc-600">
+                            Configura DNS e HTTPS per il dominio. Link e codici vanno comunicati a mano.
+                        </p>
+                    </template>
+                    <p v-else-if="renew.status === 'assisted'">
+                        Genera un codice per <strong>{{ renew.email }}</strong> su <strong>{{ renew.domain }}</strong>.
+                        Sostituirà eventuali codici precedenti. Quando il cliente imposta la password, il tuo accesso
+                        iniziale termina.
+                    </p>
+                    <p v-else>Il codice precedente di <strong>{{ renew.domain }}</strong> smetterà di funzionare.</p>
+                    <label
+                        >La tua password di amministratore<input
+                            v-model="password"
+                            type="password"
+                            required
+                            autocomplete="current-password"
+                            class="form-field mt-1"
+                    /></label>
+                    <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
+                    <div class="flex flex-wrap gap-2">
+                        <Button type="submit">{{
+                            busy
+                                ? 'Attendi…'
+                                : renew?.status === 'assisted'
+                                  ? 'Genera codice di consegna'
+                                  : renew
+                                    ? 'Rigenera codice'
+                                    : form.assisted
+                                      ? 'Crea e configura'
+                                      : 'Crea negozio'
+                        }}</Button>
+                        <Button v-if="renew" variant="secondary" @click="choose()">Annulla</Button>
+                    </div>
+                </fieldset>
+            </form>
+        </Card>
+        <div class="grid min-w-0 gap-5">
+            <Card v-if="setup" :title="titles[setup.kind]">
+                <div
+                    ref="resultBox"
+                    tabindex="-1"
+                    class="grid min-w-0 scroll-mt-24 gap-3 break-words outline-none"
+                    role="status"
+                >
+                    <strong>{{ setup.store.name }} · {{ setup.store.email }}</strong>
+                    <p v-if="setup.kind === 'login'">
+                        Usa questa password iniziale per entrare nel pannello del negozio con l’email del proprietario.
+                        Salvala ora in un luogo sicuro, viene mostrata una sola volta. A lavoro finito scegli “Consegna
+                        al cliente”.
+                    </p>
+                    <p v-else-if="setup.kind === 'handover'">
+                        Comunica al cliente il link e il codice monouso tramite un canale riservato. Ha 30 minuti per
+                        scegliere la sua password. Potrà poi accedere da {{ setup.store.url }}/admin/login.
+                    </p>
+                    <p v-else>Consegna al proprietario il link e il codice monouso. Il codice vale un’ora.</p>
+                    <a
+                        :href="setup.url"
+                        target="_blank"
+                        rel="noreferrer"
+                        class="break-all font-semibold text-mare-800 underline"
+                        >{{ setup.url }}</a
+                    >
+                    <code class="select-all rounded-lg bg-zinc-100 p-3 break-all">{{ setup.code }}</code>
+                    <Button variant="secondary" class="w-fit" @click="setup = undefined">Nascondi</Button>
+                </div>
+            </Card>
+            <Card title="Aggiornamento database">
+                <template #actions><span class="text-xs text-zinc-600">{{ release }}</span></template>
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span :class="centralReady ? 'text-green-800' : 'text-red-700'">{{
+                        centralReady ? 'Centrale aggiornato' : 'Verifica il database centrale'
+                    }}</span>
+                    <span class="text-zinc-600">{{ target }} migrazioni previste per database</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button
+                        v-for="item in [
+                            { id: 'all', label: 'Negozi', count: stores.length },
+                            { id: 'upgraded', label: 'Aggiornati all’avvio', count: upgraded },
+                            { id: 'failed', label: 'Con errori', count: failed },
+                        ] as const"
+                        :key="item.id"
+                        type="button"
+                        class="rounded-lg border p-2 text-left sm:p-3"
+                        :class="filter === item.id ? 'border-mare-600 bg-mare-50' : 'border-zinc-200 hover:bg-zinc-50'"
+                        :aria-pressed="filter === item.id"
+                        @click="
+                            filter = item.id;
+                            historyDomain = undefined;
+                        "
+                    >
+                        <span
+                            class="block text-xl font-semibold tabular-nums"
+                            :class="item.id === 'failed' && failed ? 'text-red-700' : 'text-zinc-900'"
+                            >{{ item.count }}</span
+                        >
+                        <span class="text-xs">{{ item.label }}</span>
+                    </button>
+                </div>
+                <p class="text-xs text-zinc-600">
+                    Database già in linea o appena creati · {{ stores.length - upgraded - failed }}. Il controllo si
+                    ripete a ogni avvio del servizio.
+                </p>
+                <p v-if="failed" class="text-xs text-red-700">
+                    I negozi con errori restano sospesi. Dopo la correzione, riavvia il servizio per riprovare.
+                </p>
+                <Button v-if="historyDomain === undefined" variant="secondary" class="w-fit" @click="historyDomain = ''"
+                    >Storico aggiornamenti</Button
+                >
+            </Card>
+            <ShopDatabaseHistory
+                v-if="historyDomain !== undefined"
+                :initial-domain="historyDomain"
+                :domains="stores.map((store) => store.domain)"
+                @close="historyDomain = undefined"
+            />
+            <Card v-else :title="'Negozi creati (' + visible.length + ')'">
+                <p v-if="stores.length && !visible.length" class="text-zinc-600">Nessun negozio con questo filtro.</p>
+                <p v-if="!stores.length" class="text-zinc-600">
+                    Crea il primo negozio per assegnargli un dominio e un database indipendente.
+                </p>
+                <article
+                    v-for="store in visible"
+                    :key="store.domain"
+                    class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 last:border-0 last:pb-0"
+                >
+                    <div class="grid min-w-0 gap-1 break-words">
+                        <strong>{{ store.name }}</strong>
+                        <span
+                            class="text-xs font-medium"
+                            :class="store.status === 'active' ? 'text-green-700' : 'text-amber-800'"
+                            >{{ statuses[store.status] }}</span
+                        >
+                        <a
+                            :href="store.url"
+                            target="_blank"
+                            rel="noreferrer"
+                            class="break-all text-mare-800 underline"
+                            >{{ store.domain }}</a
+                        >
+                        <span class="break-all">{{ store.email }}</span>
+                        <span class="text-xs text-zinc-500">{{
+                            store.modules.map((id) => labels[id] ?? id).join(' · ') || 'Solo funzioni base'
+                        }}</span>
+                    </div>
+                    <Button
+                        v-if="store.status === 'setup' || store.status === 'assisted'"
+                        variant="secondary"
+                        size="sm"
+                        :disabled="busy"
+                        @click="choose(store)"
+                        >{{ store.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice' }}</Button
+                    >
+                    <div class="grid w-full min-w-0 gap-1 rounded-lg bg-zinc-50 px-3 py-2 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-1">
+                            <span
+                                class="font-medium"
+                                :class="store.database.failure ? 'text-red-700' : 'text-green-800'"
+                            >
+                                {{
+                                    store.database.failure
+                                        ? 'Verifica richiesta'
+                                        : store.database.added
+                                          ? 'Aggiornato all’avvio'
+                                          : 'In linea'
+                                }}
+                                <span v-if="!store.database.failure || store.database.applied">
+                                    · {{ store.database.applied }}/{{ target }} migrazioni</span
+                                >
+                                <span v-if="store.database.added"> (+{{ store.database.added }})</span>
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <time class="text-zinc-500" :datetime="store.database.checkedAt">{{
+                                    checkedAt(store.database.checkedAt)
+                                }}</time
+                                ><Button
+                                    variant="text"
+                                    size="sm"
+                                    :aria-label="'Storico di ' + store.domain"
+                                    @click="historyDomain = store.domain"
+                                    >Storico</Button
+                                >
+                            </div>
+                        </div>
+                        <p v-if="store.database.failure" class="text-red-700">{{ store.database.failure }}</p>
+                        <p v-if="store.database.next" class="break-all">Da applicare · {{ store.database.next }}</p>
+                        <p v-if="store.database.backup" class="break-all text-zinc-600">
+                            Backup verificato · {{ store.database.backup }}
+                        </p>
+                    </div>
+                </article>
+            </Card>
+        </div>
+    </div>
+</template>
