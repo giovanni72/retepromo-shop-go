@@ -1,12 +1,16 @@
 package feature_test
 
 import (
+	"context"
 	"fmt"
 	"go.laravel.com/laraveltest"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -58,6 +62,20 @@ func TestSharedCatalogLab(t *testing.T) {
 	before := diskBytes(t, root)
 	for n := 1; n <= 3; n++ {
 		shop := labShop(t, n)
+		handler := catalogimport.SharedImages(http.NotFoundHandler(), source.Archive, func(context.Context) context.Context { return shop.Context() })
+		probe := func(url, etag string) *httptest.ResponseRecorder {
+			req := httptest.NewRequest("GET", url, nil)
+			if etag != "" {
+				req.Header.Set("If-None-Match", etag)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			return w
+		}
+		first := *items[0].Item.ImageKey
+		if w := probe(first, ""); w.Code != 404 {
+			t.Fatal("cross-shop read", w.Code)
+		}
 		start := time.Now()
 		for i, item := range items {
 			_, created, e := item.Import(shop.Context())
@@ -79,6 +97,26 @@ func TestSharedCatalogLab(t *testing.T) {
 			t.Fatal(e)
 		}
 		t.Log(n, names, count, time.Since(start))
+		w := probe(first, "")
+		if w.Code != 200 || w.Header().Get("ETag") == "" || probe(first, w.Header().Get("ETag")).Code != 304 {
+			t.Fatal("cache", w.Code)
+		}
+		elapsed := make([]time.Duration, len(items))
+		errors := 0
+		for i, item := range items {
+			path := strings.TrimSuffix(*item.Item.ImageKey, "original") + "card"
+			at := time.Now()
+			got := probe(path, "")
+			elapsed[i] = time.Since(at)
+			if got.Code != 200 || got.Body.Len() == 0 || !strings.HasPrefix(got.Header().Get("Content-Type"), "image/") {
+				errors++
+			}
+		}
+		slices.Sort(elapsed)
+		t.Logf("shop=%d requests=%d errors=%d p50=%v p95=%v p99=%v max=%v", n, len(items), errors, elapsed[499], elapsed[949], elapsed[989], elapsed[999])
+		if errors != 0 {
+			t.Fatal("image failures")
+		}
 		if actual := diskBytes(t, root); actual != before {
 			t.Fatalf("shop %d added %d bytes", n, actual-before)
 		}
@@ -218,5 +256,6 @@ func TestCentralImportPersonalization(t *testing.T) {
 		t.Fatal(err)
 	}
 	shop.AssertDatabaseCount("catalog_central_links", 0)
+	shop.AssertDatabaseCount("catalog_image_grants", 0)
 	shop.AssertDatabaseHas("media_files", db.Values{"id": file})
 }

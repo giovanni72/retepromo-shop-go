@@ -118,4 +118,5 @@ var All = []db.Migration{
 	{Name: "2026_12_13_000108_catalog_listing_indexes", Run: catalogListingIndexes},
 	{Name: "2026_12_13_000109_admin_product_indexes", Run: adminProductIndexes},
 	{Name: "2026_12_15_000110_shared_catalog", Run: sharedCatalog},
+	{Name: "2026_12_15_000111_catalog_image_grants", Run: catalogImageGrants},
 }

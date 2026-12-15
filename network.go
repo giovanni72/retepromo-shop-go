@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"syscall"
@@ -25,6 +26,8 @@ import (
 	"app/services"
 	"app/support/adminaccess"
 	"app/support/adminsetup"
+	"app/support/catalogimport"
+	"app/support/media"
 	"app/support/shoplocale"
 )
 
@@ -114,8 +117,9 @@ func openShop(ctx context.Context, env *config.Env, first bool, report *shops.Da
 			}
 		})
 	}
+	archive := media.SharedArchive{Root: filepath.Join(filepath.Dir(filepath.Dir(env.String("CATALOG_MEDIA_ROOT", ""))), "shared-catalog")}
 	return &shops.Instance{
-		Handler: shop, Close: closeAll, Completed: svc.SetupComplete.Load,
+		Handler: catalogimport.SharedImages(shop, archive, shop.Context), Close: closeAll, Completed: svc.SetupComplete.Load,
 		Issue: func(ctx context.Context) (string, error) {
 			return adminsetup.IssueCode(admin.Context(ctx))
 		},

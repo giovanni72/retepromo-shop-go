@@ -108,6 +108,11 @@ func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
 		if _, err = products.WhereEq("id", current.ID).Update(tx, values); err != nil {
 			return err
 		}
+		if opts.Images {
+			if err = grantImages(tx, current.ID, base); err != nil {
+				return err
+			}
+		}
 		_, err = query.Update(tx, db.Values{"baseline": db.NewJSON(base), "updated_at": now})
 		return err
 	})

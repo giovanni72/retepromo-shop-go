@@ -159,7 +159,10 @@ func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
 			return err
 		}
 		created = true
-		return links.Insert(tx, db.Values{"product_id": id, "central_id": p.ID, "baseline": db.NewJSON(p.Item)})
+		if err = links.Insert(tx, db.Values{"product_id": id, "central_id": p.ID, "baseline": db.NewJSON(p.Item)}); err != nil {
+			return err
+		}
+		return grantImages(tx, id, p.Item)
 	})
 	if err != nil {
 		return 0, false, fmt.Errorf("importazione centrale %s: %w", strconv.FormatInt(p.ID, 10), err)

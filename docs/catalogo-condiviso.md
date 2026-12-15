@@ -71,3 +71,25 @@ Test Ubuntu superati per personalizzazione, ripristino, stock, prezzi, SKU,
 cambio combinazione, cancellazione e sopravvivenza dei dati locali.
 Si blocca la sincronizzazione con opzioni incompatibili e si rifiutano i
 prezzi di un catalogo con valuta o convenzione IVA differente.
+
+## Fase 6 — benchmark e audit di isolamento
+
+Ubuntu ARM64, PostgreSQL 17 su OrbStack, 1.000 letture sequenziali del
+profilo card per negozio con httptest. Tempi in ms, comprensivi del controllo
+indicizzato nel database locale e della lettura file, esclusi browser, rete
+HTTP esterna e TLS. Non sono una stima della capacità della VPS.
+
+| Negozio | P50 | P95 | P99 | Max | Errori |
+|---|---:|---:|---:|---:|---:|
+| 1 | 0,243 | 0,284 | 1,219 | 5,071 | 0 |
+| 2 | 0,251 | 0,285 | 0,627 | 6,053 | 0 |
+| 3 | 0,240 | 0,279 | 0,517 | 2,782 | 0 |
+
+Il router risolve il dominio prima del controllo del digest. Ogni negozio
+riceve 404 prima dell'importazione, 200 dopo, 304 con ETag valido.
+Le autorizzazioni riguardano foto già pubbliche nel catalogo centrale e
+rimangono sulle revisioni precedenti fino alla rimozione del collegamento.
+La cancellazione locale revoca l'accesso sul server in assenza di altri
+collegamenti. Le copie già in cache pubblica restano leggibili. Escludere
+materiale riservato. Verificati test con race detector per media e shops,
+vet, compilazione, rollback dei dati del laboratorio e parità disco.
