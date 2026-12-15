@@ -27,6 +27,7 @@ const props = defineProps<{
     brand: number;
     currency: string;
     more: boolean;
+    importStatus: 'pending' | 'imported';
     search: string;
     after: number;
 }>();
@@ -35,8 +36,12 @@ const path = '/admin/catalog/central';
 const size = ref(props.perPage);
 const query = ref(props.search);
 const brand = ref(props.brand);
+const tabs = [
+    { status: 'pending', label: 'Nuova importazione' },
+    { status: 'imported', label: 'Sincronizzazione' },
+] as const;
 const money = computed(() => new Intl.NumberFormat('it-IT', { style: 'currency', currency: props.currency }));
-const action = ref<'import' | 'sync'>('import');
+const action = computed(() => (props.importStatus === 'imported' ? 'sync' : 'import'));
 const adjustment = ref<'markup' | 'discount'>('markup');
 const percent = ref<number | ''>(0);
 const limit = computed(() => (adjustment.value === 'discount' ? 100 : 1000));
@@ -63,15 +68,19 @@ const disabled = computed(
         ((action.value === 'import' || prices.value) && !validPercent.value) ||
         (action.value === 'sync' && !images.value && !colors.value && !stock.value && !prices.value),
 );
-function visit(after = 0) {
+function visit(after = 0, status = props.importStatus) {
     busy.value = true;
     router.get(
         path,
         {
             q: query.value.trim(),
             brand: brand.value,
+            status,
             per_page: size.value,
-            after: query.value.trim() === props.search && brand.value === props.brand ? after : 0,
+            after:
+                query.value.trim() === props.search && brand.value === props.brand && status === props.importStatus
+                    ? after
+                    : 0,
         },
         {
             preserveState: true,
@@ -136,6 +145,27 @@ async function submit() {
     <CentralImportProgress v-if="batch && showProgress" :batch="batch" @close="showProgress = false" />
     <div class="w-full min-w-0">
         <Card title="Prodotti del catalogo centrale">
+            <nav
+                aria-label="Operazione sul catalogo"
+                class="grid grid-cols-2 border-b border-zinc-200 sm:flex sm:gap-6"
+            >
+                <button
+                    v-for="tab in tabs"
+                    :key="tab.status"
+                    type="button"
+                    :aria-current="importStatus === tab.status ? 'page' : undefined"
+                    :disabled="busy || importStatus === tab.status"
+                    class="-mb-px border-b-2 px-1 pb-3 text-sm font-semibold enabled:cursor-pointer"
+                    :class="
+                        importStatus === tab.status
+                            ? 'border-mare-700 text-mare-800'
+                            : 'border-transparent text-zinc-500 enabled:hover:border-zinc-300 enabled:hover:text-zinc-900'
+                    "
+                    @click="visit(0, tab.status)"
+                >
+                    {{ tab.label }}
+                </button>
+            </nav>
             <form
                 class="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
                 @submit.prevent="visit()"
@@ -192,26 +222,6 @@ async function submit() {
                 </div>
             </form>
             <fieldset :disabled="busy" class="grid min-w-0 gap-3 border-t border-zinc-100 pt-4 text-sm">
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        :variant="action === 'import' ? 'primary' : 'secondary'"
-                        @click="
-                            action = 'import';
-                            selected = [];
-                            restore = false;
-                        "
-                        >Nuova importazione</Button
-                    >
-                    <Button
-                        :variant="action === 'sync' ? 'primary' : 'secondary'"
-                        @click="
-                            action = 'sync';
-                            selected = [];
-                            restore = false;
-                        "
-                        >Sincronizzazione</Button
-                    >
-                </div>
                 <p v-if="action === 'import'" class="text-zinc-600">
                     Per importare un prodotto serve una classe fiscale attiva con lo stesso nome e la stessa aliquota
                     del centrale. Il negozio importa i marchi e i campioni colore mancanti e salva i prodotti in bozza
@@ -274,7 +284,7 @@ async function submit() {
                                     selected = selected.length === eligible.length ? [] : eligible.map((row) => row.id)
                                 "
                             />
-                            Seleziona disponibili ({{ eligible.length }} su {{ items.length }} in pagina)</label
+                            Seleziona tutti in pagina ({{ eligible.length }})</label
                         >
                         <Button type="submit" :disabled="disabled"
                             >{{ action === 'import' ? 'Importa in bozza' : 'Sincronizza' }} ({{
@@ -299,7 +309,15 @@ async function submit() {
                         >
                         <Button variant="text" size="sm" @click="showProgress = true">Vedi riepilogo</Button>
                     </div>
-                    <p v-if="!items.length">Nessun prodotto pubblicato corrisponde alla ricerca.</p>
+                    <p v-if="!items.length && after">
+                        Nessun altro prodotto in questa pagina. Torna alla prima pagina per vedere i risultati
+                        precedenti.
+                    </p>
+                    <p v-else-if="!items.length">
+                        {{
+                            action === 'import' ? 'Nessun prodotto da importare.' : 'Nessun prodotto da sincronizzare.'
+                        }}
+                    </p>
                     <div v-else class="divide-y divide-zinc-100">
                         <div
                             class="hidden grid-cols-[1rem_4rem_minmax(0,2fr)_minmax(0,1fr)_6rem_7rem_8rem] gap-3 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-600 lg:grid"

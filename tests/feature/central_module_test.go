@@ -76,6 +76,9 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	admin.ActingAs(&guest).Get(centralPath).AssertForbidden()
 	owner := admin.Create(factories.User.State(factories.Admin))
 	admin = admin.ActingAs(&owner)
+	admin.Get(centralPath + "?status=imported").AssertOK().AssertPropMissing("items.0")
+	admin.Get(centralPath+"?status=pending").AssertOK().AssertProp("items.0.id", id)
+	admin.Get(centralPath + "?status=unknown").AssertStatus(400)
 	admin.Get(centralPath+"?q=Polo").AssertOK().AssertInertia("Admin/Catalog/Central").AssertProp("items.0.model", "TEST-A").AssertProp("centralCatalogEnabled", true)
 	admin.Get(fmt.Sprintf("%s?brand=%d&q=blu", centralPath, brand)).AssertOK().AssertProp("brands.0.name", "Polo Club").AssertProp("items.0.id", second).AssertProp("items.0.brand", "Polo Club").AssertProp("items.0.price_cents", 900).AssertProp("items.0.has_options", false)
 	variable := catalogimport.CentralProduct{TaxClass: catalogimport.CentralTaxClass{Name: "IVA 22% · IT", BasisPoints: 2200}, ID: 99, Item: catalogimport.Product{
@@ -161,7 +164,8 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-D", "brand_id": catalogID(t, admin, "catalog_brands", "slug", "altro")})
 	admin.AssertDatabaseCount("catalog_brands", 2)
 	local := catalogID(t, admin, "catalog_products", "model", "TEST-A")
-	admin.Get(centralPath).AssertProp("items.0.local_id", local)
+	admin.Get(centralPath).AssertProp("importStatus", "pending").AssertProp("items.0.id", variableID).AssertProp("items.0.local_id", 0)
+	admin.Get(centralPath+"?status=imported").AssertProp("items.0.local_id", local)
 	admin.PostJSON(centralPath, map[string]any{"id": variableID, "action": "import", "markup": -10}).AssertOK()
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": "FELPA-M", "price_cents": 1291})
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": "FELPA-L", "price_cents": 1620})
@@ -174,9 +178,12 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	admin.PostJSON(centralPath, data).AssertOK()
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-A", "price_cents": 1299})
 	admin.Get(centralPath).AssertProp("perPage", 25)
-	var cursor int64
+	var cursor, firstPageID int64
 	for i := 1; i <= 11; i++ {
 		productID := addProduct(fmt.Sprintf("TEST-PAGE-%02d", i), brand)
+		if i == 1 {
+			firstPageID = productID
+		}
 		if i == 10 {
 			cursor = productID
 		}
@@ -185,6 +192,12 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	admin.Get(filter+"&per_page=10").AssertProp("perPage", 10).AssertProp("more", true).AssertProp("items.9.id", cursor)
 	admin.Get(fmt.Sprintf("%s&after=%d", filter, cursor)).AssertProp("perPage", 10).AssertProp("more", false).AssertProp("items.0.model", "TEST-PAGE-11")
 	admin.Get(filter+"&per_page=100").AssertProp("more", false).AssertProp("items.10.model", "TEST-PAGE-11")
+	admin.PostJSON(centralPath, map[string]any{"id": firstPageID, "action": "import"}).AssertOK().AssertJSONPath("created", true)
+	admin.Get(filter+"&per_page=10").AssertOK().AssertProp("importStatus", "pending").
+		AssertProp("items.0.model", "TEST-PAGE-02").AssertProp("items.9.model", "TEST-PAGE-11").AssertProp("more", false)
+	admin.Get(filter+"&status=imported").AssertOK().AssertProp("importStatus", "imported").
+		AssertProp("items.0.id", firstPageID).AssertPropMissing("items.1").AssertProp("more", false)
+	admin.Get(fmt.Sprintf("%s&status=imported&after=%d", filter, firstPageID)).AssertOK().AssertPropMissing("items.0").AssertProp("more", false)
 	admin.Get(filter + "&per_page=999").AssertStatus(400)
 	svc.ModuleCentral = nil
 	admin.PostJSON(centralPath, data).AssertStatus(404)

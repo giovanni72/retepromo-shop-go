@@ -71,7 +71,7 @@ type CentralBrand struct {
 	Name string `json:"name"`
 }
 
-func (s *Services) Offers(ctx context.Context, search string, brand, after int64, perPage int) (CentralOffers, error) {
+func (s *Services) Offers(ctx context.Context, search, status string, brand, after int64, perPage int) (CentralOffers, error) {
 	var page CentralOffers
 	if !s.CentralEnabled() {
 		return page, shopmodules.ErrCentral
@@ -90,6 +90,16 @@ func (s *Services) Offers(ctx context.Context, search string, brand, after int64
 		return page, err
 	}
 	q := catalog.PublicProducts.Where("id", ">", after)
+	// The shop and the central catalog use separate database connections.
+	linkedIDs, err := db.Table("catalog_central_links").Where("central_id", ">", after).Pluck[int64](ctx, "central_id")
+	if err != nil {
+		return page, err
+	}
+	if status == "imported" {
+		q = q.WhereRaw("id = ANY(?::bigint[])", linkedIDs)
+	} else {
+		q = q.WhereRaw("id NOT IN (SELECT unnest(?::bigint[]))", linkedIDs)
+	}
 	if brand > 0 {
 		q = q.WhereEq("brand_id", brand)
 	} else if brand == -1 {
@@ -120,12 +130,17 @@ func (s *Services) Offers(ctx context.Context, search string, brand, after int64
 		page.Items = []CentralRow{}
 		return page, nil
 	}
-	ids := make([]int64, len(rows))
-	byID := make(map[int64]*CentralRow, len(rows))
 	for i, r := range rows {
 		if !catalog.ValidImage(r.Thumbnail) {
 			rows[i].Thumbnail = ""
 		}
+	}
+	if status == "pending" {
+		return page, nil
+	}
+	ids := make([]int64, len(rows))
+	byID := make(map[int64]*CentralRow, len(rows))
+	for i, r := range rows {
 		ids[i] = r.ID
 		byID[r.ID] = &rows[i]
 	}

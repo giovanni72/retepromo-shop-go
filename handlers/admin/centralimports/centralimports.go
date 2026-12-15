@@ -28,6 +28,7 @@ type filters struct {
 	PerPage int    `json:"per_page"`
 	Brand   int64  `json:"brand"`
 	Search  string `json:"q"`
+	Status  string `json:"status"`
 	After   int64  `json:"after"`
 }
 
@@ -58,6 +59,12 @@ func Index(r *web.Request) *web.Response {
 	if len(f.Search) > 240 || f.After < 0 || f.Brand < -1 {
 		return web.Invalid("q", "Controlla i filtri.")
 	}
+	if f.Status == "" {
+		f.Status = "pending"
+	}
+	if f.Status != "imported" && f.Status != "pending" {
+		return web.Abort(400)
+	}
 	saved := r.CookieValue(pageSizeCookie)
 	remember := f.PerPage != 0 && strconv.Itoa(f.PerPage) != saved
 	if f.PerPage == 0 {
@@ -68,12 +75,13 @@ func Index(r *web.Request) *web.Response {
 	} else if !slices.Contains(pageSizes, f.PerPage) {
 		return web.Abort(400)
 	}
-	page, err := svc.Offers(r, f.Search, f.Brand, f.After, f.PerPage)
+	page, err := svc.Offers(r, f.Search, f.Status, f.Brand, f.After, f.PerPage)
 	if err != nil {
 		return web.Fail(err)
 	}
 	response := inertia.Render("Admin/Catalog/Central", inertia.Props{
-		"perPage": f.PerPage, "pageSizes": pageSizes,
+		"importStatus": f.Status,
+		"perPage":      f.PerPage, "pageSizes": pageSizes,
 		"items": page.Items, "more": page.More, "currency": page.Currency,
 		"brands": page.Brands, "brand": f.Brand, "search": f.Search, "after": f.After,
 	})

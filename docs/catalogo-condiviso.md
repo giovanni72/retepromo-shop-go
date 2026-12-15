@@ -120,6 +120,11 @@ nel registro della preview.
    centrale**. Filtrare per marchio (anche **Senza marchio**), cercare per
    nome o modello e scegliere 10, 20, 25, 50 o 100 prodotti per pagina.
    Il browser conserva la scelta per 180 giorni. Il valore iniziale è 25.
+   La scheda iniziale **Nuova importazione** mostra solo i prodotti ancora
+   da importare. **Sincronizzazione** mostra solo quelli già collegati al
+   negozio, comprese le bozze. Cambiando scheda si torna alla prima pagina
+   e si cancella la selezione, mantenendo marchio, ricerca e prodotti per pagina.
+   **Azzera** cancella marchio e ricerca nella scheda corrente.
    Ogni nuova importazione richiede una sola classe fiscale locale attiva
    con lo stesso nome (senza distinzione tra maiuscole e minuscole) e la
    stessa aliquota di base attiva del centrale. Se manca o è ambigua, il
@@ -141,7 +146,7 @@ nel registro della preview.
    marchio ha precedenza su quello generico. Il negozio riusa i campioni già
    presenti e ricava le famiglie cromatiche per i filtri della vetrina.
    Le texture condivise sono autorizzate per singolo campione.
-4. Per gli articoli collegati scegliere **Sincronizzazione**. Confermare i
+4. Per gli articoli collegati aprire **Sincronizzazione**. Confermare i
    campi da sostituire. I singoli articoli sono transazionali e ripetibili.
    Per recuperare solo i colori deselezionare le immagini e attivare soltanto
    **Aggiorna colori e campioni cromatici**. Il negozio aggiunge i campioni
