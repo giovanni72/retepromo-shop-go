@@ -106,7 +106,11 @@ func runShopRuntime() error {
 	defer listener.Close()
 	out := json.NewEncoder(os.Stdout)
 	report := func() error {
-		return out.Encode(map[string]sql.DBStats{"web": pools["web"].Stats(), "worker": pools["worker"].Stats()})
+		stats := make(map[string]sql.DBStats, len(pools))
+		for name, pool := range pools {
+			stats[name] = pool.Stats()
+		}
+		return out.Encode(stats)
 	}
 	if err = report(); err != nil {
 		return err

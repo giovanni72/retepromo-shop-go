@@ -88,6 +88,7 @@ func TestShopNetwork(t *testing.T) {
 		"DATABASE_URL": dsn, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"),
 		"RELEASE_PROXY_CONFIG": "test",
 		"SHOPS_ISOLATION":      os.Getenv("NETWORK_TEST_ISOLATION"),
+		"SHOPS_RUNTIME":        `{"uno.central.test":{"pool":8,"background_pool":2}}`,
 		"SHOPS_ROOT":           t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"SHOPS_PROVISION_URL": provisionURL.String(), "INERTIA_SSR": "false",
 		"SESSION_DRIVER": "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
@@ -898,6 +899,16 @@ func TestShopNetwork(t *testing.T) {
 	request(assisted, webhook, map[string]any{}, 400)
 	request("uno.central.test", "/admin", nil, 200)
 	process := monitored.Load()
+	checkPools := func() {
+		t.Helper()
+		stats := process.stats()
+		for name, want := range map[string]int{"web": 8, "admin": 2, "worker": 2} {
+			if got := stats[name].MaxOpenConnections; got != want {
+				t.Fatalf("pool %s del processo negozio: limite %d, atteso %d", name, got, want)
+			}
+		}
+	}
+	checkPools()
 	adminApp := process.control
 	laravel.Report(adminApp.Context(ctx), errors.New("verifica-journal-negozio"))
 	deadlineJournal := time.Now().Add(4 * time.Second)
@@ -926,6 +937,7 @@ func TestShopNetwork(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	request("uno.central.test", "/health/live", nil, 200)
+	checkPools()
 	const deletion = "/admin/shops/deletions"
 	remove := func(s shops.Store, mode string, status int) string {
 		t.Helper()

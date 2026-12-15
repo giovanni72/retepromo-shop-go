@@ -7,10 +7,12 @@ eseguire il setup o avviare Docker Compose.
 
 ## Configurazione verificata il 15 dicembre 2026
 
-La VM `ubuntu` serve la preview Linux ARM64 **`0.4.0-dev.117`** sulla porta 8000.
-La preview 116 ha portato il registro alla versione 4. Il processo web gestisce
-il routing e l'amministrazione, con un processo figlio per vetrina, coda e
-scheduler di ogni negozio. Sono registrati `negozio1.localhost` e `test-ssr.localhost`.
+La VM `ubuntu` serve la preview Linux ARM64 **`0.4.0-dev.119`** sulla porta 8000.
+La preview 116 ha portato il registro alla versione 4. Il centrale gestisce
+il routing. Dalla 118 ogni negozio ha un processo isolato che serve vetrina,
+pannello, worker e scheduler. Sono registrati `negozio1.localhost` e
+`test-ssr.localhost`. Con i profili attuali ciascuna sandbox dispone di
+256 MiB, una quota di due CPU, zero swap e un massimo di 256 task.
 Il centrale usa Inertia SSR con `INERTIA_SSR=true` in `store.env`.
 Il servizio utente persistente `rp-shop-ssr.service` esegue Node dalla release
 `control/current` e ascolta su `127.0.0.1:13714`. Il bundle usa `cluster: true`
@@ -32,20 +34,26 @@ impostano per SSR `CPUAffinity=0-11` e
 riguardano aree dell'heap V8 per worker. La memoria complessiva si misura con
 `systemctl --user show rp-shop-ssr -p MemoryCurrent -p MemoryPeak`.
 
-Il centrale usa al massimo 10 connessioni web e 3 admin, Negozio 1 ne usa
-8+2+2. Gli altri domini usano 6+2+2 e partono con SSR attivo.
+La preview 119 include nel journal anche il pool admin di ciascun negozio.
+Le colonne indicano le connessioni massime configurate.
+
+| Dominio | Web | Admin | Worker | Gestione | Totale |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `localhost` | 10 | 3 | — | — | 13 |
+| `negozio1.localhost` | 8 | 2 | 2 | 1 | 13 |
+| `test-ssr.localhost` | 6 | 2 | 2 | 1 | 11 |
+
+Con questi due secondari la riga `SaaS database pools` deve mostrare
+`budget=75 configured=37` e `headroom=38`. Il valore `open` varia con il traffico.
+Il [budget](negozi.md#limiti-del-processo-web-saas) include le prenotazioni
+durante la creazione. Con cinque secondari il massimo sale a 70. Il sesto
+richiederebbe 81 connessioni e viene rifiutato.
+Fuori da questo conteggio considera fino a cinque connessioni per il registro
+e i lock, oltre ai servizi esterni queue, schedule e koala-queue con
+`DB_MAX_CONNECTIONS` rispettivamente a 2, 2 e 3. Verifica anche gli altri
+client e le connessioni riservate del cluster PostgreSQL condiviso.
 Dalla preview 115 ogni dominio eredita i campi omessi dal profilo `*`.
-Per disattivare SSR su un solo dominio imposta `"ssr":false`. Con sei secondari
-il processo web arriva a 75 connessioni. I servizi esterni queue, schedule e
-koala-queue impostano `DB_MAX_CONNECTIONS` rispettivamente a 2, 2 e 3.
-Su 100 connessioni PostgreSQL, 3 sono riservate e altre 15 restano a disposizione
-degli altri client e delle operazioni transitorie in questo scenario. Ricontrolla
-l'occupazione effettiva del server condiviso prima di aggiungere negozi.
-Il [budget](negozi.md#limiti-del-processo-web-saas) genera avvisi nel journal e
-blocca le nuove creazioni oltre soglia. Con questa configurazione il settimo
-secondario richiederebbe 85 connessioni sui 75 posti dei pool applicativi.
-Tieni conto anche delle cinque connessioni aggiuntive nella versione con doppio lock per lock e pool del registro
-nel margine di 15, lasciandone 10 per le altre operazioni nel caso di picco.
+Per disattivare SSR su un solo dominio imposta `"ssr":false`.
 Per leggere le metriche degli ultimi 5 minuti
 
 ```sh
@@ -168,18 +176,14 @@ orb -m ubuntu journalctl --user -u rp-shop-koala.service -u rp-shop-koala-queue.
 
 ## Aggiornamenti
 
-Per passare dalla 117 al codice con [isolamento Linux](negozi.md#isolamento-dei-processi-linux)
+Per mantenere l'[isolamento Linux](negozi.md#isolamento-dei-processi-linux)
 verifica Bubblewrap, systemd utente e le quote prima di fermare i servizi.
-Compila i binari Linux con `CGO_ENABLED=0`. L'amministrazione di ciascun negozio
-passa nel processo del negozio. Il nuovo conteggio include una connessione
-di gestione per secondario. Con i profili indicati sopra, cinque secondari
-richiedono 70 connessioni inclusi i pool centrali e sei ne richiedono 81.
-Con il budget di 75 la sesta creazione viene quindi bloccata.
+Compila i binari Linux con `CGO_ENABLED=0`.
 
 La VM continua a eseguire la release attiva dopo un cambio di ramo o un push.
 Per aggiornarla segui la procedura dei [pacchetti firmati](../README.md#pacchetti-applicativi-firmati)
 con canale `preview`, sequenza crescente e chiave pubblica locale `release.pub.pem`.
-Per le preview 116 e 117 usa `bin/shop-release activate` con `pg-client/bin`
+Per le preview usa `bin/shop-release activate` con `pg-client/bin`
 nel `PATH` per salvare e verificare il backup del centrale. Solo per dati
 di prova sacrificabili puoi usare `bin/shop-release-dev activate --skip-local-backup`
 con gli stessi argomenti di attivazione. L’opzione è limitata al canale `preview`
