@@ -7,12 +7,12 @@ eseguire il setup o avviare Docker Compose.
 
 ## Configurazione verificata il 15 dicembre 2026
 
-La VM `ubuntu` esegue la preview Linux ARM64 `0.4.0-dev.93` compilata da
-`feature/saas` con le modifiche locali successive a `5f5555f`. Il negozio
+La VM `ubuntu` esegue la preview Linux ARM64 `0.4.0-dev.95` compilata da
+`feature/saas` con le modifiche locali successive a `5dfa265`. Il negozio
 esistente è il centrale. La pagina Negozi include il setup assistito,
 la consegna al cliente e il riepilogo **Aggiornamento database**.
 Per i negozi da consegnare **Mostra credenziali** permette di riprendere il setup.
-La preview 92 aggiunge **Attiva moduli** ed **Elimina negozio**. I backup
+La preview 95 include **Gestisci moduli**, **Storico moduli** ed **Elimina negozio**. I backup
 espliciti di eliminazione sono indipendenti dall’opzione locale di aggiornamento
 senza backup. Il servizio web trova i client PostgreSQL 17 in `pg-client/bin`
 tramite il file systemd `rp-shop-web.service.d/postgres-tools.conf`.
@@ -50,7 +50,9 @@ Le pagine disponibili dipendono dai permessi dell’account.
 
 Koala, il configuratore prodotti e Catalogo centrale 1.0.0 sono attivi come servizi separati.
 Il supervisore gestisce anche `rp-shop-central-catalog.service`. La coda
-Koala elabora le importazioni. Il servizio Stripe risultava inattivo alla verifica.
+Koala elabora le importazioni. Il pacchetto firmato Stripe 1.0.0 è installato e
+inattivo nel centrale. Per una prova del singolo negozio usa **Gestisci moduli**
+con credenziali di test dedicate. Consulta la [guida ai moduli](negozi.md).
 
 ## Verifiche dal Mac
 

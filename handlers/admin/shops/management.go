@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"app/internal/shopmodules"
 	"app/internal/shops"
 	"app/models"
 	"app/services"
@@ -15,10 +16,13 @@ import (
 type Modules struct{}
 type Deletions struct{}
 type moduleAssignment struct {
-	Domain    string   `json:"domain"`
-	Reference string   `json:"reference"`
-	Password  string   `json:"password"`
-	Modules   []string `json:"modules"`
+	Remove    []string                  `json:"remove"`
+	Revision  *int64                    `json:"revision"`
+	Stripe    *shopmodules.TenantStripe `json:"stripe"`
+	Domain    string                    `json:"domain"`
+	Reference string                    `json:"reference"`
+	Password  string                    `json:"password"`
+	Modules   []string                  `json:"modules"`
 }
 type deletion struct {
 	Domain       string `json:"domain"`
@@ -38,22 +42,30 @@ func (Modules) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	allowed := svc.AvailableModules()
-	if len(f.Modules) == 0 || len(f.Modules) > len(allowed) || len(f.Domain) > 253 || len(f.Reference) != 32 || len(f.Password) > 1024 {
+	if f.Revision == nil || len(f.Modules)+len(f.Remove) > 4 || len(f.Domain) > 253 || len(f.Reference) != 32 || len(f.Password) > 1024 {
 		return web.Invalid("modules", "Controlla il negozio e i moduli selezionati.")
 	}
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
 		return web.Fail(err)
 	}
 	for _, id := range f.Modules {
+		if id == shopmodules.Stripe && svc.Network.StripeAvailable() {
+			continue
+		}
 		if !slices.Contains(allowed, id) || !svc.ModuleReady(r, id) {
 			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
 		}
 	}
-	ids, err := svc.Network.AddModules(r, f.Domain, f.Reference, f.Modules)
+	shop, err := svc.Network.ChangeModules(r, f.Domain, f.Reference, shops.ModuleChange{Add: f.Modules, Remove: f.Remove, Revision: f.Revision, Stripe: f.Stripe, Actor: models.CurrentUser(r).ID})
+	for _, known := range []error{shops.ErrRevision, shops.ErrStripe, shops.ErrPayments, shops.ErrCarts, shops.ErrImports} {
+		if errors.Is(err, known) {
+			return web.Invalid("modules", known.Error())
+		}
+	}
 	if err != nil {
 		return web.Invalid("modules", "Assegnazione non riuscita. Ricarica l’elenco dei negozi.")
 	}
-	return web.JSON(map[string]any{"modules": ids}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"modules": shop.Modules, "revision": shop.Revision, "stripeConfigured": shop.StripeConfigured, "stripeUnavailable": shop.StripeUnavailable}).WithHeader("Cache-Control", "no-store")
 }
 
 func (Deletions) Store(r *web.Request) *web.Response {
@@ -85,4 +97,24 @@ func (Deletions) Store(r *web.Request) *web.Response {
 		return web.Invalid("domain", "Impossibile eliminare il negozio. Ricarica l’elenco e verifica i dati.")
 	}
 	return web.JSON(map[string]string{"backup": backup}).WithHeader("Cache-Control", "no-store")
+}
+
+func (Modules) Index(r *web.Request) *web.Response {
+	n := services.From(r).Network
+	if n == nil {
+		return web.Abort(404)
+	}
+	f, err := r.Query[struct {
+		Domain    string `json:"domain"`
+		Reference string `json:"reference"`
+		Before    int64  `json:"before"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	rows, err := n.ModuleHistory(r, f.Domain, f.Reference, f.Before)
+	if err != nil {
+		return web.Invalid("domain", "Storico non disponibile. Ricarica la pagina.")
+	}
+	return web.JSON(rows).WithHeader("Cache-Control", "no-store")
 }

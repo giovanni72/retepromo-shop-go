@@ -14,6 +14,18 @@ import (
 )
 
 const historySchema = `
+ALTER TABLE public.managed_shops ADD COLUMN IF NOT EXISTS stripe_credentials bytea,
+ ADD COLUMN IF NOT EXISTS module_revision bigint NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS public.managed_module_history(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ shop_id text NOT NULL, changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ actor bigint NOT NULL, added text[] NOT NULL, removed text[] NOT NULL, credentials_changed boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS managed_module_shop ON public.managed_module_history(shop_id,id DESC);
+INSERT INTO public.managed_module_history(shop_id,actor,added,removed)
+ SELECT id,0,modules,'{}' FROM public.managed_shops s WHERE cardinality(modules)>0
+ AND NOT EXISTS(SELECT FROM public.managed_module_history h WHERE h.shop_id=s.id);
+
 CREATE TABLE IF NOT EXISTS public.managed_shop_history (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  shop_id text NOT NULL,
@@ -55,8 +67,9 @@ func (n *Network) prepareHistory(ctx context.Context, conn *pgxpool.Pool) error 
 func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store) error {
 	_, err := conn.Exec(ctx, `WITH created AS (
  INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id)
- VALUES($1,$2,$3,$4,$5,$6) RETURNING id,domain
- )
+ VALUES($1,$2,$3,$4,$5,$6) RETURNING id,domain,modules
+ ), assigned AS (INSERT INTO public.managed_module_history(shop_id,actor,added,removed)
+ SELECT id,0,modules,'{}' FROM created WHERE cardinality(modules)>0)
  INSERT INTO public.managed_shop_history(shop_id,domain,release,target,outcome,report)
  SELECT id,domain,$7,$8,'created',$9 FROM created`,
 		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database)

@@ -95,7 +95,7 @@ modulo, menu e collegamenti di importazione sono nascosti e le pagine e
 azioni dedicate restituiscono 404 agli amministratori autenticati.
 L’inventario moduli centrale resta accessibile per l’attivazione.
 
-Questa prima versione non condivide le credenziali Stripe del centrale.
+Ogni negozio utilizza credenziali Stripe proprie.
 I negozi creati hanno SSR disattivato e trasporto mail iniziale su log.
 Prima dell’uso pubblico verifica SMTP, pagamenti, imposte e spedizioni
 per ogni singolo negozio. Pianifica separatamente backup di database,
@@ -105,13 +105,47 @@ risorse non registrate prima di riprovare.
 
 ## Gestione di un negozio esistente
 
-In **Negozi** il proprietario centrale può scegliere **Attiva moduli** anche
-prima della configurazione o della consegna. Seleziona uno o più moduli disponibili
-e conferma con la password centrale. Il negozio si riavvia mantenendo i moduli
-già assegnati e lo stato di consegna. Se è indisponibile, le assegnazioni valgono
-dal prossimo avvio riuscito. Il Catalogo centrale è indipendente dal configuratore.
-Ogni azione verifica anche il riferimento del negozio. Se ricrei un negozio
-sullo stesso dominio, ricarica le schede del pannello aperte in precedenza.
+In **Negozi → Gestisci moduli** il proprietario centrale può spuntare le
+funzioni da attivare e togliere la spunta a quelle da disattivare, anche prima
+della configurazione, prima della consegna o dopo la consegna. Conferma con
+la password centrale e **Salva modifiche**. Si riavvia soltanto il negozio
+interessato. Se è indisponibile, le modifiche valgono dal prossimo avvio riuscito.
+La pagina rifiuta modifiche basate su una revisione superata o su un negozio
+eliminato e ricreato con lo stesso dominio.
+
+**Storico moduli** mostra la configurazione iniziale rilevata e le successive
+variazioni con data, ora e ID del proprietario. Il registro salva assegnazioni e
+storico nella stessa istruzione SQL. Le disattivazioni conservano le impostazioni.
+Puoi anche tornare alle sole funzioni di base.
+
+| Modulo | Prima di disattivare |
+| --- | --- |
+| Configuratore prodotti | Attendi che i carrelli attivi con configurazioni siano completati o svuotati |
+| Importazione Koala | Completa o metti in pausa le importazioni in coda o in esecuzione |
+| Catalogo centrale | Le immagini e i prodotti importati restano disponibili. Il modulo è indipendente dal configuratore |
+| Stripe | Completa pagamenti e rimborsi aperti, inclusi quelli in revisione |
+
+Il pannello centrale blocca la rimozione dei pacchetti assegnati. Per i moduli
+condivisi blocca anche la disattivazione globale finché sono assegnati.
+
+### Stripe per negozio
+
+Installa il pacchetto Stripe verificato nel centrale. Puoi lasciarlo inattivo
+nel centrale. Dopo aver creato il negozio scegli **Gestisci moduli → Stripe**.
+Inserisci ID account dedicato, chiave segreta, segreto del webhook e,
+per Elements, chiave pubblicabile. Usa l’indirizzo del negozio seguito da
+`/api/payments/stripe/webhook`. Per le chiavi live serve HTTPS. Abilita il metodo
+di pagamento nelle impostazioni del negozio. Il test locale di avvio controlla il
+contratto del modulo e il formato delle chiavi. La validità remota delle chiavi
+richiede il collegamento al provider.
+
+Il servizio web avvia il binario installato con un processo, un socket privato e
+un token distinti per negozio. Il registro centrale conserva le chiavi cifrate
+con AES-GCM e una chiave derivata da `SHOPS_KEY` e dall’identificativo del negozio.
+La riattivazione recupera la configurazione salvata. Per ruotare le chiavi dello
+stesso account seleziona **Aggiorna credenziali**. Conserva una copia separata
+delle credenziali nel gestore dei segreti. I backup di eliminazione del singolo
+negozio escludono le chiavi Stripe salvate nel registro centrale.
 
 **Elimina negozio** richiede il dominio esatto e la password del proprietario
 centrale. L’operazione è definitiva. Scegli una delle tre opzioni.
@@ -197,10 +231,9 @@ npm run build:ssr
 bash scripts/test-shop-network.sh
 ```
 
-La prova crea un PostgreSQL temporaneo su loopback, compila il connettore
-Koala e usa richieste HTTP in memoria. Verifica configurazione iniziale,
+La prova crea un PostgreSQL temporaneo su loopback, compila i quattro moduli e usa richieste HTTP in memoria. Verifica configurazione iniziale,
 rifiuto delle richieste non ammesse, tre negozi su host diversi, permessi
 PostgreSQL, moduli, riavvio e annullamento di una creazione fallita. Simula anche
 una migrazione mancante, registri incompatibili, errori di backup, fallimento
 e ripresa di una migrazione e aggiornamento locale senza backup.
-Alla fine arresta solo il container e il modulo della prova.
+Alla fine arresta solo il container e i processi della prova.

@@ -103,6 +103,7 @@ func AdminEndpoints(route *routing.Router) {
 			createLimit := middleware.ThrottlePerMinute(5).WithBucket("central-store")
 			route.Get("/shops", shops.Index).Middleware(owner)
 			route.Get("/shops/database-history", shops.DatabaseHistory{}.Index).Middleware(owner)
+			route.Get("/shops/modules", shops.Modules{}.Index).Middleware(owner)
 			route.Post("/shops/modules", shops.Modules{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-shop-modules"))
 			route.Post("/shops/deletions", shops.Deletions{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-shop-deletions"))
 			route.Post("/shops/catalog", shops.Catalog{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-catalog-access"))

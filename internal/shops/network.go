@@ -23,6 +23,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.laravel.com/config"
+
+	"app/internal/shopmodules"
 )
 
 const Name = "Retepromo Go SaaS"
@@ -45,23 +47,28 @@ type DatabaseReport struct {
 }
 
 type Store struct {
-	Removal         string         `json:"removal,omitempty"`
-	Reference       string         `json:"reference"`
-	Database        DatabaseReport `json:"database"`
-	AssistedOwnerID int64          `json:"-"`
-	Status          string         `json:"status"`
-	ID              string         `json:"-"`
-	Domain          string         `json:"domain"`
-	Name            string         `json:"name"`
-	Email           string         `json:"email"`
-	Modules         []string       `json:"modules"`
-	URL             string         `json:"url"`
+	stripe            []byte
+	StripeConfigured  bool           `json:"stripeConfigured"`
+	StripeUnavailable bool           `json:"stripeUnavailable,omitempty"`
+	Revision          int64          `json:"revision"`
+	Removal           string         `json:"removal,omitempty"`
+	Reference         string         `json:"reference"`
+	Database          DatabaseReport `json:"database"`
+	AssistedOwnerID   int64          `json:"-"`
+	Status            string         `json:"status"`
+	ID                string         `json:"-"`
+	Domain            string         `json:"domain"`
+	Name              string         `json:"name"`
+	Email             string         `json:"email"`
+	Modules           []string       `json:"modules"`
+	URL               string         `json:"url"`
 }
 
 type Instance struct {
-	requests   sync.WaitGroup
-	SetCatalog func(bool)
-	Completed  func() bool
+	requests     sync.WaitGroup
+	SetStripe    func(*shopmodules.PaymentClient)
+	stripeClient *shopmodules.PaymentClient
+	Completed    func() bool
 	http.Handler
 	Configure   func(context.Context, string, Store, Assistance, string) (int64, error)
 	CheckAccess func(context.Context, Store, string, bool) (bool, error)
@@ -165,25 +172,26 @@ func New(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
 	}
 	// The central backup runs as the application role, not the registry owner.
 	reader := pgx.Identifier{centralDB.User.Username()}.Sanitize()
-	if _, err = registry.Exec(ctx, "GRANT SELECT ON TABLE public.managed_shops, public.managed_shop_history TO "+reader); err != nil {
+	if _, err = registry.Exec(ctx, "GRANT SELECT ON TABLE public.managed_shops, public.managed_shop_history, public.managed_module_history TO "+reader); err != nil {
 		return nil, err
 	}
-	if _, err = registry.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq TO "+reader); err != nil {
+	if _, err = registry.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq TO "+reader); err != nil {
 		return nil, err
 	}
-	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,modules,assisted_owner_id,removal FROM public.managed_shops")
+	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,modules,assisted_owner_id,removal,stripe_credentials,module_revision FROM public.managed_shops")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s Store
-		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal); err != nil {
+		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision); err != nil {
 			return nil, err
 		}
 		if domain, e := Domain(s.Domain); e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
 			return nil, ErrDomain
 		}
+		s.StripeConfigured = len(s.stripe) > 0
 		s.Reference = n.reference(s.ID)
 		s.URL = n.origin(s.Domain)
 		n.stores[s.Domain] = s
@@ -219,6 +227,10 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 	defer cancel()
 	s.Database = DatabaseReport{}
 	site, err := n.open(ctx, n.environment(*s), first, &s.Database)
+	s.StripeUnavailable = false
+	if err == nil && slices.Contains(s.Modules, shopmodules.Stripe) {
+		s.StripeUnavailable = n.connectStripe(ctx, *s, site) != nil
+	}
 	s.Database.CheckedAt = time.Now().UTC().Format(time.RFC3339)
 	if err != nil && s.Database.Failure == "" {
 		s.Database.Failure = "Avvio del negozio non riuscito."
@@ -250,12 +262,18 @@ func (n *Network) List(ctx context.Context) []Store {
 	}
 	n.mu.RUnlock()
 	for i, s := range stores {
-		if s.Status != "active" || s.AssistedOwnerID == 0 {
+		if s.Status == "unavailable" {
 			continue
 		}
 		n.mu.RLock()
 		site := n.sites[s.Domain]
 		n.mu.RUnlock()
+		if site.stripeClient != nil {
+			stores[i].StripeUnavailable = site.stripeClient.Ready(ctx) != nil
+		}
+		if s.Status != "active" || s.AssistedOwnerID == 0 {
+			continue
+		}
 		pending, err := site.Pending(ctx, s)
 		if err != nil {
 			stores[i].Status = "unavailable"
@@ -401,6 +419,7 @@ func (n *Network) Create(ctx context.Context, s Store, assistance *Assistance) (
 	var id [12]byte
 	rand.Read(id[:])
 	s.ID = "shop_" + hex.EncodeToString(id[:])
+	s.StripeConfigured = len(s.stripe) > 0
 	s.Reference = n.reference(s.ID)
 	if s.Modules == nil {
 		s.Modules = []string{}

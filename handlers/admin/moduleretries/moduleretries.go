@@ -50,7 +50,7 @@ func Store(r *web.Request) *web.Response {
 		if current.Mode == moduleinstall.CLI && status.Job.Proposal.ChangesPackage() {
 			return current.RequirePanel()
 		}
-		if err := moduleinstall.CheckPaymentWork(ctx, status.Job.Proposal, "attempt"); err != nil {
+		if err := moduleinstall.CheckModuleWork(ctx, status.Job.Proposal, "attempt"); err != nil {
 			return err
 		}
 		requestError = releaseagent.RetryModule(ctx, socket, input.ModuleRetry)

@@ -2,13 +2,16 @@
 import { Head, setLayoutProps } from '@inertiajs/vue3';
 import { computed, nextTick, ref, watch } from 'vue';
 import ShopManagement from '../../components/admin/ShopManagement.vue';
-import ShopCatalogAccess from '../../components/admin/ShopCatalogAccess.vue';
+
 import ShopDatabaseHistory from '../../components/admin/ShopDatabaseHistory.vue';
 import Card from '../../components/Card.vue';
 import Button from '../../components/Button.vue';
 import { jsonRequest } from '../../types/requests';
 
 type Store = {
+    revision: number;
+    stripeConfigured: boolean;
+    stripeUnavailable?: boolean;
     reference: string;
     removal?: string;
     status: 'setup' | 'assisted' | 'active' | 'unavailable';
@@ -29,6 +32,7 @@ type Store = {
 const props = defineProps<{
     stores: Store[];
     available: string[];
+    stripeAvailable: boolean;
     release: string;
     target: number;
     centralReady: boolean;
@@ -52,6 +56,7 @@ function checkedAt(value: string) {
     return new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' });
 }
 const labels: Record<string, string> = {
+    stripe: 'Stripe',
     'central-catalog': 'Catalogo centrale',
     'koala-import': 'Importazione Koala',
     'product-configurator': 'Configuratore prodotti',
@@ -298,7 +303,12 @@ async function submit() {
                                     labels[id] ?? id
                                 }}</label
                             >
-                            <p v-if="!available.length">Nessun modulo assegnabile attivo nel centrale.</p>
+                            <p v-if="stripeAvailable" class="text-xs">
+                                Puoi attivare Stripe dopo la creazione in Gestisci moduli.
+                            </p>
+                            <p v-if="!available.length && !stripeAvailable">
+                                Nessun modulo assegnabile attivo nel centrale.
+                            </p>
                         </fieldset>
                         <p class="text-xs text-zinc-600">
                             Configura DNS e HTTPS per il dominio. Link e codici vanno comunicati a mano.
@@ -452,21 +462,6 @@ async function submit() {
                         <span class="text-xs text-zinc-500">{{
                             store.modules.map((id) => labels[id] ?? id).join(' · ') || 'Solo funzioni base'
                         }}</span>
-                        <ShopCatalogAccess
-                            v-if="
-                                !store.removal &&
-                                store.status !== 'unavailable' &&
-                                store.modules.includes('central-catalog')
-                            "
-                            :domain="store.domain"
-                            :reference="store.reference"
-                            :enabled="store.modules.includes('central-catalog')"
-                            @changed="
-                                store.modules = $event
-                                    ? [...store.modules, 'central-catalog']
-                                    : store.modules.filter((id) => id !== 'central-catalog')
-                            "
-                        />
                     </div>
                     <div v-if="store.status === 'setup' || store.status === 'assisted'" class="flex flex-wrap gap-2">
                         <Button
@@ -482,9 +477,9 @@ async function submit() {
                     </div>
                     <ShopManagement
                         :store="store"
-                        :available="available"
+                        :available="stripeAvailable ? [...available, 'stripe'] : available"
                         :labels="labels"
-                        @assigned="store.modules = $event"
+                        @assigned="Object.assign(store, $event)"
                         @removed="removed(store, $event)"
                     />
                     <div

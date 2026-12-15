@@ -212,12 +212,14 @@ func TestShopNetwork(t *testing.T) {
 		setup(host, created.Code, "owner@uno.test")
 		request(host, "/admin/catalog/central", nil, 404)
 		if host == "uno.central.test" {
-			access := map[string]any{"domain": host, "reference": refs[host], "enabled": true, "password": "errata"}
+			access := map[string]any{"domain": host, "reference": refs[host], "enabled": true, "revision": 0, "password": "errata"}
 			request("central.test", "/admin/shops/catalog", access, 422)
 			access["password"] = password
 			request("central.test", "/admin/shops/catalog", access, 200)
 			request(host, "/admin/catalog/central", nil, 200)
 			access["enabled"] = false
+			request("central.test", "/admin/shops/catalog", access, 422)
+			access["revision"] = 1
 			request("central.test", "/admin/shops/catalog", access, 200)
 			request(host, "/admin/catalog/central", nil, 404)
 		}
@@ -237,6 +239,7 @@ func TestShopNetwork(t *testing.T) {
 	}
 	const assisted = "assistito.test"
 	data["domain"] = assisted
+	data["modules"] = []string{"koala-import", "product-configurator"}
 	data["assisted"] = true
 	data["owner_name"] = "Mario Rossi"
 	data["primary"] = "en"
@@ -286,9 +289,9 @@ func TestShopNetwork(t *testing.T) {
 	request("central.test", accessPath, map[string]any{"domain": assisted, "reference": refs["secondo.test"], "password": password, "replace": true}, 422)
 	reveal(false)
 	login(start.InitialPassword, 302)
-	assignment := map[string]any{"domain": assisted, "reference": start.Store.Reference, "password": password, "modules": []string{"missing"}}
+	assignment := map[string]any{"domain": assisted, "reference": start.Store.Reference, "password": password, "modules": []string{"central-catalog"}}
 	request("central.test", "/admin/shops/modules", assignment, 422)
-	assignment["modules"] = []string{"central-catalog"}
+	assignment["revision"] = 0
 	request("central.test", "/admin/shops/modules", assignment, 200)
 	request("central.test", "/admin/shops/modules", assignment, 422)
 	request(assisted, "/admin/catalog/central", nil, 200)
@@ -544,6 +547,68 @@ func TestShopNetwork(t *testing.T) {
 	check(err)
 	env = env.With(map[string]string{"APP_URL": "http://central.test"})
 	restart()
+	const path = "/admin/shops/modules"
+	change := func(domain string, version int, add, remove []string, keys any, want int) string {
+		t.Helper()
+		return request("central.test", path, map[string]any{"domain": domain, "reference": refs[domain], "password": password, "revision": version, "modules": add, "remove": remove, "stripe": keys}, want)
+	}
+	keys := map[string]string{"account": "acct_demo", "secret": "sk_test_fixture", "webhook": "whsec_fixture"}
+	added := []string{"stripe"}
+	if !n.StripeAvailable() {
+		t.Fatal("pacchetto Stripe assente")
+	}
+	removeAll := []string{"koala-import", "product-configurator", "central-catalog"}
+	_, err = tenant.Exec(ctx, `INSERT INTO catalog_import_jobs(review_key,source,currency,price_mode,state,created_at,updated_at)
+ VALUES('test-active','k:fixture','EUR','inclusive','running',now(),now())`)
+	check(err)
+	if !strings.Contains(change(assisted, 1, added, removeAll, keys, 422), "Koala") {
+		t.Fatal("importazione attiva ignorata")
+	}
+	_, err = tenant.Exec(ctx, `DELETE FROM catalog_import_jobs WHERE review_key='test-active';
+ WITH c AS (INSERT INTO shop_carts(guest_token,updated_at) VALUES('fixture',now()) RETURNING id)
+ INSERT INTO shop_cart_items(cart_id,product_id,quantity,name,code,configuration_id) SELECT id,1,1,'test','test','config' FROM c`)
+	check(err)
+	if !strings.Contains(change(assisted, 1, added, removeAll, keys, 422), "carrelli") {
+		t.Fatal("carrelli configurati ignorati")
+	}
+	_, err = tenant.Exec(ctx, "DELETE FROM shop_carts WHERE guest_token='fixture'")
+	check(err)
+	change(assisted, 1, added, removeAll, keys, 200)
+	change(assisted, 1, nil, added, nil, 422)
+	change("secondo.test", 0, added, nil, keys, 422)
+	const webhook = "/api/payments/stripe/webhook"
+	request(assisted, webhook, map[string]any{}, 400)
+	request("secondo.test", webhook, map[string]any{}, 503)
+	_, err = tenant.Exec(ctx, `WITH o AS (INSERT INTO shop_orders(cart_id,cart_revision,created_at,gross_cents,snapshot) VALUES(1,1,now(),1220,'{}') RETURNING id)
+ INSERT INTO shop_payment_attempts(order_id,provider_id,provider_scope,reference,return_url,label,currency,amount_cents,expires_at,created_at)
+ SELECT id,'stripe','acct_demo:test','test-reference','https://example.test/receipt','Test','EUR',1220,now()+interval '1 hour',now() FROM o`)
+	check(err)
+	rev := int64(2)
+	if _, e := n.ChangeModules(ctx, assisted, refs[assisted], shops.ModuleChange{Revision: &rev, Remove: added}); !errors.Is(e, shops.ErrPayments) {
+		t.Fatal("pagamento aperto ignorato", e)
+	}
+	_, err = tenant.Exec(ctx, "UPDATE shop_payment_attempts SET state='expired' WHERE reference='test-reference'")
+	check(err)
+	change(assisted, 2, nil, added, nil, 200)
+	request(assisted, webhook, map[string]any{}, 503)
+	if len(n.List(ctx)[0].Modules) != 0 {
+		t.Fatal("ultimo modulo non rimosso")
+	}
+	n.Close()
+	restart()
+	change(assisted, 3, added, nil, nil, 200)
+	request(assisted, webhook, map[string]any{}, 400)
+	body := request("central.test", path+"?domain="+assisted+"&reference="+refs[assisted], nil, 200)
+	var changes []shops.ModuleEvent
+	check(json.Unmarshal([]byte(body), &changes))
+	if len(changes) != 5 || changes[0].Actor == 0 || !changes[2].CredentialsChanged || len(changes[2].Removed) != 3 {
+		t.Fatal("storico moduli non coerente", changes)
+	}
+	var encrypted []byte
+	check(db.QueryRow(ctx, "SELECT stripe_credentials FROM managed_shops WHERE domain=$1", assisted).Scan(&encrypted))
+	if len(encrypted) == 0 || strings.Contains(string(encrypted)+body+request("central.test", "/admin/shops", nil, 200), keys["secret"]) {
+		t.Fatal("segreti Stripe non protetti")
+	}
 	const deletion = "/admin/shops/deletions"
 	remove := func(s shops.Store, mode string, status int) string {
 		t.Helper()

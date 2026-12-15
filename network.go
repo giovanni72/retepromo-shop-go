@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -22,6 +21,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/bootstrap"
+	"app/internal/shopmodules"
 	"app/internal/shops"
 	"app/services"
 	"app/support/adminaccess"
@@ -104,11 +104,10 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 		return nil, errors.New("stato installazione non disponibile")
 	}
 	svc := services.From(adminContext)
-	var allowed atomic.Bool
-	allowed.Store(svc.ModuleCentral != nil)
+	allowed := svc.ModuleCentral != nil
 	if catalogue != nil {
 		svc.Central = catalogue
-		svc.CatalogAssigned = allowed.Load
+		svc.CatalogAssigned = func() bool { return allowed }
 		svc.ModuleCentral = catalogue.Client
 	}
 	svc.SetupComplete.Store(completed)
@@ -130,8 +129,12 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 	}
 	archive := media.SharedArchive{Root: filepath.Join(filepath.Dir(filepath.Dir(env.String("CATALOG_MEDIA_ROOT", ""))), "shared-catalog")}
 	return &shops.Instance{
-		SetCatalog: allowed.Store,
-		Handler:    catalogimport.SharedImages(shop, archive, shop.Context), Close: closeAll, Completed: svc.SetupComplete.Load,
+		SetStripe: func(client *shopmodules.PaymentClient) {
+			for _, app := range []*laravel.App{admin, shop, worker} {
+				services.From(app.Context(life)).SetShopStripe(client)
+			}
+		},
+		Handler: catalogimport.SharedImages(shop, archive, shop.Context), Close: closeAll, Completed: svc.SetupComplete.Load,
 		Issue: func(ctx context.Context) (string, error) {
 			return adminsetup.IssueCode(admin.Context(ctx))
 		},

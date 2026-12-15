@@ -70,7 +70,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	plan, planErr := operations.PlanUpgrade(r)
 	return inertia.Render("Admin/Shops", inertia.Props{
-		"stores": svc.Network.List(r), "available": svc.AvailableModules(),
+		"stripeAvailable": svc.Network.StripeAvailable(), "stores": svc.Network.List(r), "available": svc.AvailableModules(),
 		"release": build.DisplayVersion(), "target": len(migrations.All),
 		"centralReady": planErr == nil && plan.Next == "",
 	})

@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"app/internal/deploymentdb"
+	"app/internal/shopmodules"
 )
 
 func (n *Network) managed(ctx context.Context, domain, reference string) (Store, *pgx.Conn, error) {
@@ -23,7 +26,7 @@ func (n *Network) managed(ctx context.Context, domain, reference string) (Store,
 		return Store{}, nil, err
 	}
 	var matched bool
-	err = conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('shop:'||domain,0)) FROM public.managed_shops WHERE domain=$1 AND id=$2 AND modules=$3 AND removal=$4`, domain, s.ID, s.Modules, s.Removal).Scan(&matched)
+	err = conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('shop:'||domain,0)) FROM public.managed_shops WHERE domain=$1 AND id=$2 AND modules=$3 AND removal=$4 AND module_revision=$5`, domain, s.ID, s.Modules, s.Removal, s.Revision).Scan(&matched)
 	if err != nil || !matched {
 		conn.Close(context.Background())
 		return Store{}, nil, ErrDomain
@@ -64,41 +67,158 @@ func (n *Network) resume(s Store) {
 	n.publish(s, site)
 }
 
-func (n *Network) AddModules(ctx context.Context, domain, reference string, ids []string) ([]string, error) {
+func (n *Network) ModuleAssigned(id string) bool {
+	n.management.RLock()
+	defer n.management.RUnlock()
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	for _, s := range n.stores {
+		if s.Removal == "" && slices.Contains(s.Modules, id) {
+			return true
+		}
+	}
+	return false
+}
+
+type ModuleChange struct {
+	Add, Remove []string
+	Revision    *int64
+	Actor       int64
+	Stripe      *shopmodules.TenantStripe
+}
+
+var ErrRevision = errors.New("I moduli sono cambiati. Ricarica l’elenco dei negozi prima di salvare.")
+var ErrImports = errors.New("Completa o metti in pausa le importazioni Koala prima di disattivare il modulo.")
+var ErrCarts = errors.New("Ci sono carrelli attivi con configurazioni di stampa. Attendi che vengano completati o svuotati.")
+var ErrPayments = errors.New("Verifica e completa i pagamenti e i rimborsi Stripe prima di procedere.")
+
+func (n *Network) checkWork(ctx context.Context, s Store, ids []string) error {
+	dsn := n.environment(s).String("DATABASE_URL", "")
+	for _, id := range ids {
+		var query string
+		var blocked error
+		switch id {
+		case shopmodules.Stripe:
+			if deploymentdb.CheckPaymentWork(ctx, dsn, id) != nil {
+				return ErrPayments
+			}
+			continue
+		case shopmodules.Koala:
+			query = "SELECT EXISTS(SELECT FROM catalog_import_jobs WHERE source LIKE 'k:%' AND state IN ('queued','running'))"
+			blocked = ErrImports
+		case shopmodules.Configurator:
+			query = `SELECT EXISTS(SELECT FROM shop_cart_items i JOIN shop_carts c ON c.id=i.cart_id
+ WHERE i.configuration_id<>'' AND (c.customer_id IS NOT NULL OR c.expires_at>now()))`
+			blocked = ErrCarts
+		default:
+			continue
+		}
+		db, err := pgx.Connect(ctx, dsn)
+		if err != nil {
+			return err
+		}
+		var busy bool
+		err = db.QueryRow(ctx, query).Scan(&busy)
+		db.Close(context.Background())
+		if err != nil {
+			return err
+		}
+		if busy {
+			return blocked
+		}
+	}
+	return nil
+}
+
+func (n *Network) ChangeModules(ctx context.Context, domain, reference string, change ModuleChange) (Store, error) {
 	n.management.Lock()
 	defer n.management.Unlock()
 	s, conn, err := n.managed(ctx, domain, reference)
 	if err != nil {
-		return nil, err
+		return Store{}, err
 	}
 	defer conn.Close(context.Background())
-	if s.Removal != "" || len(ids) == 0 {
-		return nil, ErrDomain
+	if change.Revision == nil || *change.Revision != s.Revision {
+		return Store{}, ErrRevision
+	}
+	if s.Removal != "" || len(change.Add)+len(change.Remove) == 0 && change.Stripe == nil {
+		return Store{}, ErrDomain
 	}
 	updated := s
 	updated.Modules = slices.Clone(s.Modules)
-	for _, id := range ids {
+	for _, id := range change.Remove {
+		index := slices.Index(updated.Modules, id)
+		if index < 0 || slices.Contains(change.Add, id) {
+			return Store{}, ErrDomain
+		}
+		updated.Modules = slices.Delete(updated.Modules, index, index+1)
+	}
+	for _, id := range change.Add {
 		if slices.Contains(updated.Modules, id) {
-			return nil, errors.New("modulo già assegnato")
+			return Store{}, ErrDomain
 		}
 		updated.Modules = append(updated.Modules, id)
 	}
-	var next *Instance
-	if n.stopStore(domain) {
-		next, err = n.initialize(ctx, &updated, false)
-		if err != nil {
-			n.resume(s)
-			return nil, err
+	if err = n.checkKeys(updated, change.Stripe); err != nil {
+		return Store{}, err
+	}
+	if change.Stripe != nil {
+		if err = n.saveKeys(&updated, *change.Stripe); err != nil {
+			return Store{}, err
 		}
 	}
-	tag, err := conn.Exec(ctx, "UPDATE public.managed_shops SET modules=$1 WHERE id=$2 AND modules=$3 AND removal=''", updated.Modules, s.ID, s.Modules)
-	if err != nil || tag.RowsAffected() != 1 {
+	live := n.stopStore(domain)
+	var next *Instance
+	committed := false
+	defer func() {
+		if committed {
+			return
+		}
 		if next != nil {
 			next.Close()
+		}
+		if live {
 			n.resume(s)
 		}
-		return nil, ErrDomain
+	}()
+	checks := slices.Clone(change.Remove)
+	if change.Stripe != nil && s.StripeConfigured {
+		checks = append(checks, shopmodules.Stripe)
 	}
+	if err = n.checkWork(ctx, s, checks); err != nil {
+		return Store{}, err
+	}
+	updated.StripeUnavailable = false
+	if live {
+		next, err = n.initialize(ctx, &updated, false)
+		if err != nil {
+			return Store{}, err
+		}
+	} else if slices.Contains(updated.Modules, shopmodules.Stripe) {
+		keys, e := n.runtimeStripeKeys(updated)
+		if e != nil {
+			return Store{}, ErrStripe
+		}
+		_, stop, e := shopmodules.StartTenantStripe(ctx, n.moduleRoot, keys)
+		if e != nil {
+			return Store{}, ErrStripe
+		}
+		stop()
+	}
+	if updated.StripeUnavailable && (!s.StripeUnavailable || change.Stripe != nil) {
+		return Store{}, ErrStripe
+	}
+	tag, err := conn.Exec(ctx, `WITH changed AS (
+ UPDATE public.managed_shops SET modules=$1,stripe_credentials=$2,module_revision=module_revision+1
+ WHERE id=$3 AND module_revision=$4 AND removal='' RETURNING id)
+ INSERT INTO public.managed_module_history(shop_id,actor,added,removed,credentials_changed)
+ SELECT id,$5,COALESCE($6::text[],'{}'),COALESCE($7::text[],'{}'),$8 FROM changed`,
+		updated.Modules, updated.stripe, s.ID, s.Revision, change.Actor, change.Add, change.Remove, change.Stripe != nil)
+	if err != nil || tag.RowsAffected() != 1 {
+		return Store{}, ErrDomain
+	}
+	updated.Revision++
+	committed = true
 	n.publish(updated, next)
-	return updated.Modules, nil
+	return updated, nil
 }

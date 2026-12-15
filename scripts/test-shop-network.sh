@@ -7,9 +7,14 @@ export POSTGRES_PASSWORD
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 container=$(docker run --rm -d -e POSTGRES_PASSWORD -e POSTGRES_DB=shop_network_test -p 127.0.0.1::5432 postgres:17-alpine)
 catalog_worker=
+config_worker=
 worker=
 work=
 cleanup() {
+    if [[ -n $config_worker ]]; then
+        kill "$config_worker" 2>/dev/null || true
+        wait "$config_worker" 2>/dev/null || true
+    fi
     if [[ -n $catalog_worker ]]; then
         kill "$catalog_worker" 2>/dev/null || true
         wait "$catalog_worker" || true
@@ -25,6 +30,16 @@ trap cleanup EXIT
 work=$(mktemp -d /tmp/shops-test.XXXXXXXX)
 export NETWORK_TEST_MODULES="$work/modules"
 go build -o "$work/tool" ./cmd/shop-module
+go build -o "$work/stripe" ./modules/stripe
+digest=$("$work/tool" pack --id stripe --version 1.0.0 --executable "$work/stripe" --output "$work/stripe.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+"$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/stripe.rpmodule" --expect "$digest" >/dev/null
+PILOT_VERSION=4.0.0 npm run build:configurator >"$work/config-build.log"
+go build -o "$work/config" ./modules/product-configurator
+digest=$("$work/tool" pack --id product-configurator --version 4.0.0 --executable "$work/config" --output "$work/config.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+"$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/config.rpmodule" --expect "$digest" >/dev/null
+"$work/tool" enable --root "$NETWORK_TEST_MODULES" --id product-configurator >/dev/null
+"$work/tool" run --root "$NETWORK_TEST_MODULES" --id product-configurator &
+config_worker=$!
 go build -o "$work/central" ./modules/central-catalog
 digest=$("$work/tool" pack --id central-catalog --version 1.0.0 --executable "$work/central" --output "$work/central.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
 "$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/central.rpmodule" --expect "$digest" >/dev/null
