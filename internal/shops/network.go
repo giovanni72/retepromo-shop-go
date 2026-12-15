@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,7 @@ type Assistance struct {
 }
 
 type DatabaseReport struct {
+	ManualOnly bool     `json:"-"`
 	Migrations []string `json:"migrations,omitempty"`
 	CheckedAt  string   `json:"checkedAt"`
 	Applied    int      `json:"applied"`
@@ -47,6 +49,9 @@ type DatabaseReport struct {
 }
 
 type Store struct {
+	assistedSecret []byte
+	SMTPReady      bool `json:"smtpReady"`
+
 	stripe            []byte
 	StripeConfigured  bool           `json:"stripeConfigured"`
 	StripeUnavailable bool           `json:"stripeUnavailable,omitempty"`
@@ -65,7 +70,11 @@ type Store struct {
 }
 
 type Instance struct {
+	SetInitial   func(int64, time.Time)
+	SMTPReady    func(context.Context) bool
 	requests     sync.WaitGroup
+	Pools        Pools
+	traffic      *traffic
 	SetStripe    func(*shopmodules.PaymentClient)
 	stripeClient *shopmodules.PaymentClient
 	Completed    func() bool
@@ -82,7 +91,25 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	life     context.Context
+	cancel   context.CancelFunc
+	lost     chan struct{}
+	tasks    sync.WaitGroup
+	lease    *pgx.Conn
+	registry *pgxpool.Pool
+	openings chan struct{}
+	locks    map[string]*domainLock
+	retries  map[string]time.Time
+	stripeMu sync.Mutex
+
+	centralCost int
+	provisions  map[string]*provisionTask
+
 	management            sync.RWMutex
+	limits                poolLimits
+	ssrURL                string
+	settings              map[string]runtimeOptions
+	centralTraffic        *traffic
 	release               string
 	central               *url.URL
 	provision             *url.URL
@@ -114,6 +141,24 @@ func Domain(raw string) (string, error) {
 }
 
 func New(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
+	return start(ctx, env, open, false)
+}
+func NewServing(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
+	return start(ctx, env, open, true)
+}
+func start(ctx context.Context, env *config.Env, open Factory, async bool) (*Network, error) {
+	limits, err := readPoolLimits(env)
+	if err != nil {
+		return nil, err
+	}
+	settings, err := readRuntime(env)
+	if err != nil {
+		return nil, err
+	}
+	limit, err := strconv.Atoi(env.String("SHOPS_CENTRAL_CONCURRENCY", "0"))
+	if err != nil || limit < 0 || limit > 10000 {
+		return nil, errors.New("SHOPS_CENTRAL_CONCURRENCY non valido")
+	}
 	origin, err := url.Parse(env.String("APP_URL", ""))
 	if err != nil || origin.Hostname() == "" || (origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.Fragment != "" || (origin.Scheme != "https" && origin.Scheme != "http") || origin.User != nil {
 		return nil, errors.New("APP_URL centrale non valido")
@@ -143,53 +188,53 @@ func New(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
 		return nil, errors.New("directory negozi non privata")
 	}
 	n := &Network{
-		central: origin, provision: provision, root: root, key: key,
+		central: origin, settings: settings, limits: limits,
+		ssrURL:         env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"),
+		centralTraffic: newTraffic(limit),
+		provision:      provision, root: root, key: key,
 		moduleRoot: env.String("SHOP_MODULE_ROOT", ""), open: open,
 		stores: map[string]Store{}, sites: map[string]*Instance{},
 	}
-	registry, err := pgxpool.New(ctx, provision.String())
-	if err != nil {
-		return nil, errors.New("registro negozi non raggiungibile")
+	n.life, n.cancel = context.WithCancel(ctx)
+	n.lost = make(chan struct{})
+	n.openings = make(chan struct{}, 3)
+	n.retries = make(map[string]time.Time)
+	n.provisions = make(map[string]*provisionTask)
+	n.centralCost = env.Int("DB_MAX_CONNECTIONS", 10)
+	n.centralCost += env.Int("DB_MAX_CONNECTIONS", 10)
+	if limits.admin > 0 {
+		n.centralCost = env.Int("DB_MAX_CONNECTIONS", 10) + limits.admin
 	}
-	defer registry.Close()
+	started := false
+	defer func() {
+		if !started {
+			n.Close()
+		}
+	}()
+	if err := n.acquire(ctx); err != nil {
+		return nil, err
+	}
+	registry := n.registry
 	var dedicated bool
 	if err = registry.QueryRow(ctx, "SELECT NOT rolsuper AND rolcreatedb AND rolcreaterole FROM pg_roles WHERE rolname=current_user").Scan(&dedicated); err != nil || !dedicated {
 		return nil, errors.New("serve un ruolo dedicato CREATEDB CREATEROLE senza superuser")
 	}
-	if _, err = registry.Exec(ctx, `CREATE TABLE IF NOT EXISTS public.managed_shops(
- domain text PRIMARY KEY, id text UNIQUE NOT NULL, name text NOT NULL, email text NOT NULL,
- modules text[] NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`); err != nil {
+	if err = n.migrateRegistry(ctx, centralDB.User.Username()); err != nil {
 		return nil, err
 	}
-	if _, err = registry.Exec(ctx, "ALTER TABLE public.managed_shops ADD COLUMN IF NOT EXISTS assisted_owner_id bigint NOT NULL DEFAULT 0"); err != nil {
-		return nil, err
-	}
-	if _, err = registry.Exec(ctx, "ALTER TABLE public.managed_shops ADD COLUMN IF NOT EXISTS removal text NOT NULL DEFAULT ''"); err != nil {
-		return nil, err
-	}
-	if err = n.prepareHistory(ctx, registry); err != nil {
-		return nil, err
-	}
-	// The central backup runs as the application role, not the registry owner.
-	reader := pgx.Identifier{centralDB.User.Username()}.Sanitize()
-	if _, err = registry.Exec(ctx, "GRANT SELECT ON TABLE public.managed_shops, public.managed_shop_history, public.managed_module_history TO "+reader); err != nil {
-		return nil, err
-	}
-	if _, err = registry.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq TO "+reader); err != nil {
-		return nil, err
-	}
-	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,modules,assisted_owner_id,removal,stripe_credentials,module_revision FROM public.managed_shops")
+	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret FROM public.managed_shops")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s Store
-		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision); err != nil {
+		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret); err != nil {
 			return nil, err
 		}
-		if domain, e := Domain(s.Domain); e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
-			return nil, ErrDomain
+		if domain, e := Domain(s.Domain); s.Modules == nil || e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
+			slog.Error("Riga registro isolata", "domain", s.Domain)
+			continue
 		}
 		s.StripeConfigured = len(s.stripe) > 0
 		s.Reference = n.reference(s.ID)
@@ -199,25 +244,20 @@ func New(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	updated := 0
-	for _, s := range n.List(ctx) {
-		if s.Removal != "" {
-			continue
+	snapshot := make([]Store, 0, len(n.stores))
+	for _, s := range n.stores {
+		if s.Removal == "" {
+			snapshot = append(snapshot, s)
 		}
-		instance, e := n.reopen(ctx, registry, &s)
-		n.stores[s.Domain] = s
-		if e != nil {
-			slog.Error("Negozio non disponibile", "domain", s.Domain, "fase", s.Database.Failure, "migration", s.Database.Next)
-			continue
-		}
-		if s.Database.Added > 0 {
-			updated++
-		}
-		n.sites[s.Domain] = instance
 	}
-	slog.Info("Controllo database negozi completato", "totale", len(n.stores), "aggiornati", updated, "errori", len(n.stores)-len(n.sites))
-	for _, site := range n.sites {
-		site.Start()
+	boot := func() { n.startStores(snapshot) }
+	started = true
+	n.tasks.Go(n.monitor)
+	n.tasks.Go(n.retryFailed)
+	if async {
+		n.tasks.Go(boot)
+	} else {
+		boot()
 	}
 	return n, nil
 }
@@ -227,6 +267,20 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 	defer cancel()
 	s.Database = DatabaseReport{}
 	site, err := n.open(ctx, n.environment(*s), first, &s.Database)
+	if site != nil {
+		if s.AssistedOwnerID > 0 && site.SetInitial != nil {
+			a, e := n.access(*s)
+			if e != nil {
+				site.Close()
+				s.Database.ManualOnly = true
+				s.Database.Failure = "Credenziali assistite non disponibili."
+				return nil, ErrDomain
+			}
+			site.SetInitial(s.AssistedOwnerID, a.Expires)
+		}
+		n.limits.configureIdle(site.Pools)
+		site.traffic = newTraffic(n.options(s.Domain).Concurrency)
+	}
 	s.StripeUnavailable = false
 	if err == nil && slices.Contains(s.Modules, shopmodules.Stripe) {
 		s.StripeUnavailable = n.connectStripe(ctx, *s, site) != nil
@@ -267,19 +321,36 @@ func (n *Network) List(ctx context.Context) []Store {
 		}
 		n.mu.RLock()
 		site := n.sites[s.Domain]
-		n.mu.RUnlock()
-		if site.stripeClient != nil {
-			stores[i].StripeUnavailable = site.stripeClient.Ready(ctx) != nil
+		if site != nil && n.stores[s.Domain].Reference == s.Reference {
+			site.requests.Add(1)
+		} else {
+			site = nil
 		}
-		if s.Status != "active" || s.AssistedOwnerID == 0 {
+		n.mu.RUnlock()
+		if site == nil {
+			stores[i].Status = "unavailable"
 			continue
 		}
-		pending, err := site.Pending(ctx, s)
-		if err != nil {
-			stores[i].Status = "unavailable"
-		} else if pending {
-			stores[i].Status = "assisted"
-		}
+		func() {
+			defer site.requests.Done()
+			ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			if site.SMTPReady != nil {
+				stores[i].SMTPReady = site.SMTPReady(ctx)
+			}
+			if site.stripeClient != nil {
+				stores[i].StripeUnavailable = site.stripeClient.Ready(ctx) != nil
+			}
+			if s.Status != "active" || s.AssistedOwnerID == 0 {
+				return
+			}
+			pending, err := site.Pending(ctx, s)
+			if err != nil {
+				stores[i].Status = "unavailable"
+			} else if pending {
+				stores[i].Status = "assisted"
+			}
+		}()
 	}
 	slices.SortFunc(stores, func(a, b Store) int { return strings.Compare(a.Domain, b.Domain) })
 	return stores
@@ -289,7 +360,7 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := strings.ToLower(r.Host)
 		if strings.EqualFold(host, n.central.Host) {
-			central.ServeHTTP(w, r)
+			n.centralTraffic.serve(w, r, central)
 			return
 		}
 		if h, _, err := net.SplitHostPort(host); err == nil {
@@ -311,16 +382,31 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 			http.Error(w, "Negozio non disponibile", http.StatusServiceUnavailable)
 			return
 		}
-		site.ServeHTTP(w, r)
+		site.traffic.serve(w, r, site)
 	})
 }
 
 func (n *Network) Close() {
+	n.mu.Lock()
+	if n.cancel != nil {
+		n.cancel()
+	}
+	n.mu.Unlock()
+	n.tasks.Wait()
+	if n.lease != nil {
+		defer n.lease.Close(context.Background())
+	}
+	if n.registry != nil {
+		defer n.registry.Close()
+	}
 	n.management.Lock()
 	defer n.management.Unlock()
 	n.mu.Lock()
-	defer n.mu.Unlock()
-	for _, site := range n.sites {
+	sites := n.sites
+	n.sites = nil
+	n.mu.Unlock()
+	for _, site := range sites {
+		site.requests.Wait()
 		site.Close()
 	}
 }
@@ -336,6 +422,8 @@ func (n *Network) secret(id, purpose string) []byte {
 }
 
 func (n *Network) environment(s Store) *config.Env {
+	opts := n.options(s.Domain)
+	ssr := opts.SSR
 	database := *n.provision
 	database.Path = "/" + s.ID
 	database.RawPath = ""
@@ -343,12 +431,16 @@ func (n *Network) environment(s Store) *config.Env {
 	values := map[string]string{
 		"APP_ENV": "production", "APP_NAME": s.Name, "APP_URL": s.URL,
 		"APP_KEY":      "base64:" + base64.StdEncoding.EncodeToString(n.secret(s.ID, "app")),
-		"DATABASE_URL": database.String(), "DB_MAX_CONNECTIONS": "4",
-		"CATALOG_MEDIA_ROOT": filepath.Join(n.root, s.ID, "media"),
-		"MANAGED_SHOP":       s.ID, "SHOP_OWNER_EMAIL": s.Email,
+		"DATABASE_URL": database.String(), "DB_MAX_CONNECTIONS": strconv.Itoa(opts.Pool),
+		"SHOP_BACKGROUND_POOL": strconv.Itoa(opts.BackgroundPool),
+		"CATALOG_MEDIA_ROOT":   filepath.Join(n.root, s.ID, "media"),
+		"MANAGED_SHOP":         s.ID, "SHOP_OWNER_EMAIL": s.Email,
 		"SHOP_ALLOWED_MODULES": strings.Join(s.Modules, ","),
 		"SESSION_DRIVER":       "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
-		"MAIL_MAILER": "log", "INERTIA_SSR": "false", "OTEL_SDK_DISABLED": "true",
+		"MAIL_MAILER": "log", "INERTIA_SSR": strconv.FormatBool(ssr), "OTEL_SDK_DISABLED": "true",
+	}
+	if ssr && n.ssrURL != "" {
+		values["INERTIA_SSR_URL"] = n.ssrURL
 	}
 	if n.central.String() != "http://localhost:8000" && n.central.String() != "http://localhost:8000/" {
 		values["SHOP_DATABASE_BACKUPS"] = filepath.Join(n.root, s.ID, "backups")
@@ -362,6 +454,7 @@ func (n *Network) environment(s Store) *config.Env {
 func (n *Network) Issue(ctx context.Context, domain, reference string) (string, error) {
 	n.management.RLock()
 	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
 	n.mu.RLock()
 	site, s := n.sites[domain], n.stores[domain]
 	n.mu.RUnlock()
@@ -371,30 +464,23 @@ func (n *Network) Issue(ctx context.Context, domain, reference string) (string, 
 	return site.Issue(ctx)
 }
 
-func (n *Network) initialPassword(id string) string {
-	return base64.RawURLEncoding.EncodeToString(n.secret(id, "assisted-login-v1")[:24])
-}
-
 func (n *Network) SetupAccess(ctx context.Context, domain, reference string, replace bool) (string, string, error) {
 	n.management.RLock()
 	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
 	n.mu.RLock()
 	site, s := n.sites[domain], n.stores[domain]
 	n.mu.RUnlock()
 	if site == nil || s.Reference != reference || s.AssistedOwnerID <= 0 {
 		return "", "", ErrDomain
 	}
-	password := n.initialPassword(s.ID)
-	ready, err := site.CheckAccess(ctx, s, password, replace)
-	if err != nil || !ready {
-		return "", "", err
-	}
-	return s.Email, password, nil
+	return n.reveal(ctx, site, s, replace)
 }
 
 func (n *Network) Handover(ctx context.Context, domain, reference string) (string, error) {
 	n.management.RLock()
 	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
 	n.mu.RLock()
 	site, s := n.sites[domain], n.stores[domain]
 	n.mu.RUnlock()
@@ -404,13 +490,14 @@ func (n *Network) Handover(ctx context.Context, domain, reference string) (strin
 	return site.Handover(ctx, s)
 }
 
-func (n *Network) Create(ctx context.Context, s Store, assistance *Assistance) (Store, string, error) {
+func (n *Network) create(ctx context.Context, s Store, assistance *Assistance) (Store, string, error) {
 	n.management.RLock()
 	defer n.management.RUnlock()
 	domain, err := Domain(s.Domain)
 	if err != nil || strings.EqualFold(domain, n.central.Hostname()) {
 		return Store{}, "", ErrDomain
 	}
+	defer n.lockDomain(domain)()
 	s.AssistedOwnerID = 0
 	s.Removal = ""
 	s.Status = "setup"
@@ -429,6 +516,9 @@ func (n *Network) Create(ctx context.Context, s Store, assistance *Assistance) (
 		return Store{}, "", errors.New("registro non disponibile")
 	}
 	defer conn.Close(context.Background())
+	if _, err = conn.Exec(ctx, "SET idle_session_timeout=0"); err != nil {
+		return Store{}, "", err
+	}
 	var locked bool
 	if err = conn.QueryRow(ctx, "SELECT pg_try_advisory_lock(hashtextextended($1, 0))", "shop:"+domain).Scan(&locked); err != nil {
 		return Store{}, "", err
@@ -449,6 +539,7 @@ func (n *Network) Create(ctx context.Context, s Store, assistance *Assistance) (
 	}
 	// CREATE DATABASE cannot run inside a transaction. Compensate only for resources created by this request.
 	role, created, published := false, false, false
+	var uncertain bool
 	var site *Instance
 	defer func() {
 		if published {
@@ -459,6 +550,10 @@ func (n *Network) Create(ctx context.Context, s Store, assistance *Assistance) (
 		}
 		cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
+		if uncertain {
+			slog.Error("Verificare registrazione prima della pulizia", "shop", s.ID, "domain", domain)
+			return
+		}
 		if created {
 			if _, e := conn.Exec(cleanup, "DROP DATABASE "+s.ID); e != nil {
 				slog.Error("Verificare database non pubblicato", "shop", s.ID)
@@ -499,16 +594,33 @@ func (n *Network) Create(ctx context.Context, s Store, assistance *Assistance) (
 		return Store{}, "", err
 	}
 	if assistance != nil {
-		password := n.initialPassword(s.ID)
+		a, e := n.newAccess(&s)
+		if e != nil {
+			return Store{}, "", e
+		}
+		password := a.Password
 		s.AssistedOwnerID, err = site.Configure(ctx, code, s, *assistance, password)
 		code = password
 		if err != nil {
 			return Store{}, "", err
 		}
+		if site.SetInitial != nil {
+			site.SetInitial(s.AssistedOwnerID, a.Expires)
+		}
 		s.Status = "assisted"
 	}
 	if err = n.register(ctx, conn, s); err != nil {
-		return Store{}, "", err
+		// A timeout can hide a successful commit. Never compensate an unknown outcome.
+		verify, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		var recorded bool
+		if e := n.registry.QueryRow(verify, "SELECT EXISTS(SELECT FROM public.managed_shops WHERE id=$1 AND domain=$2)", s.ID, domain).Scan(&recorded); e != nil || (!recorded && conn.IsClosed()) {
+			uncertain = true
+			return Store{}, "", err
+		}
+		if !recorded {
+			return Store{}, "", err
+		}
 	}
 	published = true
 	site.Start()

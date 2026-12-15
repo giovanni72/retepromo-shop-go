@@ -7,8 +7,80 @@ eseguire il setup o avviare Docker Compose.
 
 ## Configurazione verificata il 15 dicembre 2026
 
-La VM `ubuntu` serve la preview firmata Linux ARM64 **`0.4.0-dev.104`**,
-sequenza 104, dal commit `034ff8f` di `feature/saas` con le modifiche locali al catalogo centrale.
+La VM `ubuntu` serve la preview Linux ARM64 **`0.4.0-dev.115`** sulla porta 8000.
+Il centrale usa Inertia SSR con `INERTIA_SSR=true` in `store.env`.
+Il servizio utente persistente `rp-shop-ssr.service` esegue Node dalla release
+`control/current` e ascolta su `127.0.0.1:13714`. Il bundle usa `cluster: true`
+(12 worker osservati). Il supervisore gestisce il servizio con
+`--ssr rp-shop-ssr.service`. Negozio 1 usa lo stesso renderer.
+La configurazione del web in `shops.env` contiene inoltre
+
+```dotenv
+SHOPS_RUNTIME='{"*":{"pool":6,"background_pool":2,"ssr":true,"concurrency":24},"negozio1.localhost":{"pool":8,"background_pool":2,"ssr":true,"concurrency":24}}'
+SHOPS_CENTRAL_CONCURRENCY=24
+SHOPS_DB_BUDGET=75
+SHOPS_ADMIN_POOL=3
+SHOPS_DB_IDLE_SECONDS=45
+```
+
+I file `saas-resources.conf` sotto `~/.config/systemd/user/rp-shop-*.service.d/`
+impostano per SSR `CPUAffinity=0-11` e
+`NODE_OPTIONS=--max-old-space-size=512 --max-semi-space-size=8`. I limiti
+riguardano aree dell'heap V8 per worker. La memoria complessiva si misura con
+`systemctl --user show rp-shop-ssr -p MemoryCurrent -p MemoryPeak`.
+
+Il centrale usa al massimo 10 connessioni web e 3 admin, Negozio 1 ne usa
+8+2+2. Gli altri domini usano 6+2+2 e partono con SSR attivo.
+Dalla preview 115 ogni dominio eredita i campi omessi dal profilo `*`.
+Per disattivare SSR su un solo dominio imposta `"ssr":false`. Con sei secondari
+il processo web arriva a 75 connessioni. I servizi esterni queue, schedule e
+koala-queue impostano `DB_MAX_CONNECTIONS` rispettivamente a 2, 2 e 3.
+Su 100 connessioni PostgreSQL, 3 sono riservate e altre 15 restano a disposizione
+degli altri client e delle operazioni transitorie in questo scenario. Ricontrolla
+l'occupazione effettiva del server condiviso prima di aggiungere negozi.
+Il [budget](negozi.md#limiti-del-processo-web-saas) genera avvisi nel journal e
+blocca le nuove creazioni oltre soglia. Con questa configurazione il settimo
+secondario richiederebbe 85 connessioni sui 75 posti dei pool applicativi.
+Tieni conto anche delle quattro connessioni aggiuntive per lock e pool del registro
+nel margine di 15, lasciandone 11 per le altre operazioni nel caso di picco.
+Per leggere le metriche degli ultimi 5 minuti
+
+```sh
+orb -m ubuntu journalctl --user -u rp-shop-web -g 'SaaS (traffic|database pools)' --since '5 min ago' --no-pager
+```
+
+### Verifica SaaS isolata del 15 dicembre 2026
+
+Il binario di prova usa la porta 18235 su Ubuntu, il renderer della preview 114,
+sei domini dimostrativi e PostgreSQL 17 separato. I test coprono home, catalogo,
+scheda prodotto e ricerca, senza traffico sul negozio centrale. Ogni scenario
+viene ripetuto due volte in ordine inverso. La tabella riporta la seconda sessione,
+senza altri test in parallelo. P99 misura la risposta HTTP in millisecondi.
+Le richieste al secondo sono aggregate su entrambi i passaggi.
+
+| Domini | Richieste simultanee | Senza SSR req/s | Senza SSR P99 | SSR cluster req/s | SSR cluster P99 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 24 | 819 | 46,9 | 581 | 60,6 |
+| 2 | 24 | 978 | 39,0 | 692 | 51,9 |
+| 3 | 24 | 1095 | 40,5 | 847 | 40,9 |
+| 6 | 24 | 1333 | 28,3 | 858 | 43,0 |
+| 6 | 48 | 1603 | 42,4 | 1071 | 69,2 |
+| 6 | 96 | 1702 | 87,8 | 1230 | 117,1 |
+| 1 | 96 | 873 | 129,7 | 604 | 186,1 |
+
+In ciascuna sessione 24.576 richieste misurate, escluse quelle di riscaldamento,
+senza errori HTTP, identità errate o fallback inattesi. Picco campionato ogni
+250 ms di 50 connessioni ai soli database secondari. Con sei domini e 96
+richieste simultanee il riferimento SSR precedente era 1204 req/s e P99 120,3 ms.
+La prima sessione durante altre verifiche ha dato 1162 req/s e P99 131,1 ms.
+La variazione tra sessioni supera il guadagno osservato rispetto al riferimento.
+Questi dati non misurano il rendering sul dispositivo, il checkout o il carico
+degli import. Ripetere il dimensionamento sulla VPS con dati rappresentativi.
+
+### Storico della preview 104
+
+La precedente preview firmata Linux ARM64 **`0.4.0-dev.104`**,
+sequenza 104, derivava dal commit `034ff8f` di `feature/saas` con le modifiche locali al catalogo centrale.
 Ha sostituito la preview 103. L’impronta SHA-256 del processo web coincide
 con quella del pacchetto. Il centrale e [Negozio1](http://negozio1.localhost:8000/)
 hanno restituito HTTP 200 in vetrina e `ready` sulla sonda di disponibilità.
@@ -23,7 +95,8 @@ o nessun backup. La scelta è indipendente dall’opzione locale di aggiornament
 senza backup. Il servizio web trova i client PostgreSQL 17 in `pg-client/bin`
 tramite il file systemd `rp-shop-web.service.d/postgres-tools.conf`.
 PostgreSQL gestisce anche le code (`QUEUE_CONNECTION=database`).
-Il rendering lato server è disattivato (`INERTIA_SSR=false`).
+
+### Accesso e percorsi
 
 Accedi come proprietario e apri [Negozi](http://localhost:8000/admin/shops).
 Usa `localhost:8000` per il centrale. Il server distingue i negozi tramite
@@ -69,6 +142,7 @@ usa credenziali di test dedicate sulla preview HTTP.
 
 ```sh
 orb list
+orb -m ubuntu curl -fsS http://127.0.0.1:13714/health
 curl -fsS http://localhost:8000/health/ready
 curl -fsS -H 'Host: negozio1.localhost:8000' http://127.0.0.1:8000/health/ready
 orb -m ubuntu systemctl --user list-units --all 'rp-shop-*'
@@ -98,8 +172,8 @@ con gli stessi argomenti di attivazione. L’opzione è limitata al canale `prev
 con `APP_URL=http://localhost:8000`. Restano attivi i controlli di firma, schema
 e disponibilità. Il comando standard e il supervisore continuano a richiedere
 il backup. Prima di usarli, verifica che il ruolo del backup possa leggere
-`public.managed_shops`, `public.managed_shop_history`, `public.managed_module_history`
-e le sequenze dei due storici.
+`public.managed_shops`, `public.managed_shop_history`, `public.managed_module_history`,
+`public.managed_registry_migrations`, `public.managed_provisioning` e le sequenze dei due storici.
 
 Annota quali servizi sono attivi.
 Ferma i processi che scrivono sul database, il server, il supervisore e i servizi

@@ -1,0 +1,62 @@
+package shops
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"app/internal/buildidentity"
+	"github.com/jackc/pgx/v5"
+)
+
+// The registry belongs to the provisioning role, not the tenant migration runner.
+var registryMigrations = []string{
+	`CREATE TABLE IF NOT EXISTS public.managed_shops(
+ domain text PRIMARY KEY, id text UNIQUE NOT NULL, name text NOT NULL, email text NOT NULL,
+ modules text[] NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+ ALTER TABLE public.managed_shops ADD COLUMN IF NOT EXISTS assisted_owner_id bigint NOT NULL DEFAULT 0;
+ ALTER TABLE public.managed_shops ADD COLUMN IF NOT EXISTS removal text NOT NULL DEFAULT '';`,
+	historySchema,
+	`CREATE TABLE public.managed_provisioning (
+ token_hash text PRIMARY KEY, domain text NOT NULL, actor bigint NOT NULL,
+ state text NOT NULL, started_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz);
+ CREATE UNIQUE INDEX managed_provisioning_active ON public.managed_provisioning(domain) WHERE finished_at IS NULL;
+ ALTER TABLE public.managed_shops ADD COLUMN assisted_secret bytea;`,
+}
+
+func (n *Network) migrateRegistry(ctx context.Context, user string) error {
+	build, err := buildidentity.Current()
+	if err != nil {
+		return err
+	}
+	n.release = build.DisplayVersion()
+	return pgx.BeginFunc(ctx, n.lease, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS public.managed_registry_migrations(version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
+			return err
+		}
+		var last, count int
+		if err := tx.QueryRow(ctx, "SELECT coalesce(max(version),0),count(*) FROM public.managed_registry_migrations").Scan(&last, &count); err != nil {
+			return err
+		}
+		if last != count || last > len(registryMigrations) {
+			return errors.New("registro negozi incompatibile")
+		}
+		for i := last; i < len(registryMigrations); i++ {
+			if _, err := tx.Exec(ctx, registryMigrations[i]); err != nil {
+				return fmt.Errorf("migrazione registro %d: %w", i+1, err)
+			}
+			if _, err := tx.Exec(ctx, "INSERT INTO public.managed_registry_migrations(version) VALUES($1)", i+1); err != nil {
+				return err
+			}
+		}
+		reader := pgx.Identifier{user}.Sanitize()
+		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning TO "+reader); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq TO "+reader); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE public.managed_provisioning p SET state=CASE WHEN EXISTS(SELECT FROM public.managed_shops s WHERE s.domain=p.domain) THEN 'completed' ELSE 'interrupted' END,finished_at=now() WHERE finished_at IS NULL`)
+		return err
+	})
+}

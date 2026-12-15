@@ -22,6 +22,7 @@ func upgradeShop(ctx context.Context, shop *laravel.App, env *config.Env, first 
 	if !first {
 		plan, err := operations.PlanUpgrade(shop.Context(ctx))
 		if err != nil {
+			report.ManualOnly = !errors.Is(err, operations.ErrMigrationStatus)
 			return fail(err.Error())
 		}
 		report.Applied, report.Next = plan.Applied, plan.Next
@@ -37,6 +38,7 @@ func upgradeShop(ctx context.Context, shop *laravel.App, env *config.Env, first 
 			report.Backup = name
 		}
 	}
+	report.ManualOnly = true
 	before := report.Applied
 	runErr := shop.Call(ctx, console.New(nil, io.Discard, io.Discard), "migrate", "--force")
 	plan, err := operations.PlanUpgrade(shop.Context(ctx))

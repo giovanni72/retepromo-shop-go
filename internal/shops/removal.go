@@ -24,8 +24,9 @@ var ErrPending = errors.New("eliminazione da completare")
 var ErrBackup = errors.New("backup non completato")
 
 func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (string, error) {
-	n.management.Lock()
-	defer n.management.Unlock()
+	n.management.RLock()
+	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
 	s, conn, err := n.managed(ctx, domain, reference)
 	if err != nil {
 		return "", err
@@ -55,13 +56,14 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 		}
 	}
 	if s.Removal == "" {
+		original := s
 		live := n.stopStore(domain)
 		s.Removal = "none"
 		if mode != "none" {
 			s.Removal, err = n.archive(ctx, s, mode)
 			if err != nil {
 				if live {
-					n.resume(n.stores[domain])
+					n.resume(original)
 				}
 				return "", ErrBackup
 			}
@@ -75,7 +77,7 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 			var recorded string
 			if conn.QueryRow(commit, "SELECT removal FROM public.managed_shops WHERE id=$1", s.ID).Scan(&recorded) == nil {
 				if recorded == "" && live {
-					n.resume(n.stores[domain])
+					n.resume(original)
 				}
 				if recorded != "" {
 					s.Removal = recorded

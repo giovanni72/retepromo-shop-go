@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, setLayoutProps } from '@inertiajs/vue3';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import ShopManagement from '../../components/admin/ShopManagement.vue';
 
 import ShopDatabaseHistory from '../../components/admin/ShopDatabaseHistory.vue';
@@ -9,6 +9,7 @@ import Button from '../../components/Button.vue';
 import { jsonRequest } from '../../types/requests';
 
 type Store = {
+    smtpReady: boolean;
     revision: number;
     stripeConfigured: boolean;
     stripeUnavailable?: boolean;
@@ -31,6 +32,7 @@ type Store = {
 };
 const props = defineProps<{
     stores: Store[];
+    creations: { domain: string; state: 'failed' | 'queued' | 'running' | 'interrupted' }[];
     available: string[];
     stripeAvailable: boolean;
     release: string;
@@ -74,10 +76,41 @@ const blank = () => ({
 });
 const form = ref(blank());
 const password = ref('');
+const restarting = ref(false);
+const progress = ref('');
+const abort = new AbortController();
+onUnmounted(() => abort.abort());
+const creationLabels = {
+    queued: 'In coda',
+    running: 'Creazione in corso',
+    failed: 'Creazione non riuscita',
+    interrupted: 'Creazione interrotta. Verifica le risorse prima di riprovare.',
+};
+type Provision = {
+    state: keyof typeof creationLabels | 'completed';
+    store?: Store;
+    code?: string;
+    initialPassword?: string;
+};
+async function waitForStore(token: string) {
+    while (!abort.signal.aborted) {
+        const res = await jsonRequest<Provision>('/admin/shops/progress', 'post', { token }, abort.signal);
+        if (res.state === 'completed') {
+            if (!res.store || !(res.code || res.initialPassword))
+                throw new Error('Negozio creato. Aggiorna l’elenco per recuperare l’accesso.');
+            return { ...res, store: res.store, code: res.initialPassword || res.code || '' };
+        }
+        if (res.state === 'failed' || res.state === 'interrupted') throw new Error(creationLabels[res.state]);
+        progress.value = creationLabels[res.state];
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    throw new Error('Verifica interrotta.');
+}
 const renew = ref<Store>();
 const accessMode = ref(false);
 const replace = ref(false);
 const actionLabel = computed(() => {
+    if (restarting.value) return 'Riavvia negozio';
     if (accessMode.value) return replace.value ? 'Sostituisci e mostra credenziali' : 'Mostra credenziali';
     if (renew.value) return renew.value.status === 'assisted' ? 'Genera codice di consegna' : 'Rigenera codice';
     return form.value.assisted ? 'Crea e configura' : 'Crea negozio';
@@ -120,7 +153,8 @@ function removed(store: Store, backup: string) {
         ' eliminato. ' +
         (backup ? 'Backup salvato sul server in SHOPS_ROOT/' + backup : 'Nessun backup creato.');
 }
-function choose(shop?: Store, access = false) {
+function choose(shop?: Store, access = false, restart = false) {
+    restarting.value = restart;
     accessMode.value = access;
     replace.value = false;
     renew.value = shop;
@@ -136,6 +170,15 @@ async function submit() {
     setup.value = undefined;
     try {
         const current = renew.value;
+        if (current && restarting.value) {
+            await jsonRequest('/admin/shops/restarts', 'post', {
+                domain: current.domain,
+                reference: current.reference,
+                password: password.value,
+            });
+            window.location.reload();
+            return;
+        }
         if (current && accessMode.value) {
             const result = await jsonRequest<{ needsReplacement: true } | { email: string; initialPassword: string }>(
                 '/admin/shops/setup-access',
@@ -179,14 +222,13 @@ async function submit() {
             };
             renew.value = undefined;
         } else {
-            const result = await jsonRequest<{ store: Store; code: string; initialPassword?: string }>(
-                '/admin/shops',
-                'post',
-                {
-                    ...form.value,
-                    password: password.value,
-                },
-            );
+            const ticket = await jsonRequest<{ token: string }>('/admin/shops', 'post', {
+                ...form.value,
+                password: password.value,
+            });
+            password.value = '';
+            progress.value = 'Preparazione del negozio…';
+            const result = await waitForStore(ticket.token);
             stores.value.unshift(result.store);
             filter.value = 'all';
             historyDomain.value = undefined;
@@ -203,6 +245,7 @@ async function submit() {
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
     } finally {
+        progress.value = '';
         password.value = '';
         busy.value = false;
     }
@@ -213,13 +256,15 @@ async function submit() {
     <div class="grid items-start gap-5 text-sm xl:grid-cols-[minmax(20rem,26rem)_1fr]">
         <Card
             :title="
-                accessMode
-                    ? 'Accesso al pannello'
-                    : renew?.status === 'assisted'
-                      ? 'Consegna al cliente'
-                      : renew
-                        ? 'Rigenera codice'
-                        : 'Nuovo negozio'
+                restarting
+                    ? 'Riavvia negozio'
+                    : accessMode
+                      ? 'Accesso al pannello'
+                      : renew?.status === 'assisted'
+                        ? 'Consegna al cliente'
+                        : renew
+                          ? 'Rigenera codice'
+                          : 'Nuovo negozio'
             "
         >
             <form ref="editor" class="grid scroll-mt-24 gap-4" @submit.prevent="submit">
@@ -314,6 +359,10 @@ async function submit() {
                             Configura DNS e HTTPS per il dominio. Link e codici vanno comunicati a mano.
                         </p>
                     </template>
+                    <p v-else-if="restarting">
+                        Conferma il riavvio di <strong>{{ renew.domain }}</strong>. Solo questo negozio sarà brevemente
+                        indisponibile.
+                    </p>
                     <div v-else-if="accessMode" class="grid gap-2">
                         <strong class="break-all">{{ renew.domain }}</strong>
                         <span class="break-all">{{ renew.email }}</span>
@@ -337,6 +386,9 @@ async function submit() {
                             autocomplete="current-password"
                             class="form-field mt-1"
                     /></label>
+                    <p v-if="progress" role="status" class="text-mare-800">
+                        {{ progress }} · Puoi lasciare la pagina e controllare l’esito in Negozi.
+                    </p>
                     <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
                     <div class="flex flex-wrap gap-2">
                         <Button type="submit">{{ busy ? 'Attendi…' : actionLabel }}</Button>
@@ -346,6 +398,12 @@ async function submit() {
             </form>
         </Card>
         <div class="grid min-w-0 gap-5">
+            <Card v-if="creations?.length" title="Creazioni recenti">
+                <p v-for="(creation, i) in creations" :key="i" class="break-all">
+                    {{ creation.domain }} · {{ creationLabels[creation.state] }}
+                </p>
+                <a href="/admin/shops" class="text-mare-800 underline">Aggiorna elenco</a>
+            </Card>
             <Card v-if="setup" :title="titles[setup.kind]">
                 <div
                     ref="resultBox"
@@ -360,8 +418,8 @@ async function submit() {
                         <span class="text-xs text-zinc-600">Password iniziale</span>
                         <code class="select-all rounded-lg bg-zinc-100 p-3 break-all">{{ setup.code }}</code>
                         <p class="text-xs text-zinc-600">
-                            Le credenziali si nascondono dopo un minuto. Puoi rivederle finché il cliente non imposta la
-                            sua password.
+                            La password si nasconde dopo un minuto. Le nuove credenziali iniziali scadono dopo 24 ore o
+                            quando il cliente sceglie la propria password.
                         </p>
                     </div>
                     <p v-else-if="setup.kind === 'handover'">
@@ -475,6 +533,32 @@ async function submit() {
                             store.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice'
                         }}</Button>
                     </div>
+                    <Button
+                        v-if="!store.removal"
+                        variant="secondary"
+                        size="sm"
+                        :disabled="busy"
+                        @click="choose(store, false, true)"
+                        >Riavvia negozio</Button
+                    >
+                    <p
+                        v-if="!store.removal && ['active', 'assisted'].includes(store.status)"
+                        class="w-full text-xs"
+                        :class="store.smtpReady ? 'text-zinc-600' : 'text-amber-800'"
+                    >
+                        {{
+                            store.smtpReady
+                                ? 'SMTP configurato. Prima della consegna verifica l’invio.'
+                                : 'Invio email da configurare. Prima della consegna attiva SMTP e invia una prova.'
+                        }}
+                        <a
+                            :href="store.url + '/admin/settings/email'"
+                            target="_blank"
+                            rel="noreferrer"
+                            class="underline"
+                            >Impostazioni email ↗</a
+                        >
+                    </p>
                     <ShopManagement
                         :store="store"
                         :available="stripeAvailable ? [...available, 'stripe'] : available"

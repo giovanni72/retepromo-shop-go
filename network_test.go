@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,6 +29,7 @@ import (
 	"app/database/migrations"
 	"app/internal/deploymentdb"
 	"app/internal/shops"
+	"app/models"
 	"app/services"
 	"app/support/adminsetup"
 )
@@ -59,13 +62,20 @@ func TestShopNetwork(t *testing.T) {
 	check(err)
 	defer db.Close(ctx)
 	env := config.NewEnv(map[string]string{
-		"APP_ENV": "production", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
+		"APP_ENV": "production", "BCRYPT_ROUNDS": "4", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"DATABASE_URL": dsn, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"),
 		"SHOPS_ROOT": t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"SHOPS_PROVISION_URL": provisionURL.String(), "INERTIA_SSR": "false",
 		"SESSION_DRIVER": "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
 		"CATALOG_MEDIA_ROOT": t.TempDir(), "OTEL_SDK_DISABLED": "true",
 	})
+	var attempts atomic.Int32
+	renderer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { attempts.Add(1); w.WriteHeader(503) }))
+	defer renderer.Close()
+	originalClient := http.DefaultClient
+	defer func() { http.DefaultClient = originalClient }()
+	env = env.With(map[string]string{"INERTIA_SSR": "true", "INERTIA_SSR_URL": renderer.URL})
+	check(shops.InstallRenderer(env))
 	opts := bootstrap.AdminOptions()
 	opts.Env = env
 	admin, err := laravel.New(opts)
@@ -90,6 +100,18 @@ func TestShopNetwork(t *testing.T) {
 	if _, _, err = failed.Create(ctx, shops.Store{Domain: "rollback.test"}, nil); err == nil {
 		t.Fatal("installazione fallita pubblicata")
 	}
+	if duplicate, e := shops.New(ctx, env, openShop); e == nil {
+		duplicate.Close()
+		t.Fatal("secondo centrale attivo")
+	}
+	var terminated bool
+	check(db.QueryRow(ctx, `SELECT pg_terminate_backend(pid) FROM pg_locks JOIN pg_stat_activity USING(pid)
+ WHERE locktype='advisory' AND granted AND datname=current_database() AND usename='network_provision'`).Scan(&terminated))
+	select {
+	case <-failed.Lost():
+	case <-time.After(12 * time.Second):
+		t.Fatal("perdita del lock non rilevata")
+	}
 	failed.Close()
 	check(deploymentdb.PostgresCommand(ctx, &reader, nil, io.Discard, "pg_dump", "--no-password", "--format=custom", "--table=public.managed_shops", "--table=public.managed_shop_history", "--table=public.managed_shop_history_id_seq"))
 	var writable bool
@@ -103,6 +125,9 @@ func TestShopNetwork(t *testing.T) {
 	if remnants != 0 {
 		t.Fatal("risorse residue dopo annullamento")
 	}
+	_, err = db.Exec(ctx, `INSERT INTO managed_shops(domain,id,name,email,modules) VALUES('bad','invalid','x','x','{}');
+ INSERT INTO managed_provisioning(token_hash,domain,actor,state) VALUES('interrupted','lost.test',1,'running')`)
+	check(err)
 	n, err := newShopNetwork(ctx, env, admin)
 	check(err)
 	defer func() {
@@ -110,6 +135,16 @@ func TestShopNetwork(t *testing.T) {
 			n.Close()
 		}
 	}()
+	if len(n.List(ctx)) != 0 {
+		t.Fatal("riga non valida pubblicata")
+	}
+	var state string
+	check(db.QueryRow(ctx, "SELECT state FROM managed_provisioning WHERE token_hash='interrupted'").Scan(&state))
+	if state != "interrupted" {
+		t.Fatal(state)
+	}
+	_, err = db.Exec(ctx, "DELETE FROM managed_shops WHERE domain='bad'")
+	check(err)
 	svc := services.From(admin.Context(ctx))
 	svc.Network = n
 	handler := n.Handler(app)
@@ -154,6 +189,12 @@ func TestShopNetwork(t *testing.T) {
 	code, err := adminsetup.IssueCode(admin.Context(ctx))
 	check(err)
 	setup("central.test", code, "admin@central.test")
+	for range 4 {
+		request("central.test", "/admin/shops", nil, 200)
+	}
+	if attempts.Load() != 3 {
+		t.Fatalf("renderer contattato %d volte", attempts.Load())
+	}
 	request("unknown.test", "/", nil, 421)
 	request("central.test", "/admin/shops", nil, 200)
 	request("central.test", "/admin/shops", map[string]any{"name": "Negozio", "domain": "error.test", "email": "owner@uno.test", "password": "errata"}, 422)
@@ -162,6 +203,31 @@ func TestShopNetwork(t *testing.T) {
 	}
 	data := map[string]any{"name": "Nuovo", "domain": "uno.central.test", "email": "owner@uno.test", "password": password, "modules": []string{"stripe"}}
 	request("central.test", "/admin/shops", data, 422)
+	createShop := func() string {
+		t.Helper()
+		var ticket struct {
+			Token string `json:"token"`
+		}
+		check(json.Unmarshal([]byte(request("central.test", "/admin/shops", data, 202)), &ticket))
+		for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
+			result := request("central.test", "/admin/shops/progress", map[string]any{"token": ticket.Token}, 200)
+			var job shops.ProvisionResult
+			check(json.Unmarshal([]byte(result), &job))
+			if job.State == "completed" && job.Store != nil {
+				replay := request("central.test", "/admin/shops/progress", map[string]any{"token": ticket.Token}, 200)
+				if strings.Contains(replay, "code") || strings.Contains(replay, "initialPassword") {
+					t.Fatal("segreto restituito due volte")
+				}
+				return result
+			}
+			if job.State != "queued" && job.State != "running" {
+				t.Fatal("stato inatteso", job.State)
+			}
+			time.Sleep(40 * time.Millisecond)
+		}
+		t.Fatal("timeout provisioning")
+		return ""
+	}
 	refs := map[string]string{}
 	data["modules"] = []string{}
 	for _, host := range []string{"uno.central.test", "secondo.test"} {
@@ -169,7 +235,7 @@ func TestShopNetwork(t *testing.T) {
 		if host == "secondo.test" {
 			data["modules"] = []string{"koala-import"}
 		}
-		result := request("central.test", "/admin/shops", data, 201)
+		result := createShop()
 		var created struct {
 			Code  string
 			Store shops.Store
@@ -249,7 +315,7 @@ func TestShopNetwork(t *testing.T) {
 		Store                 shops.Store
 		InitialPassword, Code string
 	}
-	check(json.Unmarshal([]byte(request("central.test", "/admin/shops", data, 201)), &start))
+	check(json.Unmarshal([]byte(createShop()), &start))
 	if start.Code != "" || start.Store.Status != "assisted" || len(start.InitialPassword) < 16 || start.InitialPassword == password {
 		t.Fatal("accesso assistito")
 	}
@@ -280,6 +346,12 @@ func TestShopNetwork(t *testing.T) {
 		t.Helper()
 		var result struct{ Email, InitialPassword string }
 		check(json.Unmarshal([]byte(access(assisted, password, replace, 200)), &result))
+		if replace {
+			if result.InitialPassword == start.InitialPassword || len(result.InitialPassword) < 16 {
+				t.Fatal("credenziale non ruotata")
+			}
+			start.InitialPassword = result.InitialPassword
+		}
 		if result.Email != data["email"] || result.InitialPassword != start.InitialPassword {
 			t.Fatal("credenziali iniziali diverse")
 		}
@@ -287,6 +359,11 @@ func TestShopNetwork(t *testing.T) {
 	access("secondo.test", password, true, 422)
 	access(assisted, "errata", true, 422)
 	request("central.test", accessPath, map[string]any{"domain": assisted, "reference": refs["secondo.test"], "password": password, "replace": true}, 422)
+	if _, initial, err := n.SetupAccess(ctx, assisted, start.Store.Reference, false); err != nil || initial != start.InitialPassword {
+		t.Fatal("accesso prima del riavvio")
+	}
+	request("central.test", "/admin/shops/restarts", map[string]any{"domain": assisted, "reference": start.Store.Reference, "password": "errata"}, 422)
+	request("central.test", "/admin/shops/restarts", map[string]any{"domain": assisted, "reference": start.Store.Reference, "password": password}, 200)
 	reveal(false)
 	login(start.InitialPassword, 302)
 	assignment := map[string]any{"domain": assisted, "reference": start.Store.Reference, "password": password, "modules": []string{"central-catalog"}}
@@ -503,7 +580,7 @@ func TestShopNetwork(t *testing.T) {
 	}
 	older, err := n.History(ctx, "", "", entries.Before)
 	check(err)
-	if len(older.Entries) != 1 || older.Entries[0].ID >= entries.Before || older.Before != 0 {
+	if len(older.Entries) != 2 || older.Entries[0].ID >= entries.Before || older.Before != 0 {
 		t.Fatal("paginazione storico", older)
 	}
 	errorsPage, err := n.History(ctx, assisted, "failed", 0)
@@ -525,10 +602,9 @@ func TestShopNetwork(t *testing.T) {
 	// The registry connection can expire while a tenant is being migrated.
 	_, err = db.Exec(ctx, "ALTER ROLE network_provision SET idle_session_timeout='500ms'")
 	check(err)
-	delayed := false
+	var delayed atomic.Bool
 	n, err = shops.New(ctx, env, func(ctx context.Context, env *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
-		if !delayed {
-			delayed = true
+		if delayed.CompareAndSwap(false, true) {
 			time.Sleep(1200 * time.Millisecond)
 		}
 		return openShop(ctx, env, first, report)
@@ -680,5 +756,51 @@ func TestShopNetwork(t *testing.T) {
  (SELECT count(*) FROM pg_roles WHERE rolname ~ '^shop_[a-f0-9]{24}$') + (SELECT count(*) FROM managed_shops)`).Scan(&remnants))
 	if remnants != 0 {
 		t.Fatal("risorse residue dopo eliminazione")
+	}
+	n.Close()
+	n = nil
+	// Simulate a temporary outage without modifying a real tenant database.
+	_, err = db.Exec(ctx, `INSERT INTO managed_shops(domain,id,name,email,modules)
+ VALUES('retry.test','shop_000000000000000000000001','Retry','owner@retry.test','{}')`)
+	check(err)
+	var opens atomic.Int32
+	n, err = shops.NewServing(ctx, env, func(context.Context, *config.Env, bool, *shops.DatabaseReport) (*shops.Instance, error) {
+		if opens.Add(1) == 1 {
+			return nil, errors.New("temporary outage")
+		}
+		return &shops.Instance{Handler: http.NotFoundHandler(), Completed: func() bool { return true }, Start: func() {}, Close: func() {}}, nil
+	})
+	check(err)
+	handler = n.Handler(app)
+	request("retry.test", "/", nil, 503)
+	deadline := time.Now().Add(50 * time.Second)
+	for n.List(ctx)[0].Status != "active" {
+		if time.Now().After(deadline) {
+			t.Fatal("riapertura automatica non avvenuta")
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if opens.Load() != 2 {
+		t.Fatal("numero tentativi", opens.Load())
+	}
+	request("retry.test", "/", nil, 404)
+}
+
+func TestInitialAccessExpiry(t *testing.T) {
+	var access initialAccessLimit
+	access.set(17, time.Now().Add(-time.Minute))
+	user := &models.User{}
+	user.ID = 17
+	if access.allowed(user) {
+		t.Fatal("accesso iniziale scaduto")
+	}
+	user.AdminAccessVersion = 1
+	if !access.allowed(user) {
+		t.Fatal("proprietario definitivo bloccato")
+	}
+	user.AdminAccessVersion = 0
+	user.ID = 18
+	if !access.allowed(user) {
+		t.Fatal("altro utente bloccato")
 	}
 }

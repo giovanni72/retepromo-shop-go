@@ -23,6 +23,7 @@ import (
 	"app/bootstrap"
 	"app/internal/shopmodules"
 	"app/internal/shops"
+	"app/models"
 	"app/services"
 	"app/support/adminaccess"
 	"app/support/adminsetup"
@@ -40,11 +41,17 @@ func serveNetwork(env *config.Env, central, admin *laravel.App) error {
 	}
 	defer network.Close()
 	services.From(admin.Context(ctx)).Network = network
+	pools := shops.Pools{"web": db.From(central.Context(ctx)).Pool(), "admin": db.From(admin.Context(ctx)).Pool()}
+	network.ConfigureCentralPools(pools)
+	go network.LogTraffic(ctx, pools)
 	cfg := central.Config().Server
 	server := http.Server{Addr: net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)), Handler: network.Handler(central), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	done := make(chan error, 1)
 	go func() { done <- server.ListenAndServe() }()
 	select {
+	case <-network.Lost():
+		_ = server.Close()
+		return errors.New("connessione esclusiva al registro SaaS persa")
 	case err = <-done:
 		return err
 	case <-ctx.Done():
@@ -59,8 +66,12 @@ func openShop(ctx context.Context, env *config.Env, first bool, report *shops.Da
 }
 
 func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, report *shops.DatabaseReport, catalogue *services.CentralCatalog) (*shops.Instance, error) {
+	backgroundLimit := env.Int("SHOP_BACKGROUND_POOL", min(4, env.Int("DB_MAX_CONNECTIONS", 4)))
+	backgroundEnv := env.With(map[string]string{"DB_MAX_CONNECTIONS": strconv.Itoa(backgroundLimit)})
 	adminOptions := bootstrap.AdminOptions()
-	adminOptions.Env = env
+	adminOptions.Env = backgroundEnv
+	access := &initialAccessLimit{}
+	adminOptions.Users = []laravel.UserProvider{laravel.Users[models.User](access)}
 	admin, err := laravel.New(adminOptions)
 	if err != nil {
 		return nil, err
@@ -74,7 +85,7 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 		return nil, err
 	}
 	workerOptions := bootstrap.QueueWorkerOptions()
-	workerOptions.Env = env
+	workerOptions.Env = backgroundEnv
 	worker, err := laravel.New(workerOptions)
 	if err != nil {
 		admin.Close()
@@ -129,6 +140,9 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 	}
 	archive := media.SharedArchive{Root: filepath.Join(filepath.Dir(filepath.Dir(env.String("CATALOG_MEDIA_ROOT", ""))), "shared-catalog")}
 	return &shops.Instance{
+		SetInitial: access.set,
+		SMTPReady:  func(ctx context.Context) bool { _, err := svc.SMTP.TestRevision(admin.Context(ctx)); return err == nil },
+		Pools:      shops.Pools{"web": db.From(shop.Context(life)).Pool(), "admin": db.From(adminContext).Pool(), "worker": db.From(worker.Context(life)).Pool()},
 		SetStripe: func(client *shopmodules.PaymentClient) {
 			for _, app := range []*laravel.App{admin, shop, worker} {
 				services.From(app.Context(life)).SetShopStripe(client)
@@ -181,7 +195,40 @@ func newShopNetwork(ctx context.Context, env *config.Env, admin *laravel.App) (*
 		MediaRoot: env.String("CATALOG_MEDIA_ROOT", "storage/app/private/catalog-media"),
 		Archive:   media.SharedArchive{Root: filepath.Join(env.String("SHOPS_ROOT", ""), "shared-catalog")},
 	}}
-	return shops.New(ctx, env, func(ctx context.Context, shopEnv *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
+	return shops.NewServing(ctx, env, func(ctx context.Context, shopEnv *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
 		return openShopWithCatalog(ctx, shopEnv, first, report, catalogue)
 	})
+}
+
+type initialAccessLimit struct {
+	models.AdminUsers
+	mu      sync.RWMutex
+	owner   int64
+	expires time.Time
+}
+
+func (l *initialAccessLimit) set(id int64, expires time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.owner = id
+	l.expires = expires
+}
+func (l *initialAccessLimit) allowed(u *models.User) bool {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return u == nil || u.ID != l.owner || u.AdminAccessVersion != 0 || l.expires.IsZero() || time.Now().Before(l.expires)
+}
+func (l *initialAccessLimit) FindForLogin(ctx context.Context, email string) (*models.User, error) {
+	u, e := l.AdminUsers.FindForLogin(ctx, email)
+	if !l.allowed(u) {
+		return nil, e
+	}
+	return u, e
+}
+func (l *initialAccessLimit) Find(ctx context.Context, id string) (*models.User, error) {
+	u, e := l.AdminUsers.Find(ctx, id)
+	if !l.allowed(u) {
+		return nil, e
+	}
+	return u, e
 }

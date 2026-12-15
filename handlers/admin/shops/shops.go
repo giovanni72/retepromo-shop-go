@@ -68,11 +68,15 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	creations, err := svc.Network.Recent(r, models.CurrentUser(r).ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	plan, planErr := operations.PlanUpgrade(r)
 	return inertia.Render("Admin/Shops", inertia.Props{
 		"stripeAvailable": svc.Network.StripeAvailable(), "stores": svc.Network.List(r), "available": svc.AvailableModules(),
 		"release": build.DisplayVersion(), "target": len(migrations.All),
-		"centralReady": planErr == nil && plan.Next == "",
+		"creations": creations, "centralReady": planErr == nil && plan.Next == "",
 	})
 }
 
@@ -104,22 +108,61 @@ func Store(r *web.Request) *web.Response {
 		}
 		assistance = &shops.Assistance{OwnerName: strings.TrimSpace(input.OwnerName), Primary: input.Primary, Bilingual: input.Bilingual, Demo: input.Demo}
 	}
-	s, code, err := svc.Network.Create(r, shops.Store{Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}, assistance)
+	token, err := svc.Network.Enqueue(r, shops.Store{Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}, assistance, models.CurrentUser(r).ID)
 	switch {
 	case errors.Is(err, shops.ErrDomain):
 		return web.Invalid("domain", "Inserisci un dominio o sottodominio diverso dal centrale, senza protocollo, porta o percorso.")
+	case errors.Is(err, shops.ErrBudget):
+		return web.Invalid("domain", shops.ErrBudget.Error())
 	case errors.Is(err, shops.ErrTaken):
 		return web.Invalid("domain", "Questo dominio è già assegnato o in preparazione.")
 	case err != nil:
 		return web.Invalid("domain", "Creazione non riuscita. Controlla la configurazione del database e dei media.")
 	}
-	result := map[string]any{"store": s}
-	if input.Assisted {
-		result["initialPassword"] = code
-	} else {
-		result["code"] = code
+	return web.JSON(map[string]string{"token": token}).WithStatus(http.StatusAccepted).WithHeader("Cache-Control", "no-store")
+}
+
+type Provisions struct{}
+
+func (Provisions) Show(r *web.Request) *web.Response {
+	n := services.From(r).Network
+	if n == nil {
+		return web.Abort(http.StatusNotFound)
 	}
-	return web.JSON(result).WithStatus(http.StatusCreated).WithHeader("Cache-Control", "no-store")
+	input, err := r.Validate[struct {
+		Token string `json:"token"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(input.Token) != 26 {
+		return web.Abort(http.StatusNotFound)
+	}
+	result, err := n.ProvisionStatus(r, input.Token, models.CurrentUser(r).ID)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	return web.JSON(result).WithHeader("Cache-Control", "no-store")
+}
+
+type Restarts struct{}
+
+func (Restarts) Store(r *web.Request) *web.Response {
+	n := services.From(r).Network
+	if n == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	input, err := r.Validate[credentials]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
+		return web.Fail(err)
+	}
+	if err = n.Restart(r, input.Domain, input.Reference); err != nil {
+		return web.Invalid("domain", "Riavvio non riuscito. Consulta lo storico del negozio.")
+	}
+	return web.JSON(map[string]bool{"ok": true})
 }
 
 type SetupAccess struct{}

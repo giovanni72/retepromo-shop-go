@@ -13,7 +13,9 @@ import (
 )
 
 func (n *Network) managed(ctx context.Context, domain, reference string) (Store, *pgx.Conn, error) {
+	n.mu.RLock()
 	s, ok := n.stores[domain]
+	n.mu.RUnlock()
 	if !ok || reference == "" || s.Reference != reference || !identifier.MatchString(s.ID) || s.Domain != domain {
 		return Store{}, nil, ErrDomain
 	}
@@ -131,13 +133,18 @@ func (n *Network) checkWork(ctx context.Context, s Store, ids []string) error {
 }
 
 func (n *Network) ChangeModules(ctx context.Context, domain, reference string, change ModuleChange) (Store, error) {
-	n.management.Lock()
-	defer n.management.Unlock()
+	n.management.RLock()
+	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
 	s, conn, err := n.managed(ctx, domain, reference)
 	if err != nil {
 		return Store{}, err
 	}
 	defer conn.Close(context.Background())
+	if change.Stripe != nil {
+		n.stripeMu.Lock()
+		defer n.stripeMu.Unlock()
+	}
 	if change.Revision == nil || *change.Revision != s.Revision {
 		return Store{}, ErrRevision
 	}

@@ -26,11 +26,13 @@ type UpgradePlan struct {
 	Next    string
 }
 
+var ErrMigrationStatus = errors.New("impossibile verificare il registro delle migrazioni")
+
 func PlanUpgrade(ctx context.Context) (UpgradePlan, error) {
 	var plan UpgradePlan
 	status, err := (db.Migrator{DB: db.From(ctx), Migrations: migrations.All}).Status(ctx)
 	if err != nil {
-		return plan, errors.New("impossibile verificare il registro delle migrazioni")
+		return plan, ErrMigrationStatus
 	}
 
 	for _, migration := range status {

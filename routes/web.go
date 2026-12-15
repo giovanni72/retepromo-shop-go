@@ -108,6 +108,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Post("/shops/deletions", shops.Deletions{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-shop-deletions"))
 			route.Post("/shops/catalog", shops.Catalog{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-catalog-access"))
 			route.Post("/shops", shops.Store).Middleware(owner, createLimit)
+			route.Post("/shops/progress", shops.Provisions{}.Show).Middleware(owner)
+			route.Post("/shops/restarts", shops.Restarts{}.Store).Middleware(owner, middleware.ThrottlePerMinute(5).WithBucket("central-restart"))
 			route.Post("/shops/setup-access", shops.SetupAccess{}.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("central-setup-access"))
 			route.Post("/shops/handovers", shops.Handovers{}.Store).Middleware(owner, middleware.ThrottlePerMinute(5).WithBucket("central-handover"))
 			route.Post("/shops/setup-codes", shops.SetupCodes{}.Store).Middleware(owner, middleware.ThrottlePerMinute(5).WithBucket("central-setup-code"))

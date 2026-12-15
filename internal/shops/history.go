@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"app/database/migrations"
-	"app/internal/buildidentity"
 )
 
 const historySchema = `
@@ -54,25 +53,15 @@ type HistoryPage struct {
 	Before  int64          `json:"before"`
 }
 
-func (n *Network) prepareHistory(ctx context.Context, conn *pgxpool.Pool) error {
-	build, err := buildidentity.Current()
-	if err != nil {
-		return err
-	}
-	n.release = build.DisplayVersion()
-	_, err = conn.Exec(ctx, historySchema)
-	return err
-}
-
 func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store) error {
 	_, err := conn.Exec(ctx, `WITH created AS (
- INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id)
- VALUES($1,$2,$3,$4,$5,$6) RETURNING id,domain,modules
+ INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id,assisted_secret)
+ VALUES($1,$2,$3,$4,$5,$6,$10) RETURNING id,domain,modules
  ), assigned AS (INSERT INTO public.managed_module_history(shop_id,actor,added,removed)
  SELECT id,0,modules,'{}' FROM created WHERE cardinality(modules)>0)
  INSERT INTO public.managed_shop_history(shop_id,domain,release,target,outcome,report)
  SELECT id,domain,$7,$8,'created',$9 FROM created`,
-		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database)
+		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database, s.assistedSecret)
 	return err
 }
 

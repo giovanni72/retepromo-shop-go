@@ -1,0 +1,141 @@
+package shops
+
+import (
+	"context"
+	"database/sql"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+	"go.laravel.com/config"
+)
+
+func TestShopRuntime(t *testing.T) {
+	read := func(s string) (map[string]runtimeOptions, error) {
+		return readRuntime(config.NewEnv(map[string]string{"SHOPS_RUNTIME": s}))
+	}
+	for _, bad := range []string{"{", "{}{}", "[]", `{"invalid":{}}`, `{"*":{"pool":-1}}`, `{"*":{"background_pool":5}}`, `{"*":{"concurrency":10001}}`, `{"*":{"srr":true}}`, `{"*":{"ssr":null}}`} {
+		if _, err := read(bad); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	opts, err := read(`{"*":{"concurrency":12},"one.test":{"pool":8,"ssr":true,"concurrency":24}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse("postgres://manager@localhost/db")
+	n := Network{central: u, provision: u, settings: opts, ssrURL: "http://127.0.0.1:13715"}
+	a := n.environment(Store{Domain: "one.test", ID: "one"})
+	b := n.environment(Store{Domain: "two.test", ID: "two"})
+	if a.Int("DB_MAX_CONNECTIONS", 0) != 8 || !a.Bool("INERTIA_SSR", false) || a.String("INERTIA_SSR_URL", "") != n.ssrURL || b.Int("DB_MAX_CONNECTIONS", 0) != 4 || b.Bool("INERTIA_SSR", true) || b.String("INERTIA_SSR_URL", "") != "" || n.options("two.test").Concurrency != 12 {
+		t.Fatal("wrong shop settings")
+	}
+}
+
+func TestShopPressureIsolation(t *testing.T) {
+	u, _ := url.Parse("http://central.test")
+	full := newTraffic(1)
+	full.slots <- struct{}{}
+	full.waiting = 4
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
+	n := Network{central: u, centralTraffic: full, stores: map[string]Store{"one.test": {}}, sites: map[string]*Instance{"one.test": {traffic: newTraffic(1), Handler: ok}}}
+	h := n.Handler(ok)
+	for _, tc := range []struct {
+		method, path string
+		code         int
+	}{{"GET", "http://central.test/products", 429}, {"GET", "http://one.test/products", 204}, {"GET", "http://central.test/health/ready", 204}, {"POST", "http://central.test/cart", 204}} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
+		if w.Code != tc.code || (tc.code == 429 && w.Header().Get("Retry-After") != "1") {
+			t.Fatal(tc, w.Code)
+		}
+	}
+	full.waiting = 0
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, "GET", "http://central.test/", nil))
+	if full.waiting != 0 || full.rejected != 1 || full.requests != 1 || full.active != 0 {
+		t.Fatal("incorrect accounting")
+	}
+	<-full.slots
+	full.report("central.test", nil)
+	if full.requests != 0 || full.rejected != 0 {
+		t.Fatal("window not cleared")
+	}
+}
+
+func TestQueuedReadReleasesSlotOnCompletion(t *testing.T) {
+	gate := newTraffic(1)
+	gate.slots <- struct{}{}
+	done := make(chan int, 1)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	go func() {
+		w := httptest.NewRecorder()
+		gate.serve(w, httptest.NewRequestWithContext(ctx, "GET", "http://one.test/products", nil), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
+		done <- w.Code
+	}()
+	for {
+		gate.mu.Lock()
+		waiting := gate.waiting
+		gate.mu.Unlock()
+		if waiting == 1 {
+			break
+		}
+		if ctx.Err() != nil {
+			t.Fatal("request did not queue")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	<-gate.slots
+	if status := <-done; status != 204 || len(gate.slots) != 0 || gate.waiting != 0 || gate.queued <= 0 || gate.requests != 1 || gate.peak != 1 {
+		t.Fatal("request did not drain cleanly")
+	}
+}
+
+func TestDatabaseBudget(t *testing.T) {
+	for _, key := range []string{"SHOPS_ADMIN_POOL", "SHOPS_DB_BUDGET", "SHOPS_DB_IDLE_SECONDS"} {
+		for _, invalid := range []string{"-1", "bad", "100001"} {
+			if _, err := readPoolLimits(config.NewEnv(map[string]string{key: invalid})); err == nil {
+				t.Fatalf("accepted %s=%s", key, invalid)
+			}
+		}
+	}
+	env := config.NewEnv(map[string]string{
+		"SHOPS_ADMIN_POOL": "3", "SHOPS_DB_IDLE_SECONDS": "45", "SHOPS_DB_BUDGET": "75",
+		"SHOPS_RUNTIME": `{"*":{"pool":6,"background_pool":2},"one.test":{"pool":8,"background_pool":2}}`,
+	})
+	limits, err := readPoolLimits(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, err := readRuntime(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := Network{settings: settings, limits: limits}
+	pool := func(size int) *sql.DB {
+		p := stdlib.OpenDB(pgx.ConnConfig{})
+		t.Cleanup(func() { p.Close() })
+		p.SetMaxOpenConns(size)
+		return p
+	}
+	central := Pools{"admin": pool(10), "web": pool(10)}
+	n.ConfigureCentralPools(central)
+	var usage poolUsage
+	usage.add(central)
+	if usage.limit != 13 || limits.idleSeconds != 45 {
+		t.Fatal(usage, limits)
+	}
+	for _, domain := range []string{"one.test", "two.test", "three.test", "four.test", "five.test", "six.test"} {
+		o := n.options(domain)
+		usage.add(Pools{"web": pool(o.Pool), "worker": pool(o.BackgroundPool), "admin": pool(o.BackgroundPool)})
+	}
+	if usage.limit != limits.budget || usage.open != 0 || usage.busy != 0 {
+		t.Fatal(usage)
+	}
+}

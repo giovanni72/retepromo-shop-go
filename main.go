@@ -14,6 +14,7 @@ import (
 	"app/internal/buildidentity"
 	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
+	"app/internal/shops"
 	"app/services"
 	"app/support/errorjournal"
 )
@@ -68,6 +69,11 @@ func run() error {
 		return nil
 	}
 
+	if env.Bool("SHOPS_ENABLED", false) {
+		if err := shops.InstallRenderer(env); err != nil {
+			return err
+		}
+	}
 	adminOptions := bootstrap.AdminOptions()
 	if env.String(releaseproxy.ConfigEnv, "") != "" {
 		bootstrap.TrustReleaseProxy(&shopOptions)

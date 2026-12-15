@@ -14,9 +14,6 @@ import (
 
 func Schedule(ctx context.Context, s *schedule.Schedule) {
 	svc := services.From(ctx)
-	if !svc.Managed {
-		s.Command("inspire").Hourly()
-	}
 	s.Call("cart:prune-expired", cart.PruneExpired).Hourly()
 	s.Call("orders:send-receipts", checkout.SendReceipts).EveryMinute()
 	s.Call("payments:register-methods", checkout.RegisterPaymentMethods).EveryMinute()

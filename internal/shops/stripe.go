@@ -96,6 +96,8 @@ func (n *Network) checkKeys(s Store, keys *shopmodules.TenantStripe) error {
 	if strings.HasPrefix(keys.Secret, "sk_live_") && n.central.Scheme != "https" {
 		return ErrStripe
 	}
+	n.mu.RLock()
+	defer n.mu.RUnlock()
 	for _, other := range n.stores {
 		if !other.StripeConfigured {
 			continue
