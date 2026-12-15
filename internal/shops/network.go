@@ -45,6 +45,8 @@ type DatabaseReport struct {
 }
 
 type Store struct {
+	Removal         string         `json:"removal,omitempty"`
+	Reference       string         `json:"reference"`
 	Database        DatabaseReport `json:"database"`
 	AssistedOwnerID int64          `json:"-"`
 	Status          string         `json:"status"`
@@ -57,20 +59,23 @@ type Store struct {
 }
 
 type Instance struct {
+	requests   sync.WaitGroup
 	SetCatalog func(bool)
 	Completed  func() bool
 	http.Handler
-	Configure func(context.Context, string, Store, Assistance) (int64, string, error)
-	Pending   func(context.Context, Store) (bool, error)
-	Handover  func(context.Context, Store) (string, error)
-	Issue     func(context.Context) (string, error)
-	Start     func()
-	Close     func()
+	Configure   func(context.Context, string, Store, Assistance, string) (int64, error)
+	CheckAccess func(context.Context, Store, string, bool) (bool, error)
+	Pending     func(context.Context, Store) (bool, error)
+	Handover    func(context.Context, Store) (string, error)
+	Issue       func(context.Context) (string, error)
+	Start       func()
+	Close       func()
 }
 
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	management            sync.RWMutex
 	release               string
 	central               *url.URL
 	provision             *url.URL
@@ -152,6 +157,9 @@ func New(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
 	if _, err = registry.Exec(ctx, "ALTER TABLE public.managed_shops ADD COLUMN IF NOT EXISTS assisted_owner_id bigint NOT NULL DEFAULT 0"); err != nil {
 		return nil, err
 	}
+	if _, err = registry.Exec(ctx, "ALTER TABLE public.managed_shops ADD COLUMN IF NOT EXISTS removal text NOT NULL DEFAULT ''"); err != nil {
+		return nil, err
+	}
 	if err = n.prepareHistory(ctx, registry); err != nil {
 		return nil, err
 	}
@@ -163,19 +171,20 @@ func New(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
 	if _, err = registry.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq TO "+reader); err != nil {
 		return nil, err
 	}
-	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,modules,assisted_owner_id FROM public.managed_shops")
+	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,modules,assisted_owner_id,removal FROM public.managed_shops")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s Store
-		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID); err != nil {
+		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal); err != nil {
 			return nil, err
 		}
 		if domain, e := Domain(s.Domain); e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
 			return nil, ErrDomain
 		}
+		s.Reference = n.reference(s.ID)
 		s.URL = n.origin(s.Domain)
 		n.stores[s.Domain] = s
 	}
@@ -184,6 +193,9 @@ func New(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
 	}
 	updated := 0
 	for _, s := range n.List(ctx) {
+		if s.Removal != "" {
+			continue
+		}
 		instance, e := n.reopen(ctx, registry, &s)
 		n.stores[s.Domain] = s
 		if e != nil {
@@ -222,6 +234,8 @@ func (n *Network) origin(domain string) string {
 }
 
 func (n *Network) List(ctx context.Context) []Store {
+	n.management.RLock()
+	defer n.management.RUnlock()
 	n.mu.RLock()
 	stores := make([]Store, 0, len(n.stores))
 	for _, s := range n.stores {
@@ -266,6 +280,10 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 		n.mu.RLock()
 		site := n.sites[host]
 		_, known := n.stores[host]
+		if site != nil {
+			site.requests.Add(1)
+			defer site.requests.Done()
+		}
 		n.mu.RUnlock()
 		if !known || n.origin(host) != n.central.Scheme+"://"+strings.ToLower(r.Host) {
 			http.Error(w, "Dominio non configurato", http.StatusMisdirectedRequest)
@@ -280,11 +298,17 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 }
 
 func (n *Network) Close() {
+	n.management.Lock()
+	defer n.management.Unlock()
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	for _, site := range n.sites {
 		site.Close()
 	}
+}
+
+func (n *Network) reference(id string) string {
+	return hex.EncodeToString(n.secret(id, "management-reference")[:16])
 }
 
 func (n *Network) secret(id, purpose string) []byte {
@@ -317,38 +341,67 @@ func (n *Network) environment(s Store) *config.Env {
 	return config.NewEnv(values)
 }
 
-func (n *Network) Issue(ctx context.Context, domain string) (string, error) {
+func (n *Network) Issue(ctx context.Context, domain, reference string) (string, error) {
+	n.management.RLock()
+	defer n.management.RUnlock()
 	n.mu.RLock()
-	site := n.sites[domain]
+	site, s := n.sites[domain], n.stores[domain]
 	n.mu.RUnlock()
-	if site == nil {
+	if site == nil || s.Reference != reference {
 		return "", ErrDomain
 	}
 	return site.Issue(ctx)
 }
 
-func (n *Network) Handover(ctx context.Context, domain string) (string, error) {
+func (n *Network) initialPassword(id string) string {
+	return base64.RawURLEncoding.EncodeToString(n.secret(id, "assisted-login-v1")[:24])
+}
+
+func (n *Network) SetupAccess(ctx context.Context, domain, reference string, replace bool) (string, string, error) {
+	n.management.RLock()
+	defer n.management.RUnlock()
 	n.mu.RLock()
 	site, s := n.sites[domain], n.stores[domain]
 	n.mu.RUnlock()
-	if site == nil || s.AssistedOwnerID == 0 {
+	if site == nil || s.Reference != reference || s.AssistedOwnerID <= 0 {
+		return "", "", ErrDomain
+	}
+	password := n.initialPassword(s.ID)
+	ready, err := site.CheckAccess(ctx, s, password, replace)
+	if err != nil || !ready {
+		return "", "", err
+	}
+	return s.Email, password, nil
+}
+
+func (n *Network) Handover(ctx context.Context, domain, reference string) (string, error) {
+	n.management.RLock()
+	defer n.management.RUnlock()
+	n.mu.RLock()
+	site, s := n.sites[domain], n.stores[domain]
+	n.mu.RUnlock()
+	if site == nil || s.Reference != reference || s.AssistedOwnerID == 0 {
 		return "", ErrDomain
 	}
 	return site.Handover(ctx, s)
 }
 
 func (n *Network) Create(ctx context.Context, s Store, assistance *Assistance) (Store, string, error) {
+	n.management.RLock()
+	defer n.management.RUnlock()
 	domain, err := Domain(s.Domain)
 	if err != nil || strings.EqualFold(domain, n.central.Hostname()) {
 		return Store{}, "", ErrDomain
 	}
 	s.AssistedOwnerID = 0
+	s.Removal = ""
 	s.Status = "setup"
 	s.Domain = domain
 	s.URL = n.origin(domain)
 	var id [12]byte
 	rand.Read(id[:])
 	s.ID = "shop_" + hex.EncodeToString(id[:])
+	s.Reference = n.reference(s.ID)
 	if s.Modules == nil {
 		s.Modules = []string{}
 	}
@@ -427,7 +480,9 @@ func (n *Network) Create(ctx context.Context, s Store, assistance *Assistance) (
 		return Store{}, "", err
 	}
 	if assistance != nil {
-		s.AssistedOwnerID, code, err = site.Configure(ctx, code, s, *assistance)
+		password := n.initialPassword(s.ID)
+		s.AssistedOwnerID, err = site.Configure(ctx, code, s, *assistance, password)
+		code = password
 		if err != nil {
 			return Store{}, "", err
 		}

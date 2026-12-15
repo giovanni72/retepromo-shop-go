@@ -22,8 +22,10 @@ import (
 )
 
 type credentials struct {
-	Domain   string `json:"domain"`
-	Password string `json:"password"`
+	Reference string `json:"reference"`
+	Replace   bool   `json:"replace"`
+	Domain    string `json:"domain"`
+	Password  string `json:"password"`
 }
 
 type form struct {
@@ -51,6 +53,7 @@ func (f *form) Rules() validation.Rules {
 
 func (f *credentials) Rules() validation.Rules {
 	return validation.For(f,
+		rule.Field(&f.Reference, rule.Required, rule.Max(32)),
 		rule.Field(&f.Domain, rule.Required, rule.Max(253)),
 		rule.Field(&f.Password, rule.Required, rule.Max(1024)),
 	)
@@ -119,6 +122,30 @@ func Store(r *web.Request) *web.Response {
 	return web.JSON(result).WithStatus(http.StatusCreated).WithHeader("Cache-Control", "no-store")
 }
 
+type SetupAccess struct{}
+
+func (SetupAccess) Store(r *web.Request) *web.Response {
+	svc := services.From(r)
+	if svc.Network == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	input, err := r.Validate[credentials]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
+		return web.Fail(err)
+	}
+	email, password, err := svc.Network.SetupAccess(r, input.Domain, input.Reference, input.Replace)
+	if err != nil {
+		return web.Invalid("domain", "Accesso iniziale non disponibile. Aggiorna la lista e verifica lo stato del negozio.")
+	}
+	if password == "" {
+		return web.JSON(map[string]bool{"needsReplacement": true}).WithHeader("Cache-Control", "no-store")
+	}
+	return web.JSON(map[string]string{"email": email, "initialPassword": password}).WithHeader("Cache-Control", "no-store")
+}
+
 type SetupCodes struct{}
 type Handovers struct{}
 
@@ -138,13 +165,13 @@ func issueCode(r *web.Request, handover bool) *web.Response {
 		return web.Fail(err)
 	}
 	if handover {
-		code, err := svc.Network.Handover(r, input.Domain)
+		code, err := svc.Network.Handover(r, input.Domain, input.Reference)
 		if err != nil {
 			return web.Invalid("domain", "Consegna non disponibile. Aggiorna la lista e verifica lo stato del negozio.")
 		}
 		return web.JSON(map[string]string{"code": code}).WithHeader("Cache-Control", "no-store")
 	}
-	code, err := svc.Network.Issue(r, input.Domain)
+	code, err := svc.Network.Issue(r, input.Domain, input.Reference)
 	if errors.Is(err, adminsetup.ErrClosed) {
 		return web.Invalid("domain", "Il proprietario ha già completato la configurazione.")
 	}

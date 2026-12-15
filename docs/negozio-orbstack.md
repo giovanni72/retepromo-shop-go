@@ -7,11 +7,16 @@ eseguire il setup o avviare Docker Compose.
 
 ## Configurazione verificata il 15 dicembre 2026
 
-La VM `ubuntu` esegue la preview Linux ARM64 `0.4.0-dev.88` compilata da
-`feature/saas` con le modifiche locali successive a `5ed36c5`. Il negozio
+La VM `ubuntu` esegue la preview Linux ARM64 `0.4.0-dev.93` compilata da
+`feature/saas` con le modifiche locali successive a `5f5555f`. Il negozio
 esistente è il centrale. La pagina Negozi include il setup assistito,
 la consegna al cliente e il riepilogo **Aggiornamento database**.
-Da questa preview **Storico aggiornamenti** conserva gli esiti anche dopo
+Per i negozi da consegnare **Mostra credenziali** permette di riprendere il setup.
+La preview 92 aggiunge **Attiva moduli** ed **Elimina negozio**. I backup
+espliciti di eliminazione sono indipendenti dall’opzione locale di aggiornamento
+senza backup. Il servizio web trova i client PostgreSQL 17 in `pg-client/bin`
+tramite il file systemd `rp-shop-web.service.d/postgres-tools.conf`.
+Dalla preview 88 **Storico aggiornamenti** conserva gli esiti anche dopo
 i riavvii. Il primo controllo ha registrato un negozio già in linea con
 114 migrazioni su 114 e nessun errore. Per controllare gli avvii successivi usa
 `journalctl --user -u rp-shop-web.service -g "Controllo database negozi"` nella VM.
@@ -43,7 +48,8 @@ Per scegliere i prodotti apri [Importazione Koala](http://localhost:8000/admin/c
 Controlla l’avanzamento nello [storico delle importazioni](http://localhost:8000/admin/catalog/products/import/jobs).
 Le pagine disponibili dipendono dai permessi dell’account.
 
-Koala e il configuratore prodotti sono attivi come servizi separati. La coda
+Koala, il configuratore prodotti e Catalogo centrale 1.0.0 sono attivi come servizi separati.
+Il supervisore gestisce anche `rp-shop-central-catalog.service`. La coda
 Koala elabora le importazioni. Il servizio Stripe risultava inattivo alla verifica.
 
 ## Verifiche dal Mac

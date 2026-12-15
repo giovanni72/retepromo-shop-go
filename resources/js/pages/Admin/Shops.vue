@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, setLayoutProps } from '@inertiajs/vue3';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
+import ShopManagement from '../../components/admin/ShopManagement.vue';
 import ShopCatalogAccess from '../../components/admin/ShopCatalogAccess.vue';
 import ShopDatabaseHistory from '../../components/admin/ShopDatabaseHistory.vue';
 import Card from '../../components/Card.vue';
@@ -8,6 +9,8 @@ import Button from '../../components/Button.vue';
 import { jsonRequest } from '../../types/requests';
 
 type Store = {
+    reference: string;
+    removal?: string;
     status: 'setup' | 'assisted' | 'active' | 'unavailable';
     domain: string;
     url: string;
@@ -67,6 +70,13 @@ const blank = () => ({
 const form = ref(blank());
 const password = ref('');
 const renew = ref<Store>();
+const accessMode = ref(false);
+const replace = ref(false);
+const actionLabel = computed(() => {
+    if (accessMode.value) return replace.value ? 'Sostituisci e mostra credenziali' : 'Mostra credenziali';
+    if (renew.value) return renew.value.status === 'assisted' ? 'Genera codice di consegna' : 'Rigenera codice';
+    return form.value.assisted ? 'Crea e configura' : 'Crea negozio';
+});
 const busy = ref(false);
 const error = ref('');
 const setup = ref<{ store: Store; url: string; code: string; kind: 'setup' | 'login' | 'handover' }>();
@@ -83,7 +93,31 @@ const titles = {
     login: 'Accesso per il setup assistito',
     handover: 'Consegna al cliente',
 };
-function choose(shop?: Store) {
+watch(setup, (value, _, onCleanup) => {
+    if (value?.kind !== 'login') return;
+    const timer = setTimeout(() => {
+        setup.value = undefined;
+    }, 60000);
+    onCleanup(() => clearTimeout(timer));
+});
+const removalNotice = ref('');
+function removed(store: Store, backup: string) {
+    stores.value = stores.value.filter((item) => item.reference !== store.reference);
+    if (setup.value?.store.reference === store.reference) setup.value = undefined;
+    if (renew.value?.reference === store.reference) {
+        renew.value = undefined;
+        accessMode.value = false;
+        password.value = '';
+        replace.value = false;
+    }
+    removalNotice.value =
+        store.domain +
+        ' eliminato. ' +
+        (backup ? 'Backup salvato sul server in SHOPS_ROOT/' + backup : 'Nessun backup creato.');
+}
+function choose(shop?: Store, access = false) {
+    accessMode.value = access;
+    replace.value = false;
     renew.value = shop;
     error.value = '';
     password.value = '';
@@ -97,13 +131,38 @@ async function submit() {
     setup.value = undefined;
     try {
         const current = renew.value;
-        if (current) {
+        if (current && accessMode.value) {
+            const result = await jsonRequest<{ needsReplacement: true } | { email: string; initialPassword: string }>(
+                '/admin/shops/setup-access',
+                'post',
+                {
+                    domain: current.domain,
+                    reference: current.reference,
+                    password: password.value,
+                    replace: replace.value,
+                },
+            );
+            if ('needsReplacement' in result) {
+                replace.value = true;
+                return;
+            }
+            setup.value = {
+                store: { ...current, email: result.email },
+                kind: 'login',
+                url: current.url + '/admin/login',
+                code: result.initialPassword,
+            };
+            renew.value = undefined;
+            accessMode.value = false;
+            replace.value = false;
+        } else if (current) {
             const handover = current.status === 'assisted';
             const result = await jsonRequest<{ code: string }>(
                 handover ? '/admin/shops/handovers' : '/admin/shops/setup-codes',
                 'post',
                 {
                     domain: current.domain,
+                    reference: current.reference,
                     password: password.value,
                 },
             );
@@ -148,7 +207,15 @@ async function submit() {
     <Head title="Gestione negozi" />
     <div class="grid items-start gap-5 text-sm xl:grid-cols-[minmax(20rem,26rem)_1fr]">
         <Card
-            :title="renew?.status === 'assisted' ? 'Consegna al cliente' : renew ? 'Rigenera codice' : 'Nuovo negozio'"
+            :title="
+                accessMode
+                    ? 'Accesso al pannello'
+                    : renew?.status === 'assisted'
+                      ? 'Consegna al cliente'
+                      : renew
+                        ? 'Rigenera codice'
+                        : 'Nuovo negozio'
+            "
         >
             <form ref="editor" class="grid scroll-mt-24 gap-4" @submit.prevent="submit">
                 <fieldset :disabled="busy" class="grid min-w-0 gap-4">
@@ -237,6 +304,15 @@ async function submit() {
                             Configura DNS e HTTPS per il dominio. Link e codici vanno comunicati a mano.
                         </p>
                     </template>
+                    <div v-else-if="accessMode" class="grid gap-2">
+                        <strong class="break-all">{{ renew.domain }}</strong>
+                        <span class="break-all">{{ renew.email }}</span>
+                        <p v-if="replace" role="alert" class="rounded-lg bg-amber-50 p-3 text-amber-900">
+                            La password iniziale di questo negozio non è recuperabile. Conferma di nuovo per
+                            sostituirla. La vecchia password smetterà di funzionare. Il codice di consegna resta valido.
+                        </p>
+                        <p v-else>Conferma la tua identità per vedere la password iniziale del negozio.</p>
+                    </div>
                     <p v-else-if="renew.status === 'assisted'">
                         Genera un codice per <strong>{{ renew.email }}</strong> su <strong>{{ renew.domain }}</strong>.
                         Sostituirà eventuali codici precedenti. Quando il cliente imposta la password, il tuo accesso
@@ -253,17 +329,7 @@ async function submit() {
                     /></label>
                     <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
                     <div class="flex flex-wrap gap-2">
-                        <Button type="submit">{{
-                            busy
-                                ? 'Attendi…'
-                                : renew?.status === 'assisted'
-                                  ? 'Genera codice di consegna'
-                                  : renew
-                                    ? 'Rigenera codice'
-                                    : form.assisted
-                                      ? 'Crea e configura'
-                                      : 'Crea negozio'
-                        }}</Button>
+                        <Button type="submit">{{ busy ? 'Attendi…' : actionLabel }}</Button>
                         <Button v-if="renew" variant="secondary" @click="choose()">Annulla</Button>
                     </div>
                 </fieldset>
@@ -277,25 +343,33 @@ async function submit() {
                     class="grid min-w-0 scroll-mt-24 gap-3 break-words outline-none"
                     role="status"
                 >
-                    <strong>{{ setup.store.name }} · {{ setup.store.email }}</strong>
-                    <p v-if="setup.kind === 'login'">
-                        Usa questa password iniziale per entrare nel pannello del negozio con l’email del proprietario.
-                        Salvala ora in un luogo sicuro, viene mostrata una sola volta. A lavoro finito scegli “Consegna
-                        al cliente”.
-                    </p>
+                    <strong>{{ setup.store.name }} · {{ setup.store.domain }}</strong>
+                    <div v-if="setup.kind === 'login'" class="grid gap-2">
+                        <span class="text-xs text-zinc-600">Email di accesso</span>
+                        <strong class="select-all break-all">{{ setup.store.email }}</strong>
+                        <span class="text-xs text-zinc-600">Password iniziale</span>
+                        <code class="select-all rounded-lg bg-zinc-100 p-3 break-all">{{ setup.code }}</code>
+                        <p class="text-xs text-zinc-600">
+                            Le credenziali si nascondono dopo un minuto. Puoi rivederle finché il cliente non imposta la
+                            sua password.
+                        </p>
+                    </div>
                     <p v-else-if="setup.kind === 'handover'">
                         Comunica al cliente il link e il codice monouso tramite un canale riservato. Ha 30 minuti per
                         scegliere la sua password. Potrà poi accedere da {{ setup.store.url }}/admin/login.
                     </p>
                     <p v-else>Consegna al proprietario il link e il codice monouso. Il codice vale un’ora.</p>
+                    <strong v-if="setup.kind !== 'login'" class="break-all">{{ setup.store.email }}</strong>
                     <a
                         :href="setup.url"
                         target="_blank"
                         rel="noreferrer"
                         class="break-all font-semibold text-mare-800 underline"
-                        >{{ setup.url }}</a
+                        >{{ setup.kind === 'login' ? 'Apri pannello di amministrazione ↗' : setup.url }}</a
                     >
-                    <code class="select-all rounded-lg bg-zinc-100 p-3 break-all">{{ setup.code }}</code>
+                    <code v-if="setup.kind !== 'login'" class="select-all rounded-lg bg-zinc-100 p-3 break-all">{{
+                        setup.code
+                    }}</code>
                     <Button variant="secondary" class="w-fit" @click="setup = undefined">Nascondi</Button>
                 </div>
             </Card>
@@ -350,13 +424,14 @@ async function submit() {
                 @close="historyDomain = undefined"
             />
             <Card v-else :title="'Negozi creati (' + visible.length + ')'">
+                <p v-if="removalNotice" role="status" class="break-all text-green-800">{{ removalNotice }}</p>
                 <p v-if="stores.length && !visible.length" class="text-zinc-600">Nessun negozio con questo filtro.</p>
                 <p v-if="!stores.length" class="text-zinc-600">
                     Crea il primo negozio per assegnargli un dominio e un database indipendente.
                 </p>
                 <article
                     v-for="store in visible"
-                    :key="store.domain"
+                    :key="store.reference"
                     class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 last:border-0 last:pb-0"
                 >
                     <div class="grid min-w-0 gap-1 break-words">
@@ -364,7 +439,7 @@ async function submit() {
                         <span
                             class="text-xs font-medium"
                             :class="store.status === 'active' ? 'text-green-700' : 'text-amber-800'"
-                            >{{ statuses[store.status] }}</span
+                            >{{ store.removal ? 'Eliminazione in sospeso' : statuses[store.status] }}</span
                         >
                         <a
                             :href="store.url"
@@ -378,8 +453,13 @@ async function submit() {
                             store.modules.map((id) => labels[id] ?? id).join(' · ') || 'Solo funzioni base'
                         }}</span>
                         <ShopCatalogAccess
-                            v-if="available.includes('central-catalog') || store.modules.includes('central-catalog')"
+                            v-if="
+                                !store.removal &&
+                                store.status !== 'unavailable' &&
+                                store.modules.includes('central-catalog')
+                            "
                             :domain="store.domain"
+                            :reference="store.reference"
                             :enabled="store.modules.includes('central-catalog')"
                             @changed="
                                 store.modules = $event
@@ -388,15 +468,29 @@ async function submit() {
                             "
                         />
                     </div>
-                    <Button
-                        v-if="store.status === 'setup' || store.status === 'assisted'"
-                        variant="secondary"
-                        size="sm"
-                        :disabled="busy"
-                        @click="choose(store)"
-                        >{{ store.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice' }}</Button
+                    <div v-if="store.status === 'setup' || store.status === 'assisted'" class="flex flex-wrap gap-2">
+                        <Button
+                            v-if="store.status === 'assisted'"
+                            size="sm"
+                            :disabled="busy"
+                            @click="choose(store, true)"
+                            >Mostra credenziali</Button
+                        >
+                        <Button variant="secondary" size="sm" :disabled="busy" @click="choose(store)">{{
+                            store.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice'
+                        }}</Button>
+                    </div>
+                    <ShopManagement
+                        :store="store"
+                        :available="available"
+                        :labels="labels"
+                        @assigned="store.modules = $event"
+                        @removed="removed(store, $event)"
+                    />
+                    <div
+                        v-if="!store.removal"
+                        class="grid w-full min-w-0 gap-1 rounded-lg bg-zinc-50 px-3 py-2 text-xs"
                     >
-                    <div class="grid w-full min-w-0 gap-1 rounded-lg bg-zinc-50 px-3 py-2 text-xs">
                         <div class="flex flex-wrap items-center justify-between gap-1">
                             <span
                                 class="font-medium"

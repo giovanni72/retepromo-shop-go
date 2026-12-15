@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"io"
 	"log/slog"
@@ -136,9 +135,8 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 		Issue: func(ctx context.Context) (string, error) {
 			return adminsetup.IssueCode(admin.Context(ctx))
 		},
-		Configure: func(ctx context.Context, code string, s shops.Store, a shops.Assistance) (int64, string, error) {
+		Configure: func(ctx context.Context, code string, s shops.Store, a shops.Assistance, password string) (int64, error) {
 			ctx = admin.Context(ctx)
-			password := rand.Text()
 			err := adminsetup.Complete(ctx, code, adminsetup.Installation{
 				Owner:     adminsetup.Owner{Name: a.OwnerName, Email: s.Email, Password: password, Locale: a.Primary},
 				StoreName: s.Name,
@@ -146,14 +144,17 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 				Demo:      a.Demo,
 			})
 			if err != nil {
-				return 0, "", err
+				return 0, err
 			}
 			id, err := db.Table("users").WhereEq("email", s.Email).Value[int64](db.Writer(ctx), "id")
 			if err != nil {
-				return 0, "", err
+				return 0, err
 			}
 			svc.SetupComplete.Store(true)
-			return id, password, nil
+			return id, nil
+		},
+		CheckAccess: func(ctx context.Context, s shops.Store, password string, replace bool) (bool, error) {
+			return adminaccess.CheckSetupAccess(admin.Context(ctx), s.Email, s.AssistedOwnerID, password, replace)
 		},
 		Pending: func(ctx context.Context, s shops.Store) (bool, error) {
 			return adminaccess.PendingHandover(admin.Context(ctx), s.Email, s.AssistedOwnerID)

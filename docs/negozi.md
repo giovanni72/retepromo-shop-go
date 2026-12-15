@@ -25,8 +25,11 @@ indicata dal centrale e resta nascosta nella pagina pubblica. Puoi rigenerare il
 
 1. Inserisci il nome del proprietario, scegli la lingua principale e, se serve,
    abilita la seconda lingua e il catalogo dimostrativo. Premi **Crea e configura**.
-2. Conserva la password iniziale mostrata una sola volta. Entra su `/admin/login`
-   del nuovo dominio con l’email del cliente e questa password. Prepara il negozio.
+2. In **Da consegnare** scegli **Mostra credenziali** e conferma con la
+   password del centrale. Per un minuto vedrai l’email, la password iniziale
+   e il collegamento al pannello. Puoi ripetere l’operazione anche dopo un riavvio.
+   Per i negozi creati con la procedura precedente serve una seconda conferma
+   per sostituire la vecchia password iniziale. Il codice di consegna resta valido.
    Durante il setup evita di cambiare email o password del proprietario perché
    queste modifiche chiudono la possibilità di consegna dal centrale.
 3. In **Negozi**, scegli **Consegna al cliente** e conferma con la password
@@ -84,7 +87,7 @@ hanno lo stesso identificativo casuale. I media risiedono sotto
 `SHOPS_ROOT/<id>/media`. Le sessioni, le cache e le code usano il database
 del rispettivo negozio. Il server avvia worker e scheduler per ciascuno.
 
-Le autorizzazioni sono scelte durante la creazione. I negozi condividono i
+Puoi scegliere i moduli alla creazione e aggiungerli in seguito. I negozi condividono i
 binari dei moduli abilitati sul server. L’accesso a Moduli, Aggiornamenti
 e Negozi rimane al centrale. Le impostazioni della sorgente Koala devono
 essere configurate separatamente in ogni negozio autorizzato. Senza il
@@ -99,6 +102,41 @@ per ogni singolo negozio. Pianifica separatamente backup di database,
 ruoli, registro, chiavi e media. Il ripristino coordinato dei negozi resta manuale.
 In caso di interruzione forzata durante la creazione verifica eventuali
 risorse non registrate prima di riprovare.
+
+## Gestione di un negozio esistente
+
+In **Negozi** il proprietario centrale può scegliere **Attiva moduli** anche
+prima della configurazione o della consegna. Seleziona uno o più moduli disponibili
+e conferma con la password centrale. Il negozio si riavvia mantenendo i moduli
+già assegnati e lo stato di consegna. Se è indisponibile, le assegnazioni valgono
+dal prossimo avvio riuscito. Il Catalogo centrale è indipendente dal configuratore.
+Ogni azione verifica anche il riferimento del negozio. Se ricrei un negozio
+sullo stesso dominio, ricarica le schede del pannello aperte in precedenza.
+
+**Elimina negozio** richiede il dominio esatto e la password del proprietario
+centrale. L’operazione è definitiva. Scegli una delle tre opzioni.
+
+| Scelta | Contenuto della nuova copia |
+| --- | --- |
+| Completo (predefinito) | Dump PostgreSQL, scheda e moduli in `shop.json`, cartella `media/` e immagini autorizzate in `shared-catalog/` |
+| Solo database | Dump PostgreSQL in formato custom |
+| Nessun backup | Nessuna nuova copia |
+
+Il servizio web deve trovare `pg_dump` e `pg_restore` nel PATH per le due
+opzioni con backup. Il pannello mostra la directory privata sotto
+`SHOPS_ROOT/deleted-backups/`. Proteggi queste copie e conserva separatamente
+`SHOPS_KEY` e i pacchetti della release. Il codice applicativo è comune.
+Per il ripristino manuale servono anche il ruolo, il registro e le chiavi.
+La copia locale occupa spazio sulla stessa macchina.
+
+Il sistema ferma le richieste e i worker del negozio, verifica il dump con
+`pg_restore` e controlla gli originali condivisi rispetto alla loro impronta SHA-256 nel backup
+completo. Pubblica la copia prima di rimuovere database, ruolo, media privati
+e registrazione. Un errore di backup interrompe la procedura. Se la rimozione
+rimane in sospeso, risolvi eventuali connessioni aperte e ricarica **Negozi**.
+Usa **Completa eliminazione**. Il sistema ricontrolla l’impronta SHA-256 della
+copia originale. Durante l’attesa il negozio rimane offline anche dopo un riavvio.
+Restano intatti lo storico, le precedenti copie di migrazione e l’archivio condiviso.
 
 ## Aggiornamento automatico dei database
 

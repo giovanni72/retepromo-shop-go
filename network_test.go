@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -19,6 +21,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 	"go.laravel.com/crypt"
+	"go.laravel.com/hash"
 
 	"app/bootstrap"
 	"app/database/migrations"
@@ -159,6 +162,7 @@ func TestShopNetwork(t *testing.T) {
 	}
 	data := map[string]any{"name": "Nuovo", "domain": "uno.central.test", "email": "owner@uno.test", "password": password, "modules": []string{"stripe"}}
 	request("central.test", "/admin/shops", data, 422)
+	refs := map[string]string{}
 	data["modules"] = []string{}
 	for _, host := range []string{"uno.central.test", "secondo.test"} {
 		data["domain"] = host
@@ -171,6 +175,7 @@ func TestShopNetwork(t *testing.T) {
 			Store shops.Store
 		}
 		check(json.Unmarshal([]byte(result), &created))
+		refs[host] = created.Store.Reference
 		if created.Store.Domain != host || len(created.Code) != adminsetup.CodeLength || strings.Contains(result, "postgres:") {
 			t.Fatal("risposta creazione")
 		}
@@ -195,7 +200,7 @@ func TestShopNetwork(t *testing.T) {
 			t.Fatal("email del proprietario esposta o setup non vincolato")
 		}
 		if host == "uno.central.test" {
-			rotated := request("central.test", "/admin/shops/setup-codes", map[string]any{"domain": host, "password": password}, 200)
+			rotated := request("central.test", "/admin/shops/setup-codes", map[string]any{"domain": host, "reference": refs[host], "password": password}, 200)
 			var next struct{ Code string }
 			check(json.Unmarshal([]byte(rotated), &next))
 			if next.Code == created.Code {
@@ -207,7 +212,7 @@ func TestShopNetwork(t *testing.T) {
 		setup(host, created.Code, "owner@uno.test")
 		request(host, "/admin/catalog/central", nil, 404)
 		if host == "uno.central.test" {
-			access := map[string]any{"domain": host, "enabled": true, "password": "errata"}
+			access := map[string]any{"domain": host, "reference": refs[host], "enabled": true, "password": "errata"}
 			request("central.test", "/admin/shops/catalog", access, 422)
 			access["password"] = password
 			request("central.test", "/admin/shops/catalog", access, 200)
@@ -245,6 +250,7 @@ func TestShopNetwork(t *testing.T) {
 	if start.Code != "" || start.Store.Status != "assisted" || len(start.InitialPassword) < 16 || start.InitialPassword == password {
 		t.Fatal("accesso assistito")
 	}
+	refs[assisted] = start.Store.Reference
 	tenantURL := *u
 	var database string
 	check(db.QueryRow(ctx, "SELECT id FROM managed_shops WHERE domain=$1", assisted).Scan(&database))
@@ -262,12 +268,37 @@ func TestShopNetwork(t *testing.T) {
 	login := func(pw string, status int) {
 		request(assisted, "/admin/login", map[string]any{"email": data["email"], "password": pw}, status)
 	}
+	const accessPath = "/admin/shops/setup-access"
+	access := func(domain, pw string, replace bool, status int) string {
+		t.Helper()
+		return request("central.test", accessPath, map[string]any{"domain": domain, "reference": refs[domain], "password": pw, "replace": replace}, status)
+	}
+	reveal := func(replace bool) {
+		t.Helper()
+		var result struct{ Email, InitialPassword string }
+		check(json.Unmarshal([]byte(access(assisted, password, replace, 200)), &result))
+		if result.Email != data["email"] || result.InitialPassword != start.InitialPassword {
+			t.Fatal("credenziali iniziali diverse")
+		}
+	}
+	access("secondo.test", password, true, 422)
+	access(assisted, "errata", true, 422)
+	request("central.test", accessPath, map[string]any{"domain": assisted, "reference": refs["secondo.test"], "password": password, "replace": true}, 422)
+	reveal(false)
 	login(start.InitialPassword, 302)
+	assignment := map[string]any{"domain": assisted, "reference": start.Store.Reference, "password": password, "modules": []string{"missing"}}
+	request("central.test", "/admin/shops/modules", assignment, 422)
+	assignment["modules"] = []string{"central-catalog"}
+	request("central.test", "/admin/shops/modules", assignment, 200)
+	request("central.test", "/admin/shops/modules", assignment, 422)
+	request(assisted, "/admin/catalog/central", nil, 200)
+	request(assisted, "/admin/settings/koala", nil, 200)
+	request(assisted, accessPath, map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
 	request(assisted, "/admin", nil, 200)
 	request(assisted, "/admin/setup", nil, 302)
 	request(assisted, "/admin/shops/handovers", map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
 	issue := func(host, pw string, status int) string {
-		body := request("central.test", "/admin/shops/handovers", map[string]any{"domain": host, "password": pw}, status)
+		body := request("central.test", "/admin/shops/handovers", map[string]any{"domain": host, "reference": refs[host], "password": pw}, status)
 		if status != 200 {
 			return ""
 		}
@@ -307,7 +338,7 @@ func TestShopNetwork(t *testing.T) {
 	if strings.Contains(page, first) || strings.Contains(page, start.InitialPassword) {
 		t.Fatal("credenziali esposte nella lista")
 	}
-	request("central.test", "/admin/shops/setup-codes", map[string]any{"domain": "secondo.test", "password": password}, 422)
+	request("central.test", "/admin/shops/setup-codes", map[string]any{"domain": "secondo.test", "reference": refs["secondo.test"], "password": password}, 422)
 
 	var count int
 	check(db.QueryRow(ctx, "select count(*) from pg_database where datname ~ '^shop_[a-f0-9]{24}$'").Scan(&count))
@@ -328,8 +359,23 @@ func TestShopNetwork(t *testing.T) {
 	if n.List(ctx)[0].Status != "assisted" {
 		t.Fatal("consegna persa al riavvio")
 	}
+	reveal(false)
 	second := issue(assisted, password, 200)
+	// Simulate an existing assisted store created before repeatable access.
+	legacyHash, err := hash.Make(admin.Context(ctx), "legacy-password")
+	check(err)
+	_, err = tenant.Exec(ctx, "UPDATE users SET password=$1 WHERE email='owner@uno.test'", legacyHash)
+	check(err)
+	legacy := access(assisted, password, false, 200)
+	if !strings.Contains(legacy, "needsReplacement") || strings.Contains(legacy, start.InitialPassword) {
+		t.Fatal("manca conferma sostituzione")
+	}
+	reveal(true)
+	reveal(false)
 	adminJar := jar
+	jar, _ = cookiejar.New(nil)
+	login("legacy-password", 422)
+	login(start.InitialPassword, 302)
 	jar, _ = cookiejar.New(nil)
 	const chosen = "Password-scelta-dal-cliente"
 	redeem := func(token string, status int) {
@@ -344,6 +390,8 @@ func TestShopNetwork(t *testing.T) {
 	jar = adminJar
 	request(assisted, "/admin", nil, 302)
 	issue(assisted, password, 422)
+	access(assisted, password, false, 422)
+	access(assisted, password, true, 422)
 	for _, store := range n.List(ctx) {
 		if store.Status != "active" {
 			t.Fatal(store.Status)
@@ -491,4 +539,81 @@ func TestShopNetwork(t *testing.T) {
 		}
 	}
 
+	n.Close()
+	_, err = db.Exec(ctx, "ALTER ROLE network_provision RESET idle_session_timeout")
+	check(err)
+	env = env.With(map[string]string{"APP_URL": "http://central.test"})
+	restart()
+	const deletion = "/admin/shops/deletions"
+	remove := func(s shops.Store, mode string, status int) string {
+		t.Helper()
+		return request("central.test", deletion, map[string]any{"domain": s.Domain, "reference": s.Reference, "confirmation": s.Domain, "backup": mode, "password": password}, status)
+	}
+	stores := n.List(ctx)
+	firstStore := stores[0]
+	root := env.String("SHOPS_ROOT", "")
+	private := filepath.Join(root, firstStore.ID, "media", "fixture")
+	check(os.WriteFile(private, []byte("private"), 0600))
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte("shared")))
+	sharedPath := filepath.Join("shared-catalog", "v1", digest[:2], digest, "original")
+	check(os.MkdirAll(filepath.Dir(filepath.Join(root, sharedPath)), 0700))
+	check(os.WriteFile(filepath.Join(root, sharedPath), []byte("shared"), 0600))
+	_, err = tenant.Exec(ctx, `INSERT INTO catalog_central_links SELECT 1,id,'{}',now() FROM catalog_products LIMIT 1`)
+	check(err)
+	_, err = tenant.Exec(ctx, `INSERT INTO catalog_image_grants SELECT $1,product_id FROM catalog_central_links`, digest)
+	check(err)
+	remove(firstStore, "", 422)
+	request("central.test", deletion, map[string]any{"domain": assisted, "reference": firstStore.Reference, "confirmation": "other.test", "backup": "none", "password": password}, 422)
+	request("central.test", deletion, map[string]any{"domain": assisted, "reference": firstStore.Reference, "confirmation": assisted, "backup": "none", "password": "wrong"}, 422)
+	remove(firstStore, "full", 422)
+	request(assisted, "/", nil, 200)
+	if _, err = os.Stat(private); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", original)
+	check(os.WriteFile(filepath.Join(root, sharedPath), []byte("corrupt"), 0600))
+	remove(firstStore, "full", 422)
+	request(assisted, "/", nil, 200)
+	check(os.WriteFile(filepath.Join(root, sharedPath), []byte("shared"), 0600))
+	// A separate open connection prevents DROP until the operator retries.
+	remove(firstStore, "full", 422)
+	request(assisted, "/", nil, 503)
+	check(tenant.Close(ctx))
+	n.Close()
+	restart()
+	request(assisted, "/", nil, 503)
+	archived := filepath.Join(root, "deleted-backups", n.List(ctx)[0].Removal, "media", "fixture")
+	check(os.WriteFile(archived, []byte("altered"), 0600))
+	remove(firstStore, "resume", 422)
+	check(os.WriteFile(archived, []byte("private"), 0600))
+	var result struct{ Backup string }
+	check(json.Unmarshal([]byte(remove(firstStore, "resume", 200)), &result))
+	request(assisted, "/", nil, 421)
+	for _, path := range []string{"shop.json", "media/fixture", sharedPath} {
+		_, err = os.Stat(filepath.Join(root, result.Backup, path))
+		check(err)
+	}
+	_, err = os.Stat(filepath.Join(root, sharedPath))
+	check(err)
+	if _, err = os.Stat(private); !os.IsNotExist(err) {
+		t.Fatal("media privati residui")
+	}
+	check(other.Close(ctx))
+	check(json.Unmarshal([]byte(remove(stores[1], "database", 200)), &result))
+	files, err := os.ReadDir(filepath.Join(root, result.Backup))
+	check(err)
+	if len(files) != 1 || !strings.HasSuffix(files[0].Name(), ".dump") {
+		t.Fatal("backup parziale errato")
+	}
+	remove(stores[2], "none", 200)
+	files, err = os.ReadDir(filepath.Join(root, "deleted-backups"))
+	check(err)
+	if len(files) != 2 {
+		t.Fatal("numero backup inatteso")
+	}
+	check(db.QueryRow(ctx, `SELECT (SELECT count(*) FROM pg_database WHERE datname ~ '^shop_[a-f0-9]{24}$') +
+ (SELECT count(*) FROM pg_roles WHERE rolname ~ '^shop_[a-f0-9]{24}$') + (SELECT count(*) FROM managed_shops)`).Scan(&remnants))
+	if remnants != 0 {
+		t.Fatal("risorse residue dopo eliminazione")
+	}
 }

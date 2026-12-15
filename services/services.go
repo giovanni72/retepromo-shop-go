@@ -203,6 +203,15 @@ func (s *Services) ProductExtension(ctx context.Context) *shopmodules.Extension 
 	return &ext
 }
 
+func (s *Services) ModuleReady(ctx context.Context, id string) bool {
+	for _, entry := range s.moduleEntries {
+		if entry.ID == id && entry.Enabled {
+			return s.moduleReady(ctx, entry)
+		}
+	}
+	return false
+}
+
 func (s *Services) AvailableModules() []string {
 	ids := []string{}
 	for _, e := range s.moduleEntries {

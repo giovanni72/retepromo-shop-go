@@ -35,8 +35,44 @@ func IssueHandover(ctx context.Context, email string, ownerID int64) (string, er
 	return token, err
 }
 
+func initialOwner(email string, ownerID int64) *db.Query {
+	return Users.WhereEq("id", ownerID).WhereEq("email", email).
+		WhereEq("is_admin", true).WhereEq("admin_active", true).
+		WhereEq("admin_role_id", models.OwnerRoleID).WhereEq("admin_access_version", 0)
+}
+
 func PendingHandover(ctx context.Context, email string, ownerID int64) (bool, error) {
-	return Users.WhereEq("id", ownerID).WhereEq("email", email).WhereEq("is_admin", true).WhereEq("admin_active", true).WhereEq("admin_role_id", models.OwnerRoleID).WhereEq("admin_access_version", 0).Exists(db.Writer(ctx))
+	return initialOwner(email, ownerID).Exists(db.Writer(ctx))
+}
+
+// A false result without an error requires explicit replacement of a legacy password.
+func CheckSetupAccess(ctx context.Context, email string, ownerID int64, password string, replace bool) (bool, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
+		owner := initialOwner(email, ownerID)
+		user, err := owner.LockForUpdate().First[models.User](ctx)
+		if err != nil {
+			return false, err
+		}
+		if hash.Check(password, user.Password) {
+			return true, nil
+		}
+		if !replace {
+			return false, nil
+		}
+		hashed, err := hash.Make(ctx, password)
+		if err != nil {
+			return false, err
+		}
+		// Keep the initial access version so a pending handover code remains valid.
+		count, err := owner.Update(ctx, db.Values{"password": hashed, "remember_token": nil})
+		if err != nil {
+			return false, err
+		}
+		if count != 1 {
+			return false, models.ErrAdminCredentialsChanged
+		}
+		return true, nil
+	})
 }
 
 func issueRecovery(ctx context.Context, email string, ownerID int64, writeCode func(string) error) error {

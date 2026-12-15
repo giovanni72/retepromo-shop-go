@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import Button from '../Button.vue';
 import { jsonRequest } from '../../types/requests';
 
-const props = defineProps<{ domain: string; enabled: boolean }>();
+const props = defineProps<{ domain: string; reference: string; enabled: boolean }>();
 const emit = defineEmits<{ changed: [boolean] }>();
 const editing = ref(false);
 const password = ref('');
@@ -20,6 +20,7 @@ async function save() {
     try {
         const response = await jsonRequest<{ enabled: boolean }>('/admin/shops/catalog', 'post', {
             domain: props.domain,
+            reference: props.reference,
             enabled: !props.enabled,
             password: password.value,
         });
