@@ -7,7 +7,13 @@ eseguire il setup o avviare Docker Compose.
 
 ## Configurazione verificata il 15 dicembre 2026
 
-La VM `ubuntu` serve la preview Linux ARM64 **`0.4.0-dev.119`** sulla porta 8000.
+La VM `ubuntu` serve la preview Linux ARM64 **`0.4.0-dev.121`** sulla porta 8000.
+La sequenza 121 deriva dal commit `4e2ecd4` e sostituisce la 120. Attivazione
+con backup standard del centrale, verifica del database e dei media.
+Il pannello riporta 118/118 migrazioni per entrambi i negozi, senza errori.
+Le versioni dei moduli installati separatamente sono rimaste invariate.
+Il centrale non ha ancora destinazioni abilitate per gli ordini. I due
+negozi da consegnare richiedono la configurazione SMTP.
 La preview 116 ha portato il registro alla versione 4. Il centrale gestisce
 il routing. Dalla 118 ogni negozio ha un processo isolato che serve vetrina,
 pannello, worker e scheduler. Sono registrati `negozio1.localhost` e
@@ -34,7 +40,7 @@ impostano per SSR `CPUAffinity=0-11` e
 riguardano aree dell'heap V8 per worker. La memoria complessiva si misura con
 `systemctl --user show rp-shop-ssr -p MemoryCurrent -p MemoryPeak`.
 
-La preview 119 include nel journal anche il pool admin di ciascun negozio.
+Dalla preview 119 il servizio include nel journal anche il pool admin di ciascun negozio.
 Le colonne indicano le connessioni massime configurate.
 
 | Dominio | Web | Admin | Worker | Gestione | Totale |
