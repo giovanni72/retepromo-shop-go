@@ -20,6 +20,7 @@ import (
 )
 
 type Services struct {
+	CatalogAssigned    func() bool
 	SetupComplete      *atomic.Bool
 	Network            *shops.Network
 	Managed            bool
@@ -32,6 +33,8 @@ type Services struct {
 	Updates            appupdates.Catalog
 	ErrorJournal       *errorjournal.Journal
 	ModuleKoala        *shopmodules.KoalaClient
+	ModuleCentral      *shopmodules.CentralClient
+	Central            *CentralCatalog
 	ModuleConfigurator *shopmodules.ConfiguratorClient
 	ModuleError        error
 	moduleRoot         string
@@ -99,6 +102,8 @@ func (s *Services) loadModules(root string, allowed []string) error {
 			}
 		case shopmodules.ProductExtension:
 			s.ModuleConfigurator, _ = shopmodules.NewConfiguratorClient(root, entry)
+		case shopmodules.CatalogImport:
+			s.ModuleCentral, _ = shopmodules.NewCentralClient(root, entry)
 		case shopmodules.CatalogSource:
 			s.ModuleKoala, _ = shopmodules.NewKoalaClient(root, entry)
 		}
@@ -143,6 +148,9 @@ func (s *Services) moduleReady(ctx context.Context, entry shopmodules.Entry) boo
 			return module.RulesReady(ctx) == nil
 		}
 		return module.Ready(ctx) == nil
+	case shopmodules.CatalogImport:
+		module := s.ModuleCentral
+		return module != nil && module.Version() == entry.Version && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
 	case shopmodules.CatalogSource:
 		module := s.ModuleKoala
 		return module != nil && module.Version() == entry.Version && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
@@ -202,6 +210,10 @@ func (s *Services) AvailableModules() []string {
 			continue
 		}
 		switch e.ID {
+		case shopmodules.CentralCatalog:
+			if s.ModuleCentral == nil {
+				continue
+			}
 		case shopmodules.Koala:
 			if s.ModuleKoala == nil {
 				continue

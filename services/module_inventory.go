@@ -42,6 +42,7 @@ func (s *Services) ModuleInventory(ctx context.Context, owner bool) ModuleInvent
 		{ID: shopmodules.Stripe, State: "not_installed"},
 		{ID: shopmodules.Koala, State: "not_installed"},
 		{ID: shopmodules.Configurator, State: "not_installed"},
+		{ID: shopmodules.CentralCatalog, State: "not_installed"},
 	}}
 	if s.moduleRoot == "" {
 		inventory.Registry = "unconfigured"

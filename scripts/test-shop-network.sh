@@ -6,9 +6,14 @@ fi
 export POSTGRES_PASSWORD
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 container=$(docker run --rm -d -e POSTGRES_PASSWORD -e POSTGRES_DB=shop_network_test -p 127.0.0.1::5432 postgres:17-alpine)
+catalog_worker=
 worker=
 work=
 cleanup() {
+    if [[ -n $catalog_worker ]]; then
+        kill "$catalog_worker" 2>/dev/null || true
+        wait "$catalog_worker" || true
+    fi
     if [[ -n ${worker:-} ]]; then
         kill "$worker" 2>/dev/null || true
         wait "$worker" || true
@@ -20,6 +25,12 @@ trap cleanup EXIT
 work=$(mktemp -d /tmp/shops-test.XXXXXXXX)
 export NETWORK_TEST_MODULES="$work/modules"
 go build -o "$work/tool" ./cmd/shop-module
+go build -o "$work/central" ./modules/central-catalog
+digest=$("$work/tool" pack --id central-catalog --version 1.0.0 --executable "$work/central" --output "$work/central.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+"$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/central.rpmodule" --expect "$digest" >/dev/null
+"$work/tool" enable --root "$NETWORK_TEST_MODULES" --id central-catalog >/dev/null
+"$work/tool" run --root "$NETWORK_TEST_MODULES" --id central-catalog &
+catalog_worker=$!
 go build -o "$work/koala" ./modules/koala-import
 digest=$("$work/tool" pack --id koala-import --version 1.0.0 --executable "$work/koala" --output "$work/koala.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
 "$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/koala.rpmodule" --expect "$digest" >/dev/null

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -34,7 +35,7 @@ import (
 func serveNetwork(env *config.Env, central, admin *laravel.App) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	network, err := shops.New(ctx, env, openShop)
+	network, err := newShopNetwork(ctx, env, admin)
 	if err != nil {
 		return err
 	}
@@ -55,6 +56,10 @@ func serveNetwork(env *config.Env, central, admin *laravel.App) error {
 }
 
 func openShop(ctx context.Context, env *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
+	return openShopWithCatalog(ctx, env, first, report, nil)
+}
+
+func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, report *shops.DatabaseReport, catalogue *services.CentralCatalog) (*shops.Instance, error) {
 	adminOptions := bootstrap.AdminOptions()
 	adminOptions.Env = env
 	admin, err := laravel.New(adminOptions)
@@ -100,6 +105,13 @@ func openShop(ctx context.Context, env *config.Env, first bool, report *shops.Da
 		return nil, errors.New("stato installazione non disponibile")
 	}
 	svc := services.From(adminContext)
+	var allowed atomic.Bool
+	allowed.Store(svc.ModuleCentral != nil)
+	if catalogue != nil {
+		svc.Central = catalogue
+		svc.CatalogAssigned = allowed.Load
+		svc.ModuleCentral = catalogue.Client
+	}
 	svc.SetupComplete.Store(completed)
 	run := func(app *laravel.App, args ...string) {
 		tasks.Go(func() {
@@ -119,7 +131,8 @@ func openShop(ctx context.Context, env *config.Env, first bool, report *shops.Da
 	}
 	archive := media.SharedArchive{Root: filepath.Join(filepath.Dir(filepath.Dir(env.String("CATALOG_MEDIA_ROOT", ""))), "shared-catalog")}
 	return &shops.Instance{
-		Handler: catalogimport.SharedImages(shop, archive, shop.Context), Close: closeAll, Completed: svc.SetupComplete.Load,
+		SetCatalog: allowed.Store,
+		Handler:    catalogimport.SharedImages(shop, archive, shop.Context), Close: closeAll, Completed: svc.SetupComplete.Load,
 		Issue: func(ctx context.Context) (string, error) {
 			return adminsetup.IssueCode(admin.Context(ctx))
 		},
@@ -157,4 +170,14 @@ func openShop(ctx context.Context, env *config.Env, first bool, report *shops.Da
 			run(shop, "schedule:work")
 		},
 	}, nil
+}
+
+func newShopNetwork(ctx context.Context, env *config.Env, admin *laravel.App) (*shops.Network, error) {
+	catalogue := &services.CentralCatalog{Client: services.From(admin.Context(ctx)).ModuleCentral, Context: admin.Context, Source: catalogimport.CentralSource{
+		MediaRoot: env.String("CATALOG_MEDIA_ROOT", "storage/app/private/catalog-media"),
+		Archive:   media.SharedArchive{Root: filepath.Join(env.String("SHOPS_ROOT", ""), "shared-catalog")},
+	}}
+	return shops.New(ctx, env, func(ctx context.Context, shopEnv *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
+		return openShopWithCatalog(ctx, shopEnv, first, report, catalogue)
+	})
 }

@@ -57,7 +57,8 @@ type Store struct {
 }
 
 type Instance struct {
-	Completed func() bool
+	SetCatalog func(bool)
+	Completed  func() bool
 	http.Handler
 	Configure func(context.Context, string, Store, Assistance) (int64, string, error)
 	Pending   func(context.Context, Store) (bool, error)

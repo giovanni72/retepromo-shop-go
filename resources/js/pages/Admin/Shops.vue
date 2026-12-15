@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, setLayoutProps } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
+import ShopCatalogAccess from '../../components/admin/ShopCatalogAccess.vue';
 import ShopDatabaseHistory from '../../components/admin/ShopDatabaseHistory.vue';
 import Card from '../../components/Card.vue';
 import Button from '../../components/Button.vue';
@@ -48,6 +49,7 @@ function checkedAt(value: string) {
     return new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' });
 }
 const labels: Record<string, string> = {
+    'central-catalog': 'Catalogo centrale',
     'koala-import': 'Importazione Koala',
     'product-configurator': 'Configuratore prodotti',
 };
@@ -375,6 +377,16 @@ async function submit() {
                         <span class="text-xs text-zinc-500">{{
                             store.modules.map((id) => labels[id] ?? id).join(' · ') || 'Solo funzioni base'
                         }}</span>
+                        <ShopCatalogAccess
+                            v-if="available.includes('central-catalog') || store.modules.includes('central-catalog')"
+                            :domain="store.domain"
+                            :enabled="store.modules.includes('central-catalog')"
+                            @changed="
+                                store.modules = $event
+                                    ? [...store.modules, 'central-catalog']
+                                    : store.modules.filter((id) => id !== 'central-catalog')
+                            "
+                        />
                     </div>
                     <Button
                         v-if="store.status === 'setup' || store.status === 'assisted'"

@@ -63,6 +63,8 @@ func Capability(id string) string {
 		return PaymentGateway
 	case Configurator:
 		return ProductExtension
+	case CentralCatalog:
+		return CatalogImport
 	case Koala:
 		return CatalogSource
 	}

@@ -100,7 +100,7 @@ func TestShopNetwork(t *testing.T) {
 	if remnants != 0 {
 		t.Fatal("risorse residue dopo annullamento")
 	}
-	n, err := shops.New(ctx, env, openShop)
+	n, err := newShopNetwork(ctx, env, admin)
 	check(err)
 	defer func() {
 		if n != nil {
@@ -205,6 +205,17 @@ func TestShopNetwork(t *testing.T) {
 		}
 		request(host, "/admin/setup", map[string]any{"token": created.Code, "name": "Attore", "email": "wrong@example.test", "password": password, "password_confirmation": password, "store_name": host, "primary": "it", "italian": true}, 422)
 		setup(host, created.Code, "owner@uno.test")
+		request(host, "/admin/catalog/central", nil, 404)
+		if host == "uno.central.test" {
+			access := map[string]any{"domain": host, "enabled": true, "password": "errata"}
+			request("central.test", "/admin/shops/catalog", access, 422)
+			access["password"] = password
+			request("central.test", "/admin/shops/catalog", access, 200)
+			request(host, "/admin/catalog/central", nil, 200)
+			access["enabled"] = false
+			request("central.test", "/admin/shops/catalog", access, 200)
+			request(host, "/admin/catalog/central", nil, 404)
+		}
 		for _, path := range []string{"/admin/shops", "/admin/modules", "/admin/updates"} {
 			request(host, path, nil, 404)
 		}
@@ -345,8 +356,8 @@ func TestShopNetwork(t *testing.T) {
 	n.Close()
 	// Simulate the previous release on one shop, and a newer unknown schema on another.
 	downgrade := func() {
-		_, err = tenant.Exec(ctx, `DROP INDEX catalog_products_admin_name,catalog_products_admin_search,catalog_products_translations_name_search,catalog_variants_inactive_sku_search;
- DELETE FROM migrations WHERE migration='2026_12_13_000109_admin_product_indexes'`)
+		_, err = tenant.Exec(ctx, `DROP TABLE catalog_image_grants, catalog_central_links; DROP INDEX catalog_products_admin_name,catalog_products_admin_search,catalog_products_translations_name_search,catalog_variants_inactive_sku_search;
+ DELETE FROM migrations WHERE migration IN ('2026_12_13_000109_admin_product_indexes','2026_12_15_000110_shared_catalog','2026_12_15_000111_catalog_image_grants')`)
 		check(err)
 	}
 	downgrade()
@@ -366,7 +377,7 @@ func TestShopNetwork(t *testing.T) {
 	restart()
 	reports := n.List(ctx)
 	updated := reports[0].Database
-	if updated.Added != 1 || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
+	if updated.Added != 3 || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
 	}
 	backup := filepath.Join(env.String("SHOPS_ROOT", ""), reports[0].ID, "backups", updated.Backup)
@@ -393,7 +404,7 @@ func TestShopNetwork(t *testing.T) {
 		}
 	}
 	events := history("?domain=assistito.test&outcome=updated").Entries
-	if len(events) != 1 || events[0].Report.Backup != updated.Backup || events[0].Target != len(migrations.All) || len(events[0].Report.Migrations) != 1 || events[0].Report.Migrations[0] != "2026_12_13_000109_admin_product_indexes" {
+	if len(events) != 1 || events[0].Report.Backup != updated.Backup || events[0].Target != len(migrations.All) || len(events[0].Report.Migrations) != 3 || events[0].Report.Migrations[2] != "2026_12_15_000111_catalog_image_grants" || events[0].Report.Migrations[0] != "2026_12_13_000109_admin_product_indexes" {
 		t.Fatal("aggiornamento perso al riavvio", events)
 	}
 	failures := history("?outcome=failed").Entries
@@ -426,11 +437,11 @@ func TestShopNetwork(t *testing.T) {
 	env = env.With(map[string]string{"APP_URL": "http://localhost:8000"})
 	t.Setenv("PATH", t.TempDir())
 	restart()
-	if local := n.List(ctx)[0].Database; local.Added != 1 || local.Backup != "" || local.Failure != "" {
+	if local := n.List(ctx)[0].Database; local.Added != 3 || local.Backup != "" || local.Failure != "" {
 		t.Fatal("ripresa locale senza backup", local)
 	}
 	var preserved bool
-	check(tenant.QueryRow(ctx, "SELECT EXISTS(SELECT FROM users WHERE email='owner@uno.test') AND EXISTS(SELECT FROM catalog_products) AND to_regclass('catalog_products_admin_name') IS NOT NULL").Scan(&preserved))
+	check(tenant.QueryRow(ctx, "SELECT EXISTS(SELECT FROM users WHERE email='owner@uno.test') AND EXISTS(SELECT FROM catalog_products) AND to_regclass('catalog_products_admin_name') IS NOT NULL AND to_regclass('catalog_image_grants') IS NOT NULL").Scan(&preserved))
 	if !preserved {
 		t.Fatal("dati o indice mancanti dopo migrazione")
 	}

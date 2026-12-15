@@ -37,6 +37,10 @@ const layouts = {
 export type PhotoLayout = keyof typeof layouts;
 
 export function photoAttributes(url: string, layout: PhotoLayout, photo?: PhotoPresentation) {
+    if (/^\/catalog-shared\/v1\/[a-f0-9]{64}\/original$/.test(url)) {
+        const profile = layout === 'preview' ? 'thumbnail' : layouts[layout].last;
+        return { src: url.replace(/original$/, profile) };
+    }
     const root = localImage.exec(url)?.[1];
     if (!root || !photo) return { src: root && layouts[layout].legacy === 'thumbnail' ? root + '/thumbnail' : url };
     const { width, height } = photo;

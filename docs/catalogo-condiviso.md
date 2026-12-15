@@ -93,3 +93,52 @@ La cancellazione locale revoca l'accesso sul server in assenza di altri
 collegamenti. Le copie già in cache pubblica restano leggibili. Escludere
 materiale riservato. Verificati test con race detector per media e shops,
 vet, compilazione, rollback dei dati del laboratorio e parità disco.
+
+## Fase 7 — modulo indipendente Catalogo centrale
+
+Il modulo `central-catalog` è distinto da `product-configurator` e Koala.
+Il centrale deve usare la nuova build della piattaforma, delle risorse Vue
+e degli strumenti di gestione dei moduli. Applicare le migrazioni del centrale
+e dei negozi. Preparare il pacchetto per la stessa piattaforma di destinazione
+con `go build -o module ./modules/central-catalog` e `shop-module pack --id
+central-catalog --version 1.0.0 --executable module --output central.rpmodule`.
+Per distribuzione tramite pannello usare la firma del publisher autorizzato
+con --key e configurare l'unità del modulo nel supervisore. La prova automatica
+usa un registro CLI effimero con verifica del digest. Non installa pacchetti
+nel registro della preview.
+
+1. Nel centrale attivare il modulo e avviarne il servizio.
+2. In **Negozi** selezionare **Catalogo centrale** alla creazione o abilitare
+   l'accesso su un negozio esistente confermando la password del proprietario.
+3. Nel negozio, con permesso di scrittura prodotti, aprire **Catalogo → Catalogo
+   centrale**. Cercare per nome o modello e selezionare fino a 25 articoli
+   pubblici per pagina. Il modulo applica il ricarico percentuale intero
+   al prezzo centrale, con arrotondamento al centesimo. Gli articoli entrano
+   in bozza. Verificare classe IVA, categoria e prezzo prima di pubblicarli.
+4. Per gli articoli collegati scegliere **Sincronizzazione**. Confermare i
+   campi da sostituire. I singoli articoli sono transazionali e ripetibili.
+   La pagina invia una richiesta per articolo. Lasciarla aperta fino all'esito.
+5. Revocare l'accesso da **Negozi** per bloccare nuove operazioni. Il servizio
+   immagini continua a usare le autorizzazioni nel database del negozio.
+
+Includere SHOPS_ROOT/shared-catalog nei backup coordinati dei database e dei
+media. La configurazione provata usa un solo processo web SaaS. Dopo modifiche
+alle assegnazioni riavviare eventuali repliche per riallinearne la memoria.
+Il servizio del modulo riceve soltanto importi e percentuale via socket locale.
+Le foto condivise sono servite dal processo Go sul dominio del negozio.
+Non vengono trasferiti dati dei clienti, ordini o credenziali del centrale.
+
+Per ripetere l'audit dopo npm run build usare bash scripts/test-central-module.sh
+e bash scripts/test-shop-network.sh. Quest'ultimo verifica anche l'aggiornamento
+dalle migrazioni precedenti, i backup, l'isolamento dei guasti e il riavvio.
+
+### Audit finale dell’integrazione
+
+L'istantanea Git isolata ha superato go vet ./..., go test ./..., controllo
+TypeScript, build Vite, test di rete e installazione del modulo indipendente.
+Controllo Vite Plus superato sui sette file frontend interessati. Il pacchetto
+Linux ARM64 1.0.0 di prova è stato verificato e avviato su Ubuntu in un
+registro separato. Tutti e quattro i test TestCentralImport sono passati.
+La verifica del pannello copre risposte HTTP, proprietà Inertia e permessi.
+Non comprende una revisione visiva nel browser né il rilascio del pacchetto
+firmato. Nessuna modifica alle installazioni in uso.

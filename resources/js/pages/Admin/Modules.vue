@@ -54,6 +54,14 @@ const modules: Record<string, ModuleInfo> = {
         icon: 'sliders',
         tone: 'from-mare-500/5 to-mare-500/15 text-mare-800 ring-mare-600/15',
     },
+    'central-catalog': {
+        name: 'Catalogo centrale',
+        description: 'Importazione e sincronizzazione per i negozi abilitati, anche senza configuratore.',
+        href: '',
+        action: '',
+        icon: 'box',
+        tone: 'from-mare-500/5 to-mare-500/15 text-mare-800 ring-mare-600/15',
+    },
     'koala-import': {
         name: 'Importazione Koala',
         description: 'Prodotti, categorie, marchi e immagini dalla sorgente Koala.',

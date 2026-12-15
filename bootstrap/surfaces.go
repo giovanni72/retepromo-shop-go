@@ -214,6 +214,7 @@ func AdminOptions() laravel.Options {
 		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {
 			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}
 			svc := services.From(r)
+			props["centralCatalogEnabled"] = svc.CentralEnabled()
 			props["koalaEnabled"] = svc.Koala.ModuleEnabled()
 			props["managedShop"] = svc.Managed
 			if svc.Network != nil {

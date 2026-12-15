@@ -11,6 +11,7 @@ import (
 	"app/handlers/admin/catalogoptions"
 	"app/handlers/admin/catalogoptionvalues"
 	"app/handlers/admin/catalogreferences"
+	"app/handlers/admin/centralimports"
 	"app/handlers/admin/checkoutmethods"
 	"app/handlers/admin/coupons"
 	"app/handlers/admin/customerdirectory"
@@ -65,6 +66,8 @@ func adminCatalog(route *routing.Router) {
 	route.Prefix("/catalog").Group(func(route *routing.Router) {
 		route.Get("/products", products.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsRead)).Name("catalog.products")
 		route.Get("/products/new", products.Create).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Get("/central", centralimports.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
+		route.Post("/central", centralimports.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite), middleware.ThrottlePerMinute(120).WithBucket("central-catalog")).Limits(web.Limits{Body: 4096})
 		route.Get("/products/import", products.ImportPage).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
 		route.Post("/products/import/preview", products.ImportPreview).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite)).Limits(web.Limits{Body: 8 * products.ImportLimit})
 		route.Post("/products/import", products.ImportStore).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite)).Limits(web.Limits{Body: 8 * products.ImportLimit})
