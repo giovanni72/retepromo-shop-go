@@ -2,6 +2,9 @@ package storecontent
 
 import (
 	"context"
+	"net/url"
+	"slices"
+	"strings"
 
 	"go.laravel.com/db"
 
@@ -35,18 +38,46 @@ type Slide struct {
 	Photo            media.Presentation `json:"photo" db:"-"`
 }
 
-func PublicBanners(ctx context.Context, locale string) ([]Slide, error) {
-	return readSlides(ctx, publishedSlides(locale))
+func PublicBanners(ctx context.Context, locale string, products *db.Query) ([]Slide, error) {
+	return readSlides(ctx, products, publishedSlides(locale))
 }
 
-func PublicPromotions(ctx context.Context, locale string) ([]Slide, error) {
-	return readSlides(ctx, publishedSlides(locale).WhereEq("b.promotion", true))
+func PublicPromotions(ctx context.Context, locale string, products *db.Query) ([]Slide, error) {
+	return readSlides(ctx, products, publishedSlides(locale).WhereEq("b.promotion", true))
 }
 
-func readSlides(ctx context.Context, query *db.Query) ([]Slide, error) {
+func readSlides(ctx context.Context, products, query *db.Query) ([]Slide, error) {
 	slides, err := query.Get[Slide](ctx)
 	if err != nil {
 		return nil, err
+	}
+	// Keep the editorial link intact so it works again if the product is republished.
+	targets := make(map[int]string)
+	var slugs []string
+	for i := range slides {
+		u, err := url.Parse(slides[i].Href)
+		if err != nil || u.IsAbs() || u.Host != "" {
+			continue
+		}
+		slug, ok := strings.CutPrefix(u.Path, "/products/")
+		if !ok {
+			slug, ok = strings.CutPrefix(u.Path, "/en/products/")
+		}
+		if ok && slug != "" && !strings.Contains(slug, "/") {
+			targets[i] = slug
+			slugs = append(slugs, slug)
+		}
+	}
+	if len(slugs) > 0 {
+		visible, err := products.WhereIn("slug", slugs).Pluck[string](ctx, "slug")
+		if err != nil {
+			return nil, err
+		}
+		for i, slug := range targets {
+			if !slices.Contains(visible, slug) {
+				slides[i].Href = "/products"
+			}
+		}
 	}
 	for i := range slides {
 		slide := &slides[i]

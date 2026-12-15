@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/support/catalog"
 	"app/support/storecontent"
 	"app/support/storefront"
 )
@@ -17,7 +18,7 @@ func Show(r *web.Request) *web.Response {
 	locale := storefront.Locale(r)
 	banners := []storecontent.Slide{}
 	if identity.ShowHero {
-		banners, err = storecontent.PublicBanners(r, locale)
+		banners, err = storecontent.PublicBanners(r, locale, catalog.PublicProducts)
 		if err != nil {
 			return web.Fail(err)
 		}

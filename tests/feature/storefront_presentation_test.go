@@ -103,6 +103,15 @@ func TestStorefrontPromotionsPublishOnlySelectedActiveManagedBanners(t *testing.
 	shop.Get("/promotions").AssertInertia("Promotions/Index").AssertProp("promotions.0.alt", "Campagna attiva").
 		AssertProp("promotions.0.href", "/products?category=demo").AssertPropMissing("promotions.1")
 	shop.Get("/en/promotions").AssertProp("promotions.0.alt", "Campagna attiva in English")
+	const destination = "/products/campagna?value_1=3#foto"
+	add("Offerta", true, true, destination).AssertRedirect(bannersPath)
+	shop.Get("/").AssertProp("banners.2.href", "/products")
+	shop.Get("/en/promotions").AssertProp("promotions.1.href", "/products")
+	item := catalogProductData("campagna", "BANNER-01")
+	item["name"], item["status"], item["tax_class_id"] = "Campagna", "published", catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	shop.Get("/").AssertProp("banners.2.href", destination)
+	shop.Get("/en/promotions").AssertProp("promotions.1.href", destination)
 	settings := map[string]any{"theme_id": "default", "palette": "retepromo", "typography": "modern", "density": "comfortable",
 		"show_hero": false, "show_featured": true, "presentation_revision": 0}
 	admin.PutJSON(presentationPath, settings).AssertRedirect(presentationPath)
