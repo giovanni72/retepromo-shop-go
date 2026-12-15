@@ -11,6 +11,7 @@ import Button from '../Button.vue';
 import FormInput from '../FormInput.vue';
 import FormSelect from '../FormSelect.vue';
 import Icon from '../Icon.vue';
+import MediaFolderTree from './MediaFolderTree.vue';
 import MediaMaintenance from './MediaMaintenance.vue';
 import type { Page } from '../../types/catalog';
 import {
@@ -72,7 +73,7 @@ let request: AbortController | undefined;
 let detailRequest: AbortController | undefined;
 
 const picker = computed(() => props.selectionLimit !== undefined);
-const { currentFolder, children, crumbs, folderOptions, parentOptions } = useMediaFolders(folders, folder, folderLabel);
+const { currentFolder, crumbs, folderOptions, parentOptions } = useMediaFolders(folders, folder, folderLabel);
 function folderLabel(item: MediaFolder) {
     if (item.parent_id !== null) return item.name;
     return props.personal ? t('File personali', 'Personal files') : t('Libreria', 'Library');
@@ -572,22 +573,23 @@ const canWrite = () => props.personal || allowed('media.write');
         </form>
 
         <div
-            v-if="!trash && children.length"
-            class="flex flex-wrap gap-2"
-            :aria-label="t('Sottocartelle', 'Subfolders')"
+            class="grid min-w-0 items-start gap-4"
+            :class="{
+                'md:grid-cols-[17rem_minmax(0,1fr)]': !trash,
+                '2xl:grid-cols-[17rem_minmax(0,1fr)_20rem]': !trash && detail,
+                'xl:grid-cols-[minmax(0,1fr)_20rem]': trash && detail,
+            }"
         >
-            <Button
-                v-for="child in children"
-                :key="child.id"
-                variant="sabbia"
-                icon="folder"
-                :disabled="busy"
-                @click="browse(child.id)"
-                >{{ child.name }}</Button
-            >
-        </div>
-
-        <div class="grid gap-4" :class="{ 'xl:grid-cols-[minmax(0,1fr)_minmax(17rem,21rem)]': detail }">
+            <MediaFolderTree
+                v-if="!trash"
+                :folders="folders"
+                :crumbs="crumbs"
+                :label="folderLabel"
+                :active="all ? null : folder"
+                :busy="busy"
+                :all-label="picker ? t('Tutte le immagini', 'All images') : t('Tutti i file', 'All files')"
+                @select="browse($event ?? root, false, $event === null)"
+            />
             <section
                 class="min-w-0"
                 :aria-label="picker ? t('Immagini', 'Images') : t('File della libreria', 'Library files')"
@@ -682,6 +684,7 @@ const canWrite = () => props.personal || allowed('media.write');
 
             <aside
                 v-if="detail"
+                :class="{ 'md:col-start-2 2xl:col-start-3': !trash }"
                 class="grid min-w-0 self-start gap-3 rounded-xl border border-sabbia-700/30 bg-white p-4"
                 :aria-label="
                     isImage(detail.file)
