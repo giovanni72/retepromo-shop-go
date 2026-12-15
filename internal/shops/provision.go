@@ -32,7 +32,7 @@ type provisionTask struct {
 
 func (n *Network) cost(domain string) int {
 	opt := n.options(domain)
-	return opt.Pool + 2*opt.BackgroundPool
+	return opt.Pool + 2*opt.BackgroundPool + 1 // management and the catalog bridge
 }
 
 func (n *Network) reserve(domain string, actor int64, key string) error {

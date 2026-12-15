@@ -56,7 +56,7 @@ func exportColors(ctx context.Context, id int64, publish func(media.Reference) (
 
 func (p CentralProduct) saveColors(ctx context.Context, productID int64, refresh bool) error {
 	var general, branded []centralColor
-	for _, c := range p.colors {
+	for _, c := range p.Colors {
 		if c.ImageKey == nil && len(c.HexCodes.V) == 0 {
 			continue
 		}
@@ -131,5 +131,5 @@ func (p CentralProduct) MissingColors(ctx context.Context) ([]string, error) {
  JOIN catalog_variants cv ON cv.product_id=l.product_id AND cv.active
  JOIN catalog_option_values v ON v.id=(cv.value_ids ->> (po.position-1))::bigint
  WHERE o.kind <> 'color' AND (?::jsonb ->> (po.position-1))='color'
- ORDER BY 1`, p.ID, db.NewJSON(p.axisKinds))
+ ORDER BY 1`, p.ID, db.NewJSON(p.AxisKinds))
 }

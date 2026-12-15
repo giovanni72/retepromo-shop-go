@@ -206,7 +206,7 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		if e != nil {
 			return Store{}, ErrStripe
 		}
-		_, stop, e := shopmodules.StartTenantStripe(ctx, n.moduleRoot, keys)
+		_, stop, e := shopmodules.StartTenantStripe(ctx, n.moduleRoot, keys, n.stripeLimits())
 		if e != nil {
 			return Store{}, ErrStripe
 		}

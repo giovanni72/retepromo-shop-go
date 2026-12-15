@@ -2,9 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"fmt"
 	"net/http"
 	"sync"
@@ -24,6 +21,7 @@ import (
 	"app/routes"
 	"app/services"
 	"app/support/adminaccess"
+	"app/support/appsecrets"
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/customerrecords"
@@ -70,17 +68,7 @@ func ShopOptions() laravel.Options {
 
 		if cfg.App.Key == "" {
 			if baseKey := env.String("APP_KEY", ""); baseKey != "" {
-				derive := func(key string) string {
-					mac := hmac.New(sha256.New, []byte(key))
-					mac.Write([]byte("retepromo-shop-local-key"))
-					return "base64:" + base64.StdEncoding.EncodeToString(mac.Sum(nil)[:cfg.App.Cipher.KeySize()])
-				}
-				cfg.App.Key = derive(baseKey)
-				if env.String("MANAGED_SHOP", "") != "" {
-					for _, key := range env.List("APP_PREVIOUS_KEYS") {
-						cfg.App.PreviousKeys = append(cfg.App.PreviousKeys, derive(key))
-					}
-				}
+				cfg.App.Key = appsecrets.ShopKey(baseKey, cfg.App.Cipher.KeySize())
 			}
 		}
 	}
@@ -181,6 +169,11 @@ func QueueWorkerOptions() laravel.Options {
 			cfg.App.PreviousKeys = append(cfg.App.PreviousKeys, key)
 		}
 		cfg.App.PreviousKeys = append(cfg.App.PreviousKeys, env.List("APP_PREVIOUS_KEYS")...)
+		if env.String("MANAGED_SHOP", "") != "" {
+			for _, key := range env.List("SHOP_DECRYPT_KEYS") {
+				cfg.App.PreviousKeys = append(cfg.App.PreviousKeys, key, appsecrets.ShopKey(key, cfg.App.Cipher.KeySize()))
+			}
+		}
 	}
 	return app
 }
@@ -201,6 +194,9 @@ func AdminOptions() laravel.Options {
 	app := options()
 	app.Configure = func(cfg *config.Config, env *config.Env) {
 		configureMediaDisk(cfg, env)
+		if env.String("MANAGED_SHOP", "") != "" {
+			cfg.App.PreviousKeys = nil
+		}
 		cfg.Session.Cookie = "retepromo_admin_session"
 		cfg.Session.Domain = ""
 		cfg.Session.Path = "/admin"

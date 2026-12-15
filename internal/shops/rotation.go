@@ -5,6 +5,10 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hmac"
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"time"
@@ -20,7 +24,7 @@ func RotateKey(ctx context.Context, env *config.Env, next string) error {
 	if len(next) < 32 || next == env.String("SHOPS_KEY", "") || next == env.String("APP_KEY", "") {
 		return errors.New("SHOPS_NEXT_KEY deve essere nuova, indipendente e di almeno 32 caratteri")
 	}
-	_, err := start(ctx, env, nil, false, next)
+	_, err := start(ctx, env, nil, false, func(ctx context.Context, n *Network) error { return n.rotate(ctx, next) })
 	return err
 }
 
@@ -170,7 +174,7 @@ func (n *Network) rotateShop(ctx context.Context, tx pgx.Tx, target *Network, s 
 		return err
 	}
 	previous := a.Seal(nil, nil, []byte(history), []byte(s.ID))
-	if _, err = tx.Exec(ctx, "ALTER ROLE "+pgx.Identifier{s.ID}.Sanitize()+" PASSWORD '"+hex.EncodeToString(target.secret(s.ID, "postgres"))+"'"); err != nil {
+	if _, err = tx.Exec(ctx, "ALTER ROLE "+pgx.Identifier{s.ID}.Sanitize()+" PASSWORD '"+roleVerifier(target.secret(s.ID, "postgres"))+"'"); err != nil {
 		return errors.New("aggiornamento ruolo del negozio fallito")
 	}
 	tag, err := tx.Exec(ctx, "UPDATE public.managed_shops SET stripe_credentials=$1,assisted_secret=$2,previous_keys=$3 WHERE id=$4", s.stripe, s.assistedSecret, previous, s.ID)
@@ -178,4 +182,24 @@ func (n *Network) rotateShop(ctx context.Context, tx pgx.Tx, target *Network, s 
 		return errKey
 	}
 	return nil
+}
+
+// PostgreSQL accepts a precomputed SCRAM verifier in CREATE/ALTER ROLE.
+// Our login passwords are hexadecimal ASCII and require no SASLprep conversion.
+func roleVerifier(secret []byte) string {
+	var salt [16]byte
+	rand.Read(salt[:])
+	const rounds = 4096
+	salted, err := pbkdf2.Key(sha256.New, hex.EncodeToString(secret), salt[:], rounds, 32)
+	if err != nil {
+		panic(err)
+	}
+	key := func(label string) []byte {
+		mac := hmac.New(sha256.New, salted)
+		mac.Write([]byte(label))
+		return mac.Sum(nil)
+	}
+	stored := sha256.Sum256(key("Client Key"))
+	encode := base64.StdEncoding.EncodeToString
+	return "SCRAM-SHA-256$4096:" + encode(salt[:]) + "$" + encode(stored[:]) + ":" + encode(key("Server Key"))
 }

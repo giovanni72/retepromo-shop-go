@@ -3,6 +3,7 @@ set -euo pipefail
 if ! command -v pg_dump >/dev/null && [[ -x /opt/homebrew/opt/libpq/bin/pg_dump ]]; then
     export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
 fi
+export NETWORK_TEST_ISOLATION="${NETWORK_TEST_ISOLATION:-development}"
 export POSTGRES_PASSWORD
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 container=$(docker run --rm -d -e POSTGRES_PASSWORD -e POSTGRES_DB=shop_network_test -p 127.0.0.1::5432 postgres:17-alpine)

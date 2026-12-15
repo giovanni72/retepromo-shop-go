@@ -1,37 +1,39 @@
 name: SaaS
 on:
-  pull_request:
-  push:
-  workflow_dispatch:
-  schedule:
-    - cron: '17 3 * * *'
+    pull_request:
+    push:
+    workflow_dispatch:
+    schedule:
+        - cron: '17 3 * * *'
 permissions:
-  contents: read
+    contents: read
 jobs:
-  integration:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: PostgreSQL client
-        run: |
-          if ! test -x /usr/lib/postgresql/17/bin/pg_dump; then
-            sudo apt-get update
-            sudo apt-get install -y postgresql-common ca-certificates
-            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-            sudo apt-get install -y postgresql-client-17
-          fi
-          /usr/lib/postgresql/17/bin/pg_dump --version
-          /usr/lib/postgresql/17/bin/pg_restore --version
-          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
-      - run: npm ci
-      - run: npm run build:ssr
-      - run: go vet ./...
-      - run: go test -count=1 ./...
+    integration:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 25
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: go.mod
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: npm
+            - name: PostgreSQL client
+              run: |
+                  if ! test -x /usr/lib/postgresql/17/bin/pg_dump; then
+                    sudo apt-get update
+                    sudo apt-get install -y postgresql-common ca-certificates
+                    sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+                    sudo apt-get install -y postgresql-client-17
+                  fi
+                  /usr/lib/postgresql/17/bin/pg_dump --version
+                  /usr/lib/postgresql/17/bin/pg_restore --version
+                  echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+            - run: npm ci
+            - run: npm run types:check
+            - run: node --test tests/*.test.mjs
+            - run: npm run build:ssr
+            - run: go vet ./...
+            - run: go test -count=1 ./...

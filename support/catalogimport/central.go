@@ -27,8 +27,8 @@ type CentralProduct struct {
 	ID                  int64
 	Item                Product
 	Brand               *centralBrand
-	colors              []centralColor
-	axisKinds           []string
+	Colors              []centralColor
+	AxisKinds           []string
 	TaxClass            CentralTaxClass
 	ManageStock         bool
 	Currency, PriceMode string
@@ -94,10 +94,10 @@ func (s CentralSource) export(ctx context.Context, id int64, sync *SyncOptions) 
 	}
 	for _, axis := range axes {
 		item.NamedAxes = append(item.NamedAxes, axis.Name)
-		result.axisKinds = append(result.axisKinds, axis.Kind)
+		result.AxisKinds = append(result.AxisKinds, axis.Kind)
 	}
 	if sync == nil || sync.Colors {
-		result.colors, err = exportColors(ctx, id, publish)
+		result.Colors, err = exportColors(ctx, id, publish)
 		if err != nil {
 			return result, err
 		}
@@ -197,7 +197,7 @@ func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
 			item.BrandID = &brandID
 		}
 		item.Variants = slices.Clone(item.Variants)
-		if err = resolveNamedOptions(tx, &item, p.axisKinds); err != nil {
+		if err = resolveNamedOptions(tx, &item, p.AxisKinds); err != nil {
 			return err
 		}
 		plan, err := planProduct(tx, item, map[string]bool{}, false)

@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -24,16 +25,21 @@ import (
 
 	"app/bootstrap"
 	"app/internal/shopmodules"
+	"app/models"
 	"app/services"
 	"app/support/catalogimport"
 	"app/support/errorjournal"
 	"app/support/media"
 )
 
+const ownerHeader = "X-Retepromo-Internal-Owner"
+const expiryHeader = "X-Retepromo-Internal-Expiry"
+
 type runtimeConfig struct {
-	Env    map[string]string
-	Stripe *shopmodules.TenantConnection
-	Socket string
+	Catalog string
+	Env     map[string]string
+	Stripe  *shopmodules.TenantConnection
+	Socket  string
 }
 
 func runShopRuntime() error {
@@ -47,14 +53,20 @@ func runShopRuntime() error {
 	defer cancel()
 	options, workerOptions := bootstrap.ShopOptions(), bootstrap.QueueWorkerOptions()
 	options.Env = env
+	adminOptions := bootstrap.AdminOptions()
+	access := &initialAccessLimit{}
+	adminOptions.Users = []laravel.UserProvider{laravel.Users[models.User](access)}
 	workerOptions.Env = env.With(map[string]string{"DB_MAX_CONNECTIONS": strconv.Itoa(env.Int("SHOP_BACKGROUND_POOL", 4))})
+	adminOptions.Env = workerOptions.Env
 	if env.Bool("SHOP_TRUST_PROXY", false) {
+		bootstrap.TrustReleaseProxy(&adminOptions)
 		bootstrap.TrustReleaseProxy(&options)
 	}
 	if writer := errorjournal.New(env).Start(); writer != nil {
 		defer writer.Close()
 		options.LogHandler = bootstrap.WithErrorJournal(writer)
 		workerOptions.LogHandler = options.LogHandler
+		adminOptions.LogHandler = options.LogHandler
 	}
 	shop, err := bootstrap.NewServer(options)
 	if err != nil {
@@ -67,7 +79,15 @@ func runShopRuntime() error {
 		return err
 	}
 	defer worker.Close()
-	pools := map[string]*sql.DB{"web": db.From(shop.Context(life)).Pool(), "worker": db.From(worker.Context(life)).Pool()}
+	admin, err := laravel.New(adminOptions)
+	if err != nil {
+		return err
+	}
+	defer admin.Close()
+	if spec.Catalog != "" {
+		services.From(admin.Context(life)).Central = services.RemoteCatalog(spec.Catalog)
+	}
+	pools := map[string]*sql.DB{"admin": db.From(admin.Context(life)).Pool(), "web": db.From(shop.Context(life)).Pool(), "worker": db.From(worker.Context(life)).Pool()}
 	if idle := env.Int("SHOPS_DB_IDLE_SECONDS", 0); idle > 0 {
 		for _, p := range pools {
 			p.SetConnMaxIdleTime(time.Duration(idle) * time.Second)
@@ -75,7 +95,7 @@ func runShopRuntime() error {
 	}
 	if spec.Stripe != nil {
 		client := spec.Stripe.Client()
-		for _, app := range []*laravel.App{shop, worker} {
+		for _, app := range []*laravel.App{shop, worker, admin} {
 			services.From(app.Context(life)).SetShopStripe(client)
 		}
 	}
@@ -130,6 +150,19 @@ func runShopRuntime() error {
 	server := http.Server{ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.RemoteAddr = r.Header.Get(peerHeader)
 		r.Header.Del(peerHeader)
+		owner, e1 := strconv.ParseInt(r.Header.Get(ownerHeader), 10, 64)
+		expires, e2 := strconv.ParseInt(r.Header.Get(expiryHeader), 10, 64)
+		r.Header.Del(ownerHeader)
+		r.Header.Del(expiryHeader)
+		if e1 != nil || e2 != nil {
+			http.Error(w, "invalid peer", 400)
+			return
+		}
+		if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
+			access.set(owner, time.Unix(expires, 0).UTC())
+			admin.ServeHTTP(w, r)
+			return
+		}
 		storefront.ServeHTTP(w, r)
 	})}
 	stopped := make(chan error, 1)
@@ -151,6 +184,7 @@ func runShopRuntime() error {
 	defer stop()
 	_ = server.Shutdown(deadline)
 	tasks.Wait()
+	_ = admin.WaitBackground(deadline)
 	_ = shop.WaitBackground(deadline)
 	_ = worker.WaitBackground(deadline)
 	return err

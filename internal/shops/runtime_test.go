@@ -106,7 +106,7 @@ func TestDatabaseBudget(t *testing.T) {
 		}
 	}
 	env := config.NewEnv(map[string]string{
-		"SHOPS_ADMIN_POOL": "3", "SHOPS_DB_IDLE_SECONDS": "45", "SHOPS_DB_BUDGET": "75",
+		"SHOPS_ADMIN_POOL": "3", "SHOPS_DB_IDLE_SECONDS": "45", "SHOPS_DB_BUDGET": "81",
 		"SHOPS_RUNTIME": `{"*":{"pool":6,"background_pool":2},"one.test":{"pool":8,"background_pool":2}}`,
 	})
 	limits, err := readPoolLimits(env)
@@ -133,7 +133,7 @@ func TestDatabaseBudget(t *testing.T) {
 	}
 	for _, domain := range []string{"one.test", "two.test", "three.test", "four.test", "five.test", "six.test"} {
 		o := n.options(domain)
-		usage.add(Pools{"web": pool(o.Pool), "worker": pool(o.BackgroundPool), "admin": pool(o.BackgroundPool)})
+		usage.add(Pools{"management": pool(1), "web": pool(o.Pool), "worker": pool(o.BackgroundPool), "admin": pool(o.BackgroundPool)})
 	}
 	if usage.limit != limits.budget || usage.open != 0 || usage.busy != 0 {
 		t.Fatal(usage)

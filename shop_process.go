@@ -13,10 +13,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"app/internal/shopmodules"
+	"app/internal/tenantbox"
+	laravel "go.laravel.com"
 	"go.laravel.com/config"
 )
 
@@ -24,10 +29,15 @@ const peerHeader = "X-Retepromo-Internal-Peer"
 
 type shopProcess struct {
 	child      atomic.Pointer[os.Process]
+	limits     tenantbox.Limits
+	files      tenantbox.Files
 	life       context.Context
 	spec       runtimeConfig
 	runtimeEnv []string
-	admin      http.Handler
+	control    *laravel.App
+	catalog    http.Handler
+	access     *initialAccessLimit
+	setupDone  func()
 	proxy      *httputil.ReverseProxy
 	transport  *http.Transport
 	online     atomic.Bool
@@ -36,12 +46,15 @@ type shopProcess struct {
 	done       chan struct{}
 }
 
-func newShopProcess(life context.Context, env *config.Env, admin http.Handler) *shopProcess {
-	p := &shopProcess{life: life, admin: admin, started: make(chan struct{})}
+func newShopProcess(life context.Context, env *config.Env, admin *laravel.App) *shopProcess {
+	p := &shopProcess{life: life, control: admin, started: make(chan struct{})}
 	// Never inherit the central environment, provisioning credentials or SHOPS_KEY.
+	if env.Bool("SHOP_ISOLATE", false) {
+		p.limits = tenantbox.Limits{CPUs: env.Int("SHOP_PARALLELISM", 2), MemoryMiB: env.Int("SHOP_MEMORY_MIB", 256)}
+	}
 	p.runtimeEnv = []string{"LANG=C", "PATH=" + os.Getenv("PATH"), "GOMAXPROCS=" + env.String("SHOP_PARALLELISM", "2"), "GOMEMLIMIT=" + env.String("SHOP_MEMORY_MIB", "256") + "MiB"}
 	p.spec.Env = make(map[string]string)
-	for _, key := range strings.Fields(`APP_ENV APP_NAME APP_URL APP_KEY APP_PREVIOUS_KEYS DATABASE_URL DB_MAX_CONNECTIONS
+	for _, key := range strings.Fields(`APP_ENV APP_NAME APP_URL APP_KEY SHOP_DECRYPT_KEYS DATABASE_URL DB_MAX_CONNECTIONS
  SHOP_BACKGROUND_POOL CATALOG_MEDIA_ROOT MANAGED_SHOP SHOP_OWNER_EMAIL SHOP_ALLOWED_MODULES SESSION_DRIVER
  CACHE_STORE QUEUE_CONNECTION MAIL_MAILER INERTIA_SSR INERTIA_SSR_URL OTEL_SDK_DISABLED SHOP_TRUST_PROXY
  SESSION_SECURE_COOKIE ERROR_JOURNAL_ENABLED ERROR_JOURNAL_MAX_FILES SHOP_MODULE_ROOT SHOPS_DB_IDLE_SECONDS`) {
@@ -60,10 +73,6 @@ func (p *shopProcess) stats() map[string]sql.DBStats {
 }
 
 func (p *shopProcess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
-		p.admin.ServeHTTP(w, r)
-		return
-	}
 	if !p.online.Load() {
 		unavailable(w)
 		return
@@ -80,7 +89,29 @@ func (p *shopProcess) prepare(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	p.spec.Socket = filepath.Join(dir, "web.sock")
+	sockets := filepath.Join(dir, "s")
+	if err = os.Mkdir(sockets, 0700); err != nil {
+		os.RemoveAll(dir)
+		return err
+	}
+	p.spec.Socket = filepath.Join(sockets, "web.sock")
+	if p.catalog != nil {
+		p.spec.Catalog = filepath.Join(dir, "catalog.sock")
+		listener, e := net.Listen("unix", p.spec.Catalog)
+		if e != nil {
+			os.RemoveAll(dir)
+			return e
+		}
+		server := &http.Server{Handler: p.catalog, ReadTimeout: 5 * time.Second, WriteTimeout: 40 * time.Second}
+		context.AfterFunc(p.life, func() { _ = server.Close() })
+		go func() { _ = server.Serve(listener) }()
+	}
+	if p.limits.CPUs > 0 {
+		if err = p.mounts(dir); err != nil {
+			os.RemoveAll(dir)
+			return err
+		}
+	}
 	p.transport = &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "unix", p.spec.Socket)
 	}, ResponseHeaderTimeout: 2 * time.Minute, IdleConnTimeout: 30 * time.Second}
@@ -94,6 +125,15 @@ func (p *shopProcess) prepare(ctx context.Context) error {
 			}
 		}
 		r.Out.Header.Set(peerHeader, r.In.RemoteAddr)
+		p.access.mu.RLock()
+		r.Out.Header.Set(ownerHeader, strconv.FormatInt(p.access.owner, 10))
+		r.Out.Header.Set(expiryHeader, strconv.FormatInt(p.access.expires.Unix(), 10))
+		p.access.mu.RUnlock()
+	}, ModifyResponse: func(res *http.Response) error {
+		if res.Request.Method == http.MethodPost && res.Request.URL.Path == "/admin/setup" && (res.StatusCode == 302 || res.StatusCode == 303) {
+			p.setupDone()
+		}
+		return nil
 	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) { unavailable(w) }}
 	ready := make(chan struct{}, 1)
 	p.done = make(chan struct{})
@@ -156,6 +196,10 @@ func (p *shopProcess) run(ready chan<- struct{}) {
 	cmd := exec.CommandContext(p.life, executable, "shop-runtime")
 	cmd.Env = p.runtimeEnv
 	cmd.Stderr = os.Stderr
+	if err = p.limits.Wrap(cmd, p.files); err != nil {
+		slog.Error("Isolamento negozio non disponibile", "error", err)
+		return
+	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return
@@ -210,4 +254,58 @@ func (p *shopProcess) run(ready chan<- struct{}) {
 			}
 		}
 	}
+}
+
+// Expose individual module sockets and approved files. Never mount the central
+// configuration, the full module tree, another shop, or a backup directory.
+func (p *shopProcess) mounts(run string) error {
+	work, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	media := p.spec.Env["CATALOG_MEDIA_ROOT"]
+	journal := filepath.Join(filepath.Dir(media), "error-journal")
+	shared := filepath.Join(filepath.Dir(filepath.Dir(media)), "shared-catalog")
+	for _, path := range []string{media, journal, shared} {
+		if err := os.MkdirAll(path, 0700); err != nil {
+			return err
+		}
+	}
+	files := tenantbox.Files{Work: work, Read: []string{filepath.Join(work, "public"), shared}, Write: []string{filepath.Dir(p.spec.Socket), media, journal}}
+	if p.spec.Catalog != "" {
+		files.Read = append(files.Read, p.spec.Catalog)
+	}
+	if p.spec.Stripe != nil {
+		files.Read = append(files.Read, filepath.Dir(p.spec.Stripe.Socket))
+	}
+	root := p.spec.Env["SHOP_MODULE_ROOT"]
+	if root != "" {
+		entries, err := shopmodules.Load(root)
+		if err != nil {
+			return err
+		}
+		allowed := strings.Split(p.spec.Env["SHOP_ALLOWED_MODULES"], ",")
+		var selected []shopmodules.Entry
+		for _, entry := range entries {
+			if !entry.Enabled || !slices.Contains(allowed, entry.ID) || shopmodules.Capability(entry.ID) == shopmodules.PaymentGateway {
+				continue
+			}
+			selected = append(selected, entry)
+			files.Read = append(files.Read, shopmodules.Directory(root, entry), filepath.Join(root, entry.ID+".token"), shopmodules.Socket(root, entry.ID))
+		}
+		private := filepath.Join(run, "modules")
+		if err = os.Mkdir(private, 0700); err != nil {
+			return err
+		}
+		if err = shopmodules.Save(private, selected); err != nil {
+			return err
+		}
+		files.Registry = filepath.Join(private, "registry.json")
+		files.Modules = root
+		for _, entry := range selected {
+			files.ModuleDirs = append(files.ModuleDirs, filepath.Join(root, entry.ID))
+		}
+	}
+	p.files = files
+	return nil
 }

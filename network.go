@@ -116,6 +116,7 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 	}
 	life, cancel := context.WithCancel(context.Background())
 	proc := newShopProcess(life, env, admin)
+	proc.access = access
 	closeAll := func() {
 		cancel()
 		proc.wait()
@@ -141,11 +142,18 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 		svc.ModuleCentral = catalogue.Client
 	}
 	svc.SetupComplete.Store(completed)
+	proc.setupDone = func() { svc.SetupComplete.Store(true) }
+	if svc.CentralEnabled() {
+		proc.catalog = svc.CatalogHandler(admin.Context)
+	}
+	management := db.From(adminContext).Pool()
+	management.SetMaxOpenConns(1)
+	management.SetMaxIdleConns(0)
 	opened = true
 	return &shops.Instance{
 		SetInitial: access.set,
 		SMTPReady:  func(ctx context.Context) bool { _, err := svc.SMTP.TestRevision(admin.Context(ctx)); return err == nil },
-		Pools:      shops.Pools{"admin": db.From(adminContext).Pool()},
+		Pools:      shops.Pools{"management": management},
 		SetStripe: func(client *shopmodules.PaymentClient) {
 			svc.SetShopStripe(client)
 			proc.spec.Stripe = client.TenantConnection()

@@ -115,12 +115,32 @@ Anche `SESSION_SECURE_COOKIE=true` sul centrale viene propagata.
 Il comando esige l’esclusiva e aggiorna in una transazione password PostgreSQL,
 credenziali assistite, segreti Stripe e impronta. Se la conferma del commit va
 persa, controlla la generazione in `managed_key_state` prima di procedere.
-Una rotazione completata richiede la nuova chiave. Le precedenti chiavi
-applicative, cifrate separatamente per negozio, restano leggibili attraverso
-`APP_PREVIOUS_KEYS` per decifrare i dati preesistenti. Conserva le vecchie
-chiavi principali fuori linea per i backup storici. In caso di compromissione
-revoca anche le credenziali esterne, invalida le sessioni e pianifica la
-ricifratura dei dati storici prima di ritirare le chiavi applicative precedenti.
+Una rotazione completata richiede la nuova chiave. Il negozio accetta subito
+solo firme e cookie generati con la chiave corrente. Avvisa i clienti che
+devono autenticarsi di nuovo e richiedere nuovi link di verifica. I processi
+HTTP non caricano lo storico in `APP_PREVIOUS_KEYS`. Fino al ritiro, i servizi
+che decifrano le credenziali e il worker possono leggere i dati precedenti.
+
+### Ritirare le chiavi precedenti
+
+1. Prima della manutenzione esegui un backup coordinato di registro, database e
+   configurazione privata. Archivia separatamente i segreti dei backup storici.
+   Svuota le code completando i lavori e risolvi i job falliti.
+2. Ferma web e scrittori. Esegui `./retepromo shops:retire-keys` con la nuova
+   `SHOPS_KEY` e la stessa configurazione della rotazione. Richiede l'esclusiva.
+3. Il comando ricifra le password SMTP, Koala e FTP e i link nelle ricevute,
+   invalida le sessioni dei negozi interessati e rimuove lo storico cifrato dal
+   registro. La transazione è per negozio. In caso di errore correggi la causa
+   e ripeti il comando. I negozi completati sono già aggiornati e i dati
+   ricifrati prima di un'interruzione rimangono leggibili.
+4. Verifica che `SELECT count(*) FROM managed_shops WHERE previous_keys IS NOT NULL`
+   restituisca zero. Riavvia i servizi e verifica tutti i domini. Dopo una
+   compromissione revoca anche le credenziali esterne e valuta i backup e i
+   log precedenti. Non riutilizzare una chiave di rete precedente.
+
+La creazione e la rotazione dei ruoli PostgreSQL inviano al server un
+verificatore SCRAM-SHA-256 con sale casuale. Proteggi anche i log DDL che
+possono contenere il verificatore. Usa autenticazione PostgreSQL SCRAM.
 
 ## Dati e moduli
 
@@ -133,14 +153,37 @@ La registrazione avviene solo dopo creazione del database da `template0`,
 migrazioni e generazione del codice. Il ruolo e il database di ciascun negozio
 hanno lo stesso identificativo casuale. I media risiedono sotto
 `SHOPS_ROOT/<id>/media`. Le sessioni, le cache e le code usano il database
-del rispettivo negozio. Ogni vetrina ha un processo figlio con worker e scheduler,
-un socket Unix privato e un canale per configurazione e stato. Il figlio riceve
-la configurazione del proprio negozio. Il centrale conserva routing, pannelli
-admin, migrazioni e accesso al catalogo condiviso. Se un figlio termina,
+del rispettivo negozio. Ogni negozio ha un processo figlio per vetrina, pannello
+amministrativo, worker e scheduler. Il centrale conserva routing, migrazioni,
+gestione dell'account iniziale e controllo della rete. Un socket Unix dedicato
+espone le operazioni del catalogo pubblico ai soli negozi abilitati.
+Se un figlio termina,
 il centrale ritenta dopo 1, 2, 4 secondi e così via fino a 30 secondi.
 Il registro degli errori del singolo negozio raccoglie gli errori delle sue
 applicazioni in `SHOPS_ROOT/<id>/error-journal`. Rispetta `ERROR_JOURNAL_ENABLED`
 e `ERROR_JOURNAL_MAX_FILES`, mantenendo separato il percorso del centrale.
+
+### Isolamento dei processi Linux
+
+Il valore predefinito `SHOPS_ISOLATION=linux` richiede binari Linux statici
+(`CGO_ENABLED=0`), Bubblewrap con supporto per `--disable-userns`, namespace
+utente abilitati, systemd utente con `XDG_RUNTIME_DIR` e controller cgroup v2
+CPU, memoria e PID delegati. Avvia il servizio dalla directory della release
+con `public/` disponibile. Verifica prima del passaggio sullo stesso host e
+con lo stesso utente tramite `TEST_LINUX_ISOLATION=1 CGO_ENABLED=0 go test -count=1 ./internal/tenantbox`.
+Per l'integrazione completa su Linux usa
+`NETWORK_TEST_ISOLATION=linux CGO_ENABLED=0 bash scripts/test-shop-network.sh`.
+
+Ogni processo ha namespace utente, PID e filesystem separati. L'UID interno
+65534 è mappato sull'utente del servizio. Non vengono creati account Unix
+permanenti. Il figlio vede i propri media e log, i file pubblici, il catalogo
+condiviso in lettura e i moduli assegnati. La rete resta condivisa con l'host.
+Stripe ha una sandbox dedicata con 128 MiB e una CPU. Il servizio non ripiega
+automaticamente sulla modalità di sviluppo se manca un prerequisito.
+
+Solo per test e sviluppo HTTP su loopback, localhost o domini .test puoi
+scegliere `SHOPS_ISOLATION=development`. Questa opzione disabilita sandbox e
+quote del kernel. La suite portabile la seleziona esplicitamente.
 
 Puoi scegliere i moduli alla creazione e aggiungerli in seguito. I negozi condividono i
 binari dei moduli abilitati sul server. L’accesso a Moduli, Aggiornamenti
@@ -204,6 +247,10 @@ Il servizio web avvia il binario installato con un processo, un socket privato e
 un token distinti per negozio. Dopo l’avvio il supervisore verifica Stripe ogni
 dieci secondi. Dopo tre controlli falliti o un’uscita inattesa riprova con
 attesa progressiva da 1 a 30 secondi, verificando pacchetto e versione.
+Se il pacchetto non corrisponde il pannello segnala il blocco e il journal
+registra una sola segnalazione per episodio. Il supervisore ricontrolla ogni
+30 secondi. Ripristina la versione approvata oppure usa l'aggiornamento dal
+pannello Moduli del centrale che riavvia i servizi in modo coordinato.
 Il registro centrale conserva le chiavi cifrate
 con AES-GCM e una chiave derivata da `SHOPS_KEY` e dall’identificativo del negozio.
 La riattivazione recupera la configurazione salvata. Per ruotare le chiavi dello
@@ -331,12 +378,12 @@ SHOPS_RUNTIME='{"*":{"pool":4,"ssr":true,"concurrency":16},"negozio1.localhost":
 SHOPS_CENTRAL_CONCURRENCY=24
 ```
 
-- `pool` indica il massimo di connessioni web del negozio (1–1000, assente o 0 vale 4). Per admin e worker `background_pool` imposta separatamente lo stesso massimo per ciascuno (1–4, assente o 0 usa il minore fra `pool` e 4). Per il centrale resta `DB_MAX_CONNECTIONS`. Somma i massimi di tutti i processi, comprese le repliche, lasciando margine per manutenzione e altri client PostgreSQL. Sei secondari da 8+4+4 possono già richiedere 96 connessioni.
+- `pool` indica il massimo di connessioni web del negozio (1–1000, assente o 0 vale 4). Per admin e worker `background_pool` imposta separatamente lo stesso massimo per ciascuno (1–4, assente o 0 usa il minore fra `pool` e 4). Per il centrale resta `DB_MAX_CONNECTIONS`. Somma i massimi di tutti i processi, comprese le repliche, lasciando margine per manutenzione e altri client PostgreSQL. Aggiungi una connessione per negozio per la gestione e il ponte del catalogo. Sei secondari da 8+4+4+1 possono richiedere 102 connessioni.
 - `ssr` abilita Inertia sul singolo dominio. Il centrale usa `INERTIA_SSR`. Tutti i domini abilitati usano lo stesso renderer indicato da `INERTIA_SSR_URL`, normalmente su loopback alla porta 13714. Avvia il servizio della release e verifica sia `/health` del renderer sia l'HTML di ogni dominio.
 - `SHOPS_SSR_TIMEOUT_MS` limita l’attesa del renderer condiviso in modalità SaaS (50–5000 ms, predefinito 1200). Un endpoint su loopback per dominio separa i contatori e i timeout, senza cambiare il client HTTP globale. Dopo tre errori consecutivi sullo stesso dominio il rendering passa al browser per dieci secondi. Una sola richiesta prova il recupero. Il journal riporta `ssr_fallbacks` per dominio. Il server Vite di sviluppo resta escluso.
 - `concurrency` e `SHOPS_CENTRAL_CONCURRENCY` limitano GET e HEAD per processo e dominio, inclusi gli asset gestiti da Go. Il limite predefinito è 16 per negozio e 24 per il centrale. Zero disattiva il limite, il massimo è 10000. Le sonde sotto `/health/` sono escluse. La coda ammette fino a quattro volte il limite per due secondi, poi risponde HTTP 429 con `Retry-After: 1`. Le scritture restano fuori dal limite.
 - Ogni 30 secondi il web scrive `SaaS traffic` nel journal per dominio. Durata media e massima includono la coda, P95 e P99 usano fino alle ultime 2048 risposte della finestra, in microsecondi. Sono disponibili richieste attive, picco, attese e rifiuti. Per ogni pool, `open`, `busy` e `limit` sono istantanei, `waits` e `wait_ms` cumulativi dalla creazione del pool. Le statistiche dei processi figli sono campionate ogni cinque secondi.
-- `parallelism` imposta `GOMAXPROCS` per il figlio (1–1024, predefinito 2). `memory_mib` imposta `GOMEMLIMIT` (32–1048576 MiB, predefinito 256). Sono parametri del runtime Go. Le quote rigide richiedono limiti del sistema operativo. Il renderer Node rimane condiviso.
+- `parallelism` imposta `GOMAXPROCS` per il figlio (1–1024, predefinito 2). `memory_mib` imposta `GOMEMLIMIT` (32–1048576 MiB, predefinito 256). In modalità Linux systemd applica anche CPUQuota pari al 100% per ogni CPU, MemoryMax pari a memory_mib, zero swap e 256 task per processo. Il renderer Node rimane condiviso.
 
 ### Limiti del processo web SaaS
 
@@ -344,7 +391,7 @@ SHOPS_CENTRAL_CONCURRENCY=24
 - `SHOPS_DB_IDLE_SECONDS` (1–86400) rilascia le connessioni inattive dei pool predefiniti del processo web dopo il tempo indicato. Zero conserva il comportamento del framework. I servizi esterni delle code e dello scheduler leggono le loro impostazioni.
 - `SHOPS_DB_BUDGET=auto` riserva ai pool il 75% delle connessioni PostgreSQL non riservate. Un valore esplicito (1–100000) abilita il riepilogo `SaaS database pools` ogni 30 secondi. Zero lo disattiva. Il conteggio somma i massimi configurati dei pool predefiniti del processo web centrale e dei negozi caricati, compresi i worker interni. Se il margine è negativo, il journal emette un avviso. Il centrale rifiuta nuove creazioni che supererebbero il budget, contando anche i negozi registrati indisponibili e le prenotazioni in coda. I negozi già registrati continuano ad avviarsi. Zero disattiva anche il controllo preventivo.
 - Fuori da questo budget considera due connessioni dedicate ai lock, fino a tre connessioni del pool del registro e le ulteriori connessioni temporanee delle operazioni di gestione.
-- Prima di aggiungere un dominio riserva spazio per altri processi, provisioning, repliche, sovrapposizioni durante i riavvii e utenze riservate. Un profilo di dominio con `pool=6` e `background_pool=2` aggiunge fino a 10 connessioni per processo web.
+- Prima di aggiungere un dominio riserva spazio per altri processi, provisioning, repliche, sovrapposizioni durante i riavvii e utenze riservate. Un profilo di dominio con `pool=6` e `background_pool=2` aggiunge fino a 11 connessioni per processo web.
 
 ### PgBouncer
 

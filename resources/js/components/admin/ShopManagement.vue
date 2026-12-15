@@ -3,7 +3,13 @@ import { computed, ref, watch } from 'vue';
 import Button from '../Button.vue';
 import { jsonRequest } from '../../types/requests';
 
-type State = { modules: string[]; revision: number; stripeConfigured: boolean; stripeUnavailable?: boolean };
+type State = {
+    modules: string[];
+    revision: number;
+    stripeConfigured: boolean;
+    stripeUnavailable?: boolean;
+    stripePackageBlocked?: boolean;
+};
 type Change = {
     id: number;
     at: string;
@@ -154,7 +160,11 @@ async function submit() {
         >
             <fieldset v-if="action === 'modules'" class="grid min-w-0 gap-3" :disabled="busy">
                 <legend class="mb-2 break-all font-semibold">Moduli di {{ store.domain }}</legend>
-                <p v-if="store.stripeUnavailable" class="text-red-700">
+                <p v-if="store.stripePackageBlocked" class="text-red-700">
+                    Il pacchetto Stripe è cambiato o non è verificabile. Ripristina la versione approvata o completa
+                    l’aggiornamento dal pannello Moduli del centrale.
+                </p>
+                <p v-else-if="store.stripeUnavailable" class="text-red-700">
                     Stripe non operativo. Controlla pacchetto e credenziali.
                 </p>
                 <label

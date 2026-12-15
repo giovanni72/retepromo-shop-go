@@ -63,9 +63,12 @@ func run() error {
 	}
 	if len(os.Args) > 1 && os.Args[1] != "serve" {
 		switch os.Args[1] {
-		case "shops:rotate-key":
+		case "shops:rotate-key", "shops:retire-keys":
 			if len(os.Args) != 2 || !env.Bool("SHOPS_ENABLED", false) {
 				return fmt.Errorf("serve la modalità SaaS e nessun argomento")
+			}
+			if os.Args[1] == "shops:retire-keys" {
+				return shops.RetireKeys(context.Background(), env)
 			}
 			return shops.RotateKey(context.Background(), env, os.Getenv("SHOPS_NEXT_KEY"))
 		case "queue:work":

@@ -17,7 +17,7 @@ func TestProfileInheritanceAndReservation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := Network{life: t.Context(), settings: settings, centralCost: 13, limits: poolLimits{budget: 25}, provisions: map[string]*provisionTask{}}
+	n := Network{life: t.Context(), settings: settings, centralCost: 13, limits: poolLimits{budget: 26}, provisions: map[string]*provisionTask{}}
 	if a, b := n.options("a.test"), n.options("b.test"); !a.SSR || a.BackgroundPool != 2 || b.SSR || b.Concurrency != 0 || b.Pool != 6 {
 		t.Fatal(a, b)
 	}

@@ -65,7 +65,7 @@ func (Modules) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Invalid("modules", "Assegnazione non riuscita. Ricarica l’elenco dei negozi.")
 	}
-	return web.JSON(map[string]any{"modules": shop.Modules, "revision": shop.Revision, "stripeConfigured": shop.StripeConfigured, "stripeUnavailable": shop.StripeUnavailable}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"modules": shop.Modules, "revision": shop.Revision, "stripeConfigured": shop.StripeConfigured, "stripeUnavailable": shop.StripeUnavailable, "stripePackageBlocked": shop.StripePackageBlocked}).WithHeader("Cache-Control", "no-store")
 }
 
 func (Deletions) Store(r *web.Request) *web.Response {

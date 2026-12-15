@@ -99,11 +99,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil || id <= 0 || !svc.CentralEnabled() {
 		return web.Abort(404)
 	}
-	path, err := svc.Central.Thumbnail(r, id)
+	data, err := svc.Central.Thumbnail(r, id)
 	if err != nil {
 		return web.Abort(404)
 	}
-	return web.File(path).WithHeader("Content-Type", "image/png").WithHeader("Cache-Control", "private, max-age=120").WithHeader("X-Content-Type-Options", "nosniff")
+	return web.Text(string(data)).WithHeader("Content-Type", "image/png").WithHeader("Cache-Control", "private, max-age=120").WithHeader("X-Content-Type-Options", "nosniff")
 }
 
 func Store(r *web.Request) *web.Response {

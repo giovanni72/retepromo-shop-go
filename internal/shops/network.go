@@ -55,21 +55,22 @@ type Store struct {
 	assistedSecret []byte
 	SMTPReady      bool `json:"smtpReady"`
 
-	stripe            []byte
-	StripeConfigured  bool           `json:"stripeConfigured"`
-	StripeUnavailable bool           `json:"stripeUnavailable,omitempty"`
-	Revision          int64          `json:"revision"`
-	Removal           string         `json:"removal,omitempty"`
-	Reference         string         `json:"reference"`
-	Database          DatabaseReport `json:"database"`
-	AssistedOwnerID   int64          `json:"-"`
-	Status            string         `json:"status"`
-	ID                string         `json:"-"`
-	Domain            string         `json:"domain"`
-	Name              string         `json:"name"`
-	Email             string         `json:"email"`
-	Modules           []string       `json:"modules"`
-	URL               string         `json:"url"`
+	stripe               []byte
+	StripeConfigured     bool           `json:"stripeConfigured"`
+	StripePackageBlocked bool           `json:"stripePackageBlocked,omitempty"`
+	StripeUnavailable    bool           `json:"stripeUnavailable,omitempty"`
+	Revision             int64          `json:"revision"`
+	Removal              string         `json:"removal,omitempty"`
+	Reference            string         `json:"reference"`
+	Database             DatabaseReport `json:"database"`
+	AssistedOwnerID      int64          `json:"-"`
+	Status               string         `json:"status"`
+	ID                   string         `json:"-"`
+	Domain               string         `json:"domain"`
+	Name                 string         `json:"name"`
+	Email                string         `json:"email"`
+	Modules              []string       `json:"modules"`
+	URL                  string         `json:"url"`
 }
 
 type Instance struct {
@@ -108,6 +109,7 @@ type Network struct {
 	retries      map[string]time.Time
 	stripeMu     sync.Mutex
 
+	isolate                                                bool
 	trustedProxy, secureCookie, skipBackup, disableJournal bool
 	journalDays                                            int
 	ssrTimeout                                             string
@@ -150,12 +152,12 @@ func Domain(raw string) (string, error) {
 }
 
 func New(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
-	return start(ctx, env, open, false, "")
+	return start(ctx, env, open, false, nil)
 }
 func NewServing(ctx context.Context, env *config.Env, open Factory) (*Network, error) {
-	return start(ctx, env, open, true, "")
+	return start(ctx, env, open, true, nil)
 }
-func start(ctx context.Context, env *config.Env, open Factory, async bool, nextKey string) (*Network, error) {
+func start(ctx context.Context, env *config.Env, open Factory, async bool, maintenance func(context.Context, *Network) error) (*Network, error) {
 	limits, err := readPoolLimits(env)
 	if err != nil {
 		return nil, err
@@ -200,7 +202,12 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, nextK
 	if skipBackup && (origin.Scheme != "http" || (origin.Hostname() != "localhost" && !net.ParseIP(origin.Hostname()).IsLoopback())) {
 		return nil, errors.New("SHOPS_SKIP_LOCAL_BACKUP richiede HTTP su loopback")
 	}
+	isolation := env.String("SHOPS_ISOLATION", "linux")
+	if isolation != "linux" && !(isolation == "development" && origin.Scheme == "http" && (origin.Hostname() == "localhost" || net.ParseIP(origin.Hostname()).IsLoopback() || strings.HasSuffix(origin.Hostname(), ".test"))) {
+		return nil, errors.New("SHOPS_ISOLATION richiede linux oppure development su HTTP locale")
+	}
 	n := &Network{
+		isolate:        isolation == "linux",
 		trustedProxy:   env.String(releaseproxy.ConfigEnv, "") != "",
 		secureCookie:   origin.Scheme == "https" || env.Bool("SESSION_SECURE_COOKIE", false),
 		skipBackup:     skipBackup,
@@ -252,8 +259,8 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, nextK
 	if err = n.verifyKey(ctx); err != nil {
 		return nil, err
 	}
-	if nextKey != "" {
-		return nil, n.rotate(ctx, nextKey)
+	if maintenance != nil {
+		return nil, maintenance(ctx, n)
 	}
 	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret,previous_keys FROM public.managed_shops")
 	if err != nil {
@@ -315,7 +322,7 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 		s.Database.Failure = "Archivio delle chiavi applicative non leggibile."
 		return nil, err
 	}
-	env, renderer, err := OpenRenderer(n.environment(*s).With(map[string]string{"APP_PREVIOUS_KEYS": previous}))
+	env, renderer, err := OpenRenderer(n.environment(*s).With(map[string]string{"SHOP_DECRYPT_KEYS": previous}))
 	if err != nil {
 		return nil, err
 	}
@@ -407,6 +414,7 @@ func (n *Network) List(ctx context.Context) []Store {
 			}
 			if site.stripeClient != nil {
 				stores[i].StripeUnavailable = site.stripeClient.Ready(ctx) != nil
+				stores[i].StripePackageBlocked = site.stripeClient.PackageBlocked()
 			}
 			if s.Status != "active" || s.AssistedOwnerID == 0 {
 				return
@@ -517,6 +525,7 @@ func (n *Network) environment(s Store) *config.Env {
 	if ssr && n.ssrURL != "" {
 		values["INERTIA_SSR_URL"] = n.ssrURL
 	}
+	values["SHOP_ISOLATE"] = strconv.FormatBool(n.isolate)
 	values["SHOP_PARALLELISM"] = strconv.Itoa(opts.Parallelism)
 	values["SHOP_MEMORY_MIB"] = strconv.Itoa(opts.MemoryMiB)
 	values["SHOPS_DB_IDLE_SECONDS"] = strconv.Itoa(n.limits.idleSeconds)
@@ -665,7 +674,7 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance) (
 	if err = os.Mkdir(filepath.Join(dir, "media"), 0700); err != nil {
 		return Store{}, "", err
 	}
-	if _, err = conn.Exec(ctx, "CREATE ROLE "+s.ID+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"+hex.EncodeToString(n.secret(s.ID, "postgres"))+"'"); err != nil {
+	if _, err = conn.Exec(ctx, "CREATE ROLE "+s.ID+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"+roleVerifier(n.secret(s.ID, "postgres"))+"'"); err != nil {
 		return Store{}, "", errors.New("creazione ruolo fallita")
 	}
 	role = true

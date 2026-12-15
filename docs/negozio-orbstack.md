@@ -168,6 +168,14 @@ orb -m ubuntu journalctl --user -u rp-shop-koala.service -u rp-shop-koala-queue.
 
 ## Aggiornamenti
 
+Per passare dalla 117 al codice con [isolamento Linux](negozi.md#isolamento-dei-processi-linux)
+verifica Bubblewrap, systemd utente e le quote prima di fermare i servizi.
+Compila i binari Linux con `CGO_ENABLED=0`. L'amministrazione di ciascun negozio
+passa nel processo del negozio. Il nuovo conteggio include una connessione
+di gestione per secondario. Con i profili indicati sopra, cinque secondari
+richiedono 70 connessioni inclusi i pool centrali e sei ne richiedono 81.
+Con il budget di 75 la sesta creazione viene quindi bloccata.
+
 La VM continua a eseguire la release attiva dopo un cambio di ramo o un push.
 Per aggiornarla segui la procedura dei [pacchetti firmati](../README.md#pacchetti-applicativi-firmati)
 con canale `preview`, sequenza crescente e chiave pubblica locale `release.pub.pem`.

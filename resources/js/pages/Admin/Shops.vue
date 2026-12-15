@@ -13,6 +13,7 @@ type Store = {
     revision: number;
     stripeConfigured: boolean;
     stripeUnavailable?: boolean;
+    stripePackageBlocked?: boolean;
     reference: string;
     removal?: string;
     status: 'setup' | 'assisted' | 'active' | 'unavailable';

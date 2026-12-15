@@ -33,6 +33,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminsetup"
+	"app/support/appsecrets"
 )
 
 func TestMain(m *testing.M) {
@@ -86,6 +87,7 @@ func TestShopNetwork(t *testing.T) {
 		"APP_ENV": "production", "BCRYPT_ROUNDS": "4", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"DATABASE_URL": dsn, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"),
 		"RELEASE_PROXY_CONFIG": "test",
+		"SHOPS_ISOLATION":      os.Getenv("NETWORK_TEST_ISOLATION"),
 		"SHOPS_ROOT":           t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"SHOPS_PROVISION_URL": provisionURL.String(), "INERTIA_SSR": "false",
 		"SESSION_DRIVER": "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
@@ -807,6 +809,18 @@ func TestShopNetwork(t *testing.T) {
 	if len(encrypted) == 0 || strings.Contains(string(encrypted)+body+request("central.test", "/admin/shops", nil, 200), keys["secret"]) {
 		t.Fatal("segreti Stripe non protetti")
 	}
+	oldShopEnv := config.NewEnv(monitored.Load().spec.Env)
+	const purpose = "smtp-credentials:v1"
+	oldSMTP := appsecrets.FromEnv(oldShopEnv, purpose)
+	oldCipher := oldSMTP.EncryptString("smtp-fixture")
+	shopDB, err := pgx.Connect(ctx, oldShopEnv.String("DATABASE_URL", ""))
+	check(err)
+	_, err = shopDB.Exec(ctx, "UPDATE store_smtp_settings SET password_ciphertext=$1 WHERE id=1", oldCipher)
+	check(err)
+	check(shopDB.Close(ctx))
+	if shops.RetireKeys(ctx, env) == nil {
+		t.Fatal("ritiro con rete in esecuzione")
+	}
 	nextKey := crypt.GenerateKey(crypt.AES256CBC)
 	if shops.RotateKey(ctx, env, nextKey) == nil {
 		t.Fatal("rotazione con servizio attivo")
@@ -835,12 +849,46 @@ func TestShopNetwork(t *testing.T) {
 	check(err)
 	restart()
 	request("secondo.test", "/", nil, 503)
-	request("uno.central.test", "/admin", nil, 200)
+	request("uno.central.test", "/admin", nil, 302)
+	request("uno.central.test", "/admin/login", map[string]any{"email": "owner@uno.test", "password": password}, 302)
 	n.Close()
 	n = nil
 	_, err = db.Exec(ctx, "UPDATE managed_shops SET previous_keys=$1 WHERE domain='secondo.test'", archive)
 	check(err)
+	newShopEnv := config.NewEnv(monitored.Load().spec.Env)
+	if len(newShopEnv.List("SHOP_DECRYPT_KEYS")) != 2 || len(newShopEnv.List("APP_PREVIOUS_KEYS")) != 0 {
+		t.Fatal("chiavi precedenti HTTP")
+	}
+	newDB, err := pgx.Connect(ctx, newShopEnv.String("DATABASE_URL", ""))
+	check(err)
+	_, err = newDB.Exec(ctx, "UPDATE store_smtp_settings SET password_ciphertext='damaged' WHERE id=1")
+	check(err)
+	if shops.RetireKeys(ctx, env) == nil {
+		t.Fatal("ritiro senza decifratura")
+	}
+	_, err = newDB.Exec(ctx, "UPDATE store_smtp_settings SET password_ciphertext=$1 WHERE id=1", oldCipher)
+	check(err)
+	check(shops.RetireKeys(ctx, env))
+	check(shops.RetireKeys(ctx, env))
+	var resealed string
+	check(newDB.QueryRow(ctx, "SELECT password_ciphertext FROM store_smtp_settings WHERE id=1").Scan(&resealed))
+	current := appsecrets.FromEnv(newShopEnv.With(map[string]string{"SHOP_DECRYPT_KEYS": ""}), purpose)
+	if plain, e := current.DecryptString(resealed); e != nil || plain != "smtp-fixture" {
+		t.Fatal("credenziali SMTP non recuperate")
+	}
+	if _, e := oldSMTP.DecryptString(resealed); e == nil {
+		t.Fatal("credenziali SMTP ancora cifrate con chiave precedente")
+	}
+	check(newDB.Close(ctx))
+	var remaining int
+	check(db.QueryRow(ctx, "SELECT COUNT(*) FROM managed_shops WHERE previous_keys IS NOT NULL").Scan(&remaining))
+	if remaining != 0 {
+		t.Fatal("chiavi precedenti non ritirate")
+	}
 	restart()
+	for _, host := range []string{"uno.central.test", "secondo.test"} {
+		request(host, "/admin/login", map[string]any{"email": "owner@uno.test", "password": password}, 302)
+	}
 	for _, s := range n.List(ctx) {
 		if s.Status == "unavailable" || s.Reference == refs[s.Domain] || s.StripeUnavailable {
 			t.Fatal("rotazione incompleta", s.Domain)
@@ -850,7 +898,7 @@ func TestShopNetwork(t *testing.T) {
 	request(assisted, webhook, map[string]any{}, 400)
 	request("uno.central.test", "/admin", nil, 200)
 	process := monitored.Load()
-	adminApp := process.admin.(*laravel.App)
+	adminApp := process.control
 	laravel.Report(adminApp.Context(ctx), errors.New("verifica-journal-negozio"))
 	deadlineJournal := time.Now().Add(4 * time.Second)
 	for !strings.Contains(request("uno.central.test", "/admin/error-logs", nil, 200), "verifica-journal-negozio") {
@@ -864,6 +912,11 @@ func TestShopNetwork(t *testing.T) {
 	}
 	child := process.child.Load()
 	check(child.Kill())
+	deadlineDown := time.Now().Add(4 * time.Second)
+	for process.online.Load() && time.Now().Before(deadlineDown) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	request("uno.central.test", "/admin", nil, 503)
 	request(assisted, webhook, map[string]any{}, 400)
 	waitChild := time.Now().Add(10 * time.Second)
 	for process.child.Load() == child || !process.online.Load() {

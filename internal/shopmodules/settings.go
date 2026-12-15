@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+
+	"app/internal/tenantbox"
 )
 
 func BindSettings(root string, entry Entry, path string) (*Binding, error) {
@@ -122,10 +124,16 @@ func VerifySettings(dir string, env []string, policy Policy) error {
 }
 
 func describe(dir, flag string, env []string, value any) error {
+	return describeInBox(dir, flag, env, value, tenantbox.Limits{})
+}
+func describeInBox(dir, flag string, env []string, value any, limits tenantbox.Limits) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, filepath.Join(dir, Executable), flag)
 	command.Dir, command.Env = dir, env
+	if err := limits.Wrap(command, tenantbox.Files{}); err != nil {
+		return err
+	}
 	var output boundedOutput
 	command.Stdout = &output
 	command.WaitDelay = time.Second

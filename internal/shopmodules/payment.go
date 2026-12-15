@@ -117,6 +117,7 @@ type paymentResponse struct {
 
 type PaymentClient struct {
 	tenantSocket   string
+	packageBlocked atomic.Bool
 	token          string
 	expect         Health
 	client         *http.Client
@@ -170,6 +171,8 @@ func (c *PaymentClient) AllowsReturnURL(raw string) bool {
 	return err == nil && origin.Hostname() != "" && origin.User == nil &&
 		(origin.Scheme == "https" || (c.expect.Policy.AllowHTTP && origin.Scheme == "http"))
 }
+
+func (c *PaymentClient) PackageBlocked() bool { return c.packageBlocked.Load() }
 
 func (c *PaymentClient) Version() string { return c.expect.Descriptor.Version }
 

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"app/internal/tenantbox"
 )
 
 func TestTenantStripeSupervisorRestartsAndStops(t *testing.T) {
@@ -33,7 +35,7 @@ func TestTenantStripeSupervisorRestartsAndStops(t *testing.T) {
 	}
 	binding := TenantConnection{Socket: socket, Token: token, Expect: Health{Descriptor: Descriptor{ID: Stripe, Version: "1.0.0", Protocol: Protocol, Capability: PaymentGateway}, Policy: policy}}
 	client := binding.Client()
-	launch := func() (*exec.Cmd, error) { return launchStripe(dir, socket, token, env) }
+	launch := func() (*exec.Cmd, error) { return launchStripe(dir, socket, token, env, tenantbox.Limits{}) }
 	first, err := launch()
 	if err != nil {
 		t.Fatal(err)
@@ -62,4 +64,20 @@ func TestTenantStripeSupervisorRestartsAndStops(t *testing.T) {
 	}
 	cancel()
 	wait(done)
+}
+
+func TestStripePackageRequiresApprovedIdentity(t *testing.T) {
+	expected := Entry{ID: Stripe, Version: "1.0.0", Digest: "original"}
+	client := new(PaymentClient)
+	for _, changed := range []Entry{{ID: Stripe, Version: "1.0.1", Digest: "original"}, {ID: Stripe, Version: "1.0.0", Digest: "different"}} {
+		if client.acceptPackage(expected, changed, nil) || !client.PackageBlocked() {
+			t.Fatal("pacchetto non approvato")
+		}
+	}
+	if client.acceptPackage(expected, expected, ErrUnavailable) || !client.PackageBlocked() {
+		t.Fatal("pacchetto non verificato")
+	}
+	if !client.acceptPackage(expected, expected, nil) || client.PackageBlocked() {
+		t.Fatal("ripristino ignorato")
+	}
 }

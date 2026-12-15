@@ -2,6 +2,7 @@ package shopmodules
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -9,7 +10,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"app/internal/tenantbox"
 )
+
+var errStripePackage = errors.New("pacchetto Stripe del negozio modificato o non verificabile")
 
 // TenantStripe contains only the credentials supplied for one managed shop.
 type TenantStripe struct {
@@ -39,7 +44,7 @@ func InstalledStripe(root string) (Entry, error) {
 }
 
 // Use the verified executable only. Never reuse the central binding, token or socket.
-func StartTenantStripe(ctx context.Context, root string, keys TenantStripe) (*PaymentClient, func(), error) {
+func StartTenantStripe(ctx context.Context, root string, keys TenantStripe, limits tenantbox.Limits) (*PaymentClient, func(), error) {
 	entry, err := InstalledStripe(root)
 	if err != nil {
 		return nil, nil, err
@@ -51,8 +56,9 @@ func StartTenantStripe(ctx context.Context, root string, keys TenantStripe) (*Pa
 			return nil, nil, ErrUnavailable
 		}
 	}
-	policy, err := checkPolicy(dir, env)
-	if err != nil || !strings.HasPrefix(policy.Scope, keys.Account+":") {
+	var policy Policy
+	err = describeInBox(dir, "--describe-config", env, &policy, limits)
+	if err != nil || !policy.Valid() || !strings.HasPrefix(policy.Scope, keys.Account+":") {
 		return nil, nil, ErrUnavailable
 	}
 	if entry.Settings != nil && (strings.HasPrefix(entry.Settings.Policy.Scope, keys.Account+":") || keys.Publishable != "" && entry.Settings.Policy.ElementsKey == keys.Publishable) {
@@ -73,10 +79,10 @@ func StartTenantStripe(ctx context.Context, root string, keys TenantStripe) (*Pa
 		Descriptor: Descriptor{ID: Stripe, Version: entry.Version, Protocol: Protocol, Capability: PaymentGateway}, Policy: policy}}
 	launch := func() (*exec.Cmd, error) {
 		current, err := InstalledStripe(root)
-		if err != nil || current.Digest != entry.Digest || current.Version != entry.Version || Directory(root, current) != dir {
-			return nil, ErrUnavailable
+		if !client.acceptPackage(entry, current, err) {
+			return nil, errStripePackage
 		}
-		return launchStripe(dir, socket, token, env)
+		return launchStripe(dir, socket, token, env, limits)
 	}
 	proc, err := launch()
 	if err != nil {
@@ -105,7 +111,14 @@ func StartTenantStripe(ctx context.Context, root string, keys TenantStripe) (*Pa
 	return nil, nil, ErrUnavailable
 }
 
+func (c *PaymentClient) acceptPackage(expected, current Entry, err error) bool {
+	ok := err == nil && current.ID == expected.ID && current.Version == expected.Version && current.Digest == expected.Digest
+	c.packageBlocked.Store(!ok)
+	return ok
+}
+
 func superviseStripe(ctx context.Context, proc *exec.Cmd, launch func() (*exec.Cmd, error), check func(context.Context) error, ready chan<- struct{}) {
+	blocked := false
 	delay := time.Second
 	for ctx.Err() == nil || proc != nil {
 		if proc != nil {
@@ -119,7 +132,9 @@ func superviseStripe(ctx context.Context, proc *exec.Cmd, launch func() (*exec.C
 				delay = time.Second
 			}
 		}
-		slog.Warn("Riavvio del processo Stripe del negozio", "attesa", delay)
+		if !blocked {
+			slog.Warn("Riavvio del processo Stripe del negozio", "attesa", delay)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -129,6 +144,19 @@ func superviseStripe(ctx context.Context, proc *exec.Cmd, launch func() (*exec.C
 		if ctx.Err() == nil {
 			var err error
 			proc, err = launch()
+			if errors.Is(err, errStripePackage) {
+				if !blocked {
+					slog.Error("Pacchetto Stripe modificato o non verificabile. Ripristinare il pacchetto approvato o completare l’aggiornamento dal pannello")
+				}
+				blocked = true
+				delay = 30 * time.Second
+			} else if blocked {
+				blocked = false
+				delay = time.Second
+				if err == nil {
+					slog.Info("Pacchetto Stripe ripristinato")
+				}
+			}
 			if err != nil {
 				proc = nil
 			}
@@ -200,7 +228,7 @@ func (s *TenantConnection) Client() *PaymentClient {
 	return c
 }
 
-func launchStripe(dir, socket, token string, env []string) (*exec.Cmd, error) {
+func launchStripe(dir, socket, token string, env []string, limits tenantbox.Limits) (*exec.Cmd, error) {
 	// Only the supervisor owns this private socket. A killed child can leave it behind.
 	if err := os.Remove(socket); err != nil && !os.IsNotExist(err) {
 		return nil, err
@@ -208,6 +236,9 @@ func launchStripe(dir, socket, token string, env []string) (*exec.Cmd, error) {
 	proc := exec.Command(filepath.Join(dir, Executable), "serve")
 	proc.Dir = dir
 	proc.Env = append(env, SocketEnv+"="+socket, TokenEnv+"="+token)
+	if err := limits.Wrap(proc, tenantbox.Files{Write: []string{filepath.Dir(socket)}}); err != nil {
+		return nil, err
+	}
 	if err := proc.Start(); err != nil {
 		return nil, ErrUnavailable
 	}

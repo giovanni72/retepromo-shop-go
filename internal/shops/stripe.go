@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"app/internal/shopmodules"
+	"app/internal/tenantbox"
 )
 
 var ErrStripe = errors.New("Verifica il pacchetto Stripe e le credenziali dedicate del negozio. Usa un account diverso dal centrale e dagli altri negozi.")
@@ -58,12 +59,18 @@ func (n *Network) runtimeStripeKeys(s Store) (shopmodules.TenantStripe, error) {
 	return keys, nil
 }
 
+func (n *Network) stripeLimits() tenantbox.Limits {
+	if n.isolate {
+		return tenantbox.Limits{MemoryMiB: 128, CPUs: 1}
+	}
+	return tenantbox.Limits{}
+}
 func (n *Network) connectStripe(ctx context.Context, s Store, site *Instance) error {
 	keys, err := n.runtimeStripeKeys(s)
 	if err != nil || site.SetStripe == nil {
 		return ErrStripe
 	}
-	client, stop, err := shopmodules.StartTenantStripe(ctx, n.moduleRoot, keys)
+	client, stop, err := shopmodules.StartTenantStripe(ctx, n.moduleRoot, keys, n.stripeLimits())
 	if err != nil {
 		return ErrStripe
 	}

@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 )
 
 type CentralCatalog struct {
+	remote  *http.Client
 	Client  *shopmodules.CentralClient
 	Source  catalogimport.CentralSource
 	Context func(context.Context) context.Context
@@ -38,18 +41,23 @@ type CentralRow struct {
 	LocalID    int64  `json:"local_id"`
 }
 
-func (c *CentralCatalog) Thumbnail(ctx context.Context, id int64) (string, error) {
+func (c *CentralCatalog) Thumbnail(ctx context.Context, id int64) ([]byte, error) {
+	if c.remote != nil {
+		var image []byte
+		err := c.call(ctx, catalogRequest{Action: "thumbnail", ID: id}, &image)
+		return image, err
+	}
 	central, done := c.read(ctx)
 	defer done()
 	product := catalog.PublicProducts.WhereEq("id", id).WhereColumn("catalog_products.media_id", "=", "media_files.id")
 	file, err := media.Images.WhereNull("trashed_at").WhereEq("purging", false).WhereExists(product).First[media.File](central)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if !filepath.IsLocal(file.StorageKey) || filepath.Base(file.StorageKey) != file.StorageKey || file.StorageKey == "." {
-		return "", shopmodules.ErrCentral
+		return nil, shopmodules.ErrCentral
 	}
-	return filepath.Join(c.Source.MediaRoot, file.Thumbnail()), nil
+	return os.ReadFile(filepath.Join(c.Source.MediaRoot, file.Thumbnail()))
 }
 
 // Start from the central application scope without inheriting a tenant transaction or identity.
@@ -75,6 +83,10 @@ func (s *Services) Offers(ctx context.Context, search, status string, brand, aft
 	var page CentralOffers
 	if !s.CentralEnabled() {
 		return page, shopmodules.ErrCentral
+	}
+	if s.Central.remote != nil {
+		err := s.Central.call(ctx, catalogRequest{Action: "offers", Search: search, Status: status, Brand: brand, After: after, PerPage: perPage}, &page)
+		return page, err
 	}
 	central, done := s.Central.read(ctx)
 	defer done()
@@ -158,9 +170,13 @@ func (s *Services) Offer(ctx context.Context, id int64, markup int, sync *catalo
 	if !s.CentralEnabled() {
 		return catalogimport.CentralProduct{}, shopmodules.ErrCentral
 	}
+	var p catalogimport.CentralProduct
+	if s.Central.remote != nil {
+		err := s.Central.call(ctx, catalogRequest{Action: "offer", ID: id, Markup: markup, Sync: sync}, &p)
+		return p, err
+	}
 	central, done := s.Central.read(ctx)
 	defer done()
-	var p catalogimport.CentralProduct
 	var err error
 	if sync != nil {
 		p, err = s.Central.Source.ExportForSync(central, id, *sync)
