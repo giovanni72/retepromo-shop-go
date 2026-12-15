@@ -17,3 +17,14 @@ Il margine principale è evitare copie future tra negozi. L'inventario
 include anche media eventualmente privati e non autorizza la pubblicazione.
 Il test distingue profili diversi, directory incomplete e collegamenti simbolici.
 Nessuna modifica ai media o ai database.
+
+## Fase 2 — archivio e audit
+
+SharedArchive pubblica per SHA-256 sotto v1, con rename atomico e profili
+generati dal decoder applicativo. I media registrati devono restare immutabili.
+Sul medesimo filesystem un hard link evita di duplicare i byte verificati.
+Altrimenti si scrive una sola copia condivisa per contenuto e profilo.
+Tenere entrambe le radici fuori dalla document root. Non esporre v1 come
+directory statica. L'handler Go richiede un controllo sul digest per negozio.
+Test ripetuto cinque volte e vet su support/media, inclusi otto publisher
+concorrenti, deduplicazione, cancellazione sorgente, profili e accesso negato.
