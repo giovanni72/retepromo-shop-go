@@ -24,6 +24,8 @@ withDefaults(
 defineSlots<
     {
         [K in `cell-${keyof Row & string}`]?: (props: { row: Row; value: Row[keyof Row] }) => unknown;
+    } & {
+        [K in `header-${keyof Row & string}`]?: () => unknown;
     } & { actions?: (props: { row: Row }) => unknown; empty?: () => unknown }
 >();
 
@@ -66,7 +68,7 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
                                     :class="{ 'rotate-180': column.sort.direction === 'ascending' }"
                                 />
                             </Link>
-                            <template v-else>{{ column.label }}</template>
+                            <slot v-else :name="`header-${column.key}`">{{ column.label }}</slot>
                         </th>
                         <th
                             v-if="$slots.actions"

@@ -7,7 +7,6 @@ import { computed, reactive, ref, watch } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
-import Card from '../../../components/Card.vue';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ProductThumbnail from '../../../components/admin/ProductThumbnail.vue';
@@ -88,8 +87,11 @@ const columns: (DataTableColumn<Row> & { sortKey?: string })[] = [
     { key: 'status', label: 'Stato', sortKey: 'status' },
     { key: 'updated_at', label: 'Modificato', sortKey: 'updated_at' },
 ];
+const allowed = useAdminPermissions();
+const canWrite = () => allowed('products.write');
+const availableColumns = computed(() => columns.filter((column) => column.key !== 'selection' || canWrite()));
 const tableColumns = computed<DataTableColumn<Row>[]>(() =>
-    columns
+    availableColumns.value
         .filter((column) => !props.hiddenColumns.includes(column.key))
         .map((column) => {
             if (!column.sortKey) return column;
@@ -109,6 +111,7 @@ const tableColumns = computed<DataTableColumn<Row>[]>(() =>
             };
         }),
 );
+const columnsDialog = ref<HTMLDialogElement | null>(null);
 const columnPreferences = useForm({ hidden: [...props.hiddenColumns] });
 watch(
     () => props.hiddenColumns,
@@ -122,7 +125,10 @@ function toggleColumn(column: string) {
     columnPreferences.clearErrors();
 }
 function saveColumns() {
-    columnPreferences.put(path + '/columns', { preserveScroll: true });
+    columnPreferences.put(path + '/columns', {
+        preserveScroll: true,
+        onSuccess: () => columnsDialog.value?.close(),
+    });
 }
 const sorts = [
     { value: 'name', label: 'Nome' },
@@ -167,6 +173,7 @@ watch(
     () => props.products,
     () => {
         selected.value = [];
+        batch.clearErrors();
     },
 );
 function toggleAll() {
@@ -188,31 +195,41 @@ function filterParams(values: Filters) {
     );
 }
 function search() {
-    router.get(path + '?' + filterParams(filters), {}, { preserveScroll: true });
+    router.get(path + '?' + filterParams(filters), {}, { preserveScroll: true, preserveState: true });
 }
-const advancedOpen = ref(Boolean(filters.model || filters.price || filters.stock || filters.modified_date));
-const allowed = useAdminPermissions();
-const canWrite = () => allowed('products.write');
+const advancedCount = computed(
+    () => [filters.model, filters.modified_date, filters.price, filters.stock].filter(Boolean).length,
+);
+const advancedOpen = ref(advancedCount.value > 0);
 </script>
 
 <template>
     <Head title="Prodotti" />
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
-            <Link v-if="canWrite()" href="/admin/catalog/products/import" class="hover:underline"
-                >Importa prodotti</Link
-            >
-            <Link href="/admin/catalog/options" class="hover:underline">Opzioni e valori</Link>
-            <Link v-if="allowed('categories.read')" href="/admin/catalog/categories" class="hover:underline"
-                >Categorie</Link
-            >
-            <Link v-if="allowed('brands.read')" href="/admin/catalog/brands" class="hover:underline">Marchi</Link>
-        </div>
+    <div class="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" icon="columns" aria-haspopup="dialog" @click="columnsDialog?.showModal()"
+            >Colonne</Button
+        >
+        <Button
+            v-if="canWrite()"
+            variant="secondary"
+            icon="checklist"
+            :disabled="batch.processing || !selected.length"
+            @click="reviewBatch"
+        >
+            <span aria-live="polite">Azioni multiple{{ selected.length ? ` (${selected.length})` : '' }}</span>
+        </Button>
         <ButtonLink v-if="canWrite()" :href="`${path}/new`" icon="plus"> Nuovo prodotto </ButtonLink>
     </div>
-    <Card title="Filtri catalogo">
-        <form class="grid grid-cols-2 gap-3 xl:grid-cols-4" @submit.prevent="search">
-            <div class="col-span-2 xl:col-span-1">
+    <p v-if="batch.errors.products" role="alert" class="text-right text-sm text-red-700">
+        {{ batch.errors.products }}
+    </p>
+    <form
+        aria-label="Filtri catalogo"
+        class="@container grid gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-xs [&_.form-field]:h-9 [&_label]:text-[13px]"
+        @submit.prevent="search"
+    >
+        <div class="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-[3fr_6rem_1.2fr_1.5fr_2.7fr] [&>*]:min-w-0">
+            <div class="col-span-2 @min-[54rem]:col-span-1">
                 <ModelInput
                     v-model="filters.q"
                     id="q"
@@ -237,6 +254,10 @@ const canWrite = () => allowed('products.write');
                 :options="choiceOptions(references.categories, 'Tutte')"
                 @update:model-value="filters.category_id = Number($event ?? 0)"
             />
+        </div>
+        <div
+            class="grid grid-cols-2 items-end gap-3 @min-[54rem]:grid-cols-[1.3fr_1fr_8.75rem_6rem_auto] [&>*]:min-w-0"
+        >
             <FormSelect
                 id="brand"
                 label="Marchio"
@@ -245,114 +266,109 @@ const canWrite = () => allowed('products.write');
                 @update:model-value="filters.brand_id = Number($event ?? 0)"
             />
             <FormSelect id="sort" v-model="filters.sort" label="Ordina per" :options="sorts" />
-            <div class="col-span-2 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3 xl:col-span-1">
-                <FormSelect id="direction" v-model="filters.direction" label="Direzione" :options="directions" />
-                <FormSelect
-                    id="size"
-                    label="Per pagina"
-                    :model-value="String(filters.per_page)"
-                    :options="sizes"
-                    @update:model-value="filters.per_page = Number($event ?? 20)"
+            <FormSelect id="direction" v-model="filters.direction" label="Direzione" :options="directions" />
+            <FormSelect
+                id="size"
+                label="Per pagina"
+                :model-value="String(filters.per_page)"
+                :options="sizes"
+                @update:model-value="filters.per_page = Number($event ?? 20)"
+            />
+            <div class="col-span-2 flex flex-wrap items-center gap-3 @min-[54rem]:col-span-1">
+                <Button
+                    variant="secondary"
+                    icon="sliders"
+                    class="min-h-9! py-1!"
+                    aria-controls="advanced-filters"
+                    :aria-expanded="advancedOpen"
+                    @click="advancedOpen = !advancedOpen"
+                >
+                    Altri filtri{{ advancedCount ? ` (${advancedCount})` : '' }}
+                </Button>
+                <Button type="submit" class="min-h-9! py-1!">Applica</Button>
+                <Link :href="path" class="text-sm font-semibold text-brand-800 hover:underline">Azzera</Link>
+            </div>
+        </div>
+        <div
+            v-show="advancedOpen"
+            id="advanced-filters"
+            class="grid gap-3 border-t border-zinc-200 pt-2.5 @md:grid-cols-2 @min-[60rem]:grid-cols-[1fr_1fr_1.5fr_1.5fr] [&>*]:min-w-0"
+            @invalid.capture="advancedOpen = true"
+        >
+            <ModelInput v-model="filters.model" id="model-filter" type="search" label="Solo modello" maxlength="120" />
+            <ModelInput
+                v-model="filters.modified_date"
+                id="modified-date"
+                type="date"
+                label="Modificato il"
+                min="0001-01-01"
+                max="9999-12-31"
+            />
+            <div class="grid grid-cols-2 gap-2">
+                <FormSelect id="price-op" v-model="filters.price_op" label="Confronto prezzo" :options="comparisons" />
+                <ModelInput
+                    v-model="filters.price"
+                    id="price-filter"
+                    label="Prezzo"
+                    inputmode="decimal"
+                    maxlength="13"
+                    pattern="[0-9]{1,10}([.,][0-9]{1,2})?"
+                    title="Inserisci fino a 10 cifre intere e 2 decimali."
                 />
             </div>
-            <details class="col-span-2 rounded-lg border border-zinc-200 p-3 xl:col-span-4" :open="advancedOpen">
-                <summary class="cursor-pointer text-sm font-semibold text-zinc-800">Altri filtri</summary>
-                <div class="mt-4 grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
-                    <ModelInput
-                        v-model="filters.model"
-                        id="model-filter"
-                        type="search"
-                        label="Solo modello"
-                        maxlength="120"
-                    />
-                    <ModelInput
-                        v-model="filters.modified_date"
-                        id="modified-date"
-                        type="date"
-                        label="Modificato il"
-                        min="0001-01-01"
-                        max="9999-12-31"
-                    />
-                    <div class="grid grid-cols-2 gap-2">
-                        <FormSelect
-                            id="price-op"
-                            v-model="filters.price_op"
-                            label="Confronto prezzo"
-                            :options="comparisons"
+            <div class="grid grid-cols-2 gap-2">
+                <FormSelect
+                    id="stock-op"
+                    v-model="filters.stock_op"
+                    label="Confronto giacenza"
+                    :options="comparisons"
+                />
+                <ModelInput
+                    v-model="filters.stock"
+                    id="stock-filter"
+                    label="Giacenza"
+                    inputmode="numeric"
+                    maxlength="19"
+                    pattern="[0-9]+"
+                />
+            </div>
+        </div>
+    </form>
+    <Teleport to="body">
+        <dialog
+            ref="columnsDialog"
+            aria-labelledby="columns-title"
+            class="m-auto max-h-[92dvh] w-[min(94vw,34rem)] overflow-auto rounded-2xl bg-white p-6 shadow-2xl backdrop:bg-zinc-950/50 backdrop:backdrop-blur-sm"
+            @cancel.prevent="!columnPreferences.processing && columnsDialog?.close()"
+            @close="columnPreferences.resetAndClearErrors()"
+        >
+            <form class="grid gap-5" @submit.prevent="saveColumns">
+                <h2 id="columns-title" class="text-lg font-semibold text-zinc-900">Colonne visibili</h2>
+                <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                    <label v-for="column in availableColumns" :key="column.key" class="flex items-center gap-2">
+                        <FormCheckbox
+                            :checked="!columnPreferences.hidden.includes(column.key)"
+                            :disabled="columnPreferences.processing"
+                            class="shrink-0"
+                            @change="toggleColumn(column.key)"
                         />
-                        <ModelInput
-                            v-model="filters.price"
-                            id="price-filter"
-                            label="Prezzo"
-                            inputmode="decimal"
-                            maxlength="13"
-                            pattern="[0-9]+([.,][0-9]{1,2})?"
-                        />
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <FormSelect
-                            id="stock-op"
-                            v-model="filters.stock_op"
-                            label="Confronto giacenza"
-                            :options="comparisons"
-                        />
-                        <ModelInput
-                            v-model="filters.stock"
-                            id="stock-filter"
-                            label="Giacenza"
-                            inputmode="numeric"
-                            maxlength="19"
-                            pattern="[0-9]+"
-                        />
-                    </div>
+                        {{ column.label }}
+                    </label>
                 </div>
-            </details>
-            <div class="col-span-2 flex items-center gap-4 xl:col-span-4">
-                <Button type="submit">Applica filtri</Button>
-                <Link :href="path" class="text-sm font-semibold text-brand-800 hover:underline">Azzera filtri</Link>
-            </div>
-        </form>
-    </Card>
-    <Card v-if="canWrite() && products.data.length" title="Azioni sulla selezione">
-        <form class="flex flex-wrap items-center justify-between gap-3" @submit.prevent="reviewBatch">
-            <div class="flex flex-wrap items-center gap-3">
-                <label class="flex items-center gap-2 text-sm"
-                    ><FormCheckbox :checked="allSelected" @change="toggleAll" /> Seleziona questa pagina</label
-                >
-                <span class="text-sm" aria-live="polite">{{ selected.length }} selezionati</span>
-            </div>
-            <Button type="submit" :disabled="batch.processing || !selected.length">Azioni multiple</Button>
-            <p v-if="batch.errors.products" role="alert" class="w-full text-sm text-red-700">
-                {{ batch.errors.products }}
-            </p>
-        </form>
-    </Card>
-    <details class="rounded-xl border border-zinc-200 bg-white px-4 py-3">
-        <summary class="cursor-pointer text-sm font-semibold text-zinc-800">Colonne della tabella</summary>
-        <form class="mt-4 grid gap-3" @submit.prevent="saveColumns">
-            <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
-                <label v-for="column in columns" :key="column.key" class="flex items-center gap-2">
-                    <FormCheckbox
-                        :checked="!columnPreferences.hidden.includes(column.key)"
-                        :disabled="columnPreferences.processing"
-                        class="shrink-0"
-                        @change="toggleColumn(column.key)"
-                    />
-                    {{ column.label }}
-                </label>
-            </div>
-            <p v-if="columnPreferences.errors.hidden" role="alert" class="text-sm text-red-700">
-                {{ columnPreferences.errors.hidden }}
-            </p>
-            <Button
-                type="submit"
-                class="justify-self-start"
-                :disabled="!columnPreferences.isDirty || columnPreferences.processing"
-            >
-                Salva colonne
-            </Button>
-        </form>
-    </details>
+                <p v-if="columnPreferences.errors.hidden" role="alert" class="text-sm text-red-700">
+                    {{ columnPreferences.errors.hidden }}
+                </p>
+                <div class="flex justify-end gap-2">
+                    <Button variant="secondary" :disabled="columnPreferences.processing" @click="columnsDialog?.close()"
+                        >Annulla</Button
+                    >
+                    <Button type="submit" :disabled="!columnPreferences.isDirty || columnPreferences.processing">
+                        Salva colonne
+                    </Button>
+                </div>
+            </form>
+        </dialog>
+    </Teleport>
     <DataTable
         :columns="tableColumns"
         :rows="products.data"
@@ -360,6 +376,16 @@ const canWrite = () => allowed('products.write');
         caption="Prodotti del catalogo"
         empty="Nessun prodotto corrisponde ai filtri."
     >
+        <template #header-selection>
+            <FormCheckbox
+                :checked="allSelected"
+                :indeterminate="selected.length > 0 && !allSelected"
+                :disabled="!products.data.length"
+                aria-label="Seleziona tutti i prodotti di questa pagina"
+                title="Seleziona tutti i prodotti di questa pagina"
+                @change="toggleAll"
+            />
+        </template>
         <template #cell-selection="{ row }">
             <FormCheckbox v-model="selected" :value="row.id" :aria-label="'Seleziona ' + row.name" />
         </template>

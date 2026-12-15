@@ -39,6 +39,12 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 label: t('Prodotti', 'Products'),
                 href: '/admin/catalog/products',
                 permission: ['products.read'],
+                excludes: ['/admin/catalog/products/import'],
+            },
+            {
+                label: t('Importa prodotti', 'Import products'),
+                href: '/admin/catalog/products/import',
+                permission: ['products.write'],
                 excludes: [koalaImportRoutes.products],
             },
             ...(page.props.centralCatalogEnabled

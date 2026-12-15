@@ -17,7 +17,7 @@ export type NavGroup = {
 
 export function isNavItemActive(item: NavItem, url: string): boolean {
     const path = url.split('?')[0];
-    if (item.excludes?.includes(path)) return false;
+    if (item.excludes?.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) return false;
     return (
         path === item.href ||
         item.matches?.includes(path) === true ||
