@@ -12,6 +12,7 @@ import (
 
 	"app/models"
 	"app/support/catalog"
+	"app/support/fiscal"
 	"app/support/media"
 )
 
@@ -23,9 +24,10 @@ type CentralSource struct {
 }
 
 type CentralProduct struct {
-	ID          int64
-	Item        Product
-	ManageStock bool
+	ID                  int64
+	Item                Product
+	ManageStock         bool
+	Currency, PriceMode string
 }
 
 func price(cents int64) string { return fmt.Sprintf("%d.%02d", cents/100, cents%100) }
@@ -120,7 +122,11 @@ func (s CentralSource) Export(ctx context.Context, id int64) (CentralProduct, er
 			item.Variants = append(item.Variants, variant)
 		}
 	}
-	return CentralProduct{ID: id, Item: item, ManageStock: p.ManageStock}, nil
+	settings, err := fiscal.Load(ctx)
+	if err != nil {
+		return result, err
+	}
+	return CentralProduct{ID: id, Item: item, ManageStock: p.ManageStock, Currency: settings.Currency, PriceMode: settings.PriceMode}, nil
 }
 
 func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
@@ -134,6 +140,9 @@ func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
 		if len(prior) > 0 {
 			id = prior[0]
 			return nil
+		}
+		if err = p.checkPrices(tx); err != nil {
+			return err
 		}
 		item := p.Item
 		item.Variants = slices.Clone(item.Variants)

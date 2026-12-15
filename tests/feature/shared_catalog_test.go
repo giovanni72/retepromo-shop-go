@@ -145,6 +145,25 @@ func TestCentralImportOptionsAndVisibility(t *testing.T) {
 	shop.AssertDatabaseHas("catalog_product_images", db.Values{"product_id": local, "image_key": img})
 	shop.AssertDatabaseHas("catalog_product_options", db.Values{"product_id": local, "option_id": catalogID(t, shop, "catalog_options", "name", "Taglia")})
 	shop.AssertDatabaseCount("catalog_variant_values", 1)
+	offer.Item.Variants[0].Price = "17.00"
+	offer.Item.Variants[0].Stock = 12
+	replacement := "https://example.test/other.png"
+	offer.Item.Variants[0].ImageKey = &replacement
+	if err = offer.Sync(shop.Context(), catalogimport.SyncOptions{Images: true, Stock: true, Prices: true}); err != nil {
+		t.Fatal(err)
+	}
+	shop.AssertDatabaseHas("catalog_variants", db.Values{"product_id": local, "sku": "POLO-M", "price_cents": 1700, "stock": 12, "image_key": replacement})
+	offer.Item.Variants[0].ValueNames = []string{"L"}
+	if err = offer.Sync(shop.Context(), catalogimport.SyncOptions{Images: true}); err == nil {
+		t.Fatal("different combination accepted")
+	}
+	if _, err = db.Table("catalog_products").WhereEq("id", id).Delete(central.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = source.Export(central.Context(), id); err == nil {
+		t.Fatal("deleted product exported")
+	}
+	shop.AssertDatabaseHas("catalog_variants", db.Values{"product_id": local, "sku": "POLO-M", "image_key": replacement})
 }
 
 func labShop(t *testing.T, n int) *laraveltest.Client {
@@ -158,4 +177,46 @@ func labShop(t *testing.T, n int) *laraveltest.Client {
 	}
 	u.Path = fmt.Sprintf("/rp_shared_lab_shop%d", n)
 	return tests.New(t, laraveltest.Env(map[string]string{"DATABASE_URL": u.String()}))
+}
+
+func TestCentralImportPersonalization(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	url := func(name string) string { return media.SharedPrefix + strings.Repeat(name, 64) + "/original" }
+	a, b, c, d := url("a"), url("b"), url("c"), url("d")
+	p := catalogimport.CentralProduct{ID: 38, ManageStock: true, Item: catalogimport.Product{Translation: catalog.Translation{Name: "Tazza"}, Model: "TAZZA", Slug: "tazza", Price: "9.00", Stock: 45, Packs: 1, MinimumQuantity: 1, ImageKey: &a, Gallery: &[]string{b, c}}}
+	id, _, err := p.Import(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := db.Table("media_files").InsertGetID(ctx, db.Values{"folder_id": 1, "name": "local", "storage_key": "local", "content_type": "image/png", "width": 1, "height": 1, "byte_size": 1, "created_at": time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := db.Table("catalog_products").WhereEq("id", id)
+	if _, err = local.Update(ctx, db.Values{"name": "Personalizzata", "media_id": file, "image_key": nil, "price_cents": 1299}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Table("catalog_product_images").WhereEq("product_id", id).WhereEq("position", 1).Update(ctx, db.Values{"image_key": "/local.png"}); err != nil {
+		t.Fatal(err)
+	}
+	p.Item.ImageKey = &b
+	p.Item.Gallery = &[]string{a, d}
+	p.Item.Stock = 18
+	if err = p.Sync(ctx, catalogimport.SyncOptions{Images: true, Stock: true}); err != nil {
+		t.Fatal(err)
+	}
+	shop.AssertDatabaseHas("catalog_products", db.Values{"id": id, "media_id": file, "price_cents": 1299, "name": "Personalizzata", "stock": 18, "stock_revision": 1})
+	shop.AssertDatabaseHas("catalog_product_images", db.Values{"product_id": id, "image_key": "/local.png"})
+	shop.AssertDatabaseHas("catalog_product_images", db.Values{"product_id": id, "image_key": d})
+	if err = p.Sync(ctx, catalogimport.SyncOptions{Images: true, Restore: true, Prices: true}); err != nil {
+		t.Fatal(err)
+	}
+	shop.AssertDatabaseHas("catalog_products", db.Values{"id": id, "image_key": b, "price_cents": 900, "media_id": nil})
+	shop.AssertDatabaseHas("catalog_product_images", db.Values{"product_id": id, "image_key": a})
+	if _, err = local.Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	shop.AssertDatabaseCount("catalog_central_links", 0)
+	shop.AssertDatabaseHas("media_files", db.Values{"id": file})
 }

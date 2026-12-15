@@ -55,3 +55,19 @@ tre volte la sorgente. Risparmio 75% dei blocchi media rispetto agli 850.018.304
 byte delle quattro copie. Esclusi PostgreSQL, metadati non conteggiati da du,
 backup e file personalizzati. Il risultato dipende dal filesystem. In particolare
 il mount Mac e la radice Linux della preview possono richiedere una copia comune.
+
+## Fase 5 — personalizzazione e audit
+
+La sincronizzazione manuale è transazionale per articolo. Il negozio sceglie
+immagini, prezzi e giacenze. Le personalizzazioni si conservano confrontando
+la versione importata con i dati locali. Con gallerie personalizzate di
+lunghezza diversa si conserva l'intera galleria. Il ripristino esplicito
+sostituisce le assegnazioni di foto del prodotto, galleria e varianti.
+Nessun file privato viene eliminato. La rimozione della sorgente impedisce
+nuovi import, quella locale elimina il collegamento per cascata. Entrambe
+lasciano intatti i file condivisi. Non applicare la pulizia del disco locale
+all'archivio comune. Le versioni storiche sono conservate.
+Test Ubuntu superati per personalizzazione, ripristino, stock, prezzi, SKU,
+cambio combinazione, cancellazione e sopravvivenza dei dati locali.
+Si blocca la sincronizzazione con opzioni incompatibili e si rifiutano i
+prezzi di un catalogo con valuta o convenzione IVA differente.

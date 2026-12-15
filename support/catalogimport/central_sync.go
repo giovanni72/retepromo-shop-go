@@ -1,0 +1,217 @@
+package catalogimport
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/models"
+	"app/support/catalog"
+	"app/support/fiscal"
+)
+
+type SyncOptions struct {
+	Images  bool
+	Restore bool
+	Stock   bool
+	Prices  bool
+}
+
+type centralLink struct {
+	ProductID int64            `json:"product_id"`
+	Baseline  db.JSON[Product] `json:"baseline"`
+}
+
+func (p CentralProduct) checkPrices(ctx context.Context) error {
+	settings, err := fiscal.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	if p.Currency != "" && (p.Currency != settings.Currency || p.PriceMode != settings.PriceMode) {
+		return errors.New("valuta o convenzione IVA diversa dal centrale")
+	}
+	return nil
+}
+
+func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
+	if !opts.Images && !opts.Stock && !opts.Prices {
+		return errors.New("nessun campo da aggiornare")
+	}
+	return db.Transaction(ctx, func(tx context.Context) error {
+		if opts.Prices {
+			if err := p.checkPrices(tx); err != nil {
+				return err
+			}
+		}
+		link, err := links.WhereEq("central_id", p.ID).First[centralLink](tx)
+		if err != nil {
+			return err
+		}
+		current, err := catalog.ProductForUpdate(tx, link.ProductID)
+		if err != nil {
+			return err
+		}
+		query := links.WhereEq("central_id", p.ID).WhereEq("product_id", current.ID)
+		link, err = query.LockForUpdate().First[centralLink](tx)
+		if err != nil {
+			return err
+		}
+		base := link.Baseline.V
+		next := p.Item
+		if current.Model != base.Model || base.Model != next.Model || !slices.Equal(base.NamedAxes, next.NamedAxes) {
+			return errors.New("codice o opzioni modificati")
+		}
+		axes, err := db.Select[string](tx, `SELECT o.name FROM catalog_product_options po JOIN catalog_options o ON o.id=po.option_id WHERE po.product_id=? ORDER BY po.position`, current.ID)
+		if err != nil {
+			return err
+		}
+		if !slices.EqualFunc(axes, base.NamedAxes, strings.EqualFold) {
+			return errors.New("opzioni locali modificate")
+		}
+		now := date.Now(tx)
+		values := db.Values{"revision": current.Revision + 1, "updated_at": now}
+		if opts.Images {
+			if opts.Restore || sameImage(current.MediaID, current.ImageKey, base.ImageKey) {
+				values["image_key"], values["media_id"] = next.ImageKey, nil
+			}
+			gallery, e := catalog.ProductGallery(tx, current.ID)
+			if e != nil {
+				return e
+			}
+			incoming := mergeGallery(gallery, base.Gallery, next.Gallery, opts.Restore)
+			form := catalog.ProductFields{Gallery: &incoming}
+			if _, ok := values["image_key"]; ok {
+				form.ImageKey.Value = next.ImageKey
+				form.ImageKey.Present = true
+			}
+			refs, e := form.ValidateImages(tx, current, true)
+			if e != nil {
+				return e
+			}
+			if e = catalog.SaveProductContent(tx, current.ID, nil, &incoming, refs); e != nil {
+				return e
+			}
+			base.Gallery, base.ImageKey = next.Gallery, next.ImageKey
+		}
+		if len(next.NamedAxes) == 0 {
+			if err = syncAmounts(values, opts, next.Price, next.Stock, current.Stock, current.StockRevision, current.ManageStock && p.ManageStock); err != nil {
+				return err
+			}
+		} else if err = syncVariants(tx, current, base.Variants, next.Variants, opts, now, p.ManageStock); err != nil {
+			return err
+		}
+		if _, err = products.WhereEq("id", current.ID).Update(tx, values); err != nil {
+			return err
+		}
+		_, err = query.Update(tx, db.Values{"baseline": db.NewJSON(base), "updated_at": now})
+		return err
+	})
+}
+
+func sameImage(local *int64, current, old *string) bool {
+	return local == nil && (current == old || current != nil && old != nil && *current == *old)
+}
+
+func mergeGallery(local []string, old, next *[]string, restore bool) []string {
+	var before, after []string
+	if old != nil {
+		before = *old
+	}
+	if next != nil {
+		after = *next
+	}
+	if restore || slices.Equal(local, before) {
+		return after
+	}
+	// A reordered or shortened gallery is a local editorial choice.
+	if len(local) != len(before) || len(after) != len(before) {
+		return local
+	}
+	for i, key := range local {
+		if key == before[i] {
+			local[i] = after[i]
+		}
+	}
+	return local
+}
+
+func syncAmounts(values db.Values, opts SyncOptions, price string, stock, current int, revision int64, managed bool) error {
+	if opts.Prices {
+		amount, valid := catalog.PriceCents(price)
+		if !valid {
+			return errors.New("prezzo non valido")
+		}
+		values["price_cents"] = amount
+	}
+	if opts.Stock && managed && stock != current {
+		values["stock"], values["stock_revision"] = stock, revision+1
+	}
+	return nil
+}
+
+func syncVariants(ctx context.Context, p models.CatalogProduct, base, next []Variant, opts SyncOptions, now time.Time, managed bool) error {
+	local, err := variants.WhereEq("product_id", p.ID).OrderBy("id").LockForUpdate().Get[models.CatalogVariant](ctx)
+	if err != nil {
+		return err
+	}
+	labels, err := db.Select[catalog.OptionValue](ctx, `SELECT DISTINCT v.id,v.name FROM catalog_option_values v JOIN catalog_variant_values vv ON vv.value_id=v.id JOIN catalog_variants cv ON cv.id=vv.variant_id WHERE cv.product_id=?`, p.ID)
+	if err != nil {
+		return err
+	}
+	names := map[int64]string{}
+	for _, label := range labels {
+		names[label.ID] = label.Name
+	}
+	incoming := map[string]Variant{}
+	previous := map[string]*Variant{}
+	for _, v := range next {
+		incoming[v.SKU] = v
+	}
+	for i, v := range base {
+		previous[v.SKU] = &base[i]
+	}
+	if len(incoming) != len(previous) {
+		return errors.New("varianti centrali modificate")
+	}
+	for _, v := range local {
+		old := previous[v.SKU]
+		if old == nil {
+			continue
+		}
+		if len(v.ValueIDs.V) != len(old.ValueNames) {
+			return errors.New("combinazione locale modificata")
+		}
+		for i, value := range v.ValueIDs.V {
+			if !strings.EqualFold(names[value], old.ValueNames[i]) {
+				return errors.New("combinazione locale modificata")
+			}
+		}
+		n, ok := incoming[v.SKU]
+		if !ok || !slices.Equal(n.ValueNames, old.ValueNames) {
+			return errors.New("combinazione modificata")
+		}
+		values := db.Values{"revision": v.Revision + 1, "updated_at": now}
+		if opts.Images {
+			if opts.Restore || sameImage(v.MediaID, v.ImageKey, old.ImageKey) {
+				values["image_key"], values["media_id"] = n.ImageKey, nil
+			}
+			old.ImageKey = n.ImageKey
+		}
+		if err = syncAmounts(values, opts, n.Price, n.Stock, v.Stock, v.StockRevision, p.ManageStock && managed); err != nil {
+			return err
+		}
+		if _, err = variants.WhereEq("id", v.ID).Update(ctx, values); err != nil {
+			return err
+		}
+		delete(incoming, v.SKU)
+	}
+	if len(incoming) > 0 {
+		return errors.New("varianti locali modificate")
+	}
+	return nil
+}
