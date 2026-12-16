@@ -3,10 +3,11 @@ import DataTable, { type DataTableColumn } from '../../../components/DataTable.v
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 
 import Button from '../../../components/Button.vue';
-import Card from '../../../components/Card.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import ModelInput from '../../../components/catalog/ModelInput.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -54,6 +55,13 @@ const props = defineProps<{
     csrfToken: string;
 }>();
 setLayoutProps({ title: 'Ordini' });
+
+const commercialStatus = ref(props.filters.status);
+const total = ref(props.filters.total);
+const advancedCount = computed(() => [commercialStatus.value, total.value].filter(Boolean).length);
+const advancedOpen = ref(
+    advancedCount.value > 0 || !!(props.filterIssues.status || props.filterIssues.total || props.filterIssues.total_op),
+);
 
 const draft = useForm({});
 const regionalDate = useRegionalDate();
@@ -118,176 +126,179 @@ function sortDirection(column: Sort) {
 
 <template>
     <Head title="Ordini" />
-    <Card title="Ordini">
-        <template #actions>
-            <div class="flex flex-wrap items-center gap-3">
-                <Link
-                    v-if="allowed('settings.read')"
-                    href="/admin/settings/order-statuses"
-                    class="text-sm font-semibold text-brand-800 hover:underline"
-                    >Stati ordine</Link
-                >
-                <Link
-                    v-if="allowed('orders.write')"
-                    href="/admin/orders/drafts"
-                    class="text-sm font-semibold text-brand-800 hover:underline"
-                    >Bozze</Link
-                >
-                <form
-                    v-if="allowed('orders.write')"
-                    action="/admin/orders/drafts"
-                    method="post"
-                    @submit.prevent="draft.post('/admin/orders/drafts')"
-                >
-                    <input type="hidden" name="_token" :value="csrfToken" />
-                    <Button type="submit" :disabled="draft.processing">Nuovo ordine</Button>
-                </form>
-            </div>
-        </template>
-
-        <form
-            action="/admin/orders"
-            method="get"
-            role="search"
-            aria-label="Cerca ordini"
-            class="grid gap-3"
-            @submit.prevent="applyFilters"
+    <div v-if="allowed('settings.read', 'orders.write')" class="flex flex-wrap items-center justify-end gap-3">
+        <Link
+            v-if="allowed('settings.read')"
+            href="/admin/settings/order-statuses"
+            class="text-sm font-semibold text-brand-800 hover:underline"
+            >Stati ordine</Link
         >
-            <input type="hidden" name="sort" :value="filters.sort" />
-            <input type="hidden" name="dir" :value="filters.dir" />
-            <p v-if="Object.keys(filterIssues).length" role="alert" class="text-sm text-corallo-800">
-                Correggi i filtri indicati per vedere gli ordini.
-                {{ filterIssues.sort?.[0] ?? filterIssues.dir?.[0] }}
-            </p>
-            <div class="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <FormInput
-                    id="order-search"
-                    name="reference"
-                    type="search"
-                    label="Riferimento o ID ordine"
-                    maxlength="120"
-                    :value="filters.reference || filters.q"
-                    :error="filterIssues.reference?.[0] ?? filterIssues.q?.[0]"
-                />
-                <FormInput
-                    id="order-date"
-                    name="date"
-                    type="date"
-                    label="Data ordine"
-                    :value="filters.date"
-                    :error="filterIssues.date?.[0]"
-                />
-                <FormInput
-                    id="order-customer"
-                    name="customer"
-                    type="search"
-                    label="Nome o email del cliente"
-                    maxlength="120"
-                    :value="filters.customer"
-                    :error="filterIssues.customer?.[0]"
-                />
-                <FormSelect
-                    id="order-status"
-                    name="status"
-                    label="Stato commerciale"
-                    :options="commercialStates"
-                    :model-value="filters.status"
-                    :error="filterIssues.status?.[0]"
-                />
-                <FormSelect
-                    id="order-display-status"
-                    name="status_id"
-                    label="Stato visibile"
-                    :options="[all, ...statuses.map((status) => ({ value: String(status.id), label: status.name_it }))]"
-                    :model-value="filters.status_id"
-                    :error="filterIssues.status_id?.[0]"
-                />
-                <FormSelect
-                    id="order-payment"
-                    name="payment"
-                    label="Pagamento"
-                    :options="paymentStates"
-                    :model-value="filters.payment"
-                    :error="filterIssues.payment?.[0]"
-                />
-                <FormSelect
-                    id="order-fulfillment"
-                    name="fulfillment"
-                    label="Evasione"
-                    :options="fulfillmentStates"
-                    :model-value="filters.fulfillment"
-                    :error="filterIssues.fulfillment?.[0]"
-                />
-                <FormSelect
-                    id="order-work"
-                    name="work"
-                    label="Coda operativa"
-                    :options="queues"
-                    :model-value="filters.work"
-                    :error="filterIssues.work?.[0]"
-                />
-                <FormSelect
-                    id="order-total-op"
-                    name="total_op"
-                    label="Confronto sul totale"
-                    :options="comparisons"
-                    :model-value="filters.total_op"
-                    :error="filterIssues.total_op?.[0]"
-                />
-                <FormInput
-                    id="order-total"
-                    name="total"
-                    label="Totale ordine"
-                    maxlength="20"
-                    inputmode="decimal"
-                    :value="filters.total"
-                    :error="filterIssues.total?.[0]"
-                />
-                <FormSelect
-                    id="order-per-page"
-                    name="per_page"
-                    label="Ordini per pagina"
-                    :options="pageSizes.map((size) => ({ value: String(size), label: String(size) }))"
-                    :model-value="filters.per_page"
-                    :error="filterIssues.per_page?.[0]"
-                />
-            </div>
-            <div class="flex flex-wrap items-center gap-3">
-                <Button type="submit" variant="sabbia" icon="search">Cerca ordini</Button>
-                <Link href="/admin/orders" class="text-sm font-semibold text-brand-800 hover:underline"
-                    >Azzera filtri</Link
-                >
-            </div>
+        <Link
+            v-if="allowed('orders.write')"
+            href="/admin/orders/drafts"
+            class="text-sm font-semibold text-brand-800 hover:underline"
+            >Bozze</Link
+        >
+        <form
+            v-if="allowed('orders.write')"
+            action="/admin/orders/drafts"
+            method="post"
+            @submit.prevent="draft.post('/admin/orders/drafts')"
+        >
+            <input type="hidden" name="_token" :value="csrfToken" />
+            <Button type="submit" :disabled="draft.processing">Nuovo ordine</Button>
         </form>
+    </div>
 
-        <p v-if="!orders.data.length && !Object.keys(filterIssues).length" class="text-sm text-zinc-600">
-            Nessun ordine trovato.
+    <form
+        action="/admin/orders"
+        method="get"
+        role="search"
+        aria-label="Cerca ordini"
+        class="admin-filters"
+        @submit.prevent="applyFilters"
+    >
+        <input type="hidden" name="sort" :value="filters.sort" />
+        <input type="hidden" name="dir" :value="filters.dir" />
+        <p v-if="Object.keys(filterIssues).length" role="alert" class="text-sm text-corallo-800">
+            Correggi i filtri indicati per vedere gli ordini.
+            {{ filterIssues.sort?.[0] ?? filterIssues.dir?.[0] }}
         </p>
-        <DataTable v-if="orders.data.length" :rows="orders.data" row-key="id" :columns="tableColumns" caption="Ordini">
-            <template #cell-reference="{ row: order }">
-                <Link :href="'/admin/orders/' + order.id" class="font-semibold text-brand-800 hover:underline">
-                    {{ order.reference }}
-                </Link>
-            </template>
-            <template #cell-created_at="{ row: order }">{{ regionalDate(order.created_at) }}</template>
-            <template #cell-customer_name="{ row: order }">
-                <p>{{ order.customer_name }}</p>
-                <p v-if="order.customer_email" class="text-xs text-zinc-600">{{ order.customer_email }}</p>
-            </template>
-            <template #cell-status="{ row: order }">
-                <StatusLabel
-                    :name="order.display_status?.name_it ?? orderStatus[order.status]"
-                    :color="order.display_status?.color"
-                />
-            </template>
-            <template #cell-payment_status="{ row: order }">{{ paymentStatus[order.payment_status] }}</template>
-            <template #cell-fulfillment_status="{ row: order }">
-                {{ order.status === 'cancelled' ? 'Annullato' : fulfillmentStatus[order.fulfillment_status] }}
-            </template>
-            <template #cell-gross_cents="{ row: order }">
-                {{ minorMoney(order.gross_cents, order.currency) }}
-            </template>
-        </DataTable>
-        <CatalogPager :page="orders" label="Pagine ordini" />
-    </Card>
+
+        <div
+            class="grid grid-cols-1 gap-3 @md:grid-cols-2 @min-[54rem]:grid-cols-[1.4fr_1.8fr_11rem_1.2fr] [&>*]:min-w-0"
+        >
+            <FormInput
+                id="order-search"
+                name="reference"
+                type="search"
+                label="Riferimento o ID ordine"
+                maxlength="120"
+                :value="filters.reference || filters.q"
+                :error="filterIssues.reference?.[0] ?? filterIssues.q?.[0]"
+            />
+            <FormInput
+                id="order-customer"
+                name="customer"
+                type="search"
+                label="Nome o email del cliente"
+                maxlength="120"
+                :value="filters.customer"
+                :error="filterIssues.customer?.[0]"
+            />
+            <FormInput
+                id="order-date"
+                name="date"
+                type="date"
+                label="Data ordine"
+                :value="filters.date"
+                :error="filterIssues.date?.[0]"
+            />
+            <FormSelect
+                id="order-display-status"
+                name="status_id"
+                label="Stato visibile"
+                :options="[all, ...statuses.map((status) => ({ value: String(status.id), label: status.name_it }))]"
+                :model-value="filters.status_id"
+                :error="filterIssues.status_id?.[0]"
+            />
+        </div>
+        <div class="grid grid-cols-2 items-end gap-3 @min-[54rem]:grid-cols-[1fr_1fr_1fr_6rem_auto] [&>*]:min-w-0">
+            <FormSelect
+                id="order-payment"
+                name="payment"
+                label="Pagamento"
+                :options="paymentStates"
+                :model-value="filters.payment"
+                :error="filterIssues.payment?.[0]"
+            />
+            <FormSelect
+                id="order-fulfillment"
+                name="fulfillment"
+                label="Evasione"
+                :options="fulfillmentStates"
+                :model-value="filters.fulfillment"
+                :error="filterIssues.fulfillment?.[0]"
+            />
+            <FormSelect
+                id="order-work"
+                name="work"
+                label="Coda operativa"
+                :options="queues"
+                :model-value="filters.work"
+                :error="filterIssues.work?.[0]"
+            />
+            <FormSelect
+                id="order-per-page"
+                name="per_page"
+                label="Per pagina"
+                :options="pageSizes.map((size) => ({ value: String(size), label: String(size) }))"
+                :model-value="filters.per_page"
+                :error="filterIssues.per_page?.[0]"
+            />
+            <FilterActions v-model="advancedOpen" :count="advancedCount" reset-href="/admin/orders" />
+        </div>
+        <div
+            :class="{ '[@media(scripting:enabled)]:hidden': !advancedOpen }"
+            id="advanced-filters"
+            class="grid grid-cols-1 gap-3 border-t border-zinc-200 pt-2.5 @md:grid-cols-3 [&>*]:min-w-0"
+            @invalid.capture="advancedOpen = true"
+        >
+            <FormSelect
+                id="order-status"
+                name="status"
+                label="Stato commerciale"
+                :options="commercialStates"
+                v-model="commercialStatus"
+                :error="filterIssues.status?.[0]"
+            />
+            <FormSelect
+                id="order-total-op"
+                name="total_op"
+                label="Confronto sul totale"
+                :options="comparisons"
+                :model-value="filters.total_op"
+                :error="filterIssues.total_op?.[0]"
+            />
+            <ModelInput
+                v-model="total"
+                id="order-total"
+                name="total"
+                label="Totale ordine"
+                maxlength="20"
+                inputmode="decimal"
+                :error="filterIssues.total?.[0]"
+            />
+        </div>
+    </form>
+
+    <p v-if="!orders.data.length && !Object.keys(filterIssues).length" class="text-sm text-zinc-600">
+        Nessun ordine trovato.
+    </p>
+    <DataTable v-if="orders.data.length" :rows="orders.data" row-key="id" :columns="tableColumns" caption="Ordini">
+        <template #cell-reference="{ row: order }">
+            <Link :href="'/admin/orders/' + order.id" class="font-semibold text-brand-800 hover:underline">
+                {{ order.reference }}
+            </Link>
+        </template>
+        <template #cell-created_at="{ row: order }">{{ regionalDate(order.created_at) }}</template>
+        <template #cell-customer_name="{ row: order }">
+            <p>{{ order.customer_name }}</p>
+            <p v-if="order.customer_email" class="text-xs text-zinc-600">{{ order.customer_email }}</p>
+        </template>
+        <template #cell-status="{ row: order }">
+            <StatusLabel
+                :name="order.display_status?.name_it ?? orderStatus[order.status]"
+                :color="order.display_status?.color"
+            />
+        </template>
+        <template #cell-payment_status="{ row: order }">{{ paymentStatus[order.payment_status] }}</template>
+        <template #cell-fulfillment_status="{ row: order }">
+            {{ order.status === 'cancelled' ? 'Annullato' : fulfillmentStatus[order.fulfillment_status] }}
+        </template>
+        <template #cell-gross_cents="{ row: order }">
+            {{ minorMoney(order.gross_cents, order.currency) }}
+        </template>
+    </DataTable>
+    <CatalogPager :page="orders" label="Pagine ordini" />
 </template>

@@ -273,14 +273,14 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
         >
     </div>
 
-    <form method="post" :action="base" class="grid max-w-6xl gap-5">
+    <form method="post" :action="base" class="grid grid-cols-1 gap-6">
         <input type="hidden" name="_method" value="PUT" />
         <input type="hidden" name="_token" :value="csrfToken" />
         <input type="hidden" name="section" :value="selectedTab" />
         <Tabs v-model="selectedTab" label="Impostazioni negozio" :items="tabs" :expanded="!enhanced">
             <template #panel-general>
-                <div v-if="draft.identity && draft.regional" class="grid gap-4">
-                    <Card title="Identità e contatti">
+                <div v-if="draft.identity && draft.regional" class="grid grid-cols-1 gap-6 2xl:grid-cols-2">
+                    <Card title="Identità e contatti" class="2xl:row-span-2">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input type="hidden" name="identity[revision]" :value="draft.identity.revision" />
                             <FormInput
@@ -389,7 +389,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                 </Card>
             </template>
             <template #panel-storefront>
-                <div v-if="draft.presentation && draft.languages && draft.identity" class="grid gap-4">
+                <div v-if="draft.presentation && draft.languages && draft.identity" class="grid grid-cols-1 gap-6">
                     <ModuleView
                         v-if="modulePage.props.configuratorViews && current.artwork_required !== undefined"
                         admin

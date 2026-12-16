@@ -45,7 +45,7 @@ setLayoutProps({ title: 'Account' });
 
 <template>
     <Head title="Account" />
-    <div class="grid max-w-5xl content-start gap-6 xl:grid-cols-2">
+    <div class="grid grid-cols-1 content-start gap-6 xl:grid-cols-2">
         <Card :title="t('Profilo', 'Profile')">
             <Form
                 action="/admin/account"

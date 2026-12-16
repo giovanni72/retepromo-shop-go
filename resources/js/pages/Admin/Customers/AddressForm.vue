@@ -19,7 +19,7 @@ setLayoutProps({ title });
 
 <template>
     <Head :title="title" />
-    <div class="grid max-w-3xl gap-4">
+    <div class="grid grid-cols-1 gap-6">
         <Link :href="base + '?tab=addresses'" class="w-fit text-sm font-medium text-brand-800 hover:underline">
             Torna agli indirizzi di {{ customer.email }}
         </Link>

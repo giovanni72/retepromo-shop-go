@@ -296,7 +296,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
 
 <template>
     <Head :title="title" />
-    <div class="flex w-full min-w-0 max-w-6xl flex-col gap-5">
+    <div class="flex w-full min-w-0 flex-col gap-6">
         <div class="flex flex-col items-start gap-3">
             <Link :href="path" class="text-sm font-semibold text-brand-800 hover:underline">Torna ai prodotti</Link>
             <div v-if="editing" class="flex w-full flex-wrap items-end justify-between gap-3">

@@ -179,7 +179,7 @@ function deleteBilling() {
         <template #panel-profile>
             <Card title="Anagrafica cliente">
                 <form @submit.prevent="saveProfile">
-                    <fieldset :disabled="!canWrite()" class="grid max-w-3xl gap-4">
+                    <fieldset :disabled="!canWrite()" class="grid gap-4">
                         <div class="grid gap-4 sm:grid-cols-2">
                             <FormSelect
                                 id="customer-type"
@@ -272,7 +272,7 @@ function deleteBilling() {
                     v-else-if="billingFields"
                     @submit.prevent="canWrite() && billingForm.put(customerPath + '/billing', { preserveScroll: true })"
                 >
-                    <fieldset :disabled="!canWrite()" class="grid max-w-3xl gap-4">
+                    <fieldset :disabled="!canWrite()" class="grid gap-4">
                         <CustomerFields v-model="billingForm.values" v-bind="billingFields" :errors="billingErrors" />
                         <label v-if="customer.customer_type === 'private'" class="flex items-center gap-2 text-sm">
                             <FormCheckbox v-model="billingForm.invoice_requested" />
@@ -334,39 +334,37 @@ function deleteBilling() {
             </Card>
         </template>
         <template #panel-access>
-            <div class="max-w-3xl">
-                <Card title="Sessioni cliente">
-                    <form
-                        class="grid gap-3"
-                        @submit.prevent="
-                            revokeForm.post(customerPath + '/access', {
-                                preserveScroll: true,
-                            })
-                        "
+            <Card title="Sessioni cliente">
+                <form
+                    class="grid gap-3"
+                    @submit.prevent="
+                        revokeForm.post(customerPath + '/access', {
+                            preserveScroll: true,
+                        })
+                    "
+                >
+                    <p class="text-sm text-zinc-600">
+                        Il cliente dovrà accedere di nuovo sui dispositivi già collegati.
+                    </p>
+                    <label class="flex items-center gap-2 text-sm">
+                        <FormCheckbox v-model="revokeForm.confirm" /> Conferma la revoca
+                    </label>
+                    <p
+                        v-if="revokeForm.errors.confirm || revokeForm.errors.revision"
+                        role="alert"
+                        class="text-sm text-red-700"
                     >
-                        <p class="text-sm text-zinc-600">
-                            Il cliente dovrà accedere di nuovo sui dispositivi già collegati.
-                        </p>
-                        <label class="flex items-center gap-2 text-sm">
-                            <FormCheckbox v-model="revokeForm.confirm" /> Conferma la revoca
-                        </label>
-                        <p
-                            v-if="revokeForm.errors.confirm || revokeForm.errors.revision"
-                            role="alert"
-                            class="text-sm text-red-700"
-                        >
-                            {{ revokeForm.errors.confirm || revokeForm.errors.revision }}
-                        </p>
-                        <Button
-                            type="submit"
-                            variant="sabbia"
-                            class="justify-self-start"
-                            :disabled="!revokeForm.confirm || revokeForm.processing"
-                            >Revoca sessioni</Button
-                        >
-                    </form>
-                </Card>
-            </div>
+                        {{ revokeForm.errors.confirm || revokeForm.errors.revision }}
+                    </p>
+                    <Button
+                        type="submit"
+                        variant="sabbia"
+                        class="justify-self-start"
+                        :disabled="!revokeForm.confirm || revokeForm.processing"
+                        >Revoca sessioni</Button
+                    >
+                </form>
+            </Card>
         </template>
     </Tabs>
 </template>

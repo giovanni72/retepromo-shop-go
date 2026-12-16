@@ -49,7 +49,7 @@ const stale = error('revision');
         <a :href="action" class="w-fit font-semibold underline">Riapri la scheda</a>
     </div>
     <p v-else-if="error('group')" role="alert" class="text-sm text-red-700">{{ error('group') }}</p>
-    <Card :title="title" class="max-w-3xl">
+    <Card :title="title">
         <template #actions>
             <Button v-if="canWrite" type="submit" form="customer-group-form" :disabled="!!stale">Salva gruppo</Button>
         </template>
@@ -159,7 +159,7 @@ const stale = error('revision');
             </fieldset>
         </form>
     </Card>
-    <Card v-if="group.id && canWrite" title="Elimina gruppo" class="max-w-3xl">
+    <Card v-if="group.id && canWrite" title="Elimina gruppo">
         <p v-if="error('delete')" role="alert" class="text-sm text-red-700">{{ error('delete') }}</p>
         <p v-else-if="deleteBlocked" class="text-sm text-zinc-700">{{ deleteBlocked }}</p>
         <form v-if="!deleteBlocked && !stale" :action="action + '/delete'" method="post" class="grid gap-3">

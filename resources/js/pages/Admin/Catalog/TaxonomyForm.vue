@@ -71,7 +71,7 @@ const error = (name: string) => props.issues?.[name]?.[0];
     >
         Controlla i campi evidenziati e riprova.
     </p>
-    <form :action="editorPath" method="post" class="grid max-w-4xl gap-4">
+    <form :action="editorPath" method="post" class="grid grid-cols-1 gap-6">
         <input type="hidden" name="_token" :value="csrfToken" />
         <Card :title="entry.id ? (category ? 'Dati della categoria' : 'Dati del marchio') : title">
             <fieldset :disabled="!canWrite" class="grid gap-4 sm:grid-cols-2">
@@ -202,20 +202,18 @@ const error = (name: string) => props.issues?.[name]?.[0];
             {{ entry.id ? 'Salva modifiche' : category ? 'Crea categoria' : 'Crea marchio' }}
         </Button>
     </form>
-    <div v-if="entry.id && canWrite" class="mt-2 max-w-4xl">
-        <Card title="Eliminazione">
-            <form method="post" :action="editorPath" class="grid gap-3">
-                <input type="hidden" name="_method" value="DELETE" />
-                <input type="hidden" name="_token" :value="csrfToken" />
-                <label class="flex items-center gap-2 text-sm">
-                    <FormCheckbox name="confirm" value="true" required />
-                    Confermo l’eliminazione di {{ savedName }}
-                </label>
-                <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>
-                <Button class="justify-self-start" variant="sabbia" type="submit">
-                    {{ category ? 'Elimina categoria' : 'Elimina marchio' }}
-                </Button>
-            </form>
-        </Card>
-    </div>
+    <Card v-if="entry.id && canWrite" title="Eliminazione">
+        <form method="post" :action="editorPath" class="grid gap-3">
+            <input type="hidden" name="_method" value="DELETE" />
+            <input type="hidden" name="_token" :value="csrfToken" />
+            <label class="flex items-center gap-2 text-sm">
+                <FormCheckbox name="confirm" value="true" required />
+                Confermo l’eliminazione di {{ savedName }}
+            </label>
+            <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>
+            <Button class="justify-self-start" variant="sabbia" type="submit">
+                {{ category ? 'Elimina categoria' : 'Elimina marchio' }}
+            </Button>
+        </form>
+    </Card>
 </template>

@@ -85,7 +85,7 @@ const error = (field: string) => props.issues?.[field]?.[0];
                 {{ onProduct ? 'Gestisci attributi' : 'Gestisci gruppi' }}
             </Link>
         </div>
-        <form :action="editorURL" method="post" class="grid max-w-3xl gap-4">
+        <form :action="editorURL" method="post" class="grid gap-4">
             <input v-if="entryID" type="hidden" name="_method" value="PUT" />
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="revision" :value="entry.revision ?? ''" />

@@ -57,44 +57,42 @@ const canWrite = () => allowed('settings.write');
 <template>
     <Head title="Campi cliente" />
 
-    <div class="w-full max-w-4xl">
-        <Card title="Registrazione clienti">
-            <form class="grid max-w-lg gap-4" @submit.prevent="saveRegistration">
-                <fieldset class="grid gap-4" :disabled="!canWrite()">
-                    <FormSelect
-                        id="customer-registration-mode"
-                        v-model="registration.mode"
-                        label="Attivazione account"
-                        :options="registrationModes"
-                        :error="registration.errors.mode"
-                    />
-                    <Link
-                        v-if="registration.mode === 'confirmation' && allowed('email.read')"
-                        href="/admin/settings/email?view=transport"
-                        class="w-fit text-sm font-medium text-brand-800 hover:underline"
-                    >
-                        Impostazioni SMTP
-                    </Link>
-                    <label class="flex items-center gap-2 text-sm text-zinc-900">
-                        <FormCheckbox v-model="registration.guest_enabled" />
-                        Consenti ordini senza account
-                    </label>
-                </fieldset>
-                <p v-if="registration.errors.revision" role="alert" class="text-sm text-red-700">
-                    {{ registration.errors.revision }}
-                </p>
-                <Button
-                    v-if="canWrite()"
-                    type="submit"
-                    class="justify-self-start"
-                    :disabled="registration.processing || !registration.isDirty"
+    <Card title="Registrazione clienti">
+        <form class="grid max-w-lg gap-4" @submit.prevent="saveRegistration">
+            <fieldset class="grid gap-4" :disabled="!canWrite()">
+                <FormSelect
+                    id="customer-registration-mode"
+                    v-model="registration.mode"
+                    label="Attivazione account"
+                    :options="registrationModes"
+                    :error="registration.errors.mode"
+                />
+                <Link
+                    v-if="registration.mode === 'confirmation' && allowed('email.read')"
+                    href="/admin/settings/email?view=transport"
+                    class="w-fit text-sm font-medium text-brand-800 hover:underline"
                 >
-                    Salva registrazione
-                </Button>
-            </form>
-        </Card>
-    </div>
-    <form class="flex w-full max-w-4xl flex-col gap-5" @submit.prevent="save">
+                    Impostazioni SMTP
+                </Link>
+                <label class="flex items-center gap-2 text-sm text-zinc-900">
+                    <FormCheckbox v-model="registration.guest_enabled" />
+                    Consenti ordini senza account
+                </label>
+            </fieldset>
+            <p v-if="registration.errors.revision" role="alert" class="text-sm text-red-700">
+                {{ registration.errors.revision }}
+            </p>
+            <Button
+                v-if="canWrite()"
+                type="submit"
+                class="justify-self-start"
+                :disabled="registration.processing || !registration.isDirty"
+            >
+                Salva registrazione
+            </Button>
+        </form>
+    </Card>
+    <form class="flex w-full flex-col gap-6" @submit.prevent="save">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="max-w-xl text-sm text-zinc-700">
                 Imposta quali campi mostrare e quali richiedere ai clienti privati e alle aziende.

@@ -54,7 +54,7 @@ const stale = error('revision') || error('currency');
         <Link :href="action" class="w-fit font-semibold underline">Riapri la scheda</Link>
     </div>
     <p v-else-if="issues" role="alert" class="text-sm text-red-700">Controlla i campi evidenziati e riprova.</p>
-    <Card :title="title" class="max-w-3xl">
+    <Card :title="title">
         <p v-if="coupon.id" class="text-sm text-zinc-600">
             Utilizzi {{ coupon.uses }}<span v-if="coupon.usage_limit !== null"> / {{ coupon.usage_limit }}</span>
         </p>

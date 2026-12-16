@@ -92,9 +92,9 @@ function saveLanguages() {
         <Link href="/" class="hover:underline">Apri la vetrina</Link>
         <Link v-if="can('pages.read')" href="/admin/content/banners" class="hover:underline">Gestisci i banner</Link>
     </div>
-    <form class="grid max-w-5xl gap-5" @submit.prevent="saveLanguages">
+    <form class="grid grid-cols-1 gap-6" @submit.prevent="saveLanguages">
         <Card title="Lingue della vetrina">
-            <fieldset :disabled="!can('settings.write') || locales.processing" class="grid gap-3">
+            <fieldset :disabled="!can('settings.write') || locales.processing" class="grid max-w-lg gap-3">
                 <div class="flex flex-wrap gap-5 text-sm font-medium">
                     <label class="flex items-center gap-2"> <FormCheckbox v-model="locales.italian" /> Italiano </label>
                     <label class="flex items-center gap-2"> <FormCheckbox v-model="locales.english" /> Inglese </label>
@@ -120,7 +120,7 @@ function saveLanguages() {
             </fieldset>
         </Card>
     </form>
-    <form class="grid max-w-5xl gap-5" @submit.prevent="save">
+    <form class="grid grid-cols-1 gap-6" @submit.prevent="save">
         <Card title="Aspetto della vetrina">
             <fieldset :disabled="!can('settings.write') || form.processing" class="grid gap-4 md:grid-cols-2">
                 <FormSelect

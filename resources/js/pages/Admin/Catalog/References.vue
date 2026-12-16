@@ -114,7 +114,7 @@ function parents() {
             >Importa da Koala</Link
         >
     </div>
-    <div class="grid max-w-6xl gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
         <div class="grid gap-4 sm:grid-cols-2">
             <Card
                 v-for="group in kinds"

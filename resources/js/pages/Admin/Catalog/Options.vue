@@ -32,7 +32,7 @@ const canWrite = () => allowed('products.write');
     <Link href="/admin/catalog/products" class="w-fit text-sm font-semibold text-brand-800 hover:underline"
         >Torna ai prodotti</Link
     >
-    <div class="grid max-w-6xl gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
         <Card title="Opzioni riutilizzabili" class="self-start">
             <p v-if="!options.data.length" class="text-sm text-zinc-600">
                 Crea un’opzione, ad esempio Taglia o Colore, con i valori che userai nelle varianti.

@@ -70,7 +70,7 @@ const readOnly = !props.canWrite || Boolean(stale);
     <p v-else-if="issues" role="alert" class="text-sm text-red-700">
         {{ error('reference') || 'Controlla i campi evidenziati e riprova.' }}
     </p>
-    <div class="grid max-w-5xl gap-4 lg:grid-cols-2">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Negozio e prezzi">
             <form method="post" :action="path" class="grid gap-4">
                 <input type="hidden" name="_method" value="PUT" />

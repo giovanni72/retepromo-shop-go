@@ -331,7 +331,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
         </form>
     </Card>
 
-    <Card v-if="canWrite && entry.id && !picker && !stale" :title="t('Eliminazione', 'Removal')" class="max-w-3xl">
+    <Card v-if="canWrite && entry.id && !picker && !stale" :title="t('Eliminazione', 'Removal')">
         <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>
         <details :open="!!error('confirm')" class="text-sm text-zinc-700">
             <summary class="w-fit cursor-pointer font-semibold text-brand-800">

@@ -35,7 +35,7 @@ const importTypes = computed(() => {
 
 <template>
     <Head title="Importazioni Koala" />
-    <div class="grid max-w-4xl gap-5">
+    <div class="grid grid-cols-1 gap-6">
         <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
             <Link v-if="can('settings.read')" :href="koalaImportRoutes.settings" class="hover:underline">
                 Impostazioni sorgente

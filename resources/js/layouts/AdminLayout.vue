@@ -266,7 +266,7 @@ watch(
 
         <div class="flex min-h-screen flex-col lg:pl-60">
             <header
-                class="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-zinc-200 bg-white/80 px-4 backdrop-blur sm:px-6"
+                class="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-zinc-200 bg-white/80 admin-gutter backdrop-blur"
             >
                 <button
                     v-if="enhanced"
@@ -328,7 +328,7 @@ watch(
                 </Link>
             </header>
 
-            <main class="flex grow flex-col gap-6 p-4 sm:p-6 lg:p-8">
+            <main class="admin-gutter flex w-full min-w-0 grow flex-col gap-6 py-4 sm:py-6 lg:py-8">
                 <Toaster />
                 <div :lang="contentLanguage" class="contents">
                     <slot />

@@ -19,6 +19,26 @@
     @apply rounded-xl border border-zinc-200 bg-white shadow-xs;
 }
 
+@utility admin-filters {
+    @apply @container grid grid-cols-1 gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-xs;
+
+    & .form-field {
+        @apply h-9;
+    }
+
+    & label {
+        @apply text-[13px];
+    }
+}
+
+@utility admin-gutter {
+    @apply px-4 sm:px-6 lg:px-8;
+}
+
+main.admin-gutter input.form-field:is([type='tel'], [autocomplete~='postal-code']) {
+    @apply max-w-xs;
+}
+
 .admin-sidebar-surface {
     --sidebar-paper: #fffef9;
     --sidebar-accent: #dce7ae;

@@ -94,7 +94,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
     >
         Controlla i campi evidenziati e riprova.
     </p>
-    <div class="grid max-w-3xl gap-4">
+    <div class="grid grid-cols-1 gap-6">
         <Card :title="title">
             <form method="post" :action="editorPath" class="grid gap-4">
                 <input v-if="entryID" type="hidden" name="_method" value="PUT" />

@@ -296,7 +296,7 @@ async function refresh() {
 <template>
     <Head title="Moduli" />
 
-    <div class="grid w-full max-w-6xl min-w-0 grid-cols-1 gap-5" :aria-busy="refreshing">
+    <div class="grid w-full min-w-0 grid-cols-1 gap-6" :aria-busy="refreshing">
         <Alert v-if="refreshError" tone="error">{{ refreshError }}</Alert>
         <Alert v-if="inventory.registry === 'unconfigured'">
             Per installare i moduli configura il registro sul server.

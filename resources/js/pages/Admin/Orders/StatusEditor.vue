@@ -55,7 +55,7 @@ const canDelete = !systemStatus && !props.references.orders && payments.length =
         <p>{{ stale }}</p>
         <a :href="action" class="w-fit font-semibold underline">Riapri la scheda</a>
     </div>
-    <Card :title="title" class="max-w-3xl">
+    <Card :title="title">
         <form :action="action" method="post" class="grid gap-5">
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="payment_revision" :value="form.payment_revision" />
@@ -117,7 +117,6 @@ const canDelete = !systemStatus && !props.references.orders && payments.length =
     <Card
         v-if="status.id && (systemStatus || references.orders || payments.length || canWrite)"
         title="Utilizzo ed eliminazione"
-        class="max-w-3xl"
     >
         <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>
         <p v-if="systemStatus" class="text-sm text-zinc-700">Lo stato è associato a un’operazione del negozio.</p>

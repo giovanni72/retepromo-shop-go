@@ -48,7 +48,7 @@ async function copyCode() {
     <Link :href="back" class="w-fit text-sm font-semibold text-brand-800 hover:underline">
         {{ t('Torna alla scheda cliente', 'Back to customer record') }}
     </Link>
-    <Card v-if="code" :title="t('Codice generato', 'Recovery code created')" class="max-w-2xl">
+    <Card v-if="code" :title="t('Codice generato', 'Recovery code created')">
         <p class="text-sm text-zinc-700">
             {{
                 t(
@@ -76,7 +76,7 @@ async function copyCode() {
         </div>
         <p v-if="notice" role="status" class="text-sm text-zinc-700">{{ notice }}</p>
     </Card>
-    <Card v-else :title="t('Recupero assistito', 'Assisted recovery')" class="max-w-2xl">
+    <Card v-else :title="t('Recupero assistito', 'Assisted recovery')">
         <p class="break-words text-sm font-semibold text-zinc-800">{{ email }}</p>
         <p v-if="error('revision')" role="alert" class="text-sm text-red-700">
             {{ error('revision') }}

@@ -51,7 +51,7 @@ function start(kind: 'categories' | 'brands') {
         <p v-if="form.errors.kind || form.errors.source_revision" role="alert" class="text-sm text-red-700">
             {{ form.errors.kind || form.errors.source_revision }}
         </p>
-        <div class="grid max-w-4xl items-start gap-4 md:grid-cols-2">
+        <div class="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
             <Card v-if="can('categories.write')" title="Categorie">
                 <p class="text-sm text-zinc-700">
                     Importa tutto l’albero con gerarchia, ordine, stato e descrizioni disponibili. Le categorie già

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -223,11 +224,7 @@ const advancedOpen = ref(advancedCount.value > 0);
     <p v-if="batch.errors.products" role="alert" class="text-right text-sm text-red-700">
         {{ batch.errors.products }}
     </p>
-    <form
-        aria-label="Filtri catalogo"
-        class="@container grid gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-xs [&_.form-field]:h-9 [&_label]:text-[13px]"
-        @submit.prevent="search"
-    >
+    <form aria-label="Filtri catalogo" class="admin-filters" @submit.prevent="search">
         <div class="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-[3fr_6rem_1.2fr_1.5fr_2.7fr] [&>*]:min-w-0">
             <div class="col-span-2 @min-[54rem]:col-span-1">
                 <ModelInput
@@ -274,20 +271,7 @@ const advancedOpen = ref(advancedCount.value > 0);
                 :options="sizes"
                 @update:model-value="filters.per_page = Number($event ?? 20)"
             />
-            <div class="col-span-2 flex flex-wrap items-center gap-3 @min-[54rem]:col-span-1">
-                <Button
-                    variant="secondary"
-                    icon="sliders"
-                    class="min-h-9! py-1!"
-                    aria-controls="advanced-filters"
-                    :aria-expanded="advancedOpen"
-                    @click="advancedOpen = !advancedOpen"
-                >
-                    Altri filtri{{ advancedCount ? ` (${advancedCount})` : '' }}
-                </Button>
-                <Button type="submit" class="min-h-9! py-1!">Applica</Button>
-                <Link :href="path" class="text-sm font-semibold text-brand-800 hover:underline">Azzera</Link>
-            </div>
+            <FilterActions v-model="advancedOpen" :count="advancedCount" :reset-href="path" />
         </div>
         <div
             v-show="advancedOpen"
@@ -334,41 +318,39 @@ const advancedOpen = ref(advancedCount.value > 0);
             </div>
         </div>
     </form>
-    <Teleport to="body">
-        <dialog
-            ref="columnsDialog"
-            aria-labelledby="columns-title"
-            class="m-auto max-h-[92dvh] w-[min(94vw,34rem)] overflow-auto rounded-2xl bg-white p-6 shadow-2xl backdrop:bg-zinc-950/50 backdrop:backdrop-blur-sm"
-            @cancel.prevent="!columnPreferences.processing && columnsDialog?.close()"
-            @close="columnPreferences.resetAndClearErrors()"
-        >
-            <form class="grid gap-5" @submit.prevent="saveColumns">
-                <h2 id="columns-title" class="text-lg font-semibold text-zinc-900">Colonne visibili</h2>
-                <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-                    <label v-for="column in availableColumns" :key="column.key" class="flex items-center gap-2">
-                        <FormCheckbox
-                            :checked="!columnPreferences.hidden.includes(column.key)"
-                            :disabled="columnPreferences.processing"
-                            class="shrink-0"
-                            @change="toggleColumn(column.key)"
-                        />
-                        {{ column.label }}
-                    </label>
-                </div>
-                <p v-if="columnPreferences.errors.hidden" role="alert" class="text-sm text-red-700">
-                    {{ columnPreferences.errors.hidden }}
-                </p>
-                <div class="flex justify-end gap-2">
-                    <Button variant="secondary" :disabled="columnPreferences.processing" @click="columnsDialog?.close()"
-                        >Annulla</Button
-                    >
-                    <Button type="submit" :disabled="!columnPreferences.isDirty || columnPreferences.processing">
-                        Salva colonne
-                    </Button>
-                </div>
-            </form>
-        </dialog>
-    </Teleport>
+    <dialog
+        ref="columnsDialog"
+        aria-labelledby="columns-title"
+        class="m-auto max-h-[92dvh] w-[min(94vw,34rem)] overflow-auto rounded-2xl bg-white p-6 shadow-2xl backdrop:bg-zinc-950/50 backdrop:backdrop-blur-sm"
+        @cancel.prevent="!columnPreferences.processing && columnsDialog?.close()"
+        @close="columnPreferences.resetAndClearErrors()"
+    >
+        <form class="grid gap-5" @submit.prevent="saveColumns">
+            <h2 id="columns-title" class="text-lg font-semibold text-zinc-900">Colonne visibili</h2>
+            <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                <label v-for="column in availableColumns" :key="column.key" class="flex items-center gap-2">
+                    <FormCheckbox
+                        :checked="!columnPreferences.hidden.includes(column.key)"
+                        :disabled="columnPreferences.processing"
+                        class="shrink-0"
+                        @change="toggleColumn(column.key)"
+                    />
+                    {{ column.label }}
+                </label>
+            </div>
+            <p v-if="columnPreferences.errors.hidden" role="alert" class="text-sm text-red-700">
+                {{ columnPreferences.errors.hidden }}
+            </p>
+            <div class="flex justify-end gap-2">
+                <Button variant="secondary" :disabled="columnPreferences.processing" @click="columnsDialog?.close()"
+                    >Annulla</Button
+                >
+                <Button type="submit" :disabled="!columnPreferences.isDirty || columnPreferences.processing">
+                    Salva colonne
+                </Button>
+            </div>
+        </form>
+    </dialog>
     <DataTable
         :columns="tableColumns"
         :rows="products.data"

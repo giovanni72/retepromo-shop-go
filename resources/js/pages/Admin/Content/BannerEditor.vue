@@ -85,7 +85,7 @@ const folderOptions = computed(() => {
         <a :href="action" class="w-fit font-semibold underline">{{ t('Riapri la scheda', 'Reopen the form') }}</a>
     </div>
 
-    <Card :title="title" class="max-w-4xl">
+    <Card :title="title">
         <template #actions>
             <Button v-if="canWrite && !pickerOpen" form="banner-editor" type="submit" :disabled="!!stale">
                 {{ t('Salva banner', 'Save banner') }}
@@ -301,11 +301,7 @@ const folderOptions = computed(() => {
             </fieldset>
         </form>
     </Card>
-    <Card
-        v-if="banner.id && canWrite && !pickerOpen && !stale"
-        :title="t('Elimina banner', 'Delete banner')"
-        class="max-w-4xl"
-    >
+    <Card v-if="banner.id && canWrite && !pickerOpen && !stale" :title="t('Elimina banner', 'Delete banner')">
         <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>
         <form :action="action + '/delete'" method="post" class="grid gap-3">
             <input type="hidden" name="_token" :value="csrfToken" />
