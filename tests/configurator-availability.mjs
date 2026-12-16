@@ -52,7 +52,17 @@ try {
                 assert.equal(await page.locator('#product-quote').count(), Number(ready));
                 assert.equal(await page.locator('a[href="#product-quote"]').count(), Number(ready));
             } else {
-                assert.equal((await page.locator('a[href="/admin/catalog/customizations"]').count()) > 0, ready);
+                const group = page.locator('aside details').filter({ hasText: 'Personalizzazioni' });
+                assert.equal(await group.count(), Number(ready));
+                assert.deepEqual(
+                    await group.locator('a').evaluateAll((links) => links.map((link) => link.pathname)),
+                    ready
+                        ? ['types', 'positions', 'codes', 'tiers', 'matrix'].map(
+                              (key) => '/admin/catalog/customizations/' + key,
+                          )
+                        : [],
+                );
+                assert.equal(await page.locator('aside a[href="/admin/catalog/customizations"]').count(), 0);
                 assert.equal(await page.locator('#artwork-required').count(), Number(ready));
                 const general = page.locator('form[action="/admin/settings"]');
                 assert.equal(await general.evaluate((form) => new FormData(form).has('artwork_required')), false);

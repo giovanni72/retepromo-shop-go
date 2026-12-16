@@ -47,7 +47,7 @@ func (d Directory) entries(ctx context.Context) ([]entry, error) {
 	return query.OrderBy(order).OrderBy("id").Get[entry](ctx)
 }
 
-func Index(r *web.Request) *web.Response {
+func Redirect(r *web.Request) *web.Response {
 	filter, err := r.Query[struct {
 		Code    int64  `json:"code"`
 		Section string `json:"section"`
@@ -55,8 +55,36 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	section := Directory(filter.Section)
+	switch section {
+	case Types, Positions, Codes, Tiers:
+	default:
+		section = "matrix"
+	}
+	path := base + "/" + string(section)
+	if filter.Code > 0 {
+		path += fmt.Sprintf("?code=%d", filter.Code)
+	}
+	return web.Redirect(path)
+}
+
+func (d Directory) Index(r *web.Request) *web.Response {
+	rows, err := d.entries(db.Writer(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Catalog/Customizations", inertia.Props{"section": string(d), string(d): rows})
+}
+
+func Index(r *web.Request) *web.Response {
+	filter, err := r.Query[struct {
+		Code int64 `json:"code"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
 	ctx := db.Writer(r)
-	props := inertia.Props{"section": filter.Section}
+	props := inertia.Props{"section": "matrix"}
 	for _, d := range []Directory{Types, Positions, Codes, Tiers} {
 		rows, err := d.entries(ctx)
 		if err != nil {
@@ -159,9 +187,9 @@ func (d Directory) save(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	path := base + "?section=" + string(d)
+	path := base + "/" + string(d)
 	if d == Codes {
-		path += fmt.Sprintf("&code=%d", id)
+		path += fmt.Sprintf("?code=%d", id)
 	}
 	return web.Redirect(path)
 }

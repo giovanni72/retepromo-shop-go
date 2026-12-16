@@ -100,9 +100,11 @@ func adminCatalog(route *routing.Router) {
 		route.Delete("/products/{product}/variants/{variant}", productvariants.Destroy).Middleware(adminaccess.RequireAny(adminaccess.ProductsWrite))
 		attributeRead := adminaccess.RequireAny(adminaccess.ProductsRead)
 		attributeWrite := adminaccess.RequireAny(adminaccess.ProductsWrite)
-		route.Get("/customizations", customizations.Index).Middleware(attributeRead, web.MiddlewareFunc(requireConfigurator))
+		route.Get("/customizations", customizations.Redirect).Middleware(attributeRead, web.MiddlewareFunc(requireConfigurator))
+		route.Get("/customizations/matrix", customizations.Index).Middleware(attributeRead, web.MiddlewareFunc(requireConfigurator))
 		for _, d := range []customizations.Directory{customizations.Types, customizations.Positions, customizations.Codes, customizations.Tiers} {
 			path := "/customizations/" + string(d)
+			route.Get(path, d.Index).Middleware(attributeRead, web.MiddlewareFunc(requireConfigurator))
 			route.Post(path, d.Store).Middleware(attributeWrite, web.MiddlewareFunc(requireConfigurator))
 			route.Put(path+"/{entry}", d.Update).Middleware(attributeWrite, web.MiddlewareFunc(requireConfigurator))
 		}

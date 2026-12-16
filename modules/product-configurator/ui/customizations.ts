@@ -32,3 +32,21 @@ export function printCodeChoices(entries: PrintEntry[]) {
         label: entry.code + ' · ' + entry.name + (entry.active ? '' : ' (inattivo)'),
     }));
 }
+
+export function tierRanges(tiers: PrintEntry[]) {
+    const active = tiers.filter((t) => t.active).sort((a, b) => a.minimum - b.minimum);
+    const ranges = new Map<number, string>();
+    active.forEach((tier, i) => {
+        const next = active[i + 1];
+        ranges.set(
+            tier.id,
+            !next
+                ? tier.minimum + ' e oltre'
+                : next.minimum - 1 === tier.minimum
+                  ? 'solo ' + tier.minimum
+                  : tier.minimum + '–' + (next.minimum - 1),
+        );
+    });
+    for (const tier of tiers) if (!ranges.has(tier.id)) ranges.set(tier.id, 'da ' + tier.minimum);
+    return ranges;
+}

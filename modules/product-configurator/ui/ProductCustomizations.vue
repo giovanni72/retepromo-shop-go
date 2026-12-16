@@ -80,7 +80,7 @@ async function save() {
                         >Salva personalizzazioni</Button
                     >
                     <Link
-                        :href="'/admin/catalog/customizations?code=' + selected"
+                        :href="'/admin/catalog/customizations/matrix?code=' + selected"
                         class="text-sm font-semibold text-mare-800"
                         >Apri listino</Link
                     >

@@ -29,23 +29,29 @@ func TestPrintCatalogManagement(t *testing.T) {
 	const base = "/admin/catalog/customizations"
 	client.Get(base).AssertRedirect("/admin/login")
 	admin := client.ActingAs(new(client.Create(factories.User.State(factories.Admin))))
-	admin.Get(base).AssertInertia("Admin/Catalog/Customizations").AssertProp("codes.0.code", "A1").AssertProp("tiers.9.minimum", 1000)
+	admin.Get(base).AssertRedirect(base + "/matrix")
+	admin.Get(base + "?code=2").AssertRedirect(base + "/matrix?code=2")
+	for _, section := range []string{"types", "positions", "codes", "tiers"} {
+		admin.Get(base + "?section=" + section).AssertRedirect(base + "/" + section)
+		admin.Get(base+"/"+section).AssertInertia("Admin/Catalog/Customizations").AssertProp("section", section).AssertPropMissing("prices")
+	}
+	admin.Get(base+"/matrix").AssertInertia("Admin/Catalog/Customizations").AssertProp("codes.0.code", "A1").AssertProp("tiers.9.minimum", 1000)
 	admin.AssertDatabaseCount("print_combinations", 122).AssertDatabaseCount("print_prices", 1220)
-	admin.PostJSON(base+"/types", map[string]any{"name": "Stampa a caldo", "active": true}).AssertRedirect(base + "?section=types")
+	admin.PostJSON(base+"/types", map[string]any{"name": "Stampa a caldo", "active": true}).AssertRedirect(base + "/types")
 	admin.PostJSON(base+"/types", map[string]any{"name": "stampa a caldo", "active": true}).AssertUnprocessable()
 	typeID := catalogID(t, admin, "print_types", "name", "Stampa a caldo")
 	typePath := fmt.Sprintf("%s/types/%d", base, typeID)
-	admin.PutJSON(typePath, map[string]any{"revision": 0, "name": "Stampa a caldo", "active": false}).AssertRedirect(base + "?section=types")
+	admin.PutJSON(typePath, map[string]any{"revision": 0, "name": "Stampa a caldo", "active": false}).AssertRedirect(base + "/types")
 	admin.PutJSON(typePath, map[string]any{"revision": 0, "name": "Obsoleto"}).AssertUnprocessable()
-	admin.PostJSON(base+"/positions", map[string]any{"name": "Tasca", "code": "tas", "active": true, "a3_percent_bp": 1500}).AssertRedirect(base + "?section=positions")
-	admin.PostJSON(base+"/tiers", map[string]any{"minimum": 75, "active": false}).AssertRedirect(base + "?section=tiers")
+	admin.PostJSON(base+"/positions", map[string]any{"name": "Tasca", "code": "tas", "active": true, "a3_percent_bp": 1500}).AssertRedirect(base + "/positions")
+	admin.PostJSON(base+"/tiers", map[string]any{"minimum": 75, "active": false}).AssertRedirect(base + "/tiers")
 	admin.WithoutRedirects().PostJSON(base+"/codes", map[string]any{"code": "x1", "name": "Borse", "active": true}).AssertStatus(302)
 	code := catalogID(t, admin, "print_codes", "code", "X1")
 	pos := catalogID(t, admin, "print_positions", "code", "TAS")
 	tier := catalogID(t, admin, "print_tiers", "minimum", 1)
 	rates := []map[string]any{{"tier_id": tier, "unit": "0,73", "setup": "4,01"}}
 	form := map[string]any{"code_id": code, "type_id": typeID, "position_id": pos, "active": true, "rates": rates, "currency": "EUR", "price_mode": "inclusive"}
-	admin.PostJSON(base+"/combinations", form).AssertRedirect(fmt.Sprintf("%s?code=%d", base, code))
+	admin.PostJSON(base+"/combinations", form).AssertRedirect(fmt.Sprintf("%s/matrix?code=%d", base, code))
 	combo := catalogID(t, admin, "print_combinations", "code_id", code)
 	path := fmt.Sprintf("%s/combinations/%d", base, combo)
 	form["rates"] = []map[string]any{{"tier_id": 999999, "unit": "0,55"}}
@@ -55,7 +61,7 @@ func TestPrintCatalogManagement(t *testing.T) {
 	admin.PutJSON(path, form).AssertUnprocessable()
 	form["rates"] = rates
 	form["guaranteed_quantity"], form["guaranteed"] = 5, "15"
-	admin.PutJSON(path, form).AssertRedirect(fmt.Sprintf("%s?code=%d", base, code))
+	admin.PutJSON(path, form).AssertRedirect(fmt.Sprintf("%s/matrix?code=%d", base, code))
 	admin.PutJSON(path, form).AssertUnprocessable()
 	admin.AssertDatabaseHas("print_combinations", db.Values{"id": combo, "guaranteed_quantity": 5, "guaranteed_cents": 1500})
 	const taxes = "/admin/catalog/taxes"

@@ -52,7 +52,9 @@ func TestConfiguratorUnavailableProtectsShopAndAdmin(t *testing.T) {
 				shop.PostJSON(prefix+"/cart/configurations", neutral).AssertStatus(tc.status)
 			}
 			shop.Upload("/cart/configurations", url.Values{"configuration": {"{}"}}, webtest.FakeImage("files[0]", "logo.png", 2, 2)).AssertStatus(tc.status)
-			admin.Get(catalog).AssertStatus(tc.status)
+			for _, suffix := range []string{"", "/types", "/positions", "/codes", "/tiers", "/matrix"} {
+				admin.Get(catalog + suffix).AssertStatus(tc.status)
+			}
 			admin.Get(assignment).AssertStatus(tc.status)
 			admin.PutJSON(assignment, map[string]any{"revision": revision + 1, "code_id": 0}).AssertStatus(tc.status)
 			admin.PostJSON(catalog+"/types", map[string]any{"name": "Stampa sospesa", "active": true}).AssertStatus(tc.status)

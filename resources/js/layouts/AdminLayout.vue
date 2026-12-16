@@ -76,21 +76,46 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 href: '/admin/catalog/attributes',
                 permission: ['products.read'],
             },
-            ...(page.props.configuratorViews && page.props.configuratorState === 'ready'
-                ? [
-                      {
-                          label: t('Personalizzazioni', 'Customizations'),
-                          href: '/admin/catalog/customizations',
-                          permission: ['products.read'],
-                      },
-                  ]
-                : []),
             {
                 label: t('Colori', 'Colours'),
                 href: '/admin/catalog/colors',
                 permission: ['products.read'],
             },
         ],
+    },
+    {
+        label: t('Personalizzazioni', 'Customizations'),
+        icon: 'pencil',
+        children:
+            page.props.configuratorViews && page.props.configuratorState === 'ready'
+                ? [
+                      {
+                          label: t('Tecniche', 'Techniques'),
+                          href: '/admin/catalog/customizations/types',
+                          permission: ['products.read'],
+                      },
+                      {
+                          label: t('Posizioni', 'Positions'),
+                          href: '/admin/catalog/customizations/positions',
+                          permission: ['products.read'],
+                      },
+                      {
+                          label: t('Codici Stampa', 'Print codes'),
+                          href: '/admin/catalog/customizations/codes',
+                          permission: ['products.read'],
+                      },
+                      {
+                          label: t('Scaglioni', 'Quantity tiers'),
+                          href: '/admin/catalog/customizations/tiers',
+                          permission: ['products.read'],
+                      },
+                      {
+                          label: t('Listini', 'Price lists'),
+                          href: '/admin/catalog/customizations/matrix',
+                          permission: ['products.read'],
+                      },
+                  ]
+                : [],
     },
     {
         needsKoala: true,

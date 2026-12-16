@@ -2,24 +2,75 @@
 import { useVersion } from './version';
 import FormCheckbox from '@/components/FormCheckbox.vue';
 import { useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
-import type { Directory, PrintEntry } from './customizations';
+import { computed, nextTick, ref } from 'vue';
+import { tierRanges, type Directory, type PrintEntry } from './customizations';
 import { positionFigures, positionImage } from './positionImages';
+import Alert from '@/components/Alert.vue';
+import Badge from '@/components/Badge.vue';
 import Button from '@/components/Button.vue';
+import Icon from '@/components/Icon.vue';
+import type { IconName } from '@/components/icons';
 import FormSelect from '@/components/FormSelect.vue';
 import FormInput from '@/components/FormInput.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
-import Card from '@/components/Card.vue';
 
 const version = useVersion();
 const props = defineProps<{ kind: Directory; rows: PrintEntry[]; canWrite: boolean }>();
-const titles = { types: 'Tecniche', positions: 'Posizioni', codes: 'Codici stampa', tiers: 'Scaglioni di quantità' };
+const sections: Record<Directory, { noun: string; female: boolean; icon: IconName; intro: string; empty: string }> = {
+    types: {
+        noun: 'tecnica',
+        female: true,
+        icon: 'sliders',
+        intro: 'Le tecniche di stampa proposte al cliente, nell’ordine in cui compaiono nel configuratore.',
+        empty: 'Nessuna tecnica: aggiungi la prima, ad esempio «Serigrafia 1 colore».',
+    },
+    positions: {
+        noun: 'posizione',
+        female: true,
+        icon: 'columns',
+        intro: 'Dove si può stampare sul prodotto. L’immagine aiuta il cliente a riconoscere la posizione.',
+        empty: 'Nessuna posizione: aggiungi la prima, ad esempio «Fronte».',
+    },
+    codes: {
+        noun: 'codice',
+        female: false,
+        icon: 'tag',
+        intro: 'I codici stampa raggruppano i prodotti che condividono lo stesso listino di personalizzazione.',
+        empty: 'Nessun codice stampa: aggiungine uno per poterne creare il listino.',
+    },
+    tiers: {
+        noun: 'scaglione',
+        female: false,
+        icon: 'list',
+        intro: 'Le fasce di quantità su cui si basano i prezzi dei listini.',
+        empty: 'Nessuno scaglione: aggiungi almeno la quantità di partenza, ad esempio 1 pezzo.',
+    },
+};
+const section = computed(() => sections[props.kind]);
 const imageChoices = [
     { value: '', label: 'Nessuna immagine' },
     ...Object.entries(positionFigures).map(([value, label]) => ({ value, label })),
     { value: 'url', label: 'Immagine da URL' },
 ];
+const statusChoices = [
+    { value: 'all', label: 'Tutti' },
+    { value: 'active', label: 'Attivi' },
+    { value: 'inactive', label: 'Inattivi' },
+] as const;
+const search = ref('');
+const status = ref<(typeof statusChoices)[number]['value']>('all');
+const activeCount = computed(() => props.rows.filter((row) => row.active).length);
+const ranges = computed(() => tierRanges(props.rows));
+const visible = computed(() => {
+    const words = search.value.trim().toLowerCase();
+    return props.rows.filter(
+        (row) =>
+            (status.value === 'all' || row.active === (status.value === 'active')) &&
+            (!words || [row.code, row.name].join(' ').toLowerCase().includes(words)),
+    );
+});
 const editing = ref<number | null>(null);
+const editor = ref<HTMLElement>();
 const initial = {
     image: '',
     name: '',
@@ -48,7 +99,13 @@ function edit(item?: PrintEntry) {
         form.allows_upload = item.allows_upload;
         form.supports_format = item.supports_format;
         form.a3_percent = item.a3_percent_bp === null ? '' : String(item.a3_percent_bp / 100);
+    } else if (props.kind === 'types' || props.kind === 'positions') {
+        form.sort_order = Math.max(0, ...props.rows.map((row) => row.sort_order)) + 10;
     }
+    void nextTick(() => {
+        editor.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        editor.value?.querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true });
+    });
 }
 async function save() {
     if (!(await version.check())) return;
@@ -67,117 +124,385 @@ async function save() {
     if (editing.value) form.put(path + '/' + editing.value, options);
     else form.post(path, options);
 }
+const fieldErrors = ['code', 'name', 'sort_order', 'image', 'a3_percent_bp', 'minimum'];
+const otherErrors = computed(() =>
+    Object.entries(form.errors)
+        .filter(([key]) => !fieldErrors.includes(key))
+        .map(([, message]) => message),
+);
+const activeLabel = (active: boolean) => (active ? 'Attiv' : 'Inattiv') + (section.value.female ? 'a' : 'o');
+const label = (row: PrintEntry) => (props.kind === 'tiers' ? 'Da ' + row.minimum + ' pezzi' : row.name);
+const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFractionDigits: 2 });
 </script>
 <template>
-    <Card :title="titles[kind]">
-        <template #actions><Button v-if="canWrite" size="sm" @click="edit()">Aggiungi</Button></template>
-        <p v-if="kind === 'tiers'" class="text-sm text-zinc-600">
-            Ogni soglia vale fino al pezzo precedente la successiva soglia attiva. Aggiungendo una soglia attiva, le
-            lavorazioni tornano disponibili dopo averne completato il prezzo.
-        </p>
-        <ul class="divide-y divide-zinc-100">
-            <li v-for="row in rows" :key="row.id" class="flex items-center justify-between gap-4 py-2 text-sm">
-                <img
-                    v-if="kind === 'positions' && positionImage(row.image)"
-                    loading="lazy"
-                    decoding="async"
-                    :src="positionImage(row.image)"
-                    alt=""
-                    class="size-12 object-contain"
-                />
-                <span class="mr-auto"
-                    >{{
-                        kind === 'tiers'
-                            ? 'Da ' + row.minimum + ' pezzi'
-                            : [row.code, row.name].filter(Boolean).join(' · ')
-                    }}
-                    <small v-if="!row.active">(inattivo)</small></span
-                >
-                <Button v-if="canWrite" size="sm" variant="secondary" @click="edit(row)">Modifica</Button>
-            </li>
-        </ul>
-    </Card>
-    <Card v-if="editing !== null && canWrite" :title="editing ? 'Modifica voce' : 'Nuova voce'">
-        <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="save">
-            <ModelInput
-                v-if="kind === 'codes' || kind === 'positions'"
-                id="print-code"
-                label="Codice"
-                v-model="form.code"
-                required
-                maxlength="64"
-            />
-            <ModelInput
-                v-if="kind !== 'tiers'"
-                id="print-name"
-                :label="kind === 'codes' ? 'Descrizione' : 'Nome'"
-                v-model="form.name"
-                required
-                maxlength="120"
-            />
-            <ModelInput
-                v-if="kind === 'positions' || kind === 'types'"
-                id="print-order"
-                label="Ordine"
-                v-model="form.sort_order"
-                type="number"
-                required
-                min="0"
-                max="999999"
-            />
-            <div v-if="kind === 'positions'" class="grid gap-2">
-                <FormSelect
-                    id="print-image"
-                    label="Immagine della posizione"
-                    :model-value="form.image in positionFigures ? form.image : form.image ? 'url' : ''"
-                    :options="imageChoices"
-                    @update:model-value="form.image = $event === 'url' ? 'https://' : ($event ?? '')"
-                />
-                <ModelInput
-                    v-if="form.image && !(form.image in positionFigures)"
-                    id="print-image-url"
-                    label="URL immagine"
-                    type="url"
-                    required
-                    v-model="form.image"
-                />
-            </div>
-            <ModelInput
-                v-if="kind === 'tiers'"
-                id="print-minimum"
-                label="Quantità iniziale"
-                v-model="form.minimum"
-                type="number"
-                min="1"
-                max="999999"
-                required
-            />
-            <FormInput
-                v-if="kind === 'positions'"
-                id="print-a3"
-                label="Maggiorazione A3 (%)"
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                placeholder="Nessun formato A3"
-                :value="form.a3_percent"
-                @input="form.a3_percent = ($event.target as HTMLInputElement).value"
-            />
-            <label v-if="kind === 'positions'"
-                ><FormCheckbox v-model="form.allows_upload" /> Consenti file grafico</label
-            >
-            <label v-if="kind === 'types'"><FormCheckbox v-model="form.supports_format" /> Consenti scelta A4/A3</label>
-            <label><FormCheckbox v-model="form.active" /> Attiva</label>
-            <div class="sm:col-span-2">
-                <p v-for="(message, key) in form.errors" :key="key" role="alert" class="text-sm text-red-700">
-                    {{ message }}
+    <div class="space-y-4">
+        <header
+            class="flex flex-wrap items-center gap-4 rounded-xl border border-zinc-200 bg-white px-5 py-4 shadow-xs"
+        >
+            <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-mare-500/10 text-mare-800">
+                <Icon :name="section.icon" />
+            </span>
+            <div class="min-w-0 flex-1 basis-64">
+                <p class="text-sm text-zinc-600">{{ section.intro }}</p>
+                <p class="mt-1 text-xs font-medium text-zinc-500">
+                    {{ rows.length }} in totale · {{ activeCount }} {{ section.female ? 'attive' : 'attivi' }}
                 </p>
             </div>
-            <div class="flex gap-2">
-                <Button type="submit" :disabled="form.processing">Salva</Button
-                ><Button variant="secondary" @click="editing = null">Annulla</Button>
-            </div>
-        </form>
-    </Card>
+            <Button v-if="canWrite" icon="plus" @click="edit()">Aggiungi</Button>
+        </header>
+
+        <Alert v-if="kind === 'tiers'">
+            <p>
+                Ogni scaglione vale fino al pezzo che precede lo scaglione attivo successivo. Aggiungendo uno scaglione
+                attivo, le lavorazioni tornano disponibili solo dopo averne completato il prezzo nei listini.
+            </p>
+        </Alert>
+
+        <div
+            class="grid items-start gap-4"
+            :class="{ 'lg:grid-cols-[minmax(0,1fr)_minmax(19rem,24rem)]': editing !== null && canWrite }"
+        >
+            <section class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
+                <div
+                    v-if="kind !== 'tiers' && rows.length"
+                    class="flex flex-wrap items-center gap-3 border-b border-zinc-100 bg-zinc-50/60 px-4 py-3"
+                >
+                    <label class="relative min-w-48 flex-1">
+                        <span class="sr-only">Cerca</span>
+                        <Icon
+                            name="search"
+                            size="md"
+                            class="pointer-events-none absolute inset-y-0 left-3 my-auto text-zinc-400"
+                        />
+                        <input
+                            v-model="search"
+                            type="search"
+                            :placeholder="kind === 'codes' ? 'Cerca per codice o descrizione' : 'Cerca per nome'"
+                            class="form-field h-9 pl-9"
+                        />
+                    </label>
+                    <div class="inline-flex rounded-lg bg-zinc-100 p-0.5" role="group" aria-label="Stato">
+                        <button
+                            v-for="choice in statusChoices"
+                            :key="choice.value"
+                            type="button"
+                            :aria-pressed="status === choice.value"
+                            class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+                            :class="
+                                status === choice.value
+                                    ? 'bg-white text-zinc-900 shadow-xs'
+                                    : 'text-zinc-600 hover:text-zinc-900'
+                            "
+                            @click="status = choice.value"
+                        >
+                            {{ choice.label }}
+                        </button>
+                    </div>
+                </div>
+
+                <div v-if="!rows.length" class="grid justify-items-center gap-3 px-6 py-14 text-center">
+                    <span class="grid size-12 place-items-center rounded-full bg-zinc-100 text-zinc-500">
+                        <Icon :name="section.icon" />
+                    </span>
+                    <p class="max-w-sm text-sm text-zinc-600">{{ section.empty }}</p>
+                </div>
+                <p v-else-if="!visible.length" class="px-6 py-10 text-center text-sm text-zinc-500">
+                    Nessun risultato con questi filtri.
+                </p>
+
+                <ul
+                    v-else-if="kind === 'positions'"
+                    class="grid gap-3 p-4 sm:grid-cols-2"
+                    :class="
+                        editing !== null
+                            ? 'lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
+                            : 'md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6'
+                    "
+                >
+                    <li
+                        v-for="row in visible"
+                        :key="row.id"
+                        class="group flex flex-col overflow-hidden rounded-xl border bg-white transition-shadow hover:shadow-md"
+                        :class="editing === row.id ? 'border-mare-600 ring-2 ring-mare-500/20' : 'border-zinc-200'"
+                    >
+                        <div class="relative grid h-36 place-items-center overflow-hidden bg-zinc-50">
+                            <img
+                                v-if="positionImage(row.image)"
+                                loading="lazy"
+                                decoding="async"
+                                :src="positionImage(row.image)"
+                                alt=""
+                                class="absolute inset-0 size-full object-contain p-3"
+                                :class="{ 'opacity-50 grayscale': !row.active }"
+                            />
+                            <Icon v-else name="image" class="text-zinc-300" />
+                            <span
+                                v-if="row.code"
+                                class="absolute top-2 left-2 rounded-md bg-white/90 px-1.5 py-0.5 font-mono text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                                >{{ row.code }}</span
+                            >
+                        </div>
+                        <div class="flex flex-1 flex-col gap-2 p-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <p class="min-w-0 font-semibold break-words text-zinc-900">{{ row.name }}</p>
+                                <Badge :variant="row.active ? 'primary' : 'secondary'" dot>{{
+                                    activeLabel(row.active)
+                                }}</Badge>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <Badge v-if="row.allows_upload" variant="cielo">File grafico</Badge>
+                                <Badge v-if="row.a3_percent_bp !== null" variant="sabbia"
+                                    >A3 +{{ percent(row.a3_percent_bp) }}%</Badge
+                                >
+                            </div>
+                            <Button
+                                v-if="canWrite"
+                                size="sm"
+                                variant="secondary"
+                                icon="pencil"
+                                class="mt-auto self-start"
+                                @click="edit(row)"
+                                >Modifica</Button
+                            >
+                        </div>
+                    </li>
+                </ul>
+
+                <ol v-else-if="kind === 'tiers'" class="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <li
+                        v-for="(row, i) in visible"
+                        :key="row.id"
+                        class="relative flex items-center gap-4 rounded-xl border p-4"
+                        :class="[
+                            editing === row.id ? 'border-mare-600 ring-2 ring-mare-500/20' : 'border-zinc-200',
+                            row.active ? 'bg-white' : 'bg-zinc-50',
+                        ]"
+                    >
+                        <span
+                            class="grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold"
+                            :class="row.active ? 'bg-mare-600 text-white' : 'bg-zinc-200 text-zinc-500'"
+                            >{{ i + 1 }}</span
+                        >
+                        <div class="min-w-0 flex-1">
+                            <p class="text-lg font-semibold text-zinc-900 tabular-nums">
+                                {{ ranges.get(row.id) }} <span class="text-sm font-normal text-zinc-500">pezzi</span>
+                            </p>
+                            <Badge v-if="!row.active" variant="secondary" dot>{{ activeLabel(false) }}</Badge>
+                            <p v-else class="text-xs text-zinc-500">
+                                Soglia: {{ row.minimum }} {{ row.minimum === 1 ? 'pezzo' : 'pezzi' }}
+                            </p>
+                        </div>
+                        <Button
+                            v-if="canWrite"
+                            size="sm"
+                            variant="secondary"
+                            icon="pencil"
+                            :aria-label="'Modifica ' + label(row)"
+                            @click="edit(row)"
+                        />
+                    </li>
+                </ol>
+
+                <table v-else class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs font-medium text-zinc-500">
+                            <th v-if="kind === 'types'" scope="col" class="w-20 px-4 py-2.5 font-medium">Ordine</th>
+                            <th v-if="kind === 'codes'" scope="col" class="w-32 px-4 py-2.5 font-medium">Codice</th>
+                            <th scope="col" class="px-4 py-2.5 font-medium">
+                                {{ kind === 'codes' ? 'Descrizione' : 'Nome' }}
+                            </th>
+                            <th scope="col" class="px-4 py-2.5 font-medium">Stato</th>
+                            <th v-if="canWrite" scope="col" class="px-4 py-2.5"><span class="sr-only">Azioni</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-100 border-t border-zinc-100">
+                        <tr
+                            v-for="row in visible"
+                            :key="row.id"
+                            class="transition-colors hover:bg-zinc-50"
+                            :class="{ 'bg-mare-500/5': editing === row.id }"
+                        >
+                            <td v-if="kind === 'types'" class="px-4 py-3 text-zinc-500 tabular-nums">
+                                {{ row.sort_order }}
+                            </td>
+                            <td v-if="kind === 'codes'" class="px-4 py-3">
+                                <span
+                                    class="rounded-md bg-zinc-100 px-2 py-1 font-mono text-xs font-semibold text-zinc-800"
+                                    >{{ row.code }}</span
+                                >
+                            </td>
+                            <th scope="row" class="px-4 py-3 text-left font-medium text-zinc-900">
+                                <span :class="{ 'text-zinc-500': !row.active }">{{ row.name }}</span>
+                                <Badge v-if="kind === 'types' && row.supports_format" variant="sabbia" class="ml-2"
+                                    >A4 / A3</Badge
+                                >
+                            </th>
+                            <td class="px-4 py-3">
+                                <Badge :variant="row.active ? 'primary' : 'secondary'" dot>{{
+                                    activeLabel(row.active)
+                                }}</Badge>
+                            </td>
+                            <td v-if="canWrite" class="px-4 py-2 text-right">
+                                <Button size="sm" variant="secondary" icon="pencil" @click="edit(row)">Modifica</Button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <aside
+                v-if="editing !== null && canWrite"
+                ref="editor"
+                class="rounded-xl border border-zinc-200 bg-white shadow-sm lg:sticky lg:top-4"
+                :aria-label="(editing ? 'Modifica ' : 'Aggiungi ') + section.noun"
+            >
+                <header class="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
+                    <div>
+                        <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase">
+                            {{ editing ? 'Modifica' : 'Nuovo elemento' }}
+                        </p>
+                        <h2 class="text-sm font-semibold text-zinc-900">
+                            {{
+                                editing
+                                    ? kind === 'tiers'
+                                        ? 'Da ' + form.minimum + ' pezzi'
+                                        : form.name || section.noun
+                                    : 'Aggiungi ' + section.noun
+                            }}
+                        </h2>
+                    </div>
+                    <Button variant="secondary" size="sm" icon="close" aria-label="Chiudi" @click="editing = null" />
+                </header>
+                <form class="grid gap-4 p-5" @submit.prevent="save">
+                    <ModelInput
+                        v-if="kind === 'codes' || kind === 'positions'"
+                        id="print-code"
+                        label="Codice"
+                        v-model="form.code"
+                        required
+                        maxlength="64"
+                        :error="form.errors.code"
+                    />
+                    <ModelInput
+                        v-if="kind !== 'tiers'"
+                        id="print-name"
+                        :label="kind === 'codes' ? 'Descrizione' : 'Nome'"
+                        v-model="form.name"
+                        required
+                        maxlength="120"
+                        :error="form.errors.name"
+                    />
+                    <ModelInput
+                        v-if="kind === 'positions' || kind === 'types'"
+                        id="print-order"
+                        label="Ordine"
+                        hint="I numeri più bassi compaiono per primi."
+                        v-model="form.sort_order"
+                        type="number"
+                        required
+                        min="0"
+                        max="999999"
+                        :error="form.errors.sort_order"
+                    />
+                    <template v-if="kind === 'positions'">
+                        <div class="flex items-center gap-3">
+                            <span
+                                class="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50"
+                            >
+                                <img
+                                    v-if="positionImage(form.image)"
+                                    :src="positionImage(form.image)"
+                                    alt=""
+                                    class="absolute inset-0 size-full object-contain p-1"
+                                />
+                                <Icon v-else name="image" class="text-zinc-300" />
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <FormSelect
+                                    id="print-image"
+                                    label="Immagine della posizione"
+                                    :model-value="form.image in positionFigures ? form.image : form.image ? 'url' : ''"
+                                    :options="imageChoices"
+                                    @update:model-value="form.image = $event === 'url' ? 'https://' : ($event ?? '')"
+                                />
+                            </div>
+                        </div>
+                        <ModelInput
+                            v-if="form.image && !(form.image in positionFigures)"
+                            id="print-image-url"
+                            label="URL immagine"
+                            type="url"
+                            required
+                            v-model="form.image"
+                            :error="form.errors.image"
+                        />
+                        <FormInput
+                            id="print-a3"
+                            label="Maggiorazione A3 (%)"
+                            hint="Lascia vuoto se la posizione non prevede il formato A3."
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            placeholder="Nessun formato A3"
+                            :value="form.a3_percent"
+                            :error="(form.errors as Record<string, string>).a3_percent_bp"
+                            @input="form.a3_percent = ($event.target as HTMLInputElement).value"
+                        />
+                    </template>
+                    <ModelInput
+                        v-if="kind === 'tiers'"
+                        id="print-minimum"
+                        label="Quantità iniziale"
+                        hint="Lo scaglione vale da questa quantità in su."
+                        v-model="form.minimum"
+                        type="number"
+                        min="1"
+                        max="999999"
+                        required
+                        :error="form.errors.minimum"
+                    />
+                    <fieldset class="grid gap-2">
+                        <legend class="mb-1.5 text-sm font-medium text-zinc-900">Opzioni</legend>
+                        <label
+                            v-if="kind === 'positions'"
+                            class="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 hover:bg-zinc-50"
+                        >
+                            <FormCheckbox v-model="form.allows_upload" class="mt-0.5" />
+                            <span class="grid text-sm"
+                                ><span class="font-medium text-zinc-900">Consenti file grafico</span
+                                ><span class="text-zinc-500">Il cliente può caricare il proprio logo.</span></span
+                            >
+                        </label>
+                        <label
+                            v-if="kind === 'types'"
+                            class="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 hover:bg-zinc-50"
+                        >
+                            <FormCheckbox v-model="form.supports_format" class="mt-0.5" />
+                            <span class="grid text-sm"
+                                ><span class="font-medium text-zinc-900">Consenti scelta A4/A3</span
+                                ><span class="text-zinc-500">Mostra la scelta del formato di stampa.</span></span
+                            >
+                        </label>
+                        <label
+                            class="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 hover:bg-zinc-50"
+                        >
+                            <FormCheckbox v-model="form.active" class="mt-0.5" />
+                            <span class="grid text-sm"
+                                ><span class="font-medium text-zinc-900">{{ activeLabel(true) }}</span
+                                ><span class="text-zinc-500">Le voci inattive non sono proposte ai clienti.</span></span
+                            >
+                        </label>
+                    </fieldset>
+                    <Alert v-if="otherErrors.length" tone="error"
+                        ><p v-for="message in otherErrors" :key="message">{{ message }}</p></Alert
+                    >
+                    <div class="flex gap-2 border-t border-zinc-100 pt-4">
+                        <Button type="submit" icon="check" :disabled="form.processing">Salva</Button
+                        ><Button variant="secondary" @click="editing = null">Annulla</Button>
+                    </div>
+                </form>
+            </aside>
+        </div>
+    </div>
 </template>

@@ -99,5 +99,5 @@ func saveCombination(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(fmt.Sprintf("%s?code=%d", base, f.CodeID))
+	return web.Redirect(fmt.Sprintf("%s/matrix?code=%d", base, f.CodeID))
 }

@@ -12,7 +12,8 @@ page.on('pageerror', (err) => {
     console.error(err.message);
 });
 page.on('response', (res) => {
-    if (/\/module-assets\/product-configurator\/[^/]+\/\d{3}\.(webp|jpg|png)$/.test(res.url())) images.add(res.url());
+    if (/^\/module-assets\/product-configurator\/[^/]+\/\d{3}\.(webp|jpg|png)$/.test(new URL(res.url()).pathname))
+        images.add(res.url());
     if (res.status() >= 400 && res.url().startsWith(url)) console.log(res.status(), res.url());
 });
 const go = async (path) => {
@@ -38,14 +39,22 @@ if (label) {
 } else
     try {
         const catalog = '/admin/catalog/customizations';
-        await go(catalog + '?section=codes');
+        await go(catalog);
+        await page.locator('#matrix-code').waitFor();
+        for (const section of ['types', 'positions', 'tiers', 'codes']) {
+            const link = page.locator('aside a[href="' + catalog + '/' + section + '"]');
+            await link.click();
+            await page.waitForURL(url + catalog + '/' + section);
+            assert.equal(await link.getAttribute('aria-current'), 'page');
+            await button('Aggiungi').waitFor();
+        }
         await button('Aggiungi').click();
         await page.locator('#print-code').fill('P4');
         await page.locator('#print-name').fill('Prova modulo');
         await submit('Salva', catalog + '/codes');
         await page.waitForURL(/code=\d+/);
         const code = new URL(page.url()).searchParams.get('code');
-        await go(catalog + '?code=' + code);
+        await go(catalog + '/matrix?code=' + code);
         await button('Aggiungi lavorazione').click();
         await page.locator('#print-technique').selectOption({ label: 'Serigrafia 1 colore' });
         await page.locator('#print-position').selectOption({ label: 'Fronte' });
