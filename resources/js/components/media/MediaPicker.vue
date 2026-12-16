@@ -20,7 +20,7 @@ onBeforeUnmount(() => dialog.value?.close());
         <dialog
             ref="dialog"
             :aria-labelledby="title"
-            class="m-auto max-h-[92dvh] w-[min(96vw,78rem)] max-w-none overflow-auto rounded-2xl border border-sabbia-500 bg-white p-4 shadow-xl backdrop:bg-zinc-950/60 sm:p-6"
+            class="m-auto max-h-[92dvh] w-[min(96vw,78rem)] max-w-none overflow-auto rounded-2xl border border-sabbia-500 bg-white px-4 pt-4 shadow-xl backdrop:bg-zinc-950/60 sm:px-6 sm:pt-6"
             @cancel.prevent="emit('close')"
         >
             <header class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-sabbia-500/50 pb-3">

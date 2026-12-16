@@ -812,7 +812,7 @@ const canWrite = () => props.personal || allowed('media.write');
 
         <div
             v-if="picker"
-            class="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 bg-white py-3"
+            class="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 bg-white px-4 py-3 sm:-mx-6 sm:px-6"
         >
             <span class="text-sm text-zinc-700" aria-live="polite">{{
                 selection.length === 1
