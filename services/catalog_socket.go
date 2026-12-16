@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"app/internal/shopmodules"
 	"app/support/catalogimport"
 )
+
+var ErrCatalogBusy = errors.New("catalogo centrale occupato")
 
 // Each socket belongs to one shop. The parent fixes both database contexts;
 // requests only select public catalog operations, never paths or credentials.
@@ -23,17 +26,34 @@ type catalogRequest struct {
 
 func (s *Services) CatalogHandler(scope func(context.Context) context.Context) http.Handler {
 	slots := make(chan struct{}, 2)
+	// Bound the backlog to one full page of thumbnails per shop.
+	admitted := make(chan struct{}, cap(slots)+100)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
-		case slots <- struct{}{}:
-			defer func() { <-slots }()
+		case admitted <- struct{}{}:
+			defer func() { <-admitted }()
 		default:
-			w.WriteHeader(503)
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 		var q catalogRequest
-		if r.Method != "POST" || !s.CentralEnabled() || json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q) != nil {
+		if r.Method != "POST" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q) != nil {
 			w.WriteHeader(400)
+			return
+		}
+		timer := time.NewTimer(3 * time.Second)
+		defer timer.Stop()
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		case <-r.Context().Done():
+			return
+		case <-timer.C:
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if !s.CentralEnabled() {
+			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 		ctx := scope(r.Context())
@@ -77,6 +97,9 @@ func (c *CentralCatalog) call(ctx context.Context, q catalogRequest, result any)
 		return err
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusServiceUnavailable {
+		return ErrCatalogBusy
+	}
 	if res.StatusCode != 200 {
 		return shopmodules.ErrCentral
 	}

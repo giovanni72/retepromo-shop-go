@@ -3,6 +3,8 @@ package feature_test
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,6 +33,31 @@ func TestCentralImportUnavailableWithoutAssignment(t *testing.T) {
 	admin := shop.ActingAs(&owner)
 	admin.Get(centralPath).AssertStatus(404)
 	admin.PostJSON(centralPath, map[string]any{"id": 1, "action": "import"}).AssertStatus(404)
+}
+
+func TestCentralImportBusyCatalog(t *testing.T) {
+	root := os.Getenv("CENTRAL_TEST_ROOT")
+	if root == "" {
+		t.Skip("run scripts/test-central-module.sh")
+	}
+	socket := filepath.Join(filepath.Dir(root), "busy.sock")
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	})}
+	defer server.Close()
+	go server.Serve(listener)
+
+	admin := tests.NewAdmin(t, laraveltest.Env(map[string]string{"MANAGED_SHOP": "tenant", "SHOP_ALLOWED_MODULES": shopmodules.CentralCatalog, shopmodules.RootEnv: root}))
+	services.From(admin.Context()).Central = services.RemoteCatalog(socket)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	admin.Get(centralPath).AssertStatus(503).AssertHeader("Retry-After", "1")
+	admin.Get(centralPath+"/1/thumbnail").AssertStatus(503).AssertHeader("Retry-After", "1").AssertHeader("Cache-Control", "no-store")
+	admin.PostJSON(centralPath, map[string]any{"id": 1, "action": "import"}).AssertStatus(503).AssertHeader("Retry-After", "1")
 }
 
 func TestCentralImportStandaloneModule(t *testing.T) {

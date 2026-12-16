@@ -76,6 +76,9 @@ func Index(r *web.Request) *web.Response {
 		return web.Abort(400)
 	}
 	page, err := svc.Offers(r, f.Search, f.Status, f.Brand, f.After, f.PerPage)
+	if errors.Is(err, services.ErrCatalogBusy) {
+		return catalogBusy()
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -100,6 +103,9 @@ func Show(r *web.Request) *web.Response {
 		return web.Abort(404)
 	}
 	data, err := svc.Central.Thumbnail(r, id)
+	if errors.Is(err, services.ErrCatalogBusy) {
+		return catalogBusy()
+	}
 	if err != nil {
 		return web.Abort(404)
 	}
@@ -126,6 +132,9 @@ func Store(r *web.Request) *web.Response {
 		sync = &catalogimport.SyncOptions{Images: f.Images, Stock: f.Stock, Prices: f.Prices, Restore: f.Restore, Colors: f.Colors}
 	}
 	p, err := svc.Offer(r, f.ID, f.Markup, sync)
+	if errors.Is(err, services.ErrCatalogBusy) {
+		return catalogBusy()
+	}
 	if err != nil {
 		return web.Invalid("id", "Prodotto non disponibile. Controlla immagini e percentuale.")
 	}
@@ -164,4 +173,10 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("id", "Operazione annullata. Verifica permessi, codici, varianti, valuta e modalità IVA.")
 	}
 	return web.JSON(map[string]any{"created": created, "missing_colors": missing}).WithHeader("Cache-Control", "no-store")
+}
+
+func catalogBusy() *web.Response {
+	return web.Abortf(http.StatusServiceUnavailable, "Catalogo centrale occupato. Riprova tra poco.").
+		WithHeader("Retry-After", "1").
+		WithHeader("Cache-Control", "no-store")
 }
