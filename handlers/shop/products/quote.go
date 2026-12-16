@@ -20,9 +20,10 @@ type priceExample struct {
 	Position  string `json:"position,omitempty"`
 }
 type configuratorData struct {
-	Minimum   *int           `json:"minimum"`
-	SampleSKU string         `json:"sample_sku"`
-	Examples  []priceExample `json:"examples"`
+	StockByVariant map[int64]int  `json:"stock_by_variant,omitempty"`
+	Minimum        *int           `json:"minimum"`
+	SampleSKU      string         `json:"sample_sku"`
+	Examples       []priceExample `json:"examples"`
 }
 
 func quoteExamples(ctx context.Context, p product, variants []variant, tariff fiscal.Tariff, owner cart.Owner, group customergroups.Group) (*configuratorData, error) {
@@ -57,6 +58,12 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 		return nil, nil
 	}
 	data := &configuratorData{Minimum: result.Minimum, SampleSKU: sample.SKU, Examples: []priceExample{}}
+	if p.ManageStock {
+		data.StockByVariant = make(map[int64]int, len(variants))
+		for _, v := range variants {
+			data.StockByVariant[v.ID] = v.Stock
+		}
+	}
 	for _, example := range result.Examples {
 		qty := example.Quantity
 		if qty < 1 || qty > catalog.MaxQuantity {

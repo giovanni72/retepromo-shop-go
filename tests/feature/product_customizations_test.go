@@ -104,6 +104,32 @@ func createPrintProduct(t *testing.T, shop, admin *laraveltest.Client, stock int
 	return id
 }
 
+func TestConfiguratorShowsVariantStockOnlyWhenManaged(t *testing.T) {
+	shop, admin := configuredClients(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	id := createPrintProduct(t, shop, admin, 21)
+	large := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-L")
+	medium := catalogID(t, admin, "catalog_variants", "sku", "MAGLIA-M")
+	if _, err := db.Table("catalog_variants").WhereEq("id", medium).Update(admin.Context(), db.Values{"stock": 0}); err != nil {
+		t.Fatal(err)
+	}
+	const path = "/products/maglia-stampa"
+	shop.Get(path).AssertProp("configurator.stock_by_variant", map[string]int{fmt.Sprint(large): 21, fmt.Sprint(medium): 0})
+	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(admin.Context(), db.Values{"minimum_quantity": 5, "packs": 3}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("catalog_variants").WhereEq("id", medium).Update(admin.Context(), db.Values{"stock": 5}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(path).AssertProp("firstQuantity", 6).AssertProp("variants.1.available", false).
+		AssertProp("configurator.stock_by_variant", map[string]int{fmt.Sprint(large): 21, fmt.Sprint(medium): 5})
+	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(admin.Context(), db.Values{"manage_stock": false}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(path).AssertProp("variants.1.available", true).AssertProp("configurator.sample_sku", "MAGLIA-L").
+		AssertPropMissing("configurator.stock_by_variant")
+}
+
 func TestPrintOffersFollowProductCodeTiersAndExclusions(t *testing.T) {
 	shop, admin := configuredClients(t)
 	operator := admin.Create(factories.User.State(factories.Admin))

@@ -526,10 +526,15 @@ function restart() {
                                                 : 'border-zinc-200'
                                         "
                                     >
-                                        <span>{{ labelFor(v) }}</span
-                                        ><input
+                                        <span>{{ labelFor(v) }}</span>
+                                        <input
                                             v-model.number="quantities[v.id]"
                                             :aria-label="t('Quantità', 'Quantity') + ' ' + labelFor(v, true)"
+                                            :aria-describedby="
+                                                catalog.stock_by_variant?.[v.id] != null
+                                                    ? uid + '-stock-' + v.id
+                                                    : undefined
+                                            "
                                             :disabled="!v.available"
                                             type="number"
                                             inputmode="numeric"
@@ -537,10 +542,26 @@ function restart() {
                                             max="999999"
                                             :step="packs"
                                             :placeholder="
-                                                v.available ? t('Quantità', 'Quantity') : t('Esaurito', 'Sold out')
+                                                v.available || catalog.stock_by_variant?.[v.id]
+                                                    ? t('Quantità', 'Quantity')
+                                                    : t('Esaurito', 'Sold out')
                                             "
                                             class="form-field text-center tabular-nums"
                                         />
+                                        <span
+                                            v-if="catalog.stock_by_variant?.[v.id] != null"
+                                            :id="uid + '-stock-' + v.id"
+                                            class="font-medium tabular-nums"
+                                            :class="v.available ? 'text-emerald-700' : 'text-zinc-600'"
+                                        >
+                                            {{ t('In magazzino', 'In stock') }} {{ catalog.stock_by_variant[v.id] }}
+                                            <span
+                                                v-if="!v.available && catalog.stock_by_variant[v.id] > 0"
+                                                class="block"
+                                            >
+                                                {{ t('Minimo', 'Minimum') }} {{ firstQuantity }}
+                                            </span>
+                                        </span>
                                     </label>
                                 </div>
                             </div>

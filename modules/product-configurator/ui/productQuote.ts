@@ -3,6 +3,7 @@ import type { CatalogOption } from '@/types/catalog';
 export type QuoteAxis = CatalogOption & { position: number };
 export type QuoteVariant = { id: number; sku: string; value_ids: number[]; available: boolean };
 export type ConfiguratorData = {
+    stock_by_variant?: Record<number, number>;
     minimum: number | null;
     sample_sku: string;
     examples: { quantity: number; neutral: number; printed: number | null; technique?: string; position?: string }[];
