@@ -388,7 +388,7 @@ const advancedOpen = ref(advancedCount.value > 0);
         <template #cell-variant_count="{ row }">
             <Link
                 v-if="row.has_options"
-                :href="`${path}/${row.id}/variants`"
+                :href="`${path}/${row.id}?section=variants`"
                 :aria-label="`Varianti di ${row.name}`"
                 class="font-semibold text-brand-800 hover:underline"
                 >{{ row.variant_count }}</Link

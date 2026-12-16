@@ -2,8 +2,16 @@ package catalog
 
 import (
 	"context"
+	"slices"
 
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/support/media"
 )
 
 func CheckVariantValues(ctx context.Context, optionIDs, valueIDs []int64) error {
@@ -36,4 +44,103 @@ func SaveVariantValues(ctx context.Context, variantID int64, valueIDs []int64) e
 		rows[i] = db.Values{"variant_id": variantID, "value_id": valueID}
 	}
 	return pivot.Insert(ctx, rows...)
+}
+
+type VariantFields struct {
+	SKU      string                        `json:"sku" transform:"uppercase"`
+	Price    string                        `json:"price"`
+	ImageKey validation.Sometimes[*string] `json:"image_key"`
+	ValueIDs []int64                       `json:"value_ids"`
+	Revision *int64                        `json:"revision"`
+}
+
+// SaveVariant runs inside the caller's transaction with the parent product locked.
+func (form *VariantFields) SaveVariant(ctx context.Context, productID, variantID int64, optionIDs []int64, manageStock bool, quantity int, active, canReadMedia bool) error {
+	variants := db.Table("catalog_variants")
+	owned := variants.WhereEq("product_id", productID)
+	var existing models.CatalogVariant
+	var err error
+	if variantID != 0 {
+		existing, err = owned.LockForUpdate().Find[models.CatalogVariant](ctx, variantID)
+		if err != nil {
+			return err
+		}
+		if form.Revision == nil || *form.Revision != existing.Revision {
+			return Invalid("revision", "La variante è cambiata. Ricarica la pagina prima di riprovare.")
+		}
+	}
+	stock := existing.Stock
+	if manageStock {
+		stock = quantity
+	}
+	price, err := form.validated(ctx, optionIDs, stock)
+	if err != nil {
+		return err
+	}
+	image := media.Reference{ImageKey: existing.ImageKey, MediaID: existing.MediaID}
+	if form.ImageKey.Present {
+		var valid bool
+		image, valid = media.ParseReference(form.ImageKey.Value, ValidImage)
+		if !valid {
+			return Invalid("image_key", "Scegli un’immagine valida dalla libreria.")
+		}
+	}
+	if image.MediaID != nil && (existing.MediaID == nil || *image.MediaID != *existing.MediaID) && !canReadMedia {
+		return auth.Allow(false)
+	}
+	if err := media.CheckReferences(ctx, map[string]media.Reference{"image_key": image}); err != nil {
+		return err
+	}
+	values := db.Values{
+		"sku": form.SKU, "price_cents": price, "stock": stock, "active": active,
+		"image_key": image.ImageKey, "media_id": image.MediaID, "value_ids": db.NewJSON(form.ValueIDs), "updated_at": date.Now(ctx),
+	}
+	if variantID == 0 {
+		values["product_id"] = productID
+		values["created_at"] = values["updated_at"]
+		variantID, err = variants.InsertGetID(ctx, values)
+	} else {
+		values["revision"] = existing.Revision + 1
+		if stock != existing.Stock {
+			values["stock_revision"] = existing.StockRevision + 1
+		}
+		_, err = owned.WhereEq("id", variantID).Update(ctx, values)
+	}
+	switch Constraint(err) {
+	case "catalog_variants_sku_unique":
+		err = Invalid("sku", "Questo SKU è già assegnato a una variante.")
+	case "catalog_variants_unique_values":
+		err = Invalid("value_ids", "Questa combinazione di opzioni esiste già.")
+	}
+	if err != nil {
+		return err
+	}
+	if slices.Equal(existing.ValueIDs.V, form.ValueIDs) {
+		return nil
+	}
+	return SaveVariantValues(ctx, variantID, form.ValueIDs)
+}
+
+func (f *VariantFields) validated(ctx context.Context, optionIDs []int64, stock int) (int64, error) {
+	var invalid validation.Errors
+	if !ValidCode(f.SKU) {
+		invalid.Add("sku", "Inserisci uno SKU valido, fino a 64 caratteri.")
+	}
+	price, valid := PriceCents(f.Price)
+	if !valid {
+		invalid.Add("price", "Inserisci un prezzo da 0 con al massimo due decimali.")
+	}
+	if stock < 0 || stock > MaxQuantity {
+		invalid.Add("stock", "Inserisci una giacenza da 0 a 999999.")
+	}
+	if len(optionIDs) == 0 || len(optionIDs) != len(f.ValueIDs) {
+		invalid.Add("value_ids", "Scegli un valore per ogni opzione del prodotto.")
+	}
+	if len(invalid) != 0 {
+		return 0, &web.InputError{Fields: invalid}
+	}
+	if err := CheckVariantValues(ctx, optionIDs, f.ValueIDs); err != nil {
+		return 0, err
+	}
+	return price, nil
 }

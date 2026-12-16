@@ -44,6 +44,20 @@ type ProductFields struct {
 }
 
 func (f *ProductFields) Validate(ctx context.Context, id int64, variable, wasVariable bool) (db.Values, error) {
+	values, err := f.ValidateFields(ctx, variable, wasVariable)
+	if err != nil {
+		return nil, err
+	}
+	if values["status"] == models.CatalogPublished && variable {
+		if err := ValidatePublicationVariants(ctx, id); err != nil {
+			return nil, err
+		}
+	}
+	return values, nil
+}
+
+// ValidateFields checks product data before the editor applies pending variant changes.
+func (f *ProductFields) ValidateFields(ctx context.Context, variable, wasVariable bool) (db.Values, error) {
 	var invalid validation.Errors
 	checkTranslation(&invalid, "", f.Translation, true)
 	if f.English != nil {
@@ -96,11 +110,6 @@ func (f *ProductFields) Validate(ctx context.Context, id int64, variable, wasVar
 	published := values["status"] == models.CatalogPublished
 	if err := ValidateProductReferences(ctx, f, published); err != nil {
 		return nil, err
-	}
-	if published && variable {
-		if err := ValidatePublicationVariants(ctx, id); err != nil {
-			return nil, err
-		}
 	}
 	return values, nil
 }

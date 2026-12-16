@@ -3,6 +3,7 @@ package feature_test
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -302,4 +303,93 @@ func catalogID(t *testing.T, client *laraveltest.Client, table, column string, k
 		t.Fatal(err)
 	}
 	return id
+}
+
+func TestProductEditorSavesVariantsTogether(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	admin.PostJSON("/admin/catalog/options", map[string]any{"name": "Taglia", "values": []string{"S", "M"}}).AssertRedirect("/admin/catalog/options")
+	axis := catalogID(t, admin, "catalog_options", "name", "Taglia")
+	small := catalogID(t, admin, "catalog_option_values", "name", "S")
+	medium := catalogID(t, admin, "catalog_option_values", "name", "M")
+	input := catalogProductData("felpa", "FELPA")
+	input["status"] = "published"
+	input["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	input["option_ids"] = []int64{axis}
+	input["currency"], input["price_mode"] = "EUR", "inclusive"
+	first := map[string]any{"sku": "felpa-s", "price": "14,50", "active": true, "stock": 10, "value_ids": []int64{small}}
+	second := map[string]any{"sku": "felpa-m", "price": "16,00", "active": false, "stock": 5, "value_ids": []int64{medium}}
+	input["variants"] = []any{first, second}
+	admin.WithoutRedirects().PostJSON(productsPath, input).AssertStatus(302)
+	id := catalogID(t, admin, "catalog_products", "slug", "felpa")
+	path := fmt.Sprintf("%s/%d", productsPath, id)
+	admin.Get(path+"?section=options").AssertProp("section", "options").AssertProp("variants.0.sku", "FELPA-M").AssertProp("variants.1.price_cents", 1450)
+	a := catalogID(t, admin, "catalog_variants", "sku", "FELPA-S")
+	b := catalogID(t, admin, "catalog_variants", "sku", "FELPA-M")
+	input["name"], input["revision"] = "Felpa nuova", 0
+	first["id"], first["revision"], first["price"], first["stock"] = a, 0, "18,45", 8
+	second["id"], second["revision"], second["sku"] = b, 0, "FELPA-S"
+	admin.PutJSON(path, input).AssertUnprocessable().AssertInvalid("variants.1.sku")
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "name": "felpa", "revision": 0})
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": a, "stock": 10, "revision": 0})
+	second["sku"], second["revision"] = "FELPA-M", 3
+	admin.PutJSON(path, input).AssertUnprocessable().AssertInvalid("variants.1.revision")
+	input["variants"] = []any{first}
+	admin.PutJSON(path, input).AssertRedirect(path)
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "name": "Felpa nuova", "revision": 1})
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": a, "price_cents": 1845, "stock": 8, "stock_revision": 1, "revision": 1})
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": b, "revision": 0})
+	input["revision"] = 1
+	input["variants"] = []any{map[string]any{"id": a, "revision": 1, "remove": true}}
+	admin.PutJSON(path, input).AssertUnprocessable().AssertInvalid("status")
+	input["status"] = "draft"
+	admin.PutJSON(path, input).AssertRedirect(path)
+	admin.AssertDatabaseMissing("catalog_variants", db.Values{"id": a})
+}
+
+func TestProductEditorProtectsVariantOwnershipAndStock(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	const options = "/admin/catalog/options"
+	admin.PostJSON(options, map[string]any{"name": "Taglia", "values": []string{"S", "M"}}).AssertRedirect(options)
+	admin.PostJSON(options, map[string]any{"name": "Colore", "values": []string{"Blu"}}).AssertRedirect(options)
+	axis := catalogID(t, admin, "catalog_options", "name", "Taglia")
+	small := catalogID(t, admin, "catalog_option_values", "name", "S")
+	create := func(slug string) (string, int64) {
+		t.Helper()
+		input := catalogProductData(slug, slug)
+		input["option_ids"] = []int64{axis}
+		admin.WithoutRedirects().PostJSON(productsPath, input).AssertStatus(302)
+		path := fmt.Sprintf("%s/%d", productsPath, catalogID(t, admin, "catalog_products", "slug", slug))
+		admin.PostJSON(path+"/variants", map[string]any{"sku": slug + "-S", "price": "10", "stock": 7, "active": true, "value_ids": []int64{small}}).AssertRedirect(path + "/variants")
+		return path, catalogID(t, admin, "catalog_variants", "sku", strings.ToUpper(slug)+"-S")
+	}
+	path, id := create("maglia")
+	_, other := create("polo")
+	admin.Get(path+"?section=variants").AssertProp("section", "variants").AssertProp("options.0.id", axis).AssertPropMissing("options.1")
+	input := catalogProductData("maglia", "MAGLIA")
+	input["revision"], input["currency"], input["price_mode"] = 1, "EUR", "inclusive"
+	row := map[string]any{"id": id, "revision": 0, "sku": "maglia-s", "price": "12,80", "stock": 7, "active": true, "value_ids": []int64{small}}
+	input["variants"] = []any{row, map[string]any{"id": other, "revision": 0, "remove": true}}
+	admin.PutJSON(path, input).AssertUnprocessable().AssertInvalid("variants")
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": other, "revision": 0})
+	input["variants"] = []any{row, row}
+	admin.PutJSON(path, input).AssertUnprocessable().AssertInvalid("variants")
+	input["variants"] = []any{row}
+	row["stock"] = nil
+	admin.PutJSON(path, input).AssertUnprocessable().AssertInvalid("variants.0.stock")
+	// Checkout may change a variant without touching the parent revision.
+	_, err := db.Table("catalog_variants").WhereEq("id", id).Update(admin.Context(), db.Values{"stock": 4, "revision": 1, "stock_revision": 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row["stock"] = 7
+	admin.PutJSON(path, input).AssertUnprocessable().AssertInvalid("variants.0.revision")
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": id, "stock": 4, "price_cents": 1000})
+	input["manage_stock"] = false
+	row["revision"] = 1
+	delete(row, "stock")
+	admin.PutJSON(path, input).AssertRedirect(path)
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": id, "stock": 4, "stock_revision": 1, "revision": 2, "price_cents": 1280})
+	admin.AssertDatabaseHas("catalog_variant_values", db.Values{"variant_id": id, "value_id": small})
 }

@@ -12,6 +12,8 @@ import Card from '../../../components/Card.vue';
 import FormMultiSelect from '../../../components/FormMultiSelect.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import Tabs, { type TabItem } from '../../../components/Tabs.vue';
+import VariantFields from '../../../components/catalog/VariantFields.vue';
+import { variantRow, changedVariant, variantChanges } from '../../../components/catalog/variantRows';
 import AttributeFields from '../../../components/catalog/AttributeFields.vue';
 import RelatedFields from '../../../components/catalog/RelatedFields.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
@@ -32,6 +34,7 @@ import {
     type CatalogOption,
     type CatalogReferences,
     type Product,
+    type Variant,
     type Translation,
 } from '../../../types/catalog';
 
@@ -71,6 +74,7 @@ const props = defineProps<{
     optionIds: number[];
     categoryIds: number[];
     variantCount: number;
+    variants: Variant[];
     variantCommerce: { minimum_price: number | null; maximum_price: number | null; stock: number } | null;
     publicUrl: string;
     gallery: string[];
@@ -93,9 +97,25 @@ const title = editing ? 'Modifica prodotto' : 'Nuovo prodotto';
 setLayoutProps({ title });
 const { locale, t } = useAdminLanguage();
 const numberLocale = computed(() => (locale.value === 'en' ? 'en-GB' : 'it-IT'));
+const commerce = computed(() => {
+    if (!enhanced.value) return props.variantCommerce;
+    if (!form.variants.length && !props.variantCommerce) return null;
+    let minimum_price: number | null = null;
+    let maximum_price: number | null = null;
+    let stock = 0;
+    for (const row of form.variants) {
+        if (row.remove || !row.active) continue;
+        stock += row.stock ?? 0;
+        if (!/^[0-9]{1,10}([.,][0-9]{1,2})?$/.test(row.price)) continue;
+        const cents = Math.round(Number(row.price.replace(',', '.')) * 100);
+        minimum_price = Math.min(minimum_price ?? cents, cents);
+        maximum_price = Math.max(maximum_price ?? cents, cents);
+    }
+    return { minimum_price, maximum_price, stock };
+});
 const variantPrice = computed(() => {
-    const min = props.variantCommerce?.minimum_price;
-    const max = props.variantCommerce?.maximum_price;
+    const min = commerce.value?.minimum_price;
+    const max = commerce.value?.maximum_price;
     if (min == null || max == null) return '';
     const money = (value: number) => minorMoney(value, props.currency, numberLocale.value);
     return min === max ? money(min) : `${money(min)} – ${money(max)}`;
@@ -109,6 +129,13 @@ const enhanced = ref(false);
 const galleryPicker = ref(false);
 function productData() {
     const saved = {
+        variants: props.variants.map((row) =>
+            variantRow({
+                ...row,
+                price: moneyInput(row.price_cents),
+                image_key: imageRef(row.media_id, row.image_key),
+            }),
+        ),
         copy: {
             name: props.product.name,
             description: props.product.description,
@@ -179,6 +206,7 @@ const form = useForm(productData()).transform(({ copy, related, price, stock, ..
     const usesParentPrice = !props.optionIds.length && !optionIds.length;
     return {
         ...data,
+        variants: variantChanges(data.variants, data.manage_stock),
         ...copy,
         ...(usesParentPrice ? { price } : {}),
         ...(usesParentPrice && data.manage_stock ? { stock } : {}),
@@ -197,6 +225,8 @@ const errors = computed<Record<string, string | undefined>>(() => ({
 const optionError = computed(
     () => Object.entries(errors.value).find(([field]) => fieldBelongsTo(field, 'option_ids'))?.[1],
 );
+const submittedVariants = ref<number[]>([]);
+const axes = computed(() => form.option_ids.flatMap((id) => props.options.filter((o) => o.id === id)));
 const hasOptions = computed(() => form.option_ids.some(Boolean));
 const persistedOptions = computed(() => Boolean(props.optionIds?.length));
 const optionChoices = computed(() => [
@@ -209,7 +239,10 @@ const tabs = computed<TabItem[]>(() =>
         .filter(({ id }) => id !== 'delete' || (canWrite() && editing))
         .map((section) => ({
             ...section,
-            count: section.id === 'variants' && persistedOptions.value ? props.variantCount : undefined,
+            count:
+                section.id === 'variants' && hasOptions.value
+                    ? form.variants.filter((row) => !row.remove).length
+                    : undefined,
             indicator:
                 sectionHasErrors(section.fields, errors.value) || (section.id === 'delete' && deletionIssue.value)
                     ? 'error'
@@ -268,7 +301,14 @@ function changePrimaryCategory(value: string | undefined) {
     form.category_ids = form.category_ids.filter((id) => id !== form.category_id);
 }
 function save() {
-    if (props.stale) return;
+    if (props.stale || form.processing) return;
+    const removals = form.variants.filter((row) => row.remove).length;
+    if (removals && !window.confirm(`Confermi il salvataggio del prodotto e l’eliminazione di ${removals} varianti?`))
+        return;
+    form.clearErrors();
+    submittedVariants.value = form.variants
+        .filter((row) => changedVariant(row, form.manage_stock))
+        .map((row) => row.key);
     if (editing) {
         form.put(productUrl, {
             preserveScroll: true,
@@ -311,6 +351,17 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     <Badge :variant="product.status === 'published' ? 'cielo' : 'sabbia'">{{
                         product.status === 'published' ? 'Pubblicato' : 'Bozza'
                     }}</Badge>
+                    <Link
+                        v-if="
+                            persistedOptions &&
+                            allowed('products.read') &&
+                            page.props.configuratorViews &&
+                            page.props.configuratorState === 'ready'
+                        "
+                        :href="`${productUrl}/customizations`"
+                        class="rounded-lg border border-mare-500/40 px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-mare-500/10"
+                        >Personalizzazioni di stampa</Link
+                    >
                     <a
                         v-if="publicUrl"
                         :href="publicUrl"
@@ -348,7 +399,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     Riapri la scheda prodotto
                 </Link>
             </p>
-            <fieldset :disabled="stale || (!enhanced && !canWrite())" class="min-w-0">
+            <fieldset :disabled="stale || form.processing || (!enhanced && !canWrite())" class="min-w-0">
                 <Tabs v-model="activeTab" label="Sezioni prodotto" :items="tabs" :expanded="!enhanced">
                     <template #panel-general>
                         <Card title="Dati generali">
@@ -389,7 +440,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     </template>
                     <template #panel-commerce>
                         <Card title="Prezzo e disponibilità">
-                            <div v-if="hasOptions && variantCommerce" class="grid gap-3 rounded-lg bg-zinc-50 p-4">
+                            <div v-if="hasOptions && commerce" class="grid gap-3 rounded-lg bg-zinc-50 p-4">
                                 <dl v-if="variantPrice" class="grid gap-3 text-sm sm:grid-cols-2">
                                     <div>
                                         <dt class="text-zinc-600">
@@ -421,7 +472,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                         <dd class="mt-1 font-semibold tabular-nums text-zinc-900">
                                             {{
                                                 form.manage_stock
-                                                    ? new Intl.NumberFormat(numberLocale).format(variantCommerce.stock)
+                                                    ? new Intl.NumberFormat(numberLocale).format(commerce.stock)
                                                     : t('Giacenza non gestita', 'Stock not managed')
                                             }}
                                         </dd>
@@ -438,17 +489,15 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                         )
                                     }}
                                 </p>
-                                <Link
-                                    :href="`${productUrl}/variants`"
-                                    class="w-fit text-sm font-semibold text-brand-800 hover:underline"
-                                    >{{ t('Gestisci varianti', 'Manage variants') }}</Link
+                                <Button v-if="enhanced" class="w-fit" variant="text" @click="activeTab = 'variants'"
+                                    >Vai a Varianti</Button
                                 >
                             </div>
                             <p v-else-if="hasOptions" class="text-sm text-zinc-600">
                                 {{
                                     t(
-                                        'Salva le opzioni in bozza per aggiungere le varianti con prezzo e giacenza propri.',
-                                        'Save the options in a draft to add variants with their own prices and stock.',
+                                        'Aggiungi le combinazioni nella scheda Varianti e salva il prodotto.',
+                                        'Add combinations in the Variants tab and save the product.',
                                     )
                                 }}
                             </p>
@@ -781,8 +830,8 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                             />
                         </Card>
                     </template>
-                    <template #panel-variants>
-                        <Card title="Opzioni e varianti">
+                    <template #panel-options>
+                        <Card title="Opzioni">
                             <div>
                                 <Badge :variant="hasOptions ? 'cielo' : 'sabbia'">{{
                                     hasOptions ? 'Con varianti' : 'Semplice'
@@ -797,7 +846,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     :label="`Opzione ${index + 1}`"
                                     :model-value="String(selected || 0)"
                                     :options="optionChoices"
-                                    :disabled="variantCount > 0"
+                                    :disabled="variantCount > 0 || form.variants.length > 0"
                                     @update:model-value="form.option_ids[index] = Number($event ?? 0)"
                                 />
                             </div>
@@ -811,22 +860,12 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 {{ optionError }}
                             </p>
                             <div class="flex flex-wrap gap-4">
-                                <Link
-                                    v-if="persistedOptions"
-                                    :href="`${productUrl}/variants`"
-                                    class="text-sm font-semibold text-brand-800 hover:underline"
-                                    >Gestisci varianti</Link
-                                >
-                                <Link
-                                    v-if="
-                                        persistedOptions &&
-                                        allowed('products.read') &&
-                                        page.props.configuratorViews &&
-                                        page.props.configuratorState === 'ready'
-                                    "
-                                    :href="`${productUrl}/customizations`"
-                                    class="text-sm font-semibold text-brand-800 hover:underline"
-                                    >Personalizzazioni di stampa</Link
+                                <Button
+                                    v-if="enhanced && hasOptions"
+                                    variant="secondary"
+                                    size="sm"
+                                    @click="activeTab = 'variants'"
+                                    >Vai a Varianti</Button
                                 >
                                 <Link
                                     href="/admin/catalog/options"
@@ -834,10 +873,32 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     >Gestisci le opzioni del catalogo</Link
                                 >
                             </div>
-                            <p v-if="variantCount > 0" class="text-sm text-zinc-600">
+                            <p v-if="variantCount > 0 || form.variants.length" class="text-sm text-zinc-600">
                                 Le opzioni sono bloccate mentre il prodotto ha varianti.
                             </p>
                         </Card>
+                    </template>
+                    <template #panel-variants>
+                        <VariantFields
+                            v-if="enhanced"
+                            v-model="form.variants"
+                            :axes="axes"
+                            :errors="errors"
+                            :submitted="submittedVariants"
+                            :currency="currency"
+                            :price-mode="priceMode"
+                            :manage-stock="form.manage_stock"
+                            :can-write="canWrite() && !form.processing"
+                            :can-choose-media="canChooseMedia() && !form.processing"
+                            @options="activeTab = 'options'"
+                        />
+                        <Link
+                            v-else-if="persistedOptions"
+                            :href="`${productUrl}/variants`"
+                            class="text-sm font-semibold text-brand-800 underline"
+                            >Gestisci varianti</Link
+                        >
+                        <p v-else>Salva prima le opzioni del prodotto.</p>
                     </template>
                     <template #panel-attributes>
                         <AttributeFields
@@ -914,6 +975,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
         <div
             v-if="canWrite() && (!enhanced || activeTab !== 'delete')"
             class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4"
+            :class="{ 'sticky bottom-0 z-10 bg-white px-4 pb-4 shadow-sm': activeTab === 'variants' }"
         >
             <div>
                 <p v-if="unmappedError" ref="saveError" role="alert" tabindex="-1" class="text-sm text-red-700">

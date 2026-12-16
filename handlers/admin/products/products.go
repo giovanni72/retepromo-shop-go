@@ -23,6 +23,7 @@ var products = db.Table("catalog_products")
 
 type ProductForm struct {
 	catalog.ProductFields
+	Variants             []variantChange           `json:"variants"`
 	SecondaryCategoryIDs *[]int64                  `json:"category_ids"`
 	Attributes           *[]catalog.AttributeValue `json:"attributes"`
 	RelatedIDs           *[]int64                  `json:"related_ids"`
@@ -34,7 +35,6 @@ type ProductForm struct {
 }
 
 type variantCommerce struct {
-	Count        int64  `json:"-"`
 	MinimumPrice *int64 `json:"minimum_price"`
 	MaximumPrice *int64 `json:"maximum_price"`
 	Stock        int64  `json:"stock"`
@@ -70,13 +70,9 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 	if err != nil {
 		return web.Fail(err)
 	}
-	options, err := catalog.Options(r, nil, false)
-	if err != nil {
-		return web.Fail(err)
-	}
 	optionIDs, gallery := []int64{}, []string{}
 	english := catalog.Translation{}
-	var count int64
+	variants := []models.CatalogVariant{}
 	var commerce *variantCommerce
 	var publicURL string
 	attributes := []catalog.AttributeValue{}
@@ -107,16 +103,26 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 		if err != nil {
 			return web.Fail(err)
 		}
-		summary, err := db.Table("catalog_variants").WhereEq("product_id", product.ID).
-			SelectRaw(`count(*) AS count, min(price_cents) FILTER (WHERE active) AS minimum_price,
-				max(price_cents) FILTER (WHERE active) AS maximum_price, coalesce(sum(stock) FILTER (WHERE active), 0) AS stock`).
-			First[variantCommerce](ctx)
-		if err != nil {
-			return web.Fail(err)
-		}
-		count = summary.Count
 		if len(optionIDs) != 0 {
-			commerce = &summary
+			variants, err = db.Table("catalog_variants").WhereEq("product_id", product.ID).
+				OrderBy("sku").OrderBy("id").Get[models.CatalogVariant](ctx)
+			if err != nil {
+				return web.Fail(err)
+			}
+			commerce = &variantCommerce{}
+			for i := range variants {
+				v := &variants[i]
+				if !v.Active {
+					continue
+				}
+				if commerce.MinimumPrice == nil || v.PriceCents < *commerce.MinimumPrice {
+					commerce.MinimumPrice = &v.PriceCents
+				}
+				if commerce.MaximumPrice == nil || v.PriceCents > *commerce.MaximumPrice {
+					commerce.MaximumPrice = &v.PriceCents
+				}
+				commerce.Stock += int64(v.Stock)
+			}
 		}
 		if product.Status == models.CatalogPublished {
 			visible, err := catalog.PublicProducts.WhereEq("id", product.ID).WhereEq("slug", product.Slug).Exists(ctx)
@@ -137,9 +143,18 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 			return web.Fail(err)
 		}
 	}
+	// Existing variants lock the product axes. Only those options can be edited.
+	var choices []int64
+	if len(variants) > 0 {
+		choices = optionIDs
+	}
+	options, err := catalog.Options(ctx, choices, true)
+	if err != nil {
+		return web.Fail(err)
+	}
 	props := inertia.Props{
 		"priceMode": settings.PriceMode, "currency": settings.Currency, "product": product, "references": references, "options": options,
-		"categoryIds": secondary, "attributes": attributes, "attributeDefinitions": definitions, "attributeGroups": groups, "related": related, "optionIds": optionIDs, "variantCount": count, "gallery": gallery, "english": english,
+		"categoryIds": secondary, "attributes": attributes, "attributeDefinitions": definitions, "attributeGroups": groups, "related": related, "optionIds": optionIDs, "variantCount": len(variants), "variants": variants, "gallery": gallery, "english": english,
 		"variantCommerce": commerce, "publicUrl": publicURL, "csrfToken": r.Session().Token(),
 		"section": editorSection(r.URL.Query().Get("section")),
 	}
@@ -222,7 +237,7 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		variable := len(optionIDs) != 0
 		wasVariable := len(previousOptions) != 0
-		values, err := form.Validate(ctx, id, variable, wasVariable)
+		values, err := form.ValidateFields(ctx, variable, wasVariable)
 		if err != nil {
 			return err
 		}
@@ -259,6 +274,19 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		if !slices.Equal(previousOptions, optionIDs) {
 			if err := catalog.SaveProductOptions(ctx, productID, optionIDs); err != nil {
+				return err
+			}
+		}
+		if len(form.Variants) > 0 {
+			if !variable || form.Currency == "" || form.PriceMode == "" {
+				return catalog.Invalid("variants", "Verifica le opzioni e le impostazioni dei prezzi.")
+			}
+			if err := saveVariants(ctx, productID, optionIDs, form.Variants, form.ManageStock, role.Has(adminaccess.MediaRead)); err != nil {
+				return err
+			}
+		}
+		if variable && values["status"] == models.CatalogPublished {
+			if err := catalog.ValidatePublicationVariants(ctx, productID); err != nil {
 				return err
 			}
 		}

@@ -267,7 +267,7 @@ func moveEditorRow[T any](rows []T, index int, after bool) {
 
 func editorSection(section string) string {
 	switch section {
-	case "general", "commerce", "organization", "image", "variants", "attributes", "related", "english":
+	case "general", "commerce", "organization", "image", "options", "variants", "attributes", "related", "english":
 		return section
 	default:
 		return "general"
