@@ -639,7 +639,7 @@ const canWrite = () => props.personal || allowed('media.write');
                                     alt=""
                                     loading="lazy"
                                     decoding="async"
-                                    class="h-full w-full object-contain"
+                                    class="absolute inset-0 size-full object-contain p-1"
                                 />
                                 <Icon v-else :name="isImage(file) ? 'image' : 'document'" class="text-sabbia-900" />
                                 <span

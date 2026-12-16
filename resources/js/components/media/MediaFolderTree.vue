@@ -105,7 +105,7 @@ function select(id: number | null) {
                     v-for="row in rows"
                     :key="row.id"
                     class="flex items-start rounded-md hover:bg-sabbia-200/50"
-                    :class="{ 'bg-mare-600 text-white hover:bg-mare-600': active === row.id }"
+                    :class="{ 'bg-mare-600 text-white hover:text-zinc-800': active === row.id }"
                     :style="{ paddingLeft: Math.min(row.depth, 6) * 12 + 'px' }"
                 >
                     <button
