@@ -121,4 +121,5 @@ var All = []db.Migration{
 	{Name: "2026_12_15_000111_catalog_image_grants", Run: catalogImageGrants},
 	{Name: "2026_12_15_000112_central_brands", Run: centralBrands},
 	{Name: "2026_12_15_000113_central_colors", Run: centralColors},
+	{Name: "2026_12_17_000114_configurator_quantity_layout", Run: configuratorQuantityLayout},
 }

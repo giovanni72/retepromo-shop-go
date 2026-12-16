@@ -25,7 +25,9 @@ const submit = async (name, path) => {
     await button(name).click();
     const response = await request;
     assert.ok([302, 303].includes(response.status()), path + ' ' + response.status());
-    assert.ok(response.request().headers()['x-configurator-version']);
+    if (path === '/admin/settings') {
+        assert.ok(new URLSearchParams(response.request().postData()).get('configurator_version'));
+    } else assert.ok(response.request().headers()['x-configurator-version']);
 };
 if (label) {
     try {
@@ -96,7 +98,8 @@ if (label) {
         console.log('Admin list and product assignment OK');
         await go('/admin/settings?section=storefront');
         await page.locator('#artwork-required').selectOption('false');
-        await submit('Salva preferenza file grafici', '/admin/settings/artwork');
+        await page.locator('#quantity-layout').selectOption('table');
+        await submit('Salva impostazioni', '/admin/settings');
         for (const printed of [false, true]) {
             await page.setViewportSize({ width: printed ? 390 : 1440, height: 850 });
             await go(product);
@@ -151,10 +154,10 @@ if (label) {
         await page.locator('#artwork-required').selectOption('true');
         let writes = 0;
         page.on('request', (req) => {
-            if (req.url().endsWith('/settings/artwork')) writes++;
+            if (req.method() === 'POST' && req.url().endsWith('/admin/settings')) writes++;
         });
         await page.route('**/module-assets/product-configurator/*/current', (route) => route.fulfill({ status: 409 }));
-        await button('Salva preferenza file grafici').click();
+        await button('Salva impostazioni').click();
         await page.getByRole('alert').filter({ hasText: 'Ricarica la pagina' }).waitFor();
         assert.equal(writes, 0);
         console.log('Stale page blocked before write');

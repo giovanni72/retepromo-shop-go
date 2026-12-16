@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/handlers/admin/artworksettings"
 	"app/handlers/admin/checkoutmethods"
 	"app/handlers/admin/regionalsettings"
 	"app/handlers/admin/storeidentity"
@@ -36,28 +37,41 @@ import (
 )
 
 type settingsForm struct {
-	ArtworkRequired *bool                           `json:"artwork_required,omitempty"`
-	Identity        *storecontent.Identity          `json:"identity,omitempty"`
-	Presentation    *storecontent.Presentation      `json:"presentation,omitempty"`
-	Languages       *storelanguages.Input           `json:"languages,omitempty"`
-	Regional        *regionalsettings.Input         `json:"regional,omitempty"`
-	Taxes           *taxes.PreferencesInput         `json:"taxes,omitempty"`
-	Destinations    *checkoutmethods.CountriesInput `json:"destinations,omitempty"`
-	ModuleInstall   *moduleinstall.Input            `json:"module_install,omitempty"`
-	Section         string                          `json:"section,omitempty"`
-	SearchImage     bool                            `json:"search_image,omitempty"`
-	ImageQuery      string                          `json:"image_query,omitempty"`
+	ConfiguratorVersion string                          `json:"configurator_version,omitempty"`
+	QuantityLayout      string                          `json:"quantity_layout,omitempty"`
+	ArtworkRequired     *bool                           `json:"artwork_required,omitempty"`
+	Identity            *storecontent.Identity          `json:"identity,omitempty"`
+	Presentation        *storecontent.Presentation      `json:"presentation,omitempty"`
+	Languages           *storelanguages.Input           `json:"languages,omitempty"`
+	Regional            *regionalsettings.Input         `json:"regional,omitempty"`
+	Taxes               *taxes.PreferencesInput         `json:"taxes,omitempty"`
+	Destinations        *checkoutmethods.CountriesInput `json:"destinations,omitempty"`
+	ModuleInstall       *moduleinstall.Input            `json:"module_install,omitempty"`
+	Section             string                          `json:"section,omitempty"`
+	SearchImage         bool                            `json:"search_image,omitempty"`
+	ImageQuery          string                          `json:"image_query,omitempty"`
 }
 
 func Edit(r *web.Request) *web.Response {
 	return render(r, settingsForm{Section: r.URL.Query().Get("section")}, nil)
 }
 
+func (input settingsForm) changesConfigurator() bool {
+	return input.ArtworkRequired != nil || input.QuantityLayout != ""
+}
+
 func Update(r *web.Request) *web.Response {
 	var input settingsForm
 	err := r.BindInto(&input)
-	if input.ArtworkRequired != nil {
-		return web.Invalid("artwork_required", "Ricarica le impostazioni e salva separatamente la preferenza sui file grafici.")
+	if err == nil && input.changesConfigurator() {
+		if !adminaccess.Current(r).Has(adminaccess.SettingsWrite) {
+			return web.Fail(auth.Allow(false))
+		}
+		svc := services.From(r)
+		views := svc.ConfiguratorViews()
+		if views == nil || input.ConfiguratorVersion != views.Digest || svc.ConfiguratorState(r) != customization.Ready {
+			err = catalog.Invalid("configurator.revision", "Il configuratore è cambiato o non è disponibile. Ricarica le impostazioni.")
+		}
 	}
 	if err == nil && input.SearchImage {
 		role := adminaccess.Current(r)
@@ -91,7 +105,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func (input settingsForm) save(r *web.Request) error {
-	general := input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
+	general := input.changesConfigurator() || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
 		input.Languages != nil || input.Destinations != nil || input.ModuleInstall != nil
 	if !general && input.Taxes == nil {
 		return catalog.Invalid("settings", "Scegli le impostazioni da salvare.")
@@ -161,6 +175,15 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 			return inSection("destinations", err)
 		}
 	}
+	if input.changesConfigurator() {
+		preferences := artworksettings.Input{Required: input.ArtworkRequired}
+		if input.QuantityLayout != "" {
+			preferences.Layout = &input.QuantityLayout
+		}
+		if err := artworksettings.Save(ctx, preferences); err != nil {
+			return err
+		}
+	}
 	if input.ModuleInstall != nil {
 		if err := moduleinstall.Save(ctx, actor, *input.ModuleInstall); err != nil {
 			return inSection("module_install", err)
@@ -192,6 +215,7 @@ func render(r *web.Request, pending settingsForm, issues validation.Errors) *web
 	}
 	// Draft values can only be returned for sections the caller could edit.
 	if !role.Has(adminaccess.SettingsWrite) {
+		pending.QuantityLayout, pending.ArtworkRequired, pending.ConfiguratorVersion = "", nil, ""
 		pending.Identity, pending.Presentation, pending.Languages, pending.Regional, pending.Destinations = nil, nil, nil, nil, nil
 	}
 	if !role.Has(adminaccess.TaxesWrite) {
@@ -232,6 +256,7 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 				return nil, err
 			}
 			current.ArtworkRequired = &cs.ArtworkRequired
+			current.QuantityLayout = cs.QuantityLayout
 		}
 		current.Identity, current.Presentation = &identity, &identity.Presentation
 		if role.Has(adminaccess.MediaRead) && role.Has(adminaccess.SettingsWrite) {

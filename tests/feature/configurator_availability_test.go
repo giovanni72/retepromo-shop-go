@@ -27,12 +27,18 @@ func TestConfiguratorUnavailableProtectsShopAndAdmin(t *testing.T) {
 	assignment := fmt.Sprintf("%s/%d/customizations", productsPath, id)
 	revision := admin.Get(assignment).Prop[int64]("revision")
 	admin.PutJSON(assignment, map[string]any{"revision": revision, "minimum": 3, "code_id": code}).AssertRedirect(assignment)
+	const product = "/products/maglia-stampa"
+	shop.Get(product).AssertProp("configurator.quantity_layout", "swatches")
 	admin.PutJSON("/admin/settings/artwork", map[string]any{}).AssertUnprocessable()
+	admin.PutJSON("/admin/settings/artwork", map[string]any{"quantity_layout": "grid", "artwork_required": true}).AssertUnprocessable().AssertInvalid("quantity_layout")
+	admin.Get("/admin/settings").AssertProp("current.quantity_layout", "swatches").AssertProp("current.artwork_required", false)
+	admin.PutJSON("/admin/settings/artwork", map[string]any{"quantity_layout": "table"}).AssertRedirect("/admin/settings?section=storefront")
 	admin.Post("/admin/settings/artwork", url.Values{"_method": {"PUT"}, "artwork_required": {"true"}}).AssertRedirect("/admin/settings?section=storefront")
 	admin.Get("/admin/settings").AssertProp("configuratorState", "ready").AssertProp("current.artwork_required", true)
-	const product = "/products/maglia-stampa"
-	shop.Get(product).AssertProp("configurator.minimum", 3)
+	shop.Get(product).AssertProp("configurator.minimum", 3).AssertProp("configurator.quantity_layout", "table")
 	captureConfiguratorPages(t, shop, admin, "ready")
+	admin.PutJSON("/admin/settings/artwork", map[string]any{"quantity_layout": "swatches"}).AssertRedirect("/admin/settings?section=storefront")
+	admin.Get("/admin/settings").AssertProp("current.artwork_required", true).AssertProp("current.quantity_layout", "swatches")
 	lines := []map[string]any{{"variant_id": variant, "quantity": 4}}
 	neutral := map[string]any{"product_id": id, "country": "IT", "currency": "EUR", "request_key": "0123456789abcdef0123456789abcdef", "lines": lines, "prints": []any{}, "total_gross": "4000"}
 	for _, tc := range []struct {
@@ -62,7 +68,7 @@ func TestConfiguratorUnavailableProtectsShopAndAdmin(t *testing.T) {
 			admin.PutJSON(assignment, map[string]any{"revision": revision + 1, "code_id": 0}).AssertStatus(tc.status)
 			admin.PostJSON(catalog+"/types", map[string]any{"name": "Stampa sospesa", "active": true}).AssertStatus(tc.status)
 			admin.PutJSON(catalog+"/combinations/1", map[string]any{}).AssertStatus(tc.status)
-			admin.Get("/admin/settings").AssertProp("configuratorState", tc.mode).AssertPropMissing("current.artwork_required")
+			admin.Get("/admin/settings").AssertProp("configuratorState", tc.mode).AssertPropMissing("current.artwork_required").AssertPropMissing("current.quantity_layout")
 			admin.PutJSON("/admin/settings/artwork", map[string]any{"artwork_required": false}).AssertStatus(tc.status)
 			admin.PutJSON("/admin/settings", map[string]any{"artwork_required": false}).AssertUnprocessable()
 			admin.AssertDatabaseMissing("print_types", db.Values{"name": "Stampa sospesa"}).AssertDatabaseHas("product_print_codes", db.Values{"product_id": id, "code_id": code})

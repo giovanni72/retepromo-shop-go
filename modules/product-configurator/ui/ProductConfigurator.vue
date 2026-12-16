@@ -4,7 +4,8 @@ import { useImagePreview } from '@/components/useImagePreview';
 import { useVersion } from './version';
 import ConfiguredCartButton from './ConfiguredCartButton.vue';
 import { positionImage } from './positionImages';
-import { computed, ref, useId, watch } from 'vue';
+import QuantityTable from './QuantityTable.vue';
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import type { ConfiguratorData, ProductQuote, QuoteAxis, QuoteOption, QuotePrices, QuoteVariant } from './productQuote';
 import { averageGross } from '@/types/cart';
 import { minorMoney } from '@/types/catalog';
@@ -63,6 +64,19 @@ const groups = computed(() => {
     const ids = new Set(props.variants.map((v) => v.value_ids[axis.position - 1]));
     return (axis.values ?? []).filter((v) => ids.has(v.id));
 });
+const desktop = window.matchMedia('(min-width: 64rem)');
+const isDesktop = ref(desktop.matches);
+function updateViewport() {
+    isDesktop.value = desktop.matches;
+}
+desktop.addEventListener('change', updateViewport);
+onBeforeUnmount(() => desktop.removeEventListener('change', updateViewport));
+
+const tableAxis = computed(() => {
+    if (!isDesktop.value || props.catalog.quantity_layout !== 'table' || props.axes.length !== 2) return;
+    if (groupAxis.value?.kind !== 'color' || !groups.value.length) return;
+    return props.axes.find((axis) => axis.kind !== 'color' && axis.values?.length);
+});
 const { position, show, hide } = useImagePreview(192);
 const previewId = ref<number>();
 const previewGroup = computed(() => groups.value.find((group) => group.id === previewId.value));
@@ -75,7 +89,7 @@ function previewColor(event: PointerEvent | FocusEvent, id: number) {
     if (groupAxis.value?.colorPhotos?.[id]) show(event);
 }
 
-watch(step, hide);
+watch([step, tableAxis], hide);
 const currentGroup = computed(() => groups.value.find((g) => g.id === chosenGroup.value) ?? groups.value[0]);
 const labels = computed(() =>
     props.axes.map((a) => ({
@@ -429,14 +443,27 @@ function restart() {
                                     class="scroll-mt-32 text-sm font-semibold text-zinc-900"
                                 >
                                     {{
-                                        groupAxis
+                                        tableAxis
                                             ? t(
-                                                  'Fai clic sul colore e inserisci le quantità in corrispondenza delle taglie che preferisci.',
-                                                  'Pick a colour and enter quantities next to the sizes you want.',
+                                                  'Inserisci le quantità per colore e taglia.',
+                                                  'Enter quantities by colour and size.',
                                               )
-                                            : t('Inserisci le quantità per variante.', 'Enter quantities by variant.')
+                                            : groupAxis
+                                              ? t(
+                                                    'Fai clic sul colore e inserisci le quantità in corrispondenza delle taglie che preferisci.',
+                                                    'Pick a colour and enter quantities next to the sizes you want.',
+                                                )
+                                              : t('Inserisci le quantità per variante.', 'Enter quantities by variant.')
                                     }}
                                 </h4>
+                                <p v-if="tableAxis && catalog.stock_by_variant" class="mt-1 text-xs text-zinc-600">
+                                    {{
+                                        t(
+                                            'I numeri in grigio indicano i pezzi in magazzino.',
+                                            'Grey numbers show how many pieces are in stock.',
+                                        )
+                                    }}
+                                </p>
                                 <p v-if="packs > 1 || firstQuantity > 1" class="mt-1 text-xs text-zinc-600">
                                     {{ t('Minimo per variante', 'Minimum per variant') }} {{ firstQuantity }} ·
                                     {{ t('Multipli di', 'Packs of') }} {{ packs }}
@@ -449,121 +476,143 @@ function restart() {
                                     {{ t('pezzi complessivi.', 'pieces in total.') }}
                                 </p>
                             </div>
-                            <fieldset v-if="groupAxis && groups.length">
-                                <legend class="sr-only">{{ groupAxis.name }}</legend>
-                                <div class="flex flex-wrap gap-2">
-                                    <button
-                                        v-for="g in groups"
-                                        :key="g.id"
-                                        type="button"
-                                        :title="groupAxis.colorPhotos?.[g.id] ? undefined : g.name"
-                                        @pointerenter="previewColor($event, g.id)"
-                                        @pointerleave="hide"
-                                        @focus="previewColor($event, g.id)"
-                                        @blur="hide"
-                                        class="relative grid min-h-10 min-w-10 place-items-center rounded-lg border bg-white p-1 transition"
-                                        :class="
-                                            g.id === currentGroup?.id
-                                                ? 'border-mare-600 ring-2 ring-mare-600'
-                                                : 'border-zinc-200 hover:border-zinc-400'
-                                        "
-                                        :aria-pressed="g.id === currentGroup?.id"
-                                        @click="chosenGroup = g.id"
-                                    >
-                                        <span
-                                            v-if="g.swatch"
-                                            class="block size-8 overflow-hidden rounded-md"
-                                            aria-hidden="true"
-                                        >
-                                            <ColorSwatch
-                                                :swatch="g.swatch"
-                                                class="size-full! scale-150 rounded-none! ring-0!"
-                                            />
-                                        </span>
-                                        <span v-if="g.swatch" class="sr-only">{{ g.name }}</span>
-                                        <span v-else class="px-2 text-sm">{{ g.name }}</span>
-                                        <span
-                                            v-if="groupPieces(g.id)"
-                                            class="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-emerald-600 px-1 text-[0.65rem] font-semibold text-white tabular-nums ring-2 ring-white"
-                                            :aria-label="groupPieces(g.id) + ' ' + t('pezzi', 'pieces')"
-                                            >{{ groupPieces(g.id) }}</span
-                                        >
-                                    </button>
-                                </div>
-                                <div
-                                    v-if="position && previewUrl && previewGroup"
-                                    role="tooltip"
-                                    :style="position"
-                                    class="pointer-events-none fixed z-[100] flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white p-2 text-center shadow-xl"
-                                >
-                                    <CatalogImage
-                                        :url="previewUrl"
-                                        slot-size="preview"
-                                        alt=""
-                                        class="min-h-0 w-full flex-1 object-contain"
-                                    />
-                                    <span class="text-sm font-medium wrap-anywhere text-zinc-900">{{
-                                        previewGroup.name
-                                    }}</span>
-                                </div>
-                            </fieldset>
-                            <div class="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 sm:p-4">
-                                <p
-                                    v-if="currentGroup"
-                                    class="flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-900 uppercase"
-                                >
-                                    <ColorSwatch v-if="currentGroup.swatch" :swatch="currentGroup.swatch" size="sm" />
-                                    {{ currentGroup.name }}
-                                </p>
-                                <div class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2.5">
-                                    <label
-                                        v-for="v in visible"
-                                        :key="v.id"
-                                        class="grid content-start gap-2 rounded-lg border bg-white p-2.5 text-center text-xs font-semibold text-zinc-900 transition"
-                                        :class="
-                                            Number(quantities[v.id]) > 0
-                                                ? 'border-emerald-500 bg-emerald-50'
-                                                : 'border-zinc-200'
-                                        "
-                                    >
-                                        <span>{{ labelFor(v) }}</span>
-                                        <input
-                                            v-model.number="quantities[v.id]"
-                                            :aria-label="t('Quantità', 'Quantity') + ' ' + labelFor(v, true)"
-                                            :aria-describedby="
-                                                catalog.stock_by_variant?.[v.id] != null
-                                                    ? uid + '-stock-' + v.id
-                                                    : undefined
+                            <QuantityTable
+                                v-if="tableAxis && groupAxis"
+                                v-model="quantities"
+                                :colors="groups"
+                                :color-axis="groupAxis"
+                                :size-axis="tableAxis"
+                                :variants="variants"
+                                :stock="catalog.stock_by_variant"
+                                :first-quantity="firstQuantity"
+                                :packs="packs"
+                                :pieces="pieces"
+                                :locale="locale"
+                                @activate="chosenGroup = $event"
+                                @preview="previewColor"
+                                @hide="hide"
+                            />
+                            <template v-else>
+                                <fieldset v-if="groupAxis && groups.length">
+                                    <legend class="sr-only">{{ groupAxis.name }}</legend>
+                                    <div class="flex flex-wrap gap-2">
+                                        <button
+                                            v-for="g in groups"
+                                            :key="g.id"
+                                            type="button"
+                                            :title="groupAxis.colorPhotos?.[g.id] ? undefined : g.name"
+                                            @pointerenter="previewColor($event, g.id)"
+                                            @pointerleave="hide"
+                                            @focus="previewColor($event, g.id)"
+                                            @blur="hide"
+                                            class="relative grid min-h-10 min-w-10 place-items-center rounded-lg border bg-white p-1 transition"
+                                            :class="
+                                                g.id === currentGroup?.id
+                                                    ? 'border-mare-600 ring-2 ring-mare-600'
+                                                    : 'border-zinc-200 hover:border-zinc-400'
                                             "
-                                            :disabled="!v.available"
-                                            type="number"
-                                            inputmode="numeric"
-                                            min="0"
-                                            max="999999"
-                                            :step="packs"
-                                            :placeholder="
-                                                v.available || catalog.stock_by_variant?.[v.id]
-                                                    ? t('Quantità', 'Quantity')
-                                                    : t('Esaurito', 'Sold out')
-                                            "
-                                            class="form-field text-center tabular-nums"
-                                        />
-                                        <span
-                                            v-if="catalog.stock_by_variant?.[v.id] != null"
-                                            :id="uid + '-stock-' + v.id"
-                                            class="font-medium tabular-nums"
-                                            :class="v.available ? 'text-emerald-700' : 'text-zinc-600'"
+                                            :aria-pressed="g.id === currentGroup?.id"
+                                            @click="chosenGroup = g.id"
                                         >
-                                            {{ t('In magazzino', 'In stock') }} {{ catalog.stock_by_variant[v.id] }}
                                             <span
-                                                v-if="!v.available && catalog.stock_by_variant[v.id] > 0"
-                                                class="block"
+                                                v-if="g.swatch"
+                                                class="block size-8 overflow-hidden rounded-md"
+                                                aria-hidden="true"
                                             >
-                                                {{ t('Minimo', 'Minimum') }} {{ firstQuantity }}
+                                                <ColorSwatch
+                                                    :swatch="g.swatch"
+                                                    class="size-full! scale-150 rounded-none! ring-0!"
+                                                />
                                             </span>
-                                        </span>
-                                    </label>
+                                            <span v-if="g.swatch" class="sr-only">{{ g.name }}</span>
+                                            <span v-else class="px-2 text-sm">{{ g.name }}</span>
+                                            <span
+                                                v-if="groupPieces(g.id)"
+                                                class="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-emerald-600 px-1 text-[0.65rem] font-semibold text-white tabular-nums ring-2 ring-white"
+                                                :aria-label="groupPieces(g.id) + ' ' + t('pezzi', 'pieces')"
+                                                >{{ groupPieces(g.id) }}</span
+                                            >
+                                        </button>
+                                    </div>
+                                </fieldset>
+                                <div class="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 sm:p-4">
+                                    <p
+                                        v-if="currentGroup"
+                                        class="flex items-center gap-2 text-xs font-semibold tracking-wider text-zinc-900 uppercase"
+                                    >
+                                        <ColorSwatch
+                                            v-if="currentGroup.swatch"
+                                            :swatch="currentGroup.swatch"
+                                            size="sm"
+                                        />
+                                        {{ currentGroup.name }}
+                                    </p>
+                                    <div class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2.5">
+                                        <label
+                                            v-for="v in visible"
+                                            :key="v.id"
+                                            class="grid content-start gap-2 rounded-lg border bg-white p-2.5 text-center text-xs font-semibold text-zinc-900 transition"
+                                            :class="
+                                                Number(quantities[v.id]) > 0
+                                                    ? 'border-emerald-500 bg-emerald-50'
+                                                    : 'border-zinc-200'
+                                            "
+                                        >
+                                            <span>{{ labelFor(v) }}</span>
+                                            <input
+                                                v-model.number="quantities[v.id]"
+                                                :aria-label="t('Quantità', 'Quantity') + ' ' + labelFor(v, true)"
+                                                :aria-describedby="
+                                                    catalog.stock_by_variant?.[v.id] != null
+                                                        ? uid + '-stock-' + v.id
+                                                        : undefined
+                                                "
+                                                :disabled="!v.available"
+                                                type="number"
+                                                inputmode="numeric"
+                                                min="0"
+                                                max="999999"
+                                                :step="packs"
+                                                :placeholder="
+                                                    v.available || catalog.stock_by_variant?.[v.id]
+                                                        ? t('Quantità', 'Quantity')
+                                                        : t('Esaurito', 'Sold out')
+                                                "
+                                                class="form-field text-center tabular-nums"
+                                            />
+                                            <span
+                                                v-if="catalog.stock_by_variant?.[v.id] != null"
+                                                :id="uid + '-stock-' + v.id"
+                                                class="font-medium tabular-nums"
+                                                :class="v.available ? 'text-emerald-700' : 'text-zinc-600'"
+                                            >
+                                                {{ t('In magazzino', 'In stock') }} {{ catalog.stock_by_variant[v.id] }}
+                                                <span
+                                                    v-if="!v.available && catalog.stock_by_variant[v.id] > 0"
+                                                    class="block"
+                                                >
+                                                    {{ t('Minimo', 'Minimum') }} {{ firstQuantity }}
+                                                </span>
+                                            </span>
+                                        </label>
+                                    </div>
                                 </div>
+                            </template>
+                            <div
+                                v-if="position && previewUrl && previewGroup"
+                                role="tooltip"
+                                :style="position"
+                                class="pointer-events-none fixed z-[100] flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white p-2 text-center shadow-xl"
+                            >
+                                <CatalogImage
+                                    :url="previewUrl"
+                                    slot-size="preview"
+                                    alt=""
+                                    class="min-h-0 w-full flex-1 object-contain"
+                                />
+                                <span class="text-sm font-medium wrap-anywhere text-zinc-900">{{
+                                    previewGroup.name
+                                }}</span>
                             </div>
                         </template>
 

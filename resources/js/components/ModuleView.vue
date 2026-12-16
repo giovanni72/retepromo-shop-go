@@ -21,7 +21,7 @@ const invalidate = () => {
 watch(() => props.extension.digest, invalidate);
 let checking = false;
 vue.onBeforeUnmount(invalidate);
-provide('shop.module.version', {
+const version = {
     headers: { 'X-Configurator-Version': initial },
     expired: invalidate,
     async check() {
@@ -38,7 +38,9 @@ provide('shop.module.version', {
         invalidate();
         return false;
     },
-});
+};
+provide('shop.module.version', version);
+defineExpose({ check: version.check });
 function reload() {
     window.location.reload();
 }

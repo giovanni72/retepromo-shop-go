@@ -4,7 +4,7 @@ import ModuleView from '../../../components/ModuleView.vue';
 import { usePage } from '@inertiajs/vue3';
 const modulePage = usePage();
 import { Head, Link } from '@inertiajs/vue3';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
@@ -50,6 +50,7 @@ type Presentation = {
 };
 type Settings = {
     artwork_required?: boolean;
+    quantity_layout?: 'swatches' | 'table';
     identity?: Identity;
     presentation?: Presentation;
     languages?: { primary: string; italian: boolean; english: boolean; revision: number };
@@ -95,7 +96,7 @@ const sectors = [
         id: 'storefront',
         label: 'Vetrina',
         visible: !!props.current.presentation,
-        fields: ['presentation', 'languages'],
+        fields: ['presentation', 'languages', 'configurator', 'artwork_required', 'quantity_layout'],
     },
     { id: 'taxes', label: 'Fiscalità', visible: !!props.current.taxes, fields: ['taxes'] },
     { id: 'destinations', label: 'Paesi di acquisto', visible: !!props.current.destinations, fields: ['destinations'] },
@@ -120,6 +121,32 @@ const stale = fieldErrors.some((field) => /(?:^|\.)(?:revision|fiscal_revision|p
 const enhanced = ref(false);
 onMounted(() => (enhanced.value = true));
 const error = (key: string) => props.issues?.[key]?.[0];
+const configurator = useTemplateRef('configurator');
+const artworkRequired = ref(draft.artwork_required);
+const quantityLayout = ref(draft.quantity_layout);
+const artworkChanged = computed(() => artworkRequired.value !== props.current.artwork_required);
+const layoutChanged = computed(() => quantityLayout.value !== props.current.quantity_layout);
+const saveConfigurator = computed(() => props.allowGeneral && !stale && (artworkChanged.value || layoutChanged.value));
+const checkingConfigurator = ref(false);
+
+async function submitSettings(event: SubmitEvent) {
+    if (!saveConfigurator.value || event.submitter?.getAttribute('name') === 'search_image') return;
+    event.preventDefault();
+    if (checkingConfigurator.value) return;
+    const form = event.currentTarget as HTMLFormElement;
+    checkingConfigurator.value = true;
+    const ready = await configurator.value?.check();
+    checkingConfigurator.value = false;
+    if (!form.isConnected) return;
+    if (!ready) {
+        selectedTab.value = 'storefront';
+        await nextTick();
+        form.querySelector('#configurator-settings [role="alert"]')?.scrollIntoView({ block: 'center' });
+        return;
+    }
+    if (form.reportValidity()) form.submit();
+}
+
 const countries = countryOptions(props.countries);
 const noCountry = [{ value: '', label: 'Nessun paese' }, ...countries];
 const yesNo = [
@@ -273,10 +300,15 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
         >
     </div>
 
-    <form method="post" :action="base" class="grid grid-cols-1 gap-6">
+    <form method="post" :action="base" @submit="submitSettings" class="grid grid-cols-1 gap-6">
         <input type="hidden" name="_method" value="PUT" />
         <input type="hidden" name="_token" :value="csrfToken" />
         <input type="hidden" name="section" :value="selectedTab" />
+        <template v-if="saveConfigurator">
+            <input type="hidden" name="configurator_version" :value="modulePage.props.configuratorViews?.digest" />
+            <input v-if="artworkChanged" type="hidden" name="artwork_required" :value="String(artworkRequired)" />
+            <input v-if="layoutChanged" type="hidden" name="quantity_layout" :value="quantityLayout" />
+        </template>
         <Tabs v-model="selectedTab" label="Impostazioni negozio" :items="tabs" :expanded="!enhanced">
             <template #panel-general>
                 <div v-if="draft.identity && draft.regional" class="grid grid-cols-1 gap-6 2xl:grid-cols-2">
@@ -392,10 +424,21 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                 <div v-if="draft.presentation && draft.languages && draft.identity" class="grid grid-cols-1 gap-6">
                     <ModuleView
                         v-if="modulePage.props.configuratorViews && current.artwork_required !== undefined"
+                        id="configurator-settings"
+                        ref="configurator"
                         admin
                         :extension="modulePage.props.configuratorViews"
                         view="artwork"
-                        :data="{ required: draft.artwork_required, allowGeneral, stale }"
+                        :data="{
+                            required: artworkRequired,
+                            quantityLayout,
+                            onArtworkChange: (value: boolean) => (artworkRequired = value),
+                            onLayoutChange: (value: Settings['quantity_layout']) => (quantityLayout = value),
+                            layoutError: error('quantity_layout'),
+                            artworkError: error('artwork_required'),
+                            allowGeneral,
+                            stale,
+                        }"
                     />
                     <Card title="Visibilità e sezioni della home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
@@ -621,7 +664,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                 </Card>
             </template>
         </Tabs>
-        <Button v-if="allowGeneral || allowTaxes" type="submit" class="w-fit" :disabled="stale"
+        <Button v-if="allowGeneral || allowTaxes" type="submit" class="w-fit" :disabled="stale || checkingConfigurator"
             >Salva impostazioni</Button
         >
     </form>

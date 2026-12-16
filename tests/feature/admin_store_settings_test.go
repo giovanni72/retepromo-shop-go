@@ -14,8 +14,7 @@ import (
 )
 
 func TestUnifiedStoreSettingsCommitOrRollBackAllSections(t *testing.T) {
-	shop := tests.New(t)
-	admin := tests.AdminOnSharedDatabase(t, shop)
+	shop, admin := configuredClients(t)
 	const path = "/admin/settings"
 	admin.Get(path).AssertRedirect("/admin/login")
 	owner := admin.Create(factories.User.State(factories.Admin))
@@ -27,6 +26,8 @@ func TestUnifiedStoreSettingsCommitOrRollBackAllSections(t *testing.T) {
 	name := initial.Prop[string]("current.identity.name")
 	form := url.Values{
 		"_method": {"PUT"}, "section": {"destinations"},
+		"configurator_version": {initial.Prop[string]("configuratorViews.digest")},
+		"quantity_layout":      {"table"}, "artwork_required": {"true"},
 		"identity[revision]": {identityRevision}, "identity[name]": {"Bottega atomica"},
 		"identity[contact_email]": {"info@example.test"}, "identity[country]": {"IT"}, "identity[indexing_enabled]": {"false"},
 		"presentation[presentation_revision]": {fmt.Sprint(initial.Prop[int64]("current.presentation.presentation_revision"))},
@@ -41,6 +42,7 @@ func TestUnifiedStoreSettingsCommitOrRollBackAllSections(t *testing.T) {
 		"destinations[fiscal_revision]": {fiscalRevision}, "destinations[countries][]": {"FR", "XX"},
 	}
 	admin.Post(path, form).AssertUnprocessable().AssertProp("pending.identity.name", "Bottega atomica").
+		AssertProp("pending.quantity_layout", "table").AssertProp("pending.artwork_required", true).
 		AssertProp("pending.regional.time_zone", "UTC").
 		AssertProp("issues", map[string][]string{"destinations.countries": {"Scegli paesi validi."}})
 	admin.Get(path).AssertProp("current.identity.name", name).AssertProp("current.identity.revision", initial.Prop[int64]("current.identity.revision")).
@@ -48,8 +50,17 @@ func TestUnifiedStoreSettingsCommitOrRollBackAllSections(t *testing.T) {
 		AssertProp("current.taxes.currency", "EUR").AssertProp("current.taxes.fiscal_revision", initial.Prop[int64]("current.taxes.fiscal_revision"))
 
 	form["destinations[countries][]"] = []string{"FR", "IT"}
+	form.Set("quantity_layout", "invalid")
+	admin.Post(path, form).AssertUnprocessable().AssertProp("issues.quantity_layout.0", "Scegli un layout valido per le quantità.")
+	admin.Get(path).AssertProp("current.identity.name", name).AssertProp("current.artwork_required", false)
+	form.Set("quantity_layout", "table")
+	form.Set("configurator_version", "expired")
+	admin.Post(path, form).AssertUnprocessable()
+	admin.Get(path).AssertProp("current.quantity_layout", "swatches").AssertProp("current.identity.name", name)
+	form.Set("configurator_version", initial.Prop[string]("configuratorViews.digest"))
 	admin.Post(path, form).AssertRedirect(path + "?section=destinations")
 	admin.Get(path).AssertProp("current.identity.name", "Bottega atomica").AssertProp("current.presentation.theme_id", "essential").
+		AssertProp("current.quantity_layout", "table").AssertProp("current.artwork_required", true).
 		AssertProp("current.regional.date_format", "ymd").AssertProp("current.taxes.currency", "CHF").
 		AssertProp("current.destinations.countries", []string{"FR", "IT"})
 	shop.Get("/en").AssertProp("storeStyle.theme_id", "essential").AssertProp("storeRegional.time_zone", "UTC")
@@ -61,6 +72,8 @@ func TestUnifiedStoreSettingsCommitOrRollBackAllSections(t *testing.T) {
 	admin.Post(path, form).AssertUnprocessable().AssertProp("pending.identity.name", "Tentativo superato").
 		AssertProp("issues", map[string][]string{"taxes.fiscal_revision": {"La configurazione fiscale è cambiata. Ricarica la pagina prima di salvare."}})
 	admin.Get(path).AssertProp("current.identity.name", "Bottega atomica")
+	admin.Post(path, url.Values{"_method": {"PUT"}, "artwork_required": {"false"}, "configurator_version": form["configurator_version"]}).AssertRedirect(path)
+	admin.Get(path).AssertProp("current.artwork_required", false).AssertProp("current.quantity_layout", "table")
 }
 
 func TestUnifiedStoreSettingsKeepFiscalAndGeneralPermissionsSeparate(t *testing.T) {
@@ -98,6 +111,7 @@ func TestUnifiedStoreSettingsKeepFiscalAndGeneralPermissionsSeparate(t *testing.
 		limited.PutJSON(path, map[string]any{spec.deniedKey: map[string]any{"revision": 0}}).AssertForbidden()
 		limited.PutJSON(path, map[string]any{"module_install": map[string]any{"mode": "cli", "revision": 0}}).AssertForbidden()
 		if spec.view == "taxes" {
+			limited.PutJSON(path, map[string]any{"artwork_required": true}).AssertForbidden()
 			limited.PutJSON(path, map[string]any{"taxes": map[string]any{
 				"fiscal_revision": response.Prop[int64]("current.taxes.fiscal_revision"), "country": "FR",
 				"currency": "EUR", "expected_currency": "EUR", "price_mode": "exclusive",

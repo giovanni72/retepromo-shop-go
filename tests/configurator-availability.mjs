@@ -19,13 +19,18 @@ try {
                     '<script type="module" src="/build/' + manifest['resources/js/app.ts'].file + '"></script></head>',
                 );
             const errors = [];
+            let expired = false;
+            let writes = 0;
             const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
             page.on('pageerror', (err) => errors.push(err.message));
             await page.route('**/*', (route) => {
                 const url = new URL(route.request().url());
                 if (url.origin !== 'https://shop.test') return route.abort();
+                if (route.request().method() === 'POST' && url.pathname === '/admin/settings') writes++;
                 if (route.request().isNavigationRequest())
                     return route.fulfill({ contentType: 'text/html', body: document });
+                if (url.pathname.endsWith('/current'))
+                    return route.fulfill({ status: expired ? 409 : 200, body: url.pathname.split('/').at(-2) });
                 if (/\/module-assets\/product-configurator\/[a-f0-9]{64}\/pilot\.(js|css)$/.test(url.pathname))
                     return route.fulfill({
                         path: join(
@@ -51,6 +56,23 @@ try {
                 assert.equal(await page.locator('form[action="/cart/items"]').count(), 1);
                 assert.equal(await page.locator('#product-quote').count(), Number(ready));
                 assert.equal(await page.locator('a[href="#product-quote"]').count(), Number(ready));
+                if (ready) {
+                    const wizard = page.locator('#product-quote');
+                    await wizard.getByRole('button', { name: /Fornitura neutra/ }).click();
+                    const table = wizard.locator('.quantity-grid');
+                    await table.waitFor();
+                    assert.equal(await table.locator('tbody tr').count(), 2);
+                    assert.equal(await table.locator('tbody td').count(), 4);
+                    assert.equal(await table.locator('input').count(), 2);
+                    const blue = table.getByRole('spinbutton', { name: 'Quantità Blu / L' });
+                    await blue.fill('4');
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await table.waitFor({ state: 'detached' });
+                    assert.equal(await wizard.getByRole('spinbutton').inputValue(), '4');
+                    await wizard.getByRole('spinbutton').fill('6');
+                    await page.setViewportSize({ width: 1440, height: 1000 });
+                    assert.equal(await blue.inputValue(), '6');
+                }
             } else {
                 const group = page.locator('aside details').filter({ hasText: 'Personalizzazioni' });
                 assert.equal(await group.count(), Number(ready));
@@ -71,11 +93,34 @@ try {
                     assert.equal(await field.isVisible(), true);
                     assert.equal(await field.evaluate((select) => select.form === null), true);
                     assert.equal(
-                        await page.getByRole('button', { name: 'Salva preferenza file grafici' }).isVisible(),
-                        true,
+                        await page
+                            .getByRole('button', { name: /Salva preferenza file grafici|Salva layout quantità/ })
+                            .count(),
+                        0,
                     );
+                    await field.selectOption('false');
+                    await page.locator('#quantity-layout').selectOption('swatches');
+                    await page.getByRole('tab', { name: 'Generale' }).click();
+                    const saving = page.waitForRequest(
+                        (req) => req.method() === 'POST' && req.url().endsWith('/admin/settings'),
+                    );
+                    await page.getByRole('button', { name: 'Salva impostazioni' }).click();
+                    const values = new URLSearchParams((await saving).postData());
+                    assert.equal(values.get('quantity_layout'), 'swatches');
+                    assert.equal(values.get('section'), 'general');
+                    assert.equal(values.get('artwork_required'), 'false');
+                    assert.match(values.get('configurator_version'), /^[a-f0-9]{64}$/);
+                    await page.waitForLoadState('networkidle');
+                    await page.getByRole('tab', { name: 'Vetrina' }).click();
+                    await field.selectOption('false');
+                    await page.getByRole('tab', { name: 'Generale' }).click();
+                    expired = true;
+                    await page.getByRole('button', { name: 'Salva impostazioni' }).click();
+                    await page.getByRole('alert').filter({ hasText: 'Ricarica la pagina' }).waitFor({ timeout: 3000 });
+                    assert.equal(writes, 1);
                 }
             }
+            assert.deepEqual(errors, []);
             console.log(state, view, 'OK');
             await page.close();
         }

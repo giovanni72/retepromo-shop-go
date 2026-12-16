@@ -8,29 +8,47 @@ import (
 
 	"app/models"
 	"app/support/adminaccess"
+	"app/support/catalog"
 	"app/support/checkout"
 	"app/support/operationlog"
 )
 
+type Input struct {
+	Required *bool   `json:"artwork_required"`
+	Layout   *string `json:"quantity_layout"`
+}
+
 func Update(r *web.Request) *web.Response {
-	input, err := r.Bind[struct {
-		Required *bool `json:"artwork_required"`
-	}]()
+	input, err := r.Bind[Input]()
 	if err != nil {
 		return web.Fail(err)
-	}
-	if input.Required == nil {
-		return web.Invalid("artwork_required", "Scegli se richiedere il file grafico.")
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.SettingsWrite); err != nil {
 			return err
 		}
-		_, err := checkout.SettingsTable.WhereEq("id", 1).Update(ctx, db.Values{"artwork_required": *input.Required})
-		return err
+		return Save(ctx, input)
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect("/admin/settings?section=storefront").With("settings_notice", "Preferenza sui file grafici salvata.")
+	return web.Redirect("/admin/settings?section=storefront").With("settings_notice", "Preferenze del configuratore salvate.")
+}
+
+func Save(ctx context.Context, input Input) error {
+	values := db.Values{}
+	if input.Layout != nil {
+		if *input.Layout != "swatches" && *input.Layout != "table" {
+			return catalog.Invalid("quantity_layout", "Scegli un layout valido per le quantità.")
+		}
+		values["quantity_layout"] = *input.Layout
+	}
+	if input.Required != nil {
+		values["artwork_required"] = *input.Required
+	}
+	if len(values) == 0 {
+		return catalog.Invalid("artwork_required", "Scegli se richiedere il file grafico.")
+	}
+	_, err := checkout.SettingsTable.WhereEq("id", 1).Update(ctx, values)
+	return err
 }

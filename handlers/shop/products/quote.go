@@ -7,6 +7,7 @@ import (
 	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
+	"app/support/checkout"
 	"app/support/customergroups"
 	"app/support/customization"
 	"app/support/fiscal"
@@ -20,6 +21,7 @@ type priceExample struct {
 	Position  string `json:"position,omitempty"`
 }
 type configuratorData struct {
+	QuantityLayout string         `json:"quantity_layout"`
 	StockByVariant map[int64]int  `json:"stock_by_variant,omitempty"`
 	Minimum        *int           `json:"minimum"`
 	SampleSKU      string         `json:"sample_sku"`
@@ -57,7 +59,11 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 	if sample == nil {
 		return nil, nil
 	}
-	data := &configuratorData{Minimum: result.Minimum, SampleSKU: sample.SKU, Examples: []priceExample{}}
+	settings, err := checkout.LoadSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	data := &configuratorData{QuantityLayout: settings.QuantityLayout, Minimum: result.Minimum, SampleSKU: sample.SKU, Examples: []priceExample{}}
 	if p.ManageStock {
 		data.StockByVariant = make(map[int64]int, len(variants))
 		for _, v := range variants {
