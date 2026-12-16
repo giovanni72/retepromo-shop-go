@@ -73,7 +73,22 @@ func (d Directory) Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Catalog/Customizations", inertia.Props{"section": string(d), string(d): rows})
+	props := inertia.Props{"section": string(d), string(d): rows}
+	if d == Codes {
+		for _, kind := range []Directory{Positions, Types} {
+			entries, err := kind.entries(db.Writer(r))
+			if err != nil {
+				return web.Fail(err)
+			}
+			props[string(kind)] = entries
+		}
+		links, err := db.Table("print_combinations").Select("id", "code_id", "position_id", "type_id", "active", "revision").OrderBy("id").Get[codeLink](db.Writer(r))
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["codeLinks"] = links
+	}
+	return inertia.Render("Admin/Catalog/Customizations", props)
 }
 
 func Index(r *web.Request) *web.Response {
@@ -123,10 +138,14 @@ func (d Directory) Update(r *web.Request) *web.Response {
 }
 
 func (d Directory) save(r *web.Request, id int64) *web.Response {
-	f, err := r.Bind[entry]()
+	input, err := r.Bind[struct {
+		p.Entry
+		Changes []codeLinkChange `json:"changes"`
+	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
+	f := input.Entry
 	decision, err := services.From(r).Configurator.Active().Evaluate(r, p.Request{Operation: string(d), Entry: &f})
 	if err != nil {
 		return web.Abort(503)
@@ -164,23 +183,30 @@ func (d Directory) save(r *web.Request, id int64) *web.Response {
 		if _, err := fiscal.Lock(ctx); err != nil {
 			return err
 		}
+		var err error
 		table := db.Table("print_" + string(d))
 		if id == 0 {
-			created, err := table.InsertGetID(ctx, values)
-			id = created
+			id, err = table.InsertGetID(ctx, values)
+		} else {
+			row := table.WhereEq("id", id).WhereEq("revision", f.Revision)
+			if d == Tiers && f.Minimum != 1 {
+				row = row.Where("minimum", "<>", 1)
+			}
+			values["revision"] = f.Revision + 1
+			var n int64
+			n, err = row.Update(ctx, values)
+			if err == nil && n == 0 {
+				return catalog.Invalid("revision", stale)
+			}
+		}
+		if err != nil || d != Codes {
 			return err
 		}
-		row := table.WhereEq("id", id).WhereEq("revision", f.Revision)
-		if d == Tiers && f.Minimum != 1 {
-			row = row.Where("minimum", "<>", 1)
-		}
-		values["revision"] = f.Revision + 1
-		n, err := row.Update(ctx, values)
-		if err == nil && n == 0 {
-			return catalog.Invalid("revision", stale)
-		}
-		return err
+		return updateCodeLinks(ctx, id, input.Changes)
 	})
+	if db.FailureOf(err) == db.ForeignKeyViolation {
+		return web.Invalid("changes", "Seleziona posizioni e tecniche esistenti.")
+	}
 	if db.IsUniqueViolation(err) {
 		return web.Invalid("entry", "Esiste già una voce con questo nome, codice o soglia.")
 	}

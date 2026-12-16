@@ -604,3 +604,59 @@ func TestConfiguredQuoteAppliesDestinationTaxToNetPrintAndGoods(t *testing.T) {
 			AssertJSONPath("goods_gross", tc.goods).AssertJSONPath("options.0.gross", tc.printing).AssertJSONPath("options.0.setup_gross", tc.setup)
 	}
 }
+
+func TestPrintCodePositionTechniques(t *testing.T) {
+	shop, admin := configuredClients(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	product := createPrintProduct(t, shop, admin, 10)
+	const codes = "/admin/catalog/customizations/codes"
+	const public = "/products/maglia-stampa/customizations?quantity=5"
+	admin.Get(codes).AssertProp("positions.0.name", "Lato Cuore").AssertProp("types.0.name", "Serigrafia 1 colore").AssertProp("codeLinks.0.active", true)
+	front := catalogID(t, admin, "print_positions", "name", "Fronte")
+	back := catalogID(t, admin, "print_positions", "name", "Retro")
+	screen := catalogID(t, admin, "print_types", "name", "Serigrafia 1 colore")
+	embroidery := catalogID(t, admin, "print_types", "name", "Ricamo")
+	link := map[string]any{"position_id": front, "type_id": screen, "active": true}
+	other := map[string]any{"position_id": back, "type_id": embroidery, "active": true}
+	form := map[string]any{"name": "Maglie", "code": "M1", "active": true, "changes": []any{link, other}}
+	admin.WithoutRedirects().PostJSON(codes, form).AssertStatus(302)
+	code := catalogID(t, admin, "print_codes", "code", "M1")
+	path := fmt.Sprintf("%s/%d", codes, code)
+	admin.AssertDatabaseHas("print_combinations", db.Values{"code_id": code, "position_id": back, "type_id": embroidery, "active": true})
+	admin.AssertDatabaseMissing("print_combinations", db.Values{"code_id": code, "position_id": back, "type_id": screen})
+	assignment := fmt.Sprintf("%s/%d/customizations", productsPath, product)
+	admin.PutJSON(assignment, map[string]any{"code_id": code, "minimum": 1, "revision": admin.Get(assignment).Prop[int64]("revision")}).AssertRedirect(assignment)
+	shop.Get(public).AssertJSONPath("offers", []any{})
+	ctx := admin.Context()
+	id, err := db.Table("print_combinations").WhereEq("code_id", code).WhereEq("position_id", front).Value[int64](ctx, "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "INSERT INTO print_prices (combination_id,tier_id,unit_cents) SELECT ?,id,125 FROM print_tiers", id); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(public).AssertJSONPath("offers.0.combination_id", id).AssertJSONPath("offers.0.tier_unit_cents", 125)
+	link["id"], link["active"], link["revision"] = id, false, 0
+	form["changes"] = []any{link}
+	admin.WithoutRedirects().PutJSON(path, form).AssertStatus(302)
+	shop.Get(public).AssertJSONPath("offers", []any{})
+	form["revision"], link["active"] = 1, true
+	admin.PutJSON(path, form).AssertUnprocessable().AssertInvalid("changes")
+	link["revision"] = 1
+	admin.WithoutRedirects().PutJSON(path, form).AssertStatus(302)
+	shop.Get(public).AssertJSONPath("offers.0.combination_id", id).AssertJSONPath("offers.0.tier_unit_cents", 125)
+	form["revision"], form["name"] = 2, "Invalid"
+	link["revision"], link["active"] = 2, false
+	for _, changes := range [][]any{
+		{map[string]any{"id": id, "position_id": front, "type_id": screen, "revision": 2}},
+		{map[string]any{"id": id, "position_id": front, "type_id": screen, "active": false}},
+		{link, link},
+		{link, map[string]any{"position_id": front, "type_id": 999999, "active": true}},
+		{link, map[string]any{"position_id": back, "type_id": embroidery, "active": true}},
+	} {
+		form["changes"] = changes
+		admin.PutJSON(path, form).AssertUnprocessable().AssertInvalid("changes")
+		admin.AssertDatabaseHas("print_combinations", db.Values{"id": id, "revision": 2, "active": true})
+	}
+	admin.AssertDatabaseHas("print_codes", db.Values{"id": code, "name": "Maglie", "revision": 2})
+}

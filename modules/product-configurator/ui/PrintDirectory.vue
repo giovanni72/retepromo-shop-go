@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useVersion } from './version';
 import FormCheckbox from '@/components/FormCheckbox.vue';
-import { useForm } from '@inertiajs/vue3';
+import { Link, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
-import { tierRanges, type Directory, type PrintEntry } from './customizations';
+import { tierRanges, type CodeLink, type Directory, type PrintEntry } from './customizations';
 import { positionFigures, positionImage } from './positionImages';
 import Alert from '@/components/Alert.vue';
 import Badge from '@/components/Badge.vue';
@@ -15,7 +15,14 @@ import FormInput from '@/components/FormInput.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
 
 const version = useVersion();
-const props = defineProps<{ kind: Directory; rows: PrintEntry[]; canWrite: boolean }>();
+const props = defineProps<{
+    kind: Directory;
+    positions: PrintEntry[];
+    types: PrintEntry[];
+    links: CodeLink[];
+    rows: PrintEntry[];
+    canWrite: boolean;
+}>();
 const sections: Record<Directory, { noun: string; female: boolean; icon: IconName; intro: string; empty: string }> = {
     types: {
         noun: 'tecnica',
@@ -70,6 +77,24 @@ const visible = computed(() => {
     );
 });
 const editing = ref<number | null>(null);
+const editingCode = computed(() => props.kind === 'codes' && editing.value !== null && props.canWrite);
+const codePositions = ref<{ position: PrintEntry; links: CodeLink[]; selected: number[] }[]>([]);
+const enabledPositions = computed(() => codePositions.value.filter((row) => row.selected.length).length);
+
+function changes() {
+    const result = [];
+    for (const { position, links, selected } of codePositions.value) {
+        const added = new Set(selected);
+        for (const { id, revision, type_id, active } of links) {
+            const enabled = added.delete(type_id);
+            if (enabled !== active) result.push({ id, revision, position_id: position.id, type_id, active: enabled });
+        }
+        for (const type_id of added) {
+            result.push({ position_id: position.id, type_id, active: true });
+        }
+    }
+    return result;
+}
 const editor = ref<HTMLElement>();
 const initial = {
     image: '',
@@ -84,10 +109,20 @@ const initial = {
     a3_percent: '',
 };
 const form = useForm({ ...initial });
+const checking = ref(false);
+const busy = computed(() => checking.value || form.processing);
 function edit(item?: PrintEntry) {
+    if (busy.value) return;
     Object.assign(form, initial);
     form.clearErrors();
     editing.value = item?.id ?? 0;
+    if (props.kind === 'codes') {
+        const existing = props.links.filter((link) => link.code_id === item?.id);
+        codePositions.value = props.positions.map((position) => {
+            const links = existing.filter((link) => link.position_id === position.id);
+            return { position, links, selected: links.filter((link) => link.active).map((link) => link.type_id) };
+        });
+    }
     if (item) {
         form.image = item.image ?? '';
         form.name = item.name;
@@ -103,15 +138,23 @@ function edit(item?: PrintEntry) {
         form.sort_order = Math.max(0, ...props.rows.map((row) => row.sort_order)) + 10;
     }
     void nextTick(() => {
-        editor.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        editor.value?.scrollIntoView({ block: editingCode.value ? 'start' : 'nearest', behavior: 'smooth' });
         editor.value?.querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true });
     });
 }
 async function save() {
-    if (!(await version.check())) return;
+    if (busy.value || editing.value === null) return;
+    const id = editing.value;
+    checking.value = true;
+    try {
+        if (!(await version.check()) || editing.value !== id) return;
+    } finally {
+        checking.value = false;
+    }
     const path = '/admin/catalog/customizations/' + props.kind;
     form.transform(({ a3_percent, ...data }) => ({
         ...data,
+        changes: props.kind === 'codes' ? changes() : undefined,
         a3_percent_bp: a3_percent === '' ? null : Math.round(Number(a3_percent) * 100),
     }));
     const options = {
@@ -121,7 +164,7 @@ async function save() {
             editing.value = null;
         },
     };
-    if (editing.value) form.put(path + '/' + editing.value, options);
+    if (id) form.put(path + '/' + id, options);
     else form.post(path, options);
 }
 const fieldErrors = ['code', 'name', 'sort_order', 'image', 'a3_percent_bp', 'minimum'];
@@ -148,7 +191,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                     {{ rows.length }} in totale · {{ activeCount }} {{ section.female ? 'attive' : 'attivi' }}
                 </p>
             </div>
-            <Button v-if="canWrite" icon="plus" @click="edit()">Aggiungi</Button>
+            <Button v-if="canWrite && !editingCode" icon="plus" @click="edit()">Aggiungi</Button>
         </header>
 
         <Alert v-if="kind === 'tiers'">
@@ -160,9 +203,11 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
 
         <div
             class="grid items-start gap-4"
-            :class="{ 'lg:grid-cols-[minmax(0,1fr)_minmax(19rem,24rem)]': editing !== null && canWrite }"
+            :class="{
+                'lg:grid-cols-[minmax(0,1fr)_minmax(19rem,24rem)]': editing !== null && canWrite && !editingCode,
+            }"
         >
-            <section class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
+            <section v-if="!editingCode" class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
                 <div
                     v-if="kind !== 'tiers' && rows.length"
                     class="flex flex-wrap items-center gap-3 border-b border-zinc-100 bg-zinc-50/60 px-4 py-3"
@@ -333,6 +378,12 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                             </td>
                             <th scope="row" class="px-4 py-3 text-left font-medium text-zinc-900">
                                 <span :class="{ 'text-zinc-500': !row.active }">{{ row.name }}</span>
+                                <Link
+                                    v-if="kind === 'codes'"
+                                    :href="'/admin/catalog/customizations/matrix?code=' + row.id"
+                                    class="block text-xs font-medium text-mare-800 hover:underline"
+                                    >Apri listino</Link
+                                >
                                 <Badge v-if="kind === 'types' && row.supports_format" variant="sabbia" class="ml-2"
                                     >A4 / A3</Badge
                                 >
@@ -353,7 +404,10 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
             <aside
                 v-if="editing !== null && canWrite"
                 ref="editor"
-                class="rounded-xl border border-zinc-200 bg-white shadow-sm lg:sticky lg:top-4"
+                :inert="busy"
+                :aria-busy="busy"
+                class="rounded-xl border border-zinc-200 bg-white shadow-sm scroll-mt-20"
+                :class="{ 'lg:sticky lg:top-4': !editingCode }"
                 :aria-label="(editing ? 'Modifica ' : 'Aggiungi ') + section.noun"
             >
                 <header class="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
@@ -494,11 +548,66 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                             >
                         </label>
                     </fieldset>
+                    <fieldset v-if="kind === 'codes'" class="min-w-0">
+                        <legend class="text-base font-semibold text-zinc-900">
+                            Posizioni e tecniche di stampa · {{ enabledPositions }} di
+                            {{ codePositions.length }} posizioni
+                        </legend>
+                        <p class="mt-1 mb-4 text-sm text-zinc-600">
+                            Apri una posizione e seleziona almeno una tecnica per abilitarla. Il configuratore mostra
+                            solo le voci attive con prezzi completi in Listini. Deselezionare una tecnica conserva i
+                            prezzi.
+                        </p>
+                        <Alert v-if="!codePositions.length || !types.length"
+                            >Crea almeno una posizione e una tecnica per configurare il codice.</Alert
+                        >
+                        <div v-else class="grid items-start gap-3 xl:grid-cols-2">
+                            <details
+                                v-for="row in codePositions"
+                                :key="row.position.id"
+                                :open="row.links.some((link) => link.active)"
+                                class="rounded-lg border"
+                                :class="row.selected.length ? 'border-mare-500' : 'border-zinc-200'"
+                            >
+                                <summary class="cursor-pointer rounded-lg bg-zinc-50 px-3 py-3 text-sm font-medium">
+                                    <img
+                                        v-if="positionImage(row.position.image)"
+                                        :src="positionImage(row.position.image)"
+                                        alt=""
+                                        class="mx-1 inline-block size-10 object-contain"
+                                    />
+                                    {{ row.position.name }} {{ row.position.active ? '' : '(inattiva)' }}
+                                    <Badge class="ml-1" :variant="row.selected.length ? 'primary' : 'secondary'"
+                                        >{{ row.selected.length }} / {{ types.length }}</Badge
+                                    >
+                                </summary>
+                                <div class="flex gap-4 px-4 pt-3 text-xs font-medium text-mare-800">
+                                    <button type="button" @click="row.selected = types.map((t) => t.id)">
+                                        Seleziona tutte
+                                    </button>
+                                    <button type="button" @click="row.selected = []">Disabilita posizione</button>
+                                </div>
+                                <div class="grid gap-1 p-3 sm:grid-cols-2">
+                                    <label
+                                        v-for="technique in types"
+                                        :key="technique.id"
+                                        class="flex cursor-pointer items-center gap-2 rounded-md p-1.5 text-sm hover:bg-zinc-50"
+                                    >
+                                        <FormCheckbox v-model="row.selected" :value="technique.id" class="shrink-0" />
+                                        {{ technique.name }} {{ technique.active ? '' : '(inattiva)' }}
+                                    </label>
+                                </div>
+                            </details>
+                        </div>
+                    </fieldset>
                     <Alert v-if="otherErrors.length" tone="error"
                         ><p v-for="message in otherErrors" :key="message">{{ message }}</p></Alert
                     >
-                    <div class="flex gap-2 border-t border-zinc-100 pt-4">
-                        <Button type="submit" icon="check" :disabled="form.processing">Salva</Button
+                    <div
+                        class="flex gap-2 border-t border-zinc-100 bg-white pt-4"
+                        :class="{ 'sticky bottom-0 pb-4': editingCode }"
+                    >
+                        <Button type="submit" icon="check" :disabled="busy">Salva</Button
                         ><Button variant="secondary" @click="editing = null">Annulla</Button>
                     </div>
                 </form>

@@ -24,6 +24,7 @@ export type PrintCombination = {
     guaranteed_quantity: number;
     guaranteed_cents: number;
 };
+export type CodeLink = Pick<PrintCombination, 'id' | 'code_id' | 'position_id' | 'type_id' | 'active' | 'revision'>;
 export type PrintPrice = { combination_id: number; tier_id: number; unit_cents: number; setup_cents: number };
 
 export function printCodeChoices(entries: PrintEntry[]) {

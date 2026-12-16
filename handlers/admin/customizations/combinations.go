@@ -101,3 +101,59 @@ func saveCombination(r *web.Request, id int64) *web.Response {
 	}
 	return web.Redirect(fmt.Sprintf("%s/matrix?code=%d", base, f.CodeID))
 }
+
+type codeLink struct {
+	ID         int64 `json:"id"`
+	CodeID     int64 `json:"code_id"`
+	PositionID int64 `json:"position_id"`
+	TypeID     int64 `json:"type_id"`
+	Revision   int64 `json:"revision"`
+	Active     bool  `json:"active"`
+}
+
+type codeLinkChange struct {
+	ID         int64  `json:"id"`
+	PositionID int64  `json:"position_id"`
+	TypeID     int64  `json:"type_id"`
+	Revision   *int64 `json:"revision"`
+	Active     *bool  `json:"active"`
+}
+
+// Only change availability. Prices and product exclusions belong to the existing combination.
+func updateCodeLinks(ctx context.Context, code int64, changes []codeLinkChange) error {
+	seen := map[[2]int64]bool{}
+	for _, link := range changes {
+		key := [2]int64{link.PositionID, link.TypeID}
+		if seen[key] || link.PositionID <= 0 || link.TypeID <= 0 || link.Active == nil || link.ID < 0 {
+			return catalog.Invalid("changes", "Abbinamento non valido o duplicato.")
+		}
+		seen[key] = true
+		table := db.Table("print_combinations")
+		if link.ID == 0 {
+			if !*link.Active || link.Revision != nil {
+				return catalog.Invalid("changes", "Nuovo abbinamento non valido.")
+			}
+			err := table.Insert(ctx, db.Values{"code_id": code, "position_id": link.PositionID, "type_id": link.TypeID, "active": true})
+			if db.IsUniqueViolation(err) {
+				return catalog.Invalid("changes", stale)
+			}
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		if link.Revision == nil || *link.Revision < 0 {
+			return catalog.Invalid("changes", stale)
+		}
+		n, err := table.WhereEq("code_id", code).WhereEq("id", link.ID).
+			WhereEq("position_id", link.PositionID).WhereEq("type_id", link.TypeID).
+			WhereEq("revision", *link.Revision).Update(ctx, db.Values{"active": *link.Active, "revision": *link.Revision + 1})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return catalog.Invalid("changes", stale)
+		}
+	}
+	return nil
+}

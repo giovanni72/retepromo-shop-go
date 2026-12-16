@@ -13,7 +13,7 @@ import Button from '@/components/Button.vue';
 import Icon from '@/components/Icon.vue';
 import PrintDirectory from './PrintDirectory.vue';
 import { useAdminPermissions } from '@/composables/adminPermissions';
-import type { Directory, PrintCombination, PrintEntry, PrintPrice } from './customizations';
+import type { CodeLink, Directory, PrintCombination, PrintEntry, PrintPrice } from './customizations';
 
 const version = useVersion();
 defineOptions({ inheritAttrs: false });
@@ -22,6 +22,7 @@ const props = withDefaults(
         section: Directory | 'matrix';
         types?: PrintEntry[];
         positions?: PrintEntry[];
+        codeLinks?: CodeLink[];
         codes?: PrintEntry[];
         tiers?: PrintEntry[];
         selectedCode?: number;
@@ -33,6 +34,7 @@ const props = withDefaults(
     {
         types: () => [],
         positions: () => [],
+        codeLinks: () => [],
         codes: () => [],
         tiers: () => [],
         selectedCode: 0,
@@ -147,7 +149,16 @@ async function save() {
 </script>
 <template>
     <Head :title="title" />
-    <PrintDirectory v-if="dir" :key="dir" :kind="dir" :rows="props[dir]" :can-write="can('products.write')" />
+    <PrintDirectory
+        v-if="dir"
+        :key="dir"
+        :kind="dir"
+        :rows="props[dir]"
+        :positions="positions"
+        :types="types"
+        :links="codeLinks"
+        :can-write="can('products.write')"
+    />
     <div v-else class="space-y-4">
         <header class="flex flex-wrap items-end gap-4 rounded-xl border border-zinc-200 bg-white px-5 py-4 shadow-xs">
             <span class="grid size-10 shrink-0 place-items-center self-center rounded-lg bg-mare-500/10 text-mare-800">
