@@ -55,6 +55,9 @@ func TestConfiguratorUnavailableProtectsShopAndAdmin(t *testing.T) {
 			for _, suffix := range []string{"", "/types", "/positions", "/codes", "/tiers", "/matrix"} {
 				admin.Get(catalog + suffix).AssertStatus(tc.status)
 			}
+			editor := fmt.Sprintf("%s/%d", productsPath, id)
+			admin.Get(editor).AssertPropMissing("printCatalog")
+			admin.PutJSON(editor, map[string]any{"revision": revision + 1, "printing": map[string]any{"code_id": 0}}).AssertUnprocessable().AssertInvalid("printing")
 			admin.Get(assignment).AssertStatus(tc.status)
 			admin.PutJSON(assignment, map[string]any{"revision": revision + 1, "code_id": 0}).AssertStatus(tc.status)
 			admin.PostJSON(catalog+"/types", map[string]any{"name": "Stampa sospesa", "active": true}).AssertStatus(tc.status)

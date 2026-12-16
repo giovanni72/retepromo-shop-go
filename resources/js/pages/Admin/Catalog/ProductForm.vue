@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useProductTabs, sections, fieldBelongsTo, sectionHasErrors } from '../../../composables/productTabs';
+import ModuleView from '../../../components/ModuleView.vue';
+import type { PrintAssignment, PrintCatalog } from '../../../types/printAssignment';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
@@ -63,6 +65,7 @@ type EditorInput = Translation & {
 };
 const props = defineProps<{
     product: Product;
+    printCatalog?: PrintCatalog;
     attributeDefinitions: AttributeDefinition[];
     attributeGroups: AttributeGroup[];
     attributes: AttributeValue[];
@@ -129,6 +132,7 @@ const enhanced = ref(false);
 const galleryPicker = ref(false);
 function productData() {
     const saved = {
+        printing: null as PrintAssignment | null,
         variants: props.variants.map((row) =>
             variantRow({
                 ...row,
@@ -201,11 +205,17 @@ function productData() {
         revision: draft.revision,
     };
 }
-const form = useForm(productData()).transform(({ copy, related, price, stock, ...data }) => {
+const form = useForm(productData()).transform(({ copy, related, price, stock, printing, ...data }) => {
     const optionIds = data.option_ids.filter(Boolean);
     const usesParentPrice = !props.optionIds.length && !optionIds.length;
     return {
         ...data,
+        ...(optionIds.length
+            ? printing && {
+                  printing: { ...printing, minimum: Number.isInteger(printing.minimum) ? printing.minimum : 0 },
+              }
+            : props.optionIds.length &&
+              props.printCatalog?.assignment.code_id && { printing: { code_id: 0, minimum: 1, excluded: [] } }),
         variants: variantChanges(data.variants, data.manage_stock),
         ...copy,
         ...(usesParentPrice ? { price } : {}),
@@ -217,6 +227,11 @@ const form = useForm(productData()).transform(({ copy, related, price, stock, ..
 });
 const deletion = useForm({ confirm: false, revision: props.product.revision });
 const page = usePage();
+const digest = page.props.configuratorViews?.digest;
+const headers: Record<string, string> = digest ? { 'X-Configurator-Version': digest } : {};
+function updatePrinting(value: PrintAssignment) {
+    form.printing = value;
+}
 const deletionIssue = computed(() => deletion.errors.confirm || page.props.errors.confirm);
 const errors = computed<Record<string, string | undefined>>(() => ({
     ...Object.fromEntries(Object.entries(props.editorIssues ?? {}).map(([field, messages]) => [field, messages[0]])),
@@ -302,6 +317,13 @@ function changePrimaryCategory(value: string | undefined) {
 }
 function save() {
     if (props.stale || form.processing) return;
+    if (
+        persistedOptions.value &&
+        !hasOptions.value &&
+        props.printCatalog?.assignment.code_id &&
+        !window.confirm('Rimuovendo tutte le opzioni perderai il codice stampa e le sue esclusioni. Continuare?')
+    )
+        return;
     const removals = form.variants.filter((row) => row.remove).length;
     if (removals && !window.confirm(`Confermi il salvataggio del prodotto e l’eliminazione di ${removals} varianti?`))
         return;
@@ -311,6 +333,7 @@ function save() {
         .map((row) => row.key);
     if (editing) {
         form.put(productUrl, {
+            headers,
             preserveScroll: true,
             onError: showSaveError,
             onSuccess: () => {
@@ -320,7 +343,7 @@ function save() {
             },
         });
     } else {
-        form.post(path, { preserveState: 'errors', onError: showSaveError });
+        form.post(path, { headers, preserveState: 'errors', onError: showSaveError });
     }
 }
 
@@ -351,17 +374,6 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     <Badge :variant="product.status === 'published' ? 'cielo' : 'sabbia'">{{
                         product.status === 'published' ? 'Pubblicato' : 'Bozza'
                     }}</Badge>
-                    <Link
-                        v-if="
-                            persistedOptions &&
-                            allowed('products.read') &&
-                            page.props.configuratorViews &&
-                            page.props.configuratorState === 'ready'
-                        "
-                        :href="`${productUrl}/customizations`"
-                        class="rounded-lg border border-mare-500/40 px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-mare-500/10"
-                        >Personalizzazioni di stampa</Link
-                    >
                     <a
                         v-if="publicUrl"
                         :href="publicUrl"
@@ -440,6 +452,43 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     </template>
                     <template #panel-commerce>
                         <Card title="Prezzo e disponibilità">
+                            <label class="flex w-fit items-center gap-2 text-sm"
+                                ><FormCheckbox v-model="form.manage_stock" name="manage_stock" value="true" /> Gestisci
+                                giacenza</label
+                            >
+                            <div class="grid gap-3 md:grid-cols-2">
+                                <ModelInput
+                                    v-model="form.minimum_quantity"
+                                    id="minimum_quantity"
+                                    name="minimum_quantity"
+                                    label="Quantità minima"
+                                    type="number"
+                                    min="1"
+                                    max="999999"
+                                    :error="errors.minimum_quantity"
+                                    required
+                                />
+                                <ModelInput
+                                    v-model="form.packs"
+                                    id="packs"
+                                    name="packs"
+                                    label="Multiplo di acquisto"
+                                    type="number"
+                                    min="1"
+                                    max="999999"
+                                    :error="errors.packs"
+                                    required
+                                />
+                            </div>
+                            <FormSelect
+                                id="tax_class_id"
+                                name="tax_class_id"
+                                label="Classe fiscale"
+                                :model-value="String(form.tax_class_id ?? '')"
+                                :options="choiceOptions(references.taxClasses, 'Nessuna')"
+                                :error="errors.tax_class_id"
+                                @update:model-value="form.tax_class_id = Number($event ?? 0) || null"
+                            />
                             <div v-if="hasOptions && commerce" class="grid gap-3 rounded-lg bg-zinc-50 p-4">
                                 <dl v-if="variantPrice" class="grid gap-3 text-sm sm:grid-cols-2">
                                     <div>
@@ -541,43 +590,48 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                             >
                                 {{ errors.currency || errors.price_mode }}
                             </p>
-                            <label class="flex w-fit items-center gap-2 text-sm"
-                                ><FormCheckbox v-model="form.manage_stock" name="manage_stock" value="true" /> Gestisci
-                                giacenza</label
+                            <template v-if="hasOptions && printCatalog && page.props.configuratorViews">
+                                <ModuleView
+                                    v-if="enhanced"
+                                    :extension="page.props.configuratorViews"
+                                    view="printFields"
+                                    admin
+                                    :data="{
+                                        catalog: printCatalog,
+                                        selection: form.printing,
+                                        disabled: !canWrite() || stale || form.processing,
+                                        onChange: updatePrinting,
+                                    }"
+                                >
+                                    <template #fallback>
+                                        <Link
+                                            v-if="persistedOptions"
+                                            :href="`${productUrl}/customizations`"
+                                            class="font-semibold text-brand-800 underline"
+                                            >Personalizzazioni di stampa</Link
+                                        >
+                                        <p v-else>
+                                            Aggiorna il modulo configuratore per assegnare il codice stampa durante la
+                                            creazione.
+                                        </p>
+                                    </template>
+                                </ModuleView>
+                                <Link
+                                    v-else-if="persistedOptions"
+                                    :href="`${productUrl}/customizations`"
+                                    class="font-semibold text-brand-800 underline"
+                                    >Personalizzazioni di stampa</Link
+                                >
+                            </template>
+                            <p
+                                v-if="errors.printing"
+                                role="alert"
+                                tabindex="-1"
+                                data-panel-error
+                                class="text-sm text-red-700"
                             >
-                            <div class="grid gap-3 md:grid-cols-2">
-                                <ModelInput
-                                    v-model="form.minimum_quantity"
-                                    id="minimum_quantity"
-                                    name="minimum_quantity"
-                                    label="Quantità minima"
-                                    type="number"
-                                    min="1"
-                                    max="999999"
-                                    :error="errors.minimum_quantity"
-                                    required
-                                />
-                                <ModelInput
-                                    v-model="form.packs"
-                                    id="packs"
-                                    name="packs"
-                                    label="Multiplo di acquisto"
-                                    type="number"
-                                    min="1"
-                                    max="999999"
-                                    :error="errors.packs"
-                                    required
-                                />
-                            </div>
-                            <FormSelect
-                                id="tax_class_id"
-                                name="tax_class_id"
-                                label="Classe fiscale"
-                                :model-value="String(form.tax_class_id ?? '')"
-                                :options="choiceOptions(references.taxClasses, 'Nessuna')"
-                                :error="errors.tax_class_id"
-                                @update:model-value="form.tax_class_id = Number($event ?? 0) || null"
-                            />
+                                {{ errors.printing }}
+                            </p>
                         </Card>
                     </template>
                     <template #panel-organization>

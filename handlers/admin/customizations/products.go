@@ -15,6 +15,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/catalog"
+	"app/support/customization"
 )
 
 type assignment struct {
@@ -98,23 +99,13 @@ func UpdateProduct(r *web.Request) *web.Response {
 		if f.Revision == nil || *f.Revision != p.Revision {
 			return catalog.Invalid("revision", stale)
 		}
-		if _, err = db.Table("product_print_codes").WhereEq("product_id", id).Delete(ctx); err != nil {
+		if err := customization.SaveAssignment(ctx, id, f); err != nil {
 			return err
-		}
-		if *f.CodeID != 0 {
-			if err = db.Table("product_print_codes").Insert(ctx, db.Values{"product_id": id, "code_id": *f.CodeID, "minimum": f.Minimum}); err != nil {
-				return err
-			}
-			for _, combo := range f.Excluded {
-				if err = db.Table("product_print_exclusions").Insert(ctx, db.Values{"product_id": id, "code_id": *f.CodeID, "combination_id": combo}); err != nil {
-					return err
-				}
-			}
 		}
 		_, err = db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"revision": p.Revision + 1})
 		return err
 	})
-	if db.IsUniqueViolation(err) || db.FailureOf(err) == db.ForeignKeyViolation {
+	if errors.Is(err, customization.ErrInvalidAssignment) || db.IsUniqueViolation(err) || db.FailureOf(err) == db.ForeignKeyViolation {
 		return web.Invalid("code_id", "Verifica il codice e le combinazioni escluse per il prodotto.")
 	}
 	if err != nil {

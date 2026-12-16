@@ -1,5 +1,5 @@
 @import 'tailwindcss' source(none);
 @import '../../../resources/css/theme.css';
 @import './shared.css';
-@source './{Artwork,Customizations,ProductCustomizations,PrintDirectory}.vue';
+@source './{Artwork,Customizations,ProductCustomizations,PrintAssignment,PrintDirectory}.vue';
 @source '../../../resources/js/components/{Alert,Badge,Button,Icon,Card,FormCheckbox,FormInput,FormField,FormSelect,DataTable,catalog/ModelInput}.vue';

@@ -9,6 +9,8 @@ const target = shallowRef<HTMLElement>();
 const viewComponent = shallowRef<Component>();
 const expired = ref(false);
 const failed = ref(false);
+const missing = ref(false);
+const slots = vue.useSlots();
 const page = inertia.usePage();
 const english = vue.computed(() => (props.admin ? page.props.adminLocale : page.props.storeLocale) === 'en');
 const initial = props.extension.digest;
@@ -55,7 +57,12 @@ onMounted(async () => {
         shadow.append(style);
         const [bundle] = await Promise.all([import(/* @vite-ignore */ base + '/pilot.js'), ready]);
         if (!host.value) return;
-        if (bundle.version !== props.extension.version || !bundle[props.view]) throw Error();
+        if (bundle.version !== props.extension.version) throw Error();
+        if (!bundle[props.view]) {
+            if (!slots.fallback) throw Error();
+            missing.value = true;
+            return;
+        }
         const root = document.createElement('div');
         shadow.append(root);
         target.value = root;
@@ -75,6 +82,7 @@ onMounted(async () => {
             }}
             <button type="button" class="underline" @click="reload">{{ english ? 'Reload' : 'Ricarica' }}</button>
         </div>
+        <slot v-else-if="missing" name="fallback" />
         <div ref="host" :hidden="expired || failed"></div>
         <Teleport v-if="target && viewComponent && !expired" :to="target"
             ><component :is="viewComponent" v-bind="data"

@@ -12,9 +12,12 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	p "app/internal/configprotocol"
 	"app/models"
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
+	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/operationlog"
 )
@@ -23,6 +26,7 @@ var products = db.Table("catalog_products")
 
 type ProductForm struct {
 	catalog.ProductFields
+	Printing             *p.Assignment             `json:"printing"`
 	Variants             []variantChange           `json:"variants"`
 	SecondaryCategoryIDs *[]int64                  `json:"category_ids"`
 	Attributes           *[]catalog.AttributeValue `json:"attributes"`
@@ -158,6 +162,13 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 		"variantCommerce": commerce, "publicUrl": publicURL, "csrfToken": r.Session().Token(),
 		"section": editorSection(r.URL.Query().Get("section")),
 	}
+	if svc := services.From(r); svc.ConfiguratorViews() != nil && svc.ConfiguratorState(r) == customization.Ready {
+		editor, err := customization.LoadPrintEditor(ctx, product.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["printCatalog"] = editor
+	}
 	if draft != nil {
 		for key, value := range draft.props {
 			props[key] = value
@@ -197,6 +208,20 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 	}
 	form := input.ProductForm
+	if form.Printing != nil {
+		svc := services.From(r)
+		views := svc.ConfiguratorViews()
+		if views == nil || svc.ConfiguratorState(r) != customization.Ready || r.Header.Get("X-Configurator-Version") != views.Digest {
+			return web.Invalid("printing", "Configuratore non disponibile o aggiornato. Ricarica la pagina prima di salvare.")
+		}
+		decision, err := svc.Configurator.Active().Evaluate(r, p.Request{Operation: "assignment", Assignment: form.Printing})
+		if err != nil {
+			return web.Invalid("printing", "Configuratore non disponibile. Riprova tra poco.")
+		}
+		if issue := decision.Issue; issue != nil {
+			return web.Invalid("printing", issue.Message)
+		}
+	}
 	productID := id
 	err := operationlog.Transaction(r, func(ctx context.Context) error {
 		role, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite)
@@ -274,6 +299,17 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		if !slices.Equal(previousOptions, optionIDs) {
 			if err := catalog.SaveProductOptions(ctx, productID, optionIDs); err != nil {
+				return err
+			}
+		}
+		if f := form.Printing; f != nil {
+			if !variable && *f.CodeID != 0 {
+				return catalog.Invalid("printing", "Seleziona le opzioni del prodotto prima di assegnare un codice stampa.")
+			}
+			if err := customization.SaveAssignment(ctx, productID, *f); err != nil {
+				if errors.Is(err, customization.ErrInvalidAssignment) || db.IsUniqueViolation(err) || db.FailureOf(err) == db.ForeignKeyViolation {
+					return catalog.Invalid("printing", "Verifica il codice stampa e le combinazioni escluse per il prodotto.")
+				}
 				return err
 			}
 		}

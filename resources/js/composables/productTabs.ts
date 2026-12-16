@@ -20,6 +20,7 @@ export const sections: (TabItem & { fields: string[] })[] = [
             'minimum_quantity',
             'packs',
             'tax_class_id',
+            'printing',
         ],
     },
     {

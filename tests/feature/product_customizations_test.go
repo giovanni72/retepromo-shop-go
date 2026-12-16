@@ -660,3 +660,107 @@ func TestPrintCodePositionTechniques(t *testing.T) {
 	}
 	admin.AssertDatabaseHas("print_codes", db.Values{"id": code, "name": "Maglie", "revision": 2})
 }
+
+func TestPrintAssignmentInProductEditor(t *testing.T) {
+	shop, admin := configuredClients(t)
+	operator := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&operator)
+	id := createPrintProduct(t, shop, admin, 21)
+	path := fmt.Sprintf("%s/%d", productsPath, id)
+	const public = "/products/maglia-stampa/customizations?quantity=6"
+	code := catalogID(t, admin, "print_codes", "code", "A1")
+	combo := catalogID(t, admin, "print_combinations", "code_id", code)
+	if _, err := db.Table("print_combinations").WhereEq("code_id", code).Where("id", "<>", combo).Update(admin.Context(), db.Values{"active": false}); err != nil {
+		t.Fatal(err)
+	}
+	editor := admin.Get(path).AssertProp("printCatalog.assignment.code_id", 0)
+	item := catalogProductData("maglia-stampa", "MAGLIA")
+	item["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	item["status"] = "published"
+	item["revision"] = editor.Prop[int64]("product.revision")
+	assignment := map[string]any{"code_id": code, "minimum": 3, "excluded": []int64{combo}}
+	item["printing"] = assignment
+	admin.WithoutRedirects().PutJSON(path, item).AssertStatus(302)
+	editor = admin.Get(path).AssertProp("printCatalog.assignment.code_id", code).AssertProp("printCatalog.assignment.minimum", 3).AssertProp("printCatalog.assignment.excluded.0", combo)
+	shop.Get(public).AssertJSONPath("offers", []any{})
+	item["revision"] = editor.Prop[int64]("product.revision")
+	item["model"] = "NEW-MODEL"
+	assignment["excluded"] = []int64{999999}
+	admin.PutJSON(path, item).AssertUnprocessable()
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "model": "MAGLIA"})
+	admin.AssertDatabaseHas("product_print_exclusions", db.Values{"product_id": id, "combination_id": combo})
+	assignment["excluded"] = []int64{}
+	admin.WithoutRedirects().PutJSON(path, item).AssertStatus(302)
+	shop.Get(public).AssertJSONPath("offers.0.combination_id", combo)
+	item["revision"] = admin.Get(path).Prop[int64]("product.revision")
+	item["printing"] = map[string]any{"code_id": 0}
+	admin.WithoutRedirects().PutJSON(path, item).AssertStatus(302)
+	admin.AssertDatabaseMissing("product_print_codes", db.Values{"product_id": id})
+}
+
+func TestPrintAssignmentOnProductCreation(t *testing.T) {
+	_, admin := configuredClients(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	code := catalogID(t, admin, "print_codes", "code", "A1")
+	editor := admin.Get(productsPath+"/new").AssertProp("printCatalog.codes.0.code", "A1").AssertProp("printCatalog.choices.0.code_id", code).AssertProp("printCatalog.choices.0.missing_prices", false)
+	combo := editor.Prop[int64]("printCatalog.choices.0.id")
+	tier := catalogID(t, admin, "print_tiers", "minimum", 1)
+	if _, err := db.Table("print_prices").WhereEq("combination_id", combo).WhereEq("tier_id", tier).Delete(admin.Context()); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(productsPath+"/new").AssertProp("printCatalog.choices.0.missing_prices", true)
+	item := catalogProductData("felpa-stampa", "FELPA")
+	item["printing"] = map[string]any{"code_id": code, "minimum": 1, "excluded": []int64{combo}}
+	admin.PostJSON(productsPath, item).AssertUnprocessable()
+	admin.WithoutRedirects().PostJSON("/admin/catalog/options", map[string]any{"name": "Taglia", "values": []string{"L", "M"}}).AssertStatus(302)
+	item["option_ids"] = []int64{catalogID(t, admin, "catalog_options", "name", "Taglia")}
+	admin.WithHeader("X-Configurator-Version", "obsolete").PostJSON(productsPath, item).AssertUnprocessable()
+	admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	id := catalogID(t, admin, "catalog_products", "slug", "felpa-stampa")
+	path := fmt.Sprintf("%s/%d", productsPath, id)
+	item["revision"] = admin.Get(path).Prop[int64]("product.revision")
+	delete(item, "printing")
+	admin.WithoutRedirects().PutJSON(path, item).AssertStatus(302)
+	admin.AssertDatabaseHas("product_print_exclusions", db.Values{"product_id": id, "combination_id": combo})
+}
+
+func TestPrintExclusionsAreScopedToProductAndCode(t *testing.T) {
+	_, admin := configuredClients(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	admin.WithoutRedirects().PostJSON("/admin/catalog/options", map[string]any{"name": "Taglia", "values": []string{"L", "M"}}).AssertStatus(302)
+	axis := catalogID(t, admin, "catalog_options", "name", "Taglia")
+	code := catalogID(t, admin, "print_codes", "code", "A1")
+	other := catalogID(t, admin, "print_codes", "code", "A2")
+	combo := catalogID(t, admin, "print_combinations", "code_id", code)
+	first := catalogProductData("felpa-uno", "FELPA1")
+	second := catalogProductData("felpa-due", "FELPA2")
+	for _, item := range []map[string]any{first, second} {
+		item["option_ids"] = []int64{axis}
+		item["printing"] = map[string]any{"code_id": code, "minimum": 1}
+		admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+		id := catalogID(t, admin, "catalog_products", "slug", item["slug"])
+		item["revision"] = admin.Get(fmt.Sprintf("%s/%d", productsPath, id)).Prop[int64]("product.revision")
+	}
+	a := catalogID(t, admin, "catalog_products", "slug", "felpa-uno")
+	b := catalogID(t, admin, "catalog_products", "slug", "felpa-due")
+	path := fmt.Sprintf("%s/%d", productsPath, a)
+	first["printing"] = map[string]any{"code_id": code, "minimum": 1, "excluded": []int64{combo}}
+	admin.WithoutRedirects().PutJSON(path, first).AssertStatus(302)
+	admin.PutJSON(path, first).AssertUnprocessable().AssertInvalid("revision")
+	admin.AssertDatabaseMissing("product_print_exclusions", db.Values{"product_id": b})
+	if _, err := db.Table("print_combinations").WhereEq("id", combo).Update(admin.Context(), db.Values{"active": false}); err != nil {
+		t.Fatal(err)
+	}
+	second["printing"] = first["printing"]
+	admin.PutJSON(fmt.Sprintf("%s/%d", productsPath, b), second).AssertUnprocessable().AssertInvalid("printing")
+	first["revision"] = admin.Get(path).Prop[int64]("product.revision")
+	first["printing"] = map[string]any{"code_id": code, "minimum": 5, "excluded": []int64{combo}}
+	admin.WithoutRedirects().PutJSON(path, first).AssertStatus(302)
+	first["revision"] = admin.Get(path).AssertProp("printCatalog.assignment.excluded.0", combo).Prop[int64]("product.revision")
+	first["printing"] = map[string]any{"code_id": other, "minimum": 5, "excluded": []int64{combo}}
+	admin.PutJSON(path, first).AssertUnprocessable().AssertInvalid("printing")
+	first["printing"] = map[string]any{"code_id": other, "minimum": 5}
+	admin.WithoutRedirects().PutJSON(path, first).AssertStatus(302)
+	admin.AssertDatabaseMissing("product_print_exclusions", db.Values{"product_id": a})
+	admin.AssertDatabaseHas("product_print_codes", db.Values{"product_id": b, "code_id": code, "minimum": 1})
+}
