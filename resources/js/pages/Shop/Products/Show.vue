@@ -140,15 +140,36 @@ const excerpt = computed(() => {
 const basePhoto = computed(() => props.product.image || props.gallery[0] || '');
 // A partial choice, such as a colour without a size yet, shows the photo of its first matching variant.
 const choicePhoto = computed(() => {
-    if (variant.value) return variant.value.image || '';
+    if (variant.value?.image) return variant.value.image;
     const chosen = props.selection.values;
     if (!chosen.some(Boolean)) return '';
+    const color = props.axes.find((axis) => axis.kind === 'color');
+    const colorId = color && chosen[color.position - 1];
     return (
         props.variants.find((v) => v.image && chosen.every((value, i) => !value || v.value_ids[i] === value))?.image ||
+        (colorId && color?.colorPhotos?.[colorId]) ||
         ''
     );
 });
-const photos = computed(() => [...new Set([choicePhoto.value, props.product.image, ...props.gallery].filter(Boolean))]);
+const colorNames = computed(() => {
+    const names = new Map<string, string>();
+    for (const axis of props.axes) {
+        if (!axis.colorPhotos) continue;
+        for (const value of axis.values ?? []) {
+            const url = axis.colorPhotos[value.id];
+            if (!url) continue;
+            const previous = names.get(url);
+            names.set(url, previous ? `${previous} / ${value.name}` : value.name);
+        }
+    }
+    return names;
+});
+const photos = computed(() => {
+    const urls = [props.product.image, ...props.gallery];
+    if (colorNames.value.size) urls.push(choicePhoto.value);
+    else urls.unshift(choicePhoto.value);
+    return [...new Set(urls.filter(Boolean))];
+});
 const photo = computed(
     () =>
         photos.value.find((url) => props.photoKeys[url] === props.selection.photo) ||
@@ -187,6 +208,7 @@ function changeCountry(country: string | undefined) {
                 'product',
                 'axes',
                 'variants',
+                'gallery',
                 'photoSizes',
                 'photoKeys',
                 'selection',
@@ -368,11 +390,9 @@ function choosePhoto(event: MouseEvent, url: string) {
                     v-for="(url, i) in photos"
                     :key="url"
                     :href="viewUrl(photoSelection(url))"
-                    class="size-16 shrink-0 overflow-hidden rounded-xl border bg-white sm:size-20"
-                    :class="
-                        url === photo ? 'border-mare-600 ring-2 ring-mare-600' : 'border-zinc-200 hover:border-zinc-400'
-                    "
+                    class="flex w-16 shrink-0 flex-col items-center gap-1 rounded-xl sm:w-20"
                     :aria-label="
+                        colorNames.get(url) ||
                         text(`Mostra foto ${i + 1} di ${photos.length}`, `Show photo ${i + 1} of ${photos.length}`)
                     "
                     :aria-current="url === photo ? 'true' : undefined"
@@ -383,9 +403,19 @@ function choosePhoto(event: MouseEvent, url: string) {
                         :photo="photoSizes[url]"
                         slot-size="preview"
                         alt=""
-                        class="size-full object-contain p-1"
+                        class="size-16 shrink-0 rounded-xl border bg-white object-contain p-1 sm:size-20"
+                        :class="
+                            url === photo
+                                ? 'border-mare-600 ring-2 ring-mare-600'
+                                : 'border-zinc-200 hover:border-zinc-400'
+                        "
                         loading="lazy"
                     />
+                    <span
+                        v-if="colorNames.has(url)"
+                        class="w-full text-center text-xs leading-tight wrap-anywhere text-zinc-700"
+                        >{{ colorNames.get(url) }}</span
+                    >
                 </a>
             </nav>
         </section>

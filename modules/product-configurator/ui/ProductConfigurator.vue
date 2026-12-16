@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useConfiguratorSteps } from './useConfiguratorSteps';
+import { useImagePreview } from '@/components/useImagePreview';
 import { useVersion } from './version';
 import ConfiguredCartButton from './ConfiguredCartButton.vue';
 import { positionImage } from './positionImages';
@@ -62,6 +63,19 @@ const groups = computed(() => {
     const ids = new Set(props.variants.map((v) => v.value_ids[axis.position - 1]));
     return (axis.values ?? []).filter((v) => ids.has(v.id));
 });
+const { position, show, hide } = useImagePreview(192);
+const previewId = ref<number>();
+const previewGroup = computed(() => groups.value.find((group) => group.id === previewId.value));
+const previewUrl = computed(() => previewGroup.value && groupAxis.value?.colorPhotos?.[previewGroup.value.id]);
+
+function previewColor(event: PointerEvent | FocusEvent, id: number) {
+    if (event instanceof PointerEvent && event.pointerType === 'touch') return;
+    if (event.type === 'focus' && !(event.currentTarget as HTMLElement).matches(':focus-visible')) return;
+    previewId.value = id;
+    if (groupAxis.value?.colorPhotos?.[id]) show(event);
+}
+
+watch(step, hide);
 const currentGroup = computed(() => groups.value.find((g) => g.id === chosenGroup.value) ?? groups.value[0]);
 const labels = computed(() =>
     props.axes.map((a) => ({
@@ -442,7 +456,11 @@ function restart() {
                                         v-for="g in groups"
                                         :key="g.id"
                                         type="button"
-                                        :title="g.name"
+                                        :title="groupAxis.colorPhotos?.[g.id] ? undefined : g.name"
+                                        @pointerenter="previewColor($event, g.id)"
+                                        @pointerleave="hide"
+                                        @focus="previewColor($event, g.id)"
+                                        @blur="hide"
                                         class="relative grid min-h-10 min-w-10 place-items-center rounded-lg border bg-white p-1 transition"
                                         :class="
                                             g.id === currentGroup?.id
@@ -471,6 +489,22 @@ function restart() {
                                             >{{ groupPieces(g.id) }}</span
                                         >
                                     </button>
+                                </div>
+                                <div
+                                    v-if="position && previewUrl && previewGroup"
+                                    role="tooltip"
+                                    :style="position"
+                                    class="pointer-events-none fixed z-[100] flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white p-2 text-center shadow-xl"
+                                >
+                                    <CatalogImage
+                                        :url="previewUrl"
+                                        slot-size="preview"
+                                        alt=""
+                                        class="min-h-0 w-full flex-1 object-contain"
+                                    />
+                                    <span class="text-sm font-medium wrap-anywhere text-zinc-900">{{
+                                        previewGroup.name
+                                    }}</span>
                                 </div>
                             </fieldset>
                             <div class="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 sm:p-4">

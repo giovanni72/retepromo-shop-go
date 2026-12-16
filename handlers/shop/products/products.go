@@ -60,11 +60,12 @@ type variant struct {
 }
 
 type publicAxis struct {
-	ID       int64                 `json:"id"`
-	Name     string                `json:"name"`
-	Kind     string                `json:"kind"`
-	Position int                   `json:"position"`
-	Values   []catalog.OptionValue `json:"values" db:"-"`
+	ID          int64                 `json:"id"`
+	Name        string                `json:"name"`
+	Kind        string                `json:"kind"`
+	Position    int                   `json:"position"`
+	ColorPhotos map[int64]string      `json:"colorPhotos,omitempty" db:"-"`
+	Values      []catalog.OptionValue `json:"values" db:"-"`
 }
 
 func (p product) available(stock int) bool {
@@ -139,9 +140,6 @@ func Show(r *web.Request) *web.Response {
 		urls = append(urls, v.Image)
 	}
 	photoKeys := productPhotoKeys(urls)
-	if !allowedPhoto(filter.Photo, photoKeys, photos, item.Image, variants, values) {
-		return web.Abort(404)
-	}
 	tariff, err := fiscal.Resolve(r, item.TaxClassID, filter.Country)
 	if err != nil {
 		return web.Fail(err)
@@ -194,6 +192,10 @@ func Show(r *web.Request) *web.Response {
 		if err := attachSwatches(r, item.ID, axes); err != nil {
 			return web.Fail(err)
 		}
+	}
+	photos = appendColorPhotos(photos, axes, variants)
+	if !allowedPhoto(filter.Photo, photoKeys, photos, item.Image, variants, values) {
+		return web.Abort(404)
 	}
 	specifications, err := catalog.Specifications(r, item.ID)
 	if err != nil {

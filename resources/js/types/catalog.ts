@@ -35,6 +35,7 @@ export type CatalogOption = {
     id: number;
     name: string;
     kind?: 'list' | 'color';
+    colorPhotos?: Record<number, string>;
     sort_order: number;
     values: OptionValue[] | null;
 };

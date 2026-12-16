@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
+	"app/support/catalog"
 	"app/support/fiscal"
 )
 
@@ -80,8 +81,33 @@ func productPhotoKeys(urls []string) map[string]string {
 	return keys
 }
 
-// allowedPhoto accepts the product photos and those of the variants matching the choice so far:
-// a colour alone already shows the photo of its first variant.
+func appendColorPhotos(photos []string, axes []publicAxis, variants []variant) []string {
+	for i := range axes {
+		axis := &axes[i]
+		if axis.Kind != catalog.OptionColor {
+			continue
+		}
+		index := axis.Position - 1
+		axis.ColorPhotos = make(map[int64]string)
+		for _, v := range variants {
+			if v.Image == "" || index < 0 || index >= len(v.ValueIDs.V) {
+				continue
+			}
+			id := v.ValueIDs.V[index]
+			if axis.ColorPhotos[id] == "" {
+				axis.ColorPhotos[id] = v.Image
+			}
+		}
+		for _, value := range axis.Values {
+			if url := axis.ColorPhotos[value.ID]; url != "" {
+				photos = append(photos, url)
+			}
+		}
+	}
+	return photos
+}
+
+// Extra size-specific photos are only available for matching selections.
 func allowedPhoto(key string, keys map[string]string, gallery []string, primary string, variants []variant, selected []int64) bool {
 	if key == "" || key == keys[primary] {
 		return true

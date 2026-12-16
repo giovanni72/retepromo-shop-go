@@ -144,6 +144,19 @@ func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 			t.Fatalf("colore non valido accettato: %v", invalid)
 		}
 	}
+
+	small := insert("catalog_option_values", db.Values{"option_id": size, "name": "S"})
+	insert("catalog_variants", db.Values{"product_id": product, "sku": "ZZ-NAVY-S", "price_cents": 500, "stock": 10,
+		"value_ids": db.NewJSON([]int64{navy, small}), "image_key": "https://cdn.example.test/navy-s.jpg", "created_at": now, "updated_at": now})
+	const photo = "https://cdn.example.test/navy.jpg"
+	keys := shop.Get("/products/t-shirt").AssertProp("gallery", []string{photo}).
+		AssertProp("axes.0.colorPhotos", map[string]string{fmt.Sprint(navy): photo}).
+		AssertPropMissing("axes.1.colorPhotos").Prop[map[string]string]("photoKeys")
+	shop.Get("/products/t-shirt?photo="+keys[photo]).AssertOK().AssertProp("selection.photo", keys[photo])
+	shop.Get(fmt.Sprintf("/products/t-shirt?value_1=%d&photo=%s", white, keys[photo])).AssertProp("selection.values.0", white)
+	shop.Get("/products/t-shirt?photo=" + keys["https://cdn.example.test/navy-s.jpg"]).AssertNotFound()
+	shop.Get(fmt.Sprintf("/products/t-shirt?value_1=%d&value_2=%d&photo=%s", navy, small, keys["https://cdn.example.test/navy-s.jpg"])).
+		AssertOK().AssertProp("selection.photo", keys["https://cdn.example.test/navy-s.jpg"])
 }
 
 func TestBrandColorsUpsertOnColourValues(t *testing.T) {
