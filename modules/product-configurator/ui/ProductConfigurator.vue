@@ -55,9 +55,9 @@ const result = ref<QuotePrices>();
 const failure = ref('');
 const busy = ref(false);
 const retry = ref(0);
-const groupAxis = computed(
-    () => props.axes.find((a) => a.kind === 'color') ?? (props.axes.length > 1 ? props.axes[0] : undefined),
-);
+const colorAxis = computed(() => props.axes.find((axis) => axis.kind === 'color'));
+const colorOnly = computed(() => props.axes.length === 1 && !!colorAxis.value);
+const groupAxis = computed(() => (props.axes.length > 1 ? (colorAxis.value ?? props.axes[0]) : undefined));
 const groups = computed(() => {
     const axis = groupAxis.value;
     if (!axis) return [];
@@ -77,16 +77,27 @@ const tableAxis = computed(() => {
     if (groupAxis.value?.kind !== 'color' || !groups.value.length) return;
     return props.axes.find((axis) => axis.kind !== 'color' && axis.values?.length);
 });
+const quantityHeading = computed(() => {
+    if (colorOnly.value) return t('Inserisci le quantità per colore.', 'Enter quantities by colour.');
+    if (tableAxis.value) return t('Inserisci le quantità per colore e taglia.', 'Enter quantities by colour and size.');
+    if (groupAxis.value) {
+        return t(
+            'Fai clic sul colore e inserisci le quantità in corrispondenza delle taglie che preferisci.',
+            'Pick a colour and enter quantities next to the sizes you want.',
+        );
+    }
+    return t('Inserisci le quantità per variante.', 'Enter quantities by variant.');
+});
 const { position, show, hide } = useImagePreview(192);
 const previewId = ref<number>();
-const previewGroup = computed(() => groups.value.find((group) => group.id === previewId.value));
-const previewUrl = computed(() => previewGroup.value && groupAxis.value?.colorPhotos?.[previewGroup.value.id]);
+const previewGroup = computed(() => colorAxis.value?.values?.find((color) => color.id === previewId.value));
+const previewUrl = computed(() => previewGroup.value && colorAxis.value?.colorPhotos?.[previewGroup.value.id]);
 
 function previewColor(event: PointerEvent | FocusEvent, id: number) {
     if (event instanceof PointerEvent && event.pointerType === 'touch') return;
     if (event.type === 'focus' && !(event.currentTarget as HTMLElement).matches(':focus-visible')) return;
     previewId.value = id;
-    if (groupAxis.value?.colorPhotos?.[id]) show(event);
+    if (colorAxis.value?.colorPhotos?.[id]) show(event);
 }
 
 watch([step, tableAxis], hide);
@@ -442,19 +453,7 @@ function restart() {
                                     tabindex="-1"
                                     class="scroll-mt-32 text-sm font-semibold text-zinc-900"
                                 >
-                                    {{
-                                        tableAxis
-                                            ? t(
-                                                  'Inserisci le quantità per colore e taglia.',
-                                                  'Enter quantities by colour and size.',
-                                              )
-                                            : groupAxis
-                                              ? t(
-                                                    'Fai clic sul colore e inserisci le quantità in corrispondenza delle taglie che preferisci.',
-                                                    'Pick a colour and enter quantities next to the sizes you want.',
-                                                )
-                                              : t('Inserisci le quantità per variante.', 'Enter quantities by variant.')
-                                    }}
+                                    {{ quantityHeading }}
                                 </h4>
                                 <p v-if="tableAxis && catalog.stock_by_variant" class="mt-1 text-xs text-zinc-600">
                                     {{
@@ -547,7 +546,14 @@ function restart() {
                                         />
                                         {{ currentGroup.name }}
                                     </p>
-                                    <div class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2.5">
+                                    <div
+                                        class="grid gap-2.5"
+                                        :class="
+                                            colorOnly
+                                                ? 'grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))]'
+                                                : 'grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]'
+                                        "
+                                    >
                                         <label
                                             v-for="v in visible"
                                             :key="v.id"
@@ -558,7 +564,22 @@ function restart() {
                                                     : 'border-zinc-200'
                                             "
                                         >
-                                            <span>{{ labelFor(v) }}</span>
+                                            <span
+                                                v-if="colorOnly"
+                                                class="flex items-center justify-center gap-2 text-sm wrap-anywhere"
+                                                :tabindex="colorAxis?.colorPhotos?.[v.value_ids[0]] ? 0 : undefined"
+                                                @pointerenter="previewColor($event, v.value_ids[0])"
+                                                @pointerleave="hide"
+                                                @focus="previewColor($event, v.value_ids[0])"
+                                                @blur="hide"
+                                            >
+                                                <ColorSwatch
+                                                    :swatch="labels[0].values.get(v.value_ids[0])?.swatch"
+                                                    class="size-6! rounded-md!"
+                                                />
+                                                {{ labelFor(v) }}
+                                            </span>
+                                            <span v-else>{{ labelFor(v) }}</span>
                                             <input
                                                 v-model.number="quantities[v.id]"
                                                 :aria-label="t('Quantità', 'Quantity') + ' ' + labelFor(v, true)"

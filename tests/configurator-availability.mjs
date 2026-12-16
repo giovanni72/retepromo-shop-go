@@ -6,6 +6,23 @@ import { join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [dir, build = 'public/build'] = process.argv.slice(2);
 const manifest = JSON.parse(await readFile(join(build, 'manifest.json'), 'utf8'));
+
+function singleAxisProduct(html, kind) {
+    return html.replace(
+        /(<script data-page="app" type="application\/json">)(.*?)(<\/script>)/s,
+        (_, start, json, end) => {
+            const data = JSON.parse(json);
+            const { props } = data;
+            const axis = props.axes.find((item) => item.kind === kind);
+            const index = axis.position - 1;
+            props.axes = [{ ...axis, position: 1 }];
+            props.selection.values = [props.selection.values[index]];
+            for (const variant of props.variants) variant.value_ids = [variant.value_ids[index]];
+            return start + JSON.stringify(data) + end;
+        },
+    );
+}
+
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
     for (const state of ['ready', 'absent']) {
@@ -19,6 +36,7 @@ try {
                     '<script type="module" src="/build/' + manifest['resources/js/app.ts'].file + '"></script></head>',
                 );
             const errors = [];
+            let navigationHtml = document;
             let expired = false;
             let writes = 0;
             const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -28,7 +46,7 @@ try {
                 if (url.origin !== 'https://shop.test') return route.abort();
                 if (route.request().method() === 'POST' && url.pathname === '/admin/settings') writes++;
                 if (route.request().isNavigationRequest())
-                    return route.fulfill({ contentType: 'text/html', body: document });
+                    return route.fulfill({ contentType: 'text/html', body: navigationHtml });
                 if (url.pathname.endsWith('/current'))
                     return route.fulfill({ status: expired ? 409 : 200, body: url.pathname.split('/').at(-2) });
                 if (/\/module-assets\/product-configurator\/[a-f0-9]{64}\/pilot\.(js|css)$/.test(url.pathname))
@@ -72,6 +90,28 @@ try {
                     await wizard.getByRole('spinbutton').fill('6');
                     await page.setViewportSize({ width: 1440, height: 1000 });
                     assert.equal(await blue.inputValue(), '6');
+                    for (const [kind, names] of [
+                        ['color', ['Blu', 'Nero']],
+                        ['list', ['L', 'M']],
+                    ]) {
+                        navigationHtml = singleAxisProduct(document, kind);
+                        await page.setViewportSize({ width: 1440, height: 1000 });
+                        await page.reload();
+                        await wizard.getByRole('button', { name: /Fornitura neutra/ }).click();
+                        const inputs = wizard.getByRole('spinbutton');
+                        assert.equal(await inputs.count(), 2);
+                        assert.equal(await wizard.locator('button[aria-pressed]').count(), 0);
+                        for (const [index, name] of names.entries()) {
+                            await wizard
+                                .getByRole('spinbutton', { name: 'Quantità ' + name, exact: true })
+                                .fill(String(index + 4));
+                        }
+                        await page.setViewportSize({ width: 390, height: 844 });
+                        assert.deepEqual(await inputs.evaluateAll((els) => els.map((el) => el.value).sort()), [
+                            '4',
+                            '5',
+                        ]);
+                    }
                 }
             } else {
                 const group = page.locator('aside details').filter({ hasText: 'Personalizzazioni' });
