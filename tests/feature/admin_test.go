@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -89,4 +90,16 @@ func TestLoginAttemptsAreSeparateByEmailAndResetAfterSignIn(t *testing.T) {
 		AssertJSONPath("errors.email.0", "Email o password non valide.")
 	client.Travel(12 * time.Second)
 	client.Post(path, credentials(owner.Email, "password")).AssertAuthenticated()
+}
+
+func TestAdminAccessEventsInOperations(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin.Post("/admin/login", credentials(owner.Email, "wrong")).AssertGuest()
+	admin.AssertDatabaseMissing("operation_events", db.Values{"resource": "admin_login"})
+	admin.Post("/admin/login", credentials(owner.Email, "password")).AssertAuthenticated()
+	admin.Post("/admin/logout", nil).AssertGuest()
+	rows := admin.NewBrowser().ActingAs(&owner).Get(operationLogPath + "?area=access").AssertOK()
+	rows.AssertProp("events.data.0.resource", "admin_logout").AssertProp("events.data.1.resource", "admin_login").
+		AssertProp("events.data.0.administrator_id", owner.ID).AssertProp("events.data.1.resource_key", strconv.FormatInt(owner.ID, 10))
 }

@@ -10,6 +10,7 @@ import (
 	"app/handlers/authforms"
 	"app/models"
 	"app/support/adminaccess"
+	"app/support/operationlog"
 )
 
 func Create(r *web.Request) *web.Response {
@@ -27,6 +28,9 @@ func Store(r *web.Request) *web.Response {
 	}
 	if err != nil {
 		return web.Fail(err)
+	}
+	if err := operationlog.AdminAccess(r, "admin_assisted_reset", userID); err != nil {
+		r.Report(err)
 	}
 	r.Session().DestroyOtherSessions(strconv.FormatInt(userID, 10))
 	inertia.ClearHistory(r)

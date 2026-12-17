@@ -64,6 +64,7 @@ func TestAdminAssistedRecoveryUsesPrivateFileAndRevokesSessionsAndEmailLinks(t *
 	form.Set("password_confirmation", form.Get("password"))
 	client.WithoutRedirects().Post(assistedReset, form).AssertRedirect("/admin/login").AssertGuest()
 	client.AssertDatabaseMissing("admin_assisted_resets", db.Values{"user_id": admin.ID})
+	client.AssertDatabaseHas("operation_events", db.Values{"resource": "admin_assisted_reset", "administrator_id": nil})
 	client.From(assistedReset).Post(assistedReset, form).AssertRedirectBackWithErrors("token")
 	client.Get(emailLink.RequestURI()).AssertPropMissing("token")
 	device.Get("/admin/orders").AssertRedirect("/admin/login")

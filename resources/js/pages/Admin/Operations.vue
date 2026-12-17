@@ -36,6 +36,13 @@ const areas = [
     { value: 'settings', label: 'Impostazioni' },
     { value: 'access', label: 'Accessi' },
 ];
+const accessEvents: Record<string, string> = {
+    admin_login: 'Accesso effettuato',
+    admin_logout: 'Sessione terminata',
+    admin_reset_link: 'Email di recupero accodata',
+    admin_password_reset: 'Password reimpostata via email',
+    admin_assisted_reset: 'Password reimpostata con codice di recupero',
+};
 const actions = { INSERT: 'Creazione', UPDATE: 'Modifica', DELETE: 'Eliminazione' };
 const resources: Record<string, string> = {
     users: 'Amministratore',
@@ -95,12 +102,20 @@ const resources: Record<string, string> = {
             >
                 <div>
                     <p class="font-semibold text-zinc-900">
-                        {{ actions[event.action] }} · {{ resources[event.resource] ?? event.resource }} #{{
-                            event.resource_key
-                        }}
+                        <template v-if="accessEvents[event.resource]">{{ accessEvents[event.resource] }}</template>
+                        <template v-else>
+                            {{ actions[event.action] }} · {{ resources[event.resource] ?? event.resource }} #{{
+                                event.resource_key
+                            }}
+                        </template>
                     </p>
                     <p class="mt-1 text-zinc-600">
-                        {{ event.administrator_id ? 'Amministratore #' + event.administrator_id : 'Sistema' }}
+                        <template v-if="accessEvents[event.resource]"
+                            >Account amministratore #{{ event.resource_key }}</template
+                        >
+                        <template v-else>{{
+                            event.administrator_id ? 'Amministratore #' + event.administrator_id : 'Sistema'
+                        }}</template>
                     </p>
                 </div>
                 <p class="tabular-nums text-zinc-600">

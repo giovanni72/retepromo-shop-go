@@ -2,10 +2,12 @@ package feature_test
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 
@@ -76,6 +78,9 @@ func TestAdminCanResetPasswordFromEmail(t *testing.T) {
 	client.Get(link.RequestURI()).AssertOK().AssertInertia("Admin/ResetPassword").AssertPropMissing("token")
 	client.From(link.RequestURI()).Post("/admin/reset-password", form).AssertRedirectBackWithErrors("token")
 	otherDevice.Get("/admin").AssertRedirect("/admin/login")
+	for _, resource := range []string{"admin_reset_link", "admin_password_reset"} {
+		client.AssertDatabaseHas("operation_events", db.Values{"area": "access", "resource": resource, "resource_key": strconv.FormatInt(admin.ID, 10), "administrator_id": nil})
+	}
 
 	client.From("/admin/login").Post("/admin/login", url.Values{
 		"email": {admin.Email}, "password": {"password"},
