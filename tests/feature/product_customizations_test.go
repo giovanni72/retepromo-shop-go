@@ -124,7 +124,9 @@ func TestConfiguratorShowsVariantStockOnlyWhenManaged(t *testing.T) {
 	shop.Get(path).AssertProp("firstQuantity", 6).AssertProp("variants.1.available", false).
 		AssertProp("configurator.stock_by_variant", map[string]int{fmt.Sprint(large): 21, fmt.Sprint(medium): 5})
 	shop.PostJSON("/cart/items", map[string]any{"product_id": id, "variant_id": large, "quantity": 6}).AssertRedirect("/cart?country=IT")
-	shop.Get(path).AssertProp("configurator.in_cart_by_variant", map[string]int{fmt.Sprint(large): 6})
+	shop.PostJSON("/cart/items", map[string]any{"product_id": id, "variant_id": large, "quantity": 3}).AssertUnprocessable().AssertInvalid("quantity")
+	shop.Get(path).AssertProp("configurator.in_cart_by_variant", map[string]int{fmt.Sprint(large): 6}).
+		AssertProp("quantityLimits", map[string]int{fmt.Sprint(large): 15, fmt.Sprint(medium): 0})
 	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(admin.Context(), db.Values{"manage_stock": false}); err != nil {
 		t.Fatal(err)
 	}

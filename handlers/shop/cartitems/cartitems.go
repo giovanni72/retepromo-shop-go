@@ -90,6 +90,9 @@ func Store(r *web.Request) *web.Response {
 		if err != nil {
 			return current, err
 		}
+		if issue := offer.CheckQuantity(ctx, input.Quantity); issue != "" {
+			return current, catalog.Invalid("quantity", issue)
+		}
 		items := cart.Items.WhereEq("cart_id", current.ID)
 		line := items.WhereEq("configuration_id", "").WhereEq("product_id", input.ProductID).WhereEq("variant_id", input.VariantID)
 		previous, err := line.First[cart.Item](ctx)

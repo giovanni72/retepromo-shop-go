@@ -2,7 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import Button from '../../../components/Button.vue';
-import ModelInput from '../../../components/catalog/ModelInput.vue';
+import FormInput from '../../../components/FormInput.vue';
 import RichContent from '../../../components/RichContent.vue';
 import Icon from '../../../components/Icon.vue';
 import FormSelect from '../../../components/FormSelect.vue';
@@ -44,6 +44,7 @@ const props = defineProps<{
     selection: Selection;
     unitPreview: UnitPreview | null;
     quantityPricing: boolean;
+    quantityLimits: Record<number, number>;
     configurator: unknown;
     configuratorViews?: ModuleExtension | null;
     productExtension?: ModuleExtension | null;
@@ -55,6 +56,7 @@ const props = defineProps<{
     tariff: { country: string; basis_points: number };
     taxCountries: string[];
     defaultTaxCountry: string;
+    minimumQuantity: number;
     firstQuantity: number;
     packs: number;
     publicOrigin: string;
@@ -67,11 +69,58 @@ const cartForm = useForm({
     quantity: props.selection.quantity as number | null,
     country: '',
 });
-const variant = computed(() =>
-    props.axes.length && props.selection.values.length === props.axes.length
-        ? props.variants.find((v) => props.selection.values.every((value, i) => v.value_ids[i] === value))
-        : undefined,
-);
+function selectedVariant(values: number[]) {
+    return props.axes.length && values.length === props.axes.length
+        ? props.variants.find((v) => values.every((value, i) => v.value_ids[i] === value))
+        : undefined;
+}
+const variant = computed(() => selectedVariant(props.selection.values));
+const maximum = computed(() => props.quantityLimits?.[variant.value?.id ?? 0]);
+const limited = shallowRef(false);
+const quantityError = shallowRef('');
+const quantityRules = computed(() => {
+    const rules = [];
+    if (props.minimumQuantity > 1)
+        rules.push(text(`Minimo ${props.minimumQuantity} pezzi`, `Minimum ${props.minimumQuantity} pieces`));
+    if (props.packs > 1) rules.push(text(`Confezioni da ${props.packs} pezzi`, `Packs of ${props.packs}`));
+    return rules.join(' · ');
+});
+
+function updateQuantity(event: Event) {
+    const field = event.target as HTMLInputElement;
+    quantityError.value = '';
+    const limit = maximum.value;
+    limited.value = limit != null && field.valueAsNumber > limit;
+    if (limited.value) field.value = String(limit);
+    cartForm.quantity = Number.isFinite(field.valueAsNumber) ? field.valueAsNumber : null;
+}
+
+function showQuantityError(event: Event) {
+    const field = event.target as HTMLInputElement;
+    if (field.validity.rangeOverflow) {
+        quantityError.value = text(`Inserisci al massimo ${field.max} pezzi.`, `Enter at most ${field.max} pieces.`);
+    } else if (props.packs > 1) {
+        quantityError.value = text(
+            `Inserisci almeno ${props.firstQuantity} pezzi, in multipli di ${props.packs}.`,
+            `Enter at least ${props.firstQuantity} pieces in multiples of ${props.packs}.`,
+        );
+    } else {
+        quantityError.value = text(
+            `Inserisci un numero intero di almeno ${props.firstQuantity}.`,
+            `Enter a whole number of at least ${props.firstQuantity}.`,
+        );
+    }
+    field.focus();
+}
+
+watch(maximum, (limit) => {
+    limited.value = false;
+    quantityError.value = '';
+    if (limit && cartForm.quantity != null && cartForm.quantity > limit) {
+        cartForm.quantity = limit;
+        limited.value = true;
+    }
+});
 const previewAddress = computed(() =>
     !props.quantityPricing || (props.axes.length && !variant.value)
         ? ''
@@ -214,6 +263,7 @@ function changeCountry(country: string | undefined) {
                 'selection',
                 'unitPreview',
                 'quantityPricing',
+                'quantityLimits',
                 'configurator',
                 'productExtension',
                 'configuratorViews',
@@ -231,14 +281,18 @@ const availability = computed(() => {
         if (!props.variants.length) return text('Non disponibile', 'Unavailable');
         if (props.product.available) return text('Seleziona una variante', 'Select a variant');
     }
-    return (variant.value?.available ?? props.product.available)
-        ? text('Disponibile', 'In stock')
-        : text('Esaurito', 'Out of stock');
+    if (!(variant.value?.available ?? props.product.available)) return text('Esaurito', 'Out of stock');
+    if (maximum.value === 0) return text('Non puoi aggiungere altri pezzi', 'No more pieces can be added');
+    if (maximum.value != null) return text(`Disponibili ${maximum.value}`, `Available ${maximum.value}`);
+    return text('Disponibile', 'In stock');
 });
-const canAdd = computed(() => (props.axes.length ? variant.value?.available : props.product.available));
+const canAdd = computed(
+    () => maximum.value !== 0 && (props.axes.length ? variant.value?.available : props.product.available),
+);
 function addToCart(event: SubmitEvent) {
     if (event.submitter?.hasAttribute('formaction')) return;
     event.preventDefault();
+    if (!(event.currentTarget as HTMLFormElement).checkValidity()) return;
     cartForm.variant_id = variant.value?.id ?? 0;
     cartForm.country = props.tariff.country;
     cartForm.post(path('/cart/items'), { preserveScroll: true });
@@ -264,12 +318,23 @@ function choose(index: number, value: string) {
     }
     values[props.axes[index]!.position - 1] = Number(value);
     while (values.length && !values.at(-1)) values.pop();
-    visitSelection({ ...currentSelection(), values, photo: '' });
+    const selection = { ...currentSelection(), values, photo: '' };
+    const next = selectedVariant(values);
+    const limit = next && props.quantityLimits?.[next.id];
+    if (limit) selection.quantity = Math.min(selection.quantity, limit);
+    limited.value = false;
+    quantityError.value = '';
+    visitSelection(selection);
 }
 
 function currentSelection(): Selection {
     const quantity = cartForm.quantity;
-    const valid = quantity !== null && Number.isInteger(quantity) && quantity >= 1 && quantity <= 999999;
+    const valid =
+        quantity !== null &&
+        Number.isInteger(quantity) &&
+        quantity >= props.firstQuantity &&
+        quantity % props.packs === 0 &&
+        quantity <= (maximum.value ?? 999999);
     return { ...props.selection, quantity: valid ? quantity : props.firstQuantity };
 }
 
@@ -529,17 +594,19 @@ function choosePhoto(event: MouseEvent, url: string) {
                     <input type="hidden" name="product_id" :value="product.id" />
                     <input type="hidden" name="variant_id" :value="variant?.id ?? 0" />
                     <input type="hidden" name="country" :value="tariff.country" />
-                    <ModelInput
+                    <FormInput
                         id="cart-quantity"
                         name="quantity"
-                        v-model="cartForm.quantity"
+                        :value="cartForm.quantity ?? ''"
+                        @input="updateQuantity"
                         :label="text('Quantità', 'Quantity')"
                         type="number"
                         :min="firstQuantity"
                         :step="packs"
-                        max="999999"
+                        :max="maximum ?? 999999"
                         class="w-28"
-                        :error="cartForm.errors.quantity || page.props.errors?.quantity"
+                        :error="quantityError || cartForm.errors.quantity || page.props.errors?.quantity"
+                        @invalid.prevent="showQuantityError"
                         @change="rememberQuantity"
                         required
                     />
@@ -557,6 +624,10 @@ function choosePhoto(event: MouseEvent, url: string) {
                         :formaction="path(productPath + '/price' + viewQuery(selection))"
                         >{{ text('Aggiorna prezzo', 'Update price') }}</Button
                     >
+                    <p v-if="quantityRules" class="basis-full text-sm text-zinc-600">{{ quantityRules }}</p>
+                    <p v-if="limited" role="status" class="basis-full text-sm font-medium text-amber-800">
+                        {{ text('Limite raggiunto', 'Limit reached') }} · {{ maximum }}
+                    </p>
                 </form>
                 <ModuleView v-if="configuratorViews && configurator" :extension="configuratorViews" view="link" />
             </div>

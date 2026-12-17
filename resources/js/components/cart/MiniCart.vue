@@ -113,8 +113,8 @@ function refreshPage() {
         router.reload();
     } else if (page.component === 'Shop/Cart/Index') {
         router.reload({ only: ['quote', 'revision', 'mergePending', 'pendingGuest', 'cartQuantity', 'cartLineCount'] });
-    } else if (page.component === 'Shop/Products/Show' && page.props.configurator) {
-        router.reload({ only: ['configurator', 'cartQuantity', 'cartLineCount'] });
+    } else if (page.component === 'Shop/Products/Show') {
+        router.reload({ only: ['quantityLimits', 'configurator', 'cartQuantity', 'cartLineCount'] });
     }
 }
 

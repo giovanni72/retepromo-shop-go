@@ -141,6 +141,31 @@ const lines = computed(() =>
         .map((v) => ({ variant_id: v.id, quantity: Number(quantities.value[v.id]) })),
 );
 const pieces = computed(() => lines.value.reduce((sum, l) => sum + l.quantity, 0));
+const quantityError = computed(() => {
+    const { firstQuantity, packs } = props;
+    const message = t(
+        'Controlla minimi, multipli e quantità totale',
+        'Check minimums, pack multiples and total quantity',
+    );
+    if (pieces.value > 999999) return message + t(' - riduci la quantità totale.', ' - reduce the total quantity.');
+    if (packs === 1)
+        return (
+            message +
+            t(
+                ` - inserire un numero intero di almeno ${firstQuantity}.`,
+                ` - enter a whole number of at least ${firstQuantity}.`,
+            )
+        );
+    if (firstQuantity === packs)
+        return message + t(` - inserire ${packs} o multipli.`, ` - enter ${packs} or a multiple of ${packs}.`);
+    return (
+        message +
+        t(
+            ` - inserire almeno ${firstQuantity} pezzi in multipli di ${packs}.`,
+            ` - enter at least ${firstQuantity} pieces in multiples of ${packs}.`,
+        )
+    );
+});
 const invalid = computed(
     () =>
         lines.value.some(
@@ -851,12 +876,7 @@ function restart() {
                             }}
                         </p>
                         <p v-if="invalid" role="alert" class="text-xs text-red-700">
-                            {{
-                                t(
-                                    'Controlla minimi, multipli e quantità totale (massimo 999.999 pezzi).',
-                                    'Check minimums, pack multiples and total quantity (maximum 999,999 pieces).',
-                                )
-                            }}
+                            {{ quantityError }}
                         </p>
                         <p
                             v-if="

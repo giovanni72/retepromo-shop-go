@@ -76,6 +76,29 @@ func (p product) available(stock int) bool {
 	return stock >= firstQuantity
 }
 
+func (p product) quantityLimits(variants []variant, inCart map[int64]int) map[int64]int {
+	if !p.ManageStock {
+		return nil
+	}
+	limits := make(map[int64]int, len(variants))
+	first := catalog.FirstQuantity(p.MinimumQuantity, p.Packs)
+	setLimit := func(id int64, stock int) {
+		remaining := min(stock, catalog.MaxQuantity) - inCart[id]
+		if remaining < first {
+			limits[id] = 0
+			return
+		}
+		limits[id] = remaining - remaining%p.Packs
+	}
+	if len(variants) == 0 {
+		setLimit(0, p.Stock)
+	}
+	for _, v := range variants {
+		setLimit(v.ID, v.Stock)
+	}
+	return limits
+}
+
 func Show(r *web.Request) *web.Response {
 	var filter selectionQuery
 	if err := r.QueryInto(&filter); err != nil {
@@ -229,12 +252,23 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	var inCart map[int64]int
+	if item.ManageStock {
+		_, inCart, err = owner.ConfigurationCapacity(r, item.ID)
+		if err != nil && !errors.Is(err, cart.ErrMergeLimit) {
+			return web.Fail(err)
+		}
+	}
+	limits := item.quantityLimits(variants, inCart)
 	var preview *unitPreview
 	if len(axes) == 0 || selected != nil {
 		var variantID int64
 		unit := item.PriceCents
 		if selected != nil {
 			variantID, unit = selected.ID, selected.PriceCents
+		}
+		if limit := limits[variantID]; limit > 0 {
+			quantity = min(quantity, limit)
 		}
 		totals, err := owner.PreviewUnit(r, group, item.ID, quantity, unit, tariff)
 		if err != nil {
@@ -244,7 +278,7 @@ func Show(r *web.Request) *web.Response {
 			preview = &unitPreview{VariantID: variantID, Country: tariff.Country, Quantity: quantity, Totals: *totals}
 		}
 	}
-	configurator, err := quoteExamples(r, item, variants, tariff, owner, group)
+	configurator, err := quoteExamples(r, item, variants, tariff, owner, group, inCart)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -257,9 +291,9 @@ func Show(r *web.Request) *web.Response {
 	}
 	return inertia.Render("Shop/Products/Show", inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
 		"axes": axes, "variants": variants, "selection": detailSelection{Values: values, Photo: filter.Photo, Quantity: quantity}, "unitPreview": preview,
-		"quantityPricing": len(group.Tiers) > 0, "configurator": configurator, "productExtension": extension, "configuratorViews": views,
+		"quantityLimits": limits, "quantityPricing": len(group.Tiers) > 0, "configurator": configurator, "productExtension": extension, "configuratorViews": views,
 		"tariff": tariff, "taxCountries": countries, "defaultTaxCountry": settings.Country, "specifications": specifications, "related": related,
-		"firstQuantity": firstQuantity, "packs": item.Packs, "publicOrigin": storefront.Origin(r),
+		"minimumQuantity": item.MinimumQuantity, "firstQuantity": firstQuantity, "packs": item.Packs, "publicOrigin": storefront.Origin(r),
 		"csrfToken": r.Session().Token()}).WithHeader("Cache-Control", "private, no-store")
 }
 

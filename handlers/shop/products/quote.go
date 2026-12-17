@@ -2,7 +2,6 @@ package products
 
 import (
 	"context"
-	"errors"
 
 	protocol "app/internal/configprotocol"
 	"app/services"
@@ -30,7 +29,7 @@ type configuratorData struct {
 	Examples        []priceExample `json:"examples"`
 }
 
-func quoteExamples(ctx context.Context, p product, variants []variant, tariff fiscal.Tariff, owner cart.Owner, group customergroups.Group) (*configuratorData, error) {
+func quoteExamples(ctx context.Context, p product, variants []variant, tariff fiscal.Tariff, owner cart.Owner, group customergroups.Group, inCart map[int64]int) (*configuratorData, error) {
 	engine := services.From(ctx).Configurator.Active()
 	if engine == nil || len(variants) == 0 {
 		return nil, nil
@@ -40,18 +39,15 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 		return nil, err
 	}
 	var existing int64
-	var inCart map[int64]int
-	if p.ManageStock {
-		_, inCart, err = owner.ConfigurationCapacity(ctx, p.ID)
+	if inCart == nil {
+		existing, err = owner.QuantityForPreview(ctx, group, p.ID)
+		if err != nil {
+			return nil, err
+		}
+	} else {
 		for _, quantity := range inCart {
 			existing += int64(quantity)
 		}
-	}
-	if !p.ManageStock || errors.Is(err, cart.ErrMergeLimit) {
-		existing, err = owner.QuantityForPreview(ctx, group, p.ID)
-	}
-	if err != nil {
-		return nil, err
 	}
 	in := protocol.Request{Operation: "examples", Catalog: snapshot, Minimum: p.MinimumQuantity, Packs: p.Packs, ManageStock: p.ManageStock, Existing: existing, Currency: tariff.Currency, PriceMode: tariff.PriceMode}
 	for _, v := range variants {

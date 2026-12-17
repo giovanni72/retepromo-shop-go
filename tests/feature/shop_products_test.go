@@ -50,14 +50,18 @@ func TestShopProductVisibilityAndVariantMedia(t *testing.T) {
 	}
 	shop.Get("/products").AssertProp("products.total", 1)
 	shop.Get("/products/polo").AssertInertia("Shop/Products/Show").AssertProp("axes.0.values.0.name", "Nero").AssertProp("variants.0.value_ids.0", val).AssertProp("variants.0.image", original).AssertProp("product.available", true).AssertProp("variants.0.available", true).AssertProp("variants.0.totals.gross", 1200).AssertProp("variants.0.totals.net", 984).AssertProp("variants.0.totals.tax", 216)
+	shop.Get(fmt.Sprintf("/products/polo?value_1=%d&quantity=12", val)).
+		AssertProp("quantityLimits", map[string]int{fmt.Sprint(v): 6}).AssertProp("selection.quantity", 6)
+	shop.Get("/products/polo?quantity=1").AssertProp("minimumQuantity", 5).AssertProp("firstQuantity", 6).AssertProp("selection.quantity", 1)
+	shop.Get("/products/polo?quantity=7").AssertProp("selection.quantity", 7)
 	if _, err := db.Table("catalog_variants").WhereEq("id", v).Update(ctx, db.Values{"stock": 4}); err != nil {
 		t.Fatal(err)
 	}
-	shop.Get("/products/polo").AssertProp("product.available", false).AssertProp("variants.0.available", false)
+	shop.Get("/products/polo").AssertProp("product.available", false).AssertProp("variants.0.available", false).AssertProp("quantityLimits", map[string]int{fmt.Sprint(v): 0})
 	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"manage_stock": false}); err != nil {
 		t.Fatal(err)
 	}
-	shop.Get("/products/polo").AssertProp("product.available", true).AssertProp("variants.0.available", true)
+	shop.Get("/products/polo").AssertProp("product.available", true).AssertProp("variants.0.available", true).AssertProp("quantityLimits", map[string]int{})
 	shop.Get(original).AssertOK().AssertHeader("Content-Type", "image/png")
 	shop.Get(thumb).AssertOK()
 	parent := insert("catalog_categories", db.Values{"name": "Abbigliamento", "slug": "abbigliamento"})

@@ -40,11 +40,13 @@ try {
             let navigationHtml = document;
             let expired = false;
             let writes = 0;
+            let cartPosts = 0;
             const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
             page.on('pageerror', (err) => errors.push(err.message));
             await page.route('**/*', (route) => {
                 const url = new URL(route.request().url());
                 if (url.origin !== 'https://shop.test') return route.abort();
+                if (route.request().method() === 'POST' && url.pathname === '/cart/items') cartPosts++;
                 if (route.request().method() === 'POST' && url.pathname === '/admin/settings') writes++;
                 if (route.request().isNavigationRequest())
                     return route.fulfill({ contentType: 'text/html', body: navigationHtml });
@@ -73,6 +75,26 @@ try {
             const ready = state === 'ready';
             if (view === 'product') {
                 assert.equal(await page.locator('form[action="/cart/items"]').count(), 1);
+                const direct = page.locator('#cart-quantity');
+                assert.ok(await page.getByText('Minimo 2 pezzi · Confezioni da 2 pezzi', { exact: true }).isVisible());
+                const add = page.locator('form[action="/cart/items"] button[type="submit"]').first();
+                const error = page.locator('#cart-quantity-error');
+                await direct.fill('1');
+                await add.click();
+                assert.equal(await direct.inputValue(), '1');
+                assert.equal(await error.innerText(), 'Inserisci almeno 2 pezzi, in multipli di 2.');
+                await direct.fill('7');
+                await direct.press('Enter');
+                assert.equal(await direct.inputValue(), '7');
+                assert.ok(await error.isVisible());
+                await direct.fill('8');
+                assert.equal(await error.count(), 0);
+                assert.equal(await direct.getAttribute('max'), '100');
+                await direct.fill('102');
+                assert.equal(await direct.inputValue(), '100');
+                assert.ok(await page.getByText('Limite raggiunto · 100').isVisible());
+                await direct.fill('2');
+                assert.equal(await page.getByText('Limite raggiunto · 100').count(), 0);
                 assert.equal(await page.locator('#product-quote').count(), Number(ready));
                 assert.equal(await page.locator('a[href="#product-quote"]').count(), Number(ready));
                 if (ready) {
@@ -84,6 +106,11 @@ try {
                     assert.equal(await table.locator('tbody td').count(), 4);
                     assert.equal(await table.locator('input').count(), 2);
                     const blue = table.getByRole('spinbutton', { name: 'Quantità Blu / L' });
+                    await blue.fill('3');
+                    assert.equal(
+                        await wizard.getByRole('alert').innerText(),
+                        'Controlla minimi, multipli e quantità totale - inserire 2 o multipli.',
+                    );
                     await blue.fill('101');
                     assert.equal(await blue.inputValue(), '100');
                     assert.ok(await table.getByText('Limite raggiunto · 100').isVisible());
@@ -136,8 +163,15 @@ try {
                     assert.ok(await wizard.getByRole('spinbutton', { name: 'Quantità Nero' }).isDisabled());
                     navigationHtml = singleAxisProduct(document, 'color', (props) => {
                         delete props.configurator.stock_by_variant;
+                        props.quantityLimits = {};
                     });
                     await page.reload();
+                    await direct.fill('150');
+                    assert.equal(await direct.inputValue(), '150');
+                    await direct.fill('151');
+                    await add.click();
+                    assert.equal(await direct.inputValue(), '151');
+                    assert.ok(await error.isVisible());
                     await wizard.getByRole('button', { name: /Fornitura neutra/ }).click();
                     await input.fill('150');
                     assert.equal(await input.inputValue(), '150');
@@ -190,6 +224,7 @@ try {
                 }
             }
             assert.deepEqual(errors, []);
+            assert.equal(cartPosts, 0);
             console.log(state, view, 'OK');
             await page.close();
         }

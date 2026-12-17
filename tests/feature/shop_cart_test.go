@@ -33,6 +33,7 @@ func TestShopCartAcceptsNativeForms(t *testing.T) {
 	shop.Post("/en/cart/items", url.Values{
 		"product_id": {strconv.FormatInt(product, 10)}, "variant_id": {"0"}, "quantity": {"2"}, "country": {"IT"},
 	}).AssertRedirect(cartPath)
+	shop.Get("/en/products/merce-carrello-html?quantity=10").AssertProp("quantityLimits.0", 7).AssertProp("selection.quantity", 7)
 	item := catalogID(t, shop, "shop_cart_items", "product_id", product)
 	itemPath := fmt.Sprintf("/en/cart/items/%d", item)
 	shop.Post(itemPath, url.Values{
@@ -78,9 +79,11 @@ func TestShopCartValidatesQuantitiesRepricesAndMergesOnLogin(t *testing.T) {
 		AssertPropMissing("quote.changed_price_ids")
 	shop.PostJSON("/cart/items", add).AssertUnprocessable()
 	add["quantity"] = 3
-	shop.PostJSON("/cart/items", add).AssertRedirect(cartPath)
+	shop.PostJSON("/cart/items", add).AssertUnprocessable().AssertInvalid("quantity")
+	shop.Get(cartPath).AssertProp("revision", 1).AssertProp("quote.lines.0.quantity", 6)
 	item := catalogID(t, shop, "shop_cart_items", "product_id", product)
 	itemURL := fmt.Sprintf("/cart/items/%d", item)
+	shop.PutJSON(itemURL, map[string]any{"quantity": 9, "revision": 1}).AssertRedirect(cartPath)
 	stranger := shop.NewBrowser()
 	stranger.PutJSON(itemURL, map[string]any{"quantity": 6, "revision": 2}).AssertNotFound()
 	shop.PutJSON(itemURL, map[string]any{"quantity": 6, "revision": 1}).AssertUnprocessable()
