@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/handlers/admin/livevalidation"
 	p "app/internal/configprotocol"
 	"app/models"
 	"app/services"
@@ -197,6 +198,15 @@ func Update(r *web.Request) *web.Response {
 }
 
 func save(r *web.Request, id int64) *web.Response {
+	if r.IsPrecognitive() {
+		var fields struct {
+			Model string `json:"model" transform:"uppercase"`
+			Slug  string `json:"slug" transform:"lowercase"`
+		}
+		return web.Fail(r.ValidateInto(&fields,
+			livevalidation.Text(&fields.Model, catalog.InvalidModelMessage, catalog.ValidCode),
+			livevalidation.Text(&fields.Slug, catalog.InvalidSlugMessage, catalog.ValidSlug)))
+	}
 	var input editorInput
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)

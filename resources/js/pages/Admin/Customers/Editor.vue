@@ -118,7 +118,18 @@ watch(
     },
 );
 
-const formErrors = computed<Record<string, string | undefined>>(() => form.errors);
+const emailCheck = useForm(editing.value ? 'put' : 'post', () => (editing.value ? customerPath.value : path), {
+    email: '',
+}).setValidationTimeout(300);
+function checkEmail(event: Event) {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.id === 'email') {
+        form.clearErrors('email' as keyof typeof form.errors);
+        emailCheck.email = input.value;
+        emailCheck.validate('email');
+    }
+}
+const formErrors = computed<Record<string, string | undefined>>(() => ({ ...form.errors, ...emailCheck.errors }));
 const billingErrors = computed<Record<string, string | undefined>>(() => billingForm.errors);
 const groups = props.groups.map(({ id, name_it }) => ({ value: String(id), label: name_it }));
 const types = [
@@ -178,7 +189,7 @@ function deleteBilling() {
     <Tabs v-model="tab" label="Sezioni cliente" :items="tabs">
         <template #panel-profile>
             <Card title="Anagrafica cliente">
-                <form @submit.prevent="saveProfile">
+                <form @submit.prevent="saveProfile" @input="checkEmail">
                     <fieldset :disabled="!canWrite()" class="grid gap-4">
                         <div class="grid gap-4 sm:grid-cols-2">
                             <FormSelect

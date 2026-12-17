@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/handlers/admin/livevalidation"
 	"app/models"
 	"app/support/adminaccess"
 	"app/support/catalog"
@@ -21,7 +22,24 @@ import (
 	"app/support/fiscal"
 )
 
+const invalidEmailMessage = "Inserisci un indirizzo email valido."
+
+func validEmail(email string) bool {
+	address, err := mail.ParseAddress(email)
+	return err == nil && address.Address == email
+}
+
+func checkEmail(r *web.Request) *web.Response {
+	var fields struct {
+		Email string `json:"email" transform:"lowercase"`
+	}
+	return web.Fail(r.ValidateInto(&fields, livevalidation.Text(&fields.Email, invalidEmailMessage, validEmail)))
+}
+
 func Update(r *web.Request) *web.Response {
+	if r.IsPrecognitive() {
+		return checkEmail(r)
+	}
 	id, err := r.PathInt("customer")
 	if err != nil || id < 1 {
 		return web.Abort(404)
@@ -117,9 +135,8 @@ func validateProfile(ctx context.Context, kind models.CustomerType, input map[st
 		return nil, catalog.Invalid("customer_type", "Seleziona Privato o Azienda.")
 	}
 	email := strings.ToLower(strings.TrimSpace(input["email"]))
-	address, err := mail.ParseAddress(email)
-	if err != nil || address.Address != email {
-		return nil, catalog.Invalid("email", "Inserisci un indirizzo email valido.")
+	if !validEmail(email) {
+		return nil, catalog.Invalid("email", invalidEmailMessage)
 	}
 	input["email"] = email
 	policy, err := (customerrecords.Editor{Administrative: true}).Policy(ctx)

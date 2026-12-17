@@ -60,6 +60,9 @@ func (input *createInput) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
+	if r.IsPrecognitive() {
+		return checkEmail(r)
+	}
 	input, err := r.Validate[createInput]()
 	if err != nil {
 		return web.Fail(err)

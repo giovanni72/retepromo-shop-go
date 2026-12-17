@@ -31,9 +31,23 @@ const form = useForm({
     is_default: initial.isDefault,
     values: { ...props.values },
 });
+const labelCheck = useForm(editing ? 'put' : 'post', editing ? addressUrl : props.basePath, {
+    label: '',
+}).setValidationTimeout(300);
+function changeLabel(event: Event) {
+    form.label = (event.target as HTMLInputElement).value;
+    form.clearErrors('label');
+    labelCheck.label = form.label;
+    labelCheck.validate('label');
+}
 const deletion = useForm({ revision: props.address.revision });
 const page = usePage();
-const errors = computed(() => ({ ...(props.csrfToken ? page.props.errors : {}), ...form.errors }));
+const errors = computed(() => ({
+    ...(props.csrfToken ? page.props.errors : {}),
+    ...(labelCheck.valid('label') ? { label: undefined } : {}),
+    ...form.errors,
+    ...labelCheck.errors,
+}));
 const enhanced = ref(false);
 onMounted(() => (enhanced.value = true));
 
@@ -82,7 +96,7 @@ function remove() {
                     :placeholder="text('Es. Casa o Ufficio', 'E.g. Home or Office')"
                     maxlength="80"
                     required
-                    @input="form.label = ($event.target as HTMLInputElement).value"
+                    @input="changeLabel"
                 />
                 <CustomerFields v-model="form.values" v-bind="fieldSettings" name-scope="values" :errors="errors" />
                 <label class="flex w-fit items-center gap-2 text-sm text-zinc-900">

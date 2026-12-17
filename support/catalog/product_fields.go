@@ -43,6 +43,9 @@ type ProductFields struct {
 	English         *Translation                  `json:"english"`
 }
 
+const InvalidModelMessage = "Inserisci un codice modello valido, fino a 64 caratteri."
+const InvalidSlugMessage = "Usa lettere minuscole, numeri e trattini."
+
 func (f *ProductFields) Validate(ctx context.Context, id int64, variable, wasVariable bool) (db.Values, error) {
 	values, err := f.ValidateFields(ctx, variable, wasVariable)
 	if err != nil {
@@ -64,10 +67,10 @@ func (f *ProductFields) ValidateFields(ctx context.Context, variable, wasVariabl
 		checkTranslation(&invalid, "english.", *f.English, false)
 	}
 	if !ValidCode(f.Model) {
-		invalid.Add("model", "Inserisci un codice modello valido, fino a 64 caratteri.")
+		invalid.Add("model", InvalidModelMessage)
 	}
 	if !ValidSlug(f.Slug) {
-		invalid.Add("slug", "Usa lettere minuscole, numeri e trattini.")
+		invalid.Add("slug", InvalidSlugMessage)
 	}
 	if f.MinimumQuantity < 1 || f.MinimumQuantity > MaxQuantity {
 		invalid.Add("minimum_quantity", "Inserisci una quantità da 1 a 999999.")

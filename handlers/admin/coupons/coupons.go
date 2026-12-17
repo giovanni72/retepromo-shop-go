@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/handlers/admin/livevalidation"
 	"app/models"
 	"app/support/adminaccess"
 	"app/support/catalog"
@@ -38,6 +39,9 @@ type filters struct {
 	Search string `json:"q"`
 	Status string `json:"status"`
 }
+
+const invalidCodeMessage = "Usa fino a 40 lettere, numeri, trattini o underscore, iniziando con una lettera o un numero."
+const invalidValueMessage = "Inserisci un importo positivo o una percentuale fino al 100%."
 
 func readFilters(r *web.Request) (filters, error) {
 	var filter filters
@@ -163,18 +167,30 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 	return id, err
 }
 
+func discountValue(kind, raw string) (int64, bool) {
+	value, valid := catalog.PriceCents(raw)
+	return value, valid && value > 0 && (kind != "percent" || value <= 10000)
+}
+
+func checkDiscount(r *web.Request) *web.Response {
+	var form input
+	return web.Fail(r.ValidateInto(&form,
+		livevalidation.Text(&form.Code, invalidCodeMessage, func(code string) bool { _, ok := coupons.Normalize(code); return ok }),
+		livevalidation.Text(&form.Value, invalidValueMessage, func(value string) bool { _, ok := discountValue(form.Kind, value); return ok })))
+}
+
 func (form input) validated() (string, int64, *string, error) {
 	var invalid validation.Errors
 	code, validCode := coupons.Normalize(form.Code)
 	if !validCode {
-		invalid.Add("code", "Usa fino a 40 lettere, numeri, trattini o underscore, iniziando con una lettera o un numero.")
+		invalid.Add("code", invalidCodeMessage)
 	}
 	if form.Kind != "fixed" && form.Kind != "percent" {
 		invalid.Add("kind", "Scegli un tipo di sconto.")
 	}
-	value, valid := catalog.PriceCents(form.Value)
-	if !valid || value <= 0 || (form.Kind == "percent" && value > 10000) {
-		invalid.Add("value", "Inserisci un importo positivo o una percentuale fino al 100%.")
+	value, valid := discountValue(form.Kind, form.Value)
+	if !valid {
+		invalid.Add("value", invalidValueMessage)
 	}
 	var expires *string
 	if form.ExpiresOn != "" {

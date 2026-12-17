@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref, watch } from 'vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
@@ -35,6 +35,21 @@ const kinds = [
     { value: 'fixed', label: 'Importo fisso' },
 ];
 const kind = ref(props.form.kind);
+const method = props.coupon.id ? 'put' : 'post';
+const codeCheck = useForm(method, props.action, { code: props.form.code }).setValidationTimeout(300);
+const valueCheck = useForm(method, props.action, { kind: kind.value, value: props.form.value }).setValidationTimeout(
+    300,
+);
+function checkCode(event: Event) {
+    codeCheck.code = (event.target as HTMLInputElement).value;
+    codeCheck.validate('code');
+}
+function checkValue(event?: Event) {
+    if (event) valueCheck.value = (event.target as HTMLInputElement).value;
+    valueCheck.kind = kind.value;
+    valueCheck.validate({ only: ['value'] });
+}
+watch(kind, () => checkValue());
 const error = (key: string) => props.issues?.[key]?.[0];
 const stale = error('revision') || error('currency');
 </script>
@@ -69,8 +84,9 @@ const stale = error('revision') || error('currency');
                     name="code"
                     label="Codice"
                     maxlength="40"
-                    :value="form.code"
-                    :error="error('code')"
+                    :value="codeCheck.code"
+                    @input="checkCode"
+                    :error="codeCheck.errors.code ?? (codeCheck.valid('code') ? undefined : error('code'))"
                     required
                 />
                 <FormSelect
@@ -87,8 +103,9 @@ const stale = error('revision') || error('currency');
                     label="Valore dello sconto"
                     inputmode="decimal"
                     :hint="'Percentuale o importo in ' + currency + ', secondo il tipo selezionato.'"
-                    :value="form.value"
-                    :error="error('value')"
+                    :value="valueCheck.value"
+                    @input="checkValue"
+                    :error="valueCheck.errors.value ?? (valueCheck.valid('value') ? undefined : error('value'))"
                     required
                 />
                 <FormInput

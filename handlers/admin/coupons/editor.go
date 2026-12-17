@@ -38,6 +38,9 @@ func UpdateFromEditor(r *web.Request) *web.Response {
 }
 
 func submit(r *web.Request, id int64) *web.Response {
+	if r.IsPrecognitive() {
+		return checkDiscount(r)
+	}
 	filter, err := readFilters(r)
 	if err != nil {
 		return web.Fail(err)

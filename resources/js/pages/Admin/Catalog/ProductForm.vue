@@ -225,6 +225,24 @@ const form = useForm(productData()).transform(({ copy, related, price, stock, pr
         category_ids: data.category_ids.filter((id) => id && id !== data.category_id),
     };
 });
+const modelCheck = useForm(editing ? 'put' : 'post', editing ? productUrl : path, { model: '' }).setValidationTimeout(
+    300,
+);
+const slugCheck = useForm(editing ? 'put' : 'post', editing ? productUrl : path, { slug: '' }).setValidationTimeout(
+    300,
+);
+function checkProduct(event: Event) {
+    const input = event.target as HTMLInputElement;
+    if (input.name === 'model') {
+        form.clearErrors('model');
+        modelCheck.model = input.value;
+        modelCheck.validate('model');
+    } else {
+        form.clearErrors('slug');
+        slugCheck.slug = input.value;
+        slugCheck.validate('slug');
+    }
+}
 const deletion = useForm({ confirm: false, revision: props.product.revision });
 const page = usePage();
 const digest = page.props.configuratorViews?.digest;
@@ -235,7 +253,11 @@ function updatePrinting(value: PrintAssignment) {
 const deletionIssue = computed(() => deletion.errors.confirm || page.props.errors.confirm);
 const errors = computed<Record<string, string | undefined>>(() => ({
     ...Object.fromEntries(Object.entries(props.editorIssues ?? {}).map(([field, messages]) => [field, messages[0]])),
+    ...(modelCheck.valid('model') ? { model: undefined } : {}),
+    ...(slugCheck.valid('slug') ? { slug: undefined } : {}),
     ...form.errors,
+    ...modelCheck.errors,
+    ...slugCheck.errors,
 }));
 const optionError = computed(
     () => Object.entries(errors.value).find(([field]) => fieldBelongsTo(field, 'option_ids'))?.[1],
@@ -422,6 +444,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             v-model="form.model"
                                             id="model"
                                             name="model"
+                                            @input="checkProduct"
                                             label="Codice modello"
                                             maxlength="64"
                                             :error="errors.model"
@@ -431,6 +454,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             v-model="form.slug"
                                             id="slug"
                                             name="slug"
+                                            @input="checkProduct"
                                             label="Slug"
                                             maxlength="160"
                                             :error="errors.slug"
