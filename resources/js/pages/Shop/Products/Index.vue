@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
-import { Form, Link } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { Form, Link, router } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import Button from '../../../components/Button.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import Icon from '../../../components/Icon.vue';
 import ProductCards from '../../../components/catalog/ProductCards.vue';
 import StorePageHead from '../../../components/catalog/StorePageHead.vue';
+import { useCatalogFilters } from '../../../composables/catalogFilters';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 import type {
     CatalogCard,
@@ -31,14 +32,16 @@ const props = defineProps<{
     basePath: string;
     scope: '' | 'brand' | 'category' | 'search';
 }>();
-const filters = ref({ ...props.filters });
-watch(
-    () => props.filters,
-    (value) => {
-        filters.value = { ...value };
-    },
-);
 const { path, text, locale } = useStoreLanguage();
+const { filters, shortTerm, listingQuery, listingUrl, search, apply, selectColor, clearTimer, pageSizeAction } =
+    useCatalogFilters(props, path);
+const enhanced = ref(false);
+let unsubscribe: (() => void) | undefined;
+onMounted(() => {
+    enhanced.value = true;
+    unsubscribe = router.on('start', clearTimer);
+});
+onUnmounted(() => unsubscribe?.());
 const heading = computed(() => props.selectedCategory ?? props.selectedBrand);
 const title = computed(() =>
     props.scope === 'search'
@@ -59,22 +62,6 @@ const hasFilters = computed(() =>
         props.filters.color,
     ),
 );
-function listingQuery(changes: { view?: 'grid' | 'list'; color?: string } = {}) {
-    const next = { ...props.filters, ...changes };
-    const query = new URLSearchParams();
-    if (props.scope !== 'search' && next.q) query.set('q', next.q);
-    if (props.scope !== 'category' && next.category) query.set('category', next.category);
-    if (props.scope !== 'brand' && next.brand) query.set('brand', next.brand);
-    if (next.available) query.set('available', 'true');
-    if (next.color) query.set('color', next.color);
-    if (changes.view || next.view === 'list') query.set('view', next.view);
-    return query;
-}
-function listingUrl(changes: { view?: 'grid' | 'list'; color?: string }) {
-    const query = listingQuery(changes);
-    query.set('per_page', String(props.products.per_page));
-    return path(props.basePath) + (query.size ? '?' + query : '');
-}
 const families: Record<string, { label: [string, string]; background: string }> = {
     white: { label: ['Bianco', 'White'], background: '#ffffff' },
     black: { label: ['Nero', 'Black'], background: '#111111' },
@@ -169,12 +156,12 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
         </ul>
     </details>
     <div class="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <Form
+        <form
             class="grid grid-cols-2 items-end gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:grid-cols-4 lg:grid-cols-1 lg:items-stretch"
             :aria-label="text('Filtri del catalogo', 'Catalogue filters')"
             method="get"
             :action="path('/search')"
-            :options="{ preserveScroll: true }"
+            @submit.prevent="apply(true)"
         >
             <h2 class="col-span-full text-sm font-semibold tracking-wide text-zinc-900 uppercase">
                 {{ text('Filtra', 'Filter') }}
@@ -190,6 +177,15 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                 <ModelInput
                     id="catalog-search"
                     v-model="filters.q"
+                    :hint="
+                        enhanced && shortTerm
+                            ? text(
+                                  'Premi Invio per cercare con meno di 3 caratteri.',
+                                  'Press Enter to search with fewer than 3 characters.',
+                              )
+                            : undefined
+                    "
+                    @update:model-value="search"
                     :label="text('Cerca prodotti', 'Search products')"
                     name="q"
                     type="search"
@@ -200,6 +196,7 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                 v-if="scope !== 'category'"
                 id="catalog-category"
                 v-model="filters.category"
+                @update:model-value="apply()"
                 name="category"
                 :label="text('Categoria', 'Category')"
                 :options="taxonomyOptions(categories, text('Tutte', 'All'), filters.category)"
@@ -208,15 +205,17 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                 v-if="scope !== 'brand'"
                 id="catalog-brand"
                 v-model="filters.brand"
+                @update:model-value="apply()"
                 name="brand"
                 :label="text('Marchio', 'Brand')"
                 :options="taxonomyOptions(brands, text('Tutti', 'All'), filters.brand)"
             />
             <input type="hidden" name="per_page" :value="products.per_page" />
-            <Button type="submit">{{ text('Filtra', 'Filter') }}</Button>
+            <Button v-if="!enhanced" type="submit">{{ text('Filtra', 'Filter') }}</Button>
             <label class="flex items-center gap-2 text-sm"
                 ><input
                     v-model="filters.available"
+                    @change="apply()"
                     type="checkbox"
                     name="available"
                     value="true"
@@ -238,9 +237,9 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                 <h3 id="catalog-colors" class="text-sm font-semibold text-zinc-900">{{ text('Colore', 'Colour') }}</h3>
                 <ul class="flex flex-wrap gap-1.5">
                     <li v-for="family in colors" :key="family">
-                        <Link
+                        <a
                             :href="listingUrl({ color: filters.color === family ? '' : family })"
-                            preserve-scroll
+                            @click.exact.prevent="selectColor(filters.color === family ? '' : family)"
                             :title="familyName(family)"
                             :aria-label="familyName(family)"
                             :aria-current="filters.color === family ? 'true' : undefined"
@@ -256,20 +255,20 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                                 class="size-6 rounded-full ring-1 ring-zinc-900/15 ring-inset"
                                 :style="{ background: families[family]?.background }"
                             />
-                        </Link>
+                        </a>
                     </li>
                 </ul>
                 <p v-if="filters.color" class="text-sm text-zinc-700">
                     {{ familyName(filters.color) }} ·
-                    <Link
+                    <a
                         :href="listingUrl({ color: '' })"
-                        preserve-scroll
+                        @click.exact.prevent="selectColor('')"
                         class="font-medium text-brand-800 hover:underline"
-                        >{{ text('Tutti i colori', 'All colours') }}</Link
+                        >{{ text('Tutti i colori', 'All colours') }}</a
                     >
                 </p>
             </section>
-        </Form>
+        </form>
         <div class="grid min-w-0 content-start gap-4">
             <div v-if="products.total" class="flex flex-wrap items-center justify-between gap-3">
                 <p class="text-sm text-zinc-600" role="status">
@@ -299,7 +298,7 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                         </Link>
                     </nav>
                     <Form
-                        :action="path(basePath)"
+                        :action="pageSizeAction"
                         method="get"
                         :options="{ preserveScroll: true }"
                         class="flex items-center gap-2 text-sm text-zinc-700"
