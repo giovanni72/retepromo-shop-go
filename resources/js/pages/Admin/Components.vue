@@ -2,6 +2,23 @@
 import { Head, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import FilterActions from '../../components/admin/FilterActions.vue';
+import ProductThumbnail from '../../components/admin/ProductThumbnail.vue';
+import RichEditor from '../../components/admin/RichEditor.vue';
+import ButtonLink from '../../components/ButtonLink.vue';
+import ColorChoices from '../../components/catalog/ColorChoices.vue';
+import ColorSwatch from '../../components/catalog/ColorSwatch.vue';
+import FormCheckbox from '../../components/FormCheckbox.vue';
+import FormFile from '../../components/FormFile.vue';
+import FormMultiSelect from '../../components/FormMultiSelect.vue';
+import FormSwitch from '../../components/FormSwitch.vue';
+import FormTextarea from '../../components/FormTextarea.vue';
+import Icon from '../../components/Icon.vue';
+import ImageField from '../../components/media/ImageField.vue';
+import PasswordFields from '../../components/PasswordFields.vue';
+import { iconPaths, type IconName } from '../../components/icons';
+import { previewUrl } from '../../types/media';
+import shopper from './shopper.svg';
 import Accordion, { type AccordionItem } from '../../components/Accordion.vue';
 import Alert from '../../components/Alert.vue';
 import Badge from '../../components/Badge.vue';
@@ -126,6 +143,33 @@ const priceModes = [
     { value: 'markup', label: 'Ricarico', icon: 'trend-up', description: 'Aumenta il prezzo di listino' },
 ] as const;
 const viewMode = ref('grid');
+const notifications = ref(true);
+const confirmed = ref(false);
+const selectedStatuses = ref(['Bozza']);
+const notes = ref('');
+const description = ref('<p>Shopper in <strong>cotone naturale</strong> con manici lunghi.</p>');
+const productImage = ref(shopper);
+const colors = [
+    { name: 'Mare', hex_codes: ['#126578'] },
+    { name: 'Sabbia', hex_codes: ['#efdcb8'] },
+    { name: 'Mare e sabbia', hex_codes: ['#126578', '#efdcb8'] },
+    { name: 'Tricolore', hex_codes: ['#00875a', '#ffffff', '#ce2939'] },
+].map(({ name, hex_codes }, i) => ({
+    id: i + 1,
+    name,
+    sort_order: i,
+    swatch: { code: String(i + 1), hex_codes, image: '' },
+}));
+const color = ref('1');
+const filtersOpen = ref(false);
+const completedOnly = ref(false);
+const filteredOrders = ref(orders);
+const iconSearch = ref('');
+const icons = (Object.keys(iconPaths) as IconName[]).sort();
+const visibleIcons = computed(() =>
+    icons.filter((name) => name.toLowerCase().includes(iconSearch.value.trim().toLowerCase())),
+);
+
 const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 </script>
 
@@ -228,6 +272,9 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
         <p v-if="buttonStatus" role="status" class="text-sm text-zinc-600">{{ buttonStatus }}</p>
     </Card>
 
+    <Card title="Link a pulsante"
+        ><ButtonLink href="/admin/components#icone" icon="layers">Vai alle icone</ButtonLink></Card
+    >
     <Card title="Tabella">
         <DataTable :columns="orderColumns" :rows="orders" row-key="code" caption="Ultimi ordini">
             <template #cell-code="{ value }">
@@ -386,6 +433,26 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
         </Accordion>
     </Card>
 
+    <div class="grid gap-5 lg:grid-cols-2">
+        <Card id="switch" title="Switch">
+            <div class="flex flex-col gap-2">
+                <FormSwitch v-model="notifications" label="Notifiche email" />
+                <FormSwitch :model-value="true" label="Avvisi di sistema" disabled />
+                <FormSwitch :model-value="false" label="Notifiche SMS" disabled />
+            </div>
+        </Card>
+        <Card title="Checkbox">
+            <div class="grid gap-4 text-sm">
+                <label class="flex items-center gap-2"
+                    ><FormCheckbox v-model="confirmed" /> Confermo la selezione</label
+                >
+                <label class="flex items-center gap-2"><FormCheckbox danger /> Elimina la bozza</label>
+                <label class="flex items-center gap-2 text-zinc-500"
+                    ><FormCheckbox checked disabled /> Opzione obbligatoria</label
+                >
+            </div>
+        </Card>
+    </div>
     <Card title="Campi di input">
         <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             <FormInput id="example-input" label="Nome" placeholder="Mario Rossi" />
@@ -419,5 +486,116 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                 disabled
             />
         </div>
+    </Card>
+
+    <div class="grid gap-5 lg:grid-cols-2">
+        <Card title="Selezione multipla">
+            <FormMultiSelect
+                id="demo-statuses"
+                v-model="selectedStatuses"
+                label="Stati ordine"
+                :options="orderStatusOptions"
+                :size="3"
+                :hint="selectedStatuses.join(', ')"
+                :error="selectedStatuses.length ? undefined : 'Seleziona almeno uno stato.'"
+            />
+        </Card>
+        <Card title="Testo multilinea">
+            <div class="grid gap-4">
+                <FormTextarea
+                    id="demo-notes"
+                    v-model="notes"
+                    label="Note"
+                    :rows="3"
+                    :hint="notes.length + ' / 100'"
+                    :error="notes.length > 100 ? 'Usa al massimo 100 caratteri.' : undefined"
+                />
+                <FormTextarea
+                    id="demo-disabled"
+                    label="Note archiviate"
+                    value="Ordine consegnato."
+                    disabled
+                    :rows="2"
+                />
+            </div>
+        </Card>
+        <Card title="Password" description="Usa solo dati di prova.">
+            <div class="grid gap-4"><PasswordFields /></div>
+        </Card>
+        <Card title="Selezione file" description="Il file rimane sul dispositivo.">
+            <FormFile label="Allegato PDF" accept="application/pdf" />
+        </Card>
+    </div>
+    <Card title="Editor di testo">
+        <RichEditor id="demo-editor" v-model="description" label="Descrizione prodotto" rich :limit="2000" :rows="5" />
+    </Card>
+    <Card id="filtri" title="Azioni dei filtri">
+        <form
+            class="grid gap-4"
+            @submit.prevent="
+                filteredOrders = completedOnly ? orders.filter((order) => order.status === 'Completato') : orders
+            "
+        >
+            <FilterActions v-model="filtersOpen" :count="Number(completedOnly)" reset-href="/admin/components#filtri" />
+            <label v-show="filtersOpen" id="advanced-filters" class="flex items-center gap-2 text-sm"
+                ><FormCheckbox v-model="completedOnly" /> Solo ordini completati</label
+            >
+            <p aria-live="polite" class="text-sm">
+                Ordini trovati · {{ filteredOrders.length }} di {{ orders.length }}
+            </p>
+        </form>
+    </Card>
+    <div class="grid gap-5 lg:grid-cols-2">
+        <Card
+            title="Selezione immagine"
+            description="La selezione aggiorna solo la miniatura di prova. La libreria è quella del negozio."
+        >
+            <ImageField v-model="productImage" label="Immagine prodotto" />
+        </Card>
+        <Card title="Miniatura prodotto" description="Passa sulla miniatura o selezionala per ingrandirla.">
+            <div class="flex items-center gap-3 text-sm">
+                <ProductThumbnail :src="previewUrl(productImage)" name="Prodotto di prova" /> Prodotto di prova
+                <ProductThumbnail src="" name="Senza foto" /> Senza foto
+            </div>
+        </Card>
+        <Card title="Campioni colore">
+            <div class="grid gap-3">
+                <div v-for="item in colors" :key="item.id" class="flex items-center gap-3 text-sm">
+                    <ColorSwatch
+                        v-for="size in ['sm', 'card', 'md'] as const"
+                        :key="size"
+                        :size="size"
+                        :swatch="item.swatch"
+                    />
+                    {{ item.name }}
+                </div>
+            </div>
+        </Card>
+        <Card title="Selettore colore">
+            <div class="grid gap-4">
+                <ColorChoices v-model="color" name="demo-color" label="Colore" :values="colors" />
+                <ColorChoices model-value="2" name="demo-fixed" label="Colore bloccato" :values="colors" disabled />
+            </div>
+        </Card>
+    </div>
+    <Card id="icone" title="Icone">
+        <FormInput
+            id="icon-search"
+            :value="iconSearch"
+            @input="iconSearch = ($event.target as HTMLInputElement).value"
+            type="search"
+            label="Cerca per nome"
+            :hint="visibleIcons.length + ' di ' + icons.length"
+        />
+        <ul class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2">
+            <li
+                v-for="name in visibleIcons"
+                :key="name"
+                class="flex flex-col items-center gap-2 rounded-lg bg-zinc-50 p-3"
+            >
+                <Icon :name="name" /><code class="break-all text-xs">{{ name }}</code>
+            </li>
+        </ul>
+        <p v-if="!visibleIcons.length" class="text-sm">Nessuna icona trovata.</p>
     </Card>
 </template>
