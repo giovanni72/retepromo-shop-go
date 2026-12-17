@@ -88,7 +88,7 @@ const previewAddress = computed(() =>
 );
 const loadedPreview = shallowRef<{ url: string; totals: Totals | null }>();
 const enhanced = shallowRef(false);
-const discountedUnit = computed(() => {
+const quantityUnit = computed(() => {
     if (loadedPreview.value?.url === previewAddress.value) return loadedPreview.value.totals;
     const preview = props.unitPreview;
     if (preview && priceUrl(preview.variant_id, preview.quantity, preview.country) === previewAddress.value) {
@@ -188,12 +188,12 @@ const photo = computed(
 const original = computed(() => variant.value?.original ?? props.product.original);
 const price = computed(
     () =>
-        discountedUnit.value?.gross ??
+        quantityUnit.value?.gross ??
         variant.value?.totals.gross ??
         (!props.axes.length || props.variants.length ? props.product.totals.gross : undefined),
 );
 const details = computed(
-    () => discountedUnit.value ?? variant.value?.totals ?? (!props.axes.length ? props.product.totals : undefined),
+    () => quantityUnit.value ?? variant.value?.totals ?? (!props.axes.length ? props.product.totals : undefined),
 );
 const rate = computed(() =>
     new Intl.NumberFormat(locale.value, { maximumFractionDigits: 2 }).format(props.tariff.basis_points / 100),
@@ -531,7 +531,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                             text('Da ', 'From ')
                         }}</span
                         ><del
-                            v-if="original > price && !discountedUnit"
+                            v-if="original > price && !quantityUnit"
                             class="mr-2 text-base font-normal text-zinc-500"
                             >{{ money(original) }}</del
                         >{{ money(price) }}
@@ -550,8 +550,8 @@ function choosePhoto(event: MouseEvent, url: string) {
                             {{ text('IVA', 'VAT') }}</span
                         ><span v-if="variant"> · SKU {{ variant.sku }}</span>
                     </p>
-                    <p v-if="discountedUnit" class="basis-full text-xs font-medium text-mare-800">
-                        {{ text('Prezzo unitario con sconto quantità', 'Unit price with quantity discount') }}
+                    <p v-if="quantityUnit" class="basis-full text-xs font-medium text-mare-800">
+                        {{ text('Prezzo unitario per quantità', 'Unit price for this quantity') }}
                     </p>
                 </div>
                 <form

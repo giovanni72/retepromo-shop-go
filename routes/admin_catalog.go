@@ -181,7 +181,6 @@ func adminCatalog(route *routing.Router) {
 		route.Get("/customer-groups/new", customergroups.Create).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
 		route.Post("/customer-groups/new", customergroups.StoreFromEditor).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
 		route.Post("/customer-groups", customergroups.Store).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
-		route.Put("/customer-groups/guest", customergroups.UpdateGuest).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
 		route.Get("/customer-groups/{group}", customergroups.Edit).Middleware(adminaccess.RequireAny(adminaccess.CustomersRead))
 		route.Post("/customer-groups/{group}", customergroups.UpdateFromEditor).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
 		route.Post("/customer-groups/{group}/delete", customergroups.Destroy).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))

@@ -74,7 +74,14 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	user.Get("/en"+price+"&quantity=4&country=DE").AssertJSONPath("gross", 800)
 	user.Get(blueSelection+"&quantity=2").AssertProp("unitPreview.totals.gross", 900)
 
-	admin.PutJSON(groups+"/guest", map[string]any{"group_id": group}).AssertRedirect(groups)
+	editor := fmt.Sprintf("%s/%d", groups, group)
+	schedule := url.Values{
+		"group[name_it]": {"Rivenditori"}, "group[name_en]": {"Resellers"}, "group[revision]": {"1"},
+		"group[is_default]": {"true"}, "group[quantity_discounts_enabled]": {"true"},
+		"group[tiers][0][minimum_quantity]": {"4"}, "group[tiers][0][percentage]": {"10"},
+		"group[tiers][1][minimum_quantity]": {"6"}, "group[tiers][1][percentage]": {"20"},
+	}
+	admin.Post(editor, schedule).AssertRedirect(editor)
 	guest.Get(price + "&quantity=2").AssertOK().AssertJSON(nil)
 	guest.Get(price+"&quantity=4").AssertJSONPath("gross", 900)
 	guest.AssertDatabaseMissing("shop_carts", db.Values{"customer_id": nil})
@@ -103,13 +110,8 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	setPromotion("fixed", 950, false)
 	user.Get("/cart").AssertProp("quote.totals.gross", "3500")
 	setPromotion("fixed", 0, false)
-	editor := fmt.Sprintf("%s/%d", groups, group)
-	schedule := url.Values{
-		"group[name_it]": {"Rivenditori"}, "group[name_en]": {"Resellers"}, "group[revision]": {"2"},
-		"group[quantity_discounts_for_guests]": {"true"},
-		"group[tiers][0][minimum_quantity]":    {"4"}, "group[tiers][0][percentage]": {"10"},
-		"group[tiers][1][minimum_quantity]": {"6"}, "group[tiers][1][percentage]": {"20"},
-	}
+	schedule.Set("group[revision]", "2")
+	schedule.Del("group[quantity_discounts_enabled]")
 	admin.Post(editor, schedule).AssertRedirect(editor)
 	user.Get("/cart").AssertProp("quote.group_discount", "0").AssertProp("quote.totals.gross", "3900")
 	guest.Get(price + "&quantity=4").AssertOK().AssertJSON(nil)
@@ -120,6 +122,22 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	user.Get("/cart").AssertProp("quote.group_discount", "400").AssertProp("quote.totals.gross", "3500")
 	guest.Get(price+"&quantity=4").AssertJSONPath("gross", 900)
 
+	schedule.Set("group[revision]", "4")
+	schedule.Set("group[quantity_markup]", "true")
+	admin.Post(editor, schedule).AssertRedirect(editor)
+	admin.Get(editor).AssertProp("form.quantity_markup", true)
+	guest.Get(price + "&quantity=3").AssertJSON(nil)
+	guest.Get(price+"&quantity=4").AssertJSONPath("gross", 1100)
+	guest.Get(price+"&quantity=6").AssertJSONPath("gross", 1200)
+	guest.Get("/").AssertProp("featured.0.tiers.0.price_cents", 1100)
+	guest.Get("/products?q=merce-gruppi").AssertProp("products.data.0.tiers.0.price_cents", 1100)
+	user.Get("/cart").AssertProp("quote.group_markup", "400").AssertProp("quote.group_discount", "0").AssertProp("quote.totals.gross", "4300")
+	setPromotion("variant", 0, false)
+	guest.Get(price+"&quantity=4").AssertJSONPath("gross", 825)
+	setPromotion("fixed", 0, false)
+	schedule.Set("group[revision]", "5")
+	schedule.Del("group[quantity_markup]")
+	admin.Post(editor, schedule).AssertRedirect(editor)
 	const password = "cart-group-test-password!"
 	digest, err := hash.Make(admin.Context(), password)
 	if err != nil {
@@ -135,4 +153,25 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	guest.Get("/cart").AssertProp("quote.lines.0.quantity", 4).AssertProp("quote.lines.1.quantity", 2).
 		AssertProp("quote.lines.1.group_basis_points", 2000)
 	guest.AssertDatabaseMissing("shop_carts", db.Values{"customer_id": nil})
+
+	schedule.Set("group[revision]", "6")
+	schedule.Set("group[tiers][1][percentage]", "100,01")
+	admin.Post(editor, schedule).AssertUnprocessable().AssertProp("issues.tiers.0", "Inserisci percentuali da 0,01% a 100%.")
+	schedule.Set("group[quantity_markup]", "true")
+	schedule.Set("group[tiers][0][percentage]", "500")
+	schedule.Set("group[tiers][1][percentage]", "1000,50")
+	admin.Post(editor, schedule).AssertRedirect(editor)
+	admin.Get(editor).AssertProp("form.tiers.1.percentage", "1000,50")
+	anonymous := shop.NewBrowser()
+	anonymous.Get(price+"&quantity=4").AssertJSONPath("gross", 6000)
+	anonymous.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": yellowID, "quantity": 6}).AssertRedirect("/cart?country=IT")
+	anonymous.Get("/cart").AssertProp("quote.group_markup", "60030").AssertProp("quote.totals.gross", "66030")
+	schedule.Set("group[revision]", "7")
+	schedule.Set("group[tiers][1][percentage]", "9999999999")
+	admin.Post(editor, schedule).AssertRedirect(editor)
+	anonymous.Get("/cart").AssertProp("quote.totals.gross", "600000005940")
+	if _, err := db.Table("catalog_variants").WhereEq("id", yellowID).Update(admin.Context(), db.Values{"price_cents": int64(20000000000)}); err != nil {
+		t.Fatal(err)
+	}
+	anonymous.Get("/cart").AssertProp("quote.lines.0.issue", "Il totale della riga supera il limite supportato.")
 }

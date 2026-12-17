@@ -3,6 +3,7 @@ package productcustomizations
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"go.laravel.com/db"
 	"go.laravel.com/web"
@@ -170,7 +171,11 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 	}
 	in := protocol.Request{Operation: "quote", Catalog: snapshot, Minimum: p.MinimumQuantity, Packs: p.Packs, ManageStock: p.ManageStock, Existing: existing, Currency: tariff.Currency, PriceMode: tariff.PriceMode, DiscountBP: tier.BasisPoints}
 	for _, v := range variants {
-		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, Revision: v.Revision, UnitCents: promos[p.ID].Unit(v.PriceCents, v.ID, tier), Stock: v.Stock, InCart: inCart[v.ID], Quantity: quantities[v.ID]})
+		unit, valid := promos[p.ID].Unit(v.PriceCents, v.ID, tier)
+		if _, ok := tariff.CheckedLine(unit, quantities[v.ID]); !valid || !ok {
+			return reject(shoplocale.Text(r, "Il totale della riga supera il limite supportato.", "The line total exceeds the supported limit."))
+		}
+		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, Revision: v.Revision, UnitCents: unit, Stock: v.Stock, InCart: inCart[v.ID], Quantity: quantities[v.ID]})
 	}
 	result, err := services.From(r).Configurator.Active().Evaluate(r, in)
 	if err != nil {
@@ -188,7 +193,11 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 		if line.VariantID != v.ID || line.UnitCents != v.UnitCents || line.Quantity != v.Quantity {
 			return web.Abort(503)
 		}
-		goods += tariff.Line(line.UnitCents, line.Quantity).Gross
+		gross := tariff.Line(line.UnitCents, line.Quantity).Gross
+		if gross > math.MaxInt64-goods {
+			return reject(shoplocale.Text(r, "Il totale supera il limite supportato.", "The total exceeds the supported limit."))
+		}
+		goods += gross
 	}
 	offers := result.Offers
 	options := make([]selectionPrice, 0, len(offers))

@@ -246,6 +246,11 @@ func show(r *web.Request, native bool) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	owner := cart.RequestOwner(r)
+	group, err := owner.QuantitySchedule(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	related := []storefront.Card{}
 	query, err := catalog.PublicRelated(r, models.CatalogProduct{ID: item.ID, CategoryID: item.CategoryID, BrandID: item.BrandID, RelatedMode: item.RelatedMode})
 	if err != nil {
@@ -256,7 +261,7 @@ func show(r *web.Request, native bool) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if err := storefront.PrepareCards(r, related, tariff.Country, nil); err != nil {
+		if err := storefront.PrepareCards(r, related, tariff.Country, group.Tiers); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -268,11 +273,6 @@ func show(r *web.Request, native bool) *web.Response {
 	quantity := firstQuantity
 	if filter.Quantity != nil {
 		quantity = *filter.Quantity
-	}
-	owner := cart.RequestOwner(r)
-	group, err := owner.QuantitySchedule(r)
-	if err != nil {
-		return web.Fail(err)
 	}
 	var inCart map[int64]int
 	if item.ManageStock {

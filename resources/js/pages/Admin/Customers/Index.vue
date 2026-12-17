@@ -78,14 +78,13 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
     <Head :title="t('Clienti', 'Customers')" />
     <Card :title="t('Clienti registrati', 'Registered customers')">
         <template #actions>
-            <div class="flex flex-wrap gap-3 text-sm font-medium text-brand-800">
-                <Link v-if="allowed('customers.write')" :href="path + '/new'" class="hover:underline">
-                    {{ t('Nuovo cliente', 'New customer') }}
-                </Link>
-                <Link href="/admin/catalog/customer-groups" class="hover:underline">
-                    {{ t('Gruppi cliente', 'Customer groups') }}
-                </Link>
-            </div>
+            <Link
+                v-if="allowed('customers.write')"
+                :href="path + '/new'"
+                class="text-sm font-medium text-brand-800 hover:underline"
+            >
+                {{ t('Nuovo cliente', 'New customer') }}
+            </Link>
         </template>
         <form
             method="get"

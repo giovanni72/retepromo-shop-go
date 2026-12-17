@@ -124,4 +124,7 @@ var All = []db.Migration{
 	{Name: "2026_12_17_000114_configurator_quantity_layout", Run: configuratorQuantityLayout},
 	{Name: "2026_12_17_000115_product_details", Run: productDetails},
 	{Name: "2026_12_17_000116_product_promotions", Run: productPromotions},
+	{Name: "2026_12_17_000117_group_pricing", Run: groupPricing},
+	{Name: "2026_12_17_000118_group_markups", Run: groupMarkups},
+	{Name: "2026_12_17_000119_group_markup_amounts", Run: groupMarkupAmounts},
 }

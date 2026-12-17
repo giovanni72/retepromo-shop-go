@@ -2,6 +2,7 @@ package products
 
 import (
 	"context"
+	"math"
 
 	protocol "app/internal/configprotocol"
 	"app/services"
@@ -85,11 +86,19 @@ func quoteExamples(ctx context.Context, promo catalog.Promotion, p product, vari
 		if qty < 1 || qty > catalog.MaxQuantity {
 			return nil, nil
 		}
-		cost := promo.Unit(sample.PriceCents, sample.ID, group.TierFor(existing+int64(qty)))
-		gross := tariff.Line(cost, qty).Gross
+		cost, valid := promo.Unit(sample.PriceCents, sample.ID, group.TierFor(existing+int64(qty)))
+		amount, ok := tariff.CheckedLine(cost, qty)
+		if !valid || !ok || amount.Gross > math.MaxInt64-int64(qty)/2 {
+			continue
+		}
+		gross := amount.Gross
 		row := priceExample{Quantity: qty, Neutral: (gross + int64(qty)/2) / int64(qty)}
 		if cheapest := example.Cheapest; cheapest != nil {
-			row.Printed = new((gross + tariff.Line(cheapest.TotalCents, 1).Gross + int64(qty)/2) / int64(qty))
+			printing := tariff.Line(cheapest.TotalCents, 1).Gross
+			if printing > math.MaxInt64-gross-int64(qty)/2 {
+				continue
+			}
+			row.Printed = new((gross + printing + int64(qty)/2) / int64(qty))
 			row.Technique, row.Position = cheapest.Technique, cheapest.Position
 		}
 		data.Examples = append(data.Examples, row)

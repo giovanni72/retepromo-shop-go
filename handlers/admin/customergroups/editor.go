@@ -121,11 +121,11 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func deletionBlocked(ctx context.Context, id int64, settings customergroups.Settings) (string, error) {
+	if id == settings.BaseID {
+		return "Il gruppo base non può essere eliminato.", nil
+	}
 	if id == settings.DefaultID {
 		return "Imposta un altro gruppo predefinito prima di eliminare questo gruppo.", nil
-	}
-	if settings.GuestID != nil && id == *settings.GuestID {
-		return "Disattiva l’uso di questo gruppo per gli ospiti prima di eliminarlo.", nil
 	}
 	assigned, err := db.Table("customers").WhereEq("group_id", id).Exists(ctx)
 	if assigned && err == nil {
@@ -158,7 +158,7 @@ func render(r *web.Request, id int64, draft *input, issues validation.Errors) *w
 		}
 
 		form := input{NameIT: current.NameIT, NameEN: current.NameEN, Revision: &settings.Revision,
-			Enabled: &current.QuantityDiscountsEnabled, ForGuests: current.QuantityDiscountsForGuests}
+			Enabled: &current.QuantityDiscountsEnabled, Markup: current.QuantityMarkup}
 		for _, tier := range current.Tiers {
 			form.Tiers = append(form.Tiers, tierInput{int(tier.MinimumQuantity), fmt.Sprintf("%d,%02d", tier.BasisPoints/100, tier.BasisPoints%100)})
 		}
@@ -169,7 +169,7 @@ func render(r *web.Request, id int64, draft *input, issues validation.Errors) *w
 			issues.Add("revision", "I gruppi cliente sono cambiati. Riapri la scheda prima di salvare.")
 		}
 		return inertia.Props{"form": form, "group": current, "isDefault": id == settings.DefaultID,
-			"isGuestGroup": settings.GuestID != nil && *settings.GuestID == id, "deleteBlocked": deleteBlocked}, nil
+			"isBase": id == settings.BaseID, "deleteBlocked": deleteBlocked}, nil
 	})
 	if err != nil {
 		return web.Fail(err)

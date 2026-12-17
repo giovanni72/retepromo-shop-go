@@ -54,6 +54,7 @@ type Snapshot struct {
 	Locale           string            `json:"locale,omitempty"`
 	Details          *Details          `json:"checkout_details,omitempty"`
 	GroupName        string            `json:"group_name,omitempty"`
+	GroupMarkup      int64             `json:"group_markup,string,omitempty"`
 	GroupDiscount    int64             `json:"group_discount,string"`
 	Coupon           *coupons.Applied  `json:"coupon,omitempty"`
 	Name             string            `json:"name"`
@@ -165,7 +166,7 @@ func snapshotFromDetails(ctx context.Context, name, email string, addressFields,
 	}
 	return Snapshot{revisions: quote.revisions, Name: name, Email: email, Country: quote.Cart.Country,
 		Address: addressFields, Billing: billingFields, InvoiceRequested: invoice, Currency: quote.Currency, PriceMode: quote.PriceMode,
-		Lines: quote.Cart.Lines, Coupon: quote.Cart.Coupon, GroupName: quote.Cart.GroupName, GroupDiscount: quote.Cart.GroupDiscount, Shipping: shipping, Payment: payment, Totals: *quote.Totals}, nil
+		Lines: quote.Cart.Lines, Coupon: quote.Cart.Coupon, GroupName: quote.Cart.GroupName, GroupDiscount: quote.Cart.GroupDiscount, GroupMarkup: quote.Cart.GroupMarkup, Shipping: shipping, Payment: payment, Totals: *quote.Totals}, nil
 }
 
 func (s Snapshot) Digest() (string, error) {

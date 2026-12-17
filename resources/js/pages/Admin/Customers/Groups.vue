@@ -12,6 +12,7 @@ type Group = {
     name_en: string;
     tier_count: number;
     quantity_discounts_enabled: boolean;
+    quantity_markup: boolean;
 };
 
 defineProps<{
@@ -21,19 +22,19 @@ defineProps<{
     canWrite: boolean;
     notice?: string | null;
 }>();
-defineOptions({ layout: { title: 'Gruppi cliente' } });
+defineOptions({ layout: { title: 'Gruppi clienti' } });
 const path = '/admin/catalog/customer-groups';
 </script>
 
 <template>
-    <Head title="Gruppi cliente" />
+    <Head title="Gruppi clienti" />
     <Link href="/admin/catalog/customers" class="w-fit text-sm font-medium text-brand-800 hover:underline">
         Torna ai clienti
     </Link>
     <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
         {{ notice }}
     </p>
-    <Card title="Gruppi cliente">
+    <Card title="Gruppi clienti">
         <template #actions>
             <Link v-if="canWrite" :href="path + '/new'" class="text-sm font-semibold text-brand-800 hover:underline">
                 Nuovo gruppo
@@ -45,9 +46,9 @@ const path = '/admin/catalog/customer-groups';
             :columns="[
                 { key: 'name_it', label: 'Gruppo', rowHeader: true },
                 { key: 'id', label: 'Assegnazione' },
-                { key: 'tier_count', label: 'Sconti per quantità' },
+                { key: 'tier_count', label: 'Prezzi per quantità' },
             ]"
-            caption="Gruppi cliente"
+            caption="Gruppi clienti"
         >
             <template #cell-name_it="{ row: group }">
                 <Link :href="path + '/' + group.id" class="font-semibold text-brand-800 hover:underline">
@@ -63,7 +64,7 @@ const path = '/admin/catalog/customer-groups';
                 <span v-if="group.id !== defaultGroupID && group.id !== guestGroupID">Manuale</span>
             </template>
             <template #cell-tier_count="{ row: group }">
-                {{ group.quantity_discounts_enabled ? 'Attivi' : 'Disattivati' }}
+                {{ group.quantity_discounts_enabled ? (group.quantity_markup ? 'Ricarico' : 'Sconto') : 'Disattivati' }}
                 · {{ group.tier_count }} {{ group.tier_count === 1 ? 'fascia' : 'fasce' }}
             </template>
         </DataTable>

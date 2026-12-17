@@ -34,6 +34,7 @@ export type CartQuote = {
     totals: CartTotals;
     group_name: string;
     group_discount: string;
+    group_markup: string;
     coupon_code: string | null;
     coupon_error: string;
     coupon: { code: string; discount: string } | null;

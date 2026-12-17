@@ -72,6 +72,10 @@ func TestAdminOperationLogIsAtomicAppendOnlyAndPaginated(t *testing.T) {
 	client := tests.NewAdmin(t)
 	owner := client.Create(factories.User.State(factories.Admin))
 	admin := client.ActingAs(&owner)
+	before, err := db.Table("operation_events").Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	var categories []db.Values
 	for i := range 21 {
 		name := fmt.Sprintf("Test categoria %02d", i)
@@ -81,7 +85,7 @@ func TestAdminOperationLogIsAtomicAppendOnlyAndPaginated(t *testing.T) {
 		t.Fatal(err)
 	}
 	rejected := errors.New("operation rejected")
-	err := operationlog.Transaction(operationlog.WithActor(client.Context(), owner.ID), func(ctx context.Context) error {
+	err = operationlog.Transaction(operationlog.WithActor(client.Context(), owner.ID), func(ctx context.Context) error {
 		if err := db.Table("catalog_categories").Insert(ctx, db.Values{"name": "Annullata", "slug": "annullata"}); err != nil {
 			return err
 		}
@@ -91,7 +95,7 @@ func TestAdminOperationLogIsAtomicAppendOnlyAndPaginated(t *testing.T) {
 		t.Fatalf("want rollback, got %v", err)
 	}
 	client.AssertDatabaseMissing("catalog_categories", db.Values{"slug": "annullata"})
-	client.AssertDatabaseCount("operation_events", 22)
+	client.AssertDatabaseCount("operation_events", int(before)+len(categories))
 	for _, sql := range []string{
 		"UPDATE operation_events SET resource_key = 'changed'",
 		"DELETE FROM operation_events",

@@ -674,9 +674,14 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_17_000114_configurator_quantity_layout",
 		"2026_12_17_000115_product_details",
 		"2026_12_17_000116_product_promotions",
+		"2026_12_17_000117_group_pricing",
+		"2026_12_17_000118_group_markups",
+		"2026_12_17_000119_group_markup_amounts",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+ALTER TABLE shop_checkout_settings DROP COLUMN base_customer_group_id;
+ALTER TABLE customer_groups DROP COLUMN quantity_markup;
 ALTER TABLE catalog_variants DROP COLUMN special_cents;
 ALTER TABLE catalog_products DROP COLUMN promotion_mode,DROP COLUMN promotion_enabled,DROP COLUMN promotion_value,DROP COLUMN promotion_from,DROP COLUMN promotion_to,DROP COLUMN promotion_stack,DROP COLUMN promotion_badge;
 ALTER TABLE catalog_products DROP COLUMN ean, DROP COLUMN location, DROP COLUMN weight, DROP COLUMN sort_order, DROP COLUMN best_seller, DROP COLUMN promo;

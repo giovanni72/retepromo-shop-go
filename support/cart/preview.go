@@ -7,6 +7,7 @@ import (
 	"app/support/catalog"
 	"app/support/customergroups"
 	"app/support/fiscal"
+	"app/support/shoplocale"
 )
 
 func (o Owner) QuantitySchedule(ctx context.Context) (customergroups.Group, error) {
@@ -25,7 +26,10 @@ func (o Owner) PreviewUnit(ctx context.Context, group customergroups.Group, prod
 	if err != nil || tier.BasisPoints == 0 {
 		return nil, err
 	}
-	price := promo.Unit(unit, variantID, tier)
+	price, valid := promo.Unit(unit, variantID, tier)
+	if _, ok := tariff.CheckedLine(price, addition); !valid || !ok {
+		return nil, catalog.Invalid("quantity", shoplocale.Text(ctx, "Il totale della riga supera il limite supportato.", "The line total exceeds the supported limit."))
+	}
 	if price == promo.Price(unit, variantID) {
 		return nil, nil
 	}

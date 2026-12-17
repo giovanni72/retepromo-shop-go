@@ -2,6 +2,7 @@ package fiscal
 
 import (
 	"context"
+	"math"
 	"slices"
 
 	"go.laravel.com/db"
@@ -119,6 +120,22 @@ type Totals struct {
 	Net   int64 `json:"net"`
 	Tax   int64 `json:"tax"`
 	Gross int64 `json:"gross"`
+}
+
+// CheckedLine verifies the extended price and the actual tax before adding it.
+func (t Tariff) CheckedLine(unit int64, quantity int) (Totals, bool) {
+	if unit < 0 || quantity <= 0 || unit > math.MaxInt64/int64(quantity) {
+		return Totals{}, false
+	}
+	amount := unit * int64(quantity)
+	if t.PriceMode == Inclusive {
+		return t.Line(unit, quantity), true
+	}
+	tax := roundedRatio(amount, t.BasisPoints, 10000)
+	if tax > math.MaxInt64-amount {
+		return Totals{}, false
+	}
+	return Totals{Net: amount, Tax: tax, Gross: amount + tax}, true
 }
 
 // Line rounds once on the line total. The quotient keeps multiplication within int64 for catalog-sized inputs.

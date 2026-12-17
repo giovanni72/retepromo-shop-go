@@ -243,6 +243,7 @@ type Line struct {
 type Quote struct {
 	ChangedPriceIDs []int64          `json:"changed_price_ids,omitempty"`
 	GroupName       string           `json:"group_name"`
+	GroupMarkup     int64            `json:"group_markup,string"`
 	GroupDiscount   int64            `json:"group_discount,string"`
 	Coupon          *coupons.Applied `json:"coupon"`
 	CouponError     string           `json:"coupon_error"`
@@ -433,20 +434,33 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		}
 		tier := group.TierFor(quantityByProduct[item.ProductID])
 		price, overridden := terms.Prices[item.ConfiguredKey()]
+		unitValid := true
 		if !overridden {
 			promo := offer.Promotion
 			base := offer.UnitCents
-			unit := promo.Unit(base, item.VariantID, tier)
-			if unit < tier.Unit(base) {
+			unit, valid := promo.Unit(base, item.VariantID, tier)
+			unitValid = valid
+			ordinary, ok := tier.Unit(base)
+			if !ok || unit < ordinary {
 				base = promo.Price(base, item.VariantID)
 				if !promo.PromotionStack {
 					line.excludeCoupon = true
-					tier.BasisPoints = 0
+					if tier.BasisPoints > 0 {
+						tier.BasisPoints = 0
+					}
 				}
 			}
 			price = LinePrice{unit, base, tier.BasisPoints, group.NameIT}
 		}
-		totals := Totals(tariff.Line(price.UnitCents, item.Quantity))
+		amount, valid := tariff.CheckedLine(price.UnitCents, item.Quantity)
+		if !unitValid || !valid {
+			if line.Issue == "" {
+				line.Issue = shoplocale.Text(ctx, "Il totale della riga supera il limite supportato.", "The line total exceeds the supported limit.")
+			}
+			quote.Lines = append(quote.Lines, line)
+			continue
+		}
+		totals := Totals(amount)
 		line.Totals = &totals
 		line.TaxClassID, line.BasisPoints, line.RateName, line.PriceMode = offer.TaxClassID, tariff.BasisPoints, tariff.RateName, tariff.PriceMode
 		line.ZoneName = tariff.ZoneName
@@ -524,7 +538,7 @@ func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tarif
 
 	var gross int64
 	for _, lines := range groups {
-		next, discount, name := gross, q.GroupDiscount, q.GroupName
+		next, discount, markup, name := gross, q.GroupDiscount, q.GroupMarkup, q.GroupName
 		valid := true
 		for _, line := range lines {
 			if line.Issue != "" {
@@ -539,7 +553,10 @@ func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tarif
 			}
 			next += line.Gross + line.printFee.Gross
 			before := rates[line.TaxClassID].Line(line.OriginalUnitCents, line.Quantity)
-			if saving := before.Gross - line.Gross; saving > 0 {
+			if saving := before.Gross - line.Gross; saving < 0 {
+				markup -= saving
+				name = line.groupName
+			} else if saving > 0 {
 				if saving > math.MaxInt64-discount {
 					line.Issue = shoplocale.Text(ctx, "Lo sconto supera il limite supportato.", "The discount exceeds the supported limit.")
 					valid = false
@@ -550,7 +567,7 @@ func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tarif
 			}
 		}
 		if valid {
-			gross, q.GroupDiscount, q.GroupName = next, discount, name
+			gross, q.GroupDiscount, q.GroupMarkup, q.GroupName = next, discount, markup, name
 			continue
 		}
 		for _, line := range lines {

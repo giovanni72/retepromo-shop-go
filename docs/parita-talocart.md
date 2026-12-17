@@ -334,9 +334,12 @@ Riferimento in `base/crates/web/src/attributes.rs` e
 I gruppi cliente hanno una lista paginata e schede dedicate con nomi tradotti,
 protezione contro modifiche obsolete ed eliminazione vincolata alle
 assegnazioni. Il gruppo predefinito vale per le nuove registrazioni e viene
-proposto nella creazione amministrativa. Gli sconti per quantità possono
-essere sospesi mantenendo le fasce. Il gruppo predefinito può estendere le
-fasce agli ospiti. La migrazione conserva il gruppo ospiti già configurato.
+proposto nella creazione amministrativa. Gli ospiti usano sempre i prezzi
+del gruppo predefinito. Il gruppo base **Clienti default** resta protetto
+dall’eliminazione anche quando si sceglie un altro gruppo predefinito.
+Ogni gruppo può applicare sconti fino al 100% oppure ricarichi senza tetto commerciale in un
+massimo di 30 fasce. Disattivando le variazioni si conservano le fasce.
+Il ricarico si calcola sul prezzo promozionale quando presente. Il controllo monetario considera quantità e IVA della riga.
 Riferimento in `base/crates/web/src/customer_groups.rs` e
 `base/crates/platform/src/identity/customer_groups.rs`.
 
@@ -845,7 +848,7 @@ Nell’editor, **Usa come principale** scambia la foto della galleria con la
 precedente immagine principale. **Salva prodotto** applica lo scambio.
 
 Il prezzo unitario in scheda prodotto applica le fasce quantità del gruppo
-cliente o del gruppo ospiti. La soglia considera anche i pezzi dello stesso
+cliente o, per gli ospiti, del gruppo predefinito. La soglia considera anche i pezzi dello stesso
 prodotto già nel carrello, comprese le altre varianti. Il prezzo include
 l’IVA del paese selezionato. Il coupon si calcola sul carrello.
 

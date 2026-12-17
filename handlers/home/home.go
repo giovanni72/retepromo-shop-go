@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/support/cart"
 	"app/support/catalog"
 	"app/support/storecontent"
 	"app/support/storefront"
@@ -25,7 +26,11 @@ func Show(r *web.Request) *web.Response {
 	}
 	featured := []storefront.Card{}
 	if identity.ShowFeatured {
-		featured, err = storefront.Featured(r, locale)
+		group, err := cart.RequestOwner(r).QuantitySchedule(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		featured, err = storefront.Featured(r, locale, group.Tiers)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -35,5 +40,5 @@ func Show(r *web.Request) *web.Response {
 		name = config.From(r).App.Name
 	}
 	return inertia.Render("Home", inertia.Props{"banners": banners, "featured": featured, "showFeatured": identity.ShowFeatured,
-		"home": identity.Copy(name, locale, identity.Primary), "publicOrigin": storefront.Origin(r)})
+		"home": identity.Copy(name, locale, identity.Primary), "publicOrigin": storefront.Origin(r)}).WithHeader("Cache-Control", "private, no-store")
 }

@@ -98,7 +98,7 @@ func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.Table("shop_checkout_settings").WhereEq("id", 1).Update(ctx, db.Values{"guest_group_id": group}); err != nil {
+	if _, err := db.Table("shop_checkout_settings").WhereEq("id", 1).Update(ctx, db.Values{"default_customer_group_id": group}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(ctx, db.Values{"description": "  Cotone\n\npettinato  "}); err != nil {

@@ -2,7 +2,9 @@ package customergroups
 
 import (
 	"context"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -20,13 +22,13 @@ const path = "/admin/catalog/customer-groups"
 const maxTiers = 30
 
 type input struct {
-	NameIT    string      `json:"name_it"`
-	NameEN    string      `json:"name_en"`
-	Default   bool        `json:"is_default"`
-	Enabled   *bool       `json:"quantity_discounts_enabled"`
-	ForGuests bool        `json:"quantity_discounts_for_guests"`
-	Tiers     []tierInput `json:"tiers"`
-	Revision  *int64      `json:"revision"`
+	NameIT   string      `json:"name_it"`
+	NameEN   string      `json:"name_en"`
+	Default  bool        `json:"is_default"`
+	Enabled  *bool       `json:"quantity_discounts_enabled"`
+	Markup   bool        `json:"quantity_markup"`
+	Tiers    []tierInput `json:"tiers"`
+	Revision *int64      `json:"revision"`
 }
 
 type tierInput struct {
@@ -50,7 +52,7 @@ func Index(r *web.Request) *web.Response {
 		if err != nil {
 			return nil, err
 		}
-		return inertia.Props{"groups": groups.WithQueryString(), "guestGroupID": settings.GuestID, "defaultGroupID": settings.DefaultID}, nil
+		return inertia.Props{"groups": groups.WithQueryString(), "guestGroupID": settings.DefaultID, "defaultGroupID": settings.DefaultID}, nil
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -119,12 +121,8 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 			return 0, err
 		}
 
-		guest := current.QuantityDiscountsForGuests
-		if native {
-			guest = form.ForGuests
-		}
 		values := db.Values{"name_it": form.NameIT, "name_en": form.NameEN,
-			"quantity_discounts_enabled": enabled, "quantity_discounts_for_guests": guest}
+			"quantity_discounts_enabled": enabled, "quantity_markup": form.Markup}
 		if id == 0 {
 			id, err = customergroups.Groups.InsertGetID(ctx, values)
 		} else {
@@ -145,21 +143,22 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 			}
 		}
 
-		if native {
-			switch {
-			case form.Default && settings.DefaultID != id:
-				settings.DefaultID, settings.GuestID = id, nil
-				if guest {
-					settings.GuestID = &id
-				}
-			case settings.DefaultID == id && guest:
-				settings.GuestID = &id
-			case !guest && settings.GuestID != nil && *settings.GuestID == id:
-				settings.GuestID = nil
-			}
+		if native && form.Default {
+			settings.DefaultID = id
 		}
 		return id, updateSettings(ctx, settings)
 	})
+}
+
+var percentagePattern = regexp.MustCompile(`^[0-9]{1,17}([.,][0-9]{1,2})?$`)
+
+func percentagePoints(value string) (int64, bool) {
+	if !percentagePattern.MatchString(value) {
+		return 0, false
+	}
+	whole, fraction, _ := strings.Cut(strings.Replace(value, ",", ".", 1), ".")
+	points, err := strconv.ParseInt(whole+(fraction + "00")[:2], 10, 64)
+	return points, err == nil
 }
 
 func validate(form input, enabled bool) ([]db.Values, error) {
@@ -170,14 +169,26 @@ func validate(form input, enabled bool) ([]db.Values, error) {
 	case len(form.Tiers) > maxTiers:
 		invalid.Add("tiers", "Puoi configurare fino a 30 fasce.")
 	case enabled && len(form.Tiers) == 0:
-		invalid.Add("tiers", "Aggiungi almeno una fascia per attivare gli sconti.")
+		if form.Markup {
+			invalid.Add("tiers", "Aggiungi almeno una fascia per attivare i ricarichi.")
+		} else {
+			invalid.Add("tiers", "Aggiungi almeno una fascia per attivare gli sconti.")
+		}
 	}
 	seen := map[int]bool{}
 	rows := make([]db.Values, 0, len(form.Tiers))
 	for _, tier := range form.Tiers {
-		rate, valid := catalog.PriceCents(tier.Percentage)
-		if !valid || rate < 1 || rate > 10000 || tier.MinimumQuantity < 1 || tier.MinimumQuantity > catalog.MaxQuantity || seen[tier.MinimumQuantity] {
-			invalid.Add("tiers", "Usa quantità distinte da 1 a 999999 e sconti maggiori di 0 fino al 100%.")
+		rate, valid := percentagePoints(tier.Percentage)
+		if !valid || rate < 1 {
+			invalid.Add("tiers", "Inserisci una percentuale positiva con al massimo due decimali.")
+			break
+		}
+		if !form.Markup && rate > 10000 {
+			invalid.Add("tiers", "Inserisci percentuali da 0,01% a 100%.")
+			break
+		}
+		if tier.MinimumQuantity < 1 || tier.MinimumQuantity > catalog.MaxQuantity || seen[tier.MinimumQuantity] {
+			invalid.Add("tiers", "Usa quantità distinte da 1 a 999999.")
 			break
 		}
 		seen[tier.MinimumQuantity] = true
@@ -212,44 +223,6 @@ func checkNames(ctx context.Context, group customergroups.Group, form input) err
 	return nil
 }
 
-func UpdateGuest(r *web.Request) *web.Response {
-	form, err := r.Bind[struct {
-		GroupID *int64 `json:"group_id"`
-	}]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	err = db.Transaction(r, func(ctx context.Context) error {
-		settings, err := lockSettings(ctx, models.CurrentUser(r))
-		if err != nil {
-			return err
-		}
-		if settings.GuestID != nil {
-			if _, err := customergroups.Groups.WhereEq("id", *settings.GuestID).Update(ctx,
-				db.Values{"quantity_discounts_for_guests": false}); err != nil {
-				return err
-			}
-		}
-		if form.GroupID != nil {
-			count, err := customergroups.Groups.WhereEq("id", *form.GroupID).Update(ctx,
-				db.Values{"quantity_discounts_for_guests": true})
-			if err != nil {
-				return err
-			}
-			if count != 1 {
-				return catalog.Invalid("group_id", "Scegli un gruppo esistente.")
-			}
-		}
-		settings.GuestID = form.GroupID
-		return updateSettings(ctx, settings)
-	})
-	if err != nil {
-		return web.Fail(err)
-	}
-	inertia.Flash(r, "toast", "Gruppo per gli ospiti salvato.")
-	return web.RedirectRoute("catalog.customer-groups")
-}
-
 func lockSettings(ctx context.Context, user *models.User) (customergroups.Settings, error) {
 	if _, err := adminaccess.LockActor(ctx, user, adminaccess.CustomersWrite); err != nil {
 		return customergroups.Settings{}, err
@@ -262,8 +235,8 @@ func lockSettings(ctx context.Context, user *models.User) (customergroups.Settin
 
 func updateSettings(ctx context.Context, settings customergroups.Settings) error {
 	_, err := customergroups.Configuration.Update(ctx, db.Values{
-		"default_customer_group_id": settings.DefaultID, "guest_group_id": settings.GuestID,
-		"customer_group_revision": settings.Revision + 1,
+		"default_customer_group_id": settings.DefaultID,
+		"customer_group_revision":   settings.Revision + 1,
 	})
 	return err
 }

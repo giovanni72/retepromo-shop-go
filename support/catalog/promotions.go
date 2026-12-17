@@ -64,7 +64,8 @@ func ActivePromotions(ctx context.Context, ids []int64) (map[int64]Promotion, er
 func (p Promotion) Price(base, variant int64) int64 {
 	switch p.PromotionMode {
 	case "percent":
-		return max(min(base, 1), customergroups.Tier{BasisPoints: p.PromotionValue}.Unit(base))
+		discounted, _ := (customergroups.Tier{BasisPoints: p.PromotionValue}).Unit(base)
+		return max(min(base, 1), discounted)
 	case "fixed":
 		if p.PromotionValue > 0 {
 			return min(base, p.PromotionValue)
@@ -77,12 +78,13 @@ func (p Promotion) Price(base, variant int64) int64 {
 	return base
 }
 
-func (p Promotion) Unit(base, variant int64, tier customergroups.Tier) int64 {
+func (p Promotion) Unit(base, variant int64, tier customergroups.Tier) (int64, bool) {
 	special := p.Price(base, variant)
-	if p.PromotionStack {
+	if p.PromotionStack || tier.BasisPoints < 0 {
 		return tier.Unit(special)
 	}
-	return min(special, tier.Unit(base))
+	unit, ok := tier.Unit(base)
+	return min(special, unit), ok
 }
 
 func (p Promotion) Badge(base, special int64) int64 {

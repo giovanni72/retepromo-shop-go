@@ -140,17 +140,28 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         icon: 'cart',
         children: [
             { label: t('Ordini', 'Orders'), href: '/admin/orders', permission: ['orders.read'] },
-            { label: t('Clienti', 'Customers'), href: '/admin/catalog/customers', permission: ['customers.read'] },
-            {
-                label: t('Campi cliente', 'Customer fields'),
-                href: '/admin/settings/customer-fields',
-                permission: ['settings.read'],
-            },
             { label: t('Coupon', 'Coupons'), href: '/admin/settings/coupons', permission: ['settings.read'] },
             {
                 label: t('Spedizioni e pagamenti', 'Shipping and payments'),
                 href: '/admin/catalog/checkout-methods',
                 permission: ['settings.read'],
+            },
+        ],
+    },
+    {
+        label: t('Clienti', 'Customers'),
+        icon: 'users',
+        children: [
+            { label: t('Clienti', 'Customers'), href: '/admin/catalog/customers', permission: ['customers.read'] },
+            {
+                label: t('Campi clienti', 'Customer fields'),
+                href: '/admin/settings/customer-fields',
+                permission: ['settings.read'],
+            },
+            {
+                label: t('Gruppi clienti', 'Customer groups'),
+                href: '/admin/catalog/customer-groups',
+                permission: ['customers.read'],
             },
         ],
     },

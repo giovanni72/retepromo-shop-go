@@ -24,12 +24,12 @@ func TestAdminCustomerGroupEditorVerifiesRevisionAndProtectsAssignments(t *testi
 	const email = "customer-group-native@example.test"
 	existing := createVerifiedCustomer(t, shop, "original-customer-group@example.test", models.PrivateCustomer)
 	admin.Get(groups).AssertProp("groups.data.0.tier_count", 0).AssertProp("defaultGroupID", 1)
+	admin.Get(groups+"/1").AssertProp("form.name_it", "Clienti default").AssertProp("isBase", true)
 	admin.Get(newGroup).AssertInertia("Admin/Customers/GroupEditor").AssertProp("form.revision", 0)
 
 	form := url.Values{
 		"group[name_it]": {"Installatori"}, "group[name_en]": {"Installers"}, "group[revision]": {"0"},
 		"group[is_default]": {"true"}, "group[quantity_discounts_enabled]": {"true"},
-		"group[quantity_discounts_for_guests]": {"true"},
 	}
 	admin.Post(newGroup, form).AssertUnprocessable().AssertProp("issues.tiers.0", "Aggiungi almeno una fascia per attivare gli sconti.")
 	form.Set("add_tier", "true")
@@ -43,6 +43,7 @@ func TestAdminCustomerGroupEditorVerifiesRevisionAndProtectsAssignments(t *testi
 	editor := fmt.Sprintf("%s/%d", groups, group)
 	admin.Get(groups).AssertProp("defaultGroupID", group).AssertProp("guestGroupID", group).
 		AssertProp("groups.data.1.tier_count", 1)
+	admin.Post(groups+"/1/delete", url.Values{"revision": {"1"}, "confirm": {"true"}}).AssertUnprocessable().AssertProp("issues.delete.0", "Il gruppo base non può essere eliminato.")
 	admin.Get("/admin/catalog/customers/new").AssertProp("groupID", group)
 
 	password := "Native-registration-password!"
@@ -60,7 +61,7 @@ func TestAdminCustomerGroupEditorVerifiesRevisionAndProtectsAssignments(t *testi
 	form.Set("group[name_it]", "Nome non salvato")
 	admin.Post(editor, form).AssertStatus(http.StatusConflict).AssertProp("form.name_it", "Nome non salvato")
 	form.Set("group[revision]", "1")
-	form.Set("group[name_it]", "Clienti")
+	form.Set("group[name_it]", "Clienti default")
 	admin.Post(editor, form).AssertUnprocessable().AssertProp("issues.name_it.0", "Esiste già un gruppo con questo nome.")
 	form.Set("group[name_it]", "Installatori")
 	admin.WithoutRedirects().Post(editor, form).AssertStatus(http.StatusSeeOther).AssertRedirect(editor)
@@ -79,9 +80,9 @@ func TestAdminCustomerGroupEditorVerifiesRevisionAndProtectsAssignments(t *testi
 
 	oldDefault := groups + "/1"
 	admin.Post(oldDefault, url.Values{
-		"group[name_it]": {"Clienti"}, "group[name_en]": {"Customers"}, "group[revision]": {"2"}, "group[is_default]": {"true"},
+		"group[name_it]": {"Clienti default"}, "group[name_en]": {"Customers"}, "group[revision]": {"2"}, "group[is_default]": {"true"},
 	}).AssertRedirect(oldDefault)
-	admin.Get(groups).AssertProp("defaultGroupID", 1).AssertProp("guestGroupID", nil)
+	admin.Get(groups).AssertProp("defaultGroupID", 1).AssertProp("guestGroupID", 1)
 	remove := url.Values{"revision": {"3"}, "confirm": {"true"}}
 	admin.Post(editor+"/delete", remove).AssertUnprocessable().
 		AssertProp("issues.delete.0", "Assegna i clienti del gruppo a un altro gruppo prima di eliminarlo.")

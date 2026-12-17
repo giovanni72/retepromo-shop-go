@@ -164,12 +164,19 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 		}
 		row.Tiers = make([]CardTier, 0, len(tiers))
 		for j := len(tiers) - 1; j >= 0; j-- {
-			if tiers[j].BasisPoints > 0 {
-				cost := min(special, tiers[j].Unit(row.PriceCents))
-				if promo.PromotionStack {
-					cost = tiers[j].Unit(special)
+			if tiers[j].BasisPoints != 0 {
+				source := row.PriceCents
+				if promo.PromotionStack || tiers[j].BasisPoints < 0 {
+					source = special
 				}
-				if cost < special {
+				cost, valid := tiers[j].Unit(source)
+				if !valid {
+					continue
+				}
+				if tiers[j].BasisPoints > 0 {
+					cost = min(special, cost)
+				}
+				if _, ok := tariff.CheckedLine(cost, int(tiers[j].MinimumQuantity)); ok && cost != special {
 					row.Tiers = append(row.Tiers, CardTier{Quantity: tiers[j].MinimumQuantity, PriceCents: tariff.Line(cost, 1).Gross})
 				}
 			}
@@ -179,10 +186,10 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 	return nil
 }
 
-func Featured(ctx context.Context, locale string) ([]Card, error) {
+func Featured(ctx context.Context, locale string, tiers []customergroups.Tier) ([]Card, error) {
 	rows, err := Cards(ctx, catalog.PublicProducts).OrderBy("sort_order").OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").Limit(8).Get[Card](ctx)
 	if err != nil {
 		return nil, err
 	}
-	return rows, PrepareCards(ctx, rows, "", nil)
+	return rows, PrepareCards(ctx, rows, "", tiers)
 }
