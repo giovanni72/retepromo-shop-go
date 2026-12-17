@@ -108,10 +108,13 @@ func advanceTaxonomy(ctx context.Context, jobID int64) (bool, error) {
 	if claimed.token == "" {
 		return true, nil
 	}
-	if claimed.job.SourcePending {
-		return true, readTaxonomy(ctx, claimed)
-	}
-	return true, runBrand(ctx, claimed)
+	lease := importLease{taxonomyImports, "job_id", claimed.job.ID}
+	return true, lease.run(ctx, claimed.token, func() error {
+		if claimed.job.SourcePending {
+			return readTaxonomy(ctx, claimed)
+		}
+		return runBrand(ctx, claimed)
+	})
 }
 
 func claimTaxonomy(ctx context.Context, jobID int64) (taxonomyClaim, error) {

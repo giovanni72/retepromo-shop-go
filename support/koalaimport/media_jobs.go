@@ -54,7 +54,8 @@ func AdvanceMedia(ctx context.Context, jobID int64) (bool, error) {
 	if claim.token == "" {
 		return true, nil
 	}
-	err = runMediaItem(ctx, claim)
+	lease := importLease{catalogimport.MediaWork, "item_id", claim.item.ID}
+	err = lease.run(ctx, claim.token, func() error { return runMediaItem(ctx, claim) })
 	if errors.Is(err, errMediaLease) {
 		err = nil
 	}

@@ -137,12 +137,15 @@ func readPage(ctx context.Context, jobID int64) (bool, error) {
 	if reserved.token == "" {
 		return true, nil
 	}
-	page, sourceErr := reserved.source.Page(ctx, reserved.request.BrandID, reserved.request.Cursor, reserved.job.ImportsMedia)
-	items := make([]catalogimport.ExternalItem, 0, len(page.Rows))
-	for _, raw := range page.Rows {
-		items = append(items, normalize(raw, reserved.job, reserved.request))
-	}
-	return true, commitPage(ctx, reserved, items, page.NextCursor, page.HasMore, sourceErr)
+	lease := importLease{requests, "job_id", reserved.job.ID}
+	return true, lease.run(ctx, reserved.token, func() error {
+		page, sourceErr := reserved.source.Page(ctx, reserved.request.BrandID, reserved.request.Cursor, reserved.job.ImportsMedia)
+		items := make([]catalogimport.ExternalItem, 0, len(page.Rows))
+		for _, raw := range page.Rows {
+			items = append(items, normalize(raw, reserved.job, reserved.request))
+		}
+		return commitPage(ctx, reserved, items, page.NextCursor, page.HasMore, sourceErr)
+	})
 }
 
 func claimPage(ctx context.Context, jobID int64) (claim, error) {

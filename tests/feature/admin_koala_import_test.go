@@ -152,7 +152,17 @@ func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shop.Attempt(jobs.KoalaImport{JobID: replay}).AssertSucceeded()
+	// Fail the page commit after its lease was acquired in a separate transaction.
+	if _, err := db.Exec(shop.Context(), "ALTER TABLE koala_import_requests ADD CONSTRAINT stop_page CHECK (cursor = 0) NOT VALID"); err != nil {
+		t.Fatal(err)
+	}
+	attempt := jobs.KoalaImport{JobID: replay}
+	shop.Attempt(attempt).AssertFailed()
+	shop.AssertDatabaseHas("koala_import_requests", db.Values{"job_id": replay, "cursor": 0, "lease_token": nil, "lease_until": nil})
+	if _, err := db.Exec(shop.Context(), "ALTER TABLE koala_import_requests DROP CONSTRAINT stop_page"); err != nil {
+		t.Fatal(err)
+	}
+	shop.Attempt(attempt).AssertSucceeded()
 	admin.Get(fmt.Sprintf("%s/%d", history, replay)).AssertProp("job.state", "completed").AssertProp("totals.skipped", 22).AssertProp("totals.failed", 1)
 	admin.AssertDatabaseCount("catalog_products", 22).AssertDatabaseCount("catalog_import_receipts", 22)
 }

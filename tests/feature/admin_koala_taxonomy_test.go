@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"app/database/factories"
 	"app/internal/shopmodules"
+	"app/jobs"
 	"app/models"
 	"app/support/koalaimport"
 	"app/tests"
@@ -203,4 +205,48 @@ func TestKoalaCannotResumeWhileAnotherLotIsActive(t *testing.T) {
 	admin.PutJSON(first, map[string]any{"generation": 1, "paused": false}).AssertUnprocessable().
 		AssertJSONPath("errors.generation.0", "Esiste già un lotto attivo per questa importazione Koala.")
 	admin.Get(first).AssertProp("job.state", "paused")
+}
+
+func TestKoalaTaxonomyCanRetryAfterRolledBackWrite(t *testing.T) {
+	shop, admin := taxonomyClients(t)
+	admin.PostJSON(koalaTaxonomyPath, map[string]any{"kind": "categories", "source_revision": 1}).AssertRedirectContains(koalaHistory + "/")
+	id := newestTaxonomyJob(t, admin, "categories")
+	ctx := shop.Context()
+	if _, err := db.Exec(ctx, "ALTER TABLE catalog_import_jobs ADD CONSTRAINT stop_taxonomy CHECK (state = 'queued') NOT VALID"); err != nil {
+		t.Fatal(err)
+	}
+	attempt := jobs.KoalaImport{JobID: id}
+	shop.Attempt(attempt).AssertFailed()
+	shop.AssertDatabaseHas("koala_taxonomy_imports", db.Values{"job_id": id, "lease_token": nil, "lease_until": nil})
+	if _, err := db.Exec(ctx, "ALTER TABLE catalog_import_jobs DROP CONSTRAINT stop_taxonomy"); err != nil {
+		t.Fatal(err)
+	}
+	shop.Attempt(attempt).AssertSucceeded()
+	shop.AssertDatabaseHas("catalog_import_jobs", db.Values{"id": id, "state": "completed"})
+}
+
+func TestKoalaFailedAttemptPreservesReplacementLease(t *testing.T) {
+	shop, admin := taxonomyClients(t)
+	admin.PostJSON(koalaTaxonomyPath, map[string]any{"kind": "categories", "source_revision": 1}).AssertRedirectContains(koalaHistory + "/")
+	id := newestTaxonomyJob(t, admin, "categories")
+	ctx := shop.Context()
+	if _, err := db.Exec(ctx, "ALTER TABLE catalog_import_jobs ADD CONSTRAINT stop_taxonomy CHECK (state = 'queued') NOT VALID"); err != nil {
+		t.Fatal(err)
+	}
+	// Client.Context finishes in test cleanup. Register the check before creating
+	// that scope so it runs after the old attempt's finish callback.
+	row := db.Table("koala_taxonomy_imports").WhereEq("job_id", id)
+	t.Cleanup(func() {
+		token, err := row.Value[string](context.WithoutCancel(ctx), "lease_token")
+		if err != nil || token != "replacement" {
+			t.Errorf("replacement lease lost: %v", err)
+		}
+	})
+	if err := koalaimport.RunTaxonomy(shop.Context()); err == nil {
+		t.Fatal("expected a rolled back taxonomy write")
+	}
+	changed, err := row.WhereNotNull("lease_token").Update(ctx, db.Values{"lease_token": "replacement"})
+	if err != nil || changed != 1 {
+		t.Fatalf("replace lease: %d, %v", changed, err)
+	}
 }

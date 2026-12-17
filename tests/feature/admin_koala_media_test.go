@@ -15,6 +15,7 @@ import (
 	"app/bootstrap"
 	"app/database/factories"
 	"app/internal/shopmodules"
+	"app/jobs"
 	"app/models"
 	"app/support/catalogimport"
 	"app/support/koalaimport"
@@ -152,6 +153,14 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 	worker := laraveltest.New(t, options, env, koalaQueueEnv()).TravelTo(shop.Now())
 	worker.Command("queue:work --queue=koala --max-jobs=1 --stop-when-empty").AssertSuccessful()
 	shop.AssertDatabaseCount("jobs", 2)
+	if _, err := db.Exec(ctx, "ALTER TABLE koala_import_media ADD CONSTRAINT stop_media CHECK (state = 'pending') NOT VALID"); err != nil {
+		t.Fatal(err)
+	}
+	worker.Attempt(jobs.KoalaImport{JobID: replay, MediaSlot: 1}).AssertFailed()
+	shop.AssertDatabaseHas("koala_import_media", db.Values{"job_id": replay, "attempts": 1, "state": "pending", "lease_token": nil, "lease_until": nil})
+	if _, err := db.Exec(ctx, "ALTER TABLE koala_import_media DROP CONSTRAINT stop_media"); err != nil {
+		t.Fatal(err)
+	}
 	for range 4 {
 		worker.Travel(time.Second).Command("queue:work --queue=koala --stop-when-empty").AssertSuccessful()
 	}

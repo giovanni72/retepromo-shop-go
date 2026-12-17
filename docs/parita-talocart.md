@@ -709,6 +709,13 @@ scade dopo 105 secondi per i dati o 12 minuti per le immagini. Lo scheduler
 ricontrolla ogni minuto i lotti attivi fermi da più di 30 secondi. I lotti
 in pausa richiedono la ripresa dal pannello.
 
+Se la scrittura finale di una pagina, di una categoria, di un marchio o di
+un’immagine fallisce, il callback di fine esecuzione libera la prenotazione
+nel database solo se il token appartiene ancora allo stesso tentativo.
+Il worker può così riprovare al termine del normale intervallo di attesa.
+In caso di arresto forzato del processo o database irraggiungibile restano
+le scadenze delle prenotazioni, 90 secondi per i dati e 12 minuti per le immagini.
+
 In **Categorie e marchi → Importa da Koala** si possono accodare i due lotti
 indipendenti. Le categorie sono lette da `ko_category` e
 `ko_category_description` e scritte in un’unica transazione, con gerarchia, ordine,
