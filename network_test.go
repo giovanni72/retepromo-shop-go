@@ -250,6 +250,35 @@ func TestShopNetwork(t *testing.T) {
 	code, err := adminsetup.IssueCode(admin.Context(ctx))
 	check(err)
 	setup("central.test", code, "admin@central.test")
+	t.Run("mounted admin precognition", func(t *testing.T) {
+		for _, tc := range []struct {
+			path, model string
+			status      int
+		}{
+			{"/admin/catalog/products", "invalid !", 422},
+			{"/admin/catalog/products", "ABC-42", 204},
+			{"/admin/catalog/coupons", "ABC-42", 400},
+		} {
+			body, _ := json.Marshal(map[string]string{"model": tc.model})
+			r := httptest.NewRequest("POST", "http://central.test"+tc.path, strings.NewReader(string(body)))
+			r.Header.Set("Sec-Fetch-Site", "same-origin")
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Accept", "application/json")
+			r.Header.Set("Precognition", "true")
+			r.Header.Set("Precognition-Validate-Only", "model")
+			for _, c := range jar.Cookies(r.URL) {
+				r.AddCookie(c)
+			}
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			if w.Code != tc.status ||
+				(tc.status != 400 && w.Header().Get("Precognition") != "true") ||
+				(tc.status == 204 && w.Header().Get("Precognition-Success") != "true") ||
+				(tc.status == 422 && !strings.Contains(w.Body.String(), "Inserisci un codice modello valido")) {
+				t.Fatalf("%s: got %d want %d %.240s", tc.path, w.Code, tc.status, w.Body.String())
+			}
+		}
+	})
 	for range 4 {
 		request("central.test", "/admin/shops", nil, 200)
 	}

@@ -236,11 +236,11 @@ function checkProduct(event: Event) {
     if (input.name === 'model') {
         form.clearErrors('model');
         modelCheck.model = input.value;
-        modelCheck.validate('model');
+        modelCheck.validate('model', { fingerprint: 'product:model' });
     } else {
         form.clearErrors('slug');
         slugCheck.slug = input.value;
-        slugCheck.validate('slug');
+        slugCheck.validate('slug', { fingerprint: 'product:slug' });
     }
 }
 const deletion = useForm({ confirm: false, revision: props.product.revision });

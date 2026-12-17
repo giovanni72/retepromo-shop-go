@@ -44,7 +44,8 @@ func MountAdmin(app *laravel.Options, admin http.Handler) {
 		route.Handle("/admin", admin)
 		// The outer server also limits the stream passed to the admin application.
 		route.Handle("POST /admin/modules/packages", admin).Limits(modulepackages.UploadLimits())
-		route.Handle("/admin/{path...}", admin)
+		// Forward live validation to the admin kernel, which enforces opt-in on each route.
+		route.Handle("/admin/{path...}", admin).Precognitive()
 	}
 }
 

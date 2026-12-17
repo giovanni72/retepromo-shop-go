@@ -42,12 +42,12 @@ const valueCheck = useForm(method, props.action, { kind: kind.value, value: prop
 );
 function checkCode(event: Event) {
     codeCheck.code = (event.target as HTMLInputElement).value;
-    codeCheck.validate('code');
+    codeCheck.validate('code', { fingerprint: 'coupon:code' });
 }
 function checkValue(event?: Event) {
     if (event) valueCheck.value = (event.target as HTMLInputElement).value;
     valueCheck.kind = kind.value;
-    valueCheck.validate({ only: ['value'] });
+    valueCheck.validate({ only: ['value'], fingerprint: 'coupon:value' });
 }
 watch(kind, () => checkValue());
 const error = (key: string) => props.issues?.[key]?.[0];

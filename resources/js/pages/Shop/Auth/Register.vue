@@ -50,12 +50,12 @@ function validateCredentials(event: Event) {
 
     if (input.name === 'email') {
         emailCheck.email = input.value;
-        emailCheck.validate('email');
+        emailCheck.validate('email', { fingerprint: 'registration:email' });
     } else if (input.name === 'password' || input.name === 'password_confirmation') {
         const fields = new FormData(input.form);
         passwordCheck.password = String(fields.get('password') ?? '');
         passwordCheck.password_confirmation = String(fields.get('password_confirmation') ?? '');
-        passwordCheck.validate({ only: ['password'] });
+        passwordCheck.validate({ only: ['password'], fingerprint: 'registration:password' });
     }
 }
 </script>
