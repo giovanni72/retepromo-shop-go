@@ -102,7 +102,7 @@ func Store(r *web.Request) *web.Response {
 		if err := checkCartQuantity(ctx, current.ID, input.ProductID, input.VariantID, input.Quantity, offer); err != nil {
 			return current, err
 		}
-		values, err := offer.ItemValues(ctx, previous.Quantity+input.Quantity, country)
+		values, err := offer.ItemValues(ctx, previous.Quantity+input.Quantity, country, current.CustomerID)
 		if err != nil {
 			return current, err
 		}
@@ -220,7 +220,7 @@ func change(r *web.Request, remove bool) *web.Response {
 			if err := checkCartQuantity(ctx, current.ID, item.ProductID, item.VariantID, input.Quantity-item.Quantity, offer); err != nil {
 				return err
 			}
-			values, err := offer.ItemValues(ctx, input.Quantity, country)
+			values, err := offer.ItemValues(ctx, input.Quantity, country, current.CustomerID)
 			if err != nil {
 				return err
 			}

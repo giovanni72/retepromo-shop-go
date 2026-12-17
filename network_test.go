@@ -677,6 +677,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_17_000117_group_pricing",
 		"2026_12_17_000118_group_markups",
 		"2026_12_17_000119_group_markup_amounts",
+		"2026_12_17_000120_observe_cart_tiers",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `

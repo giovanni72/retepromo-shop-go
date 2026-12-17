@@ -7,6 +7,7 @@ import (
 
 	protocol "app/internal/configprotocol"
 	"app/support/catalog"
+	"app/support/customergroups"
 	"app/support/customization"
 	"app/support/fiscal"
 )
@@ -58,13 +59,17 @@ func (c Cart) InsertConfiguration(ctx context.Context, country string, lines []I
 		added.offers[ItemKey{product, v.VariantID}] = v
 		revisions = append(revisions, protocol.Variant{ID: v.VariantID, Revision: v.VariantRevision})
 	}
+	group, err := customergroups.Schedule(ctx, c.CustomerID)
+	if err != nil {
+		return Quote{}, "", err
+	}
 	rows := make([]db.Values, 0, len(lines))
 	for _, line := range lines {
 		offer := added.offers[line.Key()]
 		if issue := offer.CheckQuantity(ctx, line.Quantity); issue != "" {
 			return Quote{}, "", catalog.Invalid("quantity", issue)
 		}
-		values := offer.itemValues(line.Quantity, added.tariff)
+		values := offer.itemValues(line.Quantity, added.tariff, group)
 		values["cart_id"], values["product_id"], values["variant_id"] = c.ID, product, line.VariantID
 		values["configuration_id"], values["print_choices"] = line.ConfigurationID, line.PrintChoices
 		rows = append(rows, values)

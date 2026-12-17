@@ -26,11 +26,12 @@ import (
 var published = catalog.PublicProducts
 
 type product struct {
-	SaleRange  bool  `json:"sale_range" db:"-"`
-	Original   int64 `json:"original" db:"-"`
-	SaleBP     int64 `json:"sale_bp" db:"-"`
-	BestSeller bool  `json:"best_seller" db:"best_seller"`
-	Promo      bool  `json:"promo"`
+	FromQuantity int   `json:"from_quantity,omitempty" db:"-"`
+	SaleRange    bool  `json:"sale_range" db:"-"`
+	Original     int64 `json:"original" db:"-"`
+	SaleBP       int64 `json:"sale_bp" db:"-"`
+	BestSeller   bool  `json:"best_seller" db:"best_seller"`
+	Promo        bool  `json:"promo"`
 
 	DescriptionRich bool          `json:"description_rich" db:"description_rich"`
 	CategoryID      *int64        `json:"-" db:"category_id"`
@@ -282,6 +283,15 @@ func show(r *web.Request, native bool) *web.Response {
 		}
 	}
 	limits := item.quantityLimits(variants, inCart)
+	if group.QuantityMarkup {
+		existing, err := owner.QuantityForPreview(r, group, item.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := item.applyMarkup(variants, group, promo, tariff, existing, limits); err != nil {
+			return web.Fail(err)
+		}
+	}
 	var preview *unitPreview
 	if len(axes) == 0 || selected != nil {
 		var variantID int64

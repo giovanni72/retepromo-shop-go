@@ -465,7 +465,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		line.TaxClassID, line.BasisPoints, line.RateName, line.PriceMode = offer.TaxClassID, tariff.BasisPoints, tariff.RateName, tariff.PriceMode
 		line.ZoneName = tariff.ZoneName
 		line.UnitCents, line.OriginalUnitCents, line.StockManaged, line.GroupBasisPoints = price.UnitCents, price.OriginalUnitCents, offer.ManageStock, price.BasisPoints
-		if item.PriceObservation != nil && item.PriceObservation.V != offer.observePrice(tariff) {
+		if item.PriceObservation != nil && !overridden && item.PriceObservation.V.changed(offer, tariff, quantityByProduct[item.ProductID], price.UnitCents) {
 			quote.ChangedPriceIDs = append(quote.ChangedPriceIDs, item.ID)
 		}
 		line.groupName = price.GroupName

@@ -30,6 +30,7 @@ const page = usePage();
 
 const props = defineProps<{
     product: Offer & {
+        from_quantity?: number;
         best_seller: boolean;
         sale_range: boolean;
         promo: boolean;
@@ -535,6 +536,9 @@ function choosePhoto(event: MouseEvent, url: string) {
                             class="mr-2 text-base font-normal text-zinc-500"
                             >{{ money(original) }}</del
                         >{{ money(price) }}
+                        <span v-if="!variant && product.from_quantity" class="text-sm font-normal">
+                            {{ text('per', 'for') }} {{ product.from_quantity }} {{ text('pz', 'pcs') }}
+                        </span>
                     </p>
                     <p class="flex items-center gap-1.5 text-sm font-medium">
                         <span

@@ -182,6 +182,10 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 			}
 		}
 		row.PriceCents = tariff.Line(special, 1).Gross
+		if len(tiers) > 0 && tiers[len(tiers)-1].MinimumQuantity == 1 && tiers[len(tiers)-1].BasisPoints < 0 && len(row.Tiers) > 0 && row.Tiers[0].Quantity == 1 {
+			row.PriceCents = row.Tiers[0].PriceCents
+			row.Original = 0
+		}
 	}
 	return nil
 }

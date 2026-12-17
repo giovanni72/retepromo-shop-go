@@ -87,7 +87,7 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	guest.AssertDatabaseMissing("shop_carts", db.Values{"customer_id": nil})
 
 	user.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": blueID, "quantity": 2}).AssertRedirect("/cart?country=IT")
-	user.Get("/cart").AssertProp("quote.group_name", "Rivenditori").AssertProp("quote.group_discount", "400").
+	initial := user.Get("/cart").AssertPropMissing("quote.changed_price_ids").AssertProp("quote.group_name", "Rivenditori").AssertProp("quote.group_discount", "400").
 		AssertProp("quote.lines.0.group_basis_points", 1000).AssertProp("quote.lines.1.group_basis_points", 1000).AssertProp("quote.totals.gross", "3600")
 	admin.PostJSON("/admin/catalog/coupons", map[string]any{"code": "GRUPPI", "kind": "fixed", "value": "1", "active": true}).AssertRedirect("/admin/catalog/coupons")
 	user.PutJSON("/cart/coupon", map[string]any{"code": "GRUPPI", "revision": 2}).AssertRedirect("/cart?country=IT")
@@ -113,7 +113,9 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	schedule.Set("group[revision]", "2")
 	schedule.Del("group[quantity_discounts_enabled]")
 	admin.Post(editor, schedule).AssertRedirect(editor)
-	user.Get("/cart").AssertProp("quote.group_discount", "0").AssertProp("quote.totals.gross", "3900")
+	changed := []int64{initial.Prop[int64]("quote.lines.0.id"), initial.Prop[int64]("quote.lines.1.id")}
+	user.Get("/checkout?country=IT").AssertProp("quote.cart.changed_price_ids", changed)
+	user.Get("/cart").AssertProp("quote.changed_price_ids", changed).AssertProp("quote.group_discount", "0").AssertProp("quote.totals.gross", "3900")
 	guest.Get(price + "&quantity=4").AssertOK().AssertJSON(nil)
 
 	schedule.Set("group[revision]", "3")
@@ -165,11 +167,34 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	anonymous := shop.NewBrowser()
 	anonymous.Get(price+"&quantity=4").AssertJSONPath("gross", 6000)
 	anonymous.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": yellowID, "quantity": 6}).AssertRedirect("/cart?country=IT")
-	anonymous.Get("/cart").AssertProp("quote.group_markup", "60030").AssertProp("quote.totals.gross", "66030")
+	saved := anonymous.Get("/cart").AssertPropMissing("quote.changed_price_ids").AssertProp("quote.group_markup", "60030").AssertProp("quote.totals.gross", "66030")
 	schedule.Set("group[revision]", "7")
 	schedule.Set("group[tiers][1][percentage]", "9999999999")
 	admin.Post(editor, schedule).AssertRedirect(editor)
-	anonymous.Get("/cart").AssertProp("quote.totals.gross", "600000005940")
+	id := saved.Prop[int64]("quote.lines.0.id")
+	anonymous.Get("/cart").AssertProp("quote.totals.gross", "600000005940").AssertProp("quote.changed_price_ids", []int64{id})
+	anonymous.Get("/cart?view=minicart").AssertJSONPath("quote.changed_price_ids", []int64{id})
+	anonymous.PutJSON(fmt.Sprintf("/cart/items/%d", id), map[string]any{"revision": 1, "quantity": 6}).AssertRedirect("/cart?country=IT")
+	anonymous.Get("/cart").AssertPropMissing("quote.changed_price_ids")
+	schedule.Set("group[revision]", "8")
+	// Two colours with 20 units each can reach 30 together, but never 42.
+	schedule.Set("group[tiers][1][minimum_quantity]", "29")
+	schedule.Set("group[tiers][2][minimum_quantity]", "42")
+	schedule.Set("group[tiers][2][percentage]", "100")
+	schedule.Set("group[tiers][0][minimum_quantity]", "1")
+	schedule.Set("group[tiers][0][percentage]", "200")
+	schedule.Set("group[tiers][1][percentage]", "150")
+	admin.Post(editor, schedule).AssertRedirect(editor)
+	fresh := shop.NewBrowser()
+	fresh.Get(detail).AssertProp("product.totals.gross", 2500).AssertProp("product.from_quantity", 30).AssertProp("variants.0.totals.gross", 3000).AssertProp("product.original", 0)
+	fresh.Get(blueSelection+"&quantity=1").AssertProp("unitPreview.totals.gross", 3000)
+	fresh.Get("/products?q=merce-gruppi").AssertProp("products.data.0.price_cents", 3000)
+	schedule.Set("group[revision]", "9")
+	schedule.Set("group[tiers][1][minimum_quantity]", "6")
+	schedule.Del("group[tiers][2][minimum_quantity]")
+	schedule.Del("group[tiers][2][percentage]")
+	schedule.Set("group[tiers][1][percentage]", "9999999999")
+	admin.Post(editor, schedule).AssertRedirect(editor)
 	if _, err := db.Table("catalog_variants").WhereEq("id", yellowID).Update(admin.Context(), db.Values{"price_cents": int64(20000000000)}); err != nil {
 		t.Fatal(err)
 	}
