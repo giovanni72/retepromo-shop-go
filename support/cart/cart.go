@@ -213,20 +213,22 @@ type Line struct {
 	GroupBasisPoints    int64       `json:"group_basis_points"`
 	Discount            int64       `json:"discount,string"`
 	Item
-	TaxClassID    int64   `json:"tax_class_id"`
-	BasisPoints   int64   `json:"basis_points"`
-	RateName      string  `json:"rate_name"`
-	ZoneName      string  `json:"zone_name,omitempty"`
-	PriceMode     string  `json:"price_mode"`
-	UnitCents     int64   `json:"unit_cents"`
-	StockManaged  bool    `json:"stock_managed"`
-	Slug          string  `json:"slug"`
-	Image         string  `json:"image,omitempty"`
-	ValueIDs      []int64 `json:"value_ids,omitempty"`
-	FirstQuantity int     `json:"first_quantity"`
-	Packs         int     `json:"packs"`
-	Issue         string  `json:"issue"`
-	*Totals       `json:"totals"`
+	TaxClassID      int64   `json:"tax_class_id"`
+	BasisPoints     int64   `json:"basis_points"`
+	RateName        string  `json:"rate_name"`
+	ZoneName        string  `json:"zone_name,omitempty"`
+	PriceMode       string  `json:"price_mode"`
+	UnitCents       int64   `json:"unit_cents"`
+	StockManaged    bool    `json:"stock_managed"`
+	Slug            string  `json:"slug"`
+	Image           string  `json:"image,omitempty"`
+	ValueIDs        []int64 `json:"value_ids,omitempty"`
+	MinimumQuantity int     `json:"minimum_quantity"`
+	MaximumQuantity *int    `json:"maximum_quantity,omitempty"`
+	FirstQuantity   int     `json:"first_quantity"`
+	Packs           int     `json:"packs"`
+	Issue           string  `json:"issue"`
+	*Totals         `json:"totals"`
 }
 
 type Quote struct {
@@ -385,7 +387,12 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		line.Image, line.ValueIDs = offer.Image, offer.ValueIDs.V
 		line.CatalogueUnitCents = offer.UnitCents
 		line.FirstQuantity, line.Packs = catalog.FirstQuantity(offer.MinimumQuantity, offer.Packs), offer.Packs
+		line.MinimumQuantity = offer.MinimumQuantity
 		offer.Stock += terms.StockCredits[item.Key()]
+		if offer.ManageStock {
+			other := quantityByVariant[item.Key()] - item.Quantity
+			line.MaximumQuantity = new(catalog.QuantityLimit(offer.Stock, other, offer.MinimumQuantity, offer.Packs))
+		}
 		line.Issue = offer.CheckQuantity(ctx, item.Quantity)
 		if line.Issue == "" {
 			line.Issue = offer.CheckQuantity(ctx, quantityByVariant[item.Key()])

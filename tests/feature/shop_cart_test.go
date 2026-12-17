@@ -75,6 +75,8 @@ func TestShopCartValidatesQuantitiesRepricesAndMergesOnLogin(t *testing.T) {
 	delete(add, "variant_id")
 	shop.PostJSON("/cart/items", add).AssertRedirect(cartPath)
 	shop.Get(cartPath).AssertInertia("Shop/Cart/Index").AssertProp("revision", 1).
+		AssertProp("quote.lines.0.minimum_quantity", 5).AssertProp("quote.lines.0.first_quantity", 6).
+		AssertProp("quote.lines.0.packs", 3).AssertProp("quote.lines.0.maximum_quantity", 9).
 		AssertProp("quote.lines.0.quantity", 6).AssertProp("quote.totals.tax", "1320").AssertProp("quote.totals.gross", "7320").
 		AssertPropMissing("quote.changed_price_ids")
 	shop.PostJSON("/cart/items", add).AssertUnprocessable()
@@ -83,6 +85,10 @@ func TestShopCartValidatesQuantitiesRepricesAndMergesOnLogin(t *testing.T) {
 	shop.Get(cartPath).AssertProp("revision", 1).AssertProp("quote.lines.0.quantity", 6)
 	item := catalogID(t, shop, "shop_cart_items", "product_id", product)
 	itemURL := fmt.Sprintf("/cart/items/%d", item)
+	for _, invalid := range []int{3, 7, 12} {
+		shop.PutJSON(itemURL, map[string]any{"quantity": invalid, "revision": 1}).AssertUnprocessable().AssertInvalid("quantity")
+	}
+	shop.Get(cartPath).AssertProp("revision", 1).AssertProp("quote.lines.0.quantity", 6)
 	shop.PutJSON(itemURL, map[string]any{"quantity": 9, "revision": 1}).AssertRedirect(cartPath)
 	stranger := shop.NewBrowser()
 	stranger.PutJSON(itemURL, map[string]any{"quantity": 6, "revision": 2}).AssertNotFound()
@@ -102,7 +108,7 @@ func TestShopCartValidatesQuantitiesRepricesAndMergesOnLogin(t *testing.T) {
 	}
 	shop.Post("/login", credentials(customer.Email, password)).AssertRedirect("/account")
 	shop.Get(cartPath).AssertCookieExpired(cart.GuestCookieName).AssertProp("quote.lines.0.quantity", 6).
-		AssertProp("quote.lines.0.issue", "La quantità supera la giacenza disponibile.").
+		AssertProp("quote.lines.0.maximum_quantity", 0).AssertProp("quote.lines.0.issue", "La quantità supera la giacenza disponibile.").
 		AssertProp("quote.lines.0.totals.gross", "3660").AssertProp("quote.totals.gross", "0").
 		AssertProp("quote.changed_price_ids", []int64{item}).AssertPropMissing("quote.lines.0.price_observation")
 	shop.NewBrowser().ActingAs(&customer).Get(cartPath).AssertProp("quote.changed_price_ids", []int64{item})

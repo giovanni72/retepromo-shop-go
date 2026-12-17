@@ -130,6 +130,7 @@ func TestConfiguratorShowsVariantStockOnlyWhenManaged(t *testing.T) {
 	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(admin.Context(), db.Values{"manage_stock": false}); err != nil {
 		t.Fatal(err)
 	}
+	shop.Get("/cart?country=IT").AssertPropMissing("quote.lines.0.maximum_quantity")
 	shop.Get(path).AssertProp("variants.1.available", true).AssertProp("configurator.sample_sku", "MAGLIA-L").
 		AssertPropMissing("configurator.stock_by_variant").AssertPropMissing("configurator.in_cart_by_variant")
 }
@@ -289,7 +290,8 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	input["total_gross"] = "2000"
 	input["revision"] = quoteRevision(t, shop, input["lines"])
 	shop.PostJSON(endpoint, input).AssertRedirect(basket)
-	shop.Get(basket).AssertProp("cartLineCount", 2).AssertProp("quote.totals.gross", "15330").AssertProp("quote.lines.2.quantity", 2)
+	shop.Get(basket).AssertProp("cartLineCount", 2).AssertProp("quote.totals.gross", "15330").AssertProp("quote.lines.2.quantity", 2).
+		AssertProp("quote.lines.0.maximum_quantity", 18).AssertProp("quote.lines.2.maximum_quantity", 14)
 	enablePrintCheckout(t, admin)
 	admin.PostJSON("/admin/catalog/coupons", map[string]any{"code": "STAMPA10", "kind": "percent", "value": "10", "active": true}).AssertRedirect("/admin/catalog/coupons")
 	shop.PutJSON("/cart/coupon", map[string]any{"code": "STAMPA10", "revision": 4}).AssertRedirect(basket)

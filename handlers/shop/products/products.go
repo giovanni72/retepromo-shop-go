@@ -81,14 +81,8 @@ func (p product) quantityLimits(variants []variant, inCart map[int64]int) map[in
 		return nil
 	}
 	limits := make(map[int64]int, len(variants))
-	first := catalog.FirstQuantity(p.MinimumQuantity, p.Packs)
 	setLimit := func(id int64, stock int) {
-		remaining := min(stock, catalog.MaxQuantity) - inCart[id]
-		if remaining < first {
-			limits[id] = 0
-			return
-		}
-		limits[id] = remaining - remaining%p.Packs
+		limits[id] = catalog.QuantityLimit(stock, inCart[id], p.MinimumQuantity, p.Packs)
 	}
 	if len(variants) == 0 {
 		setLimit(0, p.Stock)

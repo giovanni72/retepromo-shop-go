@@ -2,7 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import Button from '../../../components/Button.vue';
-import FormInput from '../../../components/FormInput.vue';
+import PurchaseQuantity from '../../../components/catalog/PurchaseQuantity.vue';
 import RichContent from '../../../components/RichContent.vue';
 import Icon from '../../../components/Icon.vue';
 import FormSelect from '../../../components/FormSelect.vue';
@@ -76,51 +76,6 @@ function selectedVariant(values: number[]) {
 }
 const variant = computed(() => selectedVariant(props.selection.values));
 const maximum = computed(() => props.quantityLimits?.[variant.value?.id ?? 0]);
-const limited = shallowRef(false);
-const quantityError = shallowRef('');
-const quantityRules = computed(() => {
-    const rules = [];
-    if (props.minimumQuantity > 1)
-        rules.push(text(`Minimo ${props.minimumQuantity} pezzi`, `Minimum ${props.minimumQuantity} pieces`));
-    if (props.packs > 1) rules.push(text(`Confezioni da ${props.packs} pezzi`, `Packs of ${props.packs}`));
-    return rules.join(' · ');
-});
-
-function updateQuantity(event: Event) {
-    const field = event.target as HTMLInputElement;
-    quantityError.value = '';
-    const limit = maximum.value;
-    limited.value = limit != null && field.valueAsNumber > limit;
-    if (limited.value) field.value = String(limit);
-    cartForm.quantity = Number.isFinite(field.valueAsNumber) ? field.valueAsNumber : null;
-}
-
-function showQuantityError(event: Event) {
-    const field = event.target as HTMLInputElement;
-    if (field.validity.rangeOverflow) {
-        quantityError.value = text(`Inserisci al massimo ${field.max} pezzi.`, `Enter at most ${field.max} pieces.`);
-    } else if (props.packs > 1) {
-        quantityError.value = text(
-            `Inserisci almeno ${props.firstQuantity} pezzi, in multipli di ${props.packs}.`,
-            `Enter at least ${props.firstQuantity} pieces in multiples of ${props.packs}.`,
-        );
-    } else {
-        quantityError.value = text(
-            `Inserisci un numero intero di almeno ${props.firstQuantity}.`,
-            `Enter a whole number of at least ${props.firstQuantity}.`,
-        );
-    }
-    field.focus();
-}
-
-watch(maximum, (limit) => {
-    limited.value = false;
-    quantityError.value = '';
-    if (limit && cartForm.quantity != null && cartForm.quantity > limit) {
-        cartForm.quantity = limit;
-        limited.value = true;
-    }
-});
 const previewAddress = computed(() =>
     !props.quantityPricing || (props.axes.length && !variant.value)
         ? ''
@@ -322,8 +277,6 @@ function choose(index: number, value: string) {
     const next = selectedVariant(values);
     const limit = next && props.quantityLimits?.[next.id];
     if (limit) selection.quantity = Math.min(selection.quantity, limit);
-    limited.value = false;
-    quantityError.value = '';
     visitSelection(selection);
 }
 
@@ -594,40 +547,32 @@ function choosePhoto(event: MouseEvent, url: string) {
                     <input type="hidden" name="product_id" :value="product.id" />
                     <input type="hidden" name="variant_id" :value="variant?.id ?? 0" />
                     <input type="hidden" name="country" :value="tariff.country" />
-                    <FormInput
+                    <PurchaseQuantity
+                        :key="variant?.id"
                         id="cart-quantity"
-                        name="quantity"
-                        :value="cartForm.quantity ?? ''"
-                        @input="updateQuantity"
-                        :label="text('Quantità', 'Quantity')"
-                        type="number"
-                        :min="firstQuantity"
-                        :step="packs"
-                        :max="maximum ?? 999999"
-                        class="w-28"
-                        :error="quantityError || cartForm.errors.quantity || page.props.errors?.quantity"
-                        @invalid.prevent="showQuantityError"
+                        v-model="cartForm.quantity"
+                        :minimum-quantity="minimumQuantity"
+                        :first-quantity="firstQuantity"
+                        :packs="packs"
+                        :maximum="maximum"
+                        :error="cartForm.errors.quantity || page.props.errors?.quantity"
                         @change="rememberQuantity"
-                        required
-                    />
-                    <Button
-                        type="submit"
-                        :variant="configuratorViews && configurator ? 'secondary' : 'primary'"
-                        icon="cart"
-                        :disabled="cartForm.processing"
-                        >{{ text('Aggiungi al carrello', 'Add to cart') }}</Button
                     >
-                    <Button
-                        v-if="quantityPricing && !enhanced"
-                        type="submit"
-                        variant="sabbia"
-                        :formaction="path(productPath + '/price' + viewQuery(selection))"
-                        >{{ text('Aggiorna prezzo', 'Update price') }}</Button
-                    >
-                    <p v-if="quantityRules" class="basis-full text-sm text-zinc-600">{{ quantityRules }}</p>
-                    <p v-if="limited" role="status" class="basis-full text-sm font-medium text-amber-800">
-                        {{ text('Limite raggiunto', 'Limit reached') }} · {{ maximum }}
-                    </p>
+                        <Button
+                            type="submit"
+                            :variant="configuratorViews && configurator ? 'secondary' : 'primary'"
+                            icon="cart"
+                            :disabled="cartForm.processing"
+                            >{{ text('Aggiungi al carrello', 'Add to cart') }}</Button
+                        >
+                        <Button
+                            v-if="quantityPricing && !enhanced"
+                            type="submit"
+                            variant="sabbia"
+                            :formaction="path(productPath + '/price' + viewQuery(selection))"
+                            >{{ text('Aggiorna prezzo', 'Update price') }}</Button
+                        >
+                    </PurchaseQuantity>
                 </form>
                 <ModuleView v-if="configuratorViews && configurator" :extension="configuratorViews" view="link" />
             </div>

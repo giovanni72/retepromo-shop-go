@@ -8,6 +8,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import { useStoreMoney } from '../../../composables/storeMoney';
+import PurchaseQuantity from '../../../components/catalog/PurchaseQuantity.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import PendingGuestCart from '../../../components/cart/PendingGuestCart.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
@@ -59,9 +60,7 @@ watch(
         draftQuantities.quantities = Object.fromEntries(
             lines.map((line) => [
                 line.id,
-                old.get(line.id) === line.quantity
-                    ? (draftQuantities.quantities[line.id] ?? line.quantity)
-                    : line.quantity,
+                old.get(line.id) === line.quantity ? draftQuantities.quantities[line.id] : line.quantity,
             ]),
         );
     },
@@ -87,14 +86,8 @@ function save(line: CartLine, remove = false, group = false) {
     form.country = props.quote.country;
     form.quantity = draftQuantities.quantities[line.id] ?? null;
     const url = path('/cart/items/' + line.id + (group ? '?configuration=true' : ''));
-    const options = {
-        preserveScroll: true,
-        onSuccess: () => {
-            draftQuantities.quantities = Object.fromEntries(props.quote.lines.map((item) => [item.id, item.quantity]));
-        },
-    };
-    if (remove) form.delete(url, options);
-    else form.put(url, options);
+    if (remove) form.delete(url, { preserveScroll: true });
+    else form.put(url, { preserveScroll: true });
 }
 </script>
 
@@ -213,23 +206,27 @@ function save(line: CartLine, remove = false, group = false) {
                                 <input type="hidden" name="_token" :value="csrfToken" />
                                 <input type="hidden" name="revision" :value="revision" />
                                 <input type="hidden" name="country" :value="quote.country" />
-                                <ModelInput
+                                <PurchaseQuantity
+                                    :key="line.id"
                                     :id="'quantity-' + line.id"
                                     v-model="draftQuantities.quantities[line.id]"
-                                    name="quantity"
-                                    :label="text('Quantità', 'Quantity')"
-                                    type="number"
-                                    :min="line.first_quantity"
-                                    :step="line.packs"
-                                    max="999999"
-                                    class="w-28"
-                                    required
-                                />
-                                <Button variant="sabbia" type="submit" :disabled="form.processing">{{
-                                    changedPrices.has(line.id)
-                                        ? text('Salva quantità', 'Save quantity')
-                                        : text('Aggiorna', 'Update')
-                                }}</Button>
+                                    cart
+                                    :minimum-quantity="line.minimum_quantity"
+                                    :first-quantity="line.first_quantity"
+                                    :packs="line.packs"
+                                    :maximum="line.maximum_quantity"
+                                >
+                                    <Button
+                                        variant="sabbia"
+                                        type="submit"
+                                        :disabled="form.processing || line.maximum_quantity === 0"
+                                        >{{
+                                            changedPrices.has(line.id)
+                                                ? text('Salva quantità', 'Save quantity')
+                                                : text('Aggiorna', 'Update')
+                                        }}</Button
+                                    >
+                                </PurchaseQuantity>
                             </form>
                             <form
                                 v-if="!line.configuration_id || group.members.length > 1"

@@ -171,3 +171,12 @@ func Options(ctx context.Context, ids []int64, withValues bool) ([]Option, error
 func FirstQuantity(minimum, packs int) int {
 	return ((minimum + packs - 1) / packs) * packs
 }
+
+// QuantityLimit keeps whole packs after reserving stock for the other cart lines.
+func QuantityLimit(stock, other, minimum, packs int) int {
+	remaining := min(stock, MaxQuantity) - other
+	if remaining < FirstQuantity(minimum, packs) {
+		return 0
+	}
+	return remaining - remaining%packs
+}

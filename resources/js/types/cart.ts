@@ -18,6 +18,8 @@ export type CartLine = ConfigurationLine & {
     slug: string;
     image?: string;
     value_ids?: number[];
+    minimum_quantity: number;
+    maximum_quantity?: number;
     first_quantity: number;
     packs: number;
     issue: string;
