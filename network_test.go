@@ -678,9 +678,11 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_17_000118_group_markups",
 		"2026_12_17_000119_group_markup_amounts",
 		"2026_12_17_000120_observe_cart_tiers",
+		"2026_12_17_000121_price_display",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+ALTER TABLE catalog_tax_settings DROP COLUMN price_display;
 ALTER TABLE shop_checkout_settings DROP COLUMN base_customer_group_id;
 ALTER TABLE customer_groups DROP COLUMN quantity_markup;
 ALTER TABLE catalog_variants DROP COLUMN special_cents;
@@ -720,6 +722,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	updated := reports[0].Database
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
+	}
+	var priceDisplay string
+	check(tenant.QueryRow(ctx, "SELECT price_display FROM catalog_tax_settings WHERE id=1").Scan(&priceDisplay))
+	if priceDisplay != "inclusive" {
+		t.Fatalf("visualizzazione prezzi dopo la migrazione: %q", priceDisplay)
 	}
 	backup := filepath.Join(env.String("SHOPS_ROOT"), reports[0].ID, "backups", updated.Backup)
 	if info, e := os.Stat(backup); e != nil || info.Size() == 0 || info.Mode().Perm() != 0600 {

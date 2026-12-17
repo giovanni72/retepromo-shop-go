@@ -41,6 +41,16 @@ func TestCatalogTaxesResolveCountryAndProtectReferences(t *testing.T) {
 	shop.Get("/products/merce-iva?country=DE").AssertProp("product.totals.net", 10000).AssertProp("product.totals.tax", 725).AssertProp("product.totals.gross", 10725)
 	shop.Get("/products/merce-iva?country=XX").AssertStatus(400)
 	preferences := "/admin/settings/taxes"
+	admin.Get(preferences).AssertProp("settings.price_display", "inclusive")
+	for _, display := range []string{"exclusive", "both", "inclusive", "invalid"} {
+		response := admin.PutJSON(path+"/settings", withFiscalRevision(t, admin, map[string]any{"country": "IT", "price_mode": "exclusive", "price_display": display, "default_class_id": class}))
+		if display == "invalid" {
+			response.AssertUnprocessable()
+			continue
+		}
+		response.AssertRedirect(path)
+		shop.Get("/products/merce-iva").AssertProp("priceDisplay", display).AssertProp("product.totals.net", 10000).AssertProp("product.totals.gross", 12200)
+	}
 	admin.PutJSON(preferences, withFiscalRevision(t, admin, map[string]any{"country": "DE", "price_mode": "exclusive", "default_class_id": class})).AssertRedirect(preferences)
 	shop.Get("/products/merce-iva").AssertProp("tariff.country", "DE").AssertProp("product.totals.tax", 725)
 	simulate := fmt.Sprintf("%s/preview?preview_product=true&class_id=%d&amount=100&quantity=1", preferences, class)

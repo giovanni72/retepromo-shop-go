@@ -9,7 +9,7 @@ import { type CardColor, type CatalogCard } from '../../types/catalog';
 import ProductBadges from './ProductBadges.vue';
 import CatalogImage from './CatalogImage.vue';
 import ColorSwatch from './ColorSwatch.vue';
-const { money } = useStoreMoney();
+const { priceText } = useStoreMoney();
 const { text, path } = useStoreLanguage();
 
 const props = withDefaults(
@@ -50,6 +50,10 @@ function bestTier(product: CatalogCard) {
         if (tier.price_cents > product.price_cents && product.tiers?.[0]?.quantity !== 1) return best;
         return !best || tier.price_cents < best.price_cents ? tier : best;
     }, undefined);
+}
+function cardPrice(product: CatalogCard) {
+    const offer = bestTier(product) ?? product;
+    return priceText(offer.net_cents, offer.price_cents);
 }
 </script>
 <template>
@@ -187,11 +191,9 @@ function bestTier(product: CatalogCard) {
                             <del
                                 v-if="product.original > product.price_cents && !bestTier(product)"
                                 class="block text-sm"
-                                >{{ money(product.original) }}</del
+                                >{{ priceText(product.original_net, product.original) }}</del
                             >
-                            <strong class="text-2xl font-bold text-zinc-900">{{
-                                money(bestTier(product)?.price_cents ?? product.price_cents)
-                            }}</strong>
+                            <strong class="text-2xl font-bold text-zinc-900">{{ cardPrice(product) }}</strong>
                             <template v-if="bestTier(product)">
                                 · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</template
                             >
@@ -219,11 +221,9 @@ function bestTier(product: CatalogCard) {
                         <del
                             v-if="product.original > product.price_cents && !bestTier(product)"
                             class="block text-sm"
-                            >{{ money(product.original) }}</del
+                            >{{ priceText(product.original_net, product.original) }}</del
                         >
-                        <strong class="text-2xl font-bold text-zinc-900">{{
-                            money(bestTier(product)?.price_cents ?? product.price_cents)
-                        }}</strong>
+                        <strong class="text-2xl font-bold text-zinc-900">{{ cardPrice(product) }}</strong>
                         <template v-if="bestTier(product)">
                             · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</template
                         >
@@ -244,7 +244,7 @@ function bestTier(product: CatalogCard) {
                         "
                     >
                         <dt class="text-xs text-zinc-600">{{ tier.quantity }} {{ text('pz', 'pcs') }}</dt>
-                        <dd class="font-bold">{{ money(tier.price_cents) }}</dd>
+                        <dd class="font-bold">{{ priceText(tier.net_cents, tier.price_cents) }}</dd>
                     </div>
                 </dl>
                 <span

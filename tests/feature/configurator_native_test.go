@@ -50,7 +50,11 @@ func TestConfiguratorNative(t *testing.T) {
 		}
 		return html.UnescapeString(match[1])
 	}
+	admin.PutJSON("/admin/catalog/taxes/settings", withFiscalRevision(t, admin, map[string]any{"country": "IT", "price_mode": "inclusive", "price_display": "both"})).AssertRedirect("/admin/catalog/taxes")
 	neutral := submit()
+	if !strings.Contains(html.UnescapeString(neutral), "+ IVA (108,00 € IVA inclusa)") {
+		t.Fatal("missing both prices")
+	}
 	if !strings.Contains(neutral, "108,00 €") {
 		t.Fatal("unexpected total")
 	}

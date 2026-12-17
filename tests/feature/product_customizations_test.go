@@ -658,6 +658,7 @@ func TestConfiguredQuoteAppliesDestinationTaxToNetPrintAndGoods(t *testing.T) {
 		{"IT", "12200", "2440", "610"}, {"DE", "10725", "2145", "536"},
 	} {
 		shop.PostJSON("/products/maglia-stampa/quote", map[string]any{"country": tc.country, "lines": lines}).AssertOK().
+			AssertJSONPath("goods_net", "10000").AssertJSONPath("options.0.net", "2000").
 			AssertJSONPath("goods_gross", tc.goods).AssertJSONPath("options.0.gross", tc.printing).AssertJSONPath("options.0.setup_gross", tc.setup)
 	}
 }

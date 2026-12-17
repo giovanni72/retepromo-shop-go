@@ -288,7 +288,7 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 	}
 	if role.Has(adminaccess.TaxesRead) {
 		current.Taxes = &taxes.PreferencesInput{RevisionInput: revision, Country: settings.Country, Currency: settings.Currency,
-			PriceMode: settings.PriceMode, DefaultClassID: settings.DefaultClassID, ExpectedCurrency: settings.Currency}
+			PriceMode: settings.PriceMode, PriceDisplay: settings.PriceDisplay, DefaultClassID: settings.DefaultClassID, ExpectedCurrency: settings.Currency}
 		classes, err := fiscal.Classes.WhereEq("active", true).OrderBy("name").OrderBy("id").Select("id", "name").Get[struct {
 			ID   int64  `json:"id"`
 			Name string `json:"name"`

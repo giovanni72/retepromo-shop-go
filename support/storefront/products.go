@@ -14,6 +14,7 @@ import (
 
 type Card struct {
 	MaximumPrice int64 `json:"-"`
+	OriginalNet  int64 `json:"original_net" db:"-"`
 	Original     int64 `json:"original" db:"-"`
 	SaleBP       int64 `json:"sale_bp" db:"-"`
 	SaleRange    bool  `json:"sale_range" db:"-"`
@@ -32,6 +33,7 @@ type Card struct {
 	Photo      *media.Presentation `json:"photo,omitempty" db:"-"`
 	Configured bool                `json:"configured"`
 	Available  bool                `json:"available"`
+	NetCents   int64               `json:"net_cents" db:"-"`
 	PriceCents int64               `json:"price_cents"`
 	TaxClassID int64               `json:"-" db:"tax_class_id"`
 	Colors     []CardColor         `json:"colors" db:"-"`
@@ -43,6 +45,7 @@ type Card struct {
 // CardTier is the gross unit price from a quantity on, for the shopper's customer group.
 type CardTier struct {
 	Quantity   int64 `json:"quantity"`
+	NetCents   int64 `json:"net_cents" db:"-"`
 	PriceCents int64 `json:"price_cents"`
 }
 
@@ -160,6 +163,7 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 			}
 		}
 		if special < base {
+			row.OriginalNet = tariff.Line(base, 1).Net
 			row.Original = tariff.Line(base, 1).Gross
 		}
 		row.Tiers = make([]CardTier, 0, len(tiers))
@@ -177,12 +181,14 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 					cost = min(special, cost)
 				}
 				if _, ok := tariff.CheckedLine(cost, int(tiers[j].MinimumQuantity)); ok && cost != special {
-					row.Tiers = append(row.Tiers, CardTier{Quantity: tiers[j].MinimumQuantity, PriceCents: tariff.Line(cost, 1).Gross})
+					row.Tiers = append(row.Tiers, CardTier{Quantity: tiers[j].MinimumQuantity, NetCents: tariff.Line(cost, 1).Net, PriceCents: tariff.Line(cost, 1).Gross})
 				}
 			}
 		}
+		row.NetCents = tariff.Line(special, 1).Net
 		row.PriceCents = tariff.Line(special, 1).Gross
 		if len(tiers) > 0 && tiers[len(tiers)-1].MinimumQuantity == 1 && tiers[len(tiers)-1].BasisPoints < 0 && len(row.Tiers) > 0 && row.Tiers[0].Quantity == 1 {
+			row.NetCents = row.Tiers[0].NetCents
 			row.PriceCents = row.Tiers[0].PriceCents
 			row.Original = 0
 		}

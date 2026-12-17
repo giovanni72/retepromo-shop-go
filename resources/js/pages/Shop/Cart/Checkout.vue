@@ -15,6 +15,7 @@ import CheckoutDetailsForm, {
 import { minorMoney } from '../../../types/catalog';
 import BankCoordinates from '../../../components/orders/BankCoordinates.vue';
 import type { BankDetails } from '../../../types/orders';
+import { useStoreMoney } from '../../../composables/storeMoney';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
 const { path, text, locale } = useStoreLanguage();
@@ -110,13 +111,14 @@ const destinations = computed(() => {
     const names = new Intl.DisplayNames(locale.value, { type: 'region' });
     return props.countries.map((value) => ({ value, label: names.of(value) ?? value }));
 });
+const { priceText } = useStoreMoney();
 const money = (value: string | number) =>
     minorMoney(value, props.quote.currency, locale.value === 'en' ? 'en-GB' : 'it-IT');
 const options = (choices: Option[]) => [
     { value: '', label: text('Seleziona', 'Select') },
     ...choices.map((method) => ({
         value: String(method.id),
-        label: `${text(method.name, method.name_en || method.name)} · ${money(method.fee.gross)}`,
+        label: `${text(method.name, method.name_en || method.name)} · ${priceText(method.fee.net, method.fee.gross, props.quote.currency)}`,
     })),
 ];
 function syncMethods() {
@@ -331,9 +333,11 @@ function changeCountry(value: string | undefined) {
                 <div class="flex flex-wrap justify-between gap-2 tabular-nums">
                     <span
                         >{{ group.quantity }} {{ text('pz', 'pcs') }}
-                        <span v-if="group.unit !== null">· {{ money(group.unit) }} / {{ text('pz', 'pc') }}</span></span
+                        <span v-if="group.unit !== null"
+                            >· {{ priceText(group.unitNet!, group.unit) }} / {{ text('pz', 'pc') }}</span
+                        ></span
                     >
-                    <strong v-if="group.gross !== null">{{ money(group.gross) }}</strong>
+                    <strong v-if="group.gross !== null">{{ priceText(group.net!, group.gross) }}</strong>
                 </div>
                 <ConfigurationDetails :members="group.members" :expanded="Boolean(group.issue)" />
             </div>

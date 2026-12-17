@@ -142,6 +142,8 @@ export type CatalogCard = {
     sale_bp: number;
     sale_range: boolean;
     original: number;
+    original_net: number;
+    net_cents: number;
     best_seller: boolean;
     promo: boolean;
     slug: string;
@@ -159,7 +161,7 @@ export type CatalogCard = {
     brand_logo: string;
     brand_logo_photo?: PhotoPresentation;
     sizes?: { name: string; values: string[] } | null;
-    tiers?: { quantity: number; price_cents: number }[] | null;
+    tiers?: { quantity: number; net_cents: number; price_cents: number }[] | null;
 };
 export type CardColor = {
     value_id: number;

@@ -38,7 +38,7 @@ func TestUnifiedStoreSettingsCommitOrRollBackAllSections(t *testing.T) {
 		"regional[revision]":  {fmt.Sprint(initial.Prop[int64]("current.regional.revision"))},
 		"regional[time_zone]": {"UTC"}, "regional[date_format]": {"ymd"},
 		"taxes[fiscal_revision]": {fiscalRevision}, "taxes[country]": {"IT"}, "taxes[currency]": {"CHF"},
-		"taxes[expected_currency]": {"EUR"}, "taxes[price_mode]": {"exclusive"},
+		"taxes[expected_currency]": {"EUR"}, "taxes[price_mode]": {"exclusive"}, "taxes[price_display]": {"both"},
 		"destinations[fiscal_revision]": {fiscalRevision}, "destinations[countries][]": {"FR", "XX"},
 	}
 	admin.Post(path, form).AssertUnprocessable().AssertProp("pending.identity.name", "Bottega atomica").
@@ -61,7 +61,7 @@ func TestUnifiedStoreSettingsCommitOrRollBackAllSections(t *testing.T) {
 	admin.Post(path, form).AssertRedirect(path + "?section=destinations")
 	admin.Get(path).AssertProp("current.identity.name", "Bottega atomica").AssertProp("current.presentation.theme_id", "essential").
 		AssertProp("current.quantity_layout", "table").AssertProp("current.artwork_required", true).
-		AssertProp("current.regional.date_format", "ymd").AssertProp("current.taxes.currency", "CHF").
+		AssertProp("current.regional.date_format", "ymd").AssertProp("current.taxes.currency", "CHF").AssertProp("current.taxes.price_display", "both").
 		AssertProp("current.destinations.countries", []string{"FR", "IT"})
 	shop.Get("/en").AssertProp("storeStyle.theme_id", "essential").AssertProp("storeRegional.time_zone", "UTC")
 	admin.AssertDatabaseHas("store_identity", db.Values{"id": 1, "heading_en": "New shop headline", "contact_email": "info@example.test"})

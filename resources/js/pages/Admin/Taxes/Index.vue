@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { priceDisplayOptions } from '../../../types/priceDisplay';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { Head, Link, router, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
@@ -31,6 +32,7 @@ const props = defineProps<{
         country: string;
         currency: string;
         price_mode: string;
+        price_display: string;
         default_class_id: number | null;
         revision: number;
     };
@@ -89,8 +91,16 @@ const classOptions = computed(() =>
 );
 
 function settingsSnapshot() {
-    const { country, currency, price_mode, default_class_id, revision } = props.settings;
-    return { country, currency, price_mode, default_class_id, expected_currency: currency, fiscal_revision: revision };
+    const { country, currency, price_mode, price_display, default_class_id, revision } = props.settings;
+    return {
+        country,
+        currency,
+        price_mode,
+        price_display,
+        default_class_id,
+        expected_currency: currency,
+        fiscal_revision: revision,
+    };
 }
 function chargesSnapshot() {
     const { shipping_class_id, payment_class_id, revision } = props.settings;
@@ -251,12 +261,20 @@ const page = usePage();
                         id="tax-mode"
                         :disabled="priceModeLocked"
                         v-model="settings.price_mode"
-                        label="Prezzi di catalogo"
+                        label="Inserimento prezzi"
                         :options="[
                             { value: 'inclusive', label: 'IVA inclusa' },
                             { value: 'exclusive', label: 'IVA esclusa' },
                         ]"
                         :error="settings.errors.price_mode"
+                    />
+                    <FormSelect
+                        id="price-display"
+                        v-model="settings.price_display"
+                        label="Prezzi visibili nel negozio"
+                        :options="priceDisplayOptions"
+                        :error="settings.errors.price_display"
+                        hint="Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati."
                     />
                     <FormSelect
                         id="base-country"

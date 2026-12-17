@@ -82,11 +82,12 @@ func inertiaMiddleware[U auth.Authenticatable](share func(*web.Request) (inertia
 			if err != nil {
 				return nil, err
 			}
-			currency, err := fiscal.SettingsTable.WhereEq("id", 1).Value[string](r, "currency")
+			pricing, err := fiscal.Load(r)
 			if err != nil {
 				return nil, err
 			}
-			props["storeCurrency"] = currency
+			props["storeCurrency"] = pricing.Currency
+			props["priceDisplay"] = pricing.PriceDisplay
 			props["storeRegional"] = inertia.Lazy(func(ctx context.Context) (map[string]string, error) {
 				settings, err := regional.Load(ctx)
 				if err != nil {

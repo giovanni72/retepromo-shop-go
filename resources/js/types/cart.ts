@@ -94,7 +94,11 @@ export function groupCartLines<T extends ConfigurationLine>(lines: T[]) {
             issue || members.some(({ line }) => !line.totals)
                 ? null
                 : String(members.reduce((sum, { line }) => sum + BigInt(line.totals!.gross), 0n));
+        const net =
+            gross === null ? null : String(members.reduce((sum, { line }) => sum + BigInt(line.totals!.net), 0n));
         return {
+            net,
+            unitNet: net !== null && quantity > 0 ? averageGross(net, quantity) : null,
             first,
             members,
             personalized: Boolean(first.personalized || first.prints?.length),

@@ -28,6 +28,8 @@ type selectionPrice struct {
 	PositionID    int64  `json:"position_id"`
 	Position      string `json:"position"`
 	Technique     string `json:"technique"`
+	Net           int64  `json:"net,string"`
+	A3Net         *int64 `json:"a3_net,string"`
 	Gross         int64  `json:"gross,string"`
 	A3Gross       *int64 `json:"a3_gross,string"`
 	SetupGross    int64  `json:"setup_gross,string"`
@@ -187,7 +189,7 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 	if len(result.Goods) != len(in.Variants) || result.Quantity != total || result.MerchandiseQuantity != existing+int64(total) {
 		return web.Abort(503)
 	}
-	var goods int64
+	var goods, goodsNet int64
 	for i, line := range result.Goods {
 		v := in.Variants[i]
 		if line.VariantID != v.ID || line.UnitCents != v.UnitCents || line.Quantity != v.Quantity {
@@ -198,13 +200,15 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 			return reject(shoplocale.Text(r, "Il totale supera il limite supportato.", "The total exceeds the supported limit."))
 		}
 		goods += gross
+		goodsNet += tariff.Line(line.UnitCents, line.Quantity).Net
 	}
 	offers := result.Offers
 	options := make([]selectionPrice, 0, len(offers))
 	for _, o := range offers {
 		option := selectionPrice{AllowsUpload: o.AllowsUpload, CombinationID: o.ID, PositionID: o.PositionID, Position: o.Position, PositionImage: o.PositionImage, Technique: o.Technique,
-			Gross: tariff.Line(o.TotalCents, 1).Gross, SetupGross: tariff.Line(o.SetupCents, 1).Gross, Guaranteed: o.GuaranteedApplied}
+			Net: tariff.Line(o.TotalCents, 1).Net, Gross: tariff.Line(o.TotalCents, 1).Gross, SetupGross: tariff.Line(o.SetupCents, 1).Gross, Guaranteed: o.GuaranteedApplied}
 		if o.A3TotalCents != nil {
+			option.A3Net = new(tariff.Line(*o.A3TotalCents, 1).Net)
 			option.A3Gross = new(tariff.Line(*o.A3TotalCents, 1).Gross)
 		}
 		options = append(options, option)
@@ -213,11 +217,16 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 		page.Revision = customization.Revision(snapshot, quantities, in.Variants)
 		page.Required = snapshot.ArtworkRequired
 		page.Quantity = total
+		page.GoodsNet = goodsNet
 		page.Goods = goods
 		for _, o := range options {
-			page.Options = append(page.Options, protocol.NativeOption{ID: o.CombinationID, PositionID: o.PositionID, Position: o.Position, Technique: o.Technique, Image: o.PositionImage, Gross: o.Gross, A3: o.A3Gross, Upload: o.AllowsUpload})
+			option := protocol.NativeOption{Net: o.Net, ID: o.CombinationID, PositionID: o.PositionID, Position: o.Position, Technique: o.Technique, Image: o.PositionImage, Gross: o.Gross, A3: o.A3Gross, Upload: o.AllowsUpload}
+			if o.A3Net != nil {
+				option.A3Net = *o.A3Net
+			}
+			page.Options = append(page.Options, option)
 		}
 		return renderNative(r, page)
 	}
-	return web.JSON(map[string]any{"revision": customization.Revision(snapshot, quantities, in.Variants), "rules_version": result.Version, "artwork_required": snapshot.ArtworkRequired, "quantity": total, "goods_gross": fmt.Sprint(goods), "currency": tariff.Currency, "options": options})
+	return web.JSON(map[string]any{"revision": customization.Revision(snapshot, quantities, in.Variants), "rules_version": result.Version, "artwork_required": snapshot.ArtworkRequired, "quantity": total, "goods_net": fmt.Sprint(goodsNet), "goods_gross": fmt.Sprint(goods), "currency": tariff.Currency, "options": options})
 }

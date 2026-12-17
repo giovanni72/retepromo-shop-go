@@ -27,6 +27,7 @@ type Settings struct {
 	Country        string `json:"country"`
 	Currency       string `json:"currency"`
 	PriceMode      string `json:"price_mode"`
+	PriceDisplay   string `json:"price_display"`
 	DefaultClassID *int64 `json:"default_class_id"`
 	Revision       int64  `json:"revision"`
 	ChargeClasses

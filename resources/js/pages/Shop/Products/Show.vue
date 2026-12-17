@@ -19,12 +19,19 @@ import ModuleMount, { type ModuleExtension } from '../../../components/ModuleMou
 import ProductCards from '../../../components/catalog/ProductCards.vue';
 
 type Totals = { net: number; tax: number; gross: number };
-type Offer = { original: number; sale_bp: number; totals: Totals; available: boolean; image: string };
+type Offer = {
+    original_net: number;
+    original: number;
+    sale_bp: number;
+    totals: Totals;
+    available: boolean;
+    image: string;
+};
 type Variant = Offer & { id: number; sku: string; value_ids: number[] };
 type Axis = CatalogOption & { position: number };
 type Selection = { values: number[]; photo: string; quantity: number };
 type UnitPreview = { variant_id: number; country: string; quantity: number; totals: Totals };
-const { money, currency } = useStoreMoney();
+const { priceText, currency } = useStoreMoney();
 const { locale, enabled, primary, path, text } = useStoreLanguage();
 const page = usePage();
 
@@ -193,9 +200,7 @@ const price = computed(
         variant.value?.totals.gross ??
         (!props.axes.length || props.variants.length ? props.product.totals.gross : undefined),
 );
-const details = computed(
-    () => quantityUnit.value ?? variant.value?.totals ?? (!props.axes.length ? props.product.totals : undefined),
-);
+const details = computed(() => quantityUnit.value ?? variant.value?.totals ?? props.product.totals);
 const rate = computed(() =>
     new Intl.NumberFormat(locale.value, { maximumFractionDigits: 2 }).format(props.tariff.basis_points / 100),
 );
@@ -534,8 +539,8 @@ function choosePhoto(event: MouseEvent, url: string) {
                         ><del
                             v-if="original > price && !quantityUnit"
                             class="mr-2 text-base font-normal text-zinc-500"
-                            >{{ money(original) }}</del
-                        >{{ money(price) }}
+                            >{{ priceText(variant?.original_net ?? product.original_net, original) }}</del
+                        >{{ priceText(details.net, price) }}
                         <span v-if="!variant && product.from_quantity" class="text-sm font-normal">
                             {{ text('per', 'for') }} {{ product.from_quantity }} {{ text('pz', 'pcs') }}
                         </span>
@@ -548,11 +553,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                         />{{ availability }}
                     </p>
                     <p v-if="price !== undefined" class="basis-full text-xs text-zinc-600">
-                        {{ text(`IVA ${rate}% inclusa`, `Includes ${rate}% VAT`)
-                        }}<span v-if="details">
-                            · {{ money(details.net) }} {{ text('imponibile', 'net') }} · {{ money(details.tax) }}
-                            {{ text('IVA', 'VAT') }}</span
-                        ><span v-if="variant"> · SKU {{ variant.sku }}</span>
+                        {{ text(`IVA ${rate}%`, `VAT ${rate}%`) }}<span v-if="variant"> · SKU {{ variant.sku }}</span>
                     </p>
                     <p v-if="quantityUnit" class="basis-full text-xs font-medium text-mare-800">
                         {{ text('Prezzo unitario per quantità', 'Unit price for this quantity') }}

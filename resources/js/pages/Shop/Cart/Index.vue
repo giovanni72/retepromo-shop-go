@@ -22,7 +22,7 @@ import {
 
 const { path, text, locale } = useStoreLanguage();
 
-const { money } = useStoreMoney();
+const { money, priceText } = useStoreMoney();
 
 const props = defineProps<{
     quote: CartQuote;
@@ -155,15 +155,15 @@ function save(line: CartLine, remove = false, group = false) {
                                 }}
                             </dt>
                             <dd class="wrap-anywhere text-lg font-bold text-zinc-950">
-                                {{ group.unit !== null ? money(group.unit) : '—' }}
+                                {{ group.unit !== null ? priceText(group.unitNet!, group.unit) : '—' }}
                             </dd>
                         </div>
                         <div
                             class="col-span-2 flex items-center justify-between gap-2 bg-brand-50 px-3 py-3 text-brand-800 sm:col-span-1 sm:flex-col sm:items-end sm:gap-1 sm:px-4 sm:text-right"
                         >
-                            <dt class="font-semibold">{{ text('Totale IVA inclusa', 'Total including VAT') }}</dt>
+                            <dt class="font-semibold">{{ text('Totale', 'Total') }}</dt>
                             <dd class="wrap-anywhere text-right text-xl font-bold tracking-tight">
-                                {{ group.gross !== null ? money(group.gross) : '—' }}
+                                {{ group.gross !== null ? priceText(group.net!, group.gross) : '—' }}
                             </dd>
                         </div>
                     </dl>

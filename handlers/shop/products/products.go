@@ -28,6 +28,7 @@ var published = catalog.PublicProducts
 type product struct {
 	FromQuantity int   `json:"from_quantity,omitempty" db:"-"`
 	SaleRange    bool  `json:"sale_range" db:"-"`
+	OriginalNet  int64 `json:"original_net" db:"-"`
 	Original     int64 `json:"original" db:"-"`
 	SaleBP       int64 `json:"sale_bp" db:"-"`
 	BestSeller   bool  `json:"best_seller" db:"best_seller"`
@@ -56,16 +57,17 @@ type product struct {
 }
 
 type variant struct {
-	Original   int64            `json:"original" db:"-"`
-	SaleBP     int64            `json:"sale_bp" db:"-"`
-	ID         int64            `json:"id"`
-	SKU        string           `json:"sku"`
-	ValueIDs   db.JSON[[]int64] `json:"value_ids" db:"value_ids"`
-	Image      string           `json:"image"`
-	PriceCents int64            `json:"-"`
-	Totals     fiscal.Totals    `json:"totals" db:"-"`
-	Stock      int              `json:"-"`
-	Available  bool             `json:"available" db:"-"`
+	OriginalNet int64            `json:"original_net" db:"-"`
+	Original    int64            `json:"original" db:"-"`
+	SaleBP      int64            `json:"sale_bp" db:"-"`
+	ID          int64            `json:"id"`
+	SKU         string           `json:"sku"`
+	ValueIDs    db.JSON[[]int64] `json:"value_ids" db:"value_ids"`
+	Image       string           `json:"image"`
+	PriceCents  int64            `json:"-"`
+	Totals      fiscal.Totals    `json:"totals" db:"-"`
+	Stock       int              `json:"-"`
+	Available   bool             `json:"available" db:"-"`
 }
 
 type publicAxis struct {
@@ -187,6 +189,7 @@ func show(r *web.Request, native bool) *web.Response {
 	promo := promos[item.ID]
 	item.SaleRange = promo.PromotionMode == "variant"
 	if len(axes) == 0 {
+		item.OriginalNet = tariff.Line(item.PriceCents, 1).Net
 		item.Original = tariff.Line(item.PriceCents, 1).Gross
 		special := promo.Price(item.PriceCents, 0)
 		item.SaleBP = promo.Badge(item.PriceCents, special)
@@ -196,6 +199,7 @@ func show(r *web.Request, native bool) *web.Response {
 	for i := range variants {
 		v := &variants[i]
 		special := promo.Price(v.PriceCents, v.ID)
+		v.OriginalNet = tariff.Line(v.PriceCents, 1).Net
 		v.Original = tariff.Line(v.PriceCents, 1).Gross
 		v.SaleBP = promo.Badge(v.PriceCents, special)
 		if i > 0 && v.SaleBP != variants[0].SaleBP {
@@ -205,6 +209,7 @@ func show(r *web.Request, native bool) *web.Response {
 		variants[i].Totals = tariff.Line(special, 1)
 		variants[i].Available = item.available(variants[i].Stock)
 		if i == 0 || variants[i].Totals.Gross < item.Totals.Gross {
+			item.OriginalNet = v.OriginalNet
 			item.Original = v.Original
 			item.Totals = variants[i].Totals
 		}
@@ -334,7 +339,7 @@ func show(r *web.Request, native bool) *web.Response {
 		return inertia.Render("Shop/Products/Show", props).WithHeader("Cache-Control", "private, no-store")
 	}
 	if views != nil && configurator.Native && (native || r.Header.Get("X-Inertia") == "") {
-		return nativeQuote(r, item, axes, variants, limits, tariff, configurator, selected, quantity, views.Digest, render)
+		return nativeQuote(r, item, axes, variants, limits, tariff, configurator, selected, quantity, views.Digest, settings.PriceDisplay, render)
 	}
 	if native {
 		return web.Abort(404)

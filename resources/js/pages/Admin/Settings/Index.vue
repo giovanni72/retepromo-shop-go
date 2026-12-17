@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { priceDisplayOptions } from '../../../types/priceDisplay';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import ModuleView from '../../../components/ModuleView.vue';
 import { usePage } from '@inertiajs/vue3';
@@ -59,6 +60,7 @@ type Settings = {
         country: string;
         currency: string;
         price_mode: string;
+        price_display: string;
         default_class_id: number | null;
         fiscal_revision: number;
         expected_currency: string;
@@ -247,6 +249,7 @@ const selections = reactive({
     locale: draft.languages?.primary ?? '',
     taxCountry: draft.taxes?.country ?? '',
     currency: (props.currencyLocked ? props.current.taxes?.currency : draft.taxes?.currency) ?? '',
+    priceDisplay: draft.taxes?.price_display || props.current.taxes?.price_display || 'inclusive',
     priceMode: (props.priceModeLocked ? props.current.taxes?.price_mode : draft.taxes?.price_mode) ?? '',
     taxClass: String(draft.taxes?.default_class_id ?? ''),
 });
@@ -572,7 +575,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             id="settings-price-mode"
                             v-model="selections.priceMode"
                             name="taxes[price_mode]"
-                            label="Modalità prezzi"
+                            label="Inserimento prezzi"
                             :options="priceModes"
                             :error="error('taxes.price_mode')"
                             :disabled="priceModeLocked"
@@ -581,6 +584,15 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                     ? 'Cambiare modalità richiede la conversione dei prezzi di catalogo o di stampa già salvati.'
                                     : undefined
                             "
+                        />
+                        <FormSelect
+                            id="price-display"
+                            name="taxes[price_display]"
+                            v-model="selections.priceDisplay"
+                            label="Prezzi visibili nel negozio"
+                            :options="priceDisplayOptions"
+                            :error="error('taxes.price_display')"
+                            hint="Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati."
                         />
                         <FormSelect
                             id="settings-default-class"

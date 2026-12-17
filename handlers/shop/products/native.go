@@ -12,11 +12,12 @@ import (
 	"app/support/shoplocale"
 )
 
-func nativeQuote(r *web.Request, item product, axes []publicAxis, variants []variant, limits map[int64]int, tariff fiscal.Tariff, data *configuratorData, selected *variant, quantity int, digest string, render func(map[string]string) *web.Response) *web.Response {
+func nativeQuote(r *web.Request, item product, axes []publicAxis, variants []variant, limits map[int64]int, tariff fiscal.Tariff, data *configuratorData, selected *variant, quantity int, digest, priceDisplay string, render func(map[string]string) *web.Response) *web.Response {
 	locale := shoplocale.Current(r)
 	path := func(url string) string { return shoplocale.For(r).Path(locale, url) }
 	page := p.NativePage{
-		AssetURL: "/module-assets/product-configurator/" + digest + "/", Model: item.Model, Image: item.Image, Layout: data.QuantityLayout, Locale: locale, Product: item.Name, ProductID: item.ID,
+		PriceDisplay: priceDisplay,
+		AssetURL:     "/module-assets/product-configurator/" + digest + "/", Model: item.Model, Image: item.Image, Layout: data.QuantityLayout, Locale: locale, Product: item.Name, ProductID: item.ID,
 		ProductURL: path("/products/" + item.Slug),
 		Action:     path("/products/"+item.Slug+"/configure/"+digest) + "?country=" + tariff.Country + "#product-quote",
 		CartURL:    path("/cart/configurations/" + digest),
@@ -25,7 +26,11 @@ func nativeQuote(r *web.Request, item product, axes []publicAxis, variants []var
 		Packs:   item.Packs, Printable: data.Minimum != nil,
 	}
 	for _, ex := range data.Examples {
-		page.Examples = append(page.Examples, p.NativeExample{Quantity: ex.Quantity, Neutral: ex.Neutral, Printed: ex.Printed})
+		example := p.NativeExample{Quantity: ex.Quantity, Neutral: ex.Neutral, NeutralNet: ex.NeutralNet, Printed: ex.Printed}
+		if ex.PrintedNet != nil {
+			example.PrintedNet = *ex.PrintedNet
+		}
+		page.Examples = append(page.Examples, example)
 	}
 	if data.Minimum != nil {
 		page.PrintMinimum = *data.Minimum

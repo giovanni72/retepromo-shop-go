@@ -109,6 +109,7 @@ type NativeVariant struct {
 	Limit, Quantity           int
 }
 type NativeOption struct {
+	Net, A3Net                 int64
 	ID, PositionID             int64
 	Position, Technique, Image string
 	Gross                      int64
@@ -116,11 +117,14 @@ type NativeOption struct {
 	Upload                     bool
 }
 type NativeExample struct {
-	Quantity int
-	Neutral  int64
-	Printed  *int64
+	NeutralNet, PrintedNet int64
+	Quantity               int
+	Neutral                int64
+	Printed                *int64
 }
 type NativePage struct {
+	PriceDisplay                                                           string
+	GoodsNet                                                               int64
 	Step, Layout, Model, Image, AssetURL                                   string
 	Examples                                                               []NativeExample
 	Locale, Product, ProductURL, Action, CartURL, Token, Country, Currency string

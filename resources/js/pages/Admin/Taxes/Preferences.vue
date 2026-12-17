@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { priceDisplayOptions } from '../../../types/priceDisplay';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -8,7 +9,13 @@ import FormSelect from '../../../components/FormSelect.vue';
 import { countryOptions } from '../../../types/checkout-methods';
 import TaxNav from './TaxNav.vue';
 
-type SettingsDraft = { country: string; currency: string; price_mode: string; default_class_id: number | null };
+type SettingsDraft = {
+    country: string;
+    currency: string;
+    price_mode: string;
+    price_display: string;
+    default_class_id: number | null;
+};
 type ChargeDraft = { shipping_class_id: number | null; payment_class_id: number | null };
 const props = defineProps<{
     settings: SettingsDraft & ChargeDraft & { revision: number };
@@ -30,6 +37,7 @@ const draft = props.settingsDraft ?? props.settings;
 const charges = props.chargeDraft ?? props.settings;
 const country = ref(draft.country);
 const currency = ref(props.currencyLocked ? props.settings.currency : draft.currency || props.settings.currency);
+const priceDisplay = ref(draft.price_display || props.settings.price_display);
 const priceMode = ref(props.priceModeLocked ? props.settings.price_mode : draft.price_mode);
 const defaultClass = ref(String(draft.default_class_id ?? ''));
 const shippingClass = ref(String(charges.shipping_class_id ?? ''));
@@ -103,7 +111,7 @@ const readOnly = !props.canWrite || Boolean(stale);
                     id="fiscal-price-mode"
                     v-model="priceMode"
                     name="price_mode"
-                    label="Modalità prezzi"
+                    label="Inserimento prezzi"
                     :options="modes"
                     :error="error('price_mode')"
                     :disabled="readOnly || priceModeLocked"
@@ -113,6 +121,16 @@ const readOnly = !props.canWrite || Boolean(stale);
                             : undefined
                     "
                     required
+                />
+                <FormSelect
+                    id="price-display"
+                    name="price_display"
+                    :disabled="readOnly"
+                    v-model="priceDisplay"
+                    label="Prezzi visibili nel negozio"
+                    :options="priceDisplayOptions"
+                    :error="error('price_display')"
+                    hint="Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati."
                 />
                 <FormSelect
                     id="fiscal-default-class"

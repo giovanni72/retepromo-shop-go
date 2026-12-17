@@ -32,15 +32,15 @@ type printPosition struct {
 
 type nativeView struct {
 	p.NativePage
-	Selected      []p.NativeVariant
-	Groups        []quantityGroup
-	Sizes         []string
-	Steps         []string
-	Current       int
-	Positions     []printPosition
-	Files         []p.NativeOption
-	Total         int64
-	Configuration string
+	Selected        []p.NativeVariant
+	Groups          []quantityGroup
+	Sizes           []string
+	Steps           []string
+	Current         int
+	Positions       []printPosition
+	Files           []p.NativeOption
+	Total, TotalNet int64
+	Configuration   string
 }
 
 func (v nativeView) Text(it, en string) string {
@@ -48,6 +48,19 @@ func (v nativeView) Text(it, en string) string {
 		return en
 	}
 	return it
+}
+
+func (v nativeView) Price(net, gross int64) string {
+	excluded := v.Money(net) + v.Text(" + IVA", " + VAT")
+	included := v.Money(gross) + v.Text(" IVA inclusa", " incl. VAT")
+	switch v.PriceDisplay {
+	case "exclusive":
+		return excluded
+	case "both":
+		return excluded + " (" + included + ")"
+	default:
+		return included
+	}
 }
 
 func (v nativeView) Money(amount int64) string {
@@ -94,12 +107,13 @@ func (v *nativeView) Unit() string {
 	if v.Quantity == 0 {
 		return "—"
 	}
-	return v.Money((v.Total + int64(v.Quantity)/2) / int64(v.Quantity))
+	q := int64(v.Quantity)
+	return v.Price((v.TotalNet+q/2)/q, (v.Total+q/2)/q)
 }
 func (v *nativeView) Number(i int) int { return i + 1 }
 
 func renderNative(page p.NativePage) map[string]string {
-	v := nativeView{NativePage: page, Total: page.Goods}
+	v := nativeView{NativePage: page, Total: page.Goods, TotalNet: page.GoodsNet}
 	for _, row := range page.Variants {
 		if row.Quantity > 0 {
 			v.Selected = append(v.Selected, row)
@@ -125,6 +139,7 @@ func renderNative(page p.NativePage) map[string]string {
 			v.Step = "quantity"
 		} else if v.Configuration == "" {
 			v.Step = "print"
+			v.TotalNet = v.GoodsNet
 			v.Total = v.Goods
 		}
 	}
@@ -238,10 +253,10 @@ func (v *nativeView) printOptions() []p.PrintChoice {
 			v.Positions = append(v.Positions, printPosition{Name: o.Position, Image: v.positionImage(o.Image)})
 		}
 		position := &v.Positions[index]
-		add := func(format string, amount int64) {
+		add := func(format string, net, amount int64) {
 			value := fmt.Sprint(o.ID, "-", format)
 			selected := slices.Contains(v.Choices, value)
-			label := strings.TrimSpace(o.Technique+" "+format) + " · " + v.Money(amount)
+			label := strings.TrimSpace(o.Technique+" "+format) + " · " + v.Price(net, amount)
 			position.Options = append(position.Options, printOption{value, label, selected})
 			if selected && v.Step == "review" {
 				if chosen[o.PositionID] {
@@ -249,6 +264,7 @@ func (v *nativeView) printOptions() []p.PrintChoice {
 					return
 				}
 				chosen[o.PositionID] = true
+				v.TotalNet += net
 				v.Total += amount
 				prints = append(prints, p.PrintChoice{CombinationID: o.ID, Format: format})
 				if o.Upload {
@@ -257,10 +273,10 @@ func (v *nativeView) printOptions() []p.PrintChoice {
 			}
 		}
 		if o.A3 == nil {
-			add("", o.Gross)
+			add("", o.Net, o.Gross)
 		} else {
-			add("A4", o.Gross)
-			add("A3", *o.A3)
+			add("A4", o.Net, o.Gross)
+			add("A3", o.A3Net, *o.A3)
 		}
 	}
 	count := 0

@@ -3,7 +3,13 @@ import test from 'node:test';
 import { groupCartLines, variantDescription } from '../resources/js/types/cart.ts';
 
 function line(configuration_id, quantity, gross) {
-    return { configuration_id, quantity, code: '63402-L', product_code: '63402', totals: { gross } };
+    return {
+        configuration_id,
+        quantity,
+        code: '63402-L',
+        product_code: '63402',
+        totals: { gross, net: String(BigInt(gross) - 100n) },
+    };
 }
 
 test('A configuration keeps its exact total and rounds only the displayed average', () => {
@@ -23,6 +29,8 @@ test('A configuration keeps its exact total and rounds only the displayed averag
     assert.equal(groups[0].quantity, 3);
     assert.equal(groups[0].code, '63402');
     assert.equal(groups[0].unit, '534');
+    assert.equal(groups[0].net, '1401');
+    assert.equal(groups[0].unitNet, '467');
     assert.deepEqual(
         groups[0].members.map(({ index }) => index),
         [0, 2],

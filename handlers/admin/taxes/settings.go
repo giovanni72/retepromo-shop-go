@@ -15,6 +15,7 @@ type PreferencesInput struct {
 	Country          string `json:"country"`
 	Currency         string `json:"currency"`
 	PriceMode        string `json:"price_mode"`
+	PriceDisplay     string `json:"price_display"`
 	DefaultClassID   *int64 `json:"default_class_id"`
 	ExpectedCurrency string `json:"expected_currency"`
 }
@@ -40,6 +41,12 @@ func ApplyPreferences(ctx context.Context, current fiscal.Settings, input Prefer
 	}
 	if input.PriceMode != fiscal.Inclusive && input.PriceMode != fiscal.Exclusive {
 		return catalog.Invalid("price_mode", "Scegli come sono espressi i prezzi.")
+	}
+	if input.PriceDisplay == "" {
+		input.PriceDisplay = current.PriceDisplay
+	}
+	if input.PriceDisplay != fiscal.Inclusive && input.PriceDisplay != fiscal.Exclusive && input.PriceDisplay != "both" {
+		return catalog.Invalid("price_display", "Scegli come mostrare i prezzi nel negozio.")
 	}
 	if input.Currency != "" && !fiscal.ValidCurrency(input.Currency) {
 		return catalog.Invalid("currency", "Scegli una valuta disponibile.")
@@ -73,7 +80,7 @@ func ApplyPreferences(ctx context.Context, current fiscal.Settings, input Prefer
 			return err
 		}
 	}
-	return update(ctx, fiscal.SettingsTable, 1, db.Values{"country": input.Country, "currency": input.Currency, "price_mode": input.PriceMode, "default_class_id": input.DefaultClassID})
+	return update(ctx, fiscal.SettingsTable, 1, db.Values{"country": input.Country, "currency": input.Currency, "price_mode": input.PriceMode, "price_display": input.PriceDisplay, "default_class_id": input.DefaultClassID})
 }
 
 func StoreRule(r *web.Request) *web.Response {

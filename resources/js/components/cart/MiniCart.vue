@@ -24,7 +24,7 @@ const page = usePage<{
     quote?: { country?: string; cart?: { country: string } };
 }>();
 const { path, text, locale } = useStoreLanguage();
-const { money } = useStoreMoney();
+const { money, priceText } = useStoreMoney();
 const summary = shallowRef<Summary>();
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const trigger = useTemplateRef<HTMLAnchorElement>('trigger');
@@ -286,7 +286,7 @@ async function remove(line: CartLine, index: number) {
                                     {{ group.code }} · {{ text('Qtà', 'Qty') }} {{ group.quantity }}
                                 </p>
                                 <p v-if="group.unit !== null" class="text-xs">
-                                    {{ money(group.unit) }} / {{ text('pz', 'pc') }}
+                                    {{ priceText(group.unitNet!, group.unit) }} / {{ text('pz', 'pc') }}
                                 </p>
                                 <ConfigurationDetails :members="group.members" />
                                 <p v-if="group.issue" class="text-xs text-red-800">{{ group.issue }}</p>
@@ -302,7 +302,7 @@ async function remove(line: CartLine, index: number) {
                                     v-if="group.gross !== null"
                                     class="whitespace-nowrap text-sm font-semibold tabular-nums"
                                 >
-                                    {{ money(group.gross) }}
+                                    {{ priceText(group.net!, group.gross) }}
                                 </p>
                                 <CartRemoveButton
                                     type="button"

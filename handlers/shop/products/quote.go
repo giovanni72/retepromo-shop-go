@@ -15,11 +15,13 @@ import (
 )
 
 type priceExample struct {
-	Quantity  int    `json:"quantity"`
-	Neutral   int64  `json:"neutral"`
-	Printed   *int64 `json:"printed"`
-	Technique string `json:"technique,omitempty"`
-	Position  string `json:"position,omitempty"`
+	Quantity   int    `json:"quantity"`
+	NeutralNet int64  `json:"neutral_net"`
+	PrintedNet *int64 `json:"printed_net"`
+	Neutral    int64  `json:"neutral"`
+	Printed    *int64 `json:"printed"`
+	Technique  string `json:"technique,omitempty"`
+	Position   string `json:"position,omitempty"`
 }
 type configuratorData struct {
 	Native          bool           `json:"native,omitempty"`
@@ -92,12 +94,13 @@ func quoteExamples(ctx context.Context, promo catalog.Promotion, p product, vari
 			continue
 		}
 		gross := amount.Gross
-		row := priceExample{Quantity: qty, Neutral: (gross + int64(qty)/2) / int64(qty)}
+		row := priceExample{Quantity: qty, NeutralNet: (amount.Net + int64(qty)/2) / int64(qty), Neutral: (gross + int64(qty)/2) / int64(qty)}
 		if cheapest := example.Cheapest; cheapest != nil {
 			printing := tariff.Line(cheapest.TotalCents, 1).Gross
 			if printing > math.MaxInt64-gross-int64(qty)/2 {
 				continue
 			}
+			row.PrintedNet = new((amount.Net + tariff.Line(cheapest.TotalCents, 1).Net + int64(qty)/2) / int64(qty))
 			row.Printed = new((gross + printing + int64(qty)/2) / int64(qty))
 			row.Technique, row.Position = cheapest.Technique, cheapest.Position
 		}
