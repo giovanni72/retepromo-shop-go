@@ -95,7 +95,7 @@ var ErrCarts = errors.New("Ci sono carrelli attivi con configurazioni di stampa.
 var ErrPayments = errors.New("Verifica e completa i pagamenti e i rimborsi Stripe prima di procedere.")
 
 func (n *Network) checkWork(ctx context.Context, s Store, ids []string) error {
-	dsn := n.environment(s).String("DATABASE_URL", "")
+	dsn := n.environment(s).String("DATABASE_URL")
 	for _, id := range ids {
 		var query string
 		var blocked error

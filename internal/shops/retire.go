@@ -48,7 +48,7 @@ func (n *Network) retire(ctx context.Context, s Store) error {
 		return err
 	}
 	env := n.environment(s).With(map[string]string{"SHOP_DECRYPT_KEYS": old})
-	conn, err := pgx.Connect(ctx, env.String("DATABASE_URL", ""))
+	conn, err := pgx.Connect(ctx, env.String("DATABASE_URL"))
 	if err != nil {
 		return errors.New("database non disponibile")
 	}
@@ -113,7 +113,7 @@ func PrepareConfirmations(ctx context.Context, env *config.Env) error {
 	if len(env.List("SHOP_DECRYPT_KEYS")) == 0 {
 		return nil
 	}
-	conn, err := pgx.Connect(ctx, env.String("DATABASE_URL", ""))
+	conn, err := pgx.Connect(ctx, env.String("DATABASE_URL"))
 	if err != nil {
 		return errors.New("database non disponibile")
 	}
@@ -128,7 +128,7 @@ func rekeyConfirmations(ctx context.Context, tx pgx.Tx, env *config.Env, retirin
 	if _, err := tx.Exec(ctx, "SET LOCAL TIME ZONE 'UTC'"); err != nil {
 		return err
 	}
-	key := env.String("APP_KEY", "")
+	key := env.String("APP_KEY")
 	current, err := crypt.New(appsecrets.ShopKey(key, 32), crypt.AES256CBC)
 	if err != nil {
 		return errKey

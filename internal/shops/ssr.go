@@ -55,7 +55,7 @@ func OpenRenderer(env *config.Env) (*config.Env, *Renderer, error) {
 	if err != nil || ms < 50 || ms > 5000 {
 		return nil, nil, errors.New("SHOPS_SSR_TIMEOUT_MS deve essere fra 50 e 5000")
 	}
-	if !env.Bool("INERTIA_SSR", false) {
+	if !env.Bool("INERTIA_SSR") {
 		return env, nil, env.Err()
 	}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")

@@ -135,7 +135,7 @@ func TestIndependentRenderers(t *testing.T) {
 	}
 	defer second.Close()
 	for _, shop := range []*config.Env{a, a, a, a, b} {
-		resp, err := http.Post(shop.String("INERTIA_SSR_URL", "")+"/render", "application/json", http.NoBody)
+		resp, err := http.Post(shop.String("INERTIA_SSR_URL")+"/render", "application/json", http.NoBody)
 		if err != nil {
 			t.Fatal(err)
 		}

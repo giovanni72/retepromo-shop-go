@@ -58,7 +58,7 @@ func runShopRuntime() error {
 	adminOptions.Users = []laravel.UserProvider{laravel.Users[models.User](access)}
 	workerOptions.Env = env.With(map[string]string{"DB_MAX_CONNECTIONS": strconv.Itoa(env.Int("SHOP_BACKGROUND_POOL", 4))})
 	adminOptions.Env = workerOptions.Env
-	if env.Bool("SHOP_TRUST_PROXY", false) {
+	if env.Bool("SHOP_TRUST_PROXY") {
 		bootstrap.TrustReleaseProxy(&adminOptions)
 		bootstrap.TrustReleaseProxy(&options)
 	}
@@ -89,7 +89,7 @@ func runShopRuntime() error {
 	}
 	bootstrap.BindKoalaQueue(admin.Context(life), shop.Context(life))
 	pools := map[string]*sql.DB{"admin": db.From(admin.Context(life)).Pool(), "web": db.From(shop.Context(life)).Pool(), "worker": db.From(worker.Context(life)).Pool()}
-	if idle := env.Int("SHOPS_DB_IDLE_SECONDS", 0); idle > 0 {
+	if idle := env.Int("SHOPS_DB_IDLE_SECONDS"); idle > 0 {
 		for _, p := range pools {
 			p.SetConnMaxIdleTime(time.Duration(idle) * time.Second)
 		}
@@ -133,7 +133,7 @@ func runShopRuntime() error {
 				if life.Err() != nil || errors.Is(err, context.Canceled) {
 					return
 				}
-				slog.Warn("Riavvio servizio negozio", "shop", env.String("MANAGED_SHOP", ""), "command", args[0])
+				slog.Warn("Riavvio servizio negozio", "shop", env.String("MANAGED_SHOP"), "command", args[0])
 				select {
 				case <-life.Done():
 					return
@@ -142,7 +142,7 @@ func runShopRuntime() error {
 			}
 		})
 	}
-	archive := media.SharedArchive{Root: filepath.Join(filepath.Dir(filepath.Dir(env.String("CATALOG_MEDIA_ROOT", ""))), "shared-catalog")}
+	archive := media.SharedArchive{Root: filepath.Join(filepath.Dir(filepath.Dir(env.String("CATALOG_MEDIA_ROOT"))), "shared-catalog")}
 
 	queues := "default"
 	if services.From(worker.Context(life)).Koala.ModuleEnabled() {

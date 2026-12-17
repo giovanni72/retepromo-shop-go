@@ -11,12 +11,12 @@ import (
 
 // FromEnv uses the shared application key, independent of the admin and shop session keys.
 func FromEnv(env *config.Env, purpose string) *crypt.Encrypter {
-	key := env.String("APP_KEY", "")
+	key := env.String("APP_KEY")
 	if key == "" {
 		return nil
 	}
 	previous := env.List("APP_PREVIOUS_KEYS")
-	if env.String("MANAGED_SHOP", "") != "" {
+	if env.String("MANAGED_SHOP") != "" {
 		previous = env.List("SHOP_DECRYPT_KEYS")
 	}
 	keys := make([]string, 0, len(previous))

@@ -31,7 +31,7 @@ func TestShopRuntime(t *testing.T) {
 	n := Network{central: u, provision: u, settings: opts, ssrURL: "http://127.0.0.1:13715"}
 	a := n.environment(Store{Domain: "one.test", ID: "one"})
 	b := n.environment(Store{Domain: "two.test", ID: "two"})
-	if a.Int("DB_MAX_CONNECTIONS", 0) != 8 || !a.Bool("INERTIA_SSR", false) || a.String("INERTIA_SSR_URL", "") != n.ssrURL || b.Int("DB_MAX_CONNECTIONS", 0) != 4 || b.Bool("INERTIA_SSR", true) || b.String("INERTIA_SSR_URL", "") != "" || n.options("two.test").Concurrency != 12 {
+	if a.Int("DB_MAX_CONNECTIONS") != 8 || !a.Bool("INERTIA_SSR") || a.String("INERTIA_SSR_URL") != n.ssrURL || b.Int("DB_MAX_CONNECTIONS") != 4 || b.Bool("INERTIA_SSR", true) || b.String("INERTIA_SSR_URL") != "" || n.options("two.test").Concurrency != 12 {
 		t.Fatal("wrong shop settings")
 	}
 }
@@ -154,16 +154,16 @@ func TestNetworkDefaults(t *testing.T) {
 	provision, _ := url.Parse("postgres://manager@localhost/db")
 	n := Network{central: central, provision: provision, settings: settings, root: t.TempDir()}
 	s := Store{Domain: "uno.test", ID: "one"}
-	if n.options(s.Domain).Concurrency != 16 || limits.budget != -1 || n.environment(s).String("SHOP_DATABASE_BACKUPS", "") == "" {
+	if n.options(s.Domain).Concurrency != 16 || limits.budget != -1 || n.environment(s).String("SHOP_DATABASE_BACKUPS") == "" {
 		t.Fatal("protezione predefinita assente")
 	}
 	n.skipBackup = true
-	if n.environment(s).String("SHOP_DATABASE_BACKUPS", "") != "" {
+	if n.environment(s).String("SHOP_DATABASE_BACKUPS") != "" {
 		t.Fatal("flag ignorato")
 	}
 	n.secureCookie = true
 	n.trustedProxy = true
-	if !n.environment(s).Bool("SESSION_SECURE_COOKIE", false) || !n.environment(s).Bool("SHOP_TRUST_PROXY", false) {
+	if !n.environment(s).Bool("SESSION_SECURE_COOKIE") || !n.environment(s).Bool("SHOP_TRUST_PROXY") {
 		t.Fatal("policy HTTPS mancante")
 	}
 }

@@ -36,8 +36,8 @@ type Catalog struct {
 }
 
 func New(env *config.Env) Catalog {
-	return Catalog{URL: env.String("RELEASE_FEED_URL", ""), KeyFile: env.String("RELEASE_PUBLIC_KEY", ""),
-		Channel: env.String("RELEASE_CHANNEL", releasefeed.Stable), Socket: env.String("RELEASE_UPDATE_SOCKET", "")}
+	return Catalog{URL: env.String("RELEASE_FEED_URL"), KeyFile: env.String("RELEASE_PUBLIC_KEY"),
+		Channel: env.String("RELEASE_CHANNEL", releasefeed.Stable), Socket: env.String("RELEASE_UPDATE_SOCKET")}
 }
 
 type View struct {

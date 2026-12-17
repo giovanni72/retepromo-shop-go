@@ -63,7 +63,7 @@ func ShopOptions() laravel.Options {
 	app.Configure = func(cfg *config.Config, env *config.Env) {
 		configureMediaDisk(cfg, env)
 		cfg.App.PreviousKeys = nil
-		cfg.App.Key = env.String("SHOP_APP_KEY", "")
+		cfg.App.Key = env.String("SHOP_APP_KEY")
 		cfg.Session.Cookie = "retepromo_shop_session"
 		cfg.Session.Domain = ""
 		cfg.Session.Path = "/"
@@ -73,7 +73,7 @@ func ShopOptions() laravel.Options {
 		cfg.Cache.LockTable = "shop_cache_locks"
 
 		if cfg.App.Key == "" {
-			if baseKey := env.String("APP_KEY", ""); baseKey != "" {
+			if baseKey := env.String("APP_KEY"); baseKey != "" {
 				cfg.App.Key = appsecrets.ShopKey(baseKey, cfg.App.Cipher.KeySize())
 			}
 		}
@@ -81,7 +81,7 @@ func ShopOptions() laravel.Options {
 	app.Register = func(registrar *laravel.Registrar) error {
 		env := registrar.Env()
 		key := registrar.Config().App.Key
-		if key != "" && key == env.String("APP_KEY", "") {
+		if key != "" && key == env.String("APP_KEY") {
 			return fmt.Errorf("set SHOP_APP_KEY to a key distinct from APP_KEY")
 		}
 		return registerMailers(registrar)
@@ -171,11 +171,11 @@ func QueueWorkerOptions() laravel.Options {
 	app.Configure = func(cfg *config.Config, env *config.Env) {
 		configure(cfg, env)
 		// The shared queue also holds mail sealed by the admin application.
-		if key := env.String("APP_KEY", ""); key != "" {
+		if key := env.String("APP_KEY"); key != "" {
 			cfg.App.PreviousKeys = append(cfg.App.PreviousKeys, key)
 		}
 		cfg.App.PreviousKeys = append(cfg.App.PreviousKeys, env.List("APP_PREVIOUS_KEYS")...)
-		if env.String("MANAGED_SHOP", "") != "" {
+		if env.String("MANAGED_SHOP") != "" {
 			for _, key := range env.List("SHOP_DECRYPT_KEYS") {
 				cfg.App.PreviousKeys = append(cfg.App.PreviousKeys, key, appsecrets.ShopKey(key, cfg.App.Cipher.KeySize()))
 			}
@@ -200,7 +200,7 @@ func AdminOptions() laravel.Options {
 	app := options()
 	app.Configure = func(cfg *config.Config, env *config.Env) {
 		configureMediaDisk(cfg, env)
-		if env.String("MANAGED_SHOP", "") != "" {
+		if env.String("MANAGED_SHOP") != "" {
 			cfg.App.PreviousKeys = nil
 		}
 		cfg.Session.Cookie = "retepromo_admin_session"

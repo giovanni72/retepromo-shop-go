@@ -170,15 +170,15 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if err != nil || limit < 0 || limit > 10000 {
 		return nil, errors.New("SHOPS_CENTRAL_CONCURRENCY non valido")
 	}
-	origin, err := url.Parse(env.String("APP_URL", ""))
+	origin, err := url.Parse(env.String("APP_URL"))
 	if err != nil || origin.Hostname() == "" || (origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.Fragment != "" || (origin.Scheme != "https" && origin.Scheme != "http") || origin.User != nil {
 		return nil, errors.New("APP_URL centrale non valido")
 	}
-	provision, err := url.Parse(env.String("SHOPS_PROVISION_URL", ""))
+	provision, err := url.Parse(env.String("SHOPS_PROVISION_URL"))
 	if err != nil || provision.Hostname() == "" || provision.User == nil || (provision.Scheme != "postgres" && provision.Scheme != "postgresql") || provision.Path == "" {
 		return nil, errors.New("SHOPS_PROVISION_URL non valido")
 	}
-	centralDB, err := url.Parse(env.String("DB_WRITE_URL", env.String("DATABASE_URL", "")))
+	centralDB, err := url.Parse(env.String("DB_WRITE_URL", env.String("DATABASE_URL")))
 	if err != nil || centralDB.Host != provision.Host || centralDB.Path != provision.Path || centralDB.User == nil || centralDB.User.Username() == "" || centralDB.User.Username() == provision.User.Username() {
 		return nil, errors.New("SHOPS_PROVISION_URL deve indicare lo stesso database centrale con un ruolo dedicato")
 	}
@@ -187,9 +187,9 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 			return nil, errors.New("parametro PostgreSQL non ammesso")
 		}
 	}
-	root := env.String("SHOPS_ROOT", "")
-	key := env.String("SHOPS_KEY", "")
-	if !filepath.IsAbs(root) || len(key) < 32 || key == env.String("APP_KEY", "") {
+	root := env.String("SHOPS_ROOT")
+	key := env.String("SHOPS_KEY")
+	if !filepath.IsAbs(root) || len(key) < 32 || key == env.String("APP_KEY") {
 		return nil, errors.New("servono SHOPS_ROOT assoluta e SHOPS_KEY indipendente di almeno 32 caratteri")
 	}
 	if err = os.MkdirAll(root, 0700); err != nil {
@@ -198,7 +198,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if info, e := os.Lstat(root); e != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("directory negozi non privata")
 	}
-	skipBackup := env.Bool("SHOPS_SKIP_LOCAL_BACKUP", false)
+	skipBackup := env.Bool("SHOPS_SKIP_LOCAL_BACKUP")
 	if skipBackup && (origin.Scheme != "http" || (origin.Hostname() != "localhost" && !net.ParseIP(origin.Hostname()).IsLoopback())) {
 		return nil, errors.New("SHOPS_SKIP_LOCAL_BACKUP richiede HTTP su loopback")
 	}
@@ -208,8 +208,8 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	}
 	n := &Network{
 		isolate:        isolation == "linux",
-		trustedProxy:   env.String(releaseproxy.ConfigEnv, "") != "",
-		secureCookie:   origin.Scheme == "https" || env.Bool("SESSION_SECURE_COOKIE", false),
+		trustedProxy:   env.String(releaseproxy.ConfigEnv) != "",
+		secureCookie:   origin.Scheme == "https" || env.Bool("SESSION_SECURE_COOKIE"),
 		skipBackup:     skipBackup,
 		journalDays:    env.Int("ERROR_JOURNAL_MAX_FILES", 30),
 		disableJournal: !env.Bool("ERROR_JOURNAL_ENABLED", true),
@@ -218,7 +218,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		ssrURL:         env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"),
 		centralTraffic: newTraffic(limit),
 		provision:      provision, root: root, key: key,
-		moduleRoot: env.String("SHOP_MODULE_ROOT", ""), open: open,
+		moduleRoot: env.String("SHOP_MODULE_ROOT"), open: open,
 		stores: map[string]Store{}, sites: map[string]*Instance{},
 	}
 	if err := env.Err(); err != nil {

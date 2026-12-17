@@ -50,7 +50,7 @@ type shopProcess struct {
 func newShopProcess(life context.Context, env *config.Env, admin *laravel.App) *shopProcess {
 	p := &shopProcess{life: life, control: admin, started: make(chan struct{})}
 	// Never inherit the central environment, provisioning credentials or SHOPS_KEY.
-	if env.Bool("SHOP_ISOLATE", false) {
+	if env.Bool("SHOP_ISOLATE") {
 		p.limits = tenantbox.Limits{CPUs: env.Int("SHOP_PARALLELISM", 2), MemoryMiB: env.Int("SHOP_MEMORY_MIB", 256)}
 	}
 	p.runtimeEnv = []string{"LANG=C", "PATH=" + os.Getenv("PATH"), "GOMAXPROCS=" + env.String("SHOP_PARALLELISM", "2"), "GOMEMLIMIT=" + env.String("SHOP_MEMORY_MIB", "256") + "MiB"}

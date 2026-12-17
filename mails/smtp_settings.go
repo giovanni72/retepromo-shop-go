@@ -57,8 +57,8 @@ type SMTPStore struct {
 
 func NewSMTPStore(env *config.Env) SMTPStore {
 	return SMTPStore{key: appsecrets.FromEnv(env, "smtp-credentials:v1"), legacy: SMTP{
-		Host: env.String("MAIL_HOST", ""), Port: env.String("MAIL_PORT", "587"),
-		Encryption: env.String("MAIL_ENCRYPTION", "starttls"), Username: env.String("MAIL_USERNAME", ""), Password: env.String("MAIL_PASSWORD", ""),
+		Host: env.String("MAIL_HOST"), Port: env.String("MAIL_PORT", "587"),
+		Encryption: env.String("MAIL_ENCRYPTION", "starttls"), Username: env.String("MAIL_USERNAME"), Password: env.String("MAIL_PASSWORD"),
 	}}
 }
 

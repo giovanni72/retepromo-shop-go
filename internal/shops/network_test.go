@@ -44,7 +44,7 @@ func TestRoutingAndSeparation(t *testing.T) {
 			t.Error(key)
 		}
 	}
-	if strings.Contains(a.String("DATABASE_URL", ""), "manager") || a.String("SHOP_MODULE_ROOT", "") != "" || a.String("SHOPS_PROVISION_URL", "") != "" {
+	if strings.Contains(a.String("DATABASE_URL"), "manager") || a.String("SHOP_MODULE_ROOT") != "" || a.String("SHOPS_PROVISION_URL") != "" {
 		t.Fatal("configurazione centrale ereditata")
 	}
 }

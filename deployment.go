@@ -30,7 +30,7 @@ func deploymentLease() (*os.File, error) {
 	if err := env.Err(); err != nil {
 		return nil, errors.New("impossibile leggere la configurazione dei servizi")
 	}
-	digest := releasecontrol.ConfigDigest(func(key string) string { return env.String(key, "") })
+	digest := releasecontrol.ConfigDigest(func(key string) string { return env.String(key) })
 	return releasecontrol.Protect(root, fd, os.Args[1:], digest)
 }
 

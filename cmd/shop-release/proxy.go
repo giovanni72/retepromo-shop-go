@@ -21,7 +21,7 @@ func loadProxy(spec deploymentEnv, root string) (*releaseproxy.Config, error) {
 	proxy, err := releaseproxy.Load(spec.values[releaseproxy.ConfigEnv], root, spec.values["APP_URL"])
 	if proxy != nil {
 		env := config.NewEnv(spec.values)
-		proxy.Network = env.Bool("SHOPS_ENABLED", false)
+		proxy.Network = env.Bool("SHOPS_ENABLED")
 		if err := env.Err(); err != nil {
 			return nil, err
 		}

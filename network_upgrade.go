@@ -30,8 +30,8 @@ func upgradeShop(ctx context.Context, shop *laravel.App, env *config.Env, first 
 			return nil
 		}
 		pending = plan.Pending
-		if dir := env.String("SHOP_DATABASE_BACKUPS", ""); dir != "" {
-			name, err := shops.BackupDatabase(ctx, env.String("DATABASE_URL", ""), dir)
+		if dir := env.String("SHOP_DATABASE_BACKUPS"); dir != "" {
+			name, err := shops.BackupDatabase(ctx, env.String("DATABASE_URL"), dir)
 			if err != nil {
 				return fail("Backup non riuscito. Verifica spazio, permessi, pg_dump e pg_restore.")
 			}

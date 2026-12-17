@@ -10,8 +10,8 @@ import (
 )
 
 func embeddedStripe(env *config.Env) paymentgateways.Gateway {
-	gateway := stripe.NewWithElements(env.String("STRIPE_ACCOUNT_ID", ""), env.String("STRIPE_SECRET_KEY", ""),
-		env.String("STRIPE_WEBHOOK_SECRET", ""), env.String("STRIPE_PUBLISHABLE_KEY", ""))
+	gateway := stripe.NewWithElements(env.String("STRIPE_ACCOUNT_ID"), env.String("STRIPE_SECRET_KEY"),
+		env.String("STRIPE_WEBHOOK_SECRET"), env.String("STRIPE_PUBLISHABLE_KEY"))
 	if gateway == nil {
 		return nil
 	}

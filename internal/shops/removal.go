@@ -132,7 +132,7 @@ func (n *Network) archive(ctx context.Context, s Store, mode string) (string, er
 		return "", err
 	}
 	defer os.RemoveAll(tmp)
-	dsn := n.environment(s).String("DATABASE_URL", "")
+	dsn := n.environment(s).String("DATABASE_URL")
 	dump, err := BackupDatabase(ctx, dsn, tmp)
 	if err != nil {
 		return "", err

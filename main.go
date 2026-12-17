@@ -50,7 +50,7 @@ func run() error {
 		defer lock.Close()
 	}
 	env := config.ReadEnv(config.Root())
-	if root := env.String(shopmodules.RootEnv, ""); root != "" {
+	if root := env.String(shopmodules.RootEnv); root != "" {
 		lease, err := shopmodules.Lock(root, false, false)
 		if err != nil {
 			return err
@@ -64,7 +64,7 @@ func run() error {
 	if len(os.Args) > 1 && os.Args[1] != "serve" {
 		switch os.Args[1] {
 		case "shops:rotate-key", "shops:retire-keys":
-			if len(os.Args) != 2 || !env.Bool("SHOPS_ENABLED", false) {
+			if len(os.Args) != 2 || !env.Bool("SHOPS_ENABLED") {
 				return fmt.Errorf("serve la modalità SaaS e nessun argomento")
 			}
 			if os.Args[1] == "shops:retire-keys" {
@@ -83,7 +83,7 @@ func run() error {
 
 	adminOptions := bootstrap.AdminOptions()
 	var renderer *shops.Renderer
-	if env.Bool("SHOPS_ENABLED", false) {
+	if env.Bool("SHOPS_ENABLED") {
 		shopOptions.Env, renderer, err = shops.OpenRenderer(env)
 		if err != nil {
 			return err
@@ -91,7 +91,7 @@ func run() error {
 		defer renderer.Close()
 		adminOptions.Env = shopOptions.Env
 	}
-	if env.String(releaseproxy.ConfigEnv, "") != "" {
+	if env.String(releaseproxy.ConfigEnv) != "" {
 		bootstrap.TrustReleaseProxy(&shopOptions)
 		bootstrap.TrustReleaseProxy(&adminOptions)
 	}
@@ -108,7 +108,7 @@ func run() error {
 	bootstrap.MountAdmin(&shopOptions, admin)
 
 	newApp := laravel.New
-	if env.Bool("SHOPS_ENABLED", false) {
+	if env.Bool("SHOPS_ENABLED") {
 		newApp = bootstrap.NewServer
 	}
 	app, err := newApp(shopOptions)
@@ -118,7 +118,7 @@ func run() error {
 	defer app.Close()
 	bootstrap.BindKoalaQueue(admin.Context(context.Background()), app.Context(context.Background()))
 
-	if env.Bool("SHOPS_ENABLED", false) {
+	if env.Bool("SHOPS_ENABLED") {
 
 		err = serveNetwork(env, app, admin, renderer)
 	} else {

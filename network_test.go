@@ -666,7 +666,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	restart := func() {
 		n, err = shops.New(ctx, env, func(ctx context.Context, config *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
 			site, e := openShop(ctx, config, first, report)
-			if e == nil && config.String("APP_URL", "") == "http://uno.central.test" {
+			if e == nil && config.String("APP_URL") == "http://uno.central.test" {
 				monitored.Store(site.Handler.(*shopProcess))
 			}
 			return site, e
@@ -681,7 +681,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
 	}
-	backup := filepath.Join(env.String("SHOPS_ROOT", ""), reports[0].ID, "backups", updated.Backup)
+	backup := filepath.Join(env.String("SHOPS_ROOT"), reports[0].ID, "backups", updated.Backup)
 	if info, e := os.Stat(backup); e != nil || info.Size() == 0 || info.Mode().Perm() != 0600 {
 		t.Fatal("backup mancante")
 	}
@@ -862,11 +862,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	const purpose = "smtp-credentials:v1"
 	oldSMTP := appsecrets.FromEnv(oldShopEnv, purpose)
 	oldCipher := oldSMTP.EncryptString("smtp-fixture")
-	shopDB, err := pgx.Connect(ctx, oldShopEnv.String("DATABASE_URL", ""))
+	shopDB, err := pgx.Connect(ctx, oldShopEnv.String("DATABASE_URL"))
 	check(err)
 	_, err = shopDB.Exec(ctx, "UPDATE store_smtp_settings SET password_ciphertext=$1 WHERE id=1", oldCipher)
 	check(err)
-	oldStorefront, err := crypt.New(appsecrets.ShopKey(oldShopEnv.String("APP_KEY", ""), 32), crypt.AES256CBC)
+	oldStorefront, err := crypt.New(appsecrets.ShopKey(oldShopEnv.String("APP_KEY"), 32), crypt.AES256CBC)
 	check(err)
 	_, err = shopDB.Exec(ctx, "UPDATE store_smtp_settings SET revision=1, enabled=false WHERE id=1")
 	check(err)
@@ -948,7 +948,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	if len(newShopEnv.List("SHOP_DECRYPT_KEYS")) != 2 || len(newShopEnv.List("APP_PREVIOUS_KEYS")) != 0 {
 		t.Fatal("chiavi precedenti HTTP")
 	}
-	newDB, err := pgx.Connect(ctx, newShopEnv.String("DATABASE_URL", ""))
+	newDB, err := pgx.Connect(ctx, newShopEnv.String("DATABASE_URL"))
 	check(err)
 	_, err = newDB.Exec(ctx, "ALTER DATABASE "+databaseName+" RESET timezone")
 	check(err)
@@ -1001,7 +1001,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	check(shops.RetireKeys(ctx, env))
 	var retiredCipher string
 	check(newDB.QueryRow(ctx, `SELECT payload->>'ConfirmationCiphertext' FROM shop_order_receipts WHERE attempts=$1 AND attempt_limit=$2`, checkout.ReceiptAttempts, 2*checkout.ReceiptAttempts).Scan(&retiredCipher))
-	newStorefront, err := crypt.New(appsecrets.ShopKey(newShopEnv.String("APP_KEY", ""), 32), crypt.AES256CBC)
+	newStorefront, err := crypt.New(appsecrets.ShopKey(newShopEnv.String("APP_KEY"), 32), crypt.AES256CBC)
 	check(err)
 	if plain, e := newStorefront.DecryptString(retiredCipher); e != nil || plain != retiredLink {
 		t.Fatal("conferma non recuperata al ritiro")
@@ -1082,7 +1082,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	}
 	stores := n.List(ctx)
 	firstStore := stores[0]
-	root := env.String("SHOPS_ROOT", "")
+	root := env.String("SHOPS_ROOT")
 	private := filepath.Join(root, firstStore.ID, "media", "fixture")
 	check(os.WriteFile(private, []byte("private"), 0600))
 	digest := fmt.Sprintf("%x", sha256.Sum256([]byte("shared")))

@@ -80,7 +80,7 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 	adminOptions := bootstrap.AdminOptions()
 	options := bootstrap.ShopOptions()
 
-	if env.Bool("SHOP_TRUST_PROXY", false) {
+	if env.Bool("SHOP_TRUST_PROXY") {
 		bootstrap.TrustReleaseProxy(&adminOptions)
 		bootstrap.TrustReleaseProxy(&options)
 	}
@@ -199,7 +199,7 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 func newShopNetwork(ctx context.Context, env *config.Env, admin *laravel.App) (*shops.Network, error) {
 	catalogue := &services.CentralCatalog{Client: services.From(admin.Context(ctx)).ModuleCentral, Context: admin.Context, Source: catalogimport.CentralSource{
 		MediaRoot: env.String("CATALOG_MEDIA_ROOT", "storage/app/private/catalog-media"),
-		Archive:   media.SharedArchive{Root: filepath.Join(env.String("SHOPS_ROOT", ""), "shared-catalog")},
+		Archive:   media.SharedArchive{Root: filepath.Join(env.String("SHOPS_ROOT"), "shared-catalog")},
 	}}
 	return shops.NewServing(ctx, env, func(ctx context.Context, shopEnv *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
 		return openShopWithCatalog(ctx, shopEnv, first, report, catalogue)

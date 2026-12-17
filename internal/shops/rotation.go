@@ -21,7 +21,7 @@ var errKey = errors.New("SHOPS_KEY non corrisponde al registro o archivio delle 
 
 // RotateKey uses the same exclusive session as serve, without opening applications.
 func RotateKey(ctx context.Context, env *config.Env, next string) error {
-	if len(next) < 32 || next == env.String("SHOPS_KEY", "") || next == env.String("APP_KEY", "") {
+	if len(next) < 32 || next == env.String("SHOPS_KEY") || next == env.String("APP_KEY") {
 		return errors.New("SHOPS_NEXT_KEY deve essere nuova, indipendente e di almeno 32 caratteri")
 	}
 	_, err := start(ctx, env, nil, false, func(ctx context.Context, n *Network) error { return n.rotate(ctx, next) })
@@ -67,7 +67,7 @@ func (n *Network) verifyKey(ctx context.Context) error {
 func (n *Network) canConnect(ctx context.Context, s Store) bool {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	conn, err := pgx.Connect(ctx, n.environment(s).String("DATABASE_URL", ""))
+	conn, err := pgx.Connect(ctx, n.environment(s).String("DATABASE_URL"))
 	if err != nil {
 		return false
 	}
@@ -161,7 +161,7 @@ func (n *Network) rotateShop(ctx context.Context, tx pgx.Tx, target *Network, s 
 		}
 		s.assistedSecret = updated.Seal(nil, nil, raw, []byte(s.ID))
 	}
-	history := n.environment(s).String("APP_KEY", "")
+	history := n.environment(s).String("APP_KEY")
 	older, err := n.previous(s.ID, s.previousKeys)
 	if err != nil {
 		return err
