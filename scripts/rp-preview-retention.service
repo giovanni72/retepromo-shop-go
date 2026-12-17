@@ -1,0 +1,19 @@
+[Unit]
+Description=Rotazione dei backup e delle release della preview RetePromo 8000
+After=rp-shop-web.service rp-shop-ssr.service
+PartOf=rp-shop-web.service
+StartLimitIntervalSec=10min
+StartLimitBurst=12
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/share/rp-shop/bin/orbstack-retention --apply --automatic
+Restart=on-failure
+RestartSec=20s
+TimeoutStartSec=10min
+Nice=10
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=rp-shop-web.service

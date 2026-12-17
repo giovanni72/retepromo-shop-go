@@ -207,3 +207,48 @@ la migrazione del registro, la rotazione della chiave e i processi separati.
 Annota quali servizi sono attivi.
 Ferma i processi che scrivono sul database, il server, il supervisore e i servizi
 dei moduli attivi, che mantengono un blocco condiviso su `activation.lock`. Riavvia i servizi precedentemente attivi e ripeti i controlli.
+
+## Rotazione automatica della preview locale
+
+Dal 17 dicembre 2026 la VM Ubuntu esegue il servizio utente
+[`rp-preview-retention.service`](../scripts/rp-preview-retention.service)
+quando parte `rp-shop-web.service`. Il [comando di rotazione](../scripts/orbstack_retention.py)
+controlla la release attiva, il processo web e la disponibilità del centrale e dei due
+negozi locali. Se la release è già stata gestita, termina senza modifiche.
+Un errore di verifica interrompe la pulizia e systemd riprova dopo 20 secondi,
+con un massimo di 12 avvii in dieci minuti.
+
+Il comando opera solo in `~/.local/share/rp-shop/control` sulla preview ARM64.
+Mantiene la release attiva e le due sequenze precedenti e lascia intatte
+eventuali versioni successive già preparate. Nel centrale conserva i tre
+backup più recenti e l’ultimo di ogni giorno negli ultimi sette giorni
+di calendario (oggi incluso, fuso Europe/Rome). Prima della rimozione verifica
+la firma della release e il contenuto di ogni backup da conservare.
+Il blocco condiviso impedisce un cambio di versione durante la rotazione.
+Restano fuori i backup separati dei negozi, i log, i moduli e i dati attivi.
+
+Per installare o aggiornare il servizio dalla radice del progetto sul Mac:
+
+```sh
+orb -m ubuntu bash -ec '
+  install -m 700 scripts/orbstack_retention.py ~/.local/share/rp-shop/bin/orbstack-retention
+  install -m 644 scripts/rp-preview-retention.service ~/.config/systemd/user/
+  systemctl --user daemon-reload
+  systemctl --user enable rp-preview-retention.service
+'
+```
+
+Per simulare la rotazione, controllare il servizio e leggere gli esiti:
+
+```sh
+orb -m ubuntu bash -ec '~/.local/share/rp-shop/bin/orbstack-retention'
+orb -m ubuntu systemctl --user is-enabled rp-preview-retention.service
+orb -m ubuntu journalctl --user -u rp-preview-retention.service -n 15 --no-pager
+python3 -B scripts/test_orbstack_retention.py
+```
+
+La prima pulizia della 161 ha mantenuto anche una copia per le giornate
+precedenti alla finestra settimanale con `--initial`. La rotazione ordinaria
+applica la finestra settimanale dalla release successiva. Dopo aver verificato
+la nuova release sulla 8000, rimuovi dal Mac i soli artefatti temporanei
+creati per quella build. Non usare wildcard sulle directory di altri lavori.
