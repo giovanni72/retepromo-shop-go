@@ -13,6 +13,9 @@ import (
 )
 
 type Card struct {
+	BestSeller bool `json:"best_seller" db:"best_seller"`
+	Promo      bool `json:"promo"`
+
 	ID         int64               `json:"-"`
 	Name       string              `json:"name"`
 	Model      string              `json:"model"`
@@ -44,7 +47,7 @@ const ImageColumn = catalog.ProductImageColumn
 func Cards(ctx context.Context, query *db.Query) *db.Query {
 	locale := shoplocale.Current(ctx)
 	summary := ProductDescription(locale, shoplocale.For(ctx).Primary)
-	return query.Select("slug", "tax_class_id", "model").SelectRaw("catalog_products.id").
+	return query.Select("best_seller", "promo", "slug", "tax_class_id", "model").SelectRaw("catalog_products.id").
 		SelectRaw(ProductName(locale) + " AS name").SelectRaw(ImageColumn).
 		SelectRaw("left(regexp_replace(btrim(COALESCE(" + summary + ", '')), '\\s+', ' ', 'g'), 240) AS summary").
 		SelectRaw(`COALESCE((SELECT b.name FROM catalog_brands b WHERE b.id=catalog_products.brand_id AND b.active), '') AS brand_name`).
@@ -144,7 +147,7 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 }
 
 func Featured(ctx context.Context, locale string) ([]Card, error) {
-	rows, err := Cards(ctx, catalog.PublicProducts).OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").Limit(8).Get[Card](ctx)
+	rows, err := Cards(ctx, catalog.PublicProducts).OrderBy("sort_order").OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").Limit(8).Get[Card](ctx)
 	if err != nil {
 		return nil, err
 	}

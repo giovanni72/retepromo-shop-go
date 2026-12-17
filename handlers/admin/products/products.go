@@ -5,12 +5,16 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"app/handlers/admin/livevalidation"
@@ -30,7 +34,15 @@ const duplicateSlug = "Questo indirizzo è già associato a un prodotto."
 
 var products = db.Table("catalog_products")
 
+var productWeight = regexp.MustCompile(`^[0-9]{1,6}([.,][0-9]{1,4})?$`)
+
 type ProductForm struct {
+	EAN        validation.Sometimes[*string] `json:"ean"`
+	Location   validation.Sometimes[*string] `json:"location"`
+	Weight     validation.Sometimes[*string] `json:"weight"`
+	SortOrder  *int                          `json:"sort_order"`
+	BestSeller *bool                         `json:"best_seller"`
+	Promo      *bool                         `json:"promo"`
 	catalog.ProductFields
 	Printing             *p.Assignment             `json:"printing"`
 	Variants             []variantChange           `json:"variants"`
@@ -42,6 +54,51 @@ type ProductForm struct {
 	PriceMode            string                    `json:"price_mode"`
 	Revision             *int64                    `json:"revision"`
 	OptionIDs            *[]int64                  `json:"option_ids"`
+}
+
+func (f ProductForm) applyDetails(values db.Values) error {
+	if f.EAN.Present {
+		value := ""
+		if f.EAN.Value != nil {
+			value = *f.EAN.Value
+		}
+		if utf8.RuneCountInString(value) > 20 {
+			return catalog.Invalid("ean", "Inserisci al massimo 20 caratteri.")
+		}
+		values["ean"] = value
+	}
+	if f.Location.Present {
+		value := ""
+		if f.Location.Value != nil {
+			value = *f.Location.Value
+		}
+		if utf8.RuneCountInString(value) > 100 {
+			return catalog.Invalid("location", "Inserisci al massimo 100 caratteri.")
+		}
+		values["location"] = value
+	}
+	if f.Weight.Present {
+		values["weight"] = nil
+		if weight := f.Weight.Value; weight != nil && *weight != "" {
+			if !productWeight.MatchString(*weight) {
+				return catalog.Invalid("weight", "Inserisci un peso da 0 a 999999,9999 kg con al massimo quattro decimali.")
+			}
+			values["weight"] = strings.Replace(*weight, ",", ".", 1)
+		}
+	}
+	if f.SortOrder != nil {
+		if *f.SortOrder < 0 || *f.SortOrder > 2147483647 {
+			return catalog.Invalid("sort_order", "Inserisci un intero da 0 a 2147483647.")
+		}
+		values["sort_order"] = *f.SortOrder
+	}
+	if f.BestSeller != nil {
+		values["best_seller"] = *f.BestSeller
+	}
+	if f.Promo != nil {
+		values["promo"] = *f.Promo
+	}
+	return nil
 }
 
 type variantCommerce struct {
@@ -281,6 +338,9 @@ func save(r *web.Request, id int64) *web.Response {
 		wasVariable := len(previousOptions) != 0
 		values, err := form.ValidateFields(ctx, variable, wasVariable)
 		if err != nil {
+			return err
+		}
+		if err := form.applyDetails(values); err != nil {
 			return err
 		}
 		if form.DescriptionRich == nil && existing.Description == form.Description {

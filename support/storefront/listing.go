@@ -153,7 +153,7 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	cards := []Card{}
 	if len(selection.IDs.V) > 0 {
 		cards, err = Cards(ctx, db.Table("catalog_products").WhereIn("id", selection.IDs.V)).
-			OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").Get[Card](ctx)
+			OrderBy("sort_order").OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").Get[Card](ctx)
 		if err != nil {
 			return result, err
 		}
@@ -207,7 +207,7 @@ type pageSelection struct {
 // Keep one snapshot of matching IDs for the total, color choices and ordered page.
 // The color facet includes other colors even when the customer has selected one.
 func listingPage(ctx context.Context, query *db.Query, color, locale string, page pagination.Page) (pageSelection, error) {
-	query = query.Select("id").SelectRaw("lower(" + ProductName(locale) + ") AS title")
+	query = query.Select("id", "sort_order").SelectRaw("lower(" + ProductName(locale) + ") AS title")
 	if color == "" {
 		query = query.SelectRaw("true AS selected")
 	} else {
@@ -225,7 +225,7 @@ func listingPage(ctx context.Context, query *db.Query, color, locale string, pag
       SELECT DISTINCT pc.families FROM catalog_product_colors pc JOIN candidates c ON c.id=pc.product_id
       WHERE cardinality(pc.families)>0
    ) palettes)) AS colors,
-   to_json(ARRAY(SELECT id FROM candidates WHERE selected ORDER BY title,id
+   to_json(ARRAY(SELECT id FROM candidates WHERE selected ORDER BY sort_order,title,id
       LIMIT %d OFFSET least(%d, greatest(total-1,0)/%d)*%d)) AS ids
  FROM totals`, sql, page.Size, max(0, page.Number-1), page.Size, page.Size), args...)
 }

@@ -10,6 +10,7 @@ import { useStoreMoney } from '../../../composables/storeMoney';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 import { type CatalogCard, type CatalogOption, type PublicBrand, type Specification } from '../../../types/catalog';
 import type { PhotoPresentation } from '../../../components/catalog/photos';
+import ProductBadges from '../../../components/catalog/ProductBadges.vue';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import ColorChoices from '../../../components/catalog/ColorChoices.vue';
 import { compareValues } from '../../../components/catalog/sizes';
@@ -29,6 +30,8 @@ const page = usePage();
 
 const props = defineProps<{
     product: Offer & {
+        best_seller: boolean;
+        promo: boolean;
         id: number;
         slug: string;
         name: string;
@@ -385,7 +388,7 @@ function choosePhoto(event: MouseEvent, url: string) {
             :aria-label="text('Galleria del prodotto', 'Product gallery')"
         >
             <div
-                class="grid aspect-square grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-3xl border border-zinc-200 bg-white p-4"
+                class="relative grid aspect-square grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-3xl border border-zinc-200 bg-white p-4"
             >
                 <CatalogImage
                     v-if="photo"
@@ -399,6 +402,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                 <div v-else class="grid justify-items-center gap-2 text-sm text-zinc-500">
                     <Icon name="image" />{{ text('Immagine non disponibile', 'Image unavailable') }}
                 </div>
+                <ProductBadges :best-seller="product.best_seller" :promo="product.promo" detail />
             </div>
             <nav
                 v-if="photos.length > 1"

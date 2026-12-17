@@ -31,6 +31,7 @@ func TestNativeProductEditorStagesImagesAndRelatedProductsUntilSave(t *testing.T
 	main := catalogID(t, admin, "media_files", "name", "nativa-principale.png")
 	rear := catalogID(t, admin, "media_files", "name", "nativa-galleria.png")
 	form := url.Values{
+		"best_seller": {"true"}, "promo": {"true"}, "ean": {"00123"},
 		"native": {"true"}, "section": {"general"}, "currency": {"EUR"}, "price_mode": {"inclusive"},
 		"name": {"Prodotto da form HTML"}, "model": {"PROD-HTML"}, "slug": {"prodotto-html"},
 		"price": {"12,20"}, "manage_stock": {"true"}, "stock": {"8"}, "status": {"draft"},
@@ -42,6 +43,8 @@ func TestNativeProductEditorStagesImagesAndRelatedProductsUntilSave(t *testing.T
 	productID := catalogID(t, admin, "catalog_products", "slug", "prodotto-html")
 	path := fmt.Sprintf("%s/%d", productsPath, productID)
 	admin.Get(path).AssertProp("english.name", "Product from HTML form").AssertProp("product.stock", 8)
+	admin.Get(path).AssertProp("product.best_seller", true).AssertProp("product.promo", true)
+	form.Del("best_seller")
 	form.Set("_method", "PUT")
 	form.Set("revision", "0")
 	form.Set("name", "Nome ancora in modifica")
@@ -49,6 +52,7 @@ func TestNativeProductEditorStagesImagesAndRelatedProductsUntilSave(t *testing.T
 	form.Set("editor_action", "related-search")
 	admin.Post(path, form).AssertOK().AssertInertia("Admin/Catalog/ProductForm").
 		AssertProp("editorInput.name", "Nome ancora in modifica").
+		AssertProp("editorInput.best_seller", false).AssertProp("editorInput.promo", true).AssertProp("editorInput.ean", "00123").
 		AssertProp("section", "related").AssertProp("relatedCandidates.0.id", linkID)
 	form.Set("editor_action", fmt.Sprintf("related-add:%d", linkID))
 	admin.Post(path, form).AssertOK().AssertProp("editorRelated.0.id", linkID)
@@ -81,6 +85,7 @@ func TestNativeProductEditorStagesImagesAndRelatedProductsUntilSave(t *testing.T
 	form.Set("status", "published")
 	admin.Post(path, form).AssertRedirect(path + "?section=image")
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": productID, "price_cents": 1340, "media_id": rear, "revision": 1})
+	admin.Get(path).AssertProp("product.best_seller", false).AssertProp("product.promo", true)
 	admin.Get(path).AssertProp("product.name", "Nome ancora in modifica").AssertProp("related.0.id", linkID).
 		AssertProp("gallery.0", fmt.Sprintf("media:%d", main))
 	shop.Get("/products/prodotto-html").AssertProp("related.0.slug", "accessorio-nativo")

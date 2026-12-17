@@ -3,6 +3,7 @@ import { productIdentity, productIdentityError } from '../../../composables/form
 import { useProductTabs, sections, fieldBelongsTo, sectionHasErrors } from '../../../composables/productTabs';
 import ModuleView from '../../../components/ModuleView.vue';
 import type { PrintAssignment, PrintCatalog } from '../../../types/printAssignment';
+import FormSwitch from '../../../components/FormSwitch.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
@@ -42,6 +43,12 @@ import {
 } from '../../../types/catalog';
 
 type EditorInput = Translation & {
+    ean: string;
+    location: string;
+    weight: string | null;
+    sort_order: number;
+    best_seller: boolean;
+    promo: boolean;
     english?: Translation | null;
     model: string;
     slug: string;
@@ -152,6 +159,12 @@ function productData() {
         attributes: (props.attributes ?? []).map((row) => ({ ...row })),
         related: [...(props.related ?? [])],
         related_mode: props.product.related_mode || 'none',
+        ean: props.product.ean ?? '',
+        weight: props.product.weight?.replace('.', ',') ?? '',
+        location: props.product.location ?? '',
+        sort_order: props.product.sort_order as number | null,
+        best_seller: props.product.best_seller ?? false,
+        promo: props.product.promo ?? false,
         model: props.product.model,
         slug: props.product.slug,
         status: String(props.product.status),
@@ -186,6 +199,12 @@ function productData() {
         attributes: draft.attributes ?? [],
         related: props.editorRelated ?? [],
         related_mode: draft.related_mode ?? saved.related_mode,
+        ean: draft.ean ?? '',
+        weight: draft.weight?.replace('.', ',') ?? '',
+        location: draft.location ?? '',
+        sort_order: draft.sort_order as number | null,
+        best_seller: draft.best_seller ?? false,
+        promo: draft.promo ?? false,
         model: draft.model,
         slug: draft.slug,
         status: draft.status,
@@ -496,6 +515,34 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     </Button>
                                 </template>
                             </ProductCopy>
+                            <div class="grid gap-3 md:grid-cols-3">
+                                <ModelInput
+                                    v-model="form.ean"
+                                    id="ean"
+                                    name="ean"
+                                    label="Codice EAN/UPC"
+                                    maxlength="20"
+                                    :error="errors.ean"
+                                />
+                                <ModelInput
+                                    v-model="form.weight"
+                                    id="weight"
+                                    name="weight"
+                                    label="Peso (kg)"
+                                    inputmode="decimal"
+                                    pattern="[0-9]{1,6}([.,][0-9]{1,4})?"
+                                    placeholder="0,0000"
+                                    :error="errors.weight"
+                                />
+                                <ModelInput
+                                    v-model="form.location"
+                                    id="location"
+                                    name="location"
+                                    label="Posizione in magazzino"
+                                    maxlength="100"
+                                    :error="errors.location"
+                                />
+                            </div>
                         </Card>
                     </template>
                     <template #panel-commerce>
@@ -684,6 +731,29 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     </template>
                     <template #panel-organization>
                         <Card title="Organizzazione">
+                            <div class="grid items-end gap-3 md:grid-cols-3">
+                                <ModelInput
+                                    v-model="form.sort_order"
+                                    type="number"
+                                    id="sort_order"
+                                    name="sort_order"
+                                    label="Ordinamento in vetrina"
+                                    min="0"
+                                    max="2147483647"
+                                    required
+                                    :error="errors.sort_order"
+                                />
+                                <FormSwitch
+                                    v-model="form.best_seller"
+                                    name="best_seller"
+                                    value="true"
+                                    label="Best seller"
+                                />
+                                <FormSwitch v-model="form.promo" name="promo" value="true" label="In promozione" />
+                            </div>
+                            <p class="text-sm text-zinc-600">
+                                I numeri più bassi vengono prima. I badge sulle foto non modificano il prezzo.
+                            </p>
                             <p v-if="product.status === 'published' && !publicUrl" class="text-sm text-zinc-600">
                                 {{
                                     t(

@@ -38,6 +38,12 @@ func newProduct(settings fiscal.Settings) models.CatalogProduct {
 }
 
 func (input *editorInput) normalize() {
+	if input.BestSeller == nil {
+		input.BestSeller = new(false)
+	}
+	if input.Promo == nil {
+		input.Promo = new(false)
+	}
 	if input.DescriptionRich == nil {
 		input.DescriptionRich = new(false)
 	}

@@ -26,6 +26,9 @@ import (
 var published = catalog.PublicProducts
 
 type product struct {
+	BestSeller bool `json:"best_seller" db:"best_seller"`
+	Promo      bool `json:"promo"`
+
 	DescriptionRich bool          `json:"description_rich" db:"description_rich"`
 	CategoryID      *int64        `json:"-" db:"category_id"`
 	BrandID         *int64        `json:"-" db:"brand_id"`
@@ -107,7 +110,7 @@ func show(r *web.Request, native bool) *web.Response {
 		(filter.Quantity != nil && (*filter.Quantity < 1 || *filter.Quantity > catalog.MaxQuantity)) {
 		return web.Abort(400)
 	}
-	item, err := published.WhereEq("slug", r.PathValue("slug")).Select("id", "slug", "name", "model", "description", "description_rich", "price_cents", "tax_class_id", "stock", "manage_stock", "minimum_quantity", "packs", "category_id", "brand_id", "related_mode", "seo_title", "seo_description").SelectRaw(storefront.ImageColumn).First[product](r)
+	item, err := published.WhereEq("slug", r.PathValue("slug")).Select("best_seller", "promo", "id", "slug", "name", "model", "description", "description_rich", "price_cents", "tax_class_id", "stock", "manage_stock", "minimum_quantity", "packs", "category_id", "brand_id", "related_mode", "seo_title", "seo_description").SelectRaw(storefront.ImageColumn).First[product](r)
 	if err != nil {
 		return web.Fail(err)
 	}

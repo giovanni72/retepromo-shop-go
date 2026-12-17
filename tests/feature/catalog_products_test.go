@@ -393,3 +393,31 @@ func TestProductEditorProtectsVariantOwnershipAndStock(t *testing.T) {
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": id, "stock": 4, "stock_revision": 1, "revision": 2, "price_cents": 1280})
 	admin.AssertDatabaseHas("catalog_variant_values", db.Values{"variant_id": id, "value_id": small})
 }
+
+func TestCatalogProductDetails(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	admin.PostJSON("/admin/catalog/references/categories", map[string]any{"name": "Accessori"}).AssertRedirect("/admin/catalog/references")
+	item := catalogProductData("zeta", "ZETA")
+	item["status"], item["category_id"], item["tax_class_id"] = "published", catalogID(t, admin, "catalog_categories", "slug", "accessori"), catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	item["ean"], item["location"], item["weight"] = "0012345", "A-12", "0,1234"
+	item["best_seller"], item["promo"], item["sort_order"] = true, true, 1
+	admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	path := fmt.Sprintf("%s/%d", productsPath, catalogID(t, admin, "catalog_products", "slug", "zeta"))
+	page := admin.Get(path).AssertProp("product.ean", "0012345").AssertProp("product.location", "A-12").AssertProp("product.weight", "0.1234").AssertProp("product.sort_order", 1)
+	shop.Get("/products/zeta").AssertProp("product.best_seller", true).AssertProp("product.promo", true)
+	item["name"], item["model"], item["slug"], item["sort_order"] = "alfa", "ALFA", "alfa", 2
+	admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	shop.Get("/products").AssertProp("products.data.0.slug", "zeta").AssertProp("products.data.0.best_seller", true).AssertProp("products.data.0.promo", true)
+	item["name"], item["model"], item["slug"], item["revision"] = "zeta", "ZETA", "zeta", page.Prop[int64]("product.revision")
+	for key, bad := range map[string]any{"ean": strings.Repeat("0", 21), "location": strings.Repeat("a", 101), "weight": "0,00001", "sort_order": -1} {
+		old := item[key]
+		item[key] = bad
+		admin.PutJSON(path, item).AssertUnprocessable()
+		item[key] = old
+	}
+	item["ean"], item["location"], item["weight"], item["best_seller"], item["promo"] = "", "", "", false, false
+	admin.PutJSON(path, item).AssertRedirect(path)
+	admin.Get(path).AssertProp("product.ean", "").AssertProp("product.location", "").AssertProp("product.weight", nil).AssertProp("product.best_seller", false).AssertProp("product.promo", false)
+}

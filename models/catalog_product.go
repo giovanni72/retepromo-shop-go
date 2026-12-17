@@ -12,6 +12,13 @@ const (
 )
 
 type CatalogProduct struct {
+	EAN        string  `json:"ean" db:"ean"`
+	Location   string  `json:"location"`
+	Weight     *string `json:"weight"`
+	SortOrder  int     `json:"sort_order"`
+	BestSeller bool    `json:"best_seller" db:"best_seller"`
+	Promo      bool    `json:"promo"`
+
 	DescriptionRich bool       `json:"description_rich" db:",default"`
 	RelatedMode     string     `json:"related_mode" db:",default"`
 	ID              int64      `json:"id"`

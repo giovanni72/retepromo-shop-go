@@ -5,7 +5,7 @@ export const sections: (TabItem & { fields: string[] })[] = [
         id: 'general',
         label: 'Generale',
         icon: 'box',
-        fields: ['name', 'description', 'model', 'slug', 'seo_title', 'seo_description'],
+        fields: ['name', 'description', 'model', 'ean', 'weight', 'location', 'slug', 'seo_title', 'seo_description'],
     },
     {
         id: 'commerce',
@@ -27,7 +27,7 @@ export const sections: (TabItem & { fields: string[] })[] = [
         id: 'organization',
         label: 'Organizzazione',
         icon: 'settings',
-        fields: ['status', 'category_id', 'category_ids', 'brand_id'],
+        fields: ['sort_order', 'best_seller', 'promo', 'status', 'category_id', 'category_ids', 'brand_id'],
     },
     { id: 'image', label: 'Immagini', icon: 'image', fields: ['image_key', 'gallery'] },
     { id: 'options', label: 'Opzioni', icon: 'sliders', fields: ['option_ids'] },

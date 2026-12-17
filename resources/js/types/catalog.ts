@@ -48,6 +48,12 @@ export type Translation = {
 };
 
 export type Product = Translation & {
+    ean: string;
+    location: string;
+    weight: string | null;
+    sort_order: number;
+    best_seller: boolean;
+    promo: boolean;
     related_mode: string;
     id: number;
     model: string;
@@ -125,6 +131,8 @@ export const choiceOptions = (choices: Choice[], empty = 'Nessuno') => [
 ];
 
 export type CatalogCard = {
+    best_seller: boolean;
+    promo: boolean;
     slug: string;
     name: string;
     image: string;

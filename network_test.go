@@ -672,9 +672,11 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_15_000112_central_brands",
 		"2026_12_15_000113_central_colors",
 		"2026_12_17_000114_configurator_quantity_layout",
+		"2026_12_17_000115_product_details",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+ALTER TABLE catalog_products DROP COLUMN ean, DROP COLUMN location, DROP COLUMN weight, DROP COLUMN sort_order, DROP COLUMN best_seller, DROP COLUMN promo;
 ALTER TABLE shop_checkout_settings DROP COLUMN quantity_layout;
 DROP TABLE catalog_image_grants, catalog_central_brands, catalog_central_links;
 ALTER TABLE catalog_brand_colors DROP COLUMN from_central;

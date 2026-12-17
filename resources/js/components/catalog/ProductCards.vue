@@ -6,6 +6,7 @@ import Icon from '../Icon.vue';
 import { useStoreMoney } from '../../composables/storeMoney';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 import { type CardColor, type CatalogCard } from '../../types/catalog';
+import ProductBadges from './ProductBadges.vue';
 import CatalogImage from './CatalogImage.vue';
 import ColorSwatch from './ColorSwatch.vue';
 const { money } = useStoreMoney();
@@ -90,6 +91,7 @@ function bestTier(product: CatalogCard) {
                     loading="lazy"
                 />
                 <Icon v-else name="image" class="text-sabbia-700" />
+                <ProductBadges :best-seller="product.best_seller" :promo="product.promo" />
             </div>
             <div class="store-product-label flex min-w-0 flex-col gap-2 p-4" :class="{ 'sm:p-5': view === 'list' }">
                 <div class="flex min-h-9 items-center justify-between gap-3">
