@@ -727,6 +727,14 @@ nomi di file al posto degli esadecimali vengono ignorati. Con FTPS e il permesso
 I loghi esistenti vengono conservati. Il logo di un marchio attivo è disponibile
 nella scheda prodotto e nel catalogo filtrato per marchio.
 
+Per eseguire tutte le prove Koala dalla radice del progetto usare
+`bash scripts/test-koala-module.sh`. Servono Docker, Go, Python 3 con venv,
+OpenSSL e curl con FTPS. Lo script installa le dipendenze Python in un
+ambiente temporaneo, avvia MariaDB e PostgreSQL isolati, prepara il modulo
+e un server FTPS su loopback. Il test di reimportazione controlla il passaggio
+da un job dati a due job immagini e il riuso dei file. Al termine lo script
+arresta i servizi di prova e rimuove la directory temporanea.
+
 La prova `TestKoalaMySQLImportCrossesPagesAndReusesReceipts` usa un database
 MariaDB locale isolato, chiamato `koala_fixture`, caricato con
 [`tests/fixtures/koala-catalog.sql`](../tests/fixtures/koala-catalog.sql). Creare

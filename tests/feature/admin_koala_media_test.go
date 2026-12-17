@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/queuetest"
 
+	"app/bootstrap"
 	"app/database/factories"
 	"app/internal/shopmodules"
 	"app/models"
@@ -35,7 +36,7 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 		"APP_KEY":           crypt.GenerateKey(crypt.AES256CBC), "SHOP_APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"CATALOG_MEDIA_ROOT": t.TempDir(),
 	})
-	shop := tests.New(t, env)
+	shop := tests.New(t, env, koalaQueueEnv())
 	admin := tests.AdminOnSharedDatabase(t, shop, env)
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
 	queuetest.New(admin)
@@ -141,10 +142,20 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 	for _, id := range []int64{main, alt, red} {
 		shop.Get(original(id)).AssertOK().AssertHeader("Content-Type", "image/png")
 	}
+	// Replay through the shared shop queue, including both independent media slots.
+	bootstrap.BindKoalaQueue(admin.Context(), ctx)
 	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
 	replay := newestTaxonomyJob(t, admin, "products")
-	loadProducts()
-	drainMedia(replay)
+	shop.AssertDatabaseCount("jobs", 1)
+	options := bootstrap.QueueWorkerOptions()
+	options.DB = db.From(ctx)
+	worker := laraveltest.New(t, options, env, koalaQueueEnv()).TravelTo(shop.Now())
+	worker.Command("queue:work --queue=koala --max-jobs=1 --stop-when-empty").AssertSuccessful()
+	shop.AssertDatabaseCount("jobs", 2)
+	for range 4 {
+		worker.Travel(time.Second).Command("queue:work --queue=koala --stop-when-empty").AssertSuccessful()
+	}
+	shop.AssertDatabaseCount("jobs", 0).AssertDatabaseCount("failed_jobs", 0)
 	admin.Get(fmt.Sprintf("%s/%d", history, replay)).AssertProp("job.state", "completed").AssertProp("totals.skipped", 4)
 	admin.AssertDatabaseCount("media_files", 3).AssertDatabaseCount("catalog_import_receipts", 4)
 }
