@@ -274,3 +274,13 @@ func mustParseLink(t *testing.T, rawURL string) *url.URL {
 	}
 	return link
 }
+
+func TestShopLoginAttemptsShareTheLimitAcrossLanguages(t *testing.T) {
+	shop := tests.New(t).FreezeSecond()
+	form := map[string]string{"email": "customer@example.test", "password": "wrong"}
+	for range 5 {
+		shop.PostJSON("/login", form).AssertUnprocessable().AssertJSONPath("errors.email.0", "Email o password non valide.")
+	}
+	shop.PostJSON("/en/login", form).AssertUnprocessable().AssertGuest().
+		AssertJSONPath("errors.email.0", "Too many login attempts. Try again in 12 seconds.")
+}

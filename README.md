@@ -448,6 +448,11 @@ ai dati del primo proprietario, al nome del negozio e alle lingue della
 vetrina. Il codice vale un’ora e rigenerarlo sostituisce quello precedente.
 Al termine accedi a `/admin/login` con il nuovo account.
 
+Il login del pannello e quello della vetrina mantengono contatori separati.
+Oltre al limite di dieci richieste al minuto per IP, ogni coppia email e IP
+ha cinque tentativi al minuto. L’accesso riuscito azzera il contatore della
+coppia. Cambiare lingua non azzera i tentativi.
+
 L’opzione **Carica il catalogo dimostrativo** aggiunge otto prodotti con
 categorie, marchi e immagini in libreria. La T-shirt dimostrativa consente di
 provare galleria, combinazioni di colore e taglia e immagini delle varianti.

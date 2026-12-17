@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -65,4 +66,27 @@ func TestAdminLoginValidatesInputAndLimitsRepeatedAttempts(t *testing.T) {
 		login.Post("/admin/login", invalid).AssertRedirectBackWithErrors("email").AssertSessionMissingInput("password")
 	}
 	login.Post("/admin/login", invalid).AssertStatus(429)
+}
+
+func TestLoginAttemptsAreSeparateByEmailAndResetAfterSignIn(t *testing.T) {
+	client := tests.NewAdmin(t, laraveltest.Env(map[string]string{"CACHE_STORE": "database"})).FreezeSecond()
+	owner := client.Create(factories.User.State(factories.Admin))
+	const path = "/admin/login"
+	for range 4 {
+		client.PostJSON(path, map[string]string{"email": owner.Email, "password": "wrong"}).AssertUnprocessable()
+	}
+	client.Post(path, credentials(owner.Email, "password")).AssertAuthenticated()
+	client.Post("/admin/logout", nil).AssertGuest()
+	client.Post(path, credentials(owner.Email, "password")).AssertAuthenticated()
+	client.Post("/admin/logout", nil).AssertGuest()
+	client.Travel(time.Minute)
+	for range 5 {
+		client.PostJSON(path, map[string]string{"email": strings.ToUpper(owner.Email), "password": "wrong"}).AssertUnprocessable()
+	}
+	client.PostJSON(path, map[string]string{"email": owner.Email, "password": "password"}).AssertUnprocessable().AssertGuest().
+		AssertJSONPath("errors.email.0", "Troppi tentativi di accesso. Riprova tra 12 secondi.")
+	client.PostJSON(path, map[string]string{"email": "other@example.test", "password": "wrong"}).AssertUnprocessable().
+		AssertJSONPath("errors.email.0", "Email o password non valide.")
+	client.Travel(12 * time.Second)
+	client.Post(path, credentials(owner.Email, "password")).AssertAuthenticated()
 }
