@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"go.laravel.com/db"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/support/cart"
@@ -31,12 +32,12 @@ type configurationInput struct {
 }
 
 func StoreConfiguration(r *web.Request) *web.Response {
-	input, files, err := configurationWithArtwork(r)
+	input, uploads, err := configurationWithArtwork(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	key, err := hex.DecodeString(input.RequestKey)
-	if err != nil || len(key) != 16 || input.ProductID <= 0 || len(input.Lines) == 0 || len(input.Lines) > cart.ItemLimit {
+	if err != nil || len(key) != 16 || input.ProductID <= 0 || len(input.Lines) == 0 || rule.Max(cart.ItemLimit).ExceedsLimit(input.Lines) {
 		return web.Invalid("configuration", shoplocale.Text(r, "Controlla le varianti del preventivo.", "Check the quote variants."))
 	}
 	quantities := map[int64]int{}
@@ -58,6 +59,10 @@ func StoreConfiguration(r *web.Request) *web.Response {
 	}
 	if pending {
 		return web.Invalid("cart", shoplocale.Text(r, "Completa prima l’unione dei carrelli.", "Resolve the pending cart merge first."))
+	}
+	files, err := uploads.read()
+	if err != nil {
+		return web.Fail(err)
 	}
 	digest := sha256.Sum256([]byte(r.Session().ID() + ":" + input.RequestKey))
 	group := hex.EncodeToString(digest[:])
@@ -106,14 +111,14 @@ func StoreConfiguration(r *web.Request) *web.Response {
 		if current.Revision != before.Revision || (before.ID != 0 && before.ID != current.ID) {
 			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il carrello è cambiato. Ricalcola il preventivo.", "The cart changed. Refresh your quote."))
 		}
+		if count+len(input.Lines) > cart.ItemLimit {
+			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il carrello ha raggiunto il limite di articoli distinti.", "The cart has reached its distinct item limit."))
+		}
 		if _, err := catalog.ProductForUpdate(ctx, input.ProductID); err != nil {
 			return current, err
 		}
 		if err := saveArtwork(ctx, current.ID, group, input.Prints, files); err != nil {
 			return current, err
-		}
-		if count+len(input.Lines) > cart.ItemLimit {
-			return current, catalog.Invalid("configuration", shoplocale.Text(ctx, "Il carrello ha raggiunto il limite di articoli distinti.", "The cart has reached its distinct item limit."))
 		}
 		quote, revision, err := current.InsertConfiguration(ctx, country, extra, plan)
 		if err != nil {

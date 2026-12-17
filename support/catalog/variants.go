@@ -18,17 +18,24 @@ func CheckVariantValues(ctx context.Context, optionIDs, valueIDs []int64) error 
 	if len(optionIDs) == 0 || len(optionIDs) != len(valueIDs) {
 		return Invalid("value_ids", "Scegli un valore per ogni opzione del prodotto.")
 	}
+	const invalidValue = "La combinazione contiene un valore estraneo a una delle opzioni."
+	owners := make(map[int64]int64, len(valueIDs))
+	for i, id := range valueIDs {
+		if _, seen := owners[id]; id <= 0 || seen || optionIDs[i] <= 0 {
+			return Invalid("value_ids", invalidValue)
+		}
+		owners[id] = optionIDs[i]
+	}
 	values, err := db.Table("catalog_option_values").WhereIn("id", valueIDs).SharedLock().Get[OptionValue](ctx)
 	if err != nil {
 		return err
 	}
-	owners := make(map[int64]int64, len(values))
-	for _, value := range values {
-		owners[value.ID] = value.OptionID
+	if len(values) != len(owners) {
+		return Invalid("value_ids", invalidValue)
 	}
-	for i, id := range valueIDs {
-		if owners[id] != optionIDs[i] {
-			return Invalid("value_ids", "La combinazione contiene un valore estraneo a una delle opzioni.")
+	for _, value := range values {
+		if owners[value.ID] != value.OptionID {
+			return Invalid("value_ids", invalidValue)
 		}
 	}
 	return nil

@@ -236,6 +236,13 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	input := map[string]any{"product_id": product, "country": "IT", "currency": "EUR", "request_key": "0123456789abcdef0123456789abcdef", "lines": lines, "prints": prints, "total_gross": "1"}
 	shop.PostJSON(endpoint, input).AssertUnprocessable().AssertInvalid("configuration")
 	shop.AssertDatabaseCount("shop_cart_items", 0)
+	input["lines"] = make([]map[string]any, cart.ItemLimit+1)
+	oversized, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop.WithHeader("Accept", "application/json").Upload(endpoint, url.Values{"configuration": {string(oversized)}, "positions": {"[1]"}}, webtest.FakeFile("files[0]", "invalid.txt", 1)).AssertUnprocessable().AssertJSONPath("errors.configuration.0", "Controlla le varianti del preventivo.").AssertJSONMissingPath("errors.artwork")
+	input["lines"] = lines
 	input["total_gross"] = "13330"
 	input["prints"] = append(prints, prints[0])
 	shop.PostJSON(endpoint, input).AssertUnprocessable().AssertInvalid("configuration")

@@ -27,32 +27,42 @@ type artworkFile struct {
 
 const artworkLimit = 10 << 20
 
-func configurationWithArtwork(r *web.Request) (configurationInput, map[int64]artworkFile, error) {
+type artworkUploads struct {
+	positions []int64
+	files     []*web.Upload
+}
+
+func configurationWithArtwork(r *web.Request) (configurationInput, artworkUploads, error) {
 	var input configurationInput
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		input, err := r.Bind[configurationInput]()
-		return input, nil, err
+		return input, artworkUploads{}, err
 	}
-	invalid := func(msg string) (configurationInput, map[int64]artworkFile, error) {
-		return input, nil, catalog.Invalid("artwork", msg)
-	}
-	const limit = 25 << 20
 	form, err := r.Bind[struct {
 		Configuration string        `json:"configuration"`
 		IDs           string        `json:"positions"`
 		Files         []*web.Upload `json:"files"`
 	}]()
 	if err != nil {
-		return input, nil, err
+		return input, artworkUploads{}, err
 	}
 	var ids []int64
 	if json.Unmarshal([]byte(form.Configuration), &input) != nil || json.Unmarshal([]byte(form.IDs), &ids) != nil || len(ids) != len(form.Files) {
-		return invalid("Configurazione degli allegati non valida.")
+		return input, artworkUploads{}, catalog.Invalid("artwork", "Configurazione degli allegati non valida.")
 	}
+	return input, artworkUploads{positions: ids, files: form.Files}, nil
+}
+
+func (uploads artworkUploads) read() (map[int64]artworkFile, error) {
+	if len(uploads.files) == 0 {
+		return nil, nil
+	}
+	const limit = 25 << 20
+	invalid := func(msg string) (map[int64]artworkFile, error) { return nil, catalog.Invalid("artwork", msg) }
 	files := map[int64]artworkFile{}
 	var total int64
-	for i, h := range form.Files {
-		id := ids[i]
+	for i, h := range uploads.files {
+		id := uploads.positions[i]
 		if _, exists := files[id]; exists || id <= 0 || h == nil {
 			return invalid("Posizione del file non valida.")
 		}
@@ -62,12 +72,12 @@ func configurationWithArtwork(r *web.Request) (configurationInput, map[int64]art
 		}
 		f, err := h.Open()
 		if err != nil {
-			return input, nil, err
+			return nil, err
 		}
 		data, err := io.ReadAll(io.LimitReader(f, artworkLimit+1))
 		f.Close()
 		if err != nil {
-			return input, nil, err
+			return nil, err
 		}
 		mime := http.DetectContentType(data)
 		ext := strings.ToLower(filepath.Ext(h.Name))
@@ -76,8 +86,9 @@ func configurationWithArtwork(r *web.Request) (configurationInput, map[int64]art
 		}
 		files[id] = artworkFile{h.Name, data}
 	}
-	return input, files, nil
+	return files, nil
 }
+
 func saveArtwork(ctx context.Context, cartID int64, group string, prints []cart.PrintChoice, files map[int64]artworkFile) error {
 	settings, err := checkout.SettingsTable.SharedLock().Find[checkout.Settings](ctx, 1)
 	if err != nil {
