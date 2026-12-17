@@ -40,3 +40,29 @@ func TestEditorPrecognition(t *testing.T) {
 	admin.WithHeader("Precognition-Validate-Only", "email").PutJSON(url, map[string]string{"email": "new@example.test"}).AssertSuccessfulPrecognition()
 	admin.WithHeader("Precognition-Validate-Only", "label").PostJSON(url+"/addresses", map[string]string{"label": "Casa"}).AssertSuccessfulPrecognition()
 }
+
+func TestProductPrecognitionChecksAvailabilityWithoutSaving(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	const path = "/admin/catalog/products"
+	for _, key := range []string{"first", "second"} {
+		admin.WithoutRedirects().PostJSON(path, catalogProductData(key, key)).AssertStatus(302)
+	}
+	id := catalogID(t, admin, "catalog_products", "slug", "first")
+	url := fmt.Sprintf("%s/%d", path, id)
+	for _, tc := range []struct{ field, own, other, message string }{
+		{"model", "first", "second", "Questo codice modello è già presente."},
+		{"slug", "FIRST", "SECOND", "Questo indirizzo è già associato a un prodotto."},
+	} {
+		c := admin.WithPrecognition().WithHeader("Precognition-Validate-Only", tc.field)
+		c.PostJSON(path, map[string]string{tc.field: tc.own}).AssertUnprocessable().AssertJSONPath("errors."+tc.field+".0", tc.message)
+		c.PutJSON(url, map[string]string{tc.field: tc.own}).AssertSuccessfulPrecognition()
+		c.PutJSON(url, map[string]string{tc.field: tc.other}).AssertUnprocessable().AssertJSONPath("errors."+tc.field+".0", tc.message)
+		c.PutJSON(url, map[string]string{tc.field: "free-123"}).AssertSuccessfulPrecognition()
+	}
+	admin.AssertDatabaseCount("catalog_products", 2)
+	if catalogID(t, admin, "catalog_products", "slug", "first") != id {
+		t.Fatal("Precognition changed the product")
+	}
+}

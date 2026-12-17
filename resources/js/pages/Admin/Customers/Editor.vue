@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { emailError, passwordError } from '../../../composables/formValidation';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -103,6 +104,7 @@ const revokeForm = useForm({ revision: props.revision, confirm: false });
 watch(
     () => props.revision,
     () => {
+        localErrors.value = {};
         form.defaults(profileValues());
         form.reset();
         revokeForm.revision = props.revision;
@@ -118,18 +120,19 @@ watch(
     },
 );
 
-const emailCheck = useForm(editing.value ? 'put' : 'post', () => (editing.value ? customerPath.value : path), {
-    email: '',
-}).setValidationTimeout(300);
-function checkEmail(event: Event) {
+const localErrors = ref<{ email?: string; password?: string }>({});
+function checkProfile(event: Event) {
     const input = event.target;
-    if (input instanceof HTMLInputElement && input.id === 'email') {
-        form.clearErrors('email' as keyof typeof form.errors);
-        emailCheck.email = input.value;
-        emailCheck.validate('email');
+    if (!(input instanceof HTMLInputElement)) return;
+    if (input.id === 'email') {
+        localErrors.value.email = emailError(input.value);
+    } else if (input.id === 'customer-password' || input.id === 'customer-password-confirmation') {
+        const confirmation =
+            form.password_confirmation || (input.id === 'customer-password-confirmation' ? '' : undefined);
+        localErrors.value.password = passwordError(form.password, confirmation);
     }
 }
-const formErrors = computed<Record<string, string | undefined>>(() => ({ ...form.errors, ...emailCheck.errors }));
+const formErrors = computed<Record<string, string | undefined>>(() => ({ ...form.errors, ...localErrors.value }));
 const billingErrors = computed<Record<string, string | undefined>>(() => billingForm.errors);
 const groups = props.groups.map(({ id, name_it }) => ({ value: String(id), label: name_it }));
 const types = [
@@ -138,6 +141,7 @@ const types = [
 ];
 
 function saveProfile() {
+    localErrors.value = {};
     if (!canWrite()) return;
     if (editing.value) {
         form.put(customerPath.value, { preserveScroll: true });
@@ -189,7 +193,7 @@ function deleteBilling() {
     <Tabs v-model="tab" label="Sezioni cliente" :items="tabs">
         <template #panel-profile>
             <Card title="Anagrafica cliente">
-                <form @submit.prevent="saveProfile" @input="checkEmail">
+                <form @submit.prevent="saveProfile" @input="checkProfile">
                     <fieldset :disabled="!canWrite()" class="grid gap-4">
                         <div class="grid gap-4 sm:grid-cols-2">
                             <FormSelect
@@ -220,7 +224,7 @@ function deleteBilling() {
                                 v-model="form.password"
                                 type="password"
                                 label="Password iniziale"
-                                :error="form.errors.password"
+                                :error="formErrors.password"
                                 autocomplete="new-password"
                                 minlength="12"
                                 required

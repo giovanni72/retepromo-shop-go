@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { addressLabelError } from '../../composables/formValidation';
 import FormCheckbox from '../FormCheckbox.vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
@@ -31,22 +32,18 @@ const form = useForm({
     is_default: initial.isDefault,
     values: { ...props.values },
 });
-const labelCheck = useForm(editing ? 'put' : 'post', editing ? addressUrl : props.basePath, {
-    label: '',
-}).setValidationTimeout(300);
+const labelEdited = ref(false);
 function changeLabel(event: Event) {
     form.label = (event.target as HTMLInputElement).value;
     form.clearErrors('label');
-    labelCheck.label = form.label;
-    labelCheck.validate('label');
+    labelEdited.value = true;
 }
 const deletion = useForm({ revision: props.address.revision });
 const page = usePage();
 const errors = computed(() => ({
     ...(props.csrfToken ? page.props.errors : {}),
-    ...(labelCheck.valid('label') ? { label: undefined } : {}),
+    ...(labelEdited.value ? { label: addressLabelError(form.label, text) } : {}),
     ...form.errors,
-    ...labelCheck.errors,
 }));
 const enhanced = ref(false);
 onMounted(() => (enhanced.value = true));

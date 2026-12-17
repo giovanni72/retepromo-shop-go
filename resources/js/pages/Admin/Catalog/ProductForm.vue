@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { productIdentity, productIdentityError } from '../../../composables/formValidation';
 import { useProductTabs, sections, fieldBelongsTo, sectionHasErrors } from '../../../composables/productTabs';
 import ModuleView from '../../../components/ModuleView.vue';
 import type { PrintAssignment, PrintCatalog } from '../../../types/printAssignment';
@@ -225,23 +226,44 @@ const form = useForm(productData()).transform(({ copy, related, price, stock, pr
         category_ids: data.category_ids.filter((id) => id && id !== data.category_id),
     };
 });
-const modelCheck = useForm(editing ? 'put' : 'post', editing ? productUrl : path, { model: '' }).setValidationTimeout(
-    300,
-);
-const slugCheck = useForm(editing ? 'put' : 'post', editing ? productUrl : path, { slug: '' }).setValidationTimeout(
-    300,
-);
-function checkProduct(event: Event) {
-    const input = event.target as HTMLInputElement;
-    if (input.name === 'model') {
-        form.clearErrors('model');
-        modelCheck.model = input.value;
-        modelCheck.validate('model', { fingerprint: 'product:model' });
+const method = editing ? 'put' : 'post';
+const target = editing ? productUrl : path;
+const modelCheck = useForm(method, target, { model: '' }).setValidationTimeout(0);
+const slugCheck = useForm(method, target, { slug: '' }).setValidationTimeout(0);
+const rejected = ref({ model: '', slug: '' });
+type IdentityField = 'model' | 'slug';
+const edited = ref({ model: false, slug: false });
+function editIdentity(field: IdentityField) {
+    edited.value[field] = true;
+    form.clearErrors(field);
+}
+function checkAvailability(field: IdentityField) {
+    if (!edited.value[field] || form.processing) return;
+    const value = productIdentity(field, form[field]);
+    if (productIdentityError(field, value) || (editing && value === productIdentity(field, props.product[field])))
+        return;
+    const options = {
+        fingerprint: `product:${field}`,
+        onValidationError: () => {
+            rejected.value[field] = value;
+        },
+        onPrecognitionSuccess: () => {
+            rejected.value[field] = '';
+        },
+    };
+    if (field === 'model') {
+        modelCheck.model = value;
+        modelCheck.validate('model', options);
     } else {
-        form.clearErrors('slug');
-        slugCheck.slug = input.value;
-        slugCheck.validate('slug', { fingerprint: 'product:slug' });
+        slugCheck.slug = value;
+        slugCheck.validate('slug', options);
     }
+}
+function identityError(field: IdentityField) {
+    const local = productIdentityError(field, form[field]);
+    if (local) return local;
+    if (productIdentity(field, form[field]) !== rejected.value[field]) return;
+    return field === 'model' ? modelCheck.errors.model : slugCheck.errors.slug;
 }
 const deletion = useForm({ confirm: false, revision: props.product.revision });
 const page = usePage();
@@ -253,11 +275,9 @@ function updatePrinting(value: PrintAssignment) {
 const deletionIssue = computed(() => deletion.errors.confirm || page.props.errors.confirm);
 const errors = computed<Record<string, string | undefined>>(() => ({
     ...Object.fromEntries(Object.entries(props.editorIssues ?? {}).map(([field, messages]) => [field, messages[0]])),
-    ...(modelCheck.valid('model') ? { model: undefined } : {}),
-    ...(slugCheck.valid('slug') ? { slug: undefined } : {}),
+    ...(edited.value.model ? { model: identityError('model') } : {}),
+    ...(edited.value.slug ? { slug: identityError('slug') } : {}),
     ...form.errors,
-    ...modelCheck.errors,
-    ...slugCheck.errors,
 }));
 const optionError = computed(
     () => Object.entries(errors.value).find(([field]) => fieldBelongsTo(field, 'option_ids'))?.[1],
@@ -316,6 +336,8 @@ function generateSlug() {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
+    editIdentity('slug');
+    checkAvailability('slug');
 }
 
 function moveImage(index: number, direction: number) {
@@ -444,7 +466,8 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             v-model="form.model"
                                             id="model"
                                             name="model"
-                                            @input="checkProduct"
+                                            @input="editIdentity('model')"
+                                            @blur="checkAvailability('model')"
                                             label="Codice modello"
                                             maxlength="64"
                                             :error="errors.model"
@@ -454,7 +477,8 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             v-model="form.slug"
                                             id="slug"
                                             name="slug"
-                                            @input="checkProduct"
+                                            @input="editIdentity('slug')"
+                                            @blur="checkAvailability('slug')"
                                             label="Slug"
                                             maxlength="160"
                                             :error="errors.slug"

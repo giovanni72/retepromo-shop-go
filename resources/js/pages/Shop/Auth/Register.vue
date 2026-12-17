@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { emailError, passwordError } from '../../../composables/formValidation';
+import { Head, Link } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 
 import AuthCard from '../../../components/AuthCard.vue';
@@ -29,12 +30,7 @@ const props = defineProps<{
 
 const customerType = ref(props.initialType);
 const values = ref({ ...props.initialValues });
-const registrationPath = () => path('/register');
-const emailCheck = useForm('post', registrationPath, { email: '' }).setValidationTimeout(300);
-const passwordCheck = useForm('post', registrationPath, {
-    password: '',
-    password_confirmation: '',
-}).setValidationTimeout(300);
+const localErrors = ref<{ email?: string; password?: string }>({});
 const enhanced = ref(false);
 onMounted(() => (enhanced.value = true));
 const options = computed(() =>
@@ -49,13 +45,16 @@ function validateCredentials(event: Event) {
     if (!(input instanceof HTMLInputElement) || !input.form) return;
 
     if (input.name === 'email') {
-        emailCheck.email = input.value;
-        emailCheck.validate('email', { fingerprint: 'registration:email' });
+        localErrors.value.email = emailError(input.value, text);
     } else if (input.name === 'password' || input.name === 'password_confirmation') {
-        const fields = new FormData(input.form);
-        passwordCheck.password = String(fields.get('password') ?? '');
-        passwordCheck.password_confirmation = String(fields.get('password_confirmation') ?? '');
-        passwordCheck.validate({ only: ['password'], fingerprint: 'registration:password' });
+        const fields = input.form.elements;
+        const password = (fields.namedItem('password') as HTMLInputElement).value;
+        const confirmation = (fields.namedItem('password_confirmation') as HTMLInputElement).value;
+        localErrors.value.password = passwordError(
+            password,
+            confirmation || (input.name === 'password_confirmation' ? '' : undefined),
+            text,
+        );
     }
 }
 </script>
@@ -73,11 +72,13 @@ function validateCredentials(event: Event) {
             }}
         </p>
         <AuthForm
-            :action="registrationPath()"
+            :action="path('/register')"
             :csrf-token="csrfToken"
             :reset-on-error="['password', 'password_confirmation']"
             class="flex flex-col gap-5"
+            @input="validateCredentials"
             @change="validateCredentials"
+            @before="localErrors = {}"
             v-slot="{ errors, processing }"
         >
             <FormSelect
@@ -94,9 +95,9 @@ function validateCredentials(event: Event) {
                 v-model="values"
                 :fields="fields"
                 :modes="choices[customerType]"
-                :errors="{ ...errors, ...emailCheck.errors }"
+                :errors="{ ...errors, ...localErrors }"
             />
-            <PasswordFields :error="passwordCheck.errors.password ?? errors.password" />
+            <PasswordFields :error="'password' in localErrors ? localErrors.password : errors.password" />
             <p v-if="errors.registration" role="alert" class="text-sm text-red-700">{{ errors.registration }}</p>
 
             <Button type="submit" :disabled="processing" :aria-busy="processing">

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/handlers/admin/livevalidation"
@@ -22,6 +23,10 @@ import (
 	"app/support/fiscal"
 	"app/support/operationlog"
 )
+
+const duplicateModel = "Questo codice modello è già presente."
+
+const duplicateSlug = "Questo indirizzo è già associato a un prodotto."
 
 var products = db.Table("catalog_products")
 
@@ -204,8 +209,10 @@ func save(r *web.Request, id int64) *web.Response {
 			Slug  string `json:"slug" transform:"lowercase"`
 		}
 		return web.Fail(r.ValidateInto(&fields,
-			livevalidation.Text(&fields.Model, catalog.InvalidModelMessage, catalog.ValidCode),
-			livevalidation.Text(&fields.Slug, catalog.InvalidSlugMessage, catalog.ValidSlug)))
+			livevalidation.Text(&fields.Model, catalog.InvalidModelMessage, catalog.ValidCode,
+				model.Unique[models.CatalogProduct]("model").Ignore(id).Message(duplicateModel)),
+			livevalidation.Text(&fields.Slug, catalog.InvalidSlugMessage, catalog.ValidSlug,
+				model.Unique[models.CatalogProduct]("slug").Ignore(id).Message(duplicateSlug))))
 	}
 	var input editorInput
 	if err := r.BindInto(&input); err != nil {
@@ -347,9 +354,9 @@ func save(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		switch catalog.Constraint(err) {
 		case "catalog_products_model_unique":
-			err = catalog.Invalid("model", "Questo codice modello è già presente.")
+			err = catalog.Invalid("model", duplicateModel)
 		case "catalog_products_slug_unique":
-			err = catalog.Invalid("slug", "Questo indirizzo è già associato a un prodotto.")
+			err = catalog.Invalid("slug", duplicateSlug)
 		}
 		var invalid *web.InputError
 		if input.Native && errors.As(err, &invalid) {
