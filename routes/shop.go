@@ -74,6 +74,9 @@ func shopPublicRoutes(route *routing.Router) {
 	route.Get("/brands", brands.Index)
 	route.Get("/brands/{slug}", products.Brand)
 	route.Get("/products/{slug}", products.Show)
+	route.Get("/products/{slug}/configure/{digest}", products.Configure).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
+	route.Post("/products/{slug}/configure/{digest}", products.Configure).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
+	route.Post("/cart/configurations/{digest}", cartitems.StoreConfiguration).Middleware(web.MiddlewareFunc(requireConfigurator)).Limits(web.Limits{Uploads: 26 << 20})
 	route.Post("/products/{slug}/quote", productcustomizations.Quote).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Get("/products/{slug}/customizations", productcustomizations.Show).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Get("/products/{slug}/price", productprices.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))
@@ -187,7 +190,12 @@ func shopCustomerRoutes(route *routing.Router) {
 func requireConfigurator(r *web.Request, next web.Next) *web.Response {
 	switch services.From(r).ConfiguratorState(r) {
 	case customization.Ready:
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if digest := r.PathValue("digest"); digest != "" {
+			views := services.From(r).ConfiguratorViews()
+			if views == nil || digest != views.Digest {
+				return web.Abort(http.StatusConflict)
+			}
+		} else if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			views := services.From(r).ConfiguratorViews()
 			requested := r.Header.Get("X-Configurator-Version")
 			if views != nil && requested != views.Digest || views == nil && requested != "" {

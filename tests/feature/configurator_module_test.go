@@ -65,10 +65,18 @@ func rulesSocket(t *testing.T, evaluate func(p.Request) p.Result) (*shopmodules.
 }
 
 func TestConfiguratorModuleMatchesCatalog(t *testing.T) {
-	var calls atomic.Int64
+	var calls, nativeCalls atomic.Int64
+	var failNative atomic.Bool
 	var gate atomic.Pointer[chan struct{}]
 	engine, stop := rulesSocket(t, func(in p.Request) p.Result {
-		calls.Add(1)
+		if in.Operation == "native" {
+			nativeCalls.Add(1)
+			if failNative.Load() {
+				return p.Result{Version: p.Version}
+			}
+		} else {
+			calls.Add(1)
+		}
 		if wait := gate.Swap(nil); wait != nil {
 			select {
 			case <-*wait:
@@ -144,10 +152,15 @@ func TestConfiguratorModuleMatchesCatalog(t *testing.T) {
 		c = compare()
 	}
 	calls.Store(0)
+	nativeCalls.Store(0)
 	shop.Get(product).AssertProp("configurator.examples.2.quantity", 100)
-	if calls.Load() != 1 {
-		t.Fatalf("example calls: %d", calls.Load())
+	if calls.Load() != 1 || nativeCalls.Load() != 1 {
+		t.Fatalf("example calls: %d, HTML calls: %d", calls.Load(), nativeCalls.Load())
 	}
+	failNative.Store(true)
+	shop.Get(product).AssertOK().AssertPropMissing("nativeQuote").AssertProp("configurator.examples.2.quantity", 100)
+	shop.Get(product + "/configure/" + engine.Extension().Digest).AssertStatus(503)
+	failNative.Store(false)
 	input := map[string]any{"lines": lines, "product_id": id, "country": "IT", "currency": "EUR", "total_gross": "54000", "request_key": "0123456789abcdef0123456789abcdef", "prints": []any{}}
 	stale := func(change func() error) {
 		t.Helper()

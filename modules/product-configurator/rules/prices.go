@@ -15,7 +15,12 @@ func Evaluate(in p.Request) p.Result {
 		out.Minimum = &c.Minimum
 	}
 	switch in.Operation {
+	case "native":
+		if in.Native != nil {
+			out.HTML = renderNative(*in.Native)
+		}
 	case "examples":
+		out.NativeSupported = true
 		examples(in, &out)
 	case "quote":
 		seen := map[int64]bool{}

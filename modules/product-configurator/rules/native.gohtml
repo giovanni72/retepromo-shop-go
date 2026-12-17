@@ -1,0 +1,210 @@
+{{define "quantity"}}
+<input type="hidden" name="lines[{{.Index}}][id]" value="{{.ID}}">
+{{if .Limit}}
+<input type="number" aria-label="{{.Label}}" name="lines[{{.Index}}][quantity]" min="{{.Minimum}}" max="{{.Limit}}" step="{{.Packs}}" {{if .Quantity}}value="{{.Quantity}}"{{end}} placeholder="{{if and .Size (lt .Limit 999999)}}{{.Limit}}{{else}}0{{end}}" {{if .Locked}}readonly{{end}}>
+{{if lt .Limit 999999}}<small>{{.Limit}}</small>{{end}}
+{{else}}—{{end}}
+{{end}}
+{{define "wizard"}}
+<section class="rp-native">
+<style>
+.rp-native{font-size:.875rem;line-height:1.5;color:#18181b;min-width:0}
+.rp-native :is(h2,h3,h4,strong,button){font-weight:600}
+.rp-native header{text-align:center;margin-bottom:1.5rem}
+.rp-native header p,.rp-native .tag{font-size:.75rem;letter-spacing:.1em;color:var(--color-mare-600);font-weight:600;text-transform:uppercase}
+.rp-native h2{font-size:clamp(1.5rem,3vw,1.875rem);letter-spacing:-.025em;margin-top:.5rem}
+.rp-native .shell{background:#fafafa;border:1px solid #e4e4e7;border-radius:1.5rem;padding:clamp(.75rem,2vw,1.25rem)}
+.rp-native .panel,.rp-native aside,.rp-native .group{background:white;border:1px solid #e4e4e7;border-radius:1rem;min-width:0}
+.rp-native .bar,.rp-native .line,.rp-native .row,.rp-native nav{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.rp-native .bar,.rp-native .line{justify-content:space-between}
+.rp-native .bar{background:#fafafa99;border-bottom:1px solid #e4e4e7;padding:1rem 1.5rem}
+.rp-native h3{font-size:1rem}
+.rp-native small{display:block;color:#52525b;font-size:.75rem}
+.rp-native nav{font-size:.75rem;color:#71717a}
+.rp-native nav b{border-radius:50%;display:inline-grid;place-items:center;background:#e4e4e7;width:1.5rem;height:1.5rem;margin-right:.3rem}
+.rp-native [aria-current] b,.rp-native .symbol{background:#18181b;color:white}
+.rp-native .symbol{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:.75rem;font-size:1.4rem}
+.rp-native .body,.rp-native .supply{display:grid;grid-template-columns:minmax(0,1fr) 20rem;gap:1.25rem;padding:1.5rem;align-items:start}
+.rp-native .supply{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.rp-native :is(button,.restart){cursor:pointer;display:flex;align-items:center;justify-content:center;gap:1rem;border-radius:.75rem;padding:.75rem 1rem;background:var(--color-mare-600);color:white;min-height:3rem}
+.rp-native .supply button{background:var(--color-cielo-900);text-align:left;justify-content:flex-start;min-height:5rem;text-transform:uppercase;letter-spacing:.025em}
+.rp-native .supply button+button{background:var(--color-brand-800)}
+.rp-native .supply .symbol{background:#ffffff24}
+.rp-native .supply small{color:white;opacity:.9;text-transform:none;font-weight:400;letter-spacing:normal}
+.rp-native button:hover{filter:brightness(1.1)}
+.rp-native aside{display:grid;gap:1rem;padding:1rem;position:sticky;top:8rem;box-shadow:0 1px 3px #0001}
+.rp-native .line{border-top:1px solid #eee;padding-top:.7rem}
+.rp-native .secondary{display:flex;gap:.5rem}
+.rp-native .secondary>*{flex:1;background:white;color:#27272a;border:1px solid #ddd;font-weight:600;min-height:2.25rem;padding:.35rem}
+.rp-native .group{padding:1rem;margin-top:.75rem}
+.rp-native .grid-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));gap:.75rem;margin-top:.75rem}
+.rp-native :is(input:not([type=hidden]),select){width:100%;min-width:0;border:1px solid #d4d4d8;border-radius:.5rem;padding:.55rem;background:white}
+.rp-native input[type=number]{max-width:8rem;display:block;margin:.25rem auto;text-align:center}
+.rp-native label{display:block;overflow-wrap:anywhere}
+.rp-native img{width:3.5rem;height:3.5rem;object-fit:contain;border-radius:.5rem}
+.rp-native .scroll{overflow:auto;max-height:min(60vh,36rem);margin-top:1rem;border-radius:.75rem;border:1px solid #d5e5f2;scrollbar-color:#166ba3 #edf4fa;scrollbar-width:thin;scroll-padding:3.25rem 0 0 10rem}
+.rp-native table{width:100%;text-align:center;border-collapse:separate;border-spacing:0}
+.rp-native th,.rp-native td{min-width:4.25rem;border-right:1px solid #d5e5f2;border-bottom:1px solid #d5e5f2}
+.rp-native th{position:sticky;z-index:1}
+.rp-native th:first-child{left:0;width:10rem;min-width:10rem;padding:0 .75rem}
+.rp-native thead th{top:0;height:3.25rem;background:#eaf3fb;z-index:2}
+.rp-native thead th:first-child{z-index:3}
+.rp-native tbody th{background:#f3f8fc;text-align:left}
+.rp-native th .row{flex-wrap:nowrap;gap:.625rem;overflow-wrap:anywhere}
+.rp-native th img{width:1.5rem;height:1.5rem;flex:none}
+.rp-native td{height:3.5rem;color:#94a3b8;background:#f1f4f8}
+.rp-native td:has(input[type=number]){background:white}
+.rp-native td:has(input[readonly]:not(:placeholder-shown)){background:#ecfdf5}
+.rp-native td input[type=number]{margin:0 auto;padding:0;width:100%;height:3.4rem;appearance:textfield;border:0;border-radius:0;background:transparent;color:#18181b;font-size:1.125rem;text-align:center}
+.rp-native td input::-webkit-inner-spin-button,.rp-native td input::-webkit-outer-spin-button{appearance:none}
+.rp-native td input::placeholder{color:#a1a1aa}
+.rp-native td input:focus{outline:2px solid #1473ae;outline-offset:-2px;background:#eff8ff}
+.rp-native td small{display:none}
+.rp-native .total{background:#18181b;color:white;padding:.75rem 1rem;border-radius:.75rem;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em}
+.rp-native .total small{color:#d4d4d8;text-transform:none;font-size:.65rem}
+.rp-native .total strong{font-size:1.25rem}
+.rp-native [role=alert]{color:#b91c1c;padding:1rem}
+@media(max-width:1023px){.rp-native .body{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:639px){.rp-native .supply{grid-template-columns:1fr}.rp-native :is(.body,.bar,.supply){padding:1rem}.rp-native nav{gap:.4rem}}
+.rp-native header h2{line-height:1.2}
+.rp-native .supply button{border-radius:1rem;font-size:1rem;gap:1rem;min-width:0}
+.rp-native .supply small{font-size:.875rem}
+.rp-native .supply button:after{content:"›";display:grid;place-items:center;margin-left:auto;flex:none;width:2rem;height:2rem;background:#fff2;border-radius:50%;font-weight:400}
+.rp-native .symbol{flex:none}
+.rp-native nav span{display:inline-flex;align-items:center;padding:.25rem .65rem .25rem .25rem;border-radius:2rem;font-weight:600}
+.rp-native nav span[aria-current]{background:#18181b;color:white}
+.rp-native nav b{height:1.25rem;width:1.25rem;font-size:.65rem}
+.rp-native nav [aria-current] b{color:#18181b;background:white}
+.rp-native .prices{margin-top:1.5rem}
+.rp-native .prices header{margin-bottom:1rem}
+.rp-native .prices h3{font-size:1.45rem;letter-spacing:-.025em}
+.rp-native .prices header small{font-size:.875rem}
+.rp-native .tiers{display:grid;grid-template-columns:10rem;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:.5rem;margin-top:1rem}
+.rp-native .tiers h4,.rp-native .tiers div{border-radius:.75rem;padding:.65rem 1rem;display:grid;align-content:center;min-height:4.25rem}
+.rp-native .tiers div{text-align:center;background:white;border:1px solid #e4e4e7;font-size:1rem}
+.rp-native .tiers h4{background:#18181b;color:white;text-transform:uppercase;letter-spacing:.04em;font-size:.75rem}
+.rp-native .printed h4{background:var(--color-mare-600)}
+@media(max-width:639px){
+.rp-native .tiers{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row}
+.rp-native .tiers h4{grid-column:1/-1;min-height:2rem}
+.rp-native .tiers div{padding:.35rem;font-size:.875rem}
+.rp-native .supply button{font-size:.85rem;gap:.5rem;padding:.75rem}
+.rp-native .supply small{font-size:.75rem}
+.rp-native .supply button:after{display:none}
+}
+</style>
+<header><p>{{.Text "Preventivo immediato" "Instant quote"}}</p>
+<h2 class="store-display">{{.Text "Calcola il tuo preventivo" "Build your quote"}}</h2></header>
+<div class="shell"><div class="panel">
+<div class="bar">
+<div class="row"><span class="symbol" aria-hidden="true"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm0 5.25h.007v.008H3.75V12Zm0 5.25h.007v.008H3.75v-.008Z"/></svg></span>
+<div><h3>{{.Text "Configura il preventivo" "Configure your quote"}}
+{{if ne .Step "supply"}}<span class="tag">{{if eq .Mode "print"}}{{.Text "Personalizzata" "Personalised"}}{{else}}{{.Text "Neutra" "Plain"}}{{end}}</span>{{end}}</h3><small>{{.Text "Conferma le quantità per aggiornare il prezzo e il totale." "Confirm quantities to update prices and totals."}}</small></div></div>
+<nav>{{range $i,$label:=.Steps}}<span {{if eq $i $.Current}}aria-current="step"{{end}}><b>{{$.Number $i}}</b>{{$label}}</span>{{end}}</nav>
+</div>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+<form id="rp-steps" method="post" action="{{.Action}}">
+<input type="hidden" name="_token" value="{{.Token}}">
+{{if ne .Step "quantity"}}{{range $i,$v:=.Selected}}
+<input type="hidden" name="lines[{{$i}}][id]" value="{{.ID}}">
+<input type="hidden" name="lines[{{$i}}][quantity]" value="{{.Quantity}}">
+{{end}}{{end}}
+{{if ne .Step "print"}}{{range $i,$value:=.Choices}}<input type="hidden" name="choices[{{$i}}]" value="{{$value}}">{{end}}{{end}}
+{{if eq .Step "supply"}}
+<input type="hidden" name="step" value="quantity">
+<div class="supply">
+<button name="mode" value="neutral"><span class="symbol" aria-hidden="true"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"/></svg></span><span>{{.Text "Fornitura neutra" "Plain supply"}}<small>{{.Text "Prodotti senza personalizzazione" "Items without customisation"}}</small></span></button>
+<button name="mode" value="print"><span class="symbol" aria-hidden="true"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m16.862 4.487 1.687-1.688a1.875 1.875 0 0 1 2.652 2.652l-1.688 1.687M16.862 4.487 6.75 14.6 6 18l3.4-.75L19.513 7.138m-2.651-2.651 2.651 2.651M18 13.5v5.25A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10.5"/></svg></span><span>{{.Text "Fornitura personalizzata" "Personalised supply"}}<small>{{.Text "Con il tuo logo o la tua grafica" "With your logo or artwork"}}</small></span></button>
+</div>
+{{else}}
+<input type="hidden" name="mode" value="{{.Mode}}">
+<div class="body"><div class="min-w-0">
+{{if eq .Step "quantity"}}
+<h4>{{if .Sizes}}{{.Text "Inserisci le quantità per colore e taglia." "Enter quantities by colour and size."}}{{else}}{{.Text "Inserisci le quantità per variante." "Enter quantities by variant."}}{{end}}</h4>
+{{if .Sizes}}<small>{{.Text "I numeri in grigio indicano i pezzi disponibili." "Grey numbers indicate available stock."}}</small>{{end}}
+<small>{{.Text "Minimo per variante" "Minimum per variant"}} {{.Minimum}} · {{.Text "Multiplo" "Pack size"}} {{.Packs}}</small>
+{{if eq .Mode "print"}}<small>{{.Text "Stampa disponibile da" "Printing available from"}} {{.PrintMinimum}} {{.Text "pezzi complessivi." "pieces in total."}}</small>{{end}}
+{{if .Sizes}}
+<div class="scroll"><table><thead><tr><th>{{.Text "Colore" "Colour"}}</th>{{range .Sizes}}<th>{{.}}</th>{{end}}</tr></thead>
+<tbody>{{range $group:=.Groups}}<tr><th>{{template "group" .}}</th>{{range $.Sizes}}<td>{{with index $group.Cells .}}{{template "quantity" .}}{{else}}—{{end}}</td>{{end}}</tr>{{end}}</tbody></table></div>
+{{else}}
+{{range .Groups}}<div class="group">{{template "group" .}}<div class="grid-items">
+{{range .Rows}}<label class="text-center">{{if .Size}}{{.Size}}{{else}}{{.Label}}{{end}}{{template "quantity" .}}</label>{{end}}
+</div></div>{{end}}
+{{end}}
+{{else if eq .Step "print"}}
+<h4>{{.Text "Scegli dove stampare e con quale tecnica." "Choose where to print and which technique to use."}}</h4>
+{{range $i,$pos:=.Positions}}
+<label class="group"><strong>{{.Name}}</strong><div class="row">{{if .Image}}<img alt="" src="{{.Image}}">{{end}}<select style="flex:1" aria-label="{{$.Text "Tecnica di stampa" "Print technique"}} · {{.Name}}" name="choices[{{$i}}]"><option value="none">{{$.Text "Nessuna stampa" "No printing"}}</option>
+{{range .Options}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}
+</select></div></label>{{end}}
+{{else}}
+<h4>{{.Text "File e conferma" "Artwork and confirmation"}}</h4>
+{{if .Files}}<p>{{.Text "Allega i file di personalizzazione" "Attach artwork"}}</p><small>PDF, PNG, JPEG · 10 MB {{.Text "per file, 25 MB totali" "per file, 25 MB total"}}</small>{{end}}
+{{range $i,$file:=.Files}}
+<input form="rp-cart" type="hidden" name="artwork[{{$i}}][id]" value="{{.ID}}">
+<label class="group">{{.Position}} · {{.Technique}} <input form="rp-cart" type="file" name="artwork[{{$i}}][file]" accept=".png,.jpg,.jpeg,.pdf" {{if $.Required}}required{{end}}></label>
+{{end}}
+{{end}}
+</div>
+<aside>
+<div class="row">{{if .Image}}<img alt="" src="{{.Image}}">{{end}}<div style="flex:1"><small>ART. {{.Model}}</small><strong>{{.Product}}</strong></div></div>
+{{range .Variants}}{{if .Quantity}}<div class="line"><span>{{.Label}}</span><strong>× {{.Quantity}}</strong></div>{{end}}{{end}}
+{{if .Configuration}}
+{{range $pos:=.Positions}}{{range .Options}}{{if .Selected}}<div class="line">{{$pos.Name}} · {{.Label}}</div>{{end}}{{end}}{{end}}
+<div class="line">{{.Text "Prezzo unitario" "Unit price"}}<strong>{{.Unit}}</strong></div>
+{{end}}
+<div class="line">{{.Text "Quantità totale" "Total quantity"}}<strong>{{if .Quantity}}{{.Quantity}}{{else}}—{{end}}</strong></div>
+<div class="line total"><span>{{if eq .Step "print"}}{{.Text "Merce senza stampa" "Goods excluding print"}}{{else}}{{.Text "Totale" "Total"}}{{end}}<small>{{.Text "IVA inclusa" "Including VAT"}}</small></span><strong class="text-xl">{{if .Quantity}}{{.Money .Total}}{{else}}—{{end}}</strong></div>
+{{if .Configuration}}<button form="rp-cart">{{.Text "Aggiungi al carrello" "Add to cart"}}</button>{{end}}
+{{if eq .Step "quantity"}}
+{{if eq .Mode "neutral"}}{{if .Configuration}}<button name="step" value="quantity">{{.Text "Modifica quantità" "Edit quantities"}}</button>{{else}}<button name="step" value="refresh">{{.Text "Aggiorna preventivo" "Update quote"}}</button>{{end}}
+{{else}}<button name="step" value="print">{{.Text "Avanti" "Next"}} →</button>{{end}}
+{{else if eq .Step "print"}}<button name="step" value="review">{{.Text "Avanti" "Next"}} →</button>{{end}}
+<div class="secondary">
+{{if or .Printable (ne .Step "quantity")}}<button name="step" formnovalidate value="{{if eq .Step "review"}}print{{else if eq .Step "print"}}quantity{{else}}supply{{end}}">← {{.Text "Indietro" "Back"}}</button>{{end}}
+<a class="restart" href="{{.ProductURL}}#product-quote">{{.Text "Ricomincia" "Start over"}}</a>
+</div>
+</aside></div>
+{{end}}
+</form>
+{{if .Configuration}}
+<form id="rp-cart" method="post" enctype="multipart/form-data" action="{{.CartURL}}">
+<input type="hidden" name="_token" value="{{.Token}}">
+<input type="hidden" name="configuration" value="{{.Configuration}}">
+</form>{{end}}
+</div></div>
+{{if .Examples}}
+<div class="prices">
+<header><p>{{.Text "Prezzi a quantità" "Quantity prices"}}</p>
+<h3 class="store-display">{{.Text "Alcuni esempi di prezzo" "Some price examples"}}</h3>
+<small>{{.Text "Prezzo per pezzo, IVA inclusa, in base alla quantità." "Unit price including VAT by quantity."}}</small></header>
+<div class="tiers">
+<h4>{{.Text "Fornitura neutra" "Plain supply"}}</h4>
+{{range .Examples}}<div><small>{{.Quantity}} {{$.Text "pz" "pcs"}}</small><strong>{{$.Money .Neutral}}</strong></div>{{end}}
+</div>
+{{if .Starting true}}
+<div class="tiers printed">
+<h4>{{.Text "Stampa inclusa" "Print included"}}</h4>
+{{range .Examples}}<div><small>{{.Quantity}} {{$.Text "pz" "pcs"}}</small><strong>{{if .Printed}}{{$.Money .Printed}}{{else}}—{{end}}</strong></div>{{end}}
+</div>
+{{end}}
+</div>
+{{end}}
+</section>
+{{end}}
+{{define "group"}}<div class="row">{{if .Color}}<span style="background-color:{{.Color}};width:1.5rem;height:1.5rem;border:1px solid #ddd;border-radius:.4rem;flex:none"></span>{{else if .Photo}}<img loading="lazy" src="{{.Photo}}" alt="">{{end}}<strong>{{.Name}}</strong></div>{{end}}
+
+{{define "link"}}
+<a href="#product-quote" style="display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;padding:.75rem 1.25rem;background:var(--color-mare-600);color:white;border-radius:.75rem;font-size:.875rem;font-weight:600;text-transform:uppercase"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm0 5.25h.007v.008H3.75V12Zm0 5.25h.007v.008H3.75v-.008Z"/></svg> {{.Text "Calcola preventivo" "Get a quote"}}</a>
+{{end}}
+{{define "examples"}}
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem;font-size:.75rem">
+{{with .Starting false}}<div style="border:1px solid #e4e4e7;border-radius:1rem;padding:1rem">
+{{$.Text "Neutro, a partire da" "Plain, from"}}<strong style="display:block;font-size:1.5rem">{{$.Money .Neutral}}</strong>
+{{$.Text "IVA inclusa · per" "incl. VAT · for"}} {{.Quantity}} {{$.Text "pz" "pcs"}}</div>{{end}}
+{{with .Starting true}}<div style="background:#18181b;color:white;border-radius:1rem;padding:1rem">
+{{$.Text "Con stampa, a partire da" "Printed, from"}}<strong style="display:block;font-size:1.5rem">{{$.Money .Printed}}</strong>
+{{$.Text "IVA inclusa · per" "incl. VAT · for"}} {{.Quantity}} {{$.Text "pz" "pcs"}}</div>{{end}}
+</div>
+{{end}}

@@ -35,22 +35,69 @@ type selectionPrice struct {
 
 // Quote prices the whole selection at a single quantity break without changing the cart.
 func Quote(r *web.Request) *web.Response {
-	input, err := r.Bind[struct {
-		Country string         `json:"country" transform:"uppercase"`
-		Lines   []quantityLine `json:"lines"`
-	}]()
+	input, err := r.Bind[quoteInput]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	return price(r, input, nil)
+}
+
+type quoteInput struct {
+	Country string         `json:"country" transform:"uppercase"`
+	Lines   []quantityLine `json:"lines"`
+}
+
+type NativeQuote struct {
+	*protocol.NativePage
+	Render func(map[string]string) *web.Response
+}
+
+func Native(r *web.Request, page *NativeQuote) *web.Response {
+	input := quoteInput{Country: page.Country}
+	for _, v := range page.Variants {
+		if v.Quantity != 0 {
+			input.Lines = append(input.Lines, quantityLine{v.ID, v.Quantity})
+		}
+	}
+	if (page.Step == "review" || page.Step == "print" || page.Step == "refresh") && page.Error == "" {
+		return price(r, input, page)
+	}
+	return renderNative(r, page)
+}
+
+func renderNative(r *web.Request, page *NativeQuote) *web.Response {
+	engine := services.From(r).Configurator.Active()
+	if engine != nil {
+		out, err := engine.Evaluate(r, protocol.Request{Operation: "native", Native: page.NativePage})
+		if err == nil && out.HTML["wizard"] != "" {
+			return page.Render(out.HTML)
+		}
+	}
+	// The HTML enhancement must not prevent ordinary purchases on the product page.
+	if r.Method == "GET" && r.PathValue("digest") == "" {
+		return page.Render(nil)
+	}
+	return web.Abort(503)
+}
+
+func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
+	reject := func(message string) *web.Response {
+		if page != nil {
+			page.Error = message
+			page.Step = "quantity"
+			return renderNative(r, page)
+		}
+		return web.Invalid("lines", message)
 	}
 	if input.Country != "" && !fiscal.ValidCountry(input.Country) {
 		return web.Abort(400)
 	}
 	invalid := shoplocale.Text(r, "Controlla le quantità delle varianti selezionate.", "Check the quantities of the selected variants.")
 	if len(input.Lines) == 0 {
-		return web.Invalid("lines", invalid)
+		return reject(invalid)
 	}
 	capacityError := func(remaining int) *web.Response {
-		return web.Invalid("lines", fmt.Sprintf(shoplocale.Text(r, "Numero massimo di varianti ancora aggiungibili al carrello: %d.", "Maximum number of variants you can still add to this cart: %d."), remaining))
+		return reject(fmt.Sprintf(shoplocale.Text(r, "Numero massimo di varianti ancora aggiungibili al carrello: %d.", "Maximum number of variants you can still add to this cart: %d."), remaining))
 	}
 	if len(input.Lines) > cart.ItemLimit {
 		return capacityError(cart.ItemLimit)
@@ -60,7 +107,7 @@ func Quote(r *web.Request) *web.Response {
 	total := 0
 	for _, line := range input.Lines {
 		if line.VariantID <= 0 || line.Quantity < 1 || line.Quantity > catalog.MaxQuantity-total || quantities[line.VariantID] != 0 {
-			return web.Invalid("lines", invalid)
+			return reject(invalid)
 		}
 		quantities[line.VariantID] = line.Quantity
 		ids = append(ids, line.VariantID)
@@ -87,7 +134,7 @@ func Quote(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(variants) != len(ids) {
-		return web.Invalid("lines", shoplocale.Text(r, "Una variante non è più disponibile.", "A variant is no longer available."))
+		return reject(shoplocale.Text(r, "Una variante non è più disponibile.", "A variant is no longer available."))
 	}
 	tariff, err := fiscal.Resolve(r, p.TaxClassID, input.Country)
 	if err != nil {
@@ -100,7 +147,7 @@ func Quote(r *web.Request) *web.Response {
 	}
 	remaining, inCart, err := owner.ConfigurationCapacity(r, p.ID)
 	if errors.Is(err, cart.ErrMergeLimit) {
-		return web.Invalid("lines", shoplocale.Text(r, "Completa prima l’unione dei carrelli.", "Resolve the pending cart merge first."))
+		return reject(shoplocale.Text(r, "Completa prima l’unione dei carrelli.", "Resolve the pending cart merge first."))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -126,7 +173,7 @@ func Quote(r *web.Request) *web.Response {
 		return web.Abort(503)
 	}
 	if issue := result.Issue; issue != nil {
-		return web.Invalid("lines", issue.SKU+" · "+shoplocale.Text(r, issue.Message, issue.English))
+		return reject(issue.SKU + " · " + shoplocale.Text(r, issue.Message, issue.English))
 	}
 	if len(result.Goods) != len(in.Variants) || result.Quantity != total || result.MerchandiseQuantity != existing+int64(total) {
 		return web.Abort(503)
@@ -148,6 +195,16 @@ func Quote(r *web.Request) *web.Response {
 			option.A3Gross = new(tariff.Line(*o.A3TotalCents, 1).Gross)
 		}
 		options = append(options, option)
+	}
+	if page != nil {
+		page.Revision = customization.Revision(snapshot, quantities, in.Variants)
+		page.Required = snapshot.ArtworkRequired
+		page.Quantity = total
+		page.Goods = goods
+		for _, o := range options {
+			page.Options = append(page.Options, protocol.NativeOption{ID: o.CombinationID, PositionID: o.PositionID, Position: o.Position, Technique: o.Technique, Image: o.PositionImage, Gross: o.Gross, A3: o.A3Gross, Upload: o.AllowsUpload})
+		}
+		return renderNative(r, page)
 	}
 	return web.JSON(map[string]any{"revision": customization.Revision(snapshot, quantities, in.Variants), "rules_version": result.Version, "artwork_required": snapshot.ArtworkRequired, "quantity": total, "goods_gross": fmt.Sprint(goods), "currency": tariff.Currency, "options": options})
 }

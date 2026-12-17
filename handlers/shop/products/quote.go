@@ -21,6 +21,7 @@ type priceExample struct {
 	Position  string `json:"position,omitempty"`
 }
 type configuratorData struct {
+	Native          bool           `json:"native,omitempty"`
 	QuantityLayout  string         `json:"quantity_layout"`
 	StockByVariant  map[int64]int  `json:"stock_by_variant,omitempty"`
 	InCartByVariant map[int64]int  `json:"in_cart_by_variant,omitempty"`
@@ -71,7 +72,7 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 	if err != nil {
 		return nil, err
 	}
-	data := &configuratorData{QuantityLayout: settings.QuantityLayout, Minimum: result.Minimum, SampleSKU: sample.SKU, Examples: []priceExample{}}
+	data := &configuratorData{Native: result.NativeSupported, QuantityLayout: settings.QuantityLayout, Minimum: result.Minimum, SampleSKU: sample.SKU, Examples: []priceExample{}}
 	if p.ManageStock {
 		data.InCartByVariant = inCart
 		data.StockByVariant = make(map[int64]int, len(variants))

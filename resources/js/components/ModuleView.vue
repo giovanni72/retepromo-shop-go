@@ -3,7 +3,13 @@ import * as vue from 'vue';
 import * as inertia from '@inertiajs/vue3';
 import { onMounted, provide, ref, shallowRef, useTemplateRef, watch, type Component } from 'vue';
 import type { ModuleExtension } from './ModuleMount.vue';
-const props = defineProps<{ extension: ModuleExtension; view: string; admin?: boolean; data?: object }>();
+const props = defineProps<{
+    extension: ModuleExtension;
+    view: string;
+    nativeHtml?: string;
+    admin?: boolean;
+    data?: object;
+}>();
 const host = useTemplateRef<HTMLElement>('host');
 const target = shallowRef<HTMLElement>();
 const viewComponent = shallowRef<Component>();
@@ -85,6 +91,7 @@ onMounted(async () => {
             <button type="button" class="underline" @click="reload">{{ english ? 'Reload' : 'Ricarica' }}</button>
         </div>
         <slot v-else-if="missing" name="fallback" />
+        <noscript v-if="nativeHtml" v-html="nativeHtml"></noscript>
         <div ref="host" :hidden="expired || failed"></div>
         <Teleport v-if="target && viewComponent && !expired" :to="target"
             ><component :is="viewComponent" v-bind="data"

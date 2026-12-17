@@ -93,7 +93,9 @@ func (p product) quantityLimits(variants []variant, inCart map[int64]int) map[in
 	return limits
 }
 
-func Show(r *web.Request) *web.Response {
+func Show(r *web.Request) *web.Response      { return show(r, false) }
+func Configure(r *web.Request) *web.Response { return show(r, true) }
+func show(r *web.Request, native bool) *web.Response {
 	var filter selectionQuery
 	if err := r.QueryInto(&filter); err != nil {
 		return web.Fail(err)
@@ -283,12 +285,25 @@ func Show(r *web.Request) *web.Response {
 	if len(variants) > 0 {
 		extension = services.From(r).ProductExtension(r)
 	}
-	return inertia.Render("Shop/Products/Show", inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
+	props := inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
 		"axes": axes, "variants": variants, "selection": detailSelection{Values: values, Photo: filter.Photo, Quantity: quantity}, "unitPreview": preview,
 		"quantityLimits": limits, "quantityPricing": len(group.Tiers) > 0, "configurator": configurator, "productExtension": extension, "configuratorViews": views,
 		"tariff": tariff, "taxCountries": countries, "defaultTaxCountry": settings.Country, "specifications": specifications, "related": related,
 		"minimumQuantity": item.MinimumQuantity, "firstQuantity": firstQuantity, "packs": item.Packs, "publicOrigin": storefront.Origin(r),
-		"csrfToken": r.Session().Token()}).WithHeader("Cache-Control", "private, no-store")
+		"csrfToken": r.Session().Token()}
+	render := func(fragment map[string]string) *web.Response {
+		if len(fragment) > 0 {
+			props["nativeQuote"] = fragment
+		}
+		return inertia.Render("Shop/Products/Show", props).WithHeader("Cache-Control", "private, no-store")
+	}
+	if views != nil && configurator.Native && (native || r.Header.Get("X-Inertia") == "") {
+		return nativeQuote(r, item, axes, variants, limits, tariff, configurator, selected, quantity, views.Digest, render)
+	}
+	if native {
+		return web.Abort(404)
+	}
+	return render(nil)
 }
 
 func translateProduct(r *web.Request, item *product, preferEnglish bool) error {

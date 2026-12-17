@@ -100,7 +100,40 @@ type Assignment struct {
 	Revision *int64  `json:"revision"`
 	Excluded []int64 `json:"excluded"`
 }
+type NativeVariant struct {
+	Locked                    bool
+	Group, Size, Photo, Color string
+	Index, Minimum, Packs     int
+	ID                        int64
+	Label                     string
+	Limit, Quantity           int
+}
+type NativeOption struct {
+	ID, PositionID             int64
+	Position, Technique, Image string
+	Gross                      int64
+	A3                         *int64
+	Upload                     bool
+}
+type NativeExample struct {
+	Quantity int
+	Neutral  int64
+	Printed  *int64
+}
+type NativePage struct {
+	Step, Layout, Model, Image, AssetURL                                   string
+	Examples                                                               []NativeExample
+	Locale, Product, ProductURL, Action, CartURL, Token, Country, Currency string
+	ProductID, Goods                                                       int64
+	Minimum, Packs, PrintMinimum, Quantity                                 int
+	Printable, Required                                                    bool
+	Mode, Revision, Error                                                  string
+	Variants                                                               []NativeVariant
+	Options                                                                []NativeOption
+	Choices                                                                []string
+}
 type Request struct {
+	Native              *NativePage `json:",omitempty"`
 	Operation           string
 	Catalog             Catalog
 	Variants            []Variant
@@ -130,6 +163,8 @@ type GoodsLine struct {
 	Quantity, Available  int
 }
 type Result struct {
+	NativeSupported     bool              `json:"-"`
+	HTML                map[string]string `json:",omitempty"`
 	Goods               []GoodsLine
 	Version             int
 	Minimum             *int

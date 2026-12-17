@@ -80,7 +80,12 @@ func ServeConfigurator(ctx context.Context, socket, token, digest string, contra
 				w.WriteHeader(http.StatusBadRequest)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(evaluate(in))
+			result := evaluate(in)
+			// Older hosts reject unknown JSON fields in the rules response.
+			if result.NativeSupported {
+				w.Header().Set("X-Configurator-HTML", "2")
+			}
+			_ = json.NewEncoder(w).Encode(result)
 		})
 	}
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { _ = json.NewEncoder(w).Encode(contract) })
@@ -268,5 +273,6 @@ func (c *ConfiguratorClient) Evaluate(ctx context.Context, in p.Request) (p.Resu
 	if response.StatusCode != http.StatusOK || decodeJSON(response.Body, maxMessage, &out) != nil || out.Version != p.Version {
 		return p.Result{}, ErrContract
 	}
+	out.NativeSupported = response.Header.Get("X-Configurator-HTML") == "2"
 	return out, nil
 }

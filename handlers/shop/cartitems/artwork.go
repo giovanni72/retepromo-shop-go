@@ -38,6 +38,29 @@ func configurationWithArtwork(r *web.Request) (configurationInput, artworkUpload
 		input, err := r.Bind[configurationInput]()
 		return input, artworkUploads{}, err
 	}
+	if r.PathValue("digest") != "" {
+		form, err := r.Bind[struct {
+			Configuration string `json:"configuration"`
+			Artwork       []struct {
+				ID   int64       `json:"id"`
+				File *web.Upload `json:"file"`
+			} `json:"artwork"`
+		}]()
+		if err != nil {
+			return input, artworkUploads{}, err
+		}
+		if json.Unmarshal([]byte(form.Configuration), &input) != nil {
+			return input, artworkUploads{}, catalog.Invalid("configuration", "Configurazione non valida.")
+		}
+		var uploads artworkUploads
+		for _, row := range form.Artwork {
+			if row.File != nil {
+				uploads.positions = append(uploads.positions, row.ID)
+				uploads.files = append(uploads.files, row.File)
+			}
+		}
+		return input, uploads, nil
+	}
 	form, err := r.Bind[struct {
 		Configuration string        `json:"configuration"`
 		IDs           string        `json:"positions"`

@@ -46,6 +46,7 @@ const props = defineProps<{
     quantityPricing: boolean;
     quantityLimits: Record<number, number>;
     configurator: unknown;
+    nativeQuote?: Record<string, string>;
     configuratorViews?: ModuleExtension | null;
     productExtension?: ModuleExtension | null;
     brand: PublicBrand | null;
@@ -473,6 +474,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                 v-if="configuratorViews && configurator"
                 :extension="configuratorViews"
                 view="examples"
+                :native-html="nativeQuote?.examples"
                 :data="{ catalog: configurator }"
             />
             <form
@@ -574,7 +576,12 @@ function choosePhoto(event: MouseEvent, url: string) {
                         >
                     </PurchaseQuantity>
                 </form>
-                <ModuleView v-if="configuratorViews && configurator" :extension="configuratorViews" view="link" />
+                <ModuleView
+                    v-if="configuratorViews && configurator"
+                    :extension="configuratorViews"
+                    view="link"
+                    :native-html="nativeQuote?.link"
+                />
             </div>
         </section>
     </div>
@@ -649,6 +656,7 @@ function choosePhoto(event: MouseEvent, url: string) {
     <ModuleView
         v-if="configuratorViews && configurator"
         id="product-quote"
+        :native-html="nativeQuote?.wizard"
         :key="product.id"
         class="scroll-mt-32"
         :extension="configuratorViews"
