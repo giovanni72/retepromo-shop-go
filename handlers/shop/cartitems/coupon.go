@@ -3,8 +3,10 @@ package cartitems
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"go.laravel.com/db"
+	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"app/support/cart"
@@ -30,6 +32,7 @@ func UpdateCoupon(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	var rejected error
 	err = db.Transaction(r, func(ctx context.Context) error {
 		current, err := currentOwner.Find(ctx, true)
 		if err != nil {
@@ -48,13 +51,26 @@ func UpdateCoupon(r *web.Request) *web.Response {
 		var code *string
 		var couponID *int64
 		if input.Code != "" {
+			key := fmt.Sprintf("coupon-failures:cart:%d", current.ID)
+			limit := rate.PerMinute(5)
+			if _, err := rate.Check(ctx, key, limit); err != nil {
+				if blocked, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+					return blocked.On("code", shoplocale.Text(ctx, "Troppi codici errati. Riprova tra :seconds secondi.", "Too many invalid codes. Try again in :seconds seconds."))
+				}
+				return err
+			}
+			// Commit the failed attempt in the database cache before returning the form error.
+			reject := func(message string) error {
+				rejected = catalog.Invalid("code", message)
+				return rate.Hit(ctx, key, limit)
+			}
 			normalized, valid := coupons.Normalize(input.Code)
 			if !valid {
-				return catalog.Invalid("code", shoplocale.Text(ctx, "Inserisci un codice coupon valido.", "Enter a valid coupon code."))
+				return reject(shoplocale.Text(ctx, "Inserisci un codice coupon valido.", "Enter a valid coupon code."))
 			}
 			coupon, err := coupons.Available(ctx, normalized)
 			if errors.Is(err, coupons.ErrUnavailable) {
-				return catalog.Invalid("code", shoplocale.Text(ctx, "Il coupon non è disponibile.", "This coupon is unavailable."))
+				return reject(shoplocale.Text(ctx, "Il coupon non è disponibile.", "This coupon is unavailable."))
 			}
 			if err != nil {
 				return err
@@ -68,6 +84,9 @@ func UpdateCoupon(r *web.Request) *web.Response {
 	})
 	if err != nil {
 		return web.Fail(err)
+	}
+	if rejected != nil {
+		return web.Fail(rejected)
 	}
 	return web.Redirect(shoplocale.For(r).Path(shoplocale.Current(r), "/cart?country="+country))
 }

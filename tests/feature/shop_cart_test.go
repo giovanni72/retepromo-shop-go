@@ -5,9 +5,11 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/database/factories"
@@ -136,4 +138,34 @@ func TestShopCartValidatesQuantitiesRepricesAndMergesOnLogin(t *testing.T) {
 	shop.Get(cartPath).AssertProp("quote.changed_price_ids", []int64{item})
 	shop.DeleteJSON(itemURL, map[string]any{"revision": 3}).AssertRedirect(cartPath)
 	shop.Get(cartPath).AssertProp("quote.lines", []any{})
+}
+
+func TestCouponLimitOnlyCountsRejectedCodesPerCart(t *testing.T) {
+	shop := tests.New(t, laraveltest.Env(map[string]string{"CACHE_STORE": "database"})).FreezeSecond()
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	data := catalogProductData("merce-coupon", "MERCE-COUPON")
+	data["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	data["status"], data["price"], data["stock"] = "published", "12,20", 9
+	admin.WithoutRedirects().PostJSON(productsPath, data).AssertStatus(302)
+	product := catalogID(t, admin, "catalog_products", "slug", "merce-coupon")
+	admin.PostJSON("/admin/catalog/coupons", map[string]any{"code": "VALIDO", "kind": "percent", "value": "10", "active": true}).AssertRedirect("/admin/catalog/coupons")
+	item := map[string]any{"product_id": product, "quantity": 2}
+	shop.PostJSON("/cart/items", item).AssertRedirect("/cart?country=IT")
+	const path = "/cart/coupon"
+	shop.PutJSON(path, map[string]any{"revision": 0, "code": "ERRATO"}).AssertUnprocessable().AssertJSONPath("errors.revision.0", "Il carrello è cambiato. Ricaricalo e riprova.")
+	for range 4 {
+		shop.PutJSON(path, map[string]any{"revision": 1, "code": "ERRATO"}).AssertUnprocessable().AssertJSONPath("errors.code.0", "Il coupon non è disponibile.")
+	}
+	shop.PutJSON(path, map[string]any{"revision": 1, "code": "VALIDO"}).AssertRedirect("/cart?country=IT")
+	shop.PutJSON(path, map[string]any{"revision": 2, "code": "!"}).AssertUnprocessable().AssertJSONPath("errors.code.0", "Inserisci un codice coupon valido.")
+	shop.PutJSON(path, map[string]any{"revision": 2, "code": "ERRATO"}).AssertUnprocessable().AssertJSONPath("errors.code.0", "Troppi codici errati. Riprova tra 12 secondi.")
+	shop.PutJSON("/en/cart/coupon", map[string]any{"revision": 2, "code": "ERRATO"}).AssertUnprocessable().
+		AssertJSONPath("errors.code.0", "Too many invalid codes. Try again in 12 seconds.")
+	shop.PutJSON(path, map[string]any{"revision": 2, "code": ""}).AssertRedirect("/cart?country=IT")
+	other := shop.NewBrowser()
+	other.PostJSON("/cart/items", item).AssertRedirect("/cart?country=IT")
+	other.PutJSON(path, map[string]any{"revision": 1, "code": "VALIDO"}).AssertRedirect("/cart?country=IT")
+	shop.Travel(time.Minute)
+	shop.PutJSON(path, map[string]any{"revision": 3, "code": "VALIDO"}).AssertRedirect("/cart?country=IT")
 }

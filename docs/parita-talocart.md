@@ -416,7 +416,10 @@ proteggono importi e revisioni. Il carrello memorizza l’identificativo del
 coupon, quindi il cambio del codice conserva l’associazione e aggiorna la
 promozione sulla pagina carrello. Il checkout richiede un nuovo preventivo
 quando cambiano le condizioni. La migrazione associa i codici esistenti ai
-rispettivi identificativi.
+rispettivi identificativi. Ogni carrello può provare cinque codici errati
+o indisponibili al minuto, con recupero di un tentativo ogni 12 secondi.
+Il messaggio sul campo indica quanto attendere. I codici validi e le revisioni
+superate non consumano tentativi. La rimozione resta sempre disponibile.
 
 **Impostazioni negozio** riunisce identità, marchio, data e ora, aspetto,
 contenuti e lingue, preferenze IVA e paesi di acquisto. Il salvataggio unico
