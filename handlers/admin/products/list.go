@@ -209,15 +209,14 @@ const (
 )
 
 func productScope(f filters, zone string) *db.Query {
-	query := db.Table("catalog_products AS p")
-	if f.ID > 0 {
-		query = query.WhereEq("p.id", f.ID)
-	}
+	model := strings.TrimSpace(f.Model)
+	query := db.Table("catalog_products AS p").
+		WhereEqIf(f.ID > 0, "p.id", f.ID).
+		WhereContainsIf(model != "", "p.model", model).
+		WhereEqIf(f.BrandID > 0, "p.brand_id", f.BrandID).
+		WhereEqIf(f.Status != "", "p.status", f.Status)
 	if search := strings.TrimSpace(f.Search); search != "" {
 		query = searchProducts(query, search)
-	}
-	if model := strings.TrimSpace(f.Model); model != "" {
-		query = query.WhereRaw("lower(p.model) LIKE lower(?) ESCAPE '!'", catalog.ContainsPattern(model))
 	}
 	if f.Price != "" {
 		query = query.WhereRaw("("+price+") "+comparisons[f.PriceOp]+" ?", f.priceCents)
@@ -234,12 +233,6 @@ func productScope(f filters, zone string) *db.Query {
 				return q.WhereIn("p.id", catalog.ProductCategories.WhereEq("category_id", f.CategoryID).Select("product_id"))
 			})
 		})
-	}
-	if f.BrandID > 0 {
-		query = query.WhereEq("p.brand_id", f.BrandID)
-	}
-	if f.Status != "" {
-		query = query.WhereEq("p.status", f.Status)
 	}
 	switch f.Type {
 	case "simple":
@@ -292,14 +285,14 @@ func searchProducts(query *db.Query, search string) *db.Query {
 	}
 	pattern := catalog.ContainsPattern(search)
 	products := db.Table("catalog_products").Select("id").
-		WhereRaw("lower(name) LIKE lower(?) ESCAPE '!'", pattern).
+		WhereContains("name", search).
 		OrWhereRaw("lower(model) LIKE lower(?) ESCAPE '!'", pattern).
 		OrWhereRaw("slug LIKE lower(?) ESCAPE '!'", pattern)
 	translations := db.Table("catalog_products_translations").Select("entity_id").
-		WhereRaw("lower(name) LIKE lower(?) ESCAPE '!'", pattern)
+		WhereContains("name", search)
 	// Both partial SKU indexes apply in admin, including unpublished variants.
 	variants := db.Table("catalog_variants").Select("product_id").
-		WhereRaw("lower(sku) LIKE lower(?) ESCAPE '!'", pattern)
+		WhereContains("sku", search)
 	ids := products.Union(translations).Union(variants.WhereRaw("active")).Union(variants.WhereRaw("NOT active"))
 	return query.WhereIn("p.id", ids)
 }

@@ -118,8 +118,11 @@ func (s *Services) Offers(ctx context.Context, search, status string, brand, aft
 		q = q.WhereNull("brand_id")
 	}
 	if search != "" {
-		pattern := catalog.ContainsPattern(search)
-		q = q.WhereRaw("(name ILIKE ? OR model ILIKE ?)", pattern, pattern)
+		q = q.WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereContains("name", search).OrWhereGroup(func(q *db.Query) *db.Query {
+				return q.WhereContains("model", search)
+			})
+		})
 	}
 	const hasOptions = "EXISTS (SELECT 1 FROM catalog_product_options o WHERE o.product_id = catalog_products.id)"
 	rows, err := q.Select("id", "name", "model").

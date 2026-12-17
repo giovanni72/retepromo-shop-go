@@ -298,3 +298,29 @@ func TestCentralImportRequiresMatchingLocalTaxClass(t *testing.T) {
 	admin.PostJSON(centralPath, map[string]any{"id": product, "action": "sync", "prices": true, "markup": 10}).AssertOK()
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "tax_class_id": nil, "price_cents": 1320})
 }
+
+func TestCentralImportSearchMatchesLiteralNamesAndModels(t *testing.T) {
+	central := tests.New(t)
+	ctx := central.Context()
+	tax := catalogID(t, central, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products (name,model,slug,status,tax_class_id) VALUES
+ ('Polo! 50%', 'ART_A', 'polo-a','published',?),
+ ('Polo 500', 'ARTXA', 'polo-xa','published',?),
+ ('Polo! 50%', 'ART_B', 'polo-b','draft',?)`, tax, tax, tax); err != nil {
+		t.Fatal(err)
+	}
+	tenant := tests.New(t)
+	svc := services.From(tenant.Context())
+	svc.Managed = true
+	svc.ModuleCentral = new(shopmodules.CentralClient)
+	svc.Central = &services.CentralCatalog{Context: func(context.Context) context.Context { return ctx }}
+	for _, search := range []string{"polo!", "50%", "art_"} {
+		page, err := svc.Offers(tenant.Context(), search, "pending", 0, 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Items) != 1 || page.Items[0].Model != "ART_A" {
+			t.Errorf("%q: %#v", search, page.Items)
+		}
+	}
+}

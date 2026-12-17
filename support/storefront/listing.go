@@ -111,7 +111,7 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 		textMatches := db.Table("catalog_products").Select("id").WhereRaw(
 			"lower("+ProductName(locale)+" || ' ' || catalog_products.model || ' ' || "+
 				ProductDescription(locale, shoplocale.For(ctx).Primary)+") LIKE lower(?) ESCAPE '!'", pattern)
-		skuMatches := db.Table("catalog_variants").Select("product_id").WhereRaw("active AND lower(sku) LIKE lower(?) ESCAPE '!'", pattern)
+		skuMatches := db.Table("catalog_variants").Select("product_id").WhereRaw("active").WhereContains("sku", filters.Search)
 		query = query.WhereIn("id", textMatches.Union(skuMatches))
 	}
 	var facetProducts *db.Query
