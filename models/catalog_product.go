@@ -12,12 +12,19 @@ const (
 )
 
 type CatalogProduct struct {
-	EAN        string  `json:"ean" db:"ean"`
-	Location   string  `json:"location"`
-	Weight     *string `json:"weight"`
-	SortOrder  int     `json:"sort_order"`
-	BestSeller bool    `json:"best_seller" db:"best_seller"`
-	Promo      bool    `json:"promo"`
+	PromotionMode    string  `json:"promotion_mode" db:",default"`
+	PromotionEnabled bool    `json:"promotion_enabled"`
+	PromotionValue   int64   `json:"promotion_value"`
+	PromotionFrom    string  `json:"promotion_from"`
+	PromotionTo      string  `json:"promotion_to"`
+	PromotionStack   bool    `json:"promotion_stack"`
+	PromotionBadge   bool    `json:"promotion_badge" db:",default"`
+	EAN              string  `json:"ean" db:"ean"`
+	Location         string  `json:"location"`
+	Weight           *string `json:"weight"`
+	SortOrder        int     `json:"sort_order"`
+	BestSeller       bool    `json:"best_seller" db:"best_seller"`
+	Promo            bool    `json:"promo"`
 
 	DescriptionRich bool       `json:"description_rich" db:",default"`
 	RelatedMode     string     `json:"related_mode" db:",default"`
@@ -46,6 +53,7 @@ type CatalogProduct struct {
 }
 
 type CatalogVariant struct {
+	SpecialCents  *int64           `json:"special_cents"`
 	ID            int64            `json:"id"`
 	ProductID     int64            `json:"product_id"`
 	ValueIDs      db.JSON[[]int64] `json:"value_ids" db:"value_ids"`

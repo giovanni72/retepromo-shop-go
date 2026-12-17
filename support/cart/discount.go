@@ -9,7 +9,7 @@ func applyCoupon(quote *Quote, coupon coupons.Coupon, rates map[int64]fiscal.Tar
 	amounts := make([]int64, len(quote.Lines))
 	var base int64
 	for i, line := range quote.Lines {
-		if line.Issue != "" {
+		if line.Issue != "" || line.excludeCoupon {
 			continue
 		}
 		amounts[i] = line.UnitCents * int64(line.Quantity)
@@ -28,7 +28,7 @@ func applyCoupon(quote *Quote, coupon coupons.Coupon, rates map[int64]fiscal.Tar
 			continue
 		}
 		line.Discount = shares[i]
-		totals := Totals(rates[line.TaxClassID].Line(amounts[i]-shares[i], 1))
+		totals := Totals(rates[line.TaxClassID].Line(line.UnitCents*int64(line.Quantity)-shares[i], 1))
 		line.Totals = &totals
 		quote.Totals.Net += totals.Net
 		quote.Totals.Tax += totals.Tax

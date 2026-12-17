@@ -47,7 +47,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	totals, err := owner.PreviewUnit(r, group, product, query.Quantity, offer.UnitCents, tariff)
+	totals, err := owner.PreviewUnit(r, group, product, query.Quantity, offer.UnitCents, offer.VariantID, offer.Promotion, tariff)
 	if err != nil {
 		return web.Fail(err)
 	}

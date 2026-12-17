@@ -159,6 +159,10 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 	for _, quantity := range inCart {
 		existing += int64(quantity)
 	}
+	promos, err := catalog.ActivePromotions(r, []int64{p.ID})
+	if err != nil {
+		return web.Fail(err)
+	}
 	tier := group.TierFor(existing + int64(total))
 	snapshot, err := customization.Snapshot(r, p.ID)
 	if err != nil {
@@ -166,7 +170,7 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 	}
 	in := protocol.Request{Operation: "quote", Catalog: snapshot, Minimum: p.MinimumQuantity, Packs: p.Packs, ManageStock: p.ManageStock, Existing: existing, Currency: tariff.Currency, PriceMode: tariff.PriceMode, DiscountBP: tier.BasisPoints}
 	for _, v := range variants {
-		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, Revision: v.Revision, UnitCents: tier.Unit(v.PriceCents), Stock: v.Stock, InCart: inCart[v.ID], Quantity: quantities[v.ID]})
+		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, Revision: v.Revision, UnitCents: promos[p.ID].Unit(v.PriceCents, v.ID, tier), Stock: v.Stock, InCart: inCart[v.ID], Quantity: quantities[v.ID]})
 	}
 	result, err := services.From(r).Configurator.Active().Evaluate(r, in)
 	if err != nil {

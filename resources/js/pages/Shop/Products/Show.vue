@@ -19,7 +19,7 @@ import ModuleMount, { type ModuleExtension } from '../../../components/ModuleMou
 import ProductCards from '../../../components/catalog/ProductCards.vue';
 
 type Totals = { net: number; tax: number; gross: number };
-type Offer = { totals: Totals; available: boolean; image: string };
+type Offer = { original: number; sale_bp: number; totals: Totals; available: boolean; image: string };
 type Variant = Offer & { id: number; sku: string; value_ids: number[] };
 type Axis = CatalogOption & { position: number };
 type Selection = { values: number[]; photo: string; quantity: number };
@@ -31,6 +31,7 @@ const page = usePage();
 const props = defineProps<{
     product: Offer & {
         best_seller: boolean;
+        sale_range: boolean;
         promo: boolean;
         id: number;
         slug: string;
@@ -184,6 +185,7 @@ const photo = computed(
         choicePhoto.value ||
         basePhoto.value,
 );
+const original = computed(() => variant.value?.original ?? props.product.original);
 const price = computed(
     () =>
         discountedUnit.value?.gross ??
@@ -402,7 +404,13 @@ function choosePhoto(event: MouseEvent, url: string) {
                 <div v-else class="grid justify-items-center gap-2 text-sm text-zinc-500">
                     <Icon name="image" />{{ text('Immagine non disponibile', 'Image unavailable') }}
                 </div>
-                <ProductBadges :best-seller="product.best_seller" :promo="product.promo" detail />
+                <ProductBadges
+                    :best-seller="product.best_seller"
+                    :promo="product.promo"
+                    :sale-bp="variant?.sale_bp ?? product.sale_bp"
+                    :range="!!axes.length && !variant && product.sale_range"
+                    detail
+                />
             </div>
             <nav
                 v-if="photos.length > 1"
@@ -522,6 +530,10 @@ function choosePhoto(event: MouseEvent, url: string) {
                         <span v-if="axes.length && !variant" class="text-sm font-normal">{{
                             text('Da ', 'From ')
                         }}</span
+                        ><del
+                            v-if="original > price && !discountedUnit"
+                            class="mr-2 text-base font-normal text-zinc-500"
+                            >{{ money(original) }}</del
                         >{{ money(price) }}
                     </p>
                     <p class="flex items-center gap-1.5 text-sm font-medium">

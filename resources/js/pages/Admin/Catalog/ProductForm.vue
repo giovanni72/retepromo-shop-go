@@ -43,6 +43,15 @@ import {
 } from '../../../types/catalog';
 
 type EditorInput = Translation & {
+    promotion?: {
+        enabled: boolean;
+        mode: string;
+        value: string;
+        from: string;
+        to: string;
+        stack: boolean;
+        badge: boolean;
+    };
     ean: string;
     location: string;
     weight: string | null;
@@ -140,11 +149,21 @@ const enhanced = ref(false);
 const galleryPicker = ref(false);
 function productData() {
     const saved = {
+        promotion: {
+            enabled: props.product.promotion_enabled,
+            mode: props.product.promotion_mode || 'fixed',
+            value: props.product.promotion_value ? moneyInput(props.product.promotion_value) : '',
+            from: props.product.promotion_from,
+            to: props.product.promotion_to,
+            stack: props.product.promotion_stack,
+            badge: props.product.promotion_badge,
+        },
         printing: null as PrintAssignment | null,
         variants: props.variants.map((row) =>
             variantRow({
                 ...row,
                 price: moneyInput(row.price_cents),
+                special_price: row.special_cents ? moneyInput(row.special_cents) : '',
                 image_key: imageRef(row.media_id, row.image_key),
             }),
         ),
@@ -188,6 +207,7 @@ function productData() {
     if (!draft) return saved;
     return {
         ...saved,
+        promotion: draft.promotion ?? saved.promotion,
         copy: {
             name: draft.name,
             description: draft.description,
@@ -547,6 +567,104 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     </template>
                     <template #panel-commerce>
                         <Card title="Prezzo e disponibilità">
+                            <details
+                                class="rounded-xl border border-zinc-200 p-4"
+                                :open="
+                                    form.promotion.enabled ||
+                                    Object.keys(errors).some((k) => k.startsWith('promotion.'))
+                                "
+                            >
+                                <summary class="cursor-pointer font-semibold">
+                                    Promozione sulla merce
+                                    <span class="ml-2 text-sm font-normal text-zinc-600">{{
+                                        form.promotion.enabled ? 'Abilitata' : 'Disattivata'
+                                    }}</span>
+                                </summary>
+                                <div class="mt-3 grid gap-3">
+                                    <FormSwitch
+                                        v-model="form.promotion.enabled"
+                                        name="promotion[enabled]"
+                                        value="true"
+                                        label="Attiva promozione"
+                                    />
+                                    <div class="grid gap-3 md:grid-cols-2">
+                                        <FormSelect
+                                            id="promotion_mode"
+                                            name="promotion[mode]"
+                                            :model-value="form.promotion.mode"
+                                            @update:model-value="
+                                                form.promotion.mode = String($event);
+                                                form.promotion.value = '';
+                                            "
+                                            label="Tipo di promozione"
+                                            :error="errors['promotion.mode']"
+                                            :options="[
+                                                { value: 'fixed', label: 'Prezzo speciale fisso' },
+                                                { value: 'percent', label: 'Sconto percentuale' },
+                                                ...(hasOptions || form.promotion.mode === 'variant'
+                                                    ? [{ value: 'variant', label: 'Prezzo per singola variante' }]
+                                                    : []),
+                                            ]"
+                                        />
+                                        <ModelInput
+                                            v-if="!enhanced || form.promotion.mode !== 'variant'"
+                                            v-model="form.promotion.value"
+                                            id="promotion_value"
+                                            name="promotion[value]"
+                                            :label="
+                                                !enhanced
+                                                    ? 'Prezzo fisso o percentuale'
+                                                    : form.promotion.mode === 'percent'
+                                                      ? 'Sconto (%)'
+                                                      : 'Prezzo speciale (' + currency + ')'
+                                            "
+                                            inputmode="decimal"
+                                            :error="errors['promotion.value']"
+                                        />
+                                        <p v-if="form.promotion.mode === 'variant'" class="text-sm text-zinc-600">
+                                            Imposta i prezzi nella scheda Varianti. Lascia vuoti quelli che mantengono
+                                            il prezzo ordinario.
+                                        </p>
+                                        <ModelInput
+                                            v-model="form.promotion.from"
+                                            id="promotion_from"
+                                            name="promotion[from]"
+                                            type="date"
+                                            label="Data inizio"
+                                            :error="errors['promotion.from']"
+                                        />
+                                        <ModelInput
+                                            v-model="form.promotion.to"
+                                            id="promotion_to"
+                                            name="promotion[to]"
+                                            type="date"
+                                            label="Data fine inclusa"
+                                            :error="errors['promotion.to']"
+                                        />
+                                    </div>
+                                    <p class="text-sm text-zinc-600">
+                                        Le date sono facoltative e seguono il fuso orario del negozio. Lo sconto
+                                        riguarda solo la merce, esclusi stampa e impianto. Il prezzo fisso si applica
+                                        solo se più basso del prezzo ordinario.
+                                    </p>
+                                    <FormSwitch
+                                        v-model="form.promotion.stack"
+                                        name="promotion[stack]"
+                                        value="true"
+                                        label="Cumula con sconti quantità e coupon"
+                                    />
+                                    <p v-if="!form.promotion.stack" class="text-sm text-zinc-600">
+                                        Si applica il prezzo migliore tra promozione e scaglione. Il coupon non si
+                                        applica alla merce già scontata dalla promozione.
+                                    </p>
+                                    <FormSwitch
+                                        v-model="form.promotion.badge"
+                                        name="promotion[badge]"
+                                        value="true"
+                                        label="Mostra badge automatico durante la promozione"
+                                    />
+                                </div>
+                            </details>
                             <FormSwitch
                                 v-model="form.manage_stock"
                                 name="manage_stock"
@@ -754,7 +872,8 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 <FormSwitch v-model="form.promo" name="promo" value="true" label="In promozione" />
                             </div>
                             <p class="text-sm text-zinc-600">
-                                I numeri più bassi vengono prima. I badge sulle foto non modificano il prezzo.
+                                I numeri più bassi vengono prima. Questi badge manuali restano visibili anche fuori
+                                dalle date della promozione e non modificano il prezzo.
                             </p>
                             <p v-if="product.status === 'published' && !publicUrl" class="text-sm text-zinc-600">
                                 {{
@@ -1061,6 +1180,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                             :submitted="submittedVariants"
                             :currency="currency"
                             :price-mode="priceMode"
+                            :special-prices="form.promotion.mode === 'variant'"
                             :manage-stock="form.manage_stock"
                             :can-write="canWrite() && !form.processing"
                             :can-choose-media="canChooseMedia() && !form.processing"

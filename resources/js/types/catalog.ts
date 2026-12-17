@@ -48,6 +48,13 @@ export type Translation = {
 };
 
 export type Product = Translation & {
+    promotion_enabled: boolean;
+    promotion_mode: string;
+    promotion_value: number;
+    promotion_from: string;
+    promotion_to: string;
+    promotion_badge: boolean;
+    promotion_stack: boolean;
     ean: string;
     location: string;
     weight: string | null;
@@ -74,6 +81,7 @@ export type Product = Translation & {
 };
 
 export type Variant = {
+    special_cents: number | null;
     id: number;
     sku: string;
     value_ids: number[];
@@ -131,6 +139,9 @@ export const choiceOptions = (choices: Choice[], empty = 'Nessuno') => [
 ];
 
 export type CatalogCard = {
+    sale_bp: number;
+    sale_range: boolean;
+    original: number;
     best_seller: boolean;
     promo: boolean;
     slug: string;

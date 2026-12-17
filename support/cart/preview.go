@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"app/support/catalog"
 	"app/support/customergroups"
 	"app/support/fiscal"
 )
@@ -15,7 +16,7 @@ func (o Owner) QuantitySchedule(ctx context.Context) (customergroups.Group, erro
 	return customergroups.Schedule(ctx, nil)
 }
 
-func (o Owner) PreviewUnit(ctx context.Context, group customergroups.Group, productID int64, addition int, unit int64, tariff fiscal.Tariff) (*fiscal.Totals, error) {
+func (o Owner) PreviewUnit(ctx context.Context, group customergroups.Group, productID int64, addition int, unit, variantID int64, promo catalog.Promotion, tariff fiscal.Tariff) (*fiscal.Totals, error) {
 	if len(group.Tiers) == 0 {
 		return nil, nil
 	}
@@ -24,7 +25,11 @@ func (o Owner) PreviewUnit(ctx context.Context, group customergroups.Group, prod
 	if err != nil || tier.BasisPoints == 0 {
 		return nil, err
 	}
-	totals := tariff.Line(tier.Unit(unit), 1)
+	price := promo.Unit(unit, variantID, tier)
+	if price == promo.Price(unit, variantID) {
+		return nil, nil
+	}
+	totals := tariff.Line(price, 1)
 	return &totals, nil
 }
 

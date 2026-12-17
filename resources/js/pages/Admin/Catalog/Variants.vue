@@ -22,6 +22,7 @@ type VariantInputs = {
     sku: string;
     value_ids: number[];
     price: string;
+    special_price: string;
     stock: number | null;
     active: boolean;
     image_key: string | null;
@@ -80,6 +81,7 @@ const blankVariant = (): VariantInputs => ({
     sku: '',
     value_ids: props.axes.map(() => 0),
     price: moneyInput(props.product.price_cents),
+    special_price: '',
     stock: 0,
     active: true,
     image_key: '',
@@ -99,6 +101,7 @@ function variantData(variant?: Variant | null): VariantInputs {
         revision: variant.revision,
         value_ids: [...variant.value_ids],
         price: moneyInput(variant.price_cents),
+        special_price: variant.special_cents ? moneyInput(variant.special_cents) : '',
         image_key: imageRef(variant.media_id, variant.image_key),
     };
 }
@@ -261,6 +264,15 @@ const canWrite = () => allowed('products.write');
                         inputmode="decimal"
                         :error="errors.price"
                         required
+                    />
+                    <ModelInput
+                        v-if="product.promotion_mode === 'variant'"
+                        v-model="form.special_price"
+                        name="special_price"
+                        id="special_price"
+                        label="Prezzo speciale"
+                        inputmode="decimal"
+                        :error="errors.special_price"
                     />
                     <ModelInput
                         v-if="product.manage_stock"

@@ -39,7 +39,11 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	variants := fmt.Sprintf("%s/%d/variants", productsPath, product)
 	for _, color := range []string{"Giallo", "Blu"} {
 		id := catalogID(t, admin, "catalog_option_values", "name", color)
-		admin.PostJSON(variants, map[string]any{"sku": "DEMO-" + color, "price": "10", "stock": 20, "active": true, "value_ids": []int64{id}}).AssertRedirect(variants)
+		input := map[string]any{"sku": "DEMO-" + color, "price": "10", "stock": 20, "active": true, "value_ids": []int64{id}}
+		if color == "Blu" {
+			input["special_price"] = "7,50"
+		}
+		admin.PostJSON(variants, input).AssertRedirect(variants)
 	}
 	productData["status"], productData["revision"] = "published", 2
 	admin.PutJSON(fmt.Sprintf("%s/%d", productsPath, product), productData).AssertRedirect(fmt.Sprintf("%s/%d", productsPath, product))
@@ -83,6 +87,22 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	user.Get("/cart").AssertProp("quote.coupon.discount", "100").AssertProp("quote.totals.gross", "3500").
 		AssertProp("quote.lines.0.discount", "50").AssertProp("quote.lines.1.discount", "50")
 
+	setPromotion := func(mode string, amount int, stack bool) {
+		t.Helper()
+		if _, err := db.Table("catalog_products").WhereEq("id", product).Update(shop.Context(), db.Values{"promotion_mode": mode, "promotion_enabled": mode != "fixed" || amount > 0, "promotion_stack": stack, "promotion_value": amount}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setPromotion("variant", 0, false)
+	user.Get(detail).AssertProp("product.totals.gross", 750).AssertProp("product.sale_bp", 2500)
+	guest.Get("/products?q=merce-gruppi").AssertProp("products.data.0.price_cents", 750).AssertProp("products.data.0.original", 1000)
+	user.Get("/cart").AssertProp("quote.totals.gross", "3200").AssertProp("quote.lines.0.discount", "100").AssertProp("quote.lines.1.discount", "0")
+	setPromotion("variant", 0, true)
+	user.Get(price+"&quantity=2").AssertJSONPath("gross", 600)
+	user.Get("/cart").AssertProp("quote.totals.gross", "3050")
+	setPromotion("fixed", 950, false)
+	user.Get("/cart").AssertProp("quote.totals.gross", "3500")
+	setPromotion("fixed", 0, false)
 	editor := fmt.Sprintf("%s/%d", groups, group)
 	schedule := url.Values{
 		"group[name_it]": {"Rivenditori"}, "group[name_en]": {"Resellers"}, "group[revision]": {"2"},

@@ -30,7 +30,7 @@ type configuratorData struct {
 	Examples        []priceExample `json:"examples"`
 }
 
-func quoteExamples(ctx context.Context, p product, variants []variant, tariff fiscal.Tariff, owner cart.Owner, group customergroups.Group, inCart map[int64]int) (*configuratorData, error) {
+func quoteExamples(ctx context.Context, promo catalog.Promotion, p product, variants []variant, tariff fiscal.Tariff, owner cart.Owner, group customergroups.Group, inCart map[int64]int) (*configuratorData, error) {
 	engine := services.From(ctx).Configurator.Active()
 	if engine == nil || len(variants) == 0 {
 		return nil, nil
@@ -52,7 +52,7 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 	}
 	in := protocol.Request{Operation: "examples", Catalog: snapshot, Minimum: p.MinimumQuantity, Packs: p.Packs, ManageStock: p.ManageStock, Existing: existing, Currency: tariff.Currency, PriceMode: tariff.PriceMode}
 	for _, v := range variants {
-		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, UnitCents: v.PriceCents, Stock: v.Stock, Available: v.Available})
+		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, UnitCents: promo.Price(v.PriceCents, v.ID), Stock: v.Stock, Available: v.Available})
 	}
 	result, err := engine.Evaluate(ctx, in)
 	if err != nil || result.SampleSKU == "" {
@@ -85,7 +85,7 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 		if qty < 1 || qty > catalog.MaxQuantity {
 			return nil, nil
 		}
-		cost := group.TierFor(existing + int64(qty)).Unit(sample.PriceCents)
+		cost := promo.Unit(sample.PriceCents, sample.ID, group.TierFor(existing+int64(qty)))
 		gross := tariff.Line(cost, qty).Gross
 		row := priceExample{Quantity: qty, Neutral: (gross + int64(qty)/2) / int64(qty)}
 		if cheapest := example.Cheapest; cheapest != nil {

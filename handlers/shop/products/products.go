@@ -26,8 +26,11 @@ import (
 var published = catalog.PublicProducts
 
 type product struct {
-	BestSeller bool `json:"best_seller" db:"best_seller"`
-	Promo      bool `json:"promo"`
+	SaleRange  bool  `json:"sale_range" db:"-"`
+	Original   int64 `json:"original" db:"-"`
+	SaleBP     int64 `json:"sale_bp" db:"-"`
+	BestSeller bool  `json:"best_seller" db:"best_seller"`
+	Promo      bool  `json:"promo"`
 
 	DescriptionRich bool          `json:"description_rich" db:"description_rich"`
 	CategoryID      *int64        `json:"-" db:"category_id"`
@@ -52,6 +55,8 @@ type product struct {
 }
 
 type variant struct {
+	Original   int64            `json:"original" db:"-"`
+	SaleBP     int64            `json:"sale_bp" db:"-"`
 	ID         int64            `json:"id"`
 	SKU        string           `json:"sku"`
 	ValueIDs   db.JSON[[]int64] `json:"value_ids" db:"value_ids"`
@@ -174,14 +179,32 @@ func show(r *web.Request, native bool) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	promos, err := catalog.ActivePromotions(r, []int64{item.ID})
+	if err != nil {
+		return web.Fail(err)
+	}
+	promo := promos[item.ID]
+	item.SaleRange = promo.PromotionMode == "variant"
 	if len(axes) == 0 {
-		item.Totals = tariff.Line(item.PriceCents, 1)
+		item.Original = tariff.Line(item.PriceCents, 1).Gross
+		special := promo.Price(item.PriceCents, 0)
+		item.SaleBP = promo.Badge(item.PriceCents, special)
+		item.Totals = tariff.Line(special, 1)
 		item.Available = item.available(item.Stock)
 	}
 	for i := range variants {
-		variants[i].Totals = tariff.Line(variants[i].PriceCents, 1)
+		v := &variants[i]
+		special := promo.Price(v.PriceCents, v.ID)
+		v.Original = tariff.Line(v.PriceCents, 1).Gross
+		v.SaleBP = promo.Badge(v.PriceCents, special)
+		if i > 0 && v.SaleBP != variants[0].SaleBP {
+			item.SaleRange = true
+		}
+		item.SaleBP = max(item.SaleBP, v.SaleBP)
+		variants[i].Totals = tariff.Line(special, 1)
 		variants[i].Available = item.available(variants[i].Stock)
 		if i == 0 || variants[i].Totals.Gross < item.Totals.Gross {
+			item.Original = v.Original
 			item.Totals = variants[i].Totals
 		}
 		item.Available = item.Available || variants[i].Available
@@ -269,7 +292,7 @@ func show(r *web.Request, native bool) *web.Response {
 		if limit := limits[variantID]; limit > 0 {
 			quantity = min(quantity, limit)
 		}
-		totals, err := owner.PreviewUnit(r, group, item.ID, quantity, unit, tariff)
+		totals, err := owner.PreviewUnit(r, group, item.ID, quantity, unit, variantID, promo, tariff)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -277,7 +300,7 @@ func show(r *web.Request, native bool) *web.Response {
 			preview = &unitPreview{VariantID: variantID, Country: tariff.Country, Quantity: quantity, Totals: *totals}
 		}
 	}
-	configurator, err := quoteExamples(r, item, variants, tariff, owner, group, inCart)
+	configurator, err := quoteExamples(r, promo, item, variants, tariff, owner, group, inCart)
 	if err != nil {
 		return web.Fail(err)
 	}

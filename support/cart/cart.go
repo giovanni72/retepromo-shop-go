@@ -70,23 +70,24 @@ func (item Item) ConfiguredKey() ConfiguredKey {
 }
 
 type Merchandise struct {
-	ProductID       int64            `json:"-"`
-	VariantID       int64            `json:"-"`
-	VariantRevision int64            `json:"-"`
-	ProductCode     string           `json:"-"`
-	ProductImage    string           `json:"-"`
-	ValueIDs        db.JSON[[]int64] `json:"-" db:"value_ids"`
-	Name            string           `json:"name"`
-	NameEN          string           `json:"-"`
-	Code            string           `json:"code"`
-	Slug            string           `json:"slug"`
-	Image           string           `json:"image"`
-	UnitCents       int64            `json:"unit_cents"`
-	Stock           int              `json:"-"`
-	ManageStock     bool             `json:"-"`
-	TaxClassID      int64            `json:"-"`
-	MinimumQuantity int              `json:"minimum_quantity"`
-	Packs           int              `json:"packs"`
+	Promotion       catalog.Promotion `json:"-" db:"-"`
+	ProductID       int64             `json:"-"`
+	VariantID       int64             `json:"-"`
+	VariantRevision int64             `json:"-"`
+	ProductCode     string            `json:"-"`
+	ProductImage    string            `json:"-"`
+	ValueIDs        db.JSON[[]int64]  `json:"-" db:"value_ids"`
+	Name            string            `json:"name"`
+	NameEN          string            `json:"-"`
+	Code            string            `json:"code"`
+	Slug            string            `json:"slug"`
+	Image           string            `json:"image"`
+	UnitCents       int64             `json:"unit_cents"`
+	Stock           int               `json:"-"`
+	ManageStock     bool              `json:"-"`
+	TaxClassID      int64             `json:"-"`
+	MinimumQuantity int               `json:"minimum_quantity"`
+	Packs           int               `json:"packs"`
 }
 
 func (m Merchandise) CheckQuantity(ctx context.Context, quantity int) string {
@@ -126,6 +127,13 @@ func Lookup(ctx context.Context, productID, variantID int64) (Merchandise, error
 	item, err := query.First[Merchandise](ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		return item, ErrUnavailable
+	}
+	if err == nil {
+		promos, loadErr := catalog.ActivePromotions(ctx, []int64{productID})
+		if loadErr != nil {
+			return item, loadErr
+		}
+		item.Promotion = promos[productID]
 	}
 	return item, err
 }
@@ -199,6 +207,7 @@ type VariantValue struct {
 }
 
 type Line struct {
+	excludeCoupon       bool
 	ConfigurationLocked bool `json:"configuration_locked,omitempty"`
 	groupName           string
 	Personalized        bool           `json:"personalized,omitempty"`
@@ -343,41 +352,52 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 	if err != nil {
 		return quote, err
 	}
-	var variants []int64
+	var variants, simple []int64
 	quantityByVariant := map[ItemKey]int{}
 	quantityByProduct := map[int64]int64{}
 	for _, item := range items {
-		if _, loaded := offers[item.Key()]; !loaded && item.VariantID != 0 && quantityByVariant[item.Key()] == 0 {
+		if item.VariantID == 0 {
+			simple = append(simple, item.ProductID)
+		} else if _, loaded := offers[item.Key()]; !loaded && quantityByVariant[item.Key()] == 0 {
 			variants = append(variants, item.VariantID)
 		}
 		quantityByVariant[item.Key()] += item.Quantity
 		quantityByProduct[item.ProductID] += int64(item.Quantity)
 	}
-	if len(variants) > 0 {
-		rows, err := merchandiseQuery(true).WhereIn("v.id", variants).Get[Merchandise](ctx)
+	if len(variants)+len(simple) > 0 {
+		ids := make([]int64, 0, len(quantityByProduct))
+		for id := range quantityByProduct {
+			ids = append(ids, id)
+		}
+		promos, err := catalog.ActivePromotions(ctx, ids)
 		if err != nil {
 			return quote, err
 		}
-		for _, row := range rows {
-			offers[ItemKey{row.ProductID, row.VariantID}] = row
+		for _, batch := range []struct {
+			ids      []int64
+			column   string
+			variants bool
+		}{{simple, "p.id", false}, {variants, "v.id", true}} {
+			if len(batch.ids) == 0 {
+				continue
+			}
+			rows, err := merchandiseQuery(batch.variants).WhereIn(batch.column, batch.ids).Get[Merchandise](ctx)
+			if err != nil {
+				return quote, err
+			}
+			for _, row := range rows {
+				row.Promotion = promos[row.ProductID]
+				offers[ItemKey{row.ProductID, row.VariantID}] = row
+			}
 		}
 	}
 	for _, item := range items {
 		line := Line{Item: item, ConfigurationLocked: terms.lockConfigurations && item.ConfigurationID != "", Personalized: item.PrintChoices != nil && len(item.PrintChoices.V) > 0}
 		offer, found := offers[item.Key()]
-		var err error
-		if item.VariantID == 0 {
-			offer, err = Lookup(ctx, item.ProductID, 0)
-		} else if !found {
-			err = ErrUnavailable
-		}
-		if errors.Is(err, ErrUnavailable) {
+		if !found {
 			line.Issue = shoplocale.Text(ctx, "Questo articolo non è più disponibile.", "This item is no longer available.")
 			quote.Lines = append(quote.Lines, line)
 			continue
-		}
-		if err != nil {
-			return quote, err
 		}
 		line.Name, line.Code, line.Slug = offer.Name, offer.Code, offer.Slug
 		line.NameEN = offer.NameEN
@@ -414,7 +434,17 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		tier := group.TierFor(quantityByProduct[item.ProductID])
 		price, overridden := terms.Prices[item.ConfiguredKey()]
 		if !overridden {
-			price = LinePrice{tier.Unit(offer.UnitCents), offer.UnitCents, tier.BasisPoints, group.NameIT}
+			promo := offer.Promotion
+			base := offer.UnitCents
+			unit := promo.Unit(base, item.VariantID, tier)
+			if unit < tier.Unit(base) {
+				base = promo.Price(base, item.VariantID)
+				if !promo.PromotionStack {
+					line.excludeCoupon = true
+					tier.BasisPoints = 0
+				}
+			}
+			price = LinePrice{unit, base, tier.BasisPoints, group.NameIT}
 		}
 		totals := Totals(tariff.Line(price.UnitCents, item.Quantity))
 		line.Totals = &totals

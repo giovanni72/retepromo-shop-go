@@ -1,0 +1,96 @@
+package catalog
+
+import (
+	"context"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/support/customergroups"
+)
+
+type Promotion struct {
+	ID             int64
+	PromotionMode  string
+	PromotionValue int64
+	PromotionStack bool
+	PromotionBadge bool
+	MaxBadge       int64           `db:"-"`
+	Cheapest       int64           `db:"-"`
+	CheapestBase   int64           `db:"-"`
+	Specials       map[int64]int64 `db:"-"`
+}
+
+func ActivePromotions(ctx context.Context, ids []int64) (map[int64]Promotion, error) {
+	result := map[int64]Promotion{}
+	if len(ids) == 0 {
+		return result, nil
+	}
+	rows, err := db.Table("catalog_products").WhereIn("id", ids).WhereEq("promotion_enabled", true).
+		WhereRaw(`to_char(timezone((SELECT time_zone FROM store_regional_settings WHERE id=1), ?::timestamptz),'YYYY-MM-DD') BETWEEN promotion_from AND COALESCE(NULLIF(promotion_to,''),'9999-12-31')`, date.Now(ctx).UTC()).
+		Select("id", "promotion_mode", "promotion_value", "promotion_stack", "promotion_badge").Get[Promotion](ctx)
+	if err != nil {
+		return nil, err
+	}
+	var targeted []int64
+	for _, p := range rows {
+		if p.PromotionMode == "variant" {
+			targeted = append(targeted, p.ID)
+			p.Specials = map[int64]int64{}
+		}
+		result[p.ID] = p
+	}
+	if len(targeted) > 0 {
+		type special struct{ ID, ProductID, SpecialCents, PriceCents int64 }
+		prices, err := db.Table("catalog_variants").WhereIn("product_id", targeted).WhereEq("active", true).WhereNotNull("special_cents").WhereRaw("special_cents < price_cents").Select("id", "product_id", "special_cents", "price_cents").Get[special](ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range prices {
+			p := result[v.ProductID]
+			p.Specials[v.ID] = v.SpecialCents
+			p.MaxBadge = max(p.MaxBadge, p.Badge(v.PriceCents, v.SpecialCents))
+			if p.Cheapest == 0 || v.SpecialCents < p.Cheapest {
+				p.Cheapest = v.SpecialCents
+				p.CheapestBase = v.PriceCents
+			}
+			result[v.ProductID] = p
+		}
+	}
+	return result, nil
+}
+
+// A promotion never increases a price, even after a later catalog import.
+func (p Promotion) Price(base, variant int64) int64 {
+	switch p.PromotionMode {
+	case "percent":
+		return max(min(base, 1), customergroups.Tier{BasisPoints: p.PromotionValue}.Unit(base))
+	case "fixed":
+		if p.PromotionValue > 0 {
+			return min(base, p.PromotionValue)
+		}
+	case "variant":
+		if price := p.Specials[variant]; price > 0 {
+			return min(base, price)
+		}
+	}
+	return base
+}
+
+func (p Promotion) Unit(base, variant int64, tier customergroups.Tier) int64 {
+	special := p.Price(base, variant)
+	if p.PromotionStack {
+		return tier.Unit(special)
+	}
+	return min(special, tier.Unit(base))
+}
+
+func (p Promotion) Badge(base, special int64) int64 {
+	if !p.PromotionBadge || special >= base {
+		return 0
+	}
+	if p.PromotionMode == "percent" {
+		return p.PromotionValue
+	}
+	return max(int64(1), (base-special)*10000/base)
+}

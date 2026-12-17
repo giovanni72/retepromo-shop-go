@@ -34,5 +34,5 @@ func (m Merchandise) itemValues(quantity int, tariff fiscal.Tariff) db.Values {
 }
 
 func (m Merchandise) observePrice(t fiscal.Tariff) priceObservation {
-	return priceObservation{UnitCents: m.UnitCents, BasisPoints: t.BasisPoints, PriceMode: t.PriceMode, Currency: t.Currency}
+	return priceObservation{UnitCents: m.Promotion.Price(m.UnitCents, m.VariantID), BasisPoints: t.BasisPoints, PriceMode: t.PriceMode, Currency: t.Currency}
 }

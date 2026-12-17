@@ -13,8 +13,12 @@ import (
 )
 
 type Card struct {
-	BestSeller bool `json:"best_seller" db:"best_seller"`
-	Promo      bool `json:"promo"`
+	MaximumPrice int64 `json:"-"`
+	Original     int64 `json:"original" db:"-"`
+	SaleBP       int64 `json:"sale_bp" db:"-"`
+	SaleRange    bool  `json:"sale_range" db:"-"`
+	BestSeller   bool  `json:"best_seller" db:"best_seller"`
+	Promo        bool  `json:"promo"`
 
 	ID         int64               `json:"-"`
 	Name       string              `json:"name"`
@@ -54,6 +58,7 @@ func Cards(ctx context.Context, query *db.Query) *db.Query {
 		SelectRaw(`COALESCE((SELECT COALESCE('/catalog-media/' || b.logo_media_id || '/thumbnail', b.logo_key) FROM catalog_brands b
 			WHERE b.id=catalog_products.brand_id AND b.active), '') AS brand_logo`).
 		SelectRaw("EXISTS (SELECT 1 FROM catalog_product_options o WHERE o.product_id=catalog_products.id) AS configured").
+		SelectRaw("CASE WHEN promotion_enabled AND promotion_mode='fixed' THEN COALESCE((SELECT max(v.price_cents) FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active), price_cents) ELSE 0 END AS maximum_price").
 		SelectRaw("COALESCE((SELECT min(v.price_cents) FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active), price_cents) AS price_cents").
 		SelectRaw(catalog.AvailabilityExpression + " AS available")
 }
@@ -87,6 +92,10 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 	ids := make([]int64, len(cards))
 	for i := range cards {
 		ids[i] = cards[i].ID
+	}
+	promos, err := catalog.ActivePromotions(ctx, ids)
+	if err != nil {
+		return err
 	}
 	colors, err := cardColors(ctx, ids)
 	if err != nil {
@@ -135,13 +144,37 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 			}
 			rates[row.TaxClassID] = tariff
 		}
+		promo := promos[row.ID]
+		base := row.PriceCents
+		special := promo.Price(base, 0)
+		row.SaleBP = promo.Badge(base, special)
+		if row.MaximumPrice > base {
+			row.SaleBP = promo.Badge(row.MaximumPrice, promo.Price(row.MaximumPrice, 0))
+		}
+		row.SaleRange = promo.PromotionMode == "variant" || row.MaximumPrice > base
+		if promo.PromotionMode == "variant" {
+			row.SaleBP = promo.MaxBadge
+			if promo.Cheapest > 0 && promo.Cheapest < base {
+				special = promo.Cheapest
+				base = promo.CheapestBase
+			}
+		}
+		if special < base {
+			row.Original = tariff.Line(base, 1).Gross
+		}
 		row.Tiers = make([]CardTier, 0, len(tiers))
 		for j := len(tiers) - 1; j >= 0; j-- {
 			if tiers[j].BasisPoints > 0 {
-				row.Tiers = append(row.Tiers, CardTier{Quantity: tiers[j].MinimumQuantity, PriceCents: tariff.Line(tiers[j].Unit(row.PriceCents), 1).Gross})
+				cost := min(special, tiers[j].Unit(row.PriceCents))
+				if promo.PromotionStack {
+					cost = tiers[j].Unit(special)
+				}
+				if cost < special {
+					row.Tiers = append(row.Tiers, CardTier{Quantity: tiers[j].MinimumQuantity, PriceCents: tariff.Line(cost, 1).Gross})
+				}
 			}
 		}
-		row.PriceCents = tariff.Line(row.PriceCents, 1).Gross
+		row.PriceCents = tariff.Line(special, 1).Gross
 	}
 	return nil
 }

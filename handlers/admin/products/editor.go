@@ -34,7 +34,7 @@ type editorDraft struct {
 }
 
 func newProduct(settings fiscal.Settings) models.CatalogProduct {
-	return models.CatalogProduct{TaxClassID: settings.DefaultClassID, Status: models.CatalogDraft, ManageStock: true, MinimumQuantity: 1, Packs: 1}
+	return models.CatalogProduct{PromotionMode: "fixed", PromotionBadge: true, TaxClassID: settings.DefaultClassID, Status: models.CatalogDraft, ManageStock: true, MinimumQuantity: 1, Packs: 1}
 }
 
 func (input *editorInput) normalize() {

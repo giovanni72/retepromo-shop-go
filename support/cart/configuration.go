@@ -49,7 +49,12 @@ func (c Cart) InsertConfiguration(ctx context.Context, country string, lines []I
 		return Quote{}, "", err
 	}
 	revisions := make([]protocol.Variant, 0, len(lines))
+	promos, err := catalog.ActivePromotions(ctx, []int64{product})
+	if err != nil {
+		return Quote{}, "", err
+	}
 	for _, v := range variants {
+		v.Promotion = promos[product]
 		added.offers[ItemKey{product, v.VariantID}] = v
 		revisions = append(revisions, protocol.Variant{ID: v.VariantID, Revision: v.VariantRevision})
 	}

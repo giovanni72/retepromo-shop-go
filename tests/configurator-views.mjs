@@ -87,10 +87,18 @@ if (label) {
         assert.equal(await technique.isChecked(), false);
         assert.equal(await minimum.inputValue(), '2');
         await minimum.fill('1');
+        await page.locator('summary').filter({ hasText: 'Promozione sulla merce' }).click();
+        await page.getByRole('switch', { name: 'Attiva promozione' }).press('Space');
+        await page.locator('#promotion_mode').selectOption('percent');
+        await page.locator('#promotion_value').fill('20');
         await submit('Salva prodotto', editor);
         await button('Salva prodotto').waitFor();
+        await go(product);
+        await page.getByText('−20%', { exact: true }).first().waitFor();
         await go(commerce);
         await technique.waitFor();
+        assert.equal(await page.locator('#promotion_value').inputValue(), '20,00');
+        await page.getByRole('switch', { name: 'Attiva promozione' }).press('Space');
         assert.equal(await technique.isChecked(), false);
         await button('Ripristina tutte (1)').click();
         assert.equal(await technique.isChecked(), true);

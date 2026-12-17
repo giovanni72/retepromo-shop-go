@@ -91,7 +91,12 @@ function bestTier(product: CatalogCard) {
                     loading="lazy"
                 />
                 <Icon v-else name="image" class="text-sabbia-700" />
-                <ProductBadges :best-seller="product.best_seller" :promo="product.promo" />
+                <ProductBadges
+                    :best-seller="product.best_seller"
+                    :promo="product.promo"
+                    :sale-bp="product.sale_bp"
+                    :range="product.sale_range"
+                />
             </div>
             <div class="store-product-label flex min-w-0 flex-col gap-2 p-4" :class="{ 'sm:p-5': view === 'list' }">
                 <div class="flex min-h-9 items-center justify-between gap-3">
@@ -176,6 +181,11 @@ function bestTier(product: CatalogCard) {
                             text('a partire da', 'from')
                         }}</span>
                         <span class="text-zinc-600">
+                            <del
+                                v-if="product.original > product.price_cents && !bestTier(product)"
+                                class="block text-sm"
+                                >{{ money(product.original) }}</del
+                            >
                             <strong class="text-2xl font-bold text-zinc-900">{{
                                 money(bestTier(product)?.price_cents ?? product.price_cents)
                             }}</strong>
@@ -203,6 +213,11 @@ function bestTier(product: CatalogCard) {
                         text('a partire da', 'from')
                     }}</span>
                     <span class="text-zinc-600">
+                        <del
+                            v-if="product.original > product.price_cents && !bestTier(product)"
+                            class="block text-sm"
+                            >{{ money(product.original) }}</del
+                        >
                         <strong class="text-2xl font-bold text-zinc-900">{{
                             money(bestTier(product)?.price_cents ?? product.price_cents)
                         }}</strong>

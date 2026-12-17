@@ -54,11 +54,12 @@ func SaveVariantValues(ctx context.Context, variantID int64, valueIDs []int64) e
 }
 
 type VariantFields struct {
-	SKU      string                        `json:"sku" transform:"uppercase"`
-	Price    string                        `json:"price"`
-	ImageKey validation.Sometimes[*string] `json:"image_key"`
-	ValueIDs []int64                       `json:"value_ids"`
-	Revision *int64                        `json:"revision"`
+	SpecialPrice validation.Sometimes[*string] `json:"special_price"`
+	SKU          string                        `json:"sku" transform:"uppercase"`
+	Price        string                        `json:"price"`
+	ImageKey     validation.Sometimes[*string] `json:"image_key"`
+	ValueIDs     []int64                       `json:"value_ids"`
+	Revision     *int64                        `json:"revision"`
 }
 
 // SaveVariant runs inside the caller's transaction with the parent product locked.
@@ -101,6 +102,16 @@ func (form *VariantFields) SaveVariant(ctx context.Context, productID, variantID
 	values := db.Values{
 		"sku": form.SKU, "price_cents": price, "stock": stock, "active": active,
 		"image_key": image.ImageKey, "media_id": image.MediaID, "value_ids": db.NewJSON(form.ValueIDs), "updated_at": date.Now(ctx),
+	}
+	if form.SpecialPrice.Present {
+		values["special_cents"] = nil
+		if raw := form.SpecialPrice.Value; raw != nil && *raw != "" {
+			n, valid := PriceCents(*raw)
+			if !valid || n <= 0 || n >= price {
+				return Invalid("special_price", "Inserisci un prezzo speciale positivo inferiore al prezzo ordinario.")
+			}
+			values["special_cents"] = n
+		}
 	}
 	if variantID == 0 {
 		values["product_id"] = productID

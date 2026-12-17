@@ -174,6 +174,16 @@ func TestPrintOffersFollowProductCodeTiersAndExclusions(t *testing.T) {
 	shop.PostJSON(quotePath, map[string]any{"lines": lines}).AssertOK().AssertJSONPath("quantity", 10).
 		AssertJSONPath("goods_gross", "10800").AssertJSONPath("options.0.gross", "2300").AssertJSONPath("options.0.a3_gross", "2530")
 	shop.AssertDatabaseCount("shop_cart_items", 0)
+	setSale := func(enabled bool) {
+		t.Helper()
+		if _, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"promotion_enabled": enabled, "promotion_mode": "percent", "promotion_value": 2000}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setSale(true)
+	shop.PostJSON(quotePath, map[string]any{"lines": lines}).AssertOK().AssertJSONPath("goods_gross", "8640").AssertJSONPath("options.0.gross", "2300").AssertJSONPath("options.0.a3_gross", "2530")
+	shop.Get("/products/maglia-stampa").AssertProp("configurator.examples.0.neutral", 800).AssertProp("configurator.examples.0.printed", 1030)
+	setSale(false)
 	checkConfiguredPurchase(t, shop, admin, id, combo, large, medium, operator.ID)
 	for _, invalid := range [][]map[string]any{nil, {lines[0], lines[0]}, {{"variant_id": large, "quantity": 101}}, {{"variant_id": 999999, "quantity": 2}}, {{"variant_id": medium, "quantity": 0}}} {
 		shop.PostJSON(quotePath, map[string]any{"lines": invalid}).AssertUnprocessable().AssertInvalid("lines")
@@ -263,6 +273,14 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 		shop.Upload(endpoint, fields, webtest.FakeImage("files[0]", "logo.png", 2, 2)).AssertRedirect(basket)
 	}
 	shop.AssertDatabaseCount("print_artworks", 1)
+	for _, enabled := range []bool{true, false} {
+		if _, err := db.Table("catalog_products").WhereEq("id", product).Update(admin.Context(), db.Values{"promotion_enabled": enabled}); err != nil {
+			t.Fatal(err)
+		}
+		if enabled {
+			shop.Get(basket).AssertProp("quote.totals.gross", "11170").AssertProp("quote.lines.0.prints.0.gross", "1518").AssertProp("quote.lines.1.prints.0.gross", "1012")
+		}
+	}
 	shop.Get(basket).AssertProp("cartLineCount", 1).AssertProp("revision", 1).AssertProp("quote.totals.gross", "13330").
 		AssertProp("quote.totals.net", "10926").AssertProp("quote.totals.tax", "2404").AssertProp("quote.lines.0.prints.0.gross", "1518").AssertProp("quote.lines.1.prints.0.format", "A3").
 		AssertProp("quote.lines.0.product_code", "MAGLIA").AssertProp("quote.lines.1.variant_values.0.name", "M")

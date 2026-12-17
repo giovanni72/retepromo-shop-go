@@ -14,6 +14,7 @@ const props = defineProps<{
     axes: CatalogOption[];
     currency: string;
     priceMode: string;
+    specialPrices: boolean;
     manageStock: boolean;
     canWrite: boolean;
     canChooseMedia: boolean;
@@ -21,6 +22,11 @@ const props = defineProps<{
     submitted: number[];
 }>();
 defineEmits<{ options: [] }>();
+const columns = computed(() =>
+    props.specialPrices
+        ? 'xl:grid-cols-[3rem_minmax(8rem,1.3fr)_minmax(7rem,1fr)_6rem_6rem_6rem_4rem_3rem]'
+        : 'xl:grid-cols-[3rem_minmax(9rem,1.3fr)_minmax(8rem,1fr)_7rem_6rem_4rem_3rem]',
+);
 const search = ref('');
 const page = ref(1);
 const size = 20;
@@ -130,11 +136,13 @@ function assign(files: string[]) {
             </p>
             <div v-else class="divide-y divide-zinc-200">
                 <div
-                    class="hidden items-center gap-3 rounded-t-lg bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-600 xl:grid xl:grid-cols-[3rem_minmax(9rem,1.3fr)_minmax(8rem,1fr)_7rem_6rem_4rem_3rem]"
+                    class="hidden items-center gap-3 rounded-t-lg bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-600 xl:grid"
+                    :class="columns"
                 >
                     <span>Foto</span><span>{{ axes.map((a) => a.name).join(' / ') }}</span><span>SKU</span
                     ><span>Prezzo {{ currency }} <br />IVA {{ priceMode === 'inclusive' ? 'inclusa' : 'esclusa' }}</span
-                    ><span>Giacenza</span><span>Attiva</span><span class="sr-only">Azioni</span>
+                    ><span v-if="specialPrices">Speciale {{ currency }}</span><span>Giacenza</span><span>Attiva</span
+                    ><span class="sr-only">Azioni</span>
                 </div>
                 <div
                     v-for="row in visible"
@@ -148,9 +156,7 @@ function assign(files: string[]) {
                               : ''
                     "
                 >
-                    <div
-                        class="grid grid-cols-2 items-center gap-3 sm:grid-cols-4 xl:grid-cols-[3rem_minmax(9rem,1.3fr)_minmax(8rem,1fr)_7rem_6rem_4rem_3rem]"
-                    >
+                    <div class="grid grid-cols-2 items-center gap-3 sm:grid-cols-4" :class="columns">
                         <div class="flex items-center gap-1">
                             <button
                                 type="button"
@@ -194,6 +200,15 @@ function assign(files: string[]) {
                                 inputmode="decimal"
                                 class="form-field h-9 text-right tabular-nums"
                                 :disabled="!canWrite || row.remove"
+                        /></label>
+                        <label v-if="specialPrices" class="text-xs font-medium text-brand-800"
+                            ><span class="xl:sr-only">Speciale {{ currency }}</span
+                            ><input
+                                v-model="row.special_price"
+                                inputmode="decimal"
+                                class="form-field h-9 text-right tabular-nums"
+                                :disabled="!canWrite || row.remove"
+                                placeholder="—"
                         /></label>
                         <label class="text-xs"
                             ><span class="xl:sr-only">Giacenza</span

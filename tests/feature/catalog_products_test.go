@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
@@ -317,13 +318,14 @@ func TestProductEditorSavesVariantsTogether(t *testing.T) {
 	input["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
 	input["option_ids"] = []int64{axis}
 	input["currency"], input["price_mode"] = "EUR", "inclusive"
-	first := map[string]any{"sku": "felpa-s", "price": "14,50", "active": true, "stock": 10, "value_ids": []int64{small}}
+	input["promotion"] = map[string]any{"mode": "variant", "enabled": true, "badge": true}
+	first := map[string]any{"special_price": "12,25", "sku": "felpa-s", "price": "14,50", "active": true, "stock": 10, "value_ids": []int64{small}}
 	second := map[string]any{"sku": "felpa-m", "price": "16,00", "active": false, "stock": 5, "value_ids": []int64{medium}}
 	input["variants"] = []any{first, second}
 	admin.WithoutRedirects().PostJSON(productsPath, input).AssertStatus(302)
 	id := catalogID(t, admin, "catalog_products", "slug", "felpa")
 	path := fmt.Sprintf("%s/%d", productsPath, id)
-	admin.Get(path+"?section=options").AssertProp("section", "options").AssertProp("variants.0.sku", "FELPA-M").AssertProp("variants.1.price_cents", 1450)
+	admin.Get(path+"?section=options").AssertProp("section", "options").AssertProp("variants.0.sku", "FELPA-M").AssertProp("variants.1.price_cents", 1450).AssertProp("variants.1.special_cents", 1225)
 	a := catalogID(t, admin, "catalog_variants", "sku", "FELPA-S")
 	b := catalogID(t, admin, "catalog_variants", "sku", "FELPA-M")
 	input["name"], input["revision"] = "Felpa nuova", 0
@@ -335,7 +337,11 @@ func TestProductEditorSavesVariantsTogether(t *testing.T) {
 	second["sku"], second["revision"] = "FELPA-M", 3
 	admin.PutJSON(path, input).AssertUnprocessable().AssertInvalid("variants.1.revision")
 	input["variants"] = []any{first}
+	first["special_price"] = "19"
+	admin.PutJSON(path, input).AssertUnprocessable().AssertInvalid("variants.0.special_price")
+	first["special_price"] = ""
 	admin.PutJSON(path, input).AssertRedirect(path)
+	admin.Get(path).AssertProp("variants.1.special_cents", nil)
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "name": "Felpa nuova", "revision": 1})
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": a, "price_cents": 1845, "stock": 8, "stock_revision": 1, "revision": 1})
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": b, "revision": 0})
@@ -420,4 +426,37 @@ func TestCatalogProductDetails(t *testing.T) {
 	item["ean"], item["location"], item["weight"], item["best_seller"], item["promo"] = "", "", "", false, false
 	admin.PutJSON(path, item).AssertRedirect(path)
 	admin.Get(path).AssertProp("product.ean", "").AssertProp("product.location", "").AssertProp("product.weight", nil).AssertProp("product.best_seller", false).AssertProp("product.promo", false)
+}
+
+func TestCatalogPromotions(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	item := catalogProductData("offerta", "OFFERTA")
+	item["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	item["price"], item["stock"], item["status"] = "10", 20, "published"
+	promo := map[string]any{"mode": "fixed", "enabled": true, "badge": true, "value": "7,50"}
+	item["promotion"] = promo
+	admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	path := fmt.Sprintf("%s/%d", productsPath, catalogID(t, admin, "catalog_products", "slug", "offerta"))
+	shop.Get("/products/offerta").AssertProp("product.totals.gross", 750).AssertProp("product.sale_bp", 2500)
+	shop.Get("/products?q=offerta").AssertProp("products.data.0.price_cents", 750).AssertProp("products.data.0.original", 1000)
+	item["revision"] = admin.Get(path).Prop[int64]("product.revision")
+	promo["from"], promo["to"] = "2032-01-02", "2032-01-01"
+	admin.PutJSON(path, item).AssertUnprocessable().AssertInvalid("promotion.to")
+	promo["from"], promo["to"] = "", "2000-01-01"
+	admin.PutJSON(path, item).AssertRedirect(path)
+	shop.Get("/products/offerta").AssertProp("product.totals.gross", 1000).AssertProp("product.sale_bp", 0)
+	item["revision"] = admin.Get(path).Prop[int64]("product.revision")
+	promo["mode"], promo["value"], promo["to"] = "percent", "100", ""
+	admin.PutJSON(path, item).AssertUnprocessable().AssertInvalid("promotion.value")
+	promo["value"] = "20"
+	admin.PutJSON(path, item).AssertRedirect(path)
+	shop.Get("/products/offerta").AssertProp("product.totals.gross", 800)
+	item["revision"] = admin.Get(path).Prop[int64]("product.revision")
+	promo["from"], promo["to"], promo["badge"] = "2032-01-02", "2032-01-02", false
+	admin.PutJSON(path, item).AssertRedirect(path)
+	for day, want := range map[int]int{1: 1000, 2: 800, 3: 1000} {
+		shop.TravelTo(time.Date(2032, 1, day, 12, 0, 0, 0, time.UTC)).Get("/products/offerta").AssertProp("product.totals.gross", want).AssertProp("product.sale_bp", 0)
+	}
 }

@@ -37,6 +37,7 @@ var products = db.Table("catalog_products")
 var productWeight = regexp.MustCompile(`^[0-9]{1,6}([.,][0-9]{1,4})?$`)
 
 type ProductForm struct {
+	Promotion  *promotionInput               `json:"promotion"`
 	EAN        validation.Sometimes[*string] `json:"ean"`
 	Location   validation.Sometimes[*string] `json:"location"`
 	Weight     validation.Sometimes[*string] `json:"weight"`
@@ -338,6 +339,9 @@ func save(r *web.Request, id int64) *web.Response {
 		wasVariable := len(previousOptions) != 0
 		values, err := form.ValidateFields(ctx, variable, wasVariable)
 		if err != nil {
+			return err
+		}
+		if err := form.Promotion.apply(values, variable); err != nil {
 			return err
 		}
 		if err := form.applyDetails(values); err != nil {
