@@ -130,7 +130,7 @@ sessione nello stesso ambiente Stripe. I rimborsi parziali o ambigui bloccano la
 spedizione e richiedono una verifica. Una sessione aperta va chiusa dal provider
 prima di restituire la giacenza. Un rimborso integrale ripristina la giacenza
 solo per ordini da spedire.
-Il metodo si abilita in **Spedizioni e pagamenti**. L’ambiente live richiede
+Il metodo si abilita in **Pagamenti**. L’ambiente live richiede
 `APP_URL` con HTTPS e credenziali coerenti con il conto.
 
 Con una chiave pubblicabile configurata, il modulo Stripe offre anche Elements
@@ -477,7 +477,7 @@ valuta dell’ordine. Il registro e il client del negozio leggono anche le
 installazioni precedenti che dichiarano solo EUR. Il passaggio alla nuova
 configurazione segue la procedura di aggiornamento del modulo.
 
-I form di **Spedizioni e pagamenti** usano revisioni distinte per le due
+I form di **Spedizioni** e **Pagamenti** usano revisioni distinte per le due
 famiglie. Le modifiche di un metodo o dei suoi paesi serviti avanzano la
 revisione corrispondente. Spostare un metodo fra le due famiglie richiede
 entrambe le revisioni correnti. Il preventivo del cliente e quello della bozza

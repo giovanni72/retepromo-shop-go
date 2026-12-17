@@ -30,7 +30,7 @@ const price = (cents: number) => minorMoney(cents, props.currency);
 <template>
     <Head :title="title" />
     <nav aria-label="Configurazione checkout" class="flex flex-wrap gap-4 text-sm font-semibold text-brand-800">
-        <Link href="/admin/catalog/checkout-methods" class="hover:underline">Spedizioni e pagamenti</Link>
+        <Link href="/admin/catalog/checkout-methods" class="hover:underline">Impostazioni checkout</Link>
         <Link :href="shipping ? '/admin/settings/payments' : '/admin/settings/shipping'" class="hover:underline">
             {{ shipping ? 'Pagamenti' : 'Spedizioni' }}
         </Link>

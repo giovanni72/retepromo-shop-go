@@ -11,8 +11,8 @@ type ModuleInfo = {
 const modules: Record<string, ModuleInfo> = {
     stripe: {
         description: 'Pagamenti con carta, verifica degli incassi e rimborsi.',
-        href: '/admin/catalog/checkout-methods',
-        action: 'Spedizioni e pagamenti',
+        href: '/admin/settings/payments',
+        action: 'Pagamenti',
         icon: 'card',
         tone: 'from-indigo-50 to-indigo-100 text-indigo-700 ring-indigo-600/15',
     },
@@ -45,8 +45,8 @@ export function describeModule(id: string, labels: Record<string, string>) {
         (id.startsWith('payment-')
             ? {
                   description: 'Modulo di pagamento online.',
-                  href: '/admin/catalog/checkout-methods',
-                  action: 'Spedizioni e pagamenti',
+                  href: '/admin/settings/payments',
+                  action: 'Pagamenti',
                   icon: 'card',
                   tone: 'from-zinc-50 to-zinc-100 text-zinc-700 ring-zinc-600/15',
               }

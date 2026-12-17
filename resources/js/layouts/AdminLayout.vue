@@ -142,8 +142,13 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             { label: t('Ordini', 'Orders'), href: '/admin/orders', permission: ['orders.read'] },
             { label: t('Coupon', 'Coupons'), href: '/admin/settings/coupons', permission: ['settings.read'] },
             {
-                label: t('Spedizioni e pagamenti', 'Shipping and payments'),
-                href: '/admin/catalog/checkout-methods',
+                label: t('Spedizioni', 'Shipping'),
+                href: '/admin/settings/shipping',
+                permission: ['settings.read'],
+            },
+            {
+                label: t('Pagamenti', 'Payments'),
+                href: '/admin/settings/payments',
                 permission: ['settings.read'],
             },
         ],

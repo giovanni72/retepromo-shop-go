@@ -604,7 +604,7 @@ Imposta `SHOP_MODULE_ROOT=/percorso/moduli` nell’ambiente del negozio. Avvia
 `shop-module run --root /percorso/moduli --id stripe` come servizio persistente
 dello stesso utente e poi avvia il negozio. Il modulo comunica tramite un
 socket Unix privato. Ordini, tentativi e rimborsi sono registrati nel negozio.
-Il metodo Carta si abilita da **Spedizioni e pagamenti**. L’endpoint Stripe per
+Il metodo Carta si abilita da **Pagamenti**. L’endpoint Stripe per
 i webhook resta `/api/payments/stripe/webhook`.
 Il modulo usa la valuta del negozio, scelta in **Fiscalità**, e applica soglie
 distinte alle 13 valute supportate. Un modulo installato con la configurazione
@@ -627,7 +627,7 @@ gateway assegnabile da **Gestisci moduli** è [Stripe con credenziali proprie](d
 
 Lo scheduler registra un metodo inizialmente disattivato per ogni modulo
 verificato. Per registrarlo subito usa `laravel payments:register-methods`.
-In **Spedizioni e pagamenti** imposta nome, commissioni, paesi e attivazione.
+In **Pagamenti** imposta nome, commissioni, paesi e attivazione.
 Il pannello controlla i pagamenti e i rimborsi aperti anche quando si riprova
 una disattivazione o rimozione. Il supervisore ripete il controllo prima e dopo
 l’arresto dei servizi.

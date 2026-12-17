@@ -12,7 +12,7 @@ test('A new module uses the server label without inheriting a payment action', (
     const info = describeModule('sample', { sample: 'Prova' });
     assert.equal(info.name, 'Prova');
     assert.equal(info.href, '');
-    assert.equal(describeModule('payment-extra', {}).href, '/admin/catalog/checkout-methods');
+    assert.equal(describeModule('payment-extra', {}).href, '/admin/settings/payments');
 });
 test('Media navigation excludes descendants when moving folders', () => {
     const folders = ref([

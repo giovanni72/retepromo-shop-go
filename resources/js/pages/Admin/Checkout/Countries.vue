@@ -29,7 +29,7 @@ const error = computed(() => props.issues?.fiscal_revision?.[0] ?? props.issues?
 <template>
     <Head title="Paesi abilitati" />
     <nav aria-label="Configurazione checkout" class="flex flex-wrap gap-4 text-sm font-semibold text-brand-800">
-        <Link href="/admin/catalog/checkout-methods" class="hover:underline">Spedizioni e pagamenti</Link>
+        <Link href="/admin/catalog/checkout-methods" class="hover:underline">Impostazioni checkout</Link>
         <Link href="/admin/settings/shipping" class="hover:underline">Spedizioni</Link>
         <Link href="/admin/settings/payments" class="hover:underline">Pagamenti</Link>
     </nav>
