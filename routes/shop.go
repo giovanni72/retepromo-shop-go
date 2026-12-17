@@ -103,9 +103,16 @@ func shopCustomerRoutes(route *routing.Router) {
 	route.Put("/cart/items/{item}", cartitems.Update)
 	route.Delete("/cart/items/{item}", cartitems.Destroy)
 	route.Middleware(web.MiddlewareFunc(customerrecords.GuestOnly)).Group(func(route *routing.Router) {
+		registrationLimit := middleware.ThrottlePerMinute(5).WithBucket("shop-register")
+		registrationValidationLimit := middleware.ThrottlePerMinute(30).WithBucket("shop-register-validation")
 		route.Get("/register", customers.Create).Name("register")
-		route.Post("/register", customers.Store).
-			Middleware(middleware.ThrottlePerMinute(5).WithBucket("shop-register"))
+		route.Post("/register", customers.Store).Precognitive().
+			Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+				if r.IsPrecognitive() {
+					return registrationValidationLimit.Handle(r, next)
+				}
+				return registrationLimit.Handle(r, next)
+			}))
 		route.Post("/register/fields", customers.RefreshFields).Middleware(web.MiddlewareFunc(privateCustomerPage))
 		route.Get("/register/confirmation", customeractivation.Create).Name("registration.confirmation").
 			Middleware(web.MiddlewareFunc(privateCustomerPage))

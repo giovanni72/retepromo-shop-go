@@ -38,6 +38,39 @@ func TestRegistrationFieldRefreshKeepsProfileWithoutCreatingAnAccount(t *testing
 		AssertPropMissing("initialValues.password")
 }
 
+func TestRegistrationPrecognitionValidatesCredentialsBeforeSubmission(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	const email = "live-validation@example.test"
+	const password = "A-password-for-the-customer"
+	emailCheck := client.WithPrecognition().WithHeader("Precognition-Validate-Only", "email")
+	passwordCheck := client.WithPrecognition().WithHeader("Precognition-Validate-Only", "password")
+
+	emailCheck.PostJSON("/register", map[string]string{"email": "invalid"}).AssertUnprocessable().
+		AssertJSONPath("errors.email.0", "Inserisci un indirizzo email valido.").AssertJSONMissingPath("errors.password")
+	emailCheck.PostJSON("/en/register", map[string]string{"email": "invalid"}).AssertUnprocessable().
+		AssertJSONPath("errors.email.0", "Enter a valid email address.")
+	emailCheck.PostJSON("/register", map[string]string{"email": email}).AssertSuccessfulPrecognition()
+	passwordCheck.PostJSON("/register", map[string]string{"password": "short"}).AssertUnprocessable().
+		AssertJSONPath("errors.password.0", "Usa almeno 12 caratteri.").AssertJSONMissingPath("errors.password.1").
+		AssertJSONMissingPath("errors.email")
+	passwordCheck.PostJSON("/register", map[string]string{"password": password}).AssertSuccessfulPrecognition()
+	passwordCheck.PostJSON("/register", map[string]string{"password": password, "password_confirmation": "mismatch"}).
+		AssertUnprocessable().AssertJSONPath("errors.password.0", "Le password non coincidono.")
+	passwordCheck.PostJSON("/register", map[string]string{"password": password, "password_confirmation": password}).
+		AssertSuccessfulPrecognition()
+	client.AssertDatabaseCount("customers", 0)
+	emails.AssertNothingSent()
+
+	client.Post("/register", url.Values{
+		"first_name": {"Ada"}, "last_name": {"Rossi"}, "email": {email},
+		"password": {password}, "password_confirmation": {password},
+	}).AssertRedirect("/verify-email").AssertAuthenticated()
+	client.AssertDatabaseCount("customers", 1)
+	client.NewBrowser().WithPrecognition().WithHeader("Precognition-Validate-Only", "email").
+		PostJSON("/register", map[string]string{"email": email}).AssertSuccessfulPrecognition()
+}
+
 func TestCustomerAuthValidationUsesStorefrontLanguage(t *testing.T) {
 	shop := tests.New(t)
 	const password = "A-password-for-the-customer"

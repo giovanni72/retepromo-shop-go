@@ -23,8 +23,9 @@ import (
 
 type Registration struct {
 	ProfileFields
-	Email    string `json:"email" transform:"lowercase"`
-	Password string `json:"password"`
+	Email                string `json:"email" transform:"lowercase"`
+	Password             string `json:"password"`
+	PasswordConfirmation string `json:"password_confirmation"`
 }
 
 func (f *Registration) Rules(r *web.Request) (validation.Rules, error) {
@@ -34,14 +35,15 @@ func (f *Registration) Rules(r *web.Request) (validation.Rules, error) {
 			rule.Required.Message(text("Inserisci l’indirizzo email.", "Enter your email address.")),
 			rule.Email.Message(text("Inserisci un indirizzo email valido.", "Enter a valid email address.")),
 			rule.Max(254).Message(text("Usa al massimo 254 caratteri.", "Use at most 254 characters.")),
-			rule.Message(model.Unique[models.Customer](), registrationEmailTaken(r)),
+			rule.When(!r.IsPrecognitive(), rule.Message(model.Unique[models.Customer](), registrationEmailTaken(r))),
 		),
 		rule.Field(&f.CustomerType, rule.In(models.PrivateCustomer, models.BusinessCustomer).Message(text("Seleziona Privato o Azienda.", "Select Individual or Business."))),
 		rule.Field(&f.Password,
 			rule.Required.Message(text("Inserisci la password.", "Enter your password.")),
 			rule.Min(12).Message(text("Usa almeno 12 caratteri.", "Use at least 12 characters.")),
 			rule.Message(hash.Password, text("La password non può superare :max byte.", "The password cannot exceed :max bytes.")),
-			rule.Confirmed.Message(text("Le password non coincidono.", "The passwords do not match.")),
+			rule.When(!r.IsPrecognitive() || f.PasswordConfirmation != "",
+				rule.Confirmed.Message(text("Le password non coincidono.", "The passwords do not match."))),
 		),
 	), nil
 }

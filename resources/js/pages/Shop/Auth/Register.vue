@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 
 import AuthCard from '../../../components/AuthCard.vue';
@@ -29,6 +29,12 @@ const props = defineProps<{
 
 const customerType = ref(props.initialType);
 const values = ref({ ...props.initialValues });
+const registrationPath = () => path('/register');
+const emailCheck = useForm('post', registrationPath, { email: '' }).setValidationTimeout(300);
+const passwordCheck = useForm('post', registrationPath, {
+    password: '',
+    password_confirmation: '',
+}).setValidationTimeout(300);
 const enhanced = ref(false);
 onMounted(() => (enhanced.value = true));
 const options = computed(() =>
@@ -37,6 +43,21 @@ const options = computed(() =>
         label: text(option.label, option.value === 'business' ? 'Business' : 'Individual'),
     })),
 );
+
+function validateCredentials(event: Event) {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.form) return;
+
+    if (input.name === 'email') {
+        emailCheck.email = input.value;
+        emailCheck.validate('email');
+    } else if (input.name === 'password' || input.name === 'password_confirmation') {
+        const fields = new FormData(input.form);
+        passwordCheck.password = String(fields.get('password') ?? '');
+        passwordCheck.password_confirmation = String(fields.get('password_confirmation') ?? '');
+        passwordCheck.validate({ only: ['password'] });
+    }
+}
 </script>
 
 <template>
@@ -52,10 +73,11 @@ const options = computed(() =>
             }}
         </p>
         <AuthForm
-            :action="path('/register')"
+            :action="registrationPath()"
             :csrf-token="csrfToken"
             :reset-on-error="['password', 'password_confirmation']"
             class="flex flex-col gap-5"
+            @change="validateCredentials"
             v-slot="{ errors, processing }"
         >
             <FormSelect
@@ -68,8 +90,13 @@ const options = computed(() =>
                 required
                 @update:model-value="customerType = $event === 'business' ? 'business' : 'private'"
             />
-            <CustomerFields v-model="values" :fields="fields" :modes="choices[customerType]" :errors="errors" />
-            <PasswordFields :error="errors.password" />
+            <CustomerFields
+                v-model="values"
+                :fields="fields"
+                :modes="choices[customerType]"
+                :errors="{ ...errors, ...emailCheck.errors }"
+            />
+            <PasswordFields :error="passwordCheck.errors.password ?? errors.password" />
             <p v-if="errors.registration" role="alert" class="text-sm text-red-700">{{ errors.registration }}</p>
 
             <Button type="submit" :disabled="processing" :aria-busy="processing">
