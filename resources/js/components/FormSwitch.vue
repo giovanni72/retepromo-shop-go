@@ -13,6 +13,6 @@ const checked = defineModel<boolean>({ required: true });
             aria-hidden="true"
             class="h-6 w-11 shrink-0 rounded-full bg-zinc-400 p-0.5 peer-checked:bg-brand-800 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-800 after:block after:size-5 after:rounded-full after:bg-white after:shadow-sm peer-checked:after:translate-x-5 motion-safe:transition-colors motion-safe:after:transition-transform forced-colors:border forced-colors:after:bg-current"
         ></span>
-        {{ label }}
+        <span><slot>{{ label }}</slot></span>
     </label>
 </template>

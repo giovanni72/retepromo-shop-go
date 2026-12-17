@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
-import FormCheckbox from '@/components/FormCheckbox.vue';
+import FormSwitch from '@/components/FormSwitch.vue';
 import FormSelect from '@/components/FormSelect.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
 import type { PrintAssignment, PrintCatalog } from '@/types/printAssignment';
@@ -99,11 +99,15 @@ function toggle(id: number, enabled: boolean) {
             </div>
             <template v-if="groups.size">
                 <p class="text-sm text-zinc-600">
-                    Togli la spunta per escludere una tecnica solo da questo prodotto. I prezzi di stampa seguono il
-                    listino del codice selezionato.
+                    Disattiva una tecnica per escluderla solo da questo prodotto. I prezzi di stampa seguono il listino
+                    del codice selezionato.
                 </p>
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <section v-for="[id, group] in groups" :key="id" class="rounded-lg border border-zinc-200 p-3">
+                    <section
+                        v-for="[id, group] in groups"
+                        :key="id"
+                        class="flex flex-col rounded-lg border border-zinc-200 p-3"
+                    >
                         <h4 class="mb-2 flex justify-between gap-2 font-semibold">
                             {{ group.name }}
                             <span class="text-sm font-normal text-zinc-600"
@@ -111,21 +115,18 @@ function toggle(id: number, enabled: boolean) {
                                 {{ group.choices.length }}</span
                             >
                         </h4>
-                        <label
+                        <FormSwitch
                             v-for="choice in group.choices"
                             :key="choice.id"
-                            class="flex items-center gap-2 py-1 text-sm"
+                            :label="choice.technique"
+                            :model-value="!excluded.has(choice.id)"
+                            @update:model-value="toggle(choice.id, $event)"
                         >
-                            <FormCheckbox
-                                :model-value="!excluded.has(choice.id)"
-                                @update:model-value="toggle(choice.id, $event === true)"
-                            /><span
-                                >{{ choice.technique
-                                }}<span v-if="choice.missing_prices" class="block text-xs text-amber-800"
-                                    >Listino incompleto · non disponibile in vetrina</span
-                                ></span
+                            {{ choice.technique }}
+                            <span v-if="choice.missing_prices" class="block text-xs text-amber-800"
+                                >Listino incompleto · non disponibile in vetrina</span
                             >
-                        </label>
+                        </FormSwitch>
                     </section>
                 </div>
             </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FormCheckbox from '../FormCheckbox.vue';
+import FormSwitch from '../FormSwitch.vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import RichEditor from '../admin/RichEditor.vue';
 import ModelInput from './ModelInput.vue';
@@ -26,10 +26,13 @@ const { t } = useAdminLanguage();
                 :required="required"
             />
             <slot name="identity" />
-            <label class="flex items-center gap-2 text-sm"
-                ><FormCheckbox v-model="copy.description_rich" :name="fieldName('description_rich')" value="true" />
-                {{ t('Descrizione in HTML', 'HTML description') }}</label
-            >
+            <FormSwitch
+                :model-value="!!copy.description_rich"
+                @update:model-value="copy.description_rich = $event"
+                :name="fieldName('description_rich')"
+                value="true"
+                :label="t('Descrizione in HTML', 'HTML description')"
+            />
             <RichEditor
                 :id="`${prefix}description`"
                 :name="fieldName('description')"

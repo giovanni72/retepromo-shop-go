@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormSwitch from '../../../components/FormSwitch.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, router, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -301,10 +302,7 @@ const canWrite = () => allowed('products.write');
                     :candidates="imageCandidates"
                     :primary="form.image_key"
                 />
-                <label class="flex w-fit items-center gap-2 text-sm">
-                    <FormCheckbox v-model="form.active" name="active" value="true" />
-                    Variante attiva
-                </label>
+                <FormSwitch v-model="form.active" name="active" value="true" label="Variante attiva" />
             </fieldset>
             <div class="flex items-center gap-4">
                 <Button

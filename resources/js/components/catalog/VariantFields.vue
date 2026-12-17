@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import Icon from '../Icon.vue';
-import FormCheckbox from '../FormCheckbox.vue';
+import FormSwitch from '../FormSwitch.vue';
 import MediaPicker from '../media/MediaPicker.vue';
 import { previewUrl } from '../../types/media';
 import type { CatalogOption } from '../../types/catalog';
@@ -212,11 +212,9 @@ function assign(files: string[]) {
                                 "
                             /><span v-else class="block">Non gestita</span></label
                         >
-                        <label class="flex items-center gap-2 text-xs xl:justify-center"
-                            ><FormCheckbox v-model="row.active" :disabled="!canWrite || row.remove" /><span
-                                class="xl:sr-only"
-                                >Attiva</span
-                            ></label
+                        <FormSwitch v-model="row.active" :disabled="!canWrite || row.remove" label="Attiva"
+                            ><span class="xl:sr-only">Attiva</span
+                            ><span class="sr-only"> variante {{ row.sku }}</span></FormSwitch
                         >
                         <button
                             v-if="canWrite"

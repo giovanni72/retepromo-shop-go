@@ -547,10 +547,12 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     </template>
                     <template #panel-commerce>
                         <Card title="Prezzo e disponibilità">
-                            <label class="flex w-fit items-center gap-2 text-sm"
-                                ><FormCheckbox v-model="form.manage_stock" name="manage_stock" value="true" /> Gestisci
-                                giacenza</label
-                            >
+                            <FormSwitch
+                                v-model="form.manage_stock"
+                                name="manage_stock"
+                                value="true"
+                                label="Gestisci giacenza"
+                            />
                             <div class="grid gap-3 md:grid-cols-2">
                                 <ModelInput
                                     v-model="form.minimum_quantity"

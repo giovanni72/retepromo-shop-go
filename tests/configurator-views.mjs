@@ -71,14 +71,15 @@ if (label) {
         const editor = '/admin/catalog/products/' + id;
         const commerce = editor + '?section=commerce#panel-commerce';
         await go(commerce);
-        const technique = page.getByRole('checkbox', { name: 'Serigrafia 1 colore', exact: true });
+        const technique = page.getByRole('switch', { name: 'Serigrafia 1 colore', exact: true });
         const codeField = page.locator('#product-print-code');
         assert.equal(await codeField.inputValue(), code);
         await codeField.selectOption('0');
         await page.locator('#product-print-minimum').waitFor({ state: 'detached' });
         await codeField.selectOption(code);
         assert.equal(await technique.isChecked(), true);
-        await technique.uncheck();
+        await technique.press('Space');
+        assert.equal(await technique.isChecked(), false);
         const minimum = page.locator('#product-print-minimum');
         await minimum.fill('2');
         await codeField.selectOption('0');

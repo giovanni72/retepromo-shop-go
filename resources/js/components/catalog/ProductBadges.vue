@@ -1,5 +1,6 @@
 <script setup lang="ts">
 defineProps<{ bestSeller: boolean; promo: boolean; detail?: boolean }>();
+const star = 'm12 1 3.4 7 7.6 1.1-5.5 5.4 1.3 7.5-6.8-3.6L5.2 22l1.3-7.5L1 9.1 8.6 8z';
 </script>
 
 <template>
@@ -14,15 +15,19 @@ defineProps<{ bestSeller: boolean; promo: boolean; detail?: boolean }>();
             :class="detail ? 'px-3 py-[5px] text-xs' : 'px-[9px] py-[3px] text-[10.5px]'"
         >
             <svg aria-hidden="true" viewBox="0 0 24 24" class="size-[1em] fill-[#ffd45c]">
-                <path d="m12 1 3.4 7 7.6 1.1-5.5 5.4 1.3 7.5-6.8-3.6L5.2 22l1.3-7.5L1 9.1 8.6 8z" />
+                <path :d="star" />
             </svg>
             Best seller
         </span>
         <span
             v-if="promo"
-            class="ml-auto rounded-full bg-[#cc5053]"
+            class="ml-auto inline-flex items-center gap-1 rounded-full bg-[#cc5053]"
             :class="detail ? 'px-3 py-[6px] text-sm' : 'px-[9px] py-1 text-[11.5px]'"
-            >Promo</span
         >
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="size-[1em] fill-[#ffd45c]">
+                <path :d="star" />
+            </svg>
+            Promo
+        </span>
     </div>
 </template>
