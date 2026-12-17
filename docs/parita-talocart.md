@@ -698,6 +698,14 @@ riutilizzate. Lo storico indica i percorsi delle immagini assenti. Una foto
 variante assente usa il comportamento della vetrina con l’immagine principale.
 Un errore di connessione sospende il lotto fino alla ripresa manuale.
 
+La coda `koala` usa Unique Jobs per negozio, lotto e slot. Il pannello e
+lo scheduler condividono la cache del negozio con i worker. Usare una cache
+condivisa tra processi, ad esempio `CACHE_STORE=database`. Ogni lotto ha uno
+slot per i dati e due per le immagini. Se un messaggio va perso, il blocco
+scade dopo 105 secondi per i dati o 12 minuti per le immagini. Lo scheduler
+ricontrolla ogni minuto i lotti attivi fermi da più di 30 secondi. I lotti
+in pausa richiedono la ripresa dal pannello.
+
 In **Categorie e marchi → Importa da Koala** si possono accodare i due lotti
 indipendenti. Le categorie sono lette da `ko_category` e
 `ko_category_description` e scritte in un’unica transazione, con gerarchia, ordine,

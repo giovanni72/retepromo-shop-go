@@ -116,6 +116,7 @@ func run() error {
 		return err
 	}
 	defer app.Close()
+	bootstrap.BindKoalaQueue(admin.Context(context.Background()), app.Context(context.Background()))
 
 	if env.Bool("SHOPS_ENABLED", false) {
 

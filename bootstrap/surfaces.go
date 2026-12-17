@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
+	"go.laravel.com/queue"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -28,6 +29,11 @@ import (
 	"app/support/storecontent"
 	"app/support/storefront"
 )
+
+// Admin has its own cache. Koala dispatches must use the same unique locks as the scheduler and workers.
+func BindKoalaQueue(admin, shop context.Context) {
+	services.From(admin).KoalaQueue = queue.From(shop)
+}
 
 func MountAdmin(app *laravel.Options, admin http.Handler) {
 	bare := app.Routes.Bare

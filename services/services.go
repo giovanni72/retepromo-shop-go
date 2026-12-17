@@ -7,6 +7,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/queue"
 
 	"app/internal/koalaprotocol"
 	"app/internal/shopmodules"
@@ -30,6 +31,8 @@ type Services struct {
 	PaymentGateways    map[string]paymentgateways.Gateway
 	SMTP               mails.SMTPStore
 	Koala              koalasource.Store
+	KoalaQueue         *queue.Queue
+	ManagedShopID      string
 	Updates            appupdates.Catalog
 	ErrorJournal       *errorjournal.Journal
 	ModuleKoala        *shopmodules.KoalaClient
@@ -47,6 +50,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	mode := env.String("SHOP_CONFIGURATOR", "auto")
 	services := Services{
 		SetupComplete: new(atomic.Bool),
+		ManagedShopID: env.String("MANAGED_SHOP", ""),
 		Managed:       env.String("MANAGED_SHOP", "") != "",
 		OwnerEmail:    env.String("SHOP_OWNER_EMAIL", ""), StoreName: env.String("APP_NAME", ""),
 		Configurator:    customization.New(mode),

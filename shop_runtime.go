@@ -87,6 +87,7 @@ func runShopRuntime() error {
 	if spec.Catalog != "" {
 		services.From(admin.Context(life)).Central = services.RemoteCatalog(spec.Catalog)
 	}
+	bootstrap.BindKoalaQueue(admin.Context(life), shop.Context(life))
 	pools := map[string]*sql.DB{"admin": db.From(admin.Context(life)).Pool(), "web": db.From(shop.Context(life)).Pool(), "worker": db.From(worker.Context(life)).Pool()}
 	if idle := env.Int("SHOPS_DB_IDLE_SECONDS", 0); idle > 0 {
 		for _, p := range pools {
