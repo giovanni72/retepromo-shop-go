@@ -7,7 +7,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const [dir, build = 'public/build'] = process.argv.slice(2);
 const manifest = JSON.parse(await readFile(join(build, 'manifest.json'), 'utf8'));
 
-function singleAxisProduct(html, kind) {
+function singleAxisProduct(html, kind, configure = () => {}) {
     return html.replace(
         /(<script data-page="app" type="application\/json">)(.*?)(<\/script>)/s,
         (_, start, json, end) => {
@@ -18,6 +18,7 @@ function singleAxisProduct(html, kind) {
             props.axes = [{ ...axis, position: 1 }];
             props.selection.values = [props.selection.values[index]];
             for (const variant of props.variants) variant.value_ids = [variant.value_ids[index]];
+            configure(props);
             return start + JSON.stringify(data) + end;
         },
     );
@@ -83,10 +84,17 @@ try {
                     assert.equal(await table.locator('tbody td').count(), 4);
                     assert.equal(await table.locator('input').count(), 2);
                     const blue = table.getByRole('spinbutton', { name: 'Quantità Blu / L' });
+                    await blue.fill('101');
+                    assert.equal(await blue.inputValue(), '100');
+                    assert.ok(await table.getByText('Limite raggiunto · 100').isVisible());
                     await blue.fill('4');
+                    assert.equal(await table.getByText('Limite raggiunto · 100').count(), 0);
                     await page.setViewportSize({ width: 390, height: 844 });
                     await table.waitFor({ state: 'detached' });
                     assert.equal(await wizard.getByRole('spinbutton').inputValue(), '4');
+                    await wizard.getByRole('spinbutton').fill('120');
+                    assert.equal(await wizard.getByRole('spinbutton').inputValue(), '100');
+                    assert.ok(await wizard.getByText('Limite raggiunto · 100').isVisible());
                     await wizard.getByRole('spinbutton').fill('6');
                     await page.setViewportSize({ width: 1440, height: 1000 });
                     assert.equal(await blue.inputValue(), '6');
@@ -112,6 +120,27 @@ try {
                             '5',
                         ]);
                     }
+                    navigationHtml = singleAxisProduct(document, 'color', (props) => {
+                        props.packs = 6;
+                        props.firstQuantity = 6;
+                        props.configurator.in_cart_by_variant = {
+                            [props.variants[0].id]: 12,
+                            [props.variants[1].id]: 96,
+                        };
+                    });
+                    await page.reload();
+                    await wizard.getByRole('button', { name: /Fornitura neutra/ }).click();
+                    const input = wizard.getByRole('spinbutton', { name: 'Quantità Blu' });
+                    await input.fill('90');
+                    assert.equal(await input.inputValue(), '84');
+                    assert.ok(await wizard.getByRole('spinbutton', { name: 'Quantità Nero' }).isDisabled());
+                    navigationHtml = singleAxisProduct(document, 'color', (props) => {
+                        delete props.configurator.stock_by_variant;
+                    });
+                    await page.reload();
+                    await wizard.getByRole('button', { name: /Fornitura neutra/ }).click();
+                    await input.fill('150');
+                    assert.equal(await input.inputValue(), '150');
                 }
             } else {
                 const group = page.locator('aside details').filter({ hasText: 'Personalizzazioni' });

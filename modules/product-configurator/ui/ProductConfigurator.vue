@@ -4,6 +4,7 @@ import { useImagePreview } from '@/components/useImagePreview';
 import { useVersion } from './version';
 import ConfiguredCartButton from './ConfiguredCartButton.vue';
 import { positionImage } from './positionImages';
+import QuantityInput from './QuantityInput.vue';
 import QuantityTable from './QuantityTable.vue';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import type { ConfiguratorData, ProductQuote, QuoteAxis, QuoteOption, QuotePrices, QuoteVariant } from './productQuote';
@@ -483,6 +484,7 @@ function restart() {
                                 :size-axis="tableAxis"
                                 :variants="variants"
                                 :stock="catalog.stock_by_variant"
+                                :in-cart="catalog.in_cart_by_variant"
                                 :first-quantity="firstQuantity"
                                 :packs="packs"
                                 :pieces="pieces"
@@ -580,41 +582,16 @@ function restart() {
                                                 {{ labelFor(v) }}
                                             </span>
                                             <span v-else>{{ labelFor(v) }}</span>
-                                            <input
-                                                v-model.number="quantities[v.id]"
+                                            <QuantityInput
+                                                v-model="quantities[v.id]"
                                                 :aria-label="t('Quantità', 'Quantity') + ' ' + labelFor(v, true)"
-                                                :aria-describedby="
-                                                    catalog.stock_by_variant?.[v.id] != null
-                                                        ? uid + '-stock-' + v.id
-                                                        : undefined
-                                                "
-                                                :disabled="!v.available"
-                                                type="number"
-                                                inputmode="numeric"
-                                                min="0"
-                                                max="999999"
-                                                :step="packs"
-                                                :placeholder="
-                                                    v.available || catalog.stock_by_variant?.[v.id]
-                                                        ? t('Quantità', 'Quantity')
-                                                        : t('Esaurito', 'Sold out')
-                                                "
-                                                class="form-field text-center tabular-nums"
+                                                :stock="catalog.stock_by_variant?.[v.id]"
+                                                :in-cart="catalog.in_cart_by_variant?.[v.id]"
+                                                :available="v.available"
+                                                :first-quantity="firstQuantity"
+                                                :packs="packs"
+                                                :locale="locale"
                                             />
-                                            <span
-                                                v-if="catalog.stock_by_variant?.[v.id] != null"
-                                                :id="uid + '-stock-' + v.id"
-                                                class="font-medium tabular-nums"
-                                                :class="v.available ? 'text-emerald-700' : 'text-zinc-600'"
-                                            >
-                                                {{ t('In magazzino', 'In stock') }} {{ catalog.stock_by_variant[v.id] }}
-                                                <span
-                                                    v-if="!v.available && catalog.stock_by_variant[v.id] > 0"
-                                                    class="block"
-                                                >
-                                                    {{ t('Minimo', 'Minimum') }} {{ firstQuantity }}
-                                                </span>
-                                            </span>
                                         </label>
                                     </div>
                                 </div>

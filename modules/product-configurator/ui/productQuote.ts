@@ -5,6 +5,7 @@ export type QuoteVariant = { id: number; sku: string; value_ids: number[]; avail
 export type ConfiguratorData = {
     quantity_layout?: 'swatches' | 'table';
     stock_by_variant?: Record<number, number>;
+    in_cart_by_variant?: Record<number, number>;
     minimum: number | null;
     sample_sku: string;
     examples: { quantity: number; neutral: number; printed: number | null; technique?: string; position?: string }[];

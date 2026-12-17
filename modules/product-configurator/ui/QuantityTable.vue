@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import { computed } from 'vue';
+import QuantityInput from './QuantityInput.vue';
 import ColorSwatch from '@/components/catalog/ColorSwatch.vue';
 import { compareValues } from '@/components/catalog/sizes';
 import type { OptionValue } from '@/types/catalog';
@@ -11,6 +12,7 @@ const props = defineProps<{
     sizeAxis: QuoteAxis;
     variants: QuoteVariant[];
     stock?: Record<number, number>;
+    inCart?: Record<number, number>;
     packs: number;
     firstQuantity: number;
     pieces: number;
@@ -22,7 +24,7 @@ const emit = defineEmits<{
     hide: [];
     activate: [id: number];
 }>();
-const uid = useId();
+
 const t = (it: string, en: string) => (props.locale === 'en' ? en : it);
 const sizes = computed(() => [...(props.sizeAxis.values ?? [])].sort((a, b) => compareValues(a, b, props.locale)));
 const rows = computed(() => {
@@ -86,33 +88,19 @@ const rows = computed(() => {
                                   : 'bg-white'
                         "
                     >
-                        <template v-if="variant">
-                            <input
-                                v-model.number="quantities[variant.id]"
-                                type="number"
-                                inputmode="numeric"
-                                min="0"
-                                max="999999"
-                                :step="packs"
-                                :disabled="!variant.available"
-                                :aria-label="t('Quantità', 'Quantity') + ' ' + color.name + ' / ' + size.name"
-                                :aria-describedby="count != null ? uid + '-stock-' + variant.id : undefined"
-                                :placeholder="count == null ? '0' : String(count)"
-                                @focus="emit('activate', color.id)"
-                            />
-                            <span
-                                v-if="count != null"
-                                :id="uid + '-stock-' + variant.id"
-                                :class="{ 'sr-only': !variant.available && count === 0 }"
-                                class="stock text-[0.6875rem] leading-tight font-medium text-slate-600"
-                            >
-                                <span v-if="!variant.available && count > 0">
-                                    <span class="sr-only">{{ count }} {{ t('in magazzino', 'in stock') }}</span>
-                                    Min. {{ firstQuantity }}
-                                </span>
-                                <span v-else>{{ t('Mag.', 'Stock') }} {{ count }}</span>
-                            </span>
-                        </template>
+                        <QuantityInput
+                            v-if="variant"
+                            table
+                            v-model="quantities[variant.id]"
+                            :stock="count"
+                            :in-cart="inCart?.[variant.id]"
+                            :available="variant.available"
+                            :first-quantity="firstQuantity"
+                            :packs="packs"
+                            :locale="locale"
+                            :aria-label="t('Quantità', 'Quantity') + ' ' + color.name + ' / ' + size.name"
+                            @focus="emit('activate', color.id)"
+                        />
                         <span v-else class="text-xl text-slate-400" :aria-label="t('Variante assente', 'No variant')"
                             >–</span
                         >
@@ -160,37 +148,5 @@ td {
 td:focus-within {
     box-shadow: inset 0 0 0 2px #1473ae;
     background: #eff8ff;
-}
-input {
-    width: 4rem;
-    min-width: 0;
-    appearance: textfield;
-    outline: none;
-    text-align: center;
-    font-size: 1.125rem;
-    font-weight: 600;
-    height: 2rem;
-    color: #0a557d;
-}
-input::-webkit-inner-spin-button,
-input::-webkit-outer-spin-button {
-    appearance: none;
-}
-input::placeholder {
-    color: #a4afbd;
-}
-.stock {
-    display: block;
-    overflow-wrap: anywhere;
-}
-input:enabled:placeholder-shown:not(:focus) + .stock {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-}
-input:focus::placeholder {
-    color: transparent;
 }
 </style>

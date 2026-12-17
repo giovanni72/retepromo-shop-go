@@ -2,6 +2,7 @@ package products
 
 import (
 	"context"
+	"errors"
 
 	protocol "app/internal/configprotocol"
 	"app/services"
@@ -21,11 +22,12 @@ type priceExample struct {
 	Position  string `json:"position,omitempty"`
 }
 type configuratorData struct {
-	QuantityLayout string         `json:"quantity_layout"`
-	StockByVariant map[int64]int  `json:"stock_by_variant,omitempty"`
-	Minimum        *int           `json:"minimum"`
-	SampleSKU      string         `json:"sample_sku"`
-	Examples       []priceExample `json:"examples"`
+	QuantityLayout  string         `json:"quantity_layout"`
+	StockByVariant  map[int64]int  `json:"stock_by_variant,omitempty"`
+	InCartByVariant map[int64]int  `json:"in_cart_by_variant,omitempty"`
+	Minimum         *int           `json:"minimum"`
+	SampleSKU       string         `json:"sample_sku"`
+	Examples        []priceExample `json:"examples"`
 }
 
 func quoteExamples(ctx context.Context, p product, variants []variant, tariff fiscal.Tariff, owner cart.Owner, group customergroups.Group) (*configuratorData, error) {
@@ -37,7 +39,17 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 	if err != nil {
 		return nil, err
 	}
-	existing, err := owner.QuantityForPreview(ctx, group, p.ID)
+	var existing int64
+	var inCart map[int64]int
+	if p.ManageStock {
+		_, inCart, err = owner.ConfigurationCapacity(ctx, p.ID)
+		for _, quantity := range inCart {
+			existing += int64(quantity)
+		}
+	}
+	if !p.ManageStock || errors.Is(err, cart.ErrMergeLimit) {
+		existing, err = owner.QuantityForPreview(ctx, group, p.ID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -65,6 +77,7 @@ func quoteExamples(ctx context.Context, p product, variants []variant, tariff fi
 	}
 	data := &configuratorData{QuantityLayout: settings.QuantityLayout, Minimum: result.Minimum, SampleSKU: sample.SKU, Examples: []priceExample{}}
 	if p.ManageStock {
+		data.InCartByVariant = inCart
 		data.StockByVariant = make(map[int64]int, len(variants))
 		for _, v := range variants {
 			data.StockByVariant[v.ID] = v.Stock
