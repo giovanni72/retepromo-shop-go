@@ -14,6 +14,10 @@ type PruneMedia struct {
 }
 
 func (*PruneMedia) Name() string { return "media:prune" }
+func (*PruneMedia) Isolation([]string) console.Isolation {
+	return console.Isolation{Always: true}
+}
+
 func (*PruneMedia) Description() string {
 	return "Ripulisce i file tecnici non utilizzati da almeno 24 ore"
 }

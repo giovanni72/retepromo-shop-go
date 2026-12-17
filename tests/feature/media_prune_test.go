@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
@@ -181,4 +182,23 @@ func (source *pauseBeforeMediaWrite) Read(buf []byte) (int, error) {
 		<-source.resume
 	})
 	return source.reader.Read(buf)
+}
+
+func TestMediaCommandsSkipOverlappingRuns(t *testing.T) {
+	shop := tests.New(t, laraveltest.Env(map[string]string{"CATALOG_MEDIA_ROOT": t.TempDir(), "CACHE_STORE": "database"}))
+	ctx := shop.Context()
+	for _, name := range []string{"media:prune", "media:acquire", "media:build-responsive"} {
+		// Simulate a first CLI process holding the Laravel 0.4 command lock.
+		lock := cache.Lock(fmt.Sprintf("framework/command:%d:%s", len(name), name), time.Hour)
+		if held, err := lock.Acquire(ctx); err != nil || !held {
+			t.Fatalf("%s: %v, %v", name, held, err)
+		}
+		shop.Command(name).AssertSuccessful().AssertOutputContains("[" + name + "] command is already running")
+		shop.Command(name + " --isolated=12").AssertExitCode(12)
+		if released, err := lock.Release(ctx); err != nil || !released {
+			t.Fatalf("%s release: %v, %v", name, released, err)
+		}
+	}
+	shop.Command("media:prune --dry-run").AssertSuccessful().AssertOutputContains("File da eliminare: 0")
+	shop.Command("media:build-responsive").AssertSuccessful().AssertOutputContains("Immagini elaborate: 0")
 }

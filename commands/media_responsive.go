@@ -15,6 +15,10 @@ type BuildResponsiveMedia struct {
 }
 
 func (*BuildResponsiveMedia) Name() string { return "media:build-responsive" }
+func (*BuildResponsiveMedia) Isolation([]string) console.Isolation {
+	return console.Isolation{Always: true}
+}
+
 func (*BuildResponsiveMedia) Description() string {
 	return "Genera le copie responsive mancanti dalle immagini originali"
 }

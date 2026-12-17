@@ -132,6 +132,12 @@ laravel media:acquire
 laravel media:acquire --directory Catalogo/Schede --dry-run
 ```
 
+I comandi `media:acquire`, `media:prune` e `media:build-responsive` usano
+un blocco per comando, anche nelle simulazioni e per i singoli file. Con la
+cache condivisa, un secondo avvio dello stesso comando viene saltato. Per
+distinguerlo da un completamento negli script usa `--isolated=12` (uscita 12).
+Il blocco scade dopo un’ora se il processo non lo rilascia.
+
 Lo scheduler ripulisce ogni ora i residui tecnici dello storage che hanno
 almeno 24 ore. Gli originali registrati, i file nel cestino e i sorgenti
 nella cartella `library` restano disponibili. Usa `laravel media:prune --dry-run`

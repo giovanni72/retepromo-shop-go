@@ -25,7 +25,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("media:run-maintenance", media.RunMaintenance).EveryMinute()
 	// Scheduled CLI subprocesses would inherit the central shop environment.
 	if svc.Managed {
-		s.Call("media:prune", func(ctx context.Context) error { _, err := media.Prune(ctx, false); return err }).Hourly()
+		s.Call("media:prune", func(ctx context.Context) error { _, err := media.Prune(ctx, false); return err }).Hourly().WithoutOverlapping()
 	} else {
 		s.Command("media:prune").Hourly()
 	}

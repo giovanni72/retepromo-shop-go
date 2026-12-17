@@ -15,6 +15,10 @@ type AcquireMedia struct {
 }
 
 func (*AcquireMedia) Name() string { return "media:acquire" }
+func (*AcquireMedia) Isolation([]string) console.Isolation {
+	return console.Isolation{Always: true}
+}
+
 func (*AcquireMedia) Description() string {
 	return "Acquisisce immagini e documenti dalla cartella library dello storage"
 }
