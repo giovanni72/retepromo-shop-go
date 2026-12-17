@@ -3,7 +3,7 @@ import Icon from './Icon.vue';
 import type { IconName } from './icons';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'cielo' | 'sabbia';
-type ButtonStyle = ButtonVariant | 'text' | 'danger-text';
+type ButtonStyle = ButtonVariant | 'danger' | 'text' | 'danger-text';
 
 withDefaults(
     defineProps<{
@@ -22,6 +22,7 @@ const variants: Record<ButtonStyle, string> = {
     secondary: 'border-zinc-300 bg-white text-zinc-800 enabled:hover:bg-zinc-50 focus-visible:outline-zinc-400',
     cielo: 'border-transparent bg-cielo-200 text-cielo-900 enabled:hover:bg-cielo-300 focus-visible:outline-cielo-700',
     sabbia: 'border-transparent bg-sabbia-200 text-sabbia-900 enabled:hover:bg-sabbia-300 focus-visible:outline-sabbia-700',
+    danger: 'border-transparent bg-red-700 text-white enabled:hover:bg-red-800 focus-visible:outline-red-700',
 };
 
 const sizes = {

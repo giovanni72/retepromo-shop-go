@@ -10,8 +10,11 @@ import Card from '../../components/Card.vue';
 import CatalogPager from '../../components/catalog/CatalogPager.vue';
 import DataTable, { type DataTableColumn } from '../../components/DataTable.vue';
 import Dropdown, { type DropdownItem } from '../../components/Dropdown.vue';
+import EmptyState from '../../components/EmptyState.vue';
 import FormInput from '../../components/FormInput.vue';
 import FormSelect from '../../components/FormSelect.vue';
+import PageHeader from '../../components/PageHeader.vue';
+import SegmentedControl from '../../components/SegmentedControl.vue';
 import Tabs, { type TabItem } from '../../components/Tabs.vue';
 import { toast } from '../../components/toast';
 import Tooltip from '../../components/Tooltip.vue';
@@ -117,11 +120,66 @@ const productTabs = computed<TabItem[]>(() => [
     { id: 'variants', label: 'Varianti', icon: 'cart', count: productVariants.length },
     { id: 'delete', label: 'Eliminazione', disabled: true },
 ]);
+const priceMode = ref('discount');
+const priceModes = [
+    { value: 'discount', label: 'Sconto', icon: 'trend-down', description: 'Riduce il prezzo di listino' },
+    { value: 'markup', label: 'Ricarico', icon: 'trend-up', description: 'Aumenta il prezzo di listino' },
+] as const;
+const viewMode = ref('grid');
 const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 </script>
 
 <template>
     <Head title="Componenti" />
+
+    <Card title="Intestazione pagina" description="Titolo, badge, descrizione e azioni di una scheda." icon="document">
+        <PageHeader
+            title="Rivenditori"
+            back-href="/admin/components"
+            back-label="Gruppi clienti"
+            description="Prezzi riservati ai rivenditori con sconti per quantità."
+        >
+            <template #badges>
+                <Badge variant="primary" dot>Predefinito</Badge>
+                <Badge variant="cielo" dot>Fasce attive</Badge>
+            </template>
+            <template #actions>
+                <Button variant="secondary" icon="pencil">Modifica</Button>
+                <Button icon="check">Salva</Button>
+            </template>
+        </PageHeader>
+    </Card>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+        <Card title="Controllo segmentato" icon="sliders">
+            <SegmentedControl v-model="priceMode" label="Tipo di variazione" :options="[...priceModes]" />
+            <SegmentedControl
+                v-model="viewMode"
+                label="Vista"
+                :options="[
+                    { value: 'grid', label: 'Griglia', icon: 'dashboard' },
+                    { value: 'list', label: 'Elenco', icon: 'list' },
+                ]"
+            />
+        </Card>
+        <Card title="Stato vuoto" icon="layers">
+            <EmptyState icon="layers" title="Nessuna fascia" description="Aggiungi una fascia per iniziare.">
+                <Button variant="secondary" icon="plus">Aggiungi fascia</Button>
+            </EmptyState>
+        </Card>
+    </div>
+
+    <Card
+        title="Zona pericolosa"
+        description="Card con tono di pericolo per azioni irreversibili."
+        icon="trash"
+        tone="danger"
+    >
+        <div class="flex flex-wrap items-center gap-3">
+            <Button variant="danger" icon="trash">Elimina</Button>
+            <Button variant="danger-text">Annulla ordine</Button>
+        </div>
+    </Card>
 
     <Card title="Pulsanti">
         <div class="grid gap-5 divide-y divide-zinc-100">
@@ -222,6 +280,7 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
     <Card title="Avvisi">
         <div class="grid gap-3">
             <Alert>Per installare i moduli configura il registro sul server.</Alert>
+            <Alert tone="success">Gruppo cliente salvato.</Alert>
             <Alert tone="warning">Il caricamento dei pacchetti non è disponibile al momento.</Alert>
             <Alert tone="error">
                 <strong class="font-semibold">Operazione non riuscita</strong>
@@ -338,6 +397,8 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                 error="Inserisci un indirizzo email valido."
             />
             <FormInput id="example-input-disabled" label="Codice cliente" value="CL-001" disabled />
+            <FormInput id="example-input-suffix" label="Sconto" suffix="%" inputmode="decimal" value="12,50" />
+            <FormInput id="example-input-quantity" label="Quantità minima" suffix="pz" type="number" value="10" />
         </div>
     </Card>
 
