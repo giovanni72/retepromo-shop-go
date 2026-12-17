@@ -76,6 +76,17 @@ func (c *Customer) CanUseAccount() bool {
 	return c != nil && (c.EmailVerifiedAt != nil || c.EmailVerificationExempt)
 }
 
+type CustomerAddress struct {
+	ID         int64     `json:"id"`
+	CustomerID int64     `json:"customer_id"`
+	Customer   *Customer `json:"customer,omitzero" model:"belongs_to"`
+}
+
+// Keep the ownership constraint when projecting dynamic shipping fields.
+func CustomerAddresses(customerID int64) *db.Query {
+	return model.Query[CustomerAddress]().WhereBelongsTo(&Customer{ID: customerID}).Select()
+}
+
 type CustomerUsers struct {
 	auth.ModelUsers[Customer]
 }

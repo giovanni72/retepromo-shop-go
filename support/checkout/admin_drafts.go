@@ -139,7 +139,7 @@ func LoadCustomerDetails(ctx context.Context, id int64) (Details, error) {
 	if err != nil {
 		return Details{}, err
 	}
-	address, err := db.Table("customer_addresses").WhereEq("customer_id", id).OrderByDesc("is_default").OrderBy("id").
+	address, err := models.CustomerAddresses(id).OrderByDesc("is_default").OrderBy("id").
 		SelectRaw("to_jsonb(customer_addresses)").First[db.JSON[map[string]any]](ctx)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Details{}, err

@@ -34,7 +34,7 @@ func UseSavedAddress(ctx context.Context, actor models.Customer, addressID int64
 		if !customer.Active || !customer.CanUseAccount() || customer.AccessVersion != actor.AccessVersion {
 			return &web.Error{Status: http.StatusForbidden}
 		}
-		address, err := db.Table("customer_addresses").WhereEq("customer_id", customer.ID).
+		address, err := models.CustomerAddresses(customer.ID).
 			SelectRaw("to_jsonb(customer_addresses)").SharedLock().Find[db.JSON[map[string]any]](ctx, addressID)
 		if err != nil {
 			return err

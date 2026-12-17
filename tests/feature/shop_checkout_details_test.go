@@ -79,7 +79,10 @@ func TestAddressBookAppliesSavedAddressWithoutOverwritingOrderDetails(t *testing
 	buyer.PostJSON("/cart/items", map[string]any{"product_id": product, "quantity": 1}).AssertRedirect("/cart?country=IT")
 	revision := buyer.Get(book).Prop[int64]("cartRevision")
 	payload := map[string]any{"cart_revision": revision}
-	buyer.Get("/en/checkout").AssertProp("detailsAddress", primary).AssertProp("detailsSaved", false)
+	buyer.Get("/en/checkout").AssertProp("detailsAddress", primary).AssertProp("detailsSaved", false).
+		AssertPropCount("addresses", 3).AssertDontSee("Via Riservata")
+	buyer.Get(fmt.Sprintf("/en/checkout/addresses/%d", foreign)).AssertNotFound()
+	buyer.Get(fmt.Sprintf("/en/checkout/addresses/%d", secondary)).AssertOK().AssertJSONPath("shipping_street", "Via Appia")
 	buyer.PostJSON(use(foreign), payload).AssertNotFound()
 	buyer.PostJSON(use(abroad), payload).AssertUnprocessable().
 		AssertJSONPath("errors.address.0", "This address is in an unavailable shipping country.")

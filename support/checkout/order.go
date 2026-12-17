@@ -42,7 +42,7 @@ type Address struct {
 }
 
 func Addresses(ctx context.Context, customerID int64) ([]Address, error) {
-	return db.Table("customer_addresses").WhereEq("customer_id", customerID).
+	return models.CustomerAddresses(customerID).
 		Select("id", "label", "is_default").SelectRaw("shipping_country AS country, shipping_street AS street, shipping_city AS city").
 		SelectRaw("to_jsonb(customer_addresses) AS data").
 		OrderByDesc("is_default").OrderBy("id").Get[Address](ctx)
@@ -107,7 +107,7 @@ func SnapshotFor(ctx context.Context, customer models.Customer, selection Select
 	if selection.AddressID < 1 {
 		return Snapshot{}, catalog.Invalid("address", shoplocale.Text(ctx, "Scegli un indirizzo del tuo account.", "Select an address from your account."))
 	}
-	address, err := db.Table("customer_addresses").WhereEq("customer_id", customer.ID).WhereEq("id", selection.AddressID).
+	address, err := models.CustomerAddresses(customer.ID).WhereEq("id", selection.AddressID).
 		SelectRaw("to_jsonb(customer_addresses)").First[db.JSON[map[string]any]](ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Snapshot{}, catalog.Invalid("address", shoplocale.Text(ctx, "Scegli un indirizzo del tuo account.", "Select an address from your account."))
@@ -291,7 +291,7 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 			details = &validated
 			addressCountry = details.Shipping["shipping_country"]
 		} else {
-			addressCountry, err = db.Table("customer_addresses").WhereEq("customer_id", customer.ID).
+			addressCountry, err = models.CustomerAddresses(customer.ID).
 				WhereEq("id", review.Selection.AddressID).SharedLock().Value[string](ctx, "shipping_country")
 			if errors.Is(err, sql.ErrNoRows) {
 				return "", staleReview(ctx)

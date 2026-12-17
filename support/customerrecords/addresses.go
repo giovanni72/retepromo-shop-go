@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/models"
 	"app/support/customerfields"
 )
 
@@ -46,12 +47,12 @@ func (f *AddressForm) Rules() validation.Rules {
 }
 
 func (editor Editor) Addresses(ctx context.Context) ([]Address, error) {
-	return addressTable.WhereEq("customer_id", editor.CustomerID).
+	return models.CustomerAddresses(editor.CustomerID).
 		Select("id", "label", "is_default", "revision").OrderByDesc("is_default").OrderBy("id").Get[Address](ctx)
 }
 
 func (editor Editor) Address(ctx context.Context, id int64) (Address, error) {
-	return addressTable.WhereEq("customer_id", editor.CustomerID).
+	return models.CustomerAddresses(editor.CustomerID).
 		Select("id", "label", "is_default", "revision").SelectRaw("to_jsonb(customer_addresses) AS data").Find[Address](ctx, id)
 }
 
@@ -61,7 +62,7 @@ func (editor Editor) SaveAddress(ctx context.Context, id int64, form AddressForm
 		if err != nil {
 			return err
 		}
-		owned := addressTable.WhereEq("customer_id", editor.CustomerID)
+		owned := models.CustomerAddresses(editor.CustomerID)
 		if id != 0 {
 			revision, err := owned.WhereEq("id", id).Value[int64](ctx, "revision")
 			if err != nil {
@@ -111,7 +112,7 @@ func (editor Editor) DeleteAddress(ctx context.Context, id int64, expected *int6
 		if _, err := editor.lock(ctx); err != nil {
 			return err
 		}
-		owned := addressTable.WhereEq("customer_id", editor.CustomerID).WhereEq("id", id)
+		owned := models.CustomerAddresses(editor.CustomerID).WhereEq("id", id)
 		revision, err := owned.Value[int64](ctx, "revision")
 		if err != nil {
 			return err

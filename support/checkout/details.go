@@ -251,7 +251,7 @@ func AccountDetails(ctx context.Context, customer models.Customer, policy custom
 	if err != nil {
 		return Details{}, err
 	}
-	address, err := db.Table("customer_addresses").WhereEq("customer_id", customer.ID).WhereEq("is_default", true).
+	address, err := models.CustomerAddresses(customer.ID).WhereEq("is_default", true).
 		SelectRaw("to_jsonb(customer_addresses)").First[db.JSON[map[string]any]](ctx)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Details{}, err
@@ -287,7 +287,7 @@ func AddressDetails(ctx context.Context, customer models.Customer, id int64) (ma
 	if err != nil {
 		return nil, err
 	}
-	address, err := db.Table("customer_addresses").WhereEq("customer_id", customer.ID).
+	address, err := models.CustomerAddresses(customer.ID).
 		SelectRaw("to_jsonb(customer_addresses)").Find[db.JSON[map[string]any]](ctx, id)
 	if err != nil {
 		return nil, err
