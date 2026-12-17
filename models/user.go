@@ -71,6 +71,10 @@ func (AdminUsers) FindForLogin(ctx context.Context, email string) (*User, error)
 	return auth.Found(&user, err)
 }
 
+func (u AdminUsers) FindByEmail(ctx context.Context, email string) (*User, error) {
+	return u.FindForLogin(ctx, email)
+}
+
 var ErrAdminCredentialsChanged = errors.New("le credenziali dell’amministratore sono cambiate")
 
 func (AdminUsers) UpdatePassword(ctx context.Context, user *User, hashed string) error {

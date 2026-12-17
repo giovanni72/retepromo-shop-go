@@ -13,6 +13,7 @@ Consult the installed framework docs (locate via `.agents/skills/writing-laravel
 - Both user types implement `auth.Authenticatable` with value receivers (`AuthIdentifier`, `AuthPassword`, `AuthRememberToken`); `Customer` also implements `auth.MustVerifyEmail` (`HasVerifiedEmail`, `EmailForVerification`). `AuthIdentifier` must stay `strconv.FormatInt(ID, 10)` or existing sessions and remember cookies stop matching. Always keep `json:"-"` on `Password` and `RememberToken` (and any other secret fields) so they never leak into Inertia props or JSON responses.
 - Retrieve the signed-in user with `models.CurrentUser(r)` or `models.CurrentCustomer(r)` (both return `nil` for guests). Protect route groups with auth middleware—don't hand-roll session checks inside handlers.
 - Name core auth routes (such as `.Name("login")`) so guest redirects, password resets, and email verification links resolve to the right URLs.
+- In custom providers, implement `FindByEmail` for password resets. Since this app uses email to sign in, delegate to `FindForLogin` to reuse account eligibility checks.
 - Apply rate limiting to login, password reset, and verification endpoints.
 
 ## Authorization & Policies

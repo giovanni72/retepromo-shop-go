@@ -14,7 +14,7 @@ func Update(r *web.Request) *web.Response {
 		CurrentPassword string `json:"current_password"`
 		Password        string `json:"password"`
 	}
-	if err := r.ValidateInInto("accountPassword", &form,
+	if err := r.ValidateIntoBag("accountPassword", &form,
 		rule.Field(&form.CurrentPassword, rule.Required.Message(adminaccess.Text(r, "Inserisci la password attuale.", "Enter your current password.")), rule.Max(1024)),
 		rule.Field(&form.Password,
 			rule.Required.Message(adminaccess.Text(r, "Inserisci la nuova password.", "Enter your new password.")),

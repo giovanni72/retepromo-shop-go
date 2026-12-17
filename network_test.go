@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -635,9 +636,22 @@ func TestShopNetwork(t *testing.T) {
 	request("uno.central.test", "/admin/catalog/import/koala", nil, 404)
 	n.Close()
 	// Simulate the previous release on one shop, and a newer unknown schema on another.
+	pendingMigrations := []string{
+		"2026_12_13_000109_admin_product_indexes",
+		"2026_12_15_000110_shared_catalog",
+		"2026_12_15_000111_catalog_image_grants",
+		"2026_12_15_000112_central_brands",
+		"2026_12_15_000113_central_colors",
+		"2026_12_17_000114_configurator_quantity_layout",
+	}
 	downgrade := func() {
-		_, err = tenant.Exec(ctx, `DROP TABLE catalog_image_grants, catalog_central_brands, catalog_central_links; ALTER TABLE catalog_brand_colors DROP COLUMN from_central; DROP INDEX catalog_products_admin_name,catalog_products_admin_search,catalog_products_translations_name_search,catalog_variants_inactive_sku_search;
- DELETE FROM migrations WHERE migration IN ('2026_12_13_000109_admin_product_indexes','2026_12_15_000110_shared_catalog','2026_12_15_000111_catalog_image_grants','2026_12_15_000112_central_brands','2026_12_15_000113_central_colors')`)
+		_, err = tenant.Exec(ctx, `
+ALTER TABLE shop_checkout_settings DROP COLUMN quantity_layout;
+DROP TABLE catalog_image_grants, catalog_central_brands, catalog_central_links;
+ALTER TABLE catalog_brand_colors DROP COLUMN from_central;
+DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_products_translations_name_search, catalog_variants_inactive_sku_search`)
+		check(err)
+		_, err = tenant.Exec(ctx, "DELETE FROM migrations WHERE migration = ANY($1)", pendingMigrations)
 		check(err)
 	}
 	downgrade()
@@ -664,7 +678,7 @@ func TestShopNetwork(t *testing.T) {
 	restart()
 	reports := n.List(ctx)
 	updated := reports[0].Database
-	if updated.Added != 5 || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
+	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
 	}
 	backup := filepath.Join(env.String("SHOPS_ROOT", ""), reports[0].ID, "backups", updated.Backup)
@@ -691,7 +705,7 @@ func TestShopNetwork(t *testing.T) {
 		}
 	}
 	events := history("?domain=assistito.test&outcome=updated").Entries
-	if len(events) != 1 || events[0].Report.Backup != updated.Backup || events[0].Target != len(migrations.All) || len(events[0].Report.Migrations) != 5 || events[0].Report.Migrations[4] != "2026_12_15_000113_central_colors" || events[0].Report.Migrations[0] != "2026_12_13_000109_admin_product_indexes" {
+	if len(events) != 1 || events[0].Report.Backup != updated.Backup || events[0].Target != len(migrations.All) || !slices.Equal(events[0].Report.Migrations, pendingMigrations) {
 		t.Fatal("aggiornamento perso al riavvio", events)
 	}
 	failures := history("?outcome=failed").Entries
@@ -724,7 +738,7 @@ func TestShopNetwork(t *testing.T) {
 	env = env.With(map[string]string{"APP_URL": "http://localhost:8000", "SHOPS_SKIP_LOCAL_BACKUP": "true"})
 	t.Setenv("PATH", t.TempDir())
 	restart()
-	if local := n.List(ctx)[0].Database; local.Added != 5 || local.Backup != "" || local.Failure != "" {
+	if local := n.List(ctx)[0].Database; local.Added != len(pendingMigrations) || local.Backup != "" || local.Failure != "" {
 		t.Fatal("ripresa locale senza backup", local)
 	}
 	var preserved bool

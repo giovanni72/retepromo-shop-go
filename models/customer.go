@@ -90,6 +90,10 @@ func (CustomerUsers) FindForLogin(ctx context.Context, email string) (*Customer,
 	return auth.Found(&customer, err)
 }
 
+func (u CustomerUsers) FindByEmail(ctx context.Context, email string) (*Customer, error) {
+	return u.FindForLogin(ctx, email)
+}
+
 type passwordVersionKey struct{}
 
 var ErrCustomerAccessChanged = errors.New("customer access changed")

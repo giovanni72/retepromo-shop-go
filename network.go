@@ -231,6 +231,9 @@ func (l *initialAccessLimit) FindForLogin(ctx context.Context, email string) (*m
 	}
 	return u, e
 }
+func (l *initialAccessLimit) FindByEmail(ctx context.Context, email string) (*models.User, error) {
+	return l.FindForLogin(ctx, email)
+}
 func (l *initialAccessLimit) Find(ctx context.Context, id string) (*models.User, error) {
 	u, e := l.AdminUsers.Find(ctx, id)
 	if !l.allowed(u) {

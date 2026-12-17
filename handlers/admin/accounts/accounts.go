@@ -29,7 +29,7 @@ func Update(r *web.Request) *web.Response {
 		Email           string `json:"email" transform:"lowercase"`
 		CurrentPassword string `json:"current_password"`
 	}
-	if err := r.ValidateInInto("profile", &form,
+	if err := r.ValidateIntoBag("profile", &form,
 		rule.Field(&form.Name,
 			rule.Required.Message(adminaccess.Text(r, "Inserisci il nome.", "Enter your name.")),
 			rule.Max(255).Message(adminaccess.Text(r, "Usa al massimo 255 caratteri.", "Use at most 255 characters.")),
