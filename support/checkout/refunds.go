@@ -47,6 +47,7 @@ func LoadOnlineRefund(ctx context.Context, attempt *PaymentAttempt) (*OnlineRefu
 
 func RequestOnlineRefund(ctx context.Context, orderID, revision, adminID int64, reason string) error {
 	return operationlog.Transaction(ctx, func(ctx context.Context) error {
+		operationlog.Observe(ctx, "refunds.request", orderID)
 		order, err := Orders.LockForUpdate().Find[Order](ctx, orderID)
 		if err != nil {
 			return err
@@ -251,6 +252,7 @@ func deferRefund(ctx context.Context, item OnlineRefund, issue string, review bo
 
 func applyRefundResult(ctx context.Context, claim OnlineRefund, attempt PaymentAttempt, result paymentgateways.Refund) error {
 	return operationlog.Transaction(ctx, func(ctx context.Context) error {
+		operationlog.Observe(ctx, "refunds.apply", attempt.OrderID)
 		order, err := Orders.LockForUpdate().Find[Order](ctx, attempt.OrderID)
 		if err != nil {
 			return err

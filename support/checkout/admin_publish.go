@@ -83,6 +83,7 @@ func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, e
 		}
 	}
 	return retryCommercialTransaction(ctx, operationlog.TransactionValue, func(ctx context.Context) (int64, error) {
+		operationlog.Observe(ctx, "orders.publish", review.DraftID)
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
 			return 0, err

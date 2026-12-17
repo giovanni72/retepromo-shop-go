@@ -385,6 +385,7 @@ func deferPayment(ctx context.Context, item PaymentAttempt, issue string, review
 
 func applyPaymentResult(ctx context.Context, claim PaymentAttempt, result paymentgateways.Session) error {
 	return operationlog.Transaction(ctx, func(ctx context.Context) error {
+		operationlog.Observe(ctx, "payments.apply", claim.OrderID)
 		order, err := Orders.LockForUpdate().Find[Order](ctx, claim.OrderID)
 		if err != nil {
 			return err

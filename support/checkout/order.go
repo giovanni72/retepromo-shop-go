@@ -20,6 +20,7 @@ import (
 	"app/support/coupons"
 	"app/support/customerfields"
 	"app/support/fiscal"
+	"app/support/operationlog"
 	"app/support/shoplocale"
 )
 
@@ -208,6 +209,7 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 		return "", err
 	}
 	return retryCommercialTransaction(ctx, db.TransactionValue, func(ctx context.Context) (string, error) {
+		operationlog.Observe(ctx, "checkout.place", review.CartID)
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
 			return "", err

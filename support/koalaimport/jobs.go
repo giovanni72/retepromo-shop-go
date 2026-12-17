@@ -18,6 +18,7 @@ import (
 	"app/support/catalogimport"
 	"app/support/fiscal"
 	"app/support/koalasource"
+	"app/support/operationlog"
 )
 
 var requests = db.Table("koala_import_requests")
@@ -191,6 +192,7 @@ func claimPage(ctx context.Context, jobID int64) (claim, error) {
 
 func commitPage(ctx context.Context, reserved claim, items []catalogimport.ExternalItem, cursor int64, more bool, sourceErr error) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
+		operationlog.Observe(ctx, "koala.page", reserved.job.ID)
 		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
 			return err
 		}

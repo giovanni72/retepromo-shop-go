@@ -13,6 +13,7 @@ import (
 
 	"app/support/cart"
 	"app/support/catalog"
+	"app/support/operationlog"
 )
 
 var StockMovements = db.Table("shop_order_stock_movements")
@@ -151,6 +152,7 @@ func writeStockMovements(ctx context.Context, orderID int64, movements []StockMo
 	if len(movements) == 0 {
 		return nil
 	}
+	operationlog.Observe(ctx, "stock.movements", orderID)
 	now := date.Now(ctx)
 	rows := make([]db.Values, 0, len(movements))
 	for _, movement := range movements {

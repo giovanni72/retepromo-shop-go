@@ -40,6 +40,7 @@ func reconcilePaidRefundHistory(ctx context.Context, attempt PaymentAttempt, gat
 
 func recordPaidRefundHistory(ctx context.Context, claim PaymentAttempt, result paymentgateways.Refund, issue string) error {
 	return operationlog.Transaction(ctx, func(ctx context.Context) error {
+		operationlog.Observe(ctx, "refunds.history", claim.OrderID)
 		order, err := Orders.LockForUpdate().Find[Order](ctx, claim.OrderID)
 		if err != nil {
 			return err

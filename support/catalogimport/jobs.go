@@ -363,6 +363,7 @@ func PauseJob(ctx context.Context, job Job, reason string) error {
 }
 
 func processItem(ctx context.Context, job Job, item Item, product Product, canReadMedia bool) error {
+	operationlog.Observe(ctx, "catalog.import", item.ID)
 	values := db.Values{"processed_at": date.Now(ctx), "payload": nil, "source_images": nil, "media_lease_token": nil, "media_lease_until": nil}
 	prior, err := findReceipt(ctx, job.Source, item.SourceID)
 	if err != nil {

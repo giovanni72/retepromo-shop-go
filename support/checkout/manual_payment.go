@@ -12,6 +12,7 @@ import (
 	"app/mails"
 	"app/models"
 	"app/support/catalog"
+	"app/support/operationlog"
 )
 
 var manualPayments = db.Table("shop_order_manual_payments")
@@ -39,6 +40,7 @@ func LoadManualPayment(ctx context.Context, id int64) (*ManualPayment, error) {
 
 func RecordManualPayment(ctx context.Context, id int64, administrator *models.User, reference, note string, commercialRevision, statusRevision *int64) error {
 	return retryOrderWrite(ctx, func(ctx context.Context) error {
+		operationlog.Observe(ctx, "payments.manual", id)
 		actor, err := lockOrderActor(ctx, administrator)
 		if err != nil {
 			return err

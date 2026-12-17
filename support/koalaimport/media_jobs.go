@@ -15,6 +15,7 @@ import (
 	"app/support/adminaccess"
 	"app/support/catalogimport"
 	"app/support/koalasource"
+	"app/support/operationlog"
 )
 
 var errMediaLease = errors.New("the Koala image lease is no longer active")
@@ -199,6 +200,7 @@ func ctxError(ctx context.Context, err error) error {
 func (claim mediaClaim) with(ctx context.Context, operation func(context.Context, catalogimport.Job) error) error {
 	stopped := false
 	err := db.Transaction(ctx, func(ctx context.Context) error {
+		operationlog.Observe(ctx, "koala.media", claim.item.ID)
 		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
 			return err
 		}

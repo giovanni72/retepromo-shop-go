@@ -175,6 +175,7 @@ func verifyTaxonomy(ctx context.Context, job catalogimport.Job, req taxonomyRequ
 
 func (claim taxonomyClaim) finish(ctx context.Context, operation func(context.Context, catalogimport.Job) error) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
+		operationlog.Observe(ctx, "koala.taxonomy", claim.job.ID)
 		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
 			return err
 		}
