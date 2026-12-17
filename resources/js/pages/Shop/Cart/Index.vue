@@ -276,7 +276,9 @@ function save(line: CartLine, remove = false, group = false) {
             <p v-if="quote.group_name" class="text-sm">
                 {{ quote.group_name }} ·
                 <template v-if="quote.group_markup !== '0'">
-                    {{ text('Ricarico quantità', 'Volume markup') }} +{{ money(quote.group_markup) }}
+                    {{ text('Ricarico quantità', 'Volume markup') }} +{{
+                        priceText(quote.group_markup_net, quote.group_markup)
+                    }}
                 </template>
                 <template v-else>
                     {{ text('Sconto quantità', 'Volume discount') }} {{ money(quote.group_discount) }}

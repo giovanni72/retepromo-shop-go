@@ -243,6 +243,7 @@ type Line struct {
 type Quote struct {
 	ChangedPriceIDs []int64          `json:"changed_price_ids,omitempty"`
 	GroupName       string           `json:"group_name"`
+	GroupMarkupNet  int64            `json:"group_markup_net,string"`
 	GroupMarkup     int64            `json:"group_markup,string"`
 	GroupDiscount   int64            `json:"group_discount,string"`
 	Coupon          *coupons.Applied `json:"coupon"`
@@ -538,6 +539,7 @@ func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tarif
 
 	var gross int64
 	for _, lines := range groups {
+		markupNet := q.GroupMarkupNet
 		next, discount, markup, name := gross, q.GroupDiscount, q.GroupMarkup, q.GroupName
 		valid := true
 		for _, line := range lines {
@@ -555,6 +557,7 @@ func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tarif
 			before := rates[line.TaxClassID].Line(line.OriginalUnitCents, line.Quantity)
 			if saving := before.Gross - line.Gross; saving < 0 {
 				markup -= saving
+				markupNet += line.Net - before.Net
 				name = line.groupName
 			} else if saving > 0 {
 				if saving > math.MaxInt64-discount {
@@ -567,6 +570,7 @@ func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tarif
 			}
 		}
 		if valid {
+			q.GroupMarkupNet = markupNet
 			gross, q.GroupDiscount, q.GroupMarkup, q.GroupName = next, discount, markup, name
 			continue
 		}

@@ -167,7 +167,8 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	anonymous := shop.NewBrowser()
 	anonymous.Get(price+"&quantity=4").AssertJSONPath("gross", 6000)
 	anonymous.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": yellowID, "quantity": 6}).AssertRedirect("/cart?country=IT")
-	saved := anonymous.Get("/cart").AssertPropMissing("quote.changed_price_ids").AssertProp("quote.group_markup", "60030").AssertProp("quote.totals.gross", "66030")
+	saved := anonymous.Get("/cart").AssertPropMissing("quote.changed_price_ids").AssertProp("quote.group_markup", "60030").
+		AssertProp("quote.group_markup_net", "49205").AssertProp("quote.totals.gross", "66030")
 	schedule.Set("group[revision]", "7")
 	schedule.Set("group[tiers][1][percentage]", "9999999999")
 	admin.Post(editor, schedule).AssertRedirect(editor)
