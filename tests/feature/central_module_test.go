@@ -57,7 +57,8 @@ func TestCentralImportBusyCatalog(t *testing.T) {
 	admin = admin.ActingAs(&owner)
 	admin.Get(centralPath).AssertStatus(503).AssertHeader("Retry-After", "1")
 	admin.Get(centralPath+"/1/thumbnail").AssertStatus(503).AssertHeader("Retry-After", "1").AssertHeader("Cache-Control", "no-store")
-	admin.PostJSON(centralPath, map[string]any{"id": 1, "action": "import"}).AssertStatus(503).AssertHeader("Retry-After", "1")
+	admin.PostJSON(centralPath, map[string]any{"id": 1, "action": "import"}).AssertStatus(503).AssertHeader("Retry-After", "1").
+		AssertJSONPath("status", 503).AssertJSONPath("message", "Catalogo centrale occupato. Riprova tra poco.")
 }
 
 func TestCentralImportStandaloneModule(t *testing.T) {

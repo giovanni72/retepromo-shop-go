@@ -46,6 +46,7 @@ func options() laravel.Options {
 		Errors: web.Errors{
 			DontFlash: []string{"token"},
 			Render:    renderExpiredPage,
+			Respond:   jsonError,
 		},
 
 		Drivers:    []db.Driver{postgres.Driver},
@@ -116,4 +117,22 @@ func renderExpiredPage(r *web.Request, err error) *web.Response {
 	}
 	return web.Back().WithStatus(http.StatusSeeOther).
 		With("status", text(r, "La pagina è scaduta. Riprova.", "The page expired. Please try again."))
+}
+
+func jsonError(r *web.Request, res *web.Response, err error) *web.Response {
+	if res.Status < 400 || !r.ExpectsJSON() || r.Header.Get("X-Inertia") != "" {
+		return res
+	}
+	message := web.PublicMessage(r, err)
+	if res.Status >= 500 {
+		// Keep internal errors out of AJAX responses even when debug mode is on.
+		if explicit, ok := errors.AsType[*web.Error](err); !ok || explicit.Err != nil {
+			message = "Server Error"
+		}
+	}
+	body := map[string]any{"status": res.Status, "message": message, "request_id": r.ID()}
+	if invalid, ok := errors.AsType[*web.InputError](err); ok && res.Status == http.StatusUnprocessableEntity {
+		body["errors"] = invalid.Fields
+	}
+	return res.WithBody(web.JSON(body)).WithHeader("Cache-Control", "no-store")
 }
