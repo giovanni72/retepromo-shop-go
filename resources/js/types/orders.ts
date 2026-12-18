@@ -12,6 +12,8 @@ type Method = {
 };
 export type OrderSnapshot = {
     locale?: 'it' | 'en';
+    group_name?: string;
+    checkout_details?: { contact?: Record<string, string> };
     currency: string;
     name: string;
     email: string;
@@ -20,6 +22,7 @@ export type OrderSnapshot = {
         name: string;
         name_en?: string;
         code: string;
+        image?: string;
         quantity: number;
         unit_cents: number;
         rate_name: string;

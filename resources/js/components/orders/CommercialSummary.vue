@@ -5,6 +5,7 @@ import ConfigurationDetails from '../cart/ConfigurationDetails.vue';
 import { groupCartLines } from '../../types/cart';
 import Card from '../Card.vue';
 import BankCoordinates from './BankCoordinates.vue';
+import OrderTotals from './OrderTotals.vue';
 import { minorMoney } from '../../types/catalog';
 import type { OrderSnapshot } from '../../types/orders';
 import { useStoreLanguage } from '../../composables/storeLanguage';
@@ -160,32 +161,7 @@ const money = (value: string | number) =>
             </section>
         </Card>
         <Card :title="text('Totale ordine', 'Order total')" class="print:break-inside-avoid print:shadow-none">
-            <dl class="grid gap-2 text-sm tabular-nums">
-                <div v-if="snapshot.coupon" class="flex justify-between gap-3">
-                    <dt>Coupon {{ snapshot.coupon.code }}</dt>
-                    <dd>−{{ money(snapshot.coupon.discount) }}</dd>
-                </div>
-                <div class="flex justify-between gap-3">
-                    <dt>{{ text('Consegna IVA inclusa', 'Shipping including VAT') }}</dt>
-                    <dd>{{ money(snapshot.shipping.fee.gross) }}</dd>
-                </div>
-                <div class="flex justify-between gap-3">
-                    <dt>{{ text('Commissione IVA inclusa', 'Fee including VAT') }}</dt>
-                    <dd>{{ money(snapshot.payment.fee.gross) }}</dd>
-                </div>
-                <div class="flex justify-between gap-3">
-                    <dt>{{ text('Imponibile', 'Subtotal before tax') }}</dt>
-                    <dd>{{ money(snapshot.totals.net) }}</dd>
-                </div>
-                <div class="flex justify-between gap-3">
-                    <dt>{{ text('IVA', 'VAT') }}</dt>
-                    <dd>{{ money(snapshot.totals.tax) }}</dd>
-                </div>
-                <div class="flex justify-between gap-3 border-t border-zinc-200 pt-2 font-semibold">
-                    <dt>{{ text('Totale', 'Total') }}</dt>
-                    <dd>{{ money(snapshot.totals.gross) }}</dd>
-                </div>
-            </dl>
+            <OrderTotals :snapshot="snapshot" />
         </Card>
     </div>
 </template>
