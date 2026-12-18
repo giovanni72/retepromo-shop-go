@@ -4,11 +4,17 @@ import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import { Form, Link, router } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import Button from '../../../components/Button.vue';
-import FormSelect from '../../../components/FormSelect.vue';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import CategoryBrowser from '../../../components/catalog/CategoryBrowser.vue';
+import EmptyState from '../../../components/EmptyState.vue';
+import FilterList from '../../../components/catalog/FilterList.vue';
+import FilterSection from '../../../components/catalog/FilterSection.vue';
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import Icon from '../../../components/Icon.vue';
 import ProductCards from '../../../components/catalog/ProductCards.vue';
 import StorePageHead from '../../../components/catalog/StorePageHead.vue';
+import Tooltip from '../../../components/Tooltip.vue';
 import { useCatalogFilters } from '../../../composables/catalogFilters';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 import type {
@@ -53,14 +59,52 @@ const children = computed(() =>
         props.scope === 'category' ? item.parent_slug === props.selectedCategory?.slug : item.depth === 0,
     ),
 );
-const hasFilters = computed(() =>
-    Boolean(
-        (props.scope !== 'search' && props.filters.q) ||
-        (props.scope !== 'category' && props.filters.category) ||
-        (props.scope !== 'brand' && props.filters.brand) ||
-        props.filters.available ||
-        props.filters.color,
-    ),
+const bySlug = computed(() => new Map(props.categories.map((item) => [item.slug, item])));
+// The chosen category and everything above it, from the top level down.
+const categoryTrail = computed(() => {
+    const trail: TaxonomyChoice[] = [];
+    let item = bySlug.value.get(filters.value.category);
+    while (item && !trail.includes(item)) {
+        trail.unshift(item);
+        item = item.parent_slug ? bySlug.value.get(item.parent_slug) : undefined;
+    }
+    return trail;
+});
+// Open the tree only along the chosen category: the whole catalogue would be too long to scan.
+const visibleCategories = computed(() => {
+    const open = new Set(categoryTrail.value.map((item) => item.slug));
+    return props.categories.filter((item) => !item.depth || open.has(item.parent_slug ?? ''));
+});
+function categoryUrl(slug: string) {
+    if (props.scope !== 'category') return listingUrl({ category: slug });
+    const query = listingQuery().toString();
+    return path(slug ? '/catalog/' + encodeURIComponent(slug) : '/products') + (query && '?' + query);
+}
+function choose(changes: Partial<CatalogFilters>) {
+    Object.assign(filters.value, changes);
+    apply();
+}
+function choiceName(items: TaxonomyChoice[], slug: string) {
+    if (!slug) return '';
+    return items.find((item) => item.slug === slug)?.name ?? text('Selezione non disponibile', 'Unavailable selection');
+}
+const chosenCategory = computed(() => choiceName(props.categories, props.filters.category));
+const chosenBrand = computed(() => choiceName(props.brands, props.filters.brand));
+const activeFilters = computed(() => {
+    const { q, category, brand, available, color } = props.filters;
+    const active: { label: string; clear: Partial<CatalogFilters> }[] = [];
+    if (props.scope !== 'search' && q) active.push({ label: `«${q}»`, clear: { q: '' } });
+    if (props.scope !== 'category' && category) {
+        active.push({ label: chosenCategory.value, clear: { category: '' } });
+    }
+    if (props.scope !== 'brand' && brand) active.push({ label: chosenBrand.value, clear: { brand: '' } });
+    if (color) active.push({ label: familyName(color), clear: { color: '' } });
+    if (available) active.push({ label: text('Solo disponibili', 'In stock only'), clear: { available: false } });
+    return active;
+});
+const productCount = computed(
+    () =>
+        `${props.products.total} ${props.products.total === 1 ? text('prodotto', 'product') : text('prodotti', 'products')}`,
 );
 const families: Record<string, { label: [string, string]; background: string }> = {
     white: { label: ['Bianco', 'White'], background: '#ffffff' },
@@ -89,13 +133,6 @@ const views = [
     { value: 'grid', icon: 'dashboard', label: ['Griglia', 'Grid'] },
     { value: 'list', icon: 'list', label: ['Elenco', 'List'] },
 ] as const;
-const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: string) => [
-    { value: '', label: empty },
-    ...(selected && !items.some((item) => item.slug === selected)
-        ? [{ value: selected, label: text('Selezione non disponibile', 'Unavailable selection') }]
-        : []),
-    ...items.map((item) => ({ value: item.slug, label: '— '.repeat(item.depth) + item.name })),
-];
 </script>
 <template>
     <StorePageHead :title="title" :description="heading?.description" :origin="publicOrigin" :local="basePath" />
@@ -112,6 +149,16 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
             <Link :href="path('/brands')" class="font-medium text-brand-800 hover:underline">{{
                 text('Marchi', 'Brands')
             }}</Link>
+        </template>
+        <template v-if="scope === 'category'">
+            <template v-for="item in categoryTrail.slice(0, -1)" :key="item.slug">
+                <span aria-hidden="true">/</span>
+                <Link
+                    :href="path('/catalog/' + encodeURIComponent(item.slug))"
+                    class="font-medium text-brand-800 hover:underline"
+                    >{{ item.name }}</Link
+                >
+            </template>
         </template>
         <span aria-hidden="true">/</span>
         <span aria-current="page">{{ scope === 'search' ? text('Ricerca', 'Search') : heading?.name }}</span>
@@ -134,145 +181,151 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
             </p>
         </div>
     </header>
-    <details
+    <CategoryBrowser
         v-if="children.length && (scope === '' || scope === 'category')"
-        class="rounded-xl border border-zinc-200 bg-white px-4 py-3"
-    >
-        <summary class="cursor-pointer text-sm font-semibold text-zinc-900">
-            {{
-                scope === 'category'
-                    ? text('Sottocategorie', 'Subcategories')
-                    : text('Sfoglia le categorie', 'Browse categories')
-            }}
-        </summary>
-        <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-3">
-            <li v-for="item in children" :key="item.slug">
-                <Link
-                    :href="path('/catalog/' + item.slug)"
-                    class="text-sm font-medium text-brand-800 hover:underline"
-                    >{{ item.name }}</Link
-                >
-            </li>
-        </ul>
-    </details>
-    <div class="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        :title="
+            scope === 'category'
+                ? text('Sottocategorie', 'Subcategories')
+                : text('Sfoglia le categorie', 'Browse categories')
+        "
+        :items="children"
+        :categories="categories"
+    />
+    <div class="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <!-- top-32 clears the sticky store header and its category bar. -->
         <form
-            class="grid grid-cols-2 items-end gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:grid-cols-4 lg:grid-cols-1 lg:items-stretch"
+            class="surface-frame min-w-0 lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:[scrollbar-width:thin]"
             :aria-label="text('Filtri del catalogo', 'Catalogue filters')"
             method="get"
             :action="path('/search')"
             @submit.prevent="apply(true)"
         >
-            <h2 class="col-span-full text-sm font-semibold tracking-wide text-zinc-900 uppercase">
-                {{ text('Filtra', 'Filter') }}
-            </h2>
-            <input v-if="filters.view === 'list'" name="view" type="hidden" value="list" />
-            <input v-if="filters.color" name="color" type="hidden" :value="filters.color" />
-            <input v-if="scope === 'category'" name="category" type="hidden" :value="filters.category" />
-            <template v-if="scope === 'brand'">
-                <input name="brand" type="hidden" :value="filters.brand" />
-                <input name="scope" type="hidden" value="brand" />
-            </template>
-            <div class="col-span-2 lg:col-span-1">
-                <ModelInput
-                    id="catalog-search"
-                    v-model="filters.q"
-                    :hint="
-                        enhanced && shortTerm
-                            ? text(
-                                  'Premi Invio per cercare con meno di 3 caratteri.',
-                                  'Press Enter to search with fewer than 3 characters.',
-                              )
-                            : undefined
-                    "
-                    @update:model-value="search"
-                    :label="text('Cerca prodotti', 'Search products')"
-                    name="q"
-                    type="search"
-                    maxlength="120"
-                />
-            </div>
-            <FormSelect
-                v-if="scope !== 'category'"
-                id="catalog-category"
-                v-model="filters.category"
-                @update:model-value="apply()"
-                name="category"
-                :label="text('Categoria', 'Category')"
-                :options="taxonomyOptions(categories, text('Tutte', 'All'), filters.category)"
-            />
-            <FormSelect
-                v-if="scope !== 'brand'"
-                id="catalog-brand"
-                v-model="filters.brand"
-                @update:model-value="apply()"
-                name="brand"
-                :label="text('Marchio', 'Brand')"
-                :options="taxonomyOptions(brands, text('Tutti', 'All'), filters.brand)"
-            />
-            <input type="hidden" name="per_page" :value="products.per_page" />
-            <Button v-if="!enhanced" type="submit">{{ text('Filtra', 'Filter') }}</Button>
-            <label class="flex items-center gap-2 text-sm"
-                ><input
-                    v-model="filters.available"
-                    @change="apply()"
-                    type="checkbox"
-                    name="available"
-                    value="true"
-                    class="accent-brand-800"
-                />
-                {{ text('Solo disponibili', 'In stock only') }}</label
+            <!-- A checkbox folds the filters on small screens even before scripts load. -->
+            <input id="catalog-filters-toggle" type="checkbox" class="peer sr-only lg:hidden" />
+            <header
+                class="flex items-center gap-2.5 rounded-xl bg-white px-5 py-4 lg:sticky lg:top-0 lg:z-10 lg:rounded-b-none lg:border-b lg:border-zinc-100 peer-focus-visible:outline-2 peer-focus-visible:outline-brand-600 max-lg:[&_.chevron]:transition-transform peer-checked:[&_.chevron]:rotate-180"
             >
-            <Link
-                v-if="hasFilters"
-                :href="path(basePath)"
-                class="w-fit text-sm font-medium text-brand-800 hover:underline"
-                >{{ text('Azzera filtri', 'Clear filters') }}</Link
-            >
-            <section
-                v-if="colors.length"
-                class="col-span-full grid gap-2 border-t border-zinc-100 pt-3"
-                :aria-labelledby="'catalog-colors'"
-            >
-                <h3 id="catalog-colors" class="text-sm font-semibold text-zinc-900">{{ text('Colore', 'Colour') }}</h3>
-                <ul class="flex flex-wrap gap-1.5">
-                    <li v-for="family in colors" :key="family">
-                        <a
-                            :href="listingUrl({ color: filters.color === family ? '' : family })"
-                            @click.exact.prevent="selectColor(filters.color === family ? '' : family)"
-                            :title="familyName(family)"
-                            :aria-label="familyName(family)"
-                            :aria-current="filters.color === family ? 'true' : undefined"
-                            class="grid size-9 place-items-center rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-800"
-                            :class="
-                                filters.color === family
-                                    ? 'border-zinc-900'
-                                    : 'border-transparent hover:border-zinc-300'
-                            "
-                        >
-                            <span
-                                aria-hidden="true"
-                                class="size-6 rounded-full ring-1 ring-zinc-900/15 ring-inset"
-                                :style="{ background: families[family]?.background }"
-                            />
-                        </a>
-                    </li>
-                </ul>
-                <p v-if="filters.color" class="text-sm text-zinc-700">
-                    {{ familyName(filters.color) }} ·
-                    <a
-                        :href="listingUrl({ color: '' })"
-                        @click.exact.prevent="selectColor('')"
-                        class="font-medium text-brand-800 hover:underline"
-                        >{{ text('Tutti i colori', 'All colours') }}</a
+                <label
+                    for="catalog-filters-toggle"
+                    class="flex grow items-center gap-2.5 max-lg:cursor-pointer lg:pointer-events-none"
+                >
+                    <Icon name="sliders" size="md" class="text-brand-800" />
+                    <span class="text-sm font-semibold text-zinc-900">{{ text('Filtri', 'Filters') }}</span>
+                    <span
+                        v-if="activeFilters.length"
+                        class="grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white tabular-nums"
+                        >{{ activeFilters.length }}</span
                     >
-                </p>
-            </section>
+                    <Icon name="chevron-down" size="sm" class="chevron ml-auto text-zinc-500 lg:hidden" />
+                </label>
+                <Link
+                    v-if="activeFilters.length"
+                    :href="path(basePath)"
+                    class="text-sm font-medium text-brand-800 hover:underline"
+                    >{{ text('Azzera', 'Clear') }}</Link
+                >
+            </header>
+            <div class="hidden peer-checked:block lg:block">
+                <input v-if="filters.view === 'list'" name="view" type="hidden" value="list" />
+                <input v-if="filters.color" name="color" type="hidden" :value="filters.color" />
+                <input v-if="filters.category" name="category" type="hidden" :value="filters.category" />
+                <input v-if="filters.brand" name="brand" type="hidden" :value="filters.brand" />
+                <input v-if="scope === 'brand'" name="scope" type="hidden" value="brand" />
+                <input type="hidden" name="per_page" :value="products.per_page" />
+                <div class="grid gap-4 border-t border-zinc-100 px-5 py-4 lg:border-t-0">
+                    <ModelInput
+                        id="catalog-search"
+                        v-model="filters.q"
+                        :hint="
+                            enhanced && shortTerm
+                                ? text(
+                                      'Premi Invio per cercare con meno di 3 caratteri.',
+                                      'Press Enter to search with fewer than 3 characters.',
+                                  )
+                                : undefined
+                        "
+                        @update:model-value="search"
+                        :label="text('Cerca prodotti', 'Search products')"
+                        :placeholder="text('Nome o codice', 'Name or code')"
+                        name="q"
+                        type="search"
+                        maxlength="120"
+                    />
+                    <label class="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-800">
+                        <FormCheckbox v-model="filters.available" name="available" value="true" @change="apply()" />
+                        {{ text('Solo disponibili', 'In stock only') }}
+                    </label>
+                    <Button v-if="!enhanced" type="submit">{{ text('Filtra', 'Filter') }}</Button>
+                </div>
+                <FilterSection v-if="categories.length" :title="text('Categoria', 'Category')" :value="chosenCategory">
+                    <FilterList
+                        :items="visibleCategories"
+                        :selected="filters.category"
+                        :empty-label="text('Tutte le categorie', 'All categories')"
+                        :href="categoryUrl"
+                        :navigate="scope === 'category'"
+                        @select="choose({ category: $event })"
+                    />
+                </FilterSection>
+                <FilterSection
+                    v-if="scope !== 'brand' && brands.length"
+                    :title="text('Marchio', 'Brand')"
+                    :value="chosenBrand"
+                >
+                    <FilterList
+                        :items="brands"
+                        :selected="filters.brand"
+                        :empty-label="text('Tutti i marchi', 'All brands')"
+                        :search-label="brands.length > 10 ? text('Trova un marchio', 'Find a brand') : undefined"
+                        :href="(slug) => listingUrl({ brand: slug })"
+                        @select="choose({ brand: $event })"
+                    />
+                </FilterSection>
+                <FilterSection
+                    v-if="colors.length"
+                    :title="text('Colore', 'Colour')"
+                    :value="props.filters.color && familyName(props.filters.color)"
+                    open
+                >
+                    <ul class="-mx-1 grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1">
+                        <li v-for="family in colors" :key="family">
+                            <Tooltip :text="familyName(family)">
+                                <a
+                                    :href="listingUrl({ color: filters.color === family ? '' : family })"
+                                    @click.exact.prevent="selectColor(filters.color === family ? '' : family)"
+                                    :aria-label="familyName(family)"
+                                    :aria-current="filters.color === family ? 'true' : undefined"
+                                    class="grid size-10 place-items-center rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-800"
+                                    :class="
+                                        filters.color === family
+                                            ? 'border-brand-600'
+                                            : 'border-transparent hover:border-zinc-300'
+                                    "
+                                >
+                                    <span
+                                        aria-hidden="true"
+                                        class="size-7 rounded-full ring-1 ring-zinc-900/15 ring-inset"
+                                        :style="{ background: families[family]?.background }"
+                                    />
+                                </a>
+                            </Tooltip>
+                        </li>
+                    </ul>
+                </FilterSection>
+                <div class="border-t border-zinc-100 p-4 lg:hidden">
+                    <label
+                        for="catalog-filters-toggle"
+                        class="flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-mare-600 px-4 text-sm font-medium text-white"
+                        >{{ text('Mostra', 'Show') }} {{ productCount }}</label
+                    >
+                </div>
+            </div>
         </form>
         <div class="grid min-w-0 content-start gap-4">
             <div v-if="products.total" class="flex flex-wrap items-center justify-between gap-3">
                 <p class="text-sm text-zinc-600" role="status">
-                    {{ products.from }}–{{ products.to }} {{ text('di', 'of') }} {{ products.total }}
+                    <strong class="font-semibold text-zinc-900">{{ productCount }}</strong>
+                    <template v-if="products.last_page > 1"> · {{ products.from }}–{{ products.to }}</template>
                 </p>
                 <div class="flex items-center gap-3">
                     <nav
@@ -287,7 +340,7 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                             class="grid size-9 place-items-center rounded-md"
                             :class="
                                 filters.view === option.value
-                                    ? 'bg-zinc-900 text-white'
+                                    ? 'bg-brand-50 text-brand-800'
                                     : 'text-zinc-700 hover:bg-zinc-100'
                             "
                             :title="text(option.label[0], option.label[1])"
@@ -314,7 +367,7 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                         <select
                             id="catalog-page-size"
                             name="per_page"
-                            class="h-10 rounded-lg border border-zinc-200 bg-white px-2"
+                            class="form-field w-auto"
                             @change="($event.target as HTMLSelectElement).form?.requestSubmit()"
                         >
                             <option
@@ -326,18 +379,60 @@ const taxonomyOptions = (items: TaxonomyChoice[], empty: string, selected: strin
                                 {{ size }}
                             </option>
                         </select>
-                        <noscript><button type="submit">{{ text('Applica', 'Apply') }}</button></noscript>
+                        <Button v-if="!enhanced" type="submit" variant="secondary">{{
+                            text('Applica', 'Apply')
+                        }}</Button>
                     </Form>
                 </div>
             </div>
+            <ul
+                v-if="activeFilters.length"
+                class="flex flex-wrap items-center gap-2"
+                :aria-label="text('Filtri attivi', 'Active filters')"
+            >
+                <li v-for="filter in activeFilters" :key="filter.label">
+                    <a
+                        :href="listingUrl(filter.clear)"
+                        :aria-label="text(`Rimuovi il filtro ${filter.label}`, `Remove the ${filter.label} filter`)"
+                        class="flex min-h-9 items-center gap-1.5 rounded-full border border-brand-600/20 bg-brand-50 py-1 pr-2.5 pl-3.5 text-sm font-medium wrap-anywhere text-brand-800 hover:border-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                        @click.exact.prevent="choose(filter.clear)"
+                    >
+                        {{ filter.label }}
+                        <Icon name="close" size="sm" />
+                    </a>
+                </li>
+                <li v-if="activeFilters.length > 1">
+                    <Link :href="path(basePath)" class="px-1 text-sm font-medium text-brand-800 hover:underline">{{
+                        text('Azzera tutti', 'Clear all')
+                    }}</Link>
+                </li>
+            </ul>
             <ProductCards v-if="products.data.length" :cards="products.data" :view="filters.view" :columns="3" />
-            <p v-else>
-                {{
+            <EmptyState
+                v-else
+                icon="search"
+                :title="
                     scope === 'search'
                         ? text('Nessun prodotto corrisponde alla ricerca.', 'No products match your search.')
                         : text('Nessun prodotto disponibile.', 'No products available.')
-                }}
-            </p>
+                "
+                :description="
+                    activeFilters.length
+                        ? text('Prova a togliere qualche filtro.', 'Try removing some filters.')
+                        : undefined
+                "
+            >
+                <ButtonLink
+                    v-if="activeFilters.length || scope"
+                    :href="path(activeFilters.length ? basePath : '/products')"
+                    variant="secondary"
+                    >{{
+                        activeFilters.length
+                            ? text('Azzera filtri', 'Clear filters')
+                            : text('Vedi tutti i prodotti', 'See all products')
+                    }}</ButtonLink
+                >
+            </EmptyState>
             <CatalogPager
                 v-if="products.last_page > 1"
                 :page="products"
