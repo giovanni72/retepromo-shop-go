@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { minorMoney } from '../../types/catalog';
 
@@ -29,21 +29,32 @@ const chart = computed(() => {
         return value;
     });
     const top = maximum > 0n ? maximum + (maximum % 2n) : 2n;
-    const denominator = Math.max(1, values.length - 1);
+    const step = width / Math.max(1, values.length);
     const points = values.map((value, i) => ({
-        x: (width * i) / denominator,
-        y: height - padding - Number((value * BigInt(plotHeight)) / top),
+        x: step * (i + 0.5),
+        height: value > 0n ? Math.max(1, Number(value * BigInt(plotHeight)) / Number(top)) : 0,
         value,
         date: props.dates[i]!,
     }));
-    return { top, total, points, line: points.map((point) => `${point.x},${point.y}`).join(' ') };
+    return { top, total, points, barWidth: step * 0.56 };
 });
 const activePoint = computed(() => chart.value.points[activeIndex.value ?? -1]);
-const labels = computed(() =>
-    [props.dates[0], props.dates[Math.floor((props.dates.length - 1) / 2)], props.dates.at(-1)].filter(
-        (value) => value !== undefined,
-    ),
-);
+const plot = ref<HTMLElement>();
+const plotWidth = ref(0);
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+    observer = new ResizeObserver(([entry]) => {
+        if (entry) plotWidth.value = entry.contentRect.width;
+    });
+    observer.observe(plot.value!);
+});
+onUnmounted(() => observer?.disconnect());
+
+const labels = computed(() => {
+    const capacity = Math.max(2, Math.floor(plotWidth.value / (props.monthly ? 80 : 56)));
+    const step = Math.max(1, Math.ceil(chart.value.points.length / capacity));
+    return chart.value.points.filter((_, index) => index % step === 0);
+});
 watch(
     () => props.dates,
     () => (activeIndex.value = undefined),
@@ -53,7 +64,7 @@ function track(event: PointerEvent) {
     const bounds = (event.currentTarget as SVGElement).getBoundingClientRect();
     const ratio = (event.clientX - bounds.left) / bounds.width;
     const last = chart.value.points.length - 1;
-    activeIndex.value = Math.max(0, Math.min(last, Math.round(ratio * last)));
+    activeIndex.value = Math.max(0, Math.min(last, Math.floor(ratio * (last + 1))));
 }
 </script>
 
@@ -73,45 +84,55 @@ function track(event: PointerEvent) {
                 <span>{{ valueLabel(chart.top / 2n) }}</span>
                 <span>0</span>
             </div>
-            <svg
-                class="h-36 w-full overflow-visible text-mare-700 sm:h-44"
-                :viewBox="`0 0 ${width} ${height}`"
-                preserveAspectRatio="none"
-                role="img"
-                :aria-label="chartTitle"
-                @pointermove="track"
-                @pointerleave="activeIndex = undefined"
-            >
-                <path
-                    :d="`M0,${padding}H${width} M0,${height / 2}H${width} M0,${height - padding}H${width}`"
-                    class="fill-none stroke-zinc-200"
-                    vector-effect="non-scaling-stroke"
-                />
-                <polygon
-                    :points="`0,${height - padding} ${chart.line} ${width},${height - padding}`"
-                    class="fill-mare-100/70"
-                />
-                <polyline
-                    :points="chart.line"
-                    class="fill-none stroke-current stroke-2"
-                    stroke-linejoin="round"
-                    vector-effect="non-scaling-stroke"
-                />
-                <path
+            <div ref="plot" class="relative">
+                <svg
+                    class="h-36 w-full sm:h-44"
+                    :viewBox="`0 0 ${width} ${height}`"
+                    preserveAspectRatio="none"
+                    role="img"
+                    :aria-label="chartTitle"
+                    @pointerdown="track"
+                    @pointermove="track"
+                    @pointerleave="activeIndex = undefined"
+                    @pointercancel="activeIndex = undefined"
+                >
+                    <path
+                        :d="`M0,${padding}H${width} M0,${height / 2}H${width} M0,${height - padding}H${width}`"
+                        class="fill-none stroke-[#e4e8f0]"
+                        vector-effect="non-scaling-stroke"
+                    />
+                    <rect
+                        v-for="point in chart.points"
+                        :key="point.date"
+                        :x="point.x - chart.barWidth / 2"
+                        :y="height - padding - point.height"
+                        :width="chart.barWidth"
+                        :height="point.height"
+                        :class="point === activePoint ? 'fill-mare-700' : 'fill-[#1d2e4e]'"
+                    />
+                </svg>
+                <div
                     v-if="activePoint"
-                    :d="`M${activePoint.x},${padding}V${height - padding}`"
-                    class="fill-none stroke-current"
-                    stroke-dasharray="3 4"
-                    vector-effect="non-scaling-stroke"
-                />
-            </svg>
-            <div class="col-start-2 flex justify-between gap-1 pt-1 text-xs text-zinc-600" aria-hidden="true">
-                <span v-for="label in labels" :key="label">{{ dateLabel(label) }}</span>
+                    aria-hidden="true"
+                    class="pointer-events-none absolute w-max max-w-full -translate-x-1/2 rounded-md bg-[#1d2e4e] px-3 py-1.5 text-xs text-white shadow-md"
+                    :style="{
+                        left: `clamp(min(50%, 6rem), ${(activePoint.x / width) * 100}%, max(50%, 100% - 6rem))`,
+                        bottom: `calc(${((activePoint.height + padding) / height) * 100}% + 6px)`,
+                    }"
+                >
+                    {{ dateLabel(activePoint.date) }} · {{ valueLabel(activePoint.value) }}
+                </div>
+            </div>
+            <div class="relative col-start-2 h-5 text-xs text-zinc-600" aria-hidden="true">
+                <span
+                    v-for="point in labels"
+                    :key="point.date"
+                    class="absolute top-1 -translate-x-1/2 whitespace-nowrap"
+                    :style="{ left: `clamp(1rem, ${(point.x / width) * 100}%, 100% - 1rem)` }"
+                    >{{ dateLabel(point.date) }}</span
+                >
             </div>
         </div>
-        <p class="min-h-5 text-sm text-zinc-700" aria-hidden="true">
-            <span v-if="activePoint">{{ dateLabel(activePoint.date) }} · {{ valueLabel(activePoint.value) }}</span>
-        </p>
         <details class="text-sm text-zinc-700">
             <summary
                 class="w-fit cursor-pointer font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2"
