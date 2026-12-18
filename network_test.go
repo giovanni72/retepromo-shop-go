@@ -376,7 +376,6 @@ func TestShopNetwork(t *testing.T) {
 				t.Fatalf("proxy %s: sessione=%t IP=%t HTTP=%d", client.peer, found, recorded, w.Code)
 			}
 		}
-		check(tenant.Close(ctx))
 		request(host, "/setup", nil, 302)
 		page := request(host, "/admin/setup", nil, 200)
 		if strings.Contains(page, "owner@uno.test") || !strings.Contains(page, "fixedOwner") {
@@ -414,6 +413,13 @@ func TestShopNetwork(t *testing.T) {
 		}
 		request(host, "/admin/setup", map[string]any{"token": created.Code, "name": "Attore", "email": "wrong@example.test", "password": password, "password_confirmation": password, "store_name": host, "primary": "it", "italian": true}, 422)
 		setup(host, created.Code, "owner@uno.test")
+		assertInitialShopCheckout(t, ctx, tenant)
+		var emptyCatalog bool
+		check(tenant.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM catalog_products)`).Scan(&emptyCatalog))
+		if !emptyCatalog {
+			t.Fatal("il setup senza demo ha caricato prodotti")
+		}
+		check(tenant.Close(ctx))
 		for _, store := range n.List(ctx) {
 			if store.Domain == host && store.Status != "active" {
 				t.Fatal("setup completato non comunicato al centrale")
@@ -516,6 +522,7 @@ func TestShopNetwork(t *testing.T) {
 	if !configured {
 		t.Fatal("lingue, proprietario o catalogo demo mancanti")
 	}
+	assertInitialShopCheckout(t, ctx, tenant)
 	login := func(pw string, status int) {
 		request(assisted, "/admin/login", map[string]any{"email": data["email"], "password": pw}, status)
 	}
@@ -1221,6 +1228,30 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatal("numero tentativi", opens.Load())
 	}
 	request("retry.test", "/", nil, 404)
+}
+
+func assertInitialShopCheckout(t *testing.T, ctx context.Context, tenant *pgx.Conn) {
+	t.Helper()
+	var countries, methods, destinations []string
+	var active int
+	err := tenant.QueryRow(ctx, `SELECT
+		ARRAY(SELECT country FROM shop_checkout_countries ORDER BY country),
+		ARRAY(SELECT kind FROM shop_checkout_methods ORDER BY kind),
+		ARRAY(SELECT m.kind || ':' || d.country FROM shop_checkout_destinations d
+			JOIN shop_checkout_methods m ON m.id = d.method_id ORDER BY m.kind, d.country),
+		(SELECT count(*) FROM shop_checkout_methods WHERE active)`).Scan(&countries, &methods, &destinations, &active)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(countries, []string{"IT"}) {
+		t.Fatalf("paesi abilitati al checkout: %v", countries)
+	}
+	if !slices.Equal(methods, []string{"bank_transfer", "cash_on_delivery", "courier", "free_shipping", "online_checkout", "pickup"}) || active != 0 {
+		t.Fatalf("metodi iniziali: %v, attivi: %d", methods, active)
+	}
+	if !slices.Equal(destinations, []string{"courier:IT", "free_shipping:IT", "pickup:IT"}) {
+		t.Fatalf("destinazioni iniziali: %v", destinations)
+	}
 }
 
 func TestInitialAccessExpiry(t *testing.T) {

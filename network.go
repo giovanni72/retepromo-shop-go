@@ -26,6 +26,7 @@ import (
 	"app/support/adminaccess"
 	"app/support/adminsetup"
 	"app/support/catalogimport"
+	"app/support/checkout"
 	"app/support/errorjournal"
 	"app/support/media"
 	"app/support/shoplocale"
@@ -109,6 +110,12 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 		return nil, err
 	}
 	err = upgradeShop(ctx, shop, env, first, report)
+	if err == nil && first {
+		err = checkout.InitializeDefaults(shop.Context(ctx))
+		if err != nil {
+			report.Failure = "Configurazione iniziale del checkout non riuscita."
+		}
+	}
 	_ = shop.Close()
 	if err == nil {
 		err = shops.PrepareConfirmations(ctx, env)
