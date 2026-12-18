@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 
+import Alert from '../../../components/Alert.vue';
 import AuthCard from '../../../components/AuthCard.vue';
 import AuthForm from '../../../components/AuthForm.vue';
 import Button from '../../../components/Button.vue';
@@ -16,7 +17,7 @@ defineProps<{ email?: string; token?: string; csrfToken: string }>();
 <template>
     <Head :title="text('Reimposta password', 'Reset password')" />
 
-    <AuthCard v-if="email && token" :title="text('Reimposta password', 'Reset password')">
+    <AuthCard v-if="email && token" icon="settings" :title="text('Reimposta password', 'Reset password')">
         <AuthForm
             :action="path('/reset-password')"
             :csrf-token="csrfToken"
@@ -35,9 +36,9 @@ defineProps<{ email?: string; token?: string; csrfToken: string }>();
                 :error="errors.email"
                 readonly
             />
-            <p v-if="errors.token" role="alert" class="text-sm text-red-700">{{ errors.token }}</p>
+            <Alert v-if="errors.token" tone="error">{{ errors.token }}</Alert>
             <PasswordFields :label="text('Nuova password', 'New password')" :error="errors.password" />
-            <Button type="submit" :disabled="processing">
+            <Button type="submit" class="min-h-11 w-full" :disabled="processing">
                 {{
                     processing
                         ? text('Salvataggio in corso…', 'Saving…')
@@ -48,6 +49,7 @@ defineProps<{ email?: string; token?: string; csrfToken: string }>();
     </AuthCard>
 
     <AuthCard
+        icon="settings"
         v-else
         :title="text('Link di recupero non valido', 'Invalid password reset link')"
         :description="
@@ -57,8 +59,10 @@ defineProps<{ email?: string; token?: string; csrfToken: string }>();
             )
         "
     >
-        <Link :href="path('/forgot-password')" class="w-fit text-sm font-medium text-brand-800 hover:underline">
-            {{ text('Richiedi un nuovo link', 'Request a new link') }}
-        </Link>
+        <template #links>
+            <Link :href="path('/forgot-password')" class="hover:underline">
+                {{ text('Richiedi un nuovo link', 'Request a new link') }}
+            </Link>
+        </template>
     </AuthCard>
 </template>

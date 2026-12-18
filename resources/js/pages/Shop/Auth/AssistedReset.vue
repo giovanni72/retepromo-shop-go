@@ -14,6 +14,7 @@ const { path, text } = useStoreLanguage();
 <template>
     <Head :title="text('Recupero con codice', 'Recovery with a code')" />
     <AuthCard
+        icon="settings"
         :title="text('Recupero con codice', 'Recovery with a code')"
         :description="
             text(
@@ -62,12 +63,14 @@ const { path, text } = useStoreLanguage();
                 minlength="12"
                 required
             />
-            <Button type="submit" :disabled="processing" :aria-busy="processing">
+            <Button type="submit" class="min-h-11 w-full" :disabled="processing" :aria-busy="processing">
                 {{ text('Salva nuova password', 'Save new password') }}
             </Button>
         </AuthForm>
-        <Link :href="path('/forgot-password')" class="w-fit text-sm font-medium text-brand-800 hover:underline">
-            {{ text('Torna al recupero via email', 'Back to email recovery') }}
-        </Link>
+        <template #links>
+            <Link :href="path('/forgot-password')" class="hover:underline">
+                {{ text('Torna al recupero via email', 'Back to email recovery') }}
+            </Link>
+        </template>
     </AuthCard>
 </template>

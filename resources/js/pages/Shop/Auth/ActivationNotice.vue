@@ -15,7 +15,7 @@ defineProps<{ csrfToken: string; oldEmail: string }>();
 
 <template>
     <Head :title="text('Attivazione account', 'Account activation')" />
-    <AuthCard :title="text('Conferma il tuo indirizzo email', 'Verify your email address')">
+    <AuthCard icon="envelope" :title="text('Conferma il tuo indirizzo email', 'Verify your email address')">
         <p role="status" class="text-sm text-zinc-700">
             {{
                 page.props.status ||
@@ -42,12 +42,14 @@ defineProps<{ csrfToken: string; oldEmail: string }>();
                 required
                 :error="errors.email"
             />
-            <Button type="submit" class="justify-self-start" :disabled="processing">{{
+            <Button type="submit" class="min-h-11 w-full" :disabled="processing">{{
                 text('Richiedi un nuovo link', 'Request a new link')
             }}</Button>
         </AuthForm>
-        <Link :href="path('/login')" class="w-fit text-sm font-medium text-brand-800 hover:underline">{{
-            text('Torna all’accesso', 'Back to sign in')
-        }}</Link>
+        <template #links>
+            <Link :href="path('/login')" class="hover:underline">{{
+                text('Torna all’accesso', 'Back to sign in')
+            }}</Link>
+        </template>
     </AuthCard>
 </template>

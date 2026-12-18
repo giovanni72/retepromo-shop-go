@@ -3,10 +3,11 @@ import { emailError, passwordError } from '../../../composables/formValidation';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 
+import Alert from '../../../components/Alert.vue';
 import AuthCard from '../../../components/AuthCard.vue';
 import AuthForm from '../../../components/AuthForm.vue';
 import Button from '../../../components/Button.vue';
-import FormSelect from '../../../components/FormSelect.vue';
+import SegmentedControl from '../../../components/SegmentedControl.vue';
 import PasswordFields from '../../../components/PasswordFields.vue';
 import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import {
@@ -62,15 +63,15 @@ function validateCredentials(event: Event) {
 <template>
     <Head :title="text('Crea un account', 'Create an account')" />
 
-    <AuthCard :title="text('Crea un account', 'Create an account')">
-        <p v-if="registrationMode === 'confirmation'" class="text-sm text-zinc-600">
+    <AuthCard icon="users" wide :title="text('Crea un account', 'Create an account')">
+        <Alert v-if="registrationMode === 'confirmation'">
             {{
                 text(
                     'Dopo la registrazione riceverai un link per attivare l’account prima di accedere.',
                     'After registering, we’ll email you a link to activate your account before you sign in.',
                 )
             }}
-        </p>
+        </Alert>
         <AuthForm
             :action="path('/register')"
             :csrf-token="csrfToken"
@@ -81,26 +82,28 @@ function validateCredentials(event: Event) {
             @before="localErrors = {}"
             v-slot="{ errors, processing }"
         >
-            <FormSelect
-                id="customer_type"
-                name="customer_type"
-                :label="text('Tipo di cliente', 'Customer type')"
-                :model-value="customerType"
-                :options="options"
-                :error="errors.customer_type"
-                required
-                @update:model-value="customerType = $event === 'business' ? 'business' : 'private'"
-            />
+            <div class="grid gap-1.5">
+                <SegmentedControl
+                    name="customer_type"
+                    :label="text('Tipo di cliente', 'Customer type')"
+                    :model-value="customerType"
+                    :options="options"
+                    @update:model-value="customerType = $event === 'business' ? 'business' : 'private'"
+                />
+                <p v-if="errors.customer_type" role="alert" class="text-sm text-red-700">{{ errors.customer_type }}</p>
+            </div>
             <CustomerFields
                 v-model="values"
                 :fields="fields"
                 :modes="choices[customerType]"
                 :errors="{ ...errors, ...localErrors }"
             />
-            <PasswordFields :error="'password' in localErrors ? localErrors.password : errors.password" />
-            <p v-if="errors.registration" role="alert" class="text-sm text-red-700">{{ errors.registration }}</p>
+            <div class="grid items-start gap-4 sm:grid-cols-2">
+                <PasswordFields :error="'password' in localErrors ? localErrors.password : errors.password" />
+            </div>
+            <Alert v-if="errors.registration" tone="error">{{ errors.registration }}</Alert>
 
-            <Button type="submit" :disabled="processing" :aria-busy="processing">
+            <Button type="submit" class="min-h-11 w-full" :disabled="processing" :aria-busy="processing">
                 {{
                     processing
                         ? text('Creazione in corso…', 'Creating account…')
@@ -110,16 +113,17 @@ function validateCredentials(event: Event) {
             <Button
                 v-if="!enhanced"
                 type="submit"
-                variant="sabbia"
+                variant="secondary"
                 :formaction="path('/register/fields')"
                 formnovalidate
                 @click.prevent
                 >{{ text('Aggiorna campi', 'Update fields') }}</Button
             >
         </AuthForm>
-
-        <Link :href="path('/login')" class="w-fit text-sm font-medium text-brand-800 hover:underline">{{
-            text('Hai già un account? Accedi', 'Already have an account? Sign in')
-        }}</Link>
+        <template #links>
+            <Link :href="path('/login')" class="hover:underline">{{
+                text('Hai già un account? Accedi', 'Already have an account? Sign in')
+            }}</Link>
+        </template>
     </AuthCard>
 </template>

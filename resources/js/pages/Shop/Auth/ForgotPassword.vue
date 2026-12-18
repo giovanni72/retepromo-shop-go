@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
 
+import Alert from '../../../components/Alert.vue';
 import AuthCard from '../../../components/AuthCard.vue';
 import AuthForm from '../../../components/AuthForm.vue';
 import Button from '../../../components/Button.vue';
@@ -16,10 +17,11 @@ defineProps<{ csrfToken: string; oldEmail: string }>();
     <Head :title="text('Recupera password', 'Forgot password')" />
 
     <AuthCard
+        icon="envelope"
         :title="text('Recupera password', 'Forgot password')"
         :description="text('Inserisci l’indirizzo email del tuo account.', 'Enter the email address for your account.')"
     >
-        <p v-if="page.props.status" role="status" class="text-sm text-zinc-700">{{ page.props.status }}</p>
+        <Alert v-if="page.props.status" role="status">{{ page.props.status }}</Alert>
         <AuthForm
             :action="path('/forgot-password')"
             :csrf-token="csrfToken"
@@ -38,7 +40,7 @@ defineProps<{ csrfToken: string; oldEmail: string }>();
                 required
                 autofocus
             />
-            <Button type="submit" icon="envelope" :disabled="processing">
+            <Button type="submit" icon="envelope" class="min-h-11 w-full" :disabled="processing">
                 {{
                     processing
                         ? text('Richiesta in corso…', 'Sending…')
@@ -47,13 +49,13 @@ defineProps<{ csrfToken: string; oldEmail: string }>();
             </Button>
         </AuthForm>
 
-        <div class="flex flex-wrap gap-3 text-sm font-medium text-brand-800">
+        <template #links>
             <Link :href="path('/account/reset')" class="hover:underline">
                 {{ text('Usa un codice di recupero', 'Use a recovery code') }}
             </Link>
             <Link :href="path('/login')" class="hover:underline">
                 {{ text('Torna all’accesso', 'Back to sign in') }}
             </Link>
-        </div>
+        </template>
     </AuthCard>
 </template>

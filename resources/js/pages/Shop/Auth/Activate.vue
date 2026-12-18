@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 
+import Alert from '../../../components/Alert.vue';
 import AuthCard from '../../../components/AuthCard.vue';
 import AuthForm from '../../../components/AuthForm.vue';
 import Button from '../../../components/Button.vue';
@@ -13,7 +14,7 @@ defineProps<{ valid: boolean; token?: string; csrfToken: string }>();
 
 <template>
     <Head :title="text('Attiva il tuo account', 'Activate your account')" />
-    <AuthCard :title="text('Attiva il tuo account', 'Activate your account')">
+    <AuthCard icon="check" :title="text('Attiva il tuo account', 'Activate your account')">
         <template v-if="valid">
             <p class="text-sm text-zinc-600">
                 {{
@@ -30,8 +31,8 @@ defineProps<{ valid: boolean; token?: string; csrfToken: string }>();
                 v-slot="{ errors, processing }"
             >
                 <input type="hidden" name="token" :value="token" />
-                <p v-if="errors.token" role="alert" class="text-sm text-red-700">{{ errors.token }}</p>
-                <Button type="submit" class="justify-self-start" :disabled="processing">{{
+                <Alert v-if="errors.token" tone="error">{{ errors.token }}</Alert>
+                <Button type="submit" class="min-h-11 w-full" :disabled="processing">{{
                     text('Attiva account', 'Activate account')
                 }}</Button>
             </AuthForm>
@@ -39,8 +40,10 @@ defineProps<{ valid: boolean; token?: string; csrfToken: string }>();
         <p v-else class="text-sm text-zinc-600">
             {{ text('Il link è scaduto o non è più valido.', 'The link has expired or is no longer valid.') }}
         </p>
-        <Link :href="path('/register/confirmation')" class="w-fit text-sm font-medium text-brand-800 hover:underline">
-            {{ text('Richiedi un nuovo link', 'Request a new link') }}
-        </Link>
+        <template #links>
+            <Link :href="path('/register/confirmation')" class="hover:underline">
+                {{ text('Richiedi un nuovo link', 'Request a new link') }}
+            </Link>
+        </template>
     </AuthCard>
 </template>

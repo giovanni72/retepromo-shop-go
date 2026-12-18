@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
 
+import Alert from '../../../components/Alert.vue';
 import AuthCard from '../../../components/AuthCard.vue';
 import AuthForm from '../../../components/AuthForm.vue';
 import Button from '../../../components/Button.vue';
@@ -15,7 +16,7 @@ defineProps<{ email: string; csrfToken: string }>();
 <template>
     <Head :title="text('Conferma email', 'Verify email')" />
 
-    <AuthCard :title="text('Conferma il tuo indirizzo email', 'Verify your email address')">
+    <AuthCard icon="envelope" :title="text('Conferma il tuo indirizzo email', 'Verify your email address')">
         <p class="text-sm text-zinc-600">
             {{
                 text(
@@ -25,17 +26,21 @@ defineProps<{ email: string; csrfToken: string }>();
             }}
             <strong>{{ email }}</strong>.
         </p>
-        <p v-if="page.props.status" role="status" class="text-sm text-zinc-700">{{ page.props.status }}</p>
+        <Alert v-if="page.props.status" role="status">{{ page.props.status }}</Alert>
         <AuthForm :action="path('/verify-email')" :csrf-token="csrfToken" v-slot="{ processing }">
-            <Button type="submit" icon="envelope" :disabled="processing">
+            <Button type="submit" icon="envelope" class="min-h-11 w-full" :disabled="processing">
                 {{ processing ? text('Invio in corso…', 'Sending…') : text('Invia un nuovo link', 'Send a new link') }}
             </Button>
         </AuthForm>
-        <Link :href="path('/account/email')" class="w-fit text-sm font-medium text-brand-800 hover:underline">
-            {{ text('Cambia email', 'Change email') }}
-        </Link>
-        <AuthForm :action="path('/logout')" :csrf-token="csrfToken" v-slot="{ processing }">
-            <Button type="submit" variant="cielo" :disabled="processing">{{ text('Esci', 'Sign out') }}</Button>
-        </AuthForm>
+        <template #links>
+            <Link :href="path('/account/email')" class="hover:underline">
+                {{ text('Cambia email', 'Change email') }}
+            </Link>
+            <AuthForm :action="path('/logout')" :csrf-token="csrfToken" v-slot="{ processing }">
+                <button type="submit" class="cursor-pointer hover:underline" :disabled="processing">
+                    {{ text('Esci', 'Sign out') }}
+                </button>
+            </AuthForm>
+        </template>
     </AuthCard>
 </template>
