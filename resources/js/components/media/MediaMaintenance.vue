@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import FormCheckbox from '../FormCheckbox.vue';
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 
@@ -143,10 +144,9 @@ onBeforeUnmount(() => {
             </label>
             <Button
                 type="submit"
-                :variant="trash ? 'sabbia' : 'primary'"
+                :variant="trash ? 'danger' : 'primary'"
                 :disabled="busy || active || !confirm"
-                class="justify-self-start"
-                :class="{ 'text-red-800': trash }"
+                class="justify-self-start\"
             >
                 {{ trash ? operations.purge : t('Avvia manutenzione', 'Start maintenance') }}
             </Button>
@@ -173,5 +173,5 @@ onBeforeUnmount(() => {
             >
         </span>
     </p>
-    <p v-if="error" role="alert" class="text-sm text-red-800">{{ error }}</p>
+    <Alert v-if="error" tone="error">{{ error }}</Alert>
 </template>

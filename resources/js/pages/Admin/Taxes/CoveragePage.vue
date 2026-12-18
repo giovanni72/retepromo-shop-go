@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import { ref } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -19,7 +20,6 @@ const props = defineProps<{
     filters: { q: string; all: boolean };
 }>();
 const path = '/admin/settings/taxes/coverage';
-setLayoutProps({ title: 'Copertura fiscale' });
 const all = ref(props.filters.all);
 const zones = new Map(props.zones.map((zone) => [zone.id, zone]));
 const columns = [
@@ -34,8 +34,13 @@ const columns = [
 
 <template>
     <Head title="Copertura fiscale" />
-    <TaxNav current="coverage" />
-    <Card title="Copertura fiscale per paese">
+    <PageHeader
+        title="Copertura fiscale"
+        description="Come ogni paese ricava l’aliquota: regola specifica, zona fiscale o aliquota base."
+    >
+        <template #nav><TaxNav current="coverage" /></template>
+    </PageHeader>
+    <Card title="Copertura fiscale per paese" icon="tag">
         <p class="text-sm text-zinc-600">
             Numero di classi fiscali che usano una regola per paese, una regola di zona o l’aliquota base.
         </p>
@@ -52,7 +57,7 @@ const columns = [
                 ><FormCheckbox v-model="all" name="all" value="true" /> Mostra tutti i paesi</label
             >
             <Button type="submit">Filtra</Button>
-            <Link :href="path" class="self-center text-sm font-semibold text-brand-800 hover:underline">Azzera</Link>
+            <Link :href="path" class="self-center text-sm font-semibold text-mare-800 hover:underline">Azzera</Link>
         </form>
         <DataTable :columns="[...columns]" :rows="rows.data" row-key="country" caption="Copertura fiscale per paese">
             <template #cell-country_name="{ row }">{{ row.country_name }} · {{ row.country }}</template>
@@ -66,7 +71,7 @@ const columns = [
                     <template v-if="zone">
                         <Link
                             :href="'/admin/settings/taxes/zones/' + zone.id"
-                            class="font-semibold text-brand-800 hover:underline"
+                            class="font-semibold text-mare-800 hover:underline"
                             >{{ zone.name }}</Link
                         >
                         <span v-if="!zone.active"> · Disattivata</span>

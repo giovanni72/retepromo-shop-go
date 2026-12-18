@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import PageNav from '../../../components/PageNav.vue';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Card from '../../../components/Card.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -16,30 +19,32 @@ const props = defineProps<{
 }>();
 const groups = props.kind === 'groups';
 const title = groups ? 'Gruppi di attributi' : 'Attributi del catalogo';
-setLayoutProps({ title });
 const can = useAdminPermissions();
 </script>
 
 <template>
     <Head :title="title" />
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-4 text-sm font-semibold text-brand-800">
-            <Link href="/admin/catalog/products" class="hover:underline">Prodotti</Link>
-            <Link
-                :href="groups ? '/admin/catalog/attributes' : '/admin/catalog/attribute-groups'"
-                class="hover:underline"
-            >
-                {{ groups ? 'Attributi' : 'Gruppi di attributi' }}
-            </Link>
-        </div>
-        <ButtonLink v-if="can('products.write')" :href="directoryPath + '/new' + querySuffix" icon="plus">
-            {{ groups ? 'Nuovo gruppo' : 'Nuovo attributo' }}
-        </ButtonLink>
-    </div>
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <Card :title="title">
+    <PageHeader
+        :title="title"
+        description="Specifiche tecniche dei prodotti, raccolte in gruppi e mostrate nella scheda prodotto."
+    >
+        <template #actions>
+            <ButtonLink v-if="can('products.write')" :href="directoryPath + '/new' + querySuffix" icon="plus">
+                {{ groups ? 'Nuovo gruppo' : 'Nuovo attributo' }}
+            </ButtonLink>
+        </template>
+        <template #nav>
+            <PageNav
+                label="Attributi"
+                :items="[
+                    { label: 'Attributi', href: '/admin/catalog/attributes' },
+                    { label: 'Gruppi di attributi', href: '/admin/catalog/attribute-groups' },
+                ]"
+            />
+        </template>
+    </PageHeader>
+    <PageNotices :notice="notice" />
+    <Card :title="title" icon="box">
         <template #actions>
             <span class="text-sm tabular-nums text-zinc-600">
                 {{ rows.total === 1 ? '1 voce' : rows.total + ' voci' }}
@@ -57,7 +62,7 @@ const can = useAdminPermissions();
                 <div class="grid min-w-0 gap-1">
                     <Link
                         :href="directoryPath + '/' + entry.id + querySuffix"
-                        class="font-semibold break-words text-brand-800 hover:underline"
+                        class="font-semibold break-words text-mare-800 hover:underline"
                         >{{ entry.name }}</Link
                     >
                     <p v-if="!groups || entry.name_en" class="flex flex-wrap gap-x-3 text-sm text-zinc-600">

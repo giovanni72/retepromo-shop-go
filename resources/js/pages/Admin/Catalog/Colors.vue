@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, nextTick, ref, watch } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -19,7 +21,6 @@ type Value = { id: number; name: string; name_en: string; in_use: boolean; color
 type Filter = { brand: number; q: string; missing: boolean };
 
 const props = defineProps<{ values: Page<Value>; brands: { id: number; name: string }[]; filter: Filter }>();
-setLayoutProps({ title: 'Colori' });
 const can = useAdminPermissions();
 const base = '/admin/catalog/colors';
 const search = ref(props.filter.q);
@@ -90,10 +91,13 @@ function remove(value: Value) {
 
 <template>
     <Head title="Colori" />
-    <Link href="/admin/catalog/options" class="w-fit text-sm font-semibold text-brand-800 hover:underline"
-        >Opzioni e valori</Link
-    >
-    <Card title="Tavolozza">
+    <PageHeader
+        title="Colori"
+        back-href="/admin/catalog/options"
+        back-label="Opzioni prodotto"
+        description="Pallini colore mostrati in vetrina, generali o specifici per marchio."
+    />
+    <Card title="Tavolozza" icon="image">
         <form role="search" class="flex flex-wrap items-end gap-3" @submit.prevent="visit({ q: search.trim() })">
             <FormSelect
                 id="color-palette"
@@ -103,7 +107,7 @@ function remove(value: Value) {
                 @update:model-value="visit({ brand: Number($event) })"
             />
             <ModelInput v-model="search" id="color-search" label="Cerca un colore" type="search" maxlength="80" />
-            <Button type="submit" variant="sabbia">Cerca</Button>
+            <Button type="submit">Cerca</Button>
             <label class="flex items-center gap-2 py-2 text-sm">
                 <FormCheckbox
                     :checked="filter.missing"
@@ -120,7 +124,7 @@ function remove(value: Value) {
         </p>
     </Card>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <Card :title="paletteName">
+        <Card :title="paletteName" icon="layers">
             <p v-if="!values.data.length" class="text-sm text-zinc-600">Nessun colore corrisponde ai filtri.</p>
             <ul v-else class="divide-y divide-zinc-100">
                 <li
@@ -163,7 +167,7 @@ function remove(value: Value) {
                         <Button
                             type="button"
                             size="sm"
-                            variant="sabbia"
+                            variant="secondary"
                             :aria-label="'Modifica il colore di ' + value.name"
                             @click="edit(value)"
                         >
@@ -173,7 +177,7 @@ function remove(value: Value) {
                             v-if="value.color && (value.color.active || !value.color.imported)"
                             type="button"
                             size="sm"
-                            variant="sabbia"
+                            variant="secondary"
                             :disabled="removal.processing"
                             :aria-label="'Rimuovi il colore di ' + value.name"
                             @click="remove(value)"
@@ -185,7 +189,7 @@ function remove(value: Value) {
             </ul>
             <CatalogPager :page="values" label="Pagine dei colori" />
         </Card>
-        <Card v-if="can('products.write') && editing" :title="editing.name">
+        <Card v-if="can('products.write') && editing" :title="editing.name" icon="pencil">
             <form class="grid gap-3" @submit.prevent="save">
                 <p class="text-sm text-zinc-600">{{ paletteName }}</p>
                 <div class="flex items-center gap-3">
@@ -217,7 +221,7 @@ function remove(value: Value) {
                         v-if="form.hex_codes.length > 1 || form.image"
                         type="button"
                         size="sm"
-                        variant="sabbia"
+                        variant="secondary"
                         :aria-label="`Togli il colore ${index + 1}`"
                         @click="form.hex_codes.splice(index, 1)"
                     >
@@ -230,14 +234,14 @@ function remove(value: Value) {
                     label="Immagine (stampe, mimetico, texture)"
                     :error="form.errors.image"
                 />
-                <p v-if="form.errors.hex_codes" role="alert" class="text-sm text-red-700">
+                <Alert v-if="form.errors.hex_codes" tone="error">
                     {{ form.errors.hex_codes }}
-                </p>
+                </Alert>
                 <Button
                     v-if="form.hex_codes.length < 3"
                     type="button"
                     size="sm"
-                    variant="sabbia"
+                    variant="secondary"
                     class="justify-self-start"
                     @click="form.hex_codes.push(form.hex_codes.at(-1) ?? '#000000')"
                 >
@@ -256,7 +260,7 @@ function remove(value: Value) {
                 </label>
                 <div class="flex flex-wrap gap-2">
                     <Button type="submit" :disabled="form.processing">Salva colore</Button>
-                    <Button type="button" variant="sabbia" @click="editing = undefined">Annulla</Button>
+                    <Button type="button" variant="secondary" @click="editing = undefined">Annulla</Button>
                 </div>
             </form>
         </Card>

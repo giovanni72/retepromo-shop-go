@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import AddressEditor from '../../../components/customer/AddressEditor.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -14,19 +15,14 @@ const props = defineProps<{
 const can = useAdminPermissions();
 const title = props.address.id ? 'Indirizzo cliente' : 'Nuovo indirizzo';
 const base = `/admin/catalog/customers/${props.customer.id}`;
-setLayoutProps({ title });
 </script>
 
 <template>
     <Head :title="title" />
-    <div class="grid grid-cols-1 gap-6">
-        <Link :href="base + '?tab=addresses'" class="w-fit text-sm font-medium text-brand-800 hover:underline">
-            Torna agli indirizzi di {{ customer.email }}
-        </Link>
-        <AddressEditor
-            v-bind="{ address, values, fieldSettings }"
-            :base-path="base + '/addresses'"
-            :read-only="!can('customers.write')"
-        />
-    </div>
+    <PageHeader :title="title" :back-href="base + '?tab=addresses'" :back-label="`Indirizzi di ${customer.email}`" />
+    <AddressEditor
+        v-bind="{ address, values, fieldSettings }"
+        :base-path="base + '/addresses'"
+        :read-only="!can('customers.write')"
+    />
 </template>

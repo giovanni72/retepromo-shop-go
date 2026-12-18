@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageNav from '../../../components/PageNav.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -22,7 +26,6 @@ const props = defineProps<{
     defaultTaxClass: number | null;
     imagesAvailable: boolean;
 }>();
-setLayoutProps({ title: 'Importazione da Koala' });
 const path = koalaImportRoutes.products;
 const allowed = useAdminPermissions();
 const form = useForm({
@@ -79,41 +82,50 @@ function start() {
 
 <template>
     <Head title="Importazione da Koala" />
-    <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
-        <Link :href="koalaImportRoutes.index" class="w-fit hover:underline">Importazioni Koala</Link>
-        <Link href="/admin/catalog/products/import" class="w-fit hover:underline">Importazione prodotti</Link>
-        <Link href="/admin/catalog/products/import/jobs" class="w-fit hover:underline">Storico importazioni</Link>
-        <Link
-            v-if="allowed('categories.write', 'brands.write')"
-            :href="koalaImportRoutes.taxonomy"
-            class="w-fit hover:underline"
-            >Categorie e marchi</Link
-        >
-        <Link v-if="allowed('settings.read')" :href="koalaImportRoutes.settings" class="w-fit hover:underline"
-            >Impostazioni sorgente</Link
-        >
-    </div>
-    <Card title="Importa i prodotti di un marchio">
+    <PageHeader
+        title="Importazione da Koala"
+        description="Importa in bozza i prodotti di un marchio dalla sorgente Koala."
+    >
+        <template #actions>
+            <ButtonLink href="/admin/catalog/products/import/jobs" variant="secondary">Storico importazioni</ButtonLink>
+        </template>
+        <template #nav>
+            <PageNav
+                label="Importazione Koala"
+                :items="[
+                    { label: 'Panoramica', href: koalaImportRoutes.index, exact: true },
+                    { label: 'Prodotti', href: koalaImportRoutes.products },
+                    ...(allowed('categories.write', 'brands.write')
+                        ? [{ label: 'Categorie e marchi', href: koalaImportRoutes.taxonomy }]
+                        : []),
+                    ...(allowed('settings.read')
+                        ? [{ label: 'Impostazioni sorgente', href: koalaImportRoutes.settings }]
+                        : []),
+                ]"
+            />
+        </template>
+    </PageHeader>
+    <Card title="Importa i prodotti di un marchio" icon="box">
         <p v-if="!moduleEnabled" class="text-sm text-zinc-700">
             Abilita il modulo Importazione Koala per leggere la sorgente.
             <Link
                 v-if="allowed('operations.read')"
                 href="/admin/modules"
-                class="font-semibold text-brand-800 hover:underline"
+                class="font-semibold text-mare-800 hover:underline"
             >
                 Vai a Moduli
             </Link>
         </p>
         <p v-else-if="!configured" class="text-sm text-zinc-700">Configura la sorgente Koala per leggere i marchi.</p>
-        <p v-else-if="!currencyMatches" role="alert" class="text-sm text-red-700">
+        <Alert v-else-if="!currencyMatches" tone="error">
             La valuta Koala ({{ sourceCurrency }}) deve coincidere con quella del negozio ({{ currency }}).
-        </p>
+        </Alert>
         <template v-else>
             <div class="flex flex-wrap items-center gap-3">
-                <Button type="button" variant="sabbia" :disabled="loading || form.processing" @click="readBrands">
+                <Button type="button" variant="secondary" :disabled="loading || form.processing" @click="readBrands">
                     {{ loading ? 'Lettura in corso…' : 'Leggi marchi da Koala' }}
                 </Button>
-                <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
+                <Alert v-if="error" tone="error">{{ error }}</Alert>
                 <p
                     v-else-if="form.source_revision !== null && !brands.length"
                     role="status"
@@ -186,9 +198,9 @@ function start() {
                         <FormCheckbox v-model="form.import_images" />
                         Importa immagine principale, galleria e foto delle varianti
                     </label>
-                    <p v-if="form.errors.import_images" role="alert" class="text-sm text-red-700">
+                    <Alert v-if="form.errors.import_images" tone="error">
                         {{ form.errors.import_images }}
-                    </p>
+                    </Alert>
                 </div>
                 <Button type="submit" class="justify-self-start" :disabled="form.processing">Avvia importazione</Button>
             </form>

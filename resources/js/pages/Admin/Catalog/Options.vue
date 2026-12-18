@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
@@ -10,7 +12,6 @@ import ModelInput from '../../../components/catalog/ModelInput.vue';
 import type { CatalogOption, Page } from '../../../types/catalog';
 
 defineProps<{ options: Page<CatalogOption & { name_en: string }> }>();
-setLayoutProps({ title: 'Opzioni prodotto' });
 const path = '/admin/catalog/options';
 const form = useForm({ name: '', name_en: '', sort_order: 0 as number | null, values: '' });
 
@@ -29,11 +30,16 @@ const canWrite = () => allowed('products.write');
 
 <template>
     <Head title="Opzioni prodotto" />
-    <Link href="/admin/catalog/products" class="w-fit text-sm font-semibold text-brand-800 hover:underline"
-        >Torna ai prodotti</Link
+    <PageHeader
+        title="Opzioni prodotto"
+        description="Opzioni riutilizzabili, come Taglia o Colore, con i valori usati nelle varianti."
     >
+        <template #actions>
+            <ButtonLink href="/admin/catalog/colors" variant="secondary">Colori</ButtonLink>
+        </template>
+    </PageHeader>
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <Card title="Opzioni riutilizzabili" class="self-start">
+        <Card title="Opzioni riutilizzabili" icon="box" class="self-start">
             <p v-if="!options.data.length" class="text-sm text-zinc-600">
                 Crea un’opzione, ad esempio Taglia o Colore, con i valori che userai nelle varianti.
             </p>
@@ -46,7 +52,7 @@ const canWrite = () => allowed('products.write');
                     <div class="min-w-0">
                         <Link
                             :href="`${path}/${option.id}`"
-                            class="break-words font-semibold text-brand-800 hover:underline"
+                            class="break-words font-semibold text-mare-800 hover:underline"
                         >
                             {{ option.name }}
                         </Link>
@@ -59,7 +65,7 @@ const canWrite = () => allowed('products.write');
             </ul>
             <CatalogPager :page="options" label="Pagine delle opzioni" />
         </Card>
-        <Card v-if="canWrite()" title="Nuova opzione" class="self-start">
+        <Card v-if="canWrite()" title="Nuova opzione" class="self-start" icon="plus">
             <form class="flex flex-col gap-4" @submit.prevent="create">
                 <ModelInput
                     v-model="form.name"

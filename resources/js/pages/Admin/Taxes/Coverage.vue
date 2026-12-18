@@ -48,7 +48,7 @@ watch(pages, (count) => (page.value = Math.min(page.value, count)));
 </script>
 
 <template>
-    <Card title="Copertura fiscale">
+    <Card title="Copertura fiscale" icon="tag">
         <p class="mb-4 text-sm text-zinc-600">
             Per ogni paese vedi quante classi usano una regola specifica, una zona fiscale o l’aliquota base.
         </p>
@@ -67,7 +67,9 @@ watch(pages, (count) => (page.value = Math.min(page.value, count)));
             </template>
             <template #cell-zone_id="{ row }">
                 <template v-for="zone in [zonesByID.get(row.zone_id ?? 0)]" :key="row.country">
-                    <Button v-if="zone" size="sm" variant="sabbia" @click="emit('edit', zone)">{{ zone.name }}</Button>
+                    <Button v-if="zone" size="sm" variant="secondary" @click="emit('edit', zone)">{{
+                        zone.name
+                    }}</Button>
                     <Badge v-if="zone && !zone.active" class="ml-1" variant="sabbia">Disattivata</Badge>
                     <span v-if="!zone">—</span>
                 </template>
@@ -77,9 +79,9 @@ watch(pages, (count) => (page.value = Math.min(page.value, count)));
             </template>
         </DataTable>
         <nav v-if="pages > 1" class="mt-4 flex flex-wrap items-center gap-3" aria-label="Pagine copertura fiscale">
-            <Button size="sm" variant="sabbia" :disabled="page === 1" @click="page--">Precedente</Button>
+            <Button size="sm" variant="secondary" :disabled="page === 1" @click="page--">Precedente</Button>
             <span class="text-sm" aria-live="polite">Pagina {{ page }} di {{ pages }}</span>
-            <Button size="sm" variant="sabbia" :disabled="page === pages" @click="page++">Successiva</Button>
+            <Button size="sm" variant="secondary" :disabled="page === pages" @click="page++">Successiva</Button>
         </nav>
     </Card>
 </template>

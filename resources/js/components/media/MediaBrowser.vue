@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import { useMediaFolders } from '../../composables/mediaFolders';
 import FormCheckbox from '../FormCheckbox.vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
@@ -395,14 +396,14 @@ const canWrite = () => props.personal || allowed('media.write');
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div v-if="!picker" class="flex gap-2" :aria-label="t('Sezione della libreria', 'Library section')">
                 <Button
-                    :variant="trash ? 'sabbia' : 'primary'"
+                    :variant="trash ? 'secondary' : 'primary'"
                     :aria-pressed="!trash"
                     :disabled="busy"
                     @click="browse(root, false, true)"
                     >{{ t('Libreria', 'Library') }}</Button
                 >
                 <Button
-                    :variant="trash ? 'primary' : 'sabbia'"
+                    :variant="trash ? 'primary' : 'secondary'"
                     :aria-pressed="trash"
                     :disabled="busy"
                     @click="browse(root, true)"
@@ -410,7 +411,7 @@ const canWrite = () => props.personal || allowed('media.write');
                 >
             </div>
             <div v-if="canWrite() && !trash" class="flex flex-wrap gap-2">
-                <Button variant="sabbia" icon="plus" :disabled="busy" @click="openFolderForm('create')">{{
+                <Button variant="secondary" icon="plus" :disabled="busy" @click="openFolderForm('create')">{{
                     t('Nuova cartella', 'New folder')
                 }}</Button>
                 <label
@@ -480,7 +481,7 @@ const canWrite = () => props.personal || allowed('media.write');
                 :label="t('Ordina per', 'Sort by')"
                 :options="sortOptions"
             />
-            <Button type="submit" variant="cielo" :disabled="busy">{{ t('Applica filtri', 'Apply filters') }}</Button>
+            <Button type="submit" :disabled="busy">{{ t('Applica filtri', 'Apply filters') }}</Button>
             <button
                 v-if="filtering || appliedFilters.sort !== defaultFilters.sort"
                 type="button"
@@ -495,13 +496,9 @@ const canWrite = () => props.personal || allowed('media.write');
             </button>
         </form>
 
-        <p
-            v-if="error"
-            class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm whitespace-pre-line text-red-800"
-            role="alert"
-        >
+        <Alert v-if="error" tone="error">
             {{ error }}
-        </p>
+        </Alert>
         <p v-if="notice" class="text-sm font-medium text-mare-800" role="status">{{ notice }}</p>
 
         <div
@@ -569,7 +566,7 @@ const canWrite = () => props.personal || allowed('media.write');
                 @update:model-value="folderParent = Number($event)"
             />
             <Button type="submit" :disabled="busy">{{ t('Salva cartella', 'Save folder') }}</Button>
-            <Button variant="sabbia" @click="folderAction = undefined">{{ t('Annulla', 'Cancel') }}</Button>
+            <Button variant="secondary" @click="folderAction = undefined">{{ t('Annulla', 'Cancel') }}</Button>
         </form>
 
         <div
@@ -665,7 +662,7 @@ const canWrite = () => props.personal || allowed('media.write');
                     :aria-label="t('Pagine della libreria', 'Library pages')"
                 >
                     <Button
-                        variant="sabbia"
+                        variant="secondary"
                         size="sm"
                         :disabled="page === 1 || loading || busy"
                         @click="goToPage(page - 1)"
@@ -673,7 +670,7 @@ const canWrite = () => props.personal || allowed('media.write');
                     >
                     <span>{{ t(`Pagina ${page} di ${files.last_page}`, `Page ${page} of ${files.last_page}`) }}</span>
                     <Button
-                        variant="sabbia"
+                        variant="secondary"
                         size="sm"
                         :disabled="page === files.last_page || loading || busy"
                         @click="goToPage(page + 1)"
@@ -700,7 +697,7 @@ const canWrite = () => props.personal || allowed('media.write');
                                 : t('Dettaglio documento', 'Document details')
                         }}
                     </h2>
-                    <Button variant="sabbia" size="sm" :disabled="busy" @click="closeDetail">{{
+                    <Button variant="secondary" size="sm" :disabled="busy" @click="closeDetail">{{
                         t('Chiudi', 'Close')
                     }}</Button>
                 </div>
@@ -766,17 +763,17 @@ const canWrite = () => props.personal || allowed('media.write');
                             @update:model-value="fileFolder = Number($event)"
                         />
                         <div class="flex flex-wrap gap-2">
-                            <Button type="submit" variant="cielo" :disabled="busy">{{
+                            <Button type="submit" variant="secondary" :disabled="busy">{{
                                 t('Salva nome e cartella', 'Save name and folder')
                             }}</Button>
-                            <Button variant="sabbia" :disabled="busy || !fileName.trim()" @click="copyFile">{{
+                            <Button variant="secondary" :disabled="busy || !fileName.trim()" @click="copyFile">{{
                                 t('Copia nella cartella', 'Copy to folder')
                             }}</Button>
                         </div>
                     </form>
                     <Button
                         v-if="canWrite()"
-                        variant="sabbia"
+                        variant="secondary"
                         :disabled="busy || detail.in_use"
                         @click="changeFile('trash')"
                         >{{ t('Sposta nel cestino', 'Move to trash') }}</Button
@@ -800,7 +797,7 @@ const canWrite = () => props.personal || allowed('media.write');
                     </label>
                     <Button
                         v-if="canWrite()"
-                        variant="sabbia"
+                        variant="danger"
                         class="text-red-800"
                         :disabled="busy || !confirmPurge"
                         @click="changeFile('purge')"

@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import { priceDisplayOptions } from '../../../types/priceDisplay';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import { Head, Link, router, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref, watch } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -52,7 +55,6 @@ const props = defineProps<{
     quoteError?: string;
     quote?: { country: string; rate_name: string; basis_points: number; net: string; tax: string; gross: string };
 }>();
-setLayoutProps({ title: 'Fiscalità' });
 
 const path = '/admin/catalog/taxes';
 const tab = ref(props.chargeInput ? 'charges' : props.quoteInput.class_id ? 'quote' : 'settings');
@@ -230,18 +232,20 @@ const page = usePage();
 
 <template>
     <Head title="Fiscalità" />
-    <TaxNav current="overview" />
-    <div
-        v-if="page.props.errors?.fiscal_revision"
-        role="alert"
-        class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+    <PageHeader
+        title="Fiscalità"
+        description="Panoramica di aliquote, classi e zone fiscali applicate a prezzi e costi."
     >
-        <p>{{ page.props.errors.fiscal_revision }}</p>
-        <Link :href="path" class="mt-2 inline-block font-semibold underline">Ricarica configurazione</Link>
-    </div>
+        <template #nav><TaxNav current="overview" /></template>
+    </PageHeader>
+    <PageNotices
+        :stale="page.props.errors?.fiscal_revision"
+        :reload-href="path"
+        reload-label="Ricarica configurazione"
+    />
     <Tabs v-model="tab" label="Sezioni fiscalità" :items="tabs" @update:model-value="removal.clearErrors()">
         <template #panel-settings>
-            <Card title="Impostazioni prezzi e IVA">
+            <Card title="Impostazioni prezzi e IVA" icon="tag">
                 <form
                     class="grid max-w-xl gap-4"
                     @submit.prevent="
@@ -300,7 +304,7 @@ const page = usePage();
 
         <template #panel-rates>
             <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                <Card title="Aliquote">
+                <Card title="Aliquote" icon="tag">
                     <p v-if="!rates.length" class="text-sm text-zinc-600">Nessuna aliquota.</p>
                     <ul class="divide-y divide-zinc-100">
                         <li
@@ -313,13 +317,12 @@ const page = usePage();
                                 <Badge v-if="!item.active" variant="sabbia">Disattivata</Badge></span
                             >
                             <div class="flex gap-2">
-                                <Button v-if="canWrite()" size="sm" variant="sabbia" @click="editRate(item)"
+                                <Button v-if="canWrite()" size="sm" variant="secondary" @click="editRate(item)"
                                     >Modifica</Button
                                 >
                                 <Button
                                     v-if="canWrite()"
-                                    size="sm"
-                                    variant="sabbia"
+                                    variant="danger-text"
                                     :disabled="removal.processing"
                                     @click="remove('rates', item.id)"
                                     >Elimina</Button
@@ -327,11 +330,11 @@ const page = usePage();
                             </div>
                         </li>
                     </ul>
-                    <p v-if="removal.errors.reference" role="alert" class="text-sm text-red-700">
+                    <Alert v-if="removal.errors.reference" tone="error">
                         {{ removal.errors.reference }}
-                    </p>
+                    </Alert>
                 </Card>
-                <Card :title="rateID ? 'Modifica aliquota' : 'Nuova aliquota'">
+                <Card :title="rateID ? 'Modifica aliquota' : 'Nuova aliquota'" icon="tag">
                     <form class="grid gap-3" @submit.prevent="saveRate">
                         <ModelInput
                             id="rate-name"
@@ -359,12 +362,12 @@ const page = usePage();
                         <label class="flex items-center gap-2 text-sm"
                             ><FormCheckbox v-model="rate.active" /> Attiva</label
                         >
-                        <p v-if="rate.errors.active" role="alert" class="text-sm text-red-700">
+                        <Alert v-if="rate.errors.active" tone="error">
                             {{ rate.errors.active }}
-                        </p>
+                        </Alert>
                         <div class="flex flex-wrap gap-2">
                             <Button v-if="canWrite()" type="submit" :disabled="rate.processing">Salva aliquota</Button>
-                            <Button v-if="rateID" variant="sabbia" @click="editRate()">Annulla</Button>
+                            <Button v-if="rateID" variant="secondary" @click="editRate()">Annulla</Button>
                         </div>
                     </form>
                 </Card>
@@ -373,7 +376,7 @@ const page = usePage();
 
         <template #panel-classes>
             <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                <Card title="Classi fiscali">
+                <Card title="Classi fiscali" icon="tag">
                     <p v-if="!classes.length" class="text-sm text-zinc-600">Nessuna classe fiscale.</p>
                     <ul class="divide-y divide-zinc-100">
                         <li
@@ -388,13 +391,12 @@ const page = usePage();
                                 <p class="text-zinc-600">{{ rates.find((rate) => rate.id === item.rate_id)?.name }}</p>
                             </div>
                             <div class="flex gap-2">
-                                <Button v-if="canWrite()" size="sm" variant="sabbia" @click="editClass(item)"
+                                <Button v-if="canWrite()" size="sm" variant="secondary" @click="editClass(item)"
                                     >Modifica</Button
                                 >
                                 <Button
                                     v-if="canWrite()"
-                                    size="sm"
-                                    variant="sabbia"
+                                    variant="danger-text"
                                     :disabled="removal.processing"
                                     @click="remove('classes', item.id)"
                                     >Elimina</Button
@@ -402,11 +404,11 @@ const page = usePage();
                             </div>
                         </li>
                     </ul>
-                    <p v-if="removal.errors.reference" role="alert" class="text-sm text-red-700">
+                    <Alert v-if="removal.errors.reference" tone="error">
                         {{ removal.errors.reference }}
-                    </p>
+                    </Alert>
                 </Card>
-                <Card :title="classID ? 'Modifica classe' : 'Nuova classe'">
+                <Card :title="classID ? 'Modifica classe' : 'Nuova classe'" icon="tag">
                     <form class="grid gap-3" @submit.prevent="saveClass">
                         <ModelInput
                             id="class-name"
@@ -440,14 +442,14 @@ const page = usePage();
                         <label class="flex items-center gap-2 text-sm"
                             ><FormCheckbox v-model="taxClass.active" /> Attiva</label
                         >
-                        <p v-if="taxClass.errors.active" role="alert" class="text-sm text-red-700">
+                        <Alert v-if="taxClass.errors.active" tone="error">
                             {{ taxClass.errors.active }}
-                        </p>
+                        </Alert>
                         <div class="flex flex-wrap gap-2">
                             <Button v-if="canWrite()" type="submit" :disabled="taxClass.processing"
                                 >Salva classe</Button
                             >
-                            <Button v-if="classID" variant="sabbia" @click="editClass()">Annulla</Button>
+                            <Button v-if="classID" variant="secondary" @click="editClass()">Annulla</Button>
                         </div>
                     </form>
                 </Card>
@@ -456,7 +458,7 @@ const page = usePage();
 
         <template #panel-rules>
             <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                <Card title="Regole per paese">
+                <Card title="Regole per paese" icon="tag">
                     <p class="text-sm text-zinc-600">
                         La regola per paese ha precedenza su quella della zona. In assenza di entrambe si applica
                         l’aliquota base della classe.
@@ -476,19 +478,18 @@ const page = usePage();
                             </div>
                             <Button
                                 v-if="canWrite()"
-                                size="sm"
-                                variant="sabbia"
+                                variant="danger-text"
                                 :disabled="removal.processing"
                                 @click="remove('rules', item.id)"
                                 >Elimina</Button
                             >
                         </li>
                     </ul>
-                    <p v-if="removal.errors.reference" role="alert" class="text-sm text-red-700">
+                    <Alert v-if="removal.errors.reference" tone="error">
                         {{ removal.errors.reference }}
-                    </p>
+                    </Alert>
                 </Card>
-                <Card title="Salva regola">
+                <Card title="Salva regola" icon="tag">
                     <form
                         class="grid gap-3"
                         @submit.prevent="
@@ -547,7 +548,7 @@ const page = usePage();
 
         <template #panel-charges>
             <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-                <Card title="Classi fiscali predefinite">
+                <Card title="Classi fiscali predefinite" icon="tag">
                     <form
                         class="grid gap-4"
                         @submit.prevent="
@@ -580,7 +581,7 @@ const page = usePage();
                         >
                     </form>
                 </Card>
-                <Card title="Simulatore dei costi accessori">
+                <Card title="Simulatore dei costi accessori" icon="sliders">
                     <form
                         class="grid gap-3 sm:grid-cols-2"
                         @submit.prevent="router.get(path, charges, { preserveScroll: true })"
@@ -607,7 +608,7 @@ const page = usePage();
                         />
                         <Button type="submit" class="self-end justify-self-start">Calcola costi</Button>
                     </form>
-                    <p v-if="chargeError" role="alert" class="text-sm text-red-700">{{ chargeError }}</p>
+                    <Alert v-if="chargeError" tone="error">{{ chargeError }}</Alert>
                     <div v-if="chargeQuote" aria-live="polite" class="grid gap-2 text-sm">
                         <p>{{ destinationLabel(chargeQuote.country) }}</p>
                         <div class="overflow-x-auto">
@@ -628,7 +629,7 @@ const page = usePage();
         </template>
 
         <template #panel-quote>
-            <Card title="Simulatore IVA">
+            <Card title="Simulatore IVA" icon="sliders">
                 <form
                     class="grid max-w-2xl gap-3 sm:grid-cols-2"
                     @submit.prevent="router.get(path, preview, { preserveScroll: true })"
@@ -669,7 +670,7 @@ const page = usePage();
                     />
                     <Button type="submit" class="justify-self-start">Calcola IVA</Button>
                 </form>
-                <p v-if="quoteError" role="alert" class="text-sm text-red-700">{{ quoteError }}</p>
+                <Alert v-if="quoteError" tone="error">{{ quoteError }}</Alert>
                 <div v-if="quote" class="grid gap-2 border-t border-zinc-200 pt-4 text-sm" role="status">
                     <p>
                         {{ destinationLabel(quote.country) }} · {{ quote.rate_name }} ·

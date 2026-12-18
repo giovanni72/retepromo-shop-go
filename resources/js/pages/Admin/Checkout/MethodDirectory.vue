@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import { Head, Link } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Badge from '../../../components/Badge.vue';
 import Card from '../../../components/Card.vue';
@@ -21,7 +24,6 @@ const props = defineProps<{
 }>();
 const shipping = props.family === 'shipping';
 const title = shipping ? 'Spedizioni' : 'Pagamenti';
-setLayoutProps({ title });
 const can = useAdminPermissions();
 const creatable = methodKinds.filter((kind) => shippingKinds.includes(kind.value) === shipping);
 const price = (cents: number) => minorMoney(cents, props.currency);
@@ -29,21 +31,16 @@ const price = (cents: number) => minorMoney(cents, props.currency);
 
 <template>
     <Head :title="title" />
-    <nav aria-label="Configurazione checkout" class="flex flex-wrap gap-4 text-sm font-semibold text-brand-800">
-        <Link href="/admin/catalog/checkout-methods" class="hover:underline">Impostazioni checkout</Link>
-        <Link :href="shipping ? '/admin/settings/payments' : '/admin/settings/shipping'" class="hover:underline">
-            {{ shipping ? 'Pagamenti' : 'Spedizioni' }}
-        </Link>
-        <Link href="/admin/settings/countries" class="hover:underline">Paesi abilitati</Link>
-    </nav>
-    <p
-        v-if="notice"
-        role="status"
-        class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900"
-    >
-        {{ notice }}
-    </p>
-    <Card :title="shipping ? 'Metodi di consegna' : 'Metodi di pagamento'">
+    <PageHeader
+        :title="title"
+        :description="
+            shipping
+                ? 'Metodi di consegna offerti al checkout, con zone e costi.'
+                : 'Metodi di pagamento offerti al checkout.'
+        "
+    />
+    <PageNotices :notice="notice" />
+    <Card :title="shipping ? 'Metodi di consegna' : 'Metodi di pagamento'" icon="card">
         <ul v-if="methods.length" class="divide-y divide-zinc-100">
             <li
                 v-for="method in methods"
@@ -51,7 +48,7 @@ const price = (cents: number) => minorMoney(cents, props.currency);
                 class="flex flex-wrap items-start justify-between gap-3 py-3"
             >
                 <div class="grid gap-1">
-                    <Link :href="path + '/' + method.id" class="w-fit font-semibold text-brand-800 hover:underline">{{
+                    <Link :href="path + '/' + method.id" class="w-fit font-semibold text-mare-800 hover:underline">{{
                         method.name
                     }}</Link>
                     <p class="text-sm text-zinc-600">
@@ -79,16 +76,20 @@ const price = (cents: number) => minorMoney(cents, props.currency);
         </ul>
         <p v-else class="py-4 text-sm text-zinc-600">Nessun metodo configurato.</p>
     </Card>
-    <Card v-if="can('settings.write')" :title="shipping ? 'Aggiungi una spedizione' : 'Aggiungi un pagamento'">
+    <Card
+        v-if="can('settings.write')"
+        :title="shipping ? 'Aggiungi una spedizione' : 'Aggiungi un pagamento'"
+        icon="card"
+    >
         <div class="flex flex-wrap gap-3">
-            <Link
+            <ButtonLink
                 v-for="kind in creatable"
                 :key="kind.value"
                 :href="path + '/new?kind=' + kind.value"
-                class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-sabbia-300 bg-sabbia-200/30 px-3 text-sm font-semibold text-brand-800 hover:bg-sabbia-200"
+                variant="secondary"
+                icon="plus"
+                >{{ kind.label }}</ButtonLink
             >
-                <Icon name="plus" size="sm" /> {{ kind.label }}
-            </Link>
         </div>
     </Card>
 </template>

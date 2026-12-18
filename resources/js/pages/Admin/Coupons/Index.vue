@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -26,7 +28,6 @@ const props = defineProps<{
     suffix: string;
     canWrite: boolean;
 }>();
-defineOptions({ layout: { title: 'Coupon' } });
 
 const path = '/admin/settings/coupons';
 const status = ref(props.filters.status);
@@ -43,32 +44,26 @@ const dateLabel = (date: string) => date.split('-').reverse().join('/');
 
 <template>
     <Head title="Coupon" />
-    <Card title="Coupon">
+    <PageHeader title="Coupon" description="Codici sconto utilizzabili dai clienti al checkout.">
         <template #actions>
-            <Link
-                v-if="canWrite"
-                :href="path + '/new' + suffix"
-                class="text-sm font-semibold text-brand-800 hover:underline"
-            >
-                Nuovo coupon
-            </Link>
+            <ButtonLink v-if="canWrite" :href="path + '/new' + suffix" icon="plus">Nuovo coupon</ButtonLink>
         </template>
+    </PageHeader>
+    <Card>
         <form method="get" :action="path" class="flex flex-wrap items-end gap-3">
             <FormInput id="coupon-search" name="q" label="Cerca per codice" maxlength="40" :value="filters.q" />
             <FormSelect id="coupon-status" v-model="status" name="status" label="Stato" :options="statuses" />
-            <Button type="submit" variant="cielo">Filtra</Button>
-            <Link v-if="suffix" :href="path" class="self-end pb-3 text-sm font-medium text-brand-800 hover:underline">
+            <Button type="submit">Filtra</Button>
+            <Link v-if="suffix" :href="path" class="self-end pb-3 text-sm font-medium text-mare-800 hover:underline">
                 Azzera filtri
             </Link>
         </form>
         <p v-if="!coupons.data.length" class="text-sm text-zinc-600">Nessun coupon trovato.</p>
         <ul v-else class="divide-y divide-zinc-100">
             <li v-for="item in coupons.data" :key="item.id" class="grid gap-1 py-3 text-sm">
-                <Link
-                    :href="path + '/' + item.id + suffix"
-                    class="w-fit font-semibold text-brand-800 hover:underline"
-                    >{{ item.code }}</Link
-                >
+                <Link :href="path + '/' + item.id + suffix" class="w-fit font-semibold text-mare-800 hover:underline">{{
+                    item.code
+                }}</Link>
                 <p class="text-zinc-700">{{ valueLabel(item) }} · {{ item.active ? 'Attivo' : 'Disattivato' }}</p>
                 <p class="text-zinc-600">
                     Utilizzi {{ item.uses }}<span v-if="item.usage_limit !== null"> / {{ item.usage_limit }}</span>

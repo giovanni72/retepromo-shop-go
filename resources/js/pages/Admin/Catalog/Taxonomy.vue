@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -22,7 +24,6 @@ const props = defineProps<{
 }>();
 const category = computed(() => props.kind === 'categories');
 const title = computed(() => (category.value ? 'Categorie' : 'Marchi'));
-setLayoutProps({ title: title.value });
 const can = useAdminPermissions();
 const status = ref(props.filters.status);
 const children = computed(() => {
@@ -38,33 +39,27 @@ const children = computed(() => {
 
 <template>
     <Head :title="title" />
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-4 text-sm font-semibold text-brand-800">
-            <Link v-if="can('products.read')" href="/admin/catalog/products" class="hover:underline">Prodotti</Link>
-            <Link v-if="category && can('brands.read')" href="/admin/catalog/brands" class="hover:underline"
-                >Marchi</Link
-            >
-            <Link v-if="!category && can('categories.read')" href="/admin/catalog/categories" class="hover:underline"
-                >Categorie</Link
-            >
-            <Link
+    <PageHeader
+        :title="title"
+        :description="
+            category
+                ? 'Albero delle categorie del catalogo e loro visibilità in vetrina.'
+                : 'Marchi dei prodotti, con logo e visibilità in vetrina.'
+        "
+    >
+        <template #actions>
+            <ButtonLink
                 v-if="$page.props.koalaEnabled && can('categories.write', 'brands.write')"
                 href="/admin/catalog/references/import/koala"
-                class="hover:underline"
-                >Importa da Koala</Link
+                variant="secondary"
+                >Importa da Koala</ButtonLink
             >
-        </div>
-        <ButtonLink v-if="can(kind + '.write')" :href="directoryPath + '/new' + querySuffix" icon="plus">
-            {{ category ? 'Nuova categoria' : 'Nuovo marchio' }}
-        </ButtonLink>
-    </div>
-    <p
-        v-if="notice"
-        role="status"
-        class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900"
-    >
-        {{ notice }}
-    </p>
+            <ButtonLink v-if="can(kind + '.write')" :href="directoryPath + '/new' + querySuffix" icon="plus">
+                {{ category ? 'Nuova categoria' : 'Nuovo marchio' }}
+            </ButtonLink>
+        </template>
+    </PageHeader>
+    <PageNotices :notice="notice" />
     <Card>
         <form
             method="get"
@@ -86,11 +81,11 @@ const children = computed(() => {
             />
             <div class="flex min-h-11 items-center gap-3">
                 <Button type="submit">Filtra</Button>
-                <Link :href="directoryPath" class="text-sm font-semibold text-brand-800 hover:underline">Azzera</Link>
+                <Link :href="directoryPath" class="text-sm font-semibold text-mare-800 hover:underline">Azzera</Link>
             </div>
         </form>
     </Card>
-    <Card :title="category ? 'Categorie del catalogo' : 'Marchi del catalogo'">
+    <Card :title="category ? 'Categorie del catalogo' : 'Marchi del catalogo'" icon="cart">
         <template #actions>
             <span class="text-sm tabular-nums text-zinc-600">
                 {{ rows.total === 1 ? '1 risultato' : rows.total + ' risultati' }}

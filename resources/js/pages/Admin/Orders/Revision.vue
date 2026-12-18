@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useRegionalDate } from '../../../composables/regionalDate';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import Card from '../../../components/Card.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { onMounted, ref } from 'vue';
 
 import CommercialSummary from '../../../components/orders/CommercialSummary.vue';
@@ -20,7 +22,6 @@ const props = defineProps<{
     };
 }>();
 const title = props.record.revision ? 'Revisione ' + props.record.revision : 'Creazione manuale';
-setLayoutProps({ title });
 const regionalDate = useRegionalDate();
 const selectedLineId = ref<number>();
 onMounted(() => {
@@ -33,23 +34,18 @@ onMounted(() => {
 </script>
 <template>
     <Head :title="title" />
-    <Link :href="'/admin/orders/' + orderID" class="w-fit text-sm font-medium text-brand-800 hover:underline"
-        >← Ordine #{{ orderID }}</Link
-    >
-    <div class="grid gap-1 text-sm">
-        <p>
+    <PageHeader :title="title" :back-href="'/admin/orders/' + orderID" :back-label="'Ordine #' + orderID">
+        <template #description>
             {{ regionalDate(record.created_at) }} <span v-if="record.admin_id">· Operatore #{{ record.admin_id }}</span>
-        </p>
-        <p class="font-semibold">{{ record.reason }}</p>
-    </div>
-    <section v-if="record.previous" class="grid gap-3">
-        <h2 class="text-lg font-semibold">Prima della revisione</h2>
+            <span class="block font-medium text-zinc-900">{{ record.reason }}</span>
+        </template>
+    </PageHeader>
+    <Card v-if="record.previous" title="Prima della revisione" icon="document">
         <p class="text-sm">{{ record.previous.name }} · {{ record.previous.email }}</p>
         <CommercialSummary :snapshot="record.previous" :line-ids="beforeLineIds" :selected-line-id="selectedLineId" />
-    </section>
-    <section class="grid gap-3">
-        <h2 class="text-lg font-semibold">{{ record.revision ? 'Dopo la revisione' : 'Ordine confermato' }}</h2>
+    </Card>
+    <Card :title="record.revision ? 'Dopo la revisione' : 'Ordine confermato'" icon="document">
         <p class="text-sm">{{ record.snapshot.name }} · {{ record.snapshot.email }}</p>
         <CommercialSummary :snapshot="record.snapshot" :line-ids="afterLineIds" :selected-line-id="selectedLineId" />
-    </section>
+    </Card>
 </template>

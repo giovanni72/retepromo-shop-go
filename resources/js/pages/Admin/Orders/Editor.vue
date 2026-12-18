@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { type Line, type Item, type Customer, lookup, useDraftSearch } from '../../../composables/draftSearch';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import Alert from '../../../components/Alert.vue';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -68,7 +71,6 @@ const draftLanguages = computed(() => [
     { value: 'en', label: 'English' },
 ]);
 const title = props.draft.order_id ? 'Revisione ordine #' + props.draft.order_id : 'Bozza ordine #' + props.draft.id;
-setLayoutProps({ title });
 const path = '/admin/orders/drafts/' + props.draft.id;
 const enhanced = ref(false);
 onMounted(() => {
@@ -217,10 +219,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
 
 <template>
     <Head :title="title" />
-    <h1 v-if="!enhanced" class="text-lg font-semibold">{{ title }}</h1>
-    <Link href="/admin/orders/drafts" class="w-fit text-sm font-medium text-brand-800 hover:underline"
-        >← Bozze ordini</Link
-    >
+    <PageHeader :title="title" back-href="/admin/orders/drafts" back-label="Bozze ordini" />
     <div v-if="!review" class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <form
             id="order-draft"
@@ -236,14 +235,16 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
             <input type="hidden" name="revision" :value="form.revision" />
             <input type="hidden" name="section" :value="section" />
             <input type="hidden" name="details[customer_id]" :value="form.details.customer_id ?? ''" />
-            <p v-if="lookupError" role="alert" class="text-sm text-red-700">{{ lookupError }}</p>
-            <ul v-if="validation.length" role="alert" class="grid list-disc gap-1 pl-5 text-sm text-red-700">
-                <li v-for="message in validation" :key="message">{{ message }}</li>
-            </ul>
+            <Alert v-if="lookupError" tone="error">{{ lookupError }}</Alert>
+            <Alert v-if="validation.length" tone="error">
+                <ul class="grid list-disc gap-1 pl-5">
+                    <li v-for="message in validation" :key="message">{{ message }}</li>
+                </ul>
+            </Alert>
             <Tabs v-model="section" :items="tabs" label="Sezioni dell’ordine" :expanded="!enhanced">
                 <template #panel-items>
                     <div class="grid gap-4">
-                        <Card title="Aggiungi dal catalogo">
+                        <Card title="Aggiungi dal catalogo" icon="cart">
                             <div class="flex flex-wrap items-end gap-3">
                                 <ModelInput
                                     id="draft-item-search"
@@ -287,7 +288,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             </ul>
                             <p v-else-if="searchDone.items" class="text-sm">Nessun articolo trovato.</p>
                         </Card>
-                        <Card title="Articoli in bozza">
+                        <Card title="Articoli in bozza" icon="cart">
                             <p v-if="!form.details.lines.length" class="text-sm">La bozza è vuota.</p>
                             <ul v-else class="divide-y divide-zinc-100">
                                 <li
@@ -344,7 +345,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     />
                                     <Button
                                         size="sm"
-                                        variant="sabbia"
+                                        variant="secondary"
                                         :type="enhanced ? 'button' : 'submit'"
                                         name="action"
                                         :value="'remove:' + index"
@@ -366,6 +367,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                         <Card
                             v-if="!draft.order_id && (allowed('customers.read') || form.details.customer_id)"
                             title="Associa un account"
+                            icon="users"
                         >
                             <div
                                 v-if="form.details.customer_id"
@@ -373,7 +375,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             >
                                 <p>Account #{{ form.details.customer_id }}</p>
                                 <Button
-                                    variant="sabbia"
+                                    variant="secondary"
                                     size="sm"
                                     :type="enhanced ? 'button' : 'submit'"
                                     name="action"
@@ -428,7 +430,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             </ul>
                             <p v-else-if="searchDone.customers" class="text-sm">Nessun cliente trovato.</p>
                         </Card>
-                        <Card title="Contatto ordine">
+                        <Card title="Contatto ordine" icon="users">
                             <FormSelect
                                 id="draft-customer-kind"
                                 name="details[customer][kind]"
@@ -456,7 +458,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                 name="action"
                                 value="refresh"
                                 :disabled="stale"
-                                variant="sabbia"
+                                variant="secondary"
                             >
                                 Aggiorna i campi cliente
                             </Button>
@@ -471,7 +473,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                 </template>
                 <template #panel-addresses>
                     <div class="grid gap-4">
-                        <Card title="Consegna">
+                        <Card title="Consegna" icon="card">
                             <CustomerFields
                                 v-model="form.details.customer.shipping"
                                 name-scope="details[customer][shipping]"
@@ -479,7 +481,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                 :errors="errors('shipping')"
                             />
                         </Card>
-                        <Card title="Fatturazione">
+                        <Card title="Fatturazione" icon="card">
                             <label
                                 v-if="form.details.customer.kind === 'private'"
                                 class="flex items-center gap-2 text-sm"
@@ -511,7 +513,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     </div>
                 </template>
                 <template #panel-methods>
-                    <Card title="Metodi e costi">
+                    <Card title="Metodi e costi" icon="card">
                         <div class="grid gap-3 sm:grid-cols-2">
                             <FormSelect
                                 id="draft-shipping"
@@ -561,8 +563,8 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
         </form>
 
         <aside class="xl:sticky xl:top-20">
-            <Card title="Bozza">
-                <Button form="order-draft" type="submit" variant="cielo" :disabled="stale || form.processing">
+            <Card title="Bozza" icon="cart">
+                <Button form="order-draft" type="submit" variant="secondary" :disabled="stale || form.processing">
                     Salva bozza
                 </Button>
                 <Button
@@ -574,12 +576,12 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                 >
                     Salva e verifica
                 </Button>
-                <Link v-if="stale" :href="path" class="text-sm font-semibold text-brand-800 hover:underline"
+                <Link v-if="stale" :href="path" class="text-sm font-semibold text-mare-800 hover:underline"
                     >Riapri la bozza</Link
                 >
                 <Button
                     v-else-if="enhanced"
-                    variant="sabbia"
+                    variant="danger"
                     :disabled="deletion.processing || form.processing"
                     @click="remove"
                 >
@@ -595,20 +597,20 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             <FormCheckbox name="confirm" value="true" required />
                             Confermo l’eliminazione della bozza
                         </label>
-                        <Button type="submit" variant="sabbia">Elimina definitivamente</Button>
+                        <Button type="submit" variant="danger">Elimina definitivamente</Button>
                     </form>
                 </details>
-                <p v-for="(message, field) in deletion.errors" :key="field" role="alert" class="text-sm text-red-700">
+                <Alert v-for="(message, field) in deletion.errors" :key="field" tone="error">
                     {{ message }}
-                </p>
+                </Alert>
             </Card>
         </aside>
     </div>
     <section v-else class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]" aria-label="Preventivo">
         <div class="grid min-w-0 gap-4">
-            <Link :href="path + '?section=' + section" class="w-fit text-sm font-medium text-brand-800 hover:underline">
-                ← Torna alla bozza
-            </Link>
+            <ButtonLink :href="path + '?section=' + section" variant="secondary" icon="arrow-left" class="w-fit">
+                Torna alla bozza
+            </ButtonLink>
             <h2 class="text-lg font-semibold">Preventivo da confermare</h2>
             <p class="text-sm">{{ review.snapshot.name }} · {{ review.snapshot.email }}</p>
             <p v-if="review.snapshot.locale" class="text-sm">
@@ -625,7 +627,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
             </ul>
             <CommercialSummary :snapshot="review.snapshot" />
         </div>
-        <Card title="Conferma ordine" class="xl:sticky xl:top-20">
+        <Card title="Conferma ordine" icon="cart" class="xl:sticky xl:top-20">
             <form
                 :action="path + '/publication'"
                 method="post"
@@ -651,9 +653,9 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     <FormCheckbox v-model="publish.confirm" name="confirm" value="true" required />
                     Confermo il preventivo e l’aggiornamento della giacenza
                 </label>
-                <p v-for="(message, field) in publicationErrors" :key="field" role="alert" class="text-sm text-red-700">
+                <Alert v-for="(message, field) in publicationErrors" :key="field" tone="error">
                     {{ message }}
-                </p>
+                </Alert>
                 <Button
                     type="submit"
                     class="justify-self-start"

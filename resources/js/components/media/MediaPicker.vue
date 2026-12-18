@@ -31,7 +31,7 @@ onBeforeUnmount(() => dialog.value?.close());
                             : t('Scegli le immagini', 'Choose images')
                     }}
                 </h2>
-                <Button variant="sabbia" icon="close" size="sm" @click="emit('close')">{{
+                <Button variant="secondary" icon="close" size="sm" @click="emit('close')">{{
                     t('Chiudi', 'Close')
                 }}</Button>
             </header>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Form, Head, Link } from '@inertiajs/vue3';
+import PageHeader from '../../components/PageHeader.vue';
 import { computed, ref, watch } from 'vue';
 
 import Button from '../../components/Button.vue';
@@ -18,7 +19,6 @@ const props = defineProps<{
 }>();
 const title = 'Registro errori';
 const path = '/admin/error-logs';
-setLayoutProps({ title });
 const date = useRegionalDate();
 const selectedDay = ref(props.journal.date);
 const days = computed(() => props.journal.dates.map((day) => ({ value: day, label: day })));
@@ -30,16 +30,17 @@ watch(
 
 <template>
     <Head :title="title" />
+    <PageHeader :title="title" description="Errori dell’applicazione registrati sul server, giorno per giorno." />
     <Card v-if="journal.dates.length">
         <Form :action="path" method="get" class="flex flex-wrap items-end gap-3" v-slot="{ processing }">
             <FormSelect id="error-log-date" v-model="selectedDay" name="date" label="Data (UTC)" :options="days" />
             <Button type="submit" :disabled="processing">Mostra</Button>
-            <Link :href="path" class="mb-2 text-sm font-semibold text-brand-800 hover:underline"
+            <Link :href="path" class="mb-2 text-sm font-semibold text-mare-800 hover:underline"
                 >Errori più recenti</Link
             >
         </Form>
     </Card>
-    <Card title="Errori registrati">
+    <Card title="Errori registrati" icon="list">
         <p v-if="journal.skipped" role="status" class="text-sm text-zinc-600">
             Alcune righe incomplete o fuori formato sono state saltate.
         </p>
@@ -49,7 +50,7 @@ watch(
                 <time :datetime="entry.time" class="text-zinc-600">{{ date(entry.time) }}</time>
                 <p class="mt-1 font-semibold break-words text-zinc-900">{{ entry.msg }}</p>
                 <details class="mt-2">
-                    <summary class="w-fit cursor-pointer font-medium text-brand-800">Dettagli</summary>
+                    <summary class="w-fit cursor-pointer font-medium text-mare-800">Dettagli</summary>
                     <pre
                         tabindex="0"
                         aria-label="Dettagli diagnostici"
@@ -63,7 +64,7 @@ watch(
             :href="path"
             :data="{ date: journal.date, before: journal.before }"
             rel="next"
-            class="w-fit text-sm font-semibold text-brand-800 hover:underline"
+            class="w-fit text-sm font-semibold text-mare-800 hover:underline"
             >Errori precedenti</Link
         >
     </Card>

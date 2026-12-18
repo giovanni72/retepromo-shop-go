@@ -3,7 +3,9 @@ import FilterActions from '../../../components/admin/FilterActions.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import { Head, Link, router, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import Alert from '../../../components/Alert.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, reactive, ref, watch } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -65,7 +67,6 @@ const props = defineProps<{
     hiddenColumns: string[];
     pageSizes: number[];
 }>();
-setLayoutProps({ title: 'Prodotti' });
 const path = '/admin/catalog/products';
 const filters = reactive({ ...props.filters, id: props.filters.id || null });
 watch(
@@ -206,24 +207,27 @@ const advancedOpen = ref(advancedCount.value > 0);
 
 <template>
     <Head title="Prodotti" />
-    <div class="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" icon="columns" aria-haspopup="dialog" @click="columnsDialog?.showModal()"
-            >Colonne</Button
-        >
-        <Button
-            v-if="canWrite()"
-            variant="secondary"
-            icon="checklist"
-            :disabled="batch.processing || !selected.length"
-            @click="reviewBatch"
-        >
-            <span aria-live="polite">Azioni multiple{{ selected.length ? ` (${selected.length})` : '' }}</span>
-        </Button>
-        <ButtonLink v-if="canWrite()" :href="`${path}/new`" icon="plus"> Nuovo prodotto </ButtonLink>
-    </div>
-    <p v-if="batch.errors.products" role="alert" class="text-right text-sm text-red-700">
-        {{ batch.errors.products }}
-    </p>
+    <PageHeader
+        title="Prodotti"
+        description="Catalogo del negozio: cerca, filtra e modifica i prodotti e le loro varianti."
+    >
+        <template #actions>
+            <Button variant="secondary" icon="columns" aria-haspopup="dialog" @click="columnsDialog?.showModal()"
+                >Colonne</Button
+            >
+            <Button
+                v-if="canWrite()"
+                variant="secondary"
+                icon="checklist"
+                :disabled="batch.processing || !selected.length"
+                @click="reviewBatch"
+            >
+                <span aria-live="polite">Azioni multiple{{ selected.length ? ` (${selected.length})` : '' }}</span>
+            </Button>
+            <ButtonLink v-if="canWrite()" :href="`${path}/new`" icon="plus"> Nuovo prodotto </ButtonLink>
+        </template>
+    </PageHeader>
+    <Alert v-if="batch.errors.products" tone="error">{{ batch.errors.products }}</Alert>
     <form aria-label="Filtri catalogo" class="admin-filters" @submit.prevent="search">
         <div class="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-[3fr_6rem_1.2fr_1.5fr_2.7fr] [&>*]:min-w-0">
             <div class="col-span-2 @min-[54rem]:col-span-1">
@@ -338,9 +342,9 @@ const advancedOpen = ref(advancedCount.value > 0);
                     {{ column.label }}
                 </label>
             </div>
-            <p v-if="columnPreferences.errors.hidden" role="alert" class="text-sm text-red-700">
+            <Alert v-if="columnPreferences.errors.hidden" tone="error">
                 {{ columnPreferences.errors.hidden }}
-            </p>
+            </Alert>
             <div class="flex justify-end gap-2">
                 <Button variant="secondary" :disabled="columnPreferences.processing" @click="columnsDialog?.close()"
                     >Annulla</Button
@@ -375,7 +379,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             <ProductThumbnail :src="previewUrl(imageRef(row.media_id, row.image_key))" :name="row.name" />
         </template>
         <template #cell-name="{ row }">
-            <Link :href="`${path}/${row.id}`" class="font-semibold text-brand-800 hover:underline">{{ row.name }}</Link>
+            <Link :href="`${path}/${row.id}`" class="font-semibold text-mare-800 hover:underline">{{ row.name }}</Link>
         </template>
         <template #cell-has_options="{ row }">{{ row.has_options ? 'Con varianti' : 'Semplice' }}</template>
         <template #cell-category="{ row }">{{ row.category ?? '—' }}</template>
@@ -390,7 +394,7 @@ const advancedOpen = ref(advancedCount.value > 0);
                 v-if="row.has_options"
                 :href="`${path}/${row.id}?section=variants`"
                 :aria-label="`Varianti di ${row.name}`"
-                class="font-semibold text-brand-800 hover:underline"
+                class="font-semibold text-mare-800 hover:underline"
                 >{{ row.variant_count }}</Link
             >
             <span v-else>—</span>
@@ -408,7 +412,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             <Link
                 :href="`${path}/${row.id}`"
                 :aria-label="`Apri ${row.name}`"
-                class="font-semibold text-brand-800 hover:underline"
+                class="font-semibold text-mare-800 hover:underline"
             >
                 Apri
             </Link>

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -40,7 +43,6 @@ const props = defineProps<{
 }>();
 const category = computed(() => props.kind === 'categories');
 const title = computed(() => props.savedName || (category.value ? 'Nuova categoria' : 'Nuovo marchio'));
-setLayoutProps({ title: title.value });
 const can = useAdminPermissions();
 const parent = ref(props.entry.parent_id ? String(props.entry.parent_id) : '');
 const active = ref(String(props.entry.active));
@@ -54,26 +56,22 @@ const error = (name: string) => props.issues?.[name]?.[0];
 
 <template>
     <Head :title="title" />
-    <Link :href="directoryPath + querySuffix" class="self-start text-sm font-semibold text-brand-800 hover:underline">
-        {{ category ? 'Torna alle categorie' : 'Torna ai marchi' }}
-    </Link>
-    <p
-        v-if="notice"
-        role="status"
-        class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900"
-    >
-        {{ notice }}
-    </p>
-    <p
-        v-if="issues && Object.keys(issues).some((field) => field !== 'confirm')"
-        role="alert"
-        class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
-    >
-        Controlla i campi evidenziati e riprova.
-    </p>
+    <PageHeader
+        :title="title"
+        :back-href="directoryPath + querySuffix"
+        :back-label="category ? 'Categorie' : 'Marchi'"
+    />
+    <PageNotices
+        :notice="notice"
+        :error="
+            issues && Object.keys(issues).some((field) => field !== 'confirm')
+                ? 'Controlla i campi evidenziati e riprova.'
+                : null
+        "
+    />
     <form :action="editorPath" method="post" class="grid grid-cols-1 gap-6">
         <input type="hidden" name="_token" :value="csrfToken" />
-        <Card :title="entry.id ? (category ? 'Dati della categoria' : 'Dati del marchio') : title">
+        <Card :title="entry.id ? (category ? 'Dati della categoria' : 'Dati del marchio') : title" icon="box">
             <fieldset :disabled="!canWrite" class="grid gap-4 sm:grid-cols-2">
                 <FormInput
                     id="name"
@@ -136,7 +134,7 @@ const error = (name: string) => props.issues?.[name]?.[0];
                 />
             </fieldset>
         </Card>
-        <Card title="Versione inglese">
+        <Card title="Versione inglese" icon="box">
             <fieldset :disabled="!canWrite" class="grid gap-3">
                 <FormInput
                     id="name_en"
@@ -157,7 +155,7 @@ const error = (name: string) => props.issues?.[name]?.[0];
                 />
             </fieldset>
         </Card>
-        <Card v-if="!category" title="Logo">
+        <Card v-if="!category" title="Logo" icon="image">
             <fieldset :disabled="!canWrite" class="grid gap-3">
                 <div v-if="fromLibrary" class="flex flex-wrap items-center gap-3">
                     <input type="hidden" name="logo_key" :value="entry.logo_key" />
@@ -183,7 +181,7 @@ const error = (name: string) => props.issues?.[name]?.[0];
                     v-if="canWrite && entry.logo_key"
                     class="justify-self-start"
                     type="submit"
-                    variant="sabbia"
+                    variant="secondary"
                     name="editor_action"
                     value="image-clear"
                     formnovalidate
@@ -202,7 +200,7 @@ const error = (name: string) => props.issues?.[name]?.[0];
             {{ entry.id ? 'Salva modifiche' : category ? 'Crea categoria' : 'Crea marchio' }}
         </Button>
     </form>
-    <Card v-if="entry.id && canWrite" title="Eliminazione">
+    <Card v-if="entry.id && canWrite" title="Eliminazione" icon="trash" tone="danger">
         <form method="post" :action="editorPath" class="grid gap-3">
             <input type="hidden" name="_method" value="DELETE" />
             <input type="hidden" name="_token" :value="csrfToken" />
@@ -210,8 +208,8 @@ const error = (name: string) => props.issues?.[name]?.[0];
                 <FormCheckbox name="confirm" value="true" required />
                 Confermo l’eliminazione di {{ savedName }}
             </label>
-            <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>
-            <Button class="justify-self-start" variant="sabbia" type="submit">
+            <Alert v-if="error('confirm')" tone="error">{{ error('confirm') }}</Alert>
+            <Button class="justify-self-start" variant="danger" type="submit">
                 {{ category ? 'Elimina categoria' : 'Elimina marchio' }}
             </Button>
         </form>

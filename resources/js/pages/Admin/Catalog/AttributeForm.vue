@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
+
+import Alert from '../../../components/Alert.vue';
 import { computed, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -41,7 +45,6 @@ const title = onProduct
       : isGroup
         ? 'Nuovo gruppo di attributi'
         : 'Nuovo attributo';
-setLayoutProps({ title });
 const choiceField = onProduct ? 'attribute_id' : 'group_id';
 const choice = ref(String(props.entry[choiceField] || ''));
 const choices = computed(() => [
@@ -54,21 +57,13 @@ const error = (field: string) => props.issues?.[field]?.[0];
 
 <template>
     <Head :title="title" />
-    <Link :href="backURL" class="w-fit text-sm font-semibold text-brand-800 hover:underline">
-        {{ onProduct ? 'Torna alle specifiche prodotto' : isGroup ? 'Torna ai gruppi' : 'Torna agli attributi' }}
-    </Link>
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <div
-        v-if="error('revision')"
-        role="alert"
-        class="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-    >
-        <p>{{ error('revision') }}</p>
-        <a :href="editorURL" class="w-fit font-semibold underline">Riapri la scheda</a>
-    </div>
-    <Card :title="title">
+    <PageHeader
+        :title="title"
+        :back-href="backURL"
+        :back-label="onProduct ? 'Specifiche prodotto' : isGroup ? 'Gruppi di attributi' : 'Attributi'"
+    />
+    <PageNotices :notice="notice" :stale="error('revision')" :reload-href="editorURL" />
+    <Card :title="title" icon="box">
         <p v-if="onProduct" class="text-sm font-semibold text-zinc-700">{{ savedName }}</p>
         <div v-if="noChoices" class="grid gap-2 rounded-lg bg-sabbia-200/30 p-3 text-sm text-zinc-700">
             <p>
@@ -80,7 +75,7 @@ const error = (field: string) => props.issues?.[field]?.[0];
             </p>
             <Link
                 :href="onProduct ? '/admin/catalog/attributes' : '/admin/catalog/attribute-groups'"
-                class="w-fit font-semibold text-brand-800 hover:underline"
+                class="w-fit font-semibold text-mare-800 hover:underline"
             >
                 {{ onProduct ? 'Gestisci attributi' : 'Gestisci gruppi' }}
             </Link>
@@ -149,7 +144,7 @@ const error = (field: string) => props.issues?.[field]?.[0];
             </Button>
         </form>
     </Card>
-    <Card v-if="entryID && canWrite" title="Eliminazione">
+    <Card v-if="entryID && canWrite" title="Eliminazione" icon="trash" tone="danger">
         <form :action="editorURL" method="post" class="grid gap-3">
             <input type="hidden" name="_method" value="DELETE" />
             <input type="hidden" name="_token" :value="csrfToken" />
@@ -158,8 +153,8 @@ const error = (field: string) => props.issues?.[field]?.[0];
                 <FormCheckbox name="confirm" value="true" required />
                 {{ onProduct ? 'Confermo la rimozione dal prodotto' : 'Confermo l’eliminazione' }}
             </label>
-            <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>
-            <Button class="justify-self-start" variant="sabbia" type="submit" :disabled="!!error('revision')">
+            <Alert v-if="error('confirm')" tone="error">{{ error('confirm') }}</Alert>
+            <Button class="justify-self-start" variant="danger" type="submit" :disabled="!!error('revision')">
                 {{ onProduct ? 'Rimuovi dal prodotto' : isGroup ? 'Elimina gruppo' : 'Elimina attributo' }}
             </Button>
         </form>

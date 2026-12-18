@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
+import PageNav from '../../../components/PageNav.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref, watch } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -17,7 +19,6 @@ const props = defineProps<{
     references: CatalogReferences;
     options: CatalogOption[];
 }>();
-setLayoutProps({ title: 'Importazione prodotti' });
 const path = '/admin/catalog/products/import';
 const form = useForm({ payload: '', import_token: '', currency: props.currency, source: '' });
 const sourceName = computed(() => form.source.trim());
@@ -100,15 +101,27 @@ function commit() {
 
 <template>
     <Head title="Importazione prodotti" />
-    <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
-        <Link href="/admin/catalog/products" class="w-fit hover:underline">Torna ai prodotti</Link>
-        <Link href="/admin/catalog/products/import/jobs" class="w-fit hover:underline">Storico importazioni</Link>
-        <Link v-if="$page.props.koalaEnabled" href="/admin/catalog/products/import/koala" class="w-fit hover:underline"
-            >Importa da Koala</Link
-        >
-    </div>
+    <PageHeader
+        title="Importazione prodotti"
+        back-href="/admin/catalog/products"
+        back-label="Prodotti"
+        description="Importa prodotti in bozza da un file o da una sorgente, verificandoli prima di pubblicarli."
+    >
+        <template #nav>
+            <PageNav
+                label="Importazioni"
+                :items="[
+                    { label: 'Importa prodotti', href: '/admin/catalog/products/import', exact: true },
+                    { label: 'Storico importazioni', href: '/admin/catalog/products/import/jobs' },
+                    ...($page.props.koalaEnabled
+                        ? [{ label: 'Importa da Koala', href: '/admin/catalog/products/import/koala' }]
+                        : []),
+                ]"
+            />
+        </template>
+    </PageHeader>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <Card title="Importa prodotti in bozza">
+        <Card title="Importa prodotti in bozza" icon="box">
             <form class="grid gap-3" @submit.prevent="inspect">
                 <ModelInput
                     id="catalog-source"
@@ -170,7 +183,7 @@ function commit() {
                 >
             </template>
         </Card>
-        <Card title="Formato">
+        <Card title="Formato" icon="box">
             <p class="text-sm">
                 I prezzi sono in {{ currency }}, {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}. Il
                 file può contenere fino a 100 prodotti. Modello, indirizzo e SKU devono essere univoci.

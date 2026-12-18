@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
@@ -29,7 +32,6 @@ type Presentation = {
 };
 
 const props = defineProps<{ settings: Presentation; languages: StoreLanguages }>();
-setLayoutProps({ title: 'Vetrina' });
 const can = useAdminPermissions();
 const form = useForm({ ...props.settings });
 const locales = useForm({ ...props.languages });
@@ -88,13 +90,15 @@ function saveLanguages() {
 
 <template>
     <Head title="Vetrina" />
-    <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
-        <Link href="/" class="hover:underline">Apri la vetrina</Link>
-        <Link v-if="can('pages.read')" href="/admin/content/banners" class="hover:underline">Gestisci i banner</Link>
-    </div>
+    <PageHeader title="Vetrina" description="Lingue e presentazione della vetrina pubblica.">
+        <template #actions>
+            <ButtonLink v-if="can('pages.read')" href="/admin/content/banners" variant="secondary">Banner</ButtonLink>
+            <ButtonLink href="/" variant="secondary" icon="external">Apri la vetrina</ButtonLink>
+        </template>
+    </PageHeader>
     <form class="grid grid-cols-1 gap-6" @submit.prevent="saveLanguages">
-        <Card title="Lingue della vetrina">
-            <fieldset :disabled="!can('settings.write') || locales.processing" class="grid max-w-lg gap-3">
+        <Card title="Lingue della vetrina" icon="home">
+            <fieldset :disabled="!can('settings.write') || locales.processing" class="grid max-w-xl gap-3">
                 <div class="flex flex-wrap gap-5 text-sm font-medium">
                     <label class="flex items-center gap-2"> <FormCheckbox v-model="locales.italian" /> Italiano </label>
                     <label class="flex items-center gap-2"> <FormCheckbox v-model="locales.english" /> Inglese </label>
@@ -107,9 +111,9 @@ function saveLanguages() {
                     :error="locales.errors.primary"
                     @update:model-value="locales.primary = $event === 'en' ? 'en' : 'it'"
                 />
-                <p v-if="locales.errors.revision" role="alert" class="text-sm text-red-700">
+                <Alert v-if="locales.errors.revision" tone="error">
                     {{ locales.errors.revision }}
-                </p>
+                </Alert>
                 <Button
                     v-if="can('settings.write')"
                     type="submit"
@@ -121,7 +125,7 @@ function saveLanguages() {
         </Card>
     </form>
     <form class="grid grid-cols-1 gap-6" @submit.prevent="save">
-        <Card title="Aspetto della vetrina">
+        <Card title="Aspetto della vetrina" icon="home">
             <fieldset :disabled="!can('settings.write') || form.processing" class="grid gap-4 md:grid-cols-2">
                 <FormSelect
                     id="store-theme"
@@ -153,7 +157,7 @@ function saveLanguages() {
                 />
             </fieldset>
         </Card>
-        <Card title="Contenuti della home">
+        <Card title="Contenuti della home" icon="home">
             <fieldset :disabled="!can('settings.write') || form.processing" class="grid gap-3">
                 <label class="flex items-center gap-2 text-sm font-medium">
                     <FormCheckbox v-model="form.show_hero" /> Mostra i banner in home
@@ -182,9 +186,9 @@ function saveLanguages() {
                 </fieldset>
             </div>
         </Card>
-        <p v-if="form.errors.presentation_revision" role="alert" class="text-sm text-red-700">
+        <Alert v-if="form.errors.presentation_revision" tone="error">
             {{ form.errors.presentation_revision }}
-        </p>
+        </Alert>
         <Button v-if="can('settings.write')" type="submit" class="justify-self-start" :disabled="form.processing"
             >Salva vetrina</Button
         >

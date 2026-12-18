@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import { onMounted, ref } from 'vue';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
@@ -70,7 +71,7 @@ onMounted(() => {
 });
 </script>
 <template>
-    <Card title="Storico aggiornamenti database">
+    <Card title="Storico aggiornamenti database" icon="list">
         <template #actions><Button size="sm" variant="text" @click="emit('close')">Chiudi</Button></template>
         <div ref="panel" tabindex="-1" class="grid scroll-mt-32 gap-4 outline-none" :aria-busy="loading">
             <fieldset
@@ -131,9 +132,7 @@ onMounted(() => {
                     </ul>
                 </details>
             </article>
-            <p v-if="error" role="alert" class="text-red-700">
-                Storico non disponibile. Riprova a caricare gli eventi.
-            </p>
+            <Alert v-if="error" tone="error"> Storico non disponibile. Riprova a caricare gli eventi. </Alert>
             <p v-if="loading" role="status">Caricamento dello storico…</p>
             <Button v-else-if="before" variant="secondary" @click="load(true)">Mostra eventi precedenti</Button>
         </div>

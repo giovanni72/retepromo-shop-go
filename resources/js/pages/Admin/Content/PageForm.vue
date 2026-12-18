@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import FormActionBar from '../../../components/FormActionBar.vue';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
+
+import Alert from '../../../components/Alert.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -27,11 +33,6 @@ const props = defineProps<{
     issues?: Record<string, string[]>;
     picker?: { locale: 'it' | 'en'; search: string; alt: string; images?: Page<Image>; selected?: Image } | null;
 }>();
-defineOptions({
-    layout: (props: { adminLocale?: string }) => ({
-        title: props.adminLocale === 'en' ? 'Store pages' : 'Pagine del negozio',
-    }),
-});
 
 const { t } = useAdminLanguage();
 const path = '/admin/content/pages';
@@ -62,28 +63,21 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
 
 <template>
     <Head :title="title" />
-    <div class="flex flex-wrap items-center justify-between gap-3 text-sm font-semibold text-brand-800">
-        <Link :href="path" class="hover:underline">{{ t('Torna alle pagine', 'Back to pages') }}</Link>
-        <a v-if="publicPath" :href="publicPath" class="hover:underline">{{ t('Apri nello shop', 'Open in store') }}</a>
-    </div>
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <div
-        v-if="stale"
-        role="alert"
-        class="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-    >
-        <p>{{ stale }}</p>
-        <a :href="action" class="w-fit font-semibold underline">{{ t('Riapri la scheda', 'Reopen the form') }}</a>
-    </div>
-
-    <Card :title="title">
-        <template #actions>
-            <Button v-if="canWrite && !picker" form="page-editor" type="submit" :disabled="!!stale">
-                {{ t('Salva pagina', 'Save page') }}
-            </Button>
+    <PageHeader :title="title" :back-href="path" :back-label="t('Pagine del negozio', 'Store pages')">
+        <template v-if="publicPath" #actions>
+            <ButtonLink :href="publicPath" variant="secondary" icon="external">{{
+                t('Apri nello shop', 'Open in store')
+            }}</ButtonLink>
         </template>
+    </PageHeader>
+    <PageNotices
+        :notice="notice"
+        :stale="stale"
+        :reload-href="action"
+        :reload-label="t('Riapri la scheda', 'Reopen the form')"
+    />
+
+    <Card :title="title" icon="document">
         <form id="page-editor" :action="action" method="post" class="grid gap-5">
             <input type="hidden" name="_token" :value="csrfToken" />
             <input v-if="entry.id" type="hidden" name="revision" :value="form.revision" />
@@ -132,7 +126,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                             {{ t('Menu a piè di pagina', 'Footer menu') }}
                         </label>
                     </div>
-                    <p v-if="publicationError" role="alert" class="text-sm text-red-700">{{ publicationError }}</p>
+                    <Alert v-if="publicationError" tone="error">{{ publicationError }}</Alert>
                 </fieldset>
 
                 <Tabs
@@ -177,7 +171,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                                 type="submit"
                                 name="picker_action"
                                 :value="'open:' + language"
-                                variant="sabbia"
+                                variant="secondary"
                                 class="w-fit"
                                 formnovalidate
                             >
@@ -204,9 +198,9 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                         </fieldset>
                     </template>
                 </Tabs>
-                <p v-if="!picker && error('image_search')" role="alert" class="text-sm text-red-700">
+                <Alert v-if="!picker && error('image_search')" tone="error">
                     {{ error('image_search') }}
-                </p>
+                </Alert>
 
                 <fieldset v-if="picker" class="grid gap-3 rounded-lg border border-zinc-200 p-4">
                     <legend class="px-1 text-sm font-semibold">
@@ -257,7 +251,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                             type="submit"
                             name="picker_action"
                             value="search"
-                            variant="cielo"
+                            variant="secondary"
                             class="w-fit"
                             formnovalidate
                             >{{ t('Cerca', 'Search') }}</Button
@@ -279,7 +273,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                                     name="picker_action"
                                     :value="'choose:' + image.id"
                                     :aria-label="t('Scegli', 'Choose') + ' ' + image.name"
-                                    variant="sabbia"
+                                    variant="secondary"
                                     size="sm"
                                     formnovalidate
                                 >
@@ -299,7 +293,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                                 type="submit"
                                 name="picker_action"
                                 :value="'page:' + (picker.images.current_page - 1)"
-                                variant="sabbia"
+                                variant="secondary"
                                 size="sm"
                                 formnovalidate
                                 >{{ t('Precedente', 'Previous') }}</Button
@@ -310,7 +304,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                                 type="submit"
                                 name="picker_action"
                                 :value="'page:' + (picker.images.current_page + 1)"
-                                variant="sabbia"
+                                variant="secondary"
                                 size="sm"
                                 formnovalidate
                                 >{{ t('Successiva', 'Next') }}</Button
@@ -321,7 +315,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                         type="submit"
                         name="picker_action"
                         value="close"
-                        variant="sabbia"
+                        variant="secondary"
                         class="w-fit"
                         formnovalidate
                         >{{ t('Chiudi la libreria', 'Close the library') }}</Button
@@ -330,11 +324,29 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
             </fieldset>
         </form>
     </Card>
+    <FormActionBar
+        v-if="canWrite && !picker"
+        :message="
+            stale
+                ? t('Riapri la scheda per salvare.', 'Reopen the form to save.')
+                : t('Salva per pubblicare le modifiche.', 'Save to publish your changes.')
+        "
+        :cancel-href="path"
+    >
+        <Button form="page-editor" type="submit" icon="check" :disabled="!!stale">{{
+            t('Salva pagina', 'Save page')
+        }}</Button>
+    </FormActionBar>
 
-    <Card v-if="canWrite && entry.id && !picker && !stale" :title="t('Eliminazione', 'Removal')">
-        <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>
+    <Card
+        v-if="canWrite && entry.id && !picker && !stale"
+        :title="t('Eliminazione', 'Removal')"
+        icon="trash"
+        tone="danger"
+    >
+        <Alert v-if="error('confirm')" tone="error">{{ error('confirm') }}</Alert>
         <details :open="!!error('confirm')" class="text-sm text-zinc-700">
-            <summary class="w-fit cursor-pointer font-semibold text-brand-800">
+            <summary class="w-fit cursor-pointer font-semibold text-mare-800">
                 {{ t('Elimina pagina', 'Delete page') }}
             </summary>
             <form :action="action + '/delete'" method="post" class="grid gap-3 pt-3">
@@ -349,7 +361,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                         )
                     }}
                 </label>
-                <Button type="submit" variant="sabbia" class="w-fit">{{ t('Elimina pagina', 'Delete page') }}</Button>
+                <Button type="submit" variant="danger" class="w-fit">{{ t('Elimina pagina', 'Delete page') }}</Button>
             </form>
         </details>
     </Card>

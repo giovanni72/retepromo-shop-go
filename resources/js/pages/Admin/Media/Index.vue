@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { computed, onMounted, ref, watchEffect } from 'vue';
+import { Head } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageHeader from '../../../components/PageHeader.vue';
+import { computed, onMounted, ref } from 'vue';
 
 import MediaBrowser from '../../../components/media/MediaBrowser.vue';
 import MediaLibraryForms from '../../../components/media/MediaLibraryForms.vue';
@@ -28,34 +30,37 @@ const allowed = useAdminPermissions();
 const title = computed(() =>
     props.personal ? t('File personali', 'Personal files') : t('Libreria media', 'Media library'),
 );
-watchEffect(() => setLayoutProps({ title: title.value }));
 </script>
 
 <template>
     <Head :title="title" />
     <div class="grid gap-4">
-        <h2 v-if="!enhanced" class="text-xl font-semibold text-sabbia-900">{{ title }}</h2>
-        <div class="flex flex-wrap gap-4 text-sm">
-            <Link
-                v-if="!personal"
-                :href="personalMediaPath"
-                class="font-medium text-mare-800 underline underline-offset-4"
-            >
-                {{ t('File personali', 'Personal files') }}
-            </Link>
-            <template v-else>
-                <Link href="/admin/account" class="font-medium text-mare-800 underline underline-offset-4">{{
-                    t('Profilo', 'Profile')
-                }}</Link>
-                <Link
-                    v-if="allowed('media.read')"
-                    :href="mediaPath"
-                    class="font-medium text-mare-800 underline underline-offset-4"
-                >
-                    {{ t('Libreria condivisa', 'Shared library') }}
-                </Link>
+        <PageHeader
+            :title="title"
+            :description="
+                personal
+                    ? t(
+                          'Immagini caricate da te, visibili solo nel tuo account.',
+                          'Images you uploaded, visible only in your account.',
+                      )
+                    : t(
+                          'Immagini condivise usate da prodotti, banner e pagine.',
+                          'Shared images used by products, banners and pages.',
+                      )
+            "
+        >
+            <template #actions>
+                <ButtonLink v-if="!personal" :href="personalMediaPath" variant="secondary" icon="folder">
+                    {{ t('File personali', 'Personal files') }}
+                </ButtonLink>
+                <template v-else>
+                    <ButtonLink href="/admin/account" variant="secondary">{{ t('Profilo', 'Profile') }}</ButtonLink>
+                    <ButtonLink v-if="allowed('media.read')" :href="mediaPath" variant="secondary" icon="folder">
+                        {{ t('Libreria condivisa', 'Shared library') }}
+                    </ButtonLink>
+                </template>
             </template>
-        </div>
+        </PageHeader>
         <MediaBrowser
             v-if="enhanced"
             :key="String(personal)"

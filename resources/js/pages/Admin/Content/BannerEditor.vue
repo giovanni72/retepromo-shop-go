@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import FormActionBar from '../../../components/FormActionBar.vue';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
+
+import Alert from '../../../components/Alert.vue';
 import { computed } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -39,11 +44,6 @@ const props = defineProps<{
     imageFolder?: number;
     imageSearch?: string;
 }>();
-defineOptions({
-    layout: (props: { adminLocale?: string }) => ({
-        title: props.adminLocale === 'en' ? 'Homepage banners' : 'Banner della home',
-    }),
-});
 
 const { t } = useAdminLanguage();
 const title = computed(() => props.banner.label || t('Nuovo banner', 'New banner'));
@@ -70,27 +70,19 @@ const folderOptions = computed(() => {
 
 <template>
     <Head :title="title" />
-    <Link href="/admin/content/banners" class="w-fit text-sm font-semibold text-brand-800 hover:underline">
-        {{ t('Torna ai banner', 'Back to banners') }}
-    </Link>
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <div
-        v-if="stale"
-        role="alert"
-        class="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-    >
-        <p>{{ stale }}</p>
-        <a :href="action" class="w-fit font-semibold underline">{{ t('Riapri la scheda', 'Reopen the form') }}</a>
-    </div>
+    <PageHeader
+        :title="title"
+        back-href="/admin/content/banners"
+        :back-label="t('Banner della home', 'Homepage banners')"
+    />
+    <PageNotices
+        :notice="notice"
+        :stale="stale"
+        :reload-href="action"
+        :reload-label="t('Riapri la scheda', 'Reopen the form')"
+    />
 
-    <Card :title="title">
-        <template #actions>
-            <Button v-if="canWrite && !pickerOpen" form="banner-editor" type="submit" :disabled="!!stale">
-                {{ t('Salva banner', 'Save banner') }}
-            </Button>
-        </template>
+    <Card :title="title" icon="image">
         <form id="banner-editor" :action="action" method="post" class="grid gap-5">
             <input type="hidden" name="_token" :value="csrfToken" />
             <input v-if="banner.id" type="hidden" name="revision" :value="form.revision" />
@@ -176,7 +168,7 @@ const folderOptions = computed(() => {
                         {{ t('Mostra in Promozioni', 'Show in Promotions') }}
                     </label>
                 </div>
-                <p v-if="error('active')" role="alert" class="text-sm text-red-700">{{ error('active') }}</p>
+                <Alert v-if="error('active')" tone="error">{{ error('active') }}</Alert>
                 <section class="grid gap-3 border-t border-zinc-200 pt-4">
                     <h2 class="text-sm font-semibold">{{ t('Immagine del banner', 'Banner image') }}</h2>
                     <figure v-if="selectedImage" class="grid max-w-lg gap-1">
@@ -192,13 +184,13 @@ const folderOptions = computed(() => {
                     <p v-else-if="form.media_id && !canReadMedia" class="text-sm text-zinc-700">
                         {{ t('Immagine assegnata.', 'Image assigned.') }}
                     </p>
-                    <p v-if="error('media_id')" role="alert" class="text-sm text-red-700">{{ error('media_id') }}</p>
+                    <Alert v-if="error('media_id')" tone="error">{{ error('media_id') }}</Alert>
                     <Button
                         v-if="canWrite && canReadMedia && !pickerOpen"
                         type="submit"
                         name="editor_action"
                         value="image-search"
-                        variant="sabbia"
+                        variant="secondary"
                         class="w-fit"
                         formnovalidate
                     >
@@ -229,7 +221,7 @@ const folderOptions = computed(() => {
                                 type="submit"
                                 name="editor_action"
                                 value="image-search"
-                                variant="cielo"
+                                variant="secondary"
                                 formnovalidate
                                 >{{ t('Cerca', 'Search') }}</Button
                             >
@@ -237,7 +229,7 @@ const folderOptions = computed(() => {
                                 type="submit"
                                 name="editor_action"
                                 value="image-close"
-                                variant="sabbia"
+                                variant="secondary"
                                 formnovalidate
                                 >{{ t('Chiudi la libreria', 'Close the library') }}</Button
                             >
@@ -259,7 +251,7 @@ const folderOptions = computed(() => {
                                     name="editor_action"
                                     :value="'image-choose:' + image.id"
                                     :aria-label="t('Scegli', 'Choose') + ' ' + image.name"
-                                    variant="sabbia"
+                                    variant="secondary"
                                     size="sm"
                                     formnovalidate
                                 >
@@ -279,7 +271,7 @@ const folderOptions = computed(() => {
                                 type="submit"
                                 name="editor_action"
                                 :value="'image-page:' + (imageCandidates.current_page - 1)"
-                                variant="sabbia"
+                                variant="secondary"
                                 size="sm"
                                 formnovalidate
                                 >{{ t('Precedente', 'Previous') }}</Button
@@ -290,7 +282,7 @@ const folderOptions = computed(() => {
                                 type="submit"
                                 name="editor_action"
                                 :value="'image-page:' + (imageCandidates.current_page + 1)"
-                                variant="sabbia"
+                                variant="secondary"
                                 size="sm"
                                 formnovalidate
                                 >{{ t('Successiva', 'Next') }}</Button
@@ -301,8 +293,26 @@ const folderOptions = computed(() => {
             </fieldset>
         </form>
     </Card>
-    <Card v-if="banner.id && canWrite && !pickerOpen && !stale" :title="t('Elimina banner', 'Delete banner')">
-        <p v-if="error('confirm')" role="alert" class="text-sm text-red-700">{{ error('confirm') }}</p>
+    <FormActionBar
+        v-if="canWrite && !pickerOpen"
+        :message="
+            stale
+                ? t('Riapri la scheda per salvare.', 'Reopen the form to save.')
+                : t('Salva per pubblicare le modifiche.', 'Save to publish your changes.')
+        "
+        cancel-href="/admin/content/banners"
+    >
+        <Button form="banner-editor" type="submit" icon="check" :disabled="!!stale">{{
+            t('Salva banner', 'Save banner')
+        }}</Button>
+    </FormActionBar>
+    <Card
+        v-if="banner.id && canWrite && !pickerOpen && !stale"
+        :title="t('Elimina banner', 'Delete banner')"
+        icon="trash"
+        tone="danger"
+    >
+        <Alert v-if="error('confirm')" tone="error">{{ error('confirm') }}</Alert>
         <form :action="action + '/delete'" method="post" class="grid gap-3">
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="revision" :value="form.revision" />
@@ -310,7 +320,7 @@ const folderOptions = computed(() => {
                 <FormCheckbox name="confirm" value="true" required />
                 {{ t('Confermo l’eliminazione del banner', 'I confirm removal of this banner') }}
             </label>
-            <Button type="submit" variant="sabbia" class="w-fit">{{ t('Elimina banner', 'Delete banner') }}</Button>
+            <Button type="submit" variant="danger" class="w-fit">{{ t('Elimina banner', 'Delete banner') }}</Button>
         </form>
     </Card>
 </template>

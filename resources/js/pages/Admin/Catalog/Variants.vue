@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormSwitch from '../../../components/FormSwitch.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, router, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -53,7 +56,6 @@ const props = defineProps<{
 }>();
 const page = usePage();
 const title = props.editor ? (props.variant ? 'Modifica variante' : 'Nuova variante') : 'Varianti prodotto';
-setLayoutProps({ title });
 const productUrl = '/admin/catalog/products/' + props.product.id;
 const path = productUrl + '/variants';
 const filters = reactive({ ...props.filters });
@@ -171,38 +173,34 @@ const canWrite = () => allowed('products.write');
 
 <template>
     <Head :title="title + ' · ' + product.name" />
-    <Link v-if="editor" :href="withFilters(path)" class="w-fit text-sm font-semibold text-brand-800 hover:underline">
-        Torna alle varianti
-    </Link>
-    <Link
-        v-else
-        :href="productUrl + '?section=variants'"
-        class="w-fit text-sm font-semibold text-brand-800 hover:underline"
+    <PageHeader
+        :title="product.name"
+        :back-href="editor ? withFilters(path) : productUrl + '?section=variants'"
+        :back-label="editor ? 'Varianti' : 'Scheda prodotto'"
+        :description="`${title} · ${product.model}`"
     >
-        Torna alla scheda prodotto
-    </Link>
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <h2 class="text-xl font-semibold text-zinc-900">{{ product.name }}</h2>
-            <p class="text-sm text-zinc-600">
-                {{ product.model }} · {{ product.status === 'published' ? 'Pubblicato' : 'Bozza' }}
-            </p>
-        </div>
-        <template v-if="!editor && canWrite() && canAdd">
-            <Button v-if="enhanced" icon="plus" @click="open()">Nuova variante</Button>
-            <Link v-else :href="withFilters(path + '/new')" class="font-semibold text-brand-800 hover:underline">
-                Nuova variante
-            </Link>
+        <template #badges>
+            <Badge :variant="product.status === 'published' ? 'cielo' : 'sabbia'" dot>
+                {{ product.status === 'published' ? 'Pubblicato' : 'Bozza' }}
+            </Badge>
         </template>
-    </div>
+        <template v-if="!editor && canWrite() && canAdd" #actions>
+            <Button v-if="enhanced" icon="plus" @click="open()">Nuova variante</Button>
+            <ButtonLink v-else :href="withFilters(path + '/new')" icon="plus">Nuova variante</ButtonLink>
+        </template>
+    </PageHeader>
     <p v-if="!axes.length" class="text-sm text-zinc-700">
         Assegna almeno un’opzione nella scheda prodotto per creare delle varianti.
     </p>
     <p v-else-if="!canAdd" class="text-sm text-zinc-700">
         Aggiungi almeno un valore a ogni opzione assegnata.
-        <Link href="/admin/catalog/options" class="font-semibold text-brand-800 hover:underline">Vai alle opzioni</Link>
+        <Link href="/admin/catalog/options" class="font-semibold text-mare-800 hover:underline">Vai alle opzioni</Link>
     </p>
-    <Card v-if="showEditor && (canAdd || editing || draft)" :title="editing ? 'Modifica variante' : 'Nuova variante'">
+    <Card
+        v-if="showEditor && (canAdd || editing || draft)"
+        :title="editing ? 'Modifica variante' : 'Nuova variante'"
+        icon="box"
+    >
         <form :action="withFilters(variantURL)" method="post" class="flex flex-col gap-4" @submit.prevent="save">
             <input v-if="editing" type="hidden" name="_method" value="PUT" />
             <input type="hidden" name="_token" :value="csrfToken" />
@@ -215,12 +213,12 @@ const canWrite = () => allowed('products.write');
             <button v-if="!enhanced && canWrite()" type="submit" class="hidden" :disabled="stale">
                 Salva variante
             </button>
-            <p v-if="revisionIssue" role="alert" class="grid gap-1 text-sm text-red-700">
+            <Alert v-if="revisionIssue" tone="error">
                 {{ revisionIssue }}
-                <Link v-if="stale" :href="withFilters(editorURL)" class="w-fit font-semibold text-brand-800 underline">
+                <Link v-if="stale" :href="withFilters(editorURL)" class="w-fit font-semibold text-mare-800 underline">
                     Riapri la scheda variante
                 </Link>
-            </p>
+            </Alert>
             <fieldset :disabled="stale || !canWrite()" class="grid gap-4">
                 <div class="grid gap-3 lg:grid-cols-3">
                     <FormSelect
@@ -238,7 +236,7 @@ const canWrite = () => allowed('products.write');
                         @update:model-value="form.value_ids[index] = Number($event ?? 0)"
                     />
                 </div>
-                <p v-if="errors.value_ids" role="alert" class="text-sm text-red-700">{{ errors.value_ids }}</p>
+                <Alert v-if="errors.value_ids" tone="error">{{ errors.value_ids }}</Alert>
                 <div class="grid gap-3 md:grid-cols-3">
                     <ModelInput
                         v-model="form.sku"
@@ -300,7 +298,7 @@ const canWrite = () => allowed('products.write');
                 <Button
                     v-if="!enhanced && form.image_key && canWrite()"
                     class="justify-self-start"
-                    variant="sabbia"
+                    variant="secondary"
                     type="submit"
                     name="editor_action"
                     value="image-clear"
@@ -348,7 +346,7 @@ const canWrite = () => allowed('products.write');
             >
                 Elimina variante
             </Button>
-            <p v-if="deletionIssue" role="alert" class="text-sm text-red-700">{{ deletionIssue }}</p>
+            <Alert v-if="deletionIssue" tone="error">{{ deletionIssue }}</Alert>
         </form>
     </Card>
     <template v-if="variants && !editor">
@@ -399,7 +397,7 @@ const canWrite = () => allowed('products.write');
             <Link
                 v-if="filters.sku || filters.combination || filters.status || filters.q"
                 :href="path"
-                class="text-sm font-semibold text-brand-800 hover:underline"
+                class="text-sm font-semibold text-mare-800 hover:underline"
                 >Azzera filtri</Link
             >
         </form>
@@ -430,7 +428,7 @@ const canWrite = () => allowed('products.write');
                 <Button
                     v-if="enhanced && canWrite()"
                     size="sm"
-                    variant="cielo"
+                    variant="secondary"
                     :aria-label="'Modifica variante ' + row.sku"
                     @click="open(row)"
                     >Modifica</Button
@@ -439,7 +437,7 @@ const canWrite = () => allowed('products.write');
                     v-else
                     :href="withFilters(path + '/' + row.id)"
                     :aria-label="(canWrite() ? 'Modifica variante ' : 'Apri variante ') + row.sku"
-                    class="text-sm font-semibold text-brand-800 hover:underline"
+                    class="text-sm font-semibold text-mare-800 hover:underline"
                 >
                     {{ canWrite() ? 'Modifica' : 'Apri' }}
                 </Link>

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { priceDisplayOptions } from '../../../types/priceDisplay';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
+
 import { ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -31,7 +34,6 @@ const props = defineProps<{
     notice: string | null;
     issues?: Record<string, string[]>;
 }>();
-defineOptions({ layout: { title: 'Preferenze IVA' } });
 const path = '/admin/settings/taxes';
 const draft = props.settingsDraft ?? props.settings;
 const charges = props.chargeDraft ?? props.settings;
@@ -63,23 +65,21 @@ const readOnly = !props.canWrite || Boolean(stale);
 
 <template>
     <Head title="Preferenze IVA" />
-    <TaxNav current="settings" />
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <div
-        v-if="stale"
-        role="alert"
-        class="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+    <PageHeader
+        title="Preferenze IVA"
+        description="Paese, valuta e modalità dei prezzi, con le regole IVA su spedizioni e pagamenti."
     >
-        <p>{{ stale }}</p>
-        <Link :href="path" class="w-fit font-semibold underline">Riapri le preferenze IVA</Link>
-    </div>
-    <p v-else-if="issues" role="alert" class="text-sm text-red-700">
-        {{ error('reference') || 'Controlla i campi evidenziati e riprova.' }}
-    </p>
+        <template #nav><TaxNav current="settings" /></template>
+    </PageHeader>
+    <PageNotices
+        :notice="notice"
+        :stale="stale"
+        :reload-href="path"
+        reload-label="Riapri le preferenze IVA"
+        :error="issues ? error('reference') || 'Controlla i campi evidenziati e riprova.' : null"
+    />
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card title="Negozio e prezzi">
+        <Card title="Negozio e prezzi" icon="tag">
             <form method="post" :action="path" class="grid gap-4">
                 <input type="hidden" name="_method" value="PUT" />
                 <input type="hidden" name="_token" :value="csrfToken" />
@@ -144,7 +144,7 @@ const readOnly = !props.canWrite || Boolean(stale);
                 <Button v-if="canWrite" type="submit" class="w-fit" :disabled="readOnly">Salva preferenze IVA</Button>
             </form>
         </Card>
-        <Card title="Spedizioni e commissioni">
+        <Card title="Spedizioni e commissioni" icon="card">
             <p class="text-sm text-zinc-600">Il checkout usa queste classi quando il metodo non ne specifica una.</p>
             <form method="post" :action="path + '/charge-classes'" class="grid gap-4">
                 <input type="hidden" name="_method" value="PUT" />

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps, useForm, usePoll } from '@inertiajs/vue3';
+import Alert from '../../../components/Alert.vue';
+import { Head, Link, useForm, usePoll } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, onMounted, watch } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -23,7 +25,6 @@ const props = defineProps<{
     mediaTotals: Record<MediaState, number>;
     itemMedia: Partial<Record<number, { state: MediaState; problem: string }>>;
 }>();
-setLayoutProps({ title: 'Lotto di importazione' });
 const path = '/admin/catalog/products/import/jobs';
 const active = computed(() => props.job.state === 'queued' || props.job.state === 'running');
 const entryLabel = computed(
@@ -59,16 +60,24 @@ function changeState(paused: boolean) {
 
 <template>
     <Head :title="`Lotto ${job.id}`" />
-    <Link :href="path" class="w-fit text-sm font-medium text-brand-800 hover:underline">Storico importazioni</Link>
-    <Card :title="`${job.source_label || job.source} · Lotto ${job.id}`">
+    <PageHeader
+        :title="`Lotto ${job.id}`"
+        :back-href="path"
+        back-label="Storico importazioni"
+        :description="job.source_label || job.source"
+    >
+        <template #badges>
+            <Badge :variant="job.state === 'completed' ? 'cielo' : 'sabbia'" dot>{{ jobStates[job.state] }}</Badge>
+        </template>
+    </PageHeader>
+    <Card :title="`${job.source_label || job.source} · Lotto ${job.id}`" icon="list">
         <div class="flex flex-wrap items-center gap-3">
-            <Badge :variant="job.state === 'completed' ? 'cielo' : 'sabbia'">{{ jobStates[job.state] }}</Badge>
             <Button
                 v-if="active"
                 :disabled="form.processing"
                 type="button"
                 size="sm"
-                variant="sabbia"
+                variant="secondary"
                 @click="changeState(true)"
             >
                 Sospendi
@@ -92,7 +101,7 @@ function changeState(paused: boolean) {
         <p v-else-if="active && job.source_pending" class="text-sm text-zinc-700">
             La sorgente è in lettura. Il totale sarà disponibile al termine.
         </p>
-        <p v-if="form.errors.generation" role="alert" class="text-sm text-red-700">{{ form.errors.generation }}</p>
+        <Alert v-if="form.errors.generation" tone="error">{{ form.errors.generation }}</Alert>
         <dl class="grid grid-cols-2 gap-3 rounded-lg bg-sabbia-100 px-4 py-3 sm:grid-cols-4">
             <div v-for="(label, state) in itemStates" :key="state">
                 <dt class="text-sm text-zinc-700">{{ label }}</dt>
@@ -100,7 +109,7 @@ function changeState(paused: boolean) {
             </div>
         </dl>
     </Card>
-    <Card v-if="job.imports_media" :title="mediaLabel">
+    <Card v-if="job.imports_media" :title="mediaLabel" icon="image">
         <dl class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <div v-for="(label, state) in mediaStates" :key="state">
                 <dt class="text-zinc-700">{{ label }}</dt>
@@ -108,7 +117,7 @@ function changeState(paused: boolean) {
             </div>
         </dl>
     </Card>
-    <Card :title="`Esito per ${entryLabel}`">
+    <Card :title="`Esito per ${entryLabel}`" icon="list">
         <ul class="divide-y divide-zinc-100">
             <li
                 v-for="item in items.data"
@@ -119,7 +128,7 @@ function changeState(paused: boolean) {
                     <Link
                         v-if="item.product_id"
                         :href="`/admin/catalog/products/${item.product_id}`"
-                        class="font-semibold break-words text-brand-800 hover:underline"
+                        class="font-semibold break-words text-mare-800 hover:underline"
                     >
                         {{ item.name }} · {{ item.model }}
                     </Link>

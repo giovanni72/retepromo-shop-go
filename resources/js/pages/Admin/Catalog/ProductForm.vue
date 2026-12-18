@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import { productIdentity, productIdentityError } from '../../../composables/formValidation';
 import { useProductTabs, sections, fieldBelongsTo, sectionHasErrors } from '../../../composables/productTabs';
 import ModuleView from '../../../components/ModuleView.vue';
@@ -7,7 +8,8 @@ import FormSwitch from '../../../components/FormSwitch.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
-import { Head, Link, setLayoutProps, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -114,7 +116,6 @@ const path = '/admin/catalog/products';
 const editing = props.product.id !== 0;
 const productUrl = `${path}/${props.product.id}`;
 const title = editing ? 'Modifica prodotto' : 'Nuovo prodotto';
-setLayoutProps({ title });
 const { locale, t } = useAdminLanguage();
 const numberLocale = computed(() => (locale.value === 'en' ? 'en-GB' : 'it-IT'));
 const commerce = computed(() => {
@@ -443,31 +444,26 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
 <template>
     <Head :title="title" />
     <div class="flex w-full min-w-0 flex-col gap-6">
-        <div class="flex flex-col items-start gap-3">
-            <Link :href="path" class="text-sm font-semibold text-brand-800 hover:underline">Torna ai prodotti</Link>
-            <div v-if="editing" class="flex w-full flex-wrap items-end justify-between gap-3">
-                <div class="min-w-0">
-                    <h2 class="text-2xl font-semibold break-words text-zinc-900">{{ product.name }}</h2>
-                    <p class="mt-1 font-mono text-xs break-words text-zinc-600">{{ product.model }}</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <Badge :variant="persistedOptions ? 'cielo' : 'sabbia'">{{
-                        persistedOptions ? 'Con varianti' : 'Semplice'
-                    }}</Badge>
-                    <Badge :variant="product.status === 'published' ? 'cielo' : 'sabbia'">{{
-                        product.status === 'published' ? 'Pubblicato' : 'Bozza'
-                    }}</Badge>
-                    <a
-                        v-if="publicUrl"
-                        :href="publicUrl"
-                        target="_blank"
-                        rel="noopener"
-                        class="text-sm font-semibold text-brand-800 hover:underline"
-                        >{{ t('Apri in vetrina', 'View in store') }}</a
-                    >
-                </div>
-            </div>
-        </div>
+        <PageHeader :title="editing ? product.name : title" :back-href="path" back-label="Prodotti">
+            <template v-if="editing" #badges>
+                <Badge :variant="product.status === 'published' ? 'cielo' : 'sabbia'" dot>
+                    {{ product.status === 'published' ? 'Pubblicato' : 'Bozza' }}
+                </Badge>
+                <Badge variant="secondary">{{ persistedOptions ? 'Con varianti' : 'Semplice' }}</Badge>
+            </template>
+            <template v-if="editing" #description>
+                <span class="font-mono text-xs">{{ product.model }}</span>
+            </template>
+            <template v-if="publicUrl" #actions>
+                <a
+                    :href="publicUrl"
+                    target="_blank"
+                    rel="noopener"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
+                    >{{ t('Apri in vetrina', 'View in store') }}</a
+                >
+            </template>
+        </PageHeader>
         <form
             id="product-editor-form"
             ref="productEditor"
@@ -488,16 +484,16 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
             <button v-if="!enhanced && canWrite()" type="submit" class="hidden" :disabled="stale">
                 {{ editing ? 'Salva prodotto' : 'Crea prodotto' }}
             </button>
-            <p v-if="stale" role="alert" class="mb-4 grid gap-2 text-sm text-red-700">
+            <Alert v-if="stale" class="mb-4" tone="error">
                 {{ errors.revision ?? errors.currency ?? errors.price_mode }}
-                <Link :href="editing ? productUrl : path + '/new'" class="w-fit font-semibold text-brand-800 underline">
+                <Link :href="editing ? productUrl : path + '/new'" class="w-fit font-semibold text-mare-800 underline">
                     Riapri la scheda prodotto
                 </Link>
-            </p>
+            </Alert>
             <fieldset :disabled="stale || form.processing || (!enhanced && !canWrite())" class="min-w-0">
                 <Tabs v-model="activeTab" label="Sezioni prodotto" :items="tabs" :expanded="!enhanced">
                     <template #panel-general>
-                        <Card title="Dati generali">
+                        <Card title="Dati generali" icon="box">
                             <ProductCopy v-model="form.copy" prefix="" :errors="errors" required>
                                 <template #identity>
                                     <div class="grid gap-3 md:grid-cols-2">
@@ -566,7 +562,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         </Card>
                     </template>
                     <template #panel-commerce>
-                        <Card title="Prezzo e disponibilità">
+                        <Card title="Prezzo e disponibilità" icon="tag">
                             <details
                                 class="rounded-xl border border-zinc-200 p-4"
                                 :open="
@@ -796,15 +792,14 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     required
                                 />
                             </div>
-                            <p
+                            <Alert
                                 v-if="errors.currency || errors.price_mode"
                                 tabindex="-1"
                                 data-panel-error
-                                role="alert"
-                                class="text-sm text-red-700"
+                                tone="error"
                             >
                                 {{ errors.currency || errors.price_mode }}
-                            </p>
+                            </Alert>
                             <template v-if="hasOptions && printCatalog && page.props.configuratorViews">
                                 <ModuleView
                                     v-if="enhanced"
@@ -822,7 +817,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                         <Link
                                             v-if="persistedOptions"
                                             :href="`${productUrl}/customizations`"
-                                            class="font-semibold text-brand-800 underline"
+                                            class="font-semibold text-mare-800 underline"
                                             >Personalizzazioni di stampa</Link
                                         >
                                         <p v-else>
@@ -834,23 +829,17 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 <Link
                                     v-else-if="persistedOptions"
                                     :href="`${productUrl}/customizations`"
-                                    class="font-semibold text-brand-800 underline"
+                                    class="font-semibold text-mare-800 underline"
                                     >Personalizzazioni di stampa</Link
                                 >
                             </template>
-                            <p
-                                v-if="errors.printing"
-                                role="alert"
-                                tabindex="-1"
-                                data-panel-error
-                                class="text-sm text-red-700"
-                            >
+                            <Alert v-if="errors.printing" tabindex="-1" data-panel-error tone="error">
                                 {{ errors.printing }}
-                            </p>
+                            </Alert>
                         </Card>
                     </template>
                     <template #panel-organization>
-                        <Card title="Organizzazione">
+                        <Card title="Organizzazione" icon="box">
                             <div class="grid items-end gap-3 md:grid-cols-3">
                                 <ModelInput
                                     v-model="form.sort_order"
@@ -916,7 +905,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     <h3 class="font-semibold text-zinc-900">Categorie aggiuntive</h3>
                                     <Button
                                         size="sm"
-                                        variant="sabbia"
+                                        variant="secondary"
                                         :disabled="
                                             form.category_ids.length >=
                                                 references.categories.filter((c) => c.id !== form.category_id).length ||
@@ -926,15 +915,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                         >Aggiungi categoria</Button
                                     >
                                 </div>
-                                <p
-                                    v-if="errors.category_ids"
-                                    role="alert"
-                                    tabindex="-1"
-                                    data-panel-error
-                                    class="text-sm text-red-700"
-                                >
+                                <Alert v-if="errors.category_ids" tabindex="-1" data-panel-error tone="error">
                                     {{ errors.category_ids }}
-                                </p>
+                                </Alert>
                                 <FormMultiSelect
                                     v-if="!enhanced"
                                     id="additional-categories"
@@ -969,7 +952,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                         />
                                         <Button
                                             v-if="canWrite()"
-                                            variant="sabbia"
+                                            variant="secondary"
                                             @click="form.category_ids.splice(index, 1)"
                                             >Rimuovi</Button
                                         >
@@ -979,7 +962,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         </Card>
                     </template>
                     <template #panel-image>
-                        <Card title="Immagini">
+                        <Card title="Immagini" icon="image">
                             <div ref="primaryImageField">
                                 <ImageField
                                     v-model="form.image_key"
@@ -994,7 +977,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     type="submit"
                                     name="editor_action"
                                     value="image-clear"
-                                    variant="sabbia"
+                                    variant="secondary"
                                     formnovalidate
                                 >
                                     Rimuovi immagine principale
@@ -1006,15 +989,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 <h3 class="font-semibold text-zinc-900">Galleria</h3>
                                 <span class="text-sm text-zinc-600">{{ form.gallery.length }} / 12</span>
                             </div>
-                            <p
-                                v-if="errors.gallery"
-                                role="alert"
-                                tabindex="-1"
-                                data-panel-error
-                                class="text-sm text-red-700"
-                            >
+                            <Alert v-if="errors.gallery" tabindex="-1" data-panel-error tone="error">
                                 {{ errors.gallery }}
-                            </p>
+                            </Alert>
                             <ul
                                 v-if="form.gallery.length"
                                 class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]"
@@ -1085,21 +1062,20 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             Rimuovi
                                         </Button>
                                     </div>
-                                    <p
+                                    <Alert
                                         v-if="errors[`gallery.${index}`]"
-                                        role="alert"
                                         tabindex="-1"
                                         data-panel-error
-                                        class="px-2 pb-2 text-sm text-red-700"
+                                        tone="error"
                                     >
                                         {{ errors[`gallery.${index}`] }}
-                                    </p>
+                                    </Alert>
                                 </li>
                             </ul>
                             <Button
                                 v-if="enhanced && form.gallery.length < 12"
                                 class="self-start"
-                                variant="cielo"
+                                variant="secondary"
                                 icon="plus"
                                 @click="galleryPicker = true"
                                 >Aggiungi dalla libreria</Button
@@ -1124,7 +1100,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         </Card>
                     </template>
                     <template #panel-options>
-                        <Card title="Opzioni">
+                        <Card title="Opzioni" icon="box">
                             <div>
                                 <Badge :variant="hasOptions ? 'cielo' : 'sabbia'">{{
                                     hasOptions ? 'Con varianti' : 'Semplice'
@@ -1143,15 +1119,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     @update:model-value="form.option_ids[index] = Number($event ?? 0)"
                                 />
                             </div>
-                            <p
-                                v-if="optionError"
-                                role="alert"
-                                tabindex="-1"
-                                data-panel-error
-                                class="text-sm text-red-700"
-                            >
+                            <Alert v-if="optionError" tabindex="-1" data-panel-error tone="error">
                                 {{ optionError }}
-                            </p>
+                            </Alert>
                             <div class="flex flex-wrap gap-4">
                                 <Button
                                     v-if="enhanced && hasOptions"
@@ -1162,7 +1132,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 >
                                 <Link
                                     href="/admin/catalog/options"
-                                    class="w-fit text-sm font-semibold text-brand-800 hover:underline"
+                                    class="w-fit text-sm font-semibold text-mare-800 hover:underline"
                                     >Gestisci le opzioni del catalogo</Link
                                 >
                             </div>
@@ -1189,7 +1159,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         <Link
                             v-else-if="persistedOptions"
                             :href="`${productUrl}/variants`"
-                            class="text-sm font-semibold text-brand-800 underline"
+                            class="text-sm font-semibold text-mare-800 underline"
                             >Gestisci varianti</Link
                         >
                         <p v-else>Salva prima le opzioni del prodotto.</p>
@@ -1219,12 +1189,12 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         />
                     </template>
                     <template #panel-english>
-                        <Card title="Traduzione inglese">
+                        <Card title="Traduzione inglese" icon="box">
                             <ProductCopy v-model="form.english" prefix="english." :errors="errors" />
                         </Card>
                     </template>
                     <template #panel-delete>
-                        <Card title="Elimina prodotto">
+                        <Card title="Elimina prodotto" icon="trash" tone="danger">
                             <p class="text-sm text-zinc-700">
                                 L’eliminazione è definitiva e rimuove anche le varianti del prodotto.
                             </p>
@@ -1252,15 +1222,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     deletion.processing ? 'Eliminazione in corso…' : 'Elimina definitivamente'
                                 }}</Button
                             >
-                            <p
-                                v-if="deletionIssue"
-                                id="product-delete-error"
-                                role="alert"
-                                tabindex="-1"
-                                class="text-sm text-red-700"
-                            >
+                            <Alert v-if="deletionIssue" id="product-delete-error" tabindex="-1" tone="error">
                                 {{ deletionIssue }}
-                            </p>
+                            </Alert>
                         </Card>
                     </template>
                 </Tabs>

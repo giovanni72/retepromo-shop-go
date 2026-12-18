@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import { Head, Link } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import { ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -27,7 +29,6 @@ const props = defineProps<{
     chargeQuote?: Totals & Destination & { shipping: Charge; payment: Charge };
     chargeError?: string;
 }>();
-defineOptions({ layout: { title: 'Simulatore IVA' } });
 const settingsPath = '/admin/settings/taxes';
 const path = settingsPath + '/preview';
 const destinationLabel = (country: string) => (country ? countryLabel(country) : 'Aliquota base');
@@ -66,12 +67,15 @@ const rateLabel = (rate: Rate) =>
 
 <template>
     <Head title="Simulatore IVA" />
-    <TaxNav current="preview" />
-    <p class="text-sm text-zinc-600">
-        Importi in {{ settings.currency }} con IVA {{ settings.price_mode === 'inclusive' ? 'inclusa' : 'esclusa' }}.
-    </p>
+    <PageHeader title="Simulatore IVA">
+        <template #description
+            >Importi in {{ settings.currency }} con IVA
+            {{ settings.price_mode === 'inclusive' ? 'inclusa' : 'esclusa' }}.</template
+        >
+        <template #nav><TaxNav current="preview" /></template>
+    </PageHeader>
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card title="Prodotto">
+        <Card title="Prodotto" icon="box">
             <form method="get" :action="path" class="grid gap-4">
                 <input type="hidden" name="preview_product" value="true" />
                 <FormSelect
@@ -115,7 +119,7 @@ const rateLabel = (rate: Rate) =>
                 <Link :href="settingsPath + '/classes'" class="underline">Configura una classe fiscale attiva</Link>
                 per simulare l’IVA di un prodotto.
             </p>
-            <p v-if="quoteError" role="alert" class="text-sm text-red-700">{{ quoteError }}</p>
+            <Alert v-if="quoteError" tone="error">{{ quoteError }}</Alert>
             <section
                 v-if="quote"
                 aria-label="Risultato IVA prodotto"
@@ -130,7 +134,7 @@ const rateLabel = (rate: Rate) =>
                 </dl>
             </section>
         </Card>
-        <Card title="Spedizione e pagamento">
+        <Card title="Spedizione e pagamento" icon="card">
             <p class="text-sm text-zinc-600">
                 Il simulatore usa le classi IVA predefinite per spedizione e commissione.
             </p>
@@ -163,7 +167,7 @@ const rateLabel = (rate: Rate) =>
                 />
                 <Button type="submit" class="w-fit">Calcola IVA sui costi</Button>
             </form>
-            <p v-if="chargeError" role="alert" class="text-sm text-red-700">{{ chargeError }}</p>
+            <Alert v-if="chargeError" tone="error">{{ chargeError }}</Alert>
             <section
                 v-if="chargeQuote"
                 aria-label="Risultato IVA spedizione e pagamento"

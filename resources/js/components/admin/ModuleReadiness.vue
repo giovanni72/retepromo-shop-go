@@ -68,7 +68,7 @@ async function submit() {
                 Se il configuratore è accessorio, puoi continuare a vendere gli articoli ordinari. Le configurazioni
                 richiederanno comunque il ricalcolo.
             </p>
-            <Button v-if="change && !showing" type="button" size="sm" variant="sabbia" @click="showing = true">
+            <Button v-if="change && !showing" type="button" size="sm" variant="secondary" @click="showing = true">
                 {{ required ? 'Rendi accessorio' : 'Rendi necessario' }}
             </Button>
 
@@ -91,7 +91,7 @@ async function submit() {
                 />
                 <div class="flex flex-wrap gap-2">
                     <Button type="submit" :disabled="saving">Conferma disponibilità</Button>
-                    <Button type="button" variant="sabbia" :disabled="saving" @click="cancel">Annulla</Button>
+                    <Button type="button" variant="secondary" :disabled="saving" @click="cancel">Annulla</Button>
                 </div>
             </form>
         </div>

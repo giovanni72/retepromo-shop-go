@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
+
+import Alert from '../../../components/Alert.vue';
 import { computed, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -40,13 +44,12 @@ const props = defineProps<{
     notice: string | null;
 }>();
 const labels = {
-    rates: { back: 'Torna alle aliquote', create: 'Nuova aliquota', remove: 'Elimina aliquota' },
-    classes: { back: 'Torna alle classi fiscali', create: 'Nuova classe fiscale', remove: 'Elimina classe fiscale' },
-    zones: { back: 'Torna alle zone fiscali', create: 'Nuova zona fiscale', remove: 'Elimina zona fiscale' },
+    rates: { back: 'Aliquote', create: 'Nuova aliquota', remove: 'Elimina aliquota' },
+    classes: { back: 'Classi fiscali', create: 'Nuova classe fiscale', remove: 'Elimina classe fiscale' },
+    zones: { back: 'Zone fiscali', create: 'Nuova zona fiscale', remove: 'Elimina zona fiscale' },
 };
 const text = labels[props.directory];
 const title = props.savedName || text.create;
-setLayoutProps({ title });
 const selectedRate = ref(String(props.entry.rate_id || ''));
 const selectedCountries = ref([...(props.entry.countries ?? [])]);
 const selectedRules = ref<Record<number, string>>(
@@ -75,27 +78,19 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
 
 <template>
     <Head :title="title" />
-    <Link :href="backPath" class="w-fit text-sm font-semibold text-brand-800 hover:underline">{{ text.back }}</Link>
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <div
-        v-if="stale"
-        role="alert"
-        class="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-    >
-        <p>{{ stale }}</p>
-        <a :href="editorPath" class="w-fit font-semibold underline">Riapri la scheda</a>
-    </div>
-    <p
-        v-else-if="issues && Object.keys(issues).some((field) => field !== 'confirm' && field !== 'reference')"
-        role="alert"
-        class="text-sm text-red-700"
-    >
-        Controlla i campi evidenziati e riprova.
-    </p>
+    <PageHeader :title="title" :back-href="backPath" :back-label="text.back" />
+    <PageNotices
+        :notice="notice"
+        :stale="stale"
+        :reload-href="editorPath"
+        :error="
+            issues && Object.keys(issues).some((field) => field !== 'confirm' && field !== 'reference')
+                ? 'Controlla i campi evidenziati e riprova.'
+                : null
+        "
+    />
     <div class="grid grid-cols-1 gap-6">
-        <Card :title="title">
+        <Card :title="title" icon="tag">
             <form method="post" :action="editorPath" class="grid gap-4">
                 <input v-if="entryID" type="hidden" name="_method" value="PUT" />
                 <input type="hidden" name="_token" :value="csrfToken" />
@@ -178,9 +173,9 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                                 v-model="selectedRules[item.id]"
                                 :options="rateChoices"
                             />
-                            <p v-if="error('rules')" role="alert" class="text-sm text-red-700 sm:col-span-2">
+                            <Alert v-if="error('rules')" class="sm:col-span-2" tone="error">
                                 {{ error('rules') }}
-                            </p>
+                            </Alert>
                         </fieldset>
                     </template>
                     <div class="grid gap-1">
@@ -201,7 +196,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                 <Button v-if="canWrite" type="submit" class="justify-self-start" :disabled="!!stale">Salva</Button>
             </form>
         </Card>
-        <Card v-if="entryID && canWrite" title="Eliminazione">
+        <Card v-if="entryID && canWrite" title="Eliminazione" icon="trash" tone="danger">
             <form method="post" :action="editorPath" class="grid gap-3">
                 <input type="hidden" name="_method" value="DELETE" />
                 <input type="hidden" name="_token" :value="csrfToken" />
@@ -210,10 +205,10 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                 <label class="flex items-center gap-2 text-sm"
                     ><FormCheckbox name="confirm" value="true" required /> Confermo l’eliminazione</label
                 >
-                <p v-if="error('confirm') || error('reference')" role="alert" class="text-sm text-red-700">
+                <Alert v-if="error('confirm') || error('reference')" tone="error">
                     {{ error('confirm') || error('reference') }}
-                </p>
-                <Button variant="sabbia" type="submit" class="justify-self-start" :disabled="!!stale">{{
+                </Alert>
+                <Button variant="secondary" type="submit" class="justify-self-start" :disabled="!!stale">{{
                     text.remove
                 }}</Button>
             </form>

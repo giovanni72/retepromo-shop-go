@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+
+import { buttonBase, buttonClasses, type ButtonSize, type ButtonStyle } from './buttonStyles';
 import Icon from './Icon.vue';
 import type { IconName } from './icons';
-defineProps<{ href: string; icon?: IconName }>();
+
+withDefaults(defineProps<{ href: string; icon?: IconName; variant?: ButtonStyle; size?: ButtonSize }>(), {
+    variant: 'primary',
+    size: 'md',
+});
 </script>
+
 <template>
-    <Link
-        :href="href"
-        class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-mare-600 px-4 font-semibold text-white hover:bg-mare-800 focus-visible:outline-2 focus-visible:outline-offset-2"
-    >
-        <Icon v-if="icon" :name="icon" /><slot />
+    <Link :href="href" :class="[buttonBase, buttonClasses(variant, size, !!icon && !$slots.default, true)]">
+        <Icon v-if="icon" :name="icon" :size="size" /><slot />
     </Link>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../../components/Alert.vue';
 import { Head } from '@inertiajs/vue3';
 
 import AuthForm from '../../components/AuthForm.vue';
@@ -46,9 +47,9 @@ const { t } = useAdminLanguage();
                 :value="email"
                 readonly
             />
-            <p v-if="errors.token || errors.email" role="alert" class="text-sm text-red-700">
+            <Alert v-if="errors.token || errors.email" tone="error">
                 {{ errors.token || errors.email }}
-            </p>
+            </Alert>
 
             <FormInput
                 id="password"

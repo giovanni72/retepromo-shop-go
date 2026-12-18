@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageNav from '../../../components/PageNav.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed } from 'vue';
 
 import Card from '../../../components/Card.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { koalaImportRoutes } from '../../../types/catalog-import';
 
-setLayoutProps({ title: 'Importazioni Koala' });
 const can = useAdminPermissions();
 const importTypes = computed(() => {
     const categories = can('categories.write');
@@ -36,16 +38,32 @@ const importTypes = computed(() => {
 <template>
     <Head title="Importazioni Koala" />
     <div class="grid grid-cols-1 gap-6">
-        <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
-            <Link v-if="can('settings.read')" :href="koalaImportRoutes.settings" class="hover:underline">
-                Impostazioni sorgente
-            </Link>
-            <Link href="/admin/catalog/products/import/jobs" class="hover:underline">Storico importazioni</Link>
-        </div>
-        <Card title="Scegli cosa importare">
+        <PageHeader title="Importazioni Koala" description="Importa prodotti, categorie e marchi dalla sorgente Koala.">
+            <template #actions>
+                <ButtonLink href="/admin/catalog/products/import/jobs" variant="secondary"
+                    >Storico importazioni</ButtonLink
+                >
+            </template>
+            <template #nav>
+                <PageNav
+                    label="Importazione Koala"
+                    :items="[
+                        { label: 'Panoramica', href: koalaImportRoutes.index, exact: true },
+                        { label: 'Prodotti', href: koalaImportRoutes.products },
+                        ...(can('categories.write', 'brands.write')
+                            ? [{ label: 'Categorie e marchi', href: koalaImportRoutes.taxonomy }]
+                            : []),
+                        ...(can('settings.read')
+                            ? [{ label: 'Impostazioni sorgente', href: koalaImportRoutes.settings }]
+                            : []),
+                    ]"
+                />
+            </template>
+        </PageHeader>
+        <Card title="Scegli cosa importare" icon="box">
             <ul class="divide-y divide-zinc-100">
                 <li v-for="type in importTypes" :key="type.href" class="py-4 first:pt-0 last:pb-0">
-                    <Link :href="type.href" class="text-sm font-semibold text-brand-800 hover:underline">
+                    <Link :href="type.href" class="text-sm font-semibold text-mare-800 hover:underline">
                         {{ type.title }}
                     </Link>
                     <p class="mt-1 text-sm text-zinc-600">{{ type.description }}</p>

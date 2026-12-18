@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
-import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import Alert from '../../../components/Alert.vue';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Button from '../../../components/Button.vue';
 import FilterActions from '../../../components/admin/FilterActions.vue';
@@ -54,7 +57,6 @@ const props = defineProps<{
     statuses: OrderStatus[];
     csrfToken: string;
 }>();
-setLayoutProps({ title: 'Ordini' });
 
 const commercialStatus = ref(props.filters.status);
 const total = ref(props.filters.total);
@@ -126,29 +128,25 @@ function sortDirection(column: Sort) {
 
 <template>
     <Head title="Ordini" />
-    <div v-if="allowed('settings.read', 'orders.write')" class="flex flex-wrap items-center justify-end gap-3">
-        <Link
-            v-if="allowed('settings.read')"
-            href="/admin/settings/order-statuses"
-            class="text-sm font-semibold text-brand-800 hover:underline"
-            >Stati ordine</Link
-        >
-        <Link
-            v-if="allowed('orders.write')"
-            href="/admin/orders/drafts"
-            class="text-sm font-semibold text-brand-800 hover:underline"
-            >Bozze</Link
-        >
-        <form
-            v-if="allowed('orders.write')"
-            action="/admin/orders/drafts"
-            method="post"
-            @submit.prevent="draft.post('/admin/orders/drafts')"
-        >
-            <input type="hidden" name="_token" :value="csrfToken" />
-            <Button type="submit" :disabled="draft.processing">Nuovo ordine</Button>
-        </form>
-    </div>
+    <PageHeader title="Ordini" description="Ordini ricevuti dal negozio, con stato, pagamento e totale.">
+        <template #actions>
+            <ButtonLink v-if="allowed('settings.read')" href="/admin/settings/order-statuses" variant="secondary">
+                Stati ordine
+            </ButtonLink>
+            <ButtonLink v-if="allowed('orders.write')" href="/admin/orders/drafts" variant="secondary"
+                >Bozze</ButtonLink
+            >
+            <form
+                v-if="allowed('orders.write')"
+                action="/admin/orders/drafts"
+                method="post"
+                @submit.prevent="draft.post('/admin/orders/drafts')"
+            >
+                <input type="hidden" name="_token" :value="csrfToken" />
+                <Button type="submit" icon="plus" :disabled="draft.processing">Nuovo ordine</Button>
+            </form>
+        </template>
+    </PageHeader>
 
     <form
         action="/admin/orders"
@@ -160,10 +158,10 @@ function sortDirection(column: Sort) {
     >
         <input type="hidden" name="sort" :value="filters.sort" />
         <input type="hidden" name="dir" :value="filters.dir" />
-        <p v-if="Object.keys(filterIssues).length" role="alert" class="text-sm text-corallo-800">
+        <Alert v-if="Object.keys(filterIssues).length" tone="error">
             Correggi i filtri indicati per vedere gli ordini.
             {{ filterIssues.sort?.[0] ?? filterIssues.dir?.[0] }}
-        </p>
+        </Alert>
 
         <div
             class="grid grid-cols-1 gap-3 @md:grid-cols-2 @min-[54rem]:grid-cols-[1.4fr_1.8fr_11rem_1.2fr] [&>*]:min-w-0"
@@ -277,7 +275,7 @@ function sortDirection(column: Sort) {
     </p>
     <DataTable v-if="orders.data.length" :rows="orders.data" row-key="id" :columns="tableColumns" caption="Ordini">
         <template #cell-reference="{ row: order }">
-            <Link :href="'/admin/orders/' + order.id" class="font-semibold text-brand-800 hover:underline">
+            <Link :href="'/admin/orders/' + order.id" class="font-semibold text-mare-800 hover:underline">
                 {{ order.reference }}
             </Link>
         </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 
 import { useAdminLanguage } from '../../composables/adminLanguage';
@@ -85,7 +86,7 @@ watch(
         <Button
             v-if="!selected"
             type="button"
-            variant="sabbia"
+            variant="secondary"
             icon="image"
             class="justify-self-start"
             @click="openPicker"
@@ -113,19 +114,21 @@ watch(
                     @input="alt = ($event.target as HTMLInputElement).value"
                     @keydown.enter.prevent="insert"
                 />
-                <p v-if="!fits" role="status" class="text-sm text-red-700">
+                <Alert v-if="!fits" tone="warning">
                     {{
                         t(
                             'Riduci il contenuto della pagina per inserire l’immagine.',
                             'Shorten the page to insert the image.',
                         )
                     }}
-                </p>
+                </Alert>
                 <div class="flex flex-wrap gap-2">
                     <Button type="button" :disabled="!fits" @click="insert">{{
                         t('Inserisci immagine', 'Insert image')
                     }}</Button>
-                    <Button type="button" variant="sabbia" @click="selected = ''">{{ t('Annulla', 'Cancel') }}</Button>
+                    <Button type="button" variant="secondary" @click="selected = ''">{{
+                        t('Annulla', 'Cancel')
+                    }}</Button>
                 </div>
             </div>
         </div>

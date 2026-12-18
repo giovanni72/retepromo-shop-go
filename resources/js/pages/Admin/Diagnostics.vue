@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Head, router, setLayoutProps } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
+import Alert from '../../components/Alert.vue';
+import PageHeader from '../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 
 import Badge from '../../components/Badge.vue';
@@ -10,7 +12,6 @@ import { useRegionalDate } from '../../composables/regionalDate';
 type Check = { label: string; status: 'ok' | 'attention' | 'error'; message: string };
 
 const props = defineProps<{ report: { infrastructure: Check[]; commerce: Check[]; checked_at: string } }>();
-setLayoutProps({ title: 'Diagnostica' });
 
 const refreshing = ref(false);
 const refreshFailed = ref(false);
@@ -46,24 +47,26 @@ function refresh() {
     <Head title="Diagnostica" />
 
     <div class="grid gap-4" :aria-busy="refreshing">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="grid gap-1 text-sm text-zinc-600">
-                <p>Stato del database, dell’archivio immagini e delle impostazioni di vendita.</p>
-                <p role="status">
+        <PageHeader title="Diagnostica">
+            <template #description>
+                Stato del database, dell’archivio immagini e delle impostazioni di vendita.
+                <span role="status" class="block">
                     Ultima verifica
                     <time :datetime="report.checked_at">{{ regionalDate(report.checked_at) }}</time>
-                </p>
-            </div>
-            <Button size="sm" variant="cielo" :disabled="refreshing" @click="refresh">
-                {{ refreshing ? 'Verifica in corso…' : 'Ripeti controlli' }}
-            </Button>
-        </div>
+                </span>
+            </template>
+            <template #actions>
+                <Button variant="secondary" icon="refresh" :disabled="refreshing" @click="refresh">
+                    {{ refreshing ? 'Verifica in corso…' : 'Ripeti controlli' }}
+                </Button>
+            </template>
+        </PageHeader>
 
-        <p v-if="refreshFailed" role="alert" class="text-sm text-red-700">
+        <Alert v-if="refreshFailed" tone="error">
             Verifica non riuscita. Sono visibili i risultati dell’ultima verifica completata.
-        </p>
+        </Alert>
 
-        <Card v-for="section in sections" :key="section.title" :title="section.title">
+        <Card v-for="section in sections" :key="section.title" :title="section.title" icon="check">
             <p v-if="!section.checks.length" class="text-sm text-zinc-600">
                 Ripeti i controlli dopo aver ripristinato database e schema.
             </p>

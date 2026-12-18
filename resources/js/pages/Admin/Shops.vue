@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import Alert from '../../components/Alert.vue';
 import { type Store, creationLabels, useShopProvisioning } from '../../composables/shopProvisioning';
-import { Head, setLayoutProps } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import PageHeader from '../../components/PageHeader.vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import ShopManagement from '../../components/admin/ShopManagement.vue';
 
@@ -19,7 +21,6 @@ const props = defineProps<{
     target: number;
     centralReady: boolean;
 }>();
-setLayoutProps({ title: 'Gestione negozi' });
 const stores = ref([...props.stores]);
 const historyDomain = ref<string>();
 const failed = computed(() => stores.value.filter((store) => store.database.failure).length);
@@ -199,6 +200,10 @@ async function submit() {
 </script>
 <template>
     <Head title="Gestione negozi" />
+    <PageHeader
+        title="Gestione negozi"
+        description="Negozi della rete: creazione, accesso al pannello e codici di consegna."
+    />
     <div class="grid items-start gap-5 text-sm xl:grid-cols-[minmax(20rem,26rem)_1fr]">
         <Card
             :title="
@@ -212,6 +217,7 @@ async function submit() {
                           ? 'Rigenera codice'
                           : 'Nuovo negozio'
             "
+            icon="users"
         >
             <form ref="editor" class="grid scroll-mt-24 gap-4" @submit.prevent="submit">
                 <fieldset :disabled="busy" class="grid min-w-0 gap-4">
@@ -312,10 +318,10 @@ async function submit() {
                     <div v-else-if="accessMode" class="grid gap-2">
                         <strong class="break-all">{{ renew.domain }}</strong>
                         <span class="break-all">{{ renew.email }}</span>
-                        <p v-if="replace" role="alert" class="rounded-lg bg-amber-50 p-3 text-amber-900">
+                        <Alert v-if="replace" tone="warning">
                             La password iniziale di questo negozio non è recuperabile. Conferma di nuovo per
                             sostituirla. La vecchia password smetterà di funzionare. Il codice di consegna resta valido.
-                        </p>
+                        </Alert>
                         <p v-else>Conferma la tua identità per vedere la password iniziale del negozio.</p>
                     </div>
                     <p v-else-if="renew.status === 'assisted'">
@@ -335,7 +341,7 @@ async function submit() {
                     <p v-if="progress" role="status" class="text-mare-800">
                         {{ progress }} · Puoi lasciare la pagina e controllare l’esito in Negozi.
                     </p>
-                    <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
+                    <Alert v-if="error" tone="error">{{ error }}</Alert>
                     <div class="flex flex-wrap gap-2">
                         <Button type="submit">{{ busy ? 'Attendi…' : actionLabel }}</Button>
                         <Button v-if="renew" variant="secondary" @click="choose()">Annulla</Button>
@@ -344,13 +350,13 @@ async function submit() {
             </form>
         </Card>
         <div class="grid min-w-0 gap-5">
-            <Card v-if="creations?.length" title="Creazioni recenti">
+            <Card v-if="creations?.length" title="Creazioni recenti" icon="list">
                 <p v-for="(creation, i) in creations" :key="i" class="break-all">
                     {{ creation.domain }} · {{ creationLabels[creation.state] }}
                 </p>
                 <a href="/admin/shops" class="text-mare-800 underline">Aggiorna elenco</a>
             </Card>
-            <Card v-if="setup" :title="titles[setup.kind]">
+            <Card v-if="setup" :title="titles[setup.kind]" icon="settings">
                 <div
                     ref="resultBox"
                     tabindex="-1"
@@ -387,7 +393,7 @@ async function submit() {
                     <Button variant="secondary" class="w-fit" @click="setup = undefined">Nascondi</Button>
                 </div>
             </Card>
-            <Card title="Aggiornamento database">
+            <Card title="Aggiornamento database" icon="settings">
                 <template #actions><span class="text-xs text-zinc-600">{{ release }}</span></template>
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span :class="centralReady ? 'text-green-800' : 'text-red-700'">{{
@@ -437,7 +443,7 @@ async function submit() {
                 :domains="stores.map((store) => store.domain)"
                 @close="historyDomain = undefined"
             />
-            <Card v-else :title="'Negozi creati (' + visible.length + ')'">
+            <Card v-else :title="'Negozi creati (' + visible.length + ')'" icon="box">
                 <p v-if="removalNotice" role="status" class="break-all text-green-800">{{ removalNotice }}</p>
                 <p v-if="stores.length && !visible.length" class="text-zinc-600">Nessun negozio con questo filtro.</p>
                 <p v-if="!stores.length" class="text-zinc-600">

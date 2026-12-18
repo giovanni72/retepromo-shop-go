@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import type { Editor } from '@tiptap/core';
 import {
     computed,
@@ -305,7 +306,7 @@ watch([() => props.label, currentError], syncAttributes);
         >
             <Button
                 size="sm"
-                :variant="mode === 'visual' ? 'cielo' : 'sabbia'"
+                :variant="mode === 'visual' ? 'primary' : 'secondary'"
                 :aria-pressed="mode === 'visual'"
                 :disabled="busy"
                 @click="showVisual(true)"
@@ -314,7 +315,7 @@ watch([() => props.label, currentError], syncAttributes);
             </Button>
             <Button
                 size="sm"
-                :variant="mode === 'html' ? 'cielo' : 'sabbia'"
+                :variant="mode === 'html' ? 'primary' : 'secondary'"
                 :aria-pressed="mode === 'html'"
                 @click="showSource"
             >
@@ -380,20 +381,20 @@ watch([() => props.label, currentError], syncAttributes);
                         :aria-invalid="linkError || undefined"
                         @keydown.enter.prevent.stop="applyLink"
                     />
-                    <p v-if="linkError" role="alert" class="text-sm text-red-700">
+                    <Alert v-if="linkError" tone="error">
                         {{
                             t(
                                 'Inserisci un indirizzo valido, ad esempio https://esempio.it.',
                                 'Enter a valid address, such as https://example.com.',
                             )
                         }}
-                    </p>
+                    </Alert>
                     <div class="flex flex-wrap gap-2">
                         <Button size="sm" @click="applyLink">{{ t('Applica link', 'Apply link') }}</Button>
-                        <Button size="sm" variant="sabbia" @click="removeLink">{{
+                        <Button size="sm" variant="secondary" @click="removeLink">{{
                             t('Rimuovi link', 'Remove link')
                         }}</Button>
-                        <Button size="sm" variant="sabbia" @click="closeLink">{{ t('Chiudi', 'Close') }}</Button>
+                        <Button size="sm" variant="secondary" @click="closeLink">{{ t('Chiudi', 'Close') }}</Button>
                     </div>
                 </div>
             </div>

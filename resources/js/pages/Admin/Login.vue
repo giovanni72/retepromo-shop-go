@@ -50,7 +50,7 @@ const { t } = useAdminLanguage();
                 required
             >
                 <template #action>
-                    <Link href="/admin/forgot-password" class="text-sm font-medium text-brand-800 hover:underline">
+                    <Link href="/admin/forgot-password" class="text-sm font-medium text-mare-800 hover:underline">
                         {{ t('Password dimenticata?', 'Forgot your password?') }}
                     </Link>
                 </template>

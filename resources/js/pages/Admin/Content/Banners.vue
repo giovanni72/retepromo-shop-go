@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageNav from '../../../components/PageNav.vue';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Badge from '../../../components/Badge.vue';
 import Card from '../../../components/Card.vue';
@@ -17,11 +21,6 @@ type Banner = {
     sort_order: number;
 };
 defineProps<{ banners: Page<Banner>; canWrite: boolean; canReadMedia: boolean; notice?: string | null }>();
-defineOptions({
-    layout: (props: { adminLocale?: string }) => ({
-        title: props.adminLocale === 'en' ? 'Homepage banners' : 'Banner della home',
-    }),
-});
 
 const path = '/admin/content/banners';
 const { t, locale } = useAdminLanguage();
@@ -29,23 +28,35 @@ const { t, locale } = useAdminLanguage();
 
 <template>
     <Head :title="t('Banner della home', 'Homepage banners')" />
-    <nav class="flex flex-wrap gap-4 text-sm font-medium text-brand-800" :aria-label="t('Vetrina', 'Storefront')">
-        <a href="/" class="hover:underline">{{ t('Apri la home', 'Open homepage') }}</a>
-        <a href="/promotions" class="hover:underline">{{ t('Apri Promozioni', 'Open promotions') }}</a>
-    </nav>
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <Card :title="t('Banner della home', 'Homepage banners')">
+    <PageHeader
+        :title="t('Banner della home', 'Homepage banners')"
+        :description="
+            t(
+                'Immagini a scorrimento in cima alla home e nella pagina Promozioni.',
+                'Slides at the top of the homepage and the promotions page.',
+            )
+        "
+    >
         <template #actions>
-            <Link
-                v-if="canWrite && canReadMedia"
-                :href="path + '/new'"
-                class="text-sm font-semibold text-brand-800 hover:underline"
-            >
+            <ButtonLink href="/" variant="secondary" icon="external">{{
+                t('Apri la home', 'Open homepage')
+            }}</ButtonLink>
+            <ButtonLink v-if="canWrite && canReadMedia" :href="path + '/new'" icon="plus">
                 {{ t('Nuovo banner', 'New banner') }}
-            </Link>
+            </ButtonLink>
         </template>
+        <template #nav>
+            <PageNav
+                :label="t('Contenuti della vetrina', 'Storefront content')"
+                :items="[
+                    { label: t('Banner della home', 'Homepage banners'), href: '/admin/content/banners' },
+                    { label: t('Pagine del negozio', 'Store pages'), href: '/admin/content/pages' },
+                ]"
+            />
+        </template>
+    </PageHeader>
+    <PageNotices :notice="notice" />
+    <Card>
         <p v-if="!banners.data.length" class="text-sm text-zinc-600">
             {{ t('Nessun banner configurato.', 'No banners configured.') }}
         </p>
@@ -66,7 +77,7 @@ const { t, locale } = useAdminLanguage();
                     <div class="grid min-w-0 gap-1">
                         <Link
                             :href="path + '/' + banner.id"
-                            class="font-semibold break-words text-brand-800 hover:underline"
+                            class="font-semibold break-words text-mare-800 hover:underline"
                         >
                             {{ banner.label }}
                         </Link>

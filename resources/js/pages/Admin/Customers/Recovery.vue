@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import { onMounted, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -19,11 +21,6 @@ const props = defineProps<{
     resetURL?: string;
     issues?: Record<string, string[]>;
 }>();
-defineOptions({
-    layout: (props: { adminLocale?: string }) => ({
-        title: props.adminLocale === 'en' ? 'Assisted recovery' : 'Recupero assistito',
-    }),
-});
 
 const { t } = useAdminLanguage();
 const error = (key: string) => props.issues?.[key]?.[0];
@@ -45,10 +42,18 @@ async function copyCode() {
 
 <template>
     <Head :title="t('Recupero assistito', 'Assisted recovery')" />
-    <Link :href="back" class="w-fit text-sm font-semibold text-brand-800 hover:underline">
-        {{ t('Torna alla scheda cliente', 'Back to customer record') }}
-    </Link>
-    <Card v-if="code" :title="t('Codice generato', 'Recovery code created')">
+    <PageHeader
+        :title="t('Recupero assistito', 'Assisted recovery')"
+        :back-href="back"
+        :back-label="t('Scheda cliente', 'Customer record')"
+        :description="
+            t(
+                'Codice monouso per aiutare un cliente verificato a reimpostare la password.',
+                'One-time code to help a verified customer reset their password.',
+            )
+        "
+    />
+    <Card v-if="code" :title="t('Codice generato', 'Recovery code created')" icon="refresh">
         <p class="text-sm text-zinc-700">
             {{
                 t(
@@ -67,23 +72,23 @@ async function copyCode() {
             class="font-mono"
         />
         <div class="flex flex-wrap items-center gap-4">
-            <Button v-if="canCopy" variant="sabbia" @click="copyCode">
+            <Button v-if="canCopy" variant="secondary" @click="copyCode">
                 {{ t('Copia codice', 'Copy code') }}
             </Button>
-            <a v-if="resetURL" :href="resetURL" class="text-sm font-medium text-brand-800 hover:underline">
+            <a v-if="resetURL" :href="resetURL" class="text-sm font-medium text-mare-800 hover:underline">
                 {{ t('Pagina per usare il codice', 'Use the code on the storefront') }}
             </a>
         </div>
         <p v-if="notice" role="status" class="text-sm text-zinc-700">{{ notice }}</p>
     </Card>
-    <Card v-else :title="t('Recupero assistito', 'Assisted recovery')">
+    <Card v-else :title="t('Recupero assistito', 'Assisted recovery')" icon="refresh">
         <p class="break-words text-sm font-semibold text-zinc-800">{{ email }}</p>
-        <p v-if="error('revision')" role="alert" class="text-sm text-red-700">
+        <Alert v-if="error('revision')" tone="error">
             {{ error('revision') }}
             <a :href="action" class="block w-fit font-semibold underline">{{
                 t('Riapri la scheda', 'Reopen the form')
             }}</a>
-        </p>
+        </Alert>
         <p v-else-if="!active" class="text-sm text-zinc-700">
             {{ t('Riattiva l’account prima di generare un codice.', 'Reactivate the account before creating a code.') }}
         </p>
@@ -102,9 +107,9 @@ async function copyCode() {
                 <FormCheckbox name="confirm" value="true" required />
                 {{ t('Ho verificato l’identità del cliente', 'I verified the customer’s identity') }}
             </label>
-            <p v-if="error('confirm') || error('active')" role="alert" class="text-sm text-red-700">
+            <Alert v-if="error('confirm') || error('active')" tone="error">
                 {{ error('confirm') || error('active') }}
-            </p>
+            </Alert>
             <Button type="submit" class="w-fit">{{ t('Genera codice di recupero', 'Create recovery code') }}</Button>
         </form>
     </Card>

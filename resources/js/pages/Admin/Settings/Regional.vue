@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import { formatRegionalDate, type RegionalDateOptions } from '../../../composables/regionalDate';
 
 const props = defineProps<{ settings: RegionalDateOptions & { revision: number }; timeZones: string[]; now: string }>();
-setLayoutProps({ title: 'Data e ora' });
 const form = useForm({ ...props.settings });
 const zones = props.timeZones.map((value) => ({ value, label: value.replaceAll('_', ' ') }));
 const dateFormats = [
@@ -31,8 +32,9 @@ const canWrite = () => allowed('settings.write');
 
 <template>
     <Head title="Data e ora" />
-    <Card title="Data e ora del negozio">
-        <form class="grid max-w-lg gap-4" @submit.prevent="save">
+    <PageHeader title="Data e ora" description="Fuso orario e formato delle date usati in tutto il negozio." />
+    <Card title="Data e ora del negozio" icon="settings">
+        <form class="grid max-w-xl gap-4" @submit.prevent="save">
             <FormSelect
                 id="store-time-zone"
                 v-model="form.time_zone"
@@ -51,7 +53,7 @@ const canWrite = () => allowed('settings.write');
             <p class="text-sm text-zinc-700">
                 Anteprima <span class="ml-1 font-semibold tabular-nums">{{ formatRegionalDate(now, form) }}</span>
             </p>
-            <p v-if="form.errors.revision" role="alert" class="text-sm text-red-700">{{ form.errors.revision }}</p>
+            <Alert v-if="form.errors.revision" tone="error">{{ form.errors.revision }}</Alert>
             <Button v-if="canWrite()" type="submit" class="justify-self-start" :disabled="form.processing"
                 >Salva impostazioni</Button
             >

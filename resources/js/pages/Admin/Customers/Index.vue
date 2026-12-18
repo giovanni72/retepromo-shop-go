@@ -2,12 +2,14 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import Alert from '../../../components/Alert.vue';
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
-import Card from '../../../components/Card.vue';
+import ButtonLink from '../../../components/ButtonLink.vue';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -24,9 +26,6 @@ const props = defineProps<{
     filterIssues: Record<string, string[]>;
     pageSizes: number[];
 }>();
-defineOptions({
-    layout: (props: { adminLocale?: string }) => ({ title: props.adminLocale === 'en' ? 'Customers' : 'Clienti' }),
-});
 
 const path = '/admin/catalog/customers';
 const { locale, t } = useAdminLanguage();
@@ -76,23 +75,29 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
 
 <template>
     <Head :title="t('Clienti', 'Customers')" />
-    <Card :title="t('Clienti registrati', 'Registered customers')">
+    <PageHeader
+        :title="t('Clienti', 'Customers')"
+        :description="
+            t(
+                'Clienti registrati nel negozio, con gruppo, tipo e stato dell’account.',
+                'Customers registered in the store, with group, type and account status.',
+            )
+        "
+    >
         <template #actions>
-            <Link
-                v-if="allowed('customers.write')"
-                :href="path + '/new'"
-                class="text-sm font-medium text-brand-800 hover:underline"
-            >
+            <ButtonLink v-if="allowed('customers.write')" :href="path + '/new'" icon="plus">
                 {{ t('Nuovo cliente', 'New customer') }}
-            </Link>
+            </ButtonLink>
         </template>
-        <form
-            method="get"
-            :action="path"
-            role="search"
-            :aria-label="t('Filtra clienti', 'Filter customers')"
-            class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-        >
+    </PageHeader>
+    <form
+        method="get"
+        :action="path"
+        role="search"
+        :aria-label="t('Filtra clienti', 'Filter customers')"
+        class="admin-filters"
+    >
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <input type="hidden" name="sort" :value="filters.sort" />
             <input type="hidden" name="dir" :value="filters.dir" />
             <FormInput
@@ -165,19 +170,17 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
                         filters.dir !== 'asc'
                     "
                     :href="resetPath"
-                    class="text-sm font-medium text-brand-800 hover:underline"
+                    class="text-sm font-medium text-mare-800 hover:underline"
                 >
                     {{ t('Azzera filtri', 'Clear filters') }}
                 </Link>
             </div>
-        </form>
-        <p v-if="error('sort') || error('dir')" role="alert" class="text-sm text-red-700">
-            {{ error('sort') || error('dir') }}
-        </p>
-    </Card>
+        </div>
+    </form>
+    <Alert v-if="error('sort') || error('dir')" tone="error">{{ error('sort') || error('dir') }}</Alert>
     <DataTable :columns="columns" :rows="customers.data" row-key="id" :caption="t('Clienti', 'Customers')">
         <template #cell-name="{ row }">
-            <Link :href="path + '/' + row.id" class="font-semibold whitespace-nowrap text-brand-800 hover:underline">
+            <Link :href="path + '/' + row.id" class="font-semibold whitespace-nowrap text-mare-800 hover:underline">
                 {{ row.name }}
             </Link>
         </template>

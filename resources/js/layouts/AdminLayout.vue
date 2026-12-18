@@ -11,12 +11,12 @@ import NavLink from '../components/NavLink.vue';
 import { useAdminLanguage } from '../composables/adminLanguage';
 import { useAdminPermissions } from '../composables/adminPermissions';
 import { koalaImportRoutes } from '../types/catalog-import';
-import type { NavGroup, NavItem } from '../types/navigation';
+import { activeNavItem, type NavGroup, type NavItem } from '../types/navigation';
 
 type AdminNavLink = NavItem & { localOnly?: boolean; permission?: string[]; owner?: boolean };
 type AdminNavGroup = Omit<NavGroup, 'children'> & { needsKoala?: boolean; children: AdminNavLink[] };
 
-defineProps<{ title?: string }>();
+const props = defineProps<{ title?: string }>();
 
 const can = useAdminPermissions();
 const page = usePage();
@@ -240,6 +240,21 @@ const navigation = computed(() =>
         return children.length ? [{ ...item, children }] : [];
     }),
 );
+const trail = computed(() => {
+    const links = navigation.value.flatMap((entry) =>
+        'children' in entry ? entry.children.map((item) => ({ section: entry.label, item })) : [{ item: entry }],
+    );
+    const item = activeNavItem(
+        links.map((link) => link.item),
+        page.url,
+    );
+    const match = links.find((link) => link.item === item);
+    if (!match) return { section: undefined, item: undefined };
+    return {
+        section: 'section' in match && match.section !== match.item.label ? match.section : undefined,
+        item: match.item.label === props.title ? undefined : match.item,
+    };
+});
 const sidebarOpen = ref(false);
 const enhanced = ref(false);
 onMounted(() => {
@@ -346,7 +361,47 @@ watch(
                         </AuthForm>
                     </nav>
                 </details>
-                <h1 :lang="contentLanguage" class="grow truncate text-base font-semibold text-zinc-900">{{ title }}</h1>
+                <div class="flex min-w-0 grow items-center gap-2 text-sm">
+                    <nav
+                        v-if="trail.section || trail.item"
+                        :aria-label="t('Percorso', 'Breadcrumb')"
+                        class="min-w-0"
+                        :class="{ 'max-sm:hidden': title }"
+                    >
+                        <ol class="flex min-w-0 items-center gap-2">
+                            <li v-if="trail.section" class="shrink-0 text-zinc-500 max-sm:hidden">
+                                {{ trail.section }}
+                            </li>
+                            <li
+                                v-if="trail.section && trail.item"
+                                aria-hidden="true"
+                                class="text-zinc-300 max-sm:hidden"
+                            >
+                                /
+                            </li>
+                            <li v-if="trail.item" class="min-w-0 truncate">
+                                <Link
+                                    :href="trail.item.href"
+                                    :aria-current="title ? undefined : 'page'"
+                                    class="font-medium text-zinc-700 hover:text-mare-800 aria-[current=page]:font-semibold aria-[current=page]:text-zinc-900"
+                                >
+                                    {{ trail.item.label }}
+                                </Link>
+                            </li>
+                        </ol>
+                    </nav>
+                    <span
+                        v-if="title && (trail.section || trail.item)"
+                        aria-hidden="true"
+                        class="text-zinc-300 max-sm:hidden"
+                    >
+                        /
+                    </span>
+                    <!-- Pages not yet on PageHeader still get their heading from the layout title. -->
+                    <h1 v-if="title" :lang="contentLanguage" class="truncate font-semibold text-zinc-900">
+                        {{ title }}
+                    </h1>
+                </div>
                 <Link
                     v-if="page.props.admin"
                     href="/admin/account"
@@ -369,7 +424,7 @@ watch(
                 </Link>
             </header>
 
-            <main class="admin-gutter flex w-full min-w-0 grow flex-col gap-6 py-4 sm:py-6 lg:py-8">
+            <main class="admin-content admin-gutter flex w-full min-w-0 grow flex-col gap-6 py-4 sm:py-6 lg:py-8">
                 <Toaster />
                 <div :lang="contentLanguage" class="contents">
                     <slot />

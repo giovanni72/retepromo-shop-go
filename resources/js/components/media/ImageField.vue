@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import { ref, useId } from 'vue';
 
 import Button from '../Button.vue';
@@ -28,13 +29,17 @@ function assign(files: string[]) {
                 <Icon v-else name="image" class="text-sabbia-800" />
             </div>
             <div v-if="!previewOnly" class="flex flex-wrap gap-2">
-                <Button icon="image" variant="cielo" :aria-invalid="error ? true : undefined" @click="open = true">{{
-                    value ? 'Sostituisci dalla libreria' : 'Scegli dalla libreria'
-                }}</Button>
-                <Button v-if="value" variant="sabbia" @click="value = ''">Rimuovi immagine</Button>
+                <Button
+                    icon="image"
+                    variant="secondary"
+                    :aria-invalid="error ? true : undefined"
+                    @click="open = true"
+                    >{{ value ? 'Sostituisci dalla libreria' : 'Scegli dalla libreria' }}</Button
+                >
+                <Button v-if="value" variant="secondary" @click="value = ''">Rimuovi immagine</Button>
             </div>
         </div>
-        <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
+        <Alert v-if="error" tone="error">{{ error }}</Alert>
         <MediaPicker v-if="open" :limit="1" :excluded="excluded" @close="open = false" @select="assign" />
     </div>
 </template>

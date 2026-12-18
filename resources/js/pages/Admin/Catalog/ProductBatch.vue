@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, watch } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -19,7 +21,6 @@ const props = defineProps<{
     categories: Category[] | null;
     selectionError: string;
 }>();
-setLayoutProps({ title: 'Azioni multiple' });
 
 const form = useForm({
     preview: props.preview,
@@ -63,12 +64,15 @@ function apply() {
 
 <template>
     <Head title="Azioni multiple" />
-    <Link :href="returnTo" class="w-fit text-sm font-semibold text-brand-800 hover:underline">Torna ai prodotti</Link>
-    <p v-if="error" role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-        {{ error }}
-    </p>
+    <PageHeader
+        title="Azioni multiple"
+        :back-href="returnTo"
+        back-label="Prodotti"
+        description="Modifica stato e categoria, o elimina, tutti i prodotti selezionati in una volta."
+    />
+    <PageNotices :error="error" />
     <div v-if="!selectionError" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <Card title="Azioni da applicare">
+        <Card title="Azioni da applicare" icon="sliders">
             <form class="grid gap-4" @submit.prevent="apply">
                 <label class="flex items-center gap-2 text-sm">
                     <FormCheckbox v-model="form.remove_products" @change="chooseDeletion" />
@@ -103,11 +107,11 @@ function apply() {
                     <Button type="submit" :disabled="!canApply || !form.confirm || form.processing">
                         Applica azioni
                     </Button>
-                    <Link :href="returnTo" class="text-sm font-semibold text-brand-800 hover:underline">Annulla</Link>
+                    <Link :href="returnTo" class="text-sm font-semibold text-mare-800 hover:underline">Annulla</Link>
                 </div>
             </form>
         </Card>
-        <Card :title="count === 1 ? '1 prodotto selezionato' : `${count} prodotti selezionati`">
+        <Card :title="count === 1 ? '1 prodotto selezionato' : `${count} prodotti selezionati`" icon="box">
             <ul
                 class="max-h-96 divide-y divide-zinc-100 overflow-y-auto"
                 aria-label="Prodotti selezionati"

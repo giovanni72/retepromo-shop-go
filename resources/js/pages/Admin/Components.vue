@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, setLayoutProps, usePage } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import FilterActions from '../../components/admin/FilterActions.vue';
@@ -27,16 +27,18 @@ import Card from '../../components/Card.vue';
 import CatalogPager from '../../components/catalog/CatalogPager.vue';
 import DataTable, { type DataTableColumn } from '../../components/DataTable.vue';
 import Dropdown, { type DropdownItem } from '../../components/Dropdown.vue';
+import EditorLayout from '../../components/EditorLayout.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import FormActionBar from '../../components/FormActionBar.vue';
 import FormInput from '../../components/FormInput.vue';
 import FormSelect from '../../components/FormSelect.vue';
 import PageHeader from '../../components/PageHeader.vue';
+import PageNav from '../../components/PageNav.vue';
+import PageNotices from '../../components/PageNotices.vue';
 import SegmentedControl from '../../components/SegmentedControl.vue';
 import Tabs, { type TabItem } from '../../components/Tabs.vue';
 import { toast } from '../../components/toast';
 import Tooltip from '../../components/Tooltip.vue';
-
-setLayoutProps({ title: 'Componenti' });
 
 const gallery = usePage();
 const pagination = computed(() => {
@@ -170,11 +172,121 @@ const visibleIcons = computed(() =>
     icons.filter((name) => name.toLowerCase().includes(iconSearch.value.trim().toLowerCase())),
 );
 
+const sectionNav = [
+    { label: 'Componenti', href: '/admin/components' },
+    { label: 'Icone', href: '/admin/components#icone' },
+    { label: 'Filtri', href: '/admin/components#filtri' },
+];
+
+const pageSchemas = [
+    {
+        id: 'elenco',
+        title: 'Elenco',
+        example: 'Prodotti, Ordini, Coupon',
+        blocks: [
+            'PageHeader · azione «Nuovo…» con ButtonLink primario',
+            'PageNotices',
+            'Filtri in admin-filters con FilterActions',
+            'DataTable con testo empty, senza Card intorno (ha già la sua cornice)',
+            'CatalogPager',
+        ],
+    },
+    {
+        id: 'scheda',
+        title: 'Scheda di modifica',
+        example: 'Gruppo cliente, Coupon, Stato ordine',
+        blocks: [
+            'PageHeader con back-href e badge di stato',
+            'PageNotices (notice, stale, error, read-only)',
+            'EditorLayout: Card con icona e descrizione',
+            'FormActionBar con Annulla e Salva',
+            '#aside: Riepilogo e Card tone="danger" per eliminare',
+        ],
+    },
+    {
+        id: 'impostazioni',
+        title: 'Impostazioni',
+        example: 'Impostazioni negozio, Email, Fiscalità',
+        blocks: [
+            'PageHeader con PageNav nello slot #nav se ci sono sottosezioni',
+            'PageNotices',
+            'Tabs oppure Card con icona e descrizione',
+            'FormActionBar quando la pagina ha un solo salvataggio',
+        ],
+    },
+    {
+        id: 'strumento',
+        title: 'Dettaglio o strumento',
+        example: 'Ordine, Importazioni, Diagnostica',
+        blocks: [
+            'PageHeader con azioni sulla risorsa',
+            'PageNotices',
+            'EditorLayout o griglia di Card con icona',
+            'Card tone="danger" per le azioni irreversibili',
+        ],
+    },
+] as const;
+
 const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 </script>
 
 <template>
     <Head title="Componenti" />
+
+    <PageHeader
+        title="Componenti"
+        description="Componenti condivisi e regole d’uso per costruire le pagine del pannello in modo uniforme."
+    />
+
+    <Card
+        id="schemi"
+        title="Schemi di pagina"
+        description="Ogni pagina del pannello segue uno di questi quattro schemi, dall’alto verso il basso."
+        icon="layers"
+    >
+        <div class="grid gap-4 md:grid-cols-2">
+            <section
+                v-for="schema in pageSchemas"
+                :key="schema.id"
+                :aria-labelledby="`schema-${schema.id}`"
+                class="grid content-start gap-3 rounded-xl border border-zinc-200 p-4"
+            >
+                <div class="grid gap-0.5">
+                    <h3 :id="`schema-${schema.id}`" class="text-sm font-semibold text-zinc-900">{{ schema.title }}</h3>
+                    <p class="text-xs text-zinc-500">{{ schema.example }}</p>
+                </div>
+                <ol class="grid gap-1.5">
+                    <li
+                        v-for="(block, index) in schema.blocks"
+                        :key="block"
+                        class="flex items-start gap-2 rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-700 ring-1 ring-zinc-200/70"
+                    >
+                        <span class="text-xs font-semibold text-mare-800 tabular-nums">{{ index + 1 }}</span>
+                        <span>{{ block }}</span>
+                    </li>
+                </ol>
+            </section>
+        </div>
+        <ul class="grid gap-1.5 border-t border-zinc-100 pt-4 text-sm text-zinc-600">
+            <li>
+                I link e gli accenti del pannello usano i colori <code>mare-*</code>; <code>brand-*</code> è il colore
+                della vetrina.
+            </li>
+            <li>
+                Le Card principali hanno icona e descrizione. Un form che occupa la pagina salva dalla FormActionBar; un
+                form dentro una singola Card salva con il pulsante in fondo alla Card.
+            </li>
+            <li>
+                Badge di stato: <code>cielo</code> per attivo o pubblicato, <code>sabbia</code> per disattivato o bozza,
+                <code>primary</code> per un ruolo speciale (Predefinito), <code>secondary</code> per informazioni
+                neutre.
+            </li>
+            <li>
+                I messaggi passano sempre da <code>Alert</code> o <code>PageNotices</code>, mai da paragrafi colorati
+                scritti a mano.
+            </li>
+        </ul>
+    </Card>
 
     <Card title="Intestazione pagina" description="Titolo, badge, descrizione e azioni di una scheda." icon="document">
         <PageHeader
@@ -191,7 +303,47 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                 <Button variant="secondary" icon="pencil">Modifica</Button>
                 <Button icon="check">Salva</Button>
             </template>
+            <template #nav>
+                <PageNav label="Sezioni del gruppo" :items="sectionNav" current="/admin/components" />
+            </template>
         </PageHeader>
+        <p class="text-sm text-zinc-600">
+            Ogni pagina inizia con <code>PageHeader</code>, che è il titolo <code>h1</code>: la barra in alto mostra
+            solo il percorso. Lo slot <code>#nav</code> ospita <code>PageNav</code> per le sottosezioni.
+        </p>
+    </Card>
+
+    <Card
+        title="Avvisi di pagina"
+        description="PageNotices raccoglie conferme, errori, schede non aggiornate e accesso in sola lettura."
+        icon="info"
+    >
+        <PageNotices
+            notice="Gruppo cliente salvato."
+            stale="Il gruppo è stato modificato da un altro amministratore."
+            reload-href="/admin/components"
+            read-only="Puoi consultare il gruppo ma non modificarlo."
+        />
+    </Card>
+
+    <Card
+        title="Scheda con colonna laterale"
+        description="EditorLayout affianca il modulo a una colonna di riepilogo; FormActionBar resta in fondo mentre scorri."
+        icon="columns"
+    >
+        <EditorLayout>
+            <div class="grid gap-3 rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-600">
+                Card del modulo
+            </div>
+            <FormActionBar message="Salva per applicare le modifiche." cancel-href="/admin/components">
+                <Button icon="check">Salva</Button>
+            </FormActionBar>
+            <template #aside>
+                <div class="rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-600">
+                    Riepilogo ed eliminazione
+                </div>
+            </template>
+        </EditorLayout>
     </Card>
 
     <div class="grid gap-6 lg:grid-cols-2">
@@ -270,11 +422,27 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
             </section>
         </div>
         <p v-if="buttonStatus" role="status" class="text-sm text-zinc-600">{{ buttonStatus }}</p>
+        <ul class="grid gap-1.5 border-t border-zinc-100 pt-4 text-sm text-zinc-600">
+            <li>
+                <strong class="text-zinc-900">Primario</strong>: l’azione principale, una per area (Salva, Nuovo…,
+                Filtra o Cerca nella barra filtri di un elenco).
+            </li>
+            <li>
+                <strong class="text-zinc-900">Secondario</strong>: azioni di supporto (Modifica, Annulla, Colonne, Altri
+                filtri, ricerche dentro un modulo o un selettore).
+            </li>
+            <li><strong class="text-zinc-900">Cielo e sabbia</strong>: solo come accento di stato, mai per salvare.</li>
+            <li><strong class="text-zinc-900">Pericolo</strong>: eliminazioni e annullamenti irreversibili.</li>
+            <li><strong class="text-zinc-900">Testo</strong>: azioni in linea dentro righe e tabelle.</li>
+        </ul>
     </Card>
 
-    <Card title="Link a pulsante"
-        ><ButtonLink href="/admin/components#icone" icon="layers">Vai alle icone</ButtonLink></Card
-    >
+    <Card title="Link a pulsante" description="Stesse varianti di Button, per azioni che aprono una pagina.">
+        <div class="flex flex-wrap items-center gap-3">
+            <ButtonLink href="/admin/components#icone" icon="plus">Nuovo gruppo</ButtonLink>
+            <ButtonLink href="/admin/components#icone" variant="secondary" icon="layers">Vai alle icone</ButtonLink>
+        </div>
+    </Card>
     <Card title="Tabella">
         <DataTable :columns="orderColumns" :rows="orders" row-key="code" caption="Ultimi ordini">
             <template #cell-code="{ value }">

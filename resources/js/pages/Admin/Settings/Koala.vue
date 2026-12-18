@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
+import Alert from '../../../components/Alert.vue';
+import { Head, useForm } from '@inertiajs/vue3';
+import { koalaImportRoutes } from '../../../types/catalog-import';
+import PageNav from '../../../components/PageNav.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
@@ -22,7 +26,6 @@ type SourceSettings = {
 };
 
 const props = defineProps<{ settings: SourceSettings; ftp: KoalaFTPSettings }>();
-setLayoutProps({ title: 'Sorgente Koala' });
 const allowed = useAdminPermissions();
 const form = useForm({ ...props.settings, password: '' });
 const tlsModes = [
@@ -45,7 +48,25 @@ function save() {
 
 <template>
     <Head title="Sorgente Koala" />
-    <Card title="Connessione MySQL">
+    <PageHeader
+        title="Sorgente Koala"
+        description="Connessione in sola lettura al database Koala e accesso FTP alle immagini."
+    >
+        <template #nav>
+            <PageNav
+                label="Importazione Koala"
+                :items="[
+                    { label: 'Panoramica', href: koalaImportRoutes.index, exact: true },
+                    { label: 'Prodotti', href: koalaImportRoutes.products },
+                    ...(allowed('categories.write', 'brands.write')
+                        ? [{ label: 'Categorie e marchi', href: koalaImportRoutes.taxonomy }]
+                        : []),
+                    { label: 'Impostazioni sorgente', href: koalaImportRoutes.settings },
+                ]"
+            />
+        </template>
+    </PageHeader>
+    <Card title="Connessione MySQL" icon="settings">
         <Badge class="w-fit" :variant="settings.configured ? 'cielo' : 'sabbia'">
             {{ settings.configured ? 'Configurata' : 'Da configurare' }}
         </Badge>
@@ -132,7 +153,7 @@ function save() {
                     />
                 </div>
             </fieldset>
-            <p v-if="form.errors.revision" role="alert" class="text-sm text-red-700">{{ form.errors.revision }}</p>
+            <Alert v-if="form.errors.revision" tone="error">{{ form.errors.revision }}</Alert>
             <Button
                 v-if="allowed('settings.write')"
                 type="submit"

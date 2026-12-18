@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Form, Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import Alert from '../../components/Alert.vue';
+import { Form, Head, Link, useForm } from '@inertiajs/vue3';
+import PageHeader from '../../components/PageHeader.vue';
 import { ref, watch } from 'vue';
 
 import Button from '../../components/Button.vue';
@@ -40,13 +42,21 @@ watch(
     () => props.profile.locale,
     (locale) => (language.value = locale),
 );
-setLayoutProps({ title: 'Account' });
 </script>
 
 <template>
     <Head title="Account" />
+    <PageHeader
+        :title="t('Il mio account', 'My account')"
+        :description="
+            t(
+                'Profilo, password, lingua del pannello e sessioni del tuo account.',
+                'Profile, password, panel language and sessions of your account.',
+            )
+        "
+    />
     <div class="grid grid-cols-1 content-start gap-6 xl:grid-cols-2">
-        <Card :title="t('Profilo', 'Profile')">
+        <Card :title="t('Profilo', 'Profile')" icon="users">
             <Form
                 action="/admin/account"
                 method="put"
@@ -95,7 +105,7 @@ setLayoutProps({ title: 'Account' });
             </Form>
         </Card>
 
-        <Card title="Password">
+        <Card title="Password" icon="users">
             <Form
                 action="/admin/account/password"
                 method="put"
@@ -142,7 +152,7 @@ setLayoutProps({ title: 'Account' });
             </Form>
         </Card>
 
-        <Card :title="t('Foto del profilo', 'Profile photo')">
+        <Card :title="t('Foto del profilo', 'Profile photo')" icon="image">
             <div class="flex items-start gap-4">
                 <img
                     v-if="profile.avatar"
@@ -178,21 +188,21 @@ setLayoutProps({ title: 'Account' });
                         </div>
                     </Form>
                     <div class="mt-4 flex flex-wrap gap-2">
-                        <Button variant="sabbia" :disabled="avatarMedia.processing" @click="picker = 'personal'">
+                        <Button variant="secondary" :disabled="avatarMedia.processing" @click="picker = 'personal'">
                             {{ t('Scegli dai file personali', 'Choose from personal files') }}
                         </Button>
                         <Button
                             v-if="allowed('media.read')"
-                            variant="sabbia"
+                            variant="secondary"
                             :disabled="avatarMedia.processing"
                             @click="picker = 'shared'"
                         >
                             {{ t('Scegli dalla libreria condivisa', 'Choose from shared library') }}
                         </Button>
                     </div>
-                    <p v-if="avatarMedia.errors.media_id" role="alert" class="mt-2 text-sm text-red-800">
+                    <Alert v-if="avatarMedia.errors.media_id" class="mt-2" tone="error">
                         {{ avatarMedia.errors.media_id }}
-                    </p>
+                    </Alert>
                     <MediaPicker
                         v-if="picker"
                         :key="picker"
@@ -215,7 +225,7 @@ setLayoutProps({ title: 'Account' });
                         class="mt-4"
                         v-slot="{ processing }"
                     >
-                        <Button type="submit" variant="sabbia" :disabled="processing">
+                        <Button type="submit" variant="secondary" :disabled="processing">
                             {{ t('Rimuovi foto', 'Remove photo') }}
                         </Button>
                     </Form>
@@ -223,7 +233,7 @@ setLayoutProps({ title: 'Account' });
             </div>
         </Card>
 
-        <Card :title="t('Lingua del pannello', 'Admin language')">
+        <Card :title="t('Lingua del pannello', 'Admin language')" icon="settings">
             <Form
                 action="/admin/account/language"
                 method="put"

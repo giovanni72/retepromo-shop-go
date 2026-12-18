@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 import CentralImportProgress, { type CatalogBatch } from '../../../components/admin/CentralImportProgress.vue';
 import ProductThumbnail from '../../../components/admin/ProductThumbnail.vue';
@@ -31,7 +32,6 @@ const props = defineProps<{
     search: string;
     after: number;
 }>();
-setLayoutProps({ title: 'Catalogo centrale' });
 const path = '/admin/catalog/central';
 const size = ref(props.perPage);
 const query = ref(props.search);
@@ -142,9 +142,13 @@ async function submit() {
 
 <template>
     <Head title="Catalogo centrale" />
+    <PageHeader
+        title="Catalogo centrale"
+        description="Prodotti condivisi dalla rete: scegli quali importare nel negozio e tienili aggiornati."
+    />
     <CentralImportProgress v-if="batch && showProgress" :batch="batch" @close="showProgress = false" />
     <div class="w-full min-w-0">
-        <Card title="Prodotti del catalogo centrale">
+        <Card title="Prodotti del catalogo centrale" icon="cart">
             <nav
                 aria-label="Operazione sul catalogo"
                 class="grid grid-cols-2 border-b border-zinc-200 sm:flex sm:gap-6"
@@ -207,7 +211,7 @@ async function submit() {
                     </select>
                 </label>
                 <div class="flex gap-2">
-                    <Button type="submit" variant="secondary" :disabled="busy">Cerca</Button>
+                    <Button type="submit" :disabled="busy">Cerca</Button>
                     <Button
                         v-if="brand || query || search || props.brand"
                         variant="text"

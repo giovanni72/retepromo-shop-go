@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import FormCheckbox from '../FormCheckbox.vue';
 import { useForm } from '@inertiajs/vue3';
 
@@ -43,7 +44,7 @@ function save() {
 </script>
 
 <template>
-    <Card title="Sorgente immagini FTP">
+    <Card title="Sorgente immagini FTP" icon="image">
         <Badge class="w-fit" :variant="settings.configured ? 'cielo' : 'sabbia'">
             {{ settings.configured ? 'Configurata' : 'Facoltativa' }}
         </Badge>
@@ -126,7 +127,7 @@ function save() {
                     <FormCheckbox v-model="form.passive" /> Modalità passiva
                 </label>
             </fieldset>
-            <p v-if="form.errors.revision" role="alert" class="text-sm text-red-700">{{ form.errors.revision }}</p>
+            <Alert v-if="form.errors.revision" tone="error">{{ form.errors.revision }}</Alert>
             <Button
                 v-if="allowed('settings.write')"
                 type="submit"

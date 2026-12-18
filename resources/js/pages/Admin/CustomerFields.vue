@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import FormCheckbox from '../../components/FormCheckbox.vue';
+import Alert from '../../components/Alert.vue';
 import { useAdminPermissions } from '../../composables/adminPermissions';
-import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import FormActionBar from '../../components/FormActionBar.vue';
+import PageHeader from '../../components/PageHeader.vue';
 
 import Button from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
@@ -12,10 +14,8 @@ const props = defineProps<{
     revision: number;
     sections: { title: string; fields: CustomerField[] }[];
     choices: CustomerFieldChoices;
-    registration: { revision: number; mode: 'session' | 'immediate' | 'confirmation'; guest_enabled: boolean };
+    registration: { revision: number; mode: 'session' | 'immediate' | 'confirmation' };
 }>();
-
-setLayoutProps({ title: 'Campi cliente' });
 
 const form = useForm({
     revision: props.revision,
@@ -27,7 +27,7 @@ const modes = [
     { value: 'optional', label: 'Facoltativo' },
     { value: 'required', label: 'Obbligatorio' },
 ];
-const registration = useForm({ ...props.registration, mode: props.registration.mode as string });
+const registration = useForm({ revision: props.registration.revision, mode: props.registration.mode as string });
 const registrationModes = [
     { value: 'session', label: 'Verifica email dopo l’accesso' },
     { value: 'immediate', label: 'Attivazione immediata' },
@@ -37,7 +37,8 @@ const registrationModes = [
 function saveRegistration() {
     registration.put('/admin/settings/customer-fields/registration', {
         preserveScroll: true,
-        onSuccess: () => registration.defaults(props.registration).reset(),
+        onSuccess: () =>
+            registration.defaults({ revision: props.registration.revision, mode: props.registration.mode }).reset(),
     });
 }
 
@@ -56,9 +57,13 @@ const canWrite = () => allowed('settings.write');
 
 <template>
     <Head title="Campi cliente" />
+    <PageHeader
+        title="Campi cliente"
+        description="Attivazione degli account e campi richiesti a privati e aziende in registrazione e al checkout."
+    />
 
-    <Card title="Registrazione clienti">
-        <form class="grid max-w-lg gap-4" @submit.prevent="saveRegistration">
+    <Card title="Registrazione clienti" icon="list">
+        <form class="grid max-w-xl gap-4" @submit.prevent="saveRegistration">
             <fieldset class="grid gap-4" :disabled="!canWrite()">
                 <FormSelect
                     id="customer-registration-mode"
@@ -70,18 +75,14 @@ const canWrite = () => allowed('settings.write');
                 <Link
                     v-if="registration.mode === 'confirmation' && allowed('email.read')"
                     href="/admin/settings/email?view=transport"
-                    class="w-fit text-sm font-medium text-brand-800 hover:underline"
+                    class="w-fit text-sm font-medium text-mare-800 hover:underline"
                 >
                     Impostazioni SMTP
                 </Link>
-                <label class="flex items-center gap-2 text-sm text-zinc-900">
-                    <FormCheckbox v-model="registration.guest_enabled" />
-                    Consenti ordini senza account
-                </label>
             </fieldset>
-            <p v-if="registration.errors.revision" role="alert" class="text-sm text-red-700">
+            <Alert v-if="registration.errors.revision" tone="error">
                 {{ registration.errors.revision }}
-            </p>
+            </Alert>
             <Button
                 v-if="canWrite()"
                 type="submit"
@@ -93,19 +94,11 @@ const canWrite = () => allowed('settings.write');
         </form>
     </Card>
     <form class="flex w-full flex-col gap-6" @submit.prevent="save">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="max-w-xl text-sm text-zinc-700">
-                Imposta quali campi mostrare e quali richiedere ai clienti privati e alle aziende.
-            </p>
-            <Button v-if="canWrite()" type="submit" :disabled="form.processing || !form.isDirty"
-                >Salva impostazioni</Button
-            >
-        </div>
-        <p v-if="form.errors.choices || form.errors.revision" role="alert" class="text-sm text-red-700">
+        <Alert v-if="form.errors.choices || form.errors.revision" tone="error">
             {{ form.errors.choices || form.errors.revision }}
-        </p>
+        </Alert>
 
-        <Card v-for="section in sections" :key="section.title" :title="section.title">
+        <Card v-for="section in sections" :key="section.title" :title="section.title" icon="users">
             <fieldset
                 v-for="field in section.fields"
                 :key="field.name"
@@ -126,8 +119,13 @@ const canWrite = () => allowed('settings.write');
                 </template>
             </fieldset>
         </Card>
-        <div v-if="form.isDirty" class="flex justify-end">
-            <Button v-if="canWrite()" type="submit" :disabled="form.processing">Salva impostazioni</Button>
-        </div>
+        <FormActionBar
+            v-if="canWrite()"
+            :message="
+                form.isDirty ? 'Ci sono modifiche da salvare.' : 'Scegli quali campi mostrare e quali richiedere.'
+            "
+        >
+            <Button type="submit" icon="check" :disabled="form.processing || !form.isDirty">Salva impostazioni</Button>
+        </FormActionBar>
     </form>
 </template>

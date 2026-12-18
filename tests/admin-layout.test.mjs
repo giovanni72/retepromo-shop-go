@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const root = new URL('../resources/js/', import.meta.url).pathname;
+const pagesDir = join(root, 'pages/Admin');
+
+// Sign-in pages use AdminAuthLayout; module pages render the configurator's own view.
+const outsideAdminLayout = ['Login', 'ForgotPassword', 'ResetPassword', 'AssistedReset', 'Setup'];
+const moduleViews = ['Catalog/Customizations', 'Catalog/ProductCustomizations'];
+// Partials rendered inside another admin page.
+const partials = ['Taxes/TaxNav', 'Taxes/Zones', 'Taxes/Coverage'];
+
+function vueFiles(dir) {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return vueFiles(path);
+        return entry.name.endsWith('.vue') ? [path] : [];
+    });
+}
+
+const pages = vueFiles(pagesDir).map((path) => ({
+    path,
+    name: relative(pagesDir, path).replace(/\.vue$/, ''),
+    source: readFileSync(path, 'utf8'),
+}));
+const adminPages = pages.filter(({ name }) => ![...outsideAdminLayout, ...moduleViews, ...partials].includes(name));
+const adminSources = [
+    ...pages.filter(({ name }) => !outsideAdminLayout.includes(name)),
+    ...['components/admin', 'components/media']
+        .flatMap((dir) => vueFiles(join(root, dir)))
+        .map((path) => ({
+            path,
+            name: relative(root, path),
+            source: readFileSync(path, 'utf8'),
+        })),
+];
+
+function offenders(list, check) {
+    return list.filter(check).map(({ name }) => name);
+}
+
+test('Every admin page starts from PageHeader', () => {
+    assert.deepEqual(
+        offenders(adminPages, ({ source }) => !source.includes('<PageHeader')),
+        [],
+    );
+});
+
+test('Admin pages leave the top bar to the breadcrumb', () => {
+    assert.deepEqual(
+        offenders(adminPages, ({ source }) => /setLayoutProps\(\{\s*title|layout:\s*(\{\s*title|\()/.test(source)),
+        [],
+    );
+});
+
+test('Admin messages go through Alert instead of hand-coloured boxes', () => {
+    const handMade =
+        /<(p|div|ul)\b[^>]*\brole="(alert|status)"[^>]*\bclass="[^"]*\b(bg-(emerald|red|amber)-50|text-red-[0-9]+|text-corallo-[0-9]+)/;
+    const allowed = new Set([
+        // Inline hint inside the markup field; the save bar error must stay focusable text.
+        'Catalog/Central',
+        'Catalog/ProductForm',
+    ]);
+    assert.deepEqual(
+        offenders(adminSources, ({ name, source }) => !allowed.has(name) && handMade.test(source)),
+        [],
+    );
+});
+
+test('Admin pages use the admin accent, not the storefront brand colour', () => {
+    assert.deepEqual(
+        offenders(adminSources, ({ source }) => /\b(text|bg|border|ring|outline|accent)-brand-\d+/.test(source)),
+        [],
+    );
+});
+
+test('Admin buttons keep cielo and sabbia for badges, not actions', () => {
+    const accentButton = /<Button\b[^>]*\bvariant="[^"]*\b(cielo|sabbia)\b/;
+    assert.deepEqual(
+        offenders(
+            adminSources.filter(({ name }) => name !== 'Components'),
+            ({ source }) => accentButton.test(source),
+        ),
+        [],
+    );
+});
+
+test('Create actions are buttons, not text links', () => {
+    const textLink = /<Link\b[^>]*hover:underline[^>]*>\s*(\{\{\s*t\(')?(Nuovo|Nuova)\b/;
+    assert.deepEqual(
+        offenders(adminSources, ({ source }) => textLink.test(source)),
+        [],
+    );
+});

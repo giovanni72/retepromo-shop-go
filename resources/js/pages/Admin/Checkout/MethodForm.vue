@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, reactive } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -35,7 +38,6 @@ const props = defineProps<{
     notice: string | null;
 }>();
 const title = props.method.name || methodKinds.find((kind) => kind.value === props.method.kind)?.label || 'Metodo';
-setLayoutProps({ title });
 const form = reactive<MethodDraft>({
     ...methodSnapshot(props.settings, props.methodRevisions, props.method),
     ...props.draft,
@@ -55,33 +57,20 @@ const stale = computed(() => errors.value.method_revision || errors.value.curren
 
 <template>
     <Head :title="title" />
-    <Link :href="path" class="w-fit text-sm font-semibold text-brand-800 hover:underline">
-        {{ family === 'shipping' ? 'Torna alle spedizioni' : 'Torna ai pagamenti' }}
-    </Link>
-    <p
-        v-if="notice"
-        role="status"
-        class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900"
-    >
-        {{ notice }}
-    </p>
-    <div
-        v-if="stale"
-        role="alert"
-        class="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-    >
-        <p>{{ stale }}</p>
-        <a :href="editorPath" class="w-fit font-semibold underline">Riapri il metodo</a>
-    </div>
-    <p
-        v-else-if="issues && Object.keys(issues).some((field) => field !== 'confirm')"
-        role="alert"
-        class="text-sm text-red-700"
-    >
-        Controlla i campi evidenziati e riprova.
-    </p>
+    <PageHeader :title="title" :back-href="path" :back-label="family === 'shipping' ? 'Spedizioni' : 'Pagamenti'" />
+    <PageNotices
+        :notice="notice"
+        :stale="stale"
+        :reload-href="editorPath"
+        reload-label="Riapri il metodo"
+        :error="
+            issues && Object.keys(issues).some((field) => field !== 'confirm')
+                ? 'Controlla i campi evidenziati e riprova.'
+                : null
+        "
+    />
     <div class="grid grid-cols-1 gap-6">
-        <Card :title="title">
+        <Card :title="title" icon="card">
             <form method="post" :action="editorPath" class="grid gap-4">
                 <input v-if="method.id" type="hidden" name="_method" value="PUT" />
                 <input type="hidden" name="_token" :value="csrfToken" />
@@ -106,7 +95,7 @@ const stale = computed(() => errors.value.method_revision || errors.value.curren
                 >
             </form>
         </Card>
-        <Card v-if="method.id && !method.provider_id && canWrite" title="Eliminazione">
+        <Card v-if="method.id && !method.provider_id && canWrite" title="Eliminazione" icon="trash" tone="danger">
             <form method="post" :action="editorPath" class="grid gap-3">
                 <input type="hidden" name="_method" value="DELETE" />
                 <input type="hidden" name="_token" :value="csrfToken" />
@@ -115,8 +104,8 @@ const stale = computed(() => errors.value.method_revision || errors.value.curren
                 <label class="flex items-center gap-2 text-sm">
                     <FormCheckbox name="confirm" value="true" required /> Confermo l’eliminazione del metodo
                 </label>
-                <p v-if="errors.confirm" role="alert" class="text-sm text-red-700">{{ errors.confirm }}</p>
-                <Button class="justify-self-start" type="submit" variant="sabbia" :disabled="!!stale"
+                <Alert v-if="errors.confirm" tone="error">{{ errors.confirm }}</Alert>
+                <Button class="justify-self-start" type="submit" variant="danger" :disabled="!!stale"
                     >Elimina metodo</Button
                 >
             </form>

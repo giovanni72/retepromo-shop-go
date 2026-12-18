@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import ModelInput from '../catalog/ModelInput.vue';
 import { ref } from 'vue';
 
@@ -54,7 +55,7 @@ async function submit() {
 </script>
 
 <template>
-    <Card title="Firmatari dei moduli">
+    <Card title="Firmatari dei moduli" icon="box">
         <p v-if="!fingerprints.length" class="text-sm text-zinc-600">Nessun firmatario autorizzato.</p>
         <ul v-else class="grid gap-2">
             <li
@@ -67,7 +68,7 @@ async function submit() {
                     v-if="editable"
                     type="button"
                     size="sm"
-                    variant="sabbia"
+                    variant="secondary"
                     :aria-label="`Revoca firmatario ${fingerprint}`"
                     :disabled="saving"
                     @click="choose(fingerprint)"
@@ -103,12 +104,12 @@ async function submit() {
                 autocomplete="current-password"
                 required
             />
-            <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
+            <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" :disabled="saving">{{
                     selected.fingerprint ? 'Conferma revoca' : 'Conferma autorizzazione'
                 }}</Button>
-                <Button type="button" variant="sabbia" :disabled="saving" @click="cancel">Annulla</Button>
+                <Button type="button" variant="secondary" :disabled="saving" @click="cancel">Annulla</Button>
             </div>
         </form>
     </Card>

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
+import PageNav from '../../../components/PageNav.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { ref } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -21,7 +24,6 @@ type Role = {
 };
 type Area = { label: string; read: string; write?: string };
 const props = defineProps<{ roles: Role[]; areas: Area[]; grantable: string[] }>();
-setLayoutProps({ title: 'Ruoli' });
 const can = useAdminPermissions();
 const current = ref<number>();
 const form = useForm({ name: '', permissions: [] as string[], revision: 0 });
@@ -68,8 +70,19 @@ function remove(role: Role) {
 
 <template>
     <Head title="Ruoli" />
+    <PageHeader title="Ruoli" description="Ruoli amministrativi e permessi assegnati a ciascuno.">
+        <template #nav>
+            <PageNav
+                label="Utenti"
+                :items="[
+                    { label: 'Amministratori', href: '/admin/settings/administrators' },
+                    { label: 'Ruoli', href: '/admin/settings/roles' },
+                ]"
+            />
+        </template>
+    </PageHeader>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <Card title="Ruoli amministrativi">
+        <Card title="Ruoli amministrativi" icon="users">
             <ul class="divide-y divide-zinc-100">
                 <li v-for="role in roles" :key="role.id" class="flex flex-wrap justify-between gap-3 py-3 text-sm">
                     <div class="min-w-0 flex-1">
@@ -82,7 +95,7 @@ function remove(role: Role) {
                             {{ role.assigned }} account
                         </p>
                         <details v-if="role.permissions.length && !role.protected" class="mt-2">
-                            <summary class="w-fit cursor-pointer font-medium text-brand-800">Permessi</summary>
+                            <summary class="w-fit cursor-pointer font-medium text-mare-800">Permessi</summary>
                             <ul class="mt-1 space-y-1">
                                 <li
                                     v-for="area in areas.filter((item) => role.permissions.includes(item.read))"
@@ -99,11 +112,10 @@ function remove(role: Role) {
                         </details>
                     </div>
                     <div v-if="role.editable" class="flex items-start gap-2">
-                        <Button size="sm" variant="sabbia" @click="select(role)">Modifica</Button>
+                        <Button size="sm" variant="secondary" @click="select(role)">Modifica</Button>
                         <Button
                             v-if="role.assigned === 0"
-                            size="sm"
-                            variant="sabbia"
+                            variant="danger-text"
                             :disabled="removal.processing"
                             @click="remove(role)"
                             >Elimina</Button
@@ -111,11 +123,11 @@ function remove(role: Role) {
                     </div>
                 </li>
             </ul>
-            <p v-if="removal.errors.revision" role="alert" class="text-sm text-red-700">
+            <Alert v-if="removal.errors.revision" tone="error">
                 {{ removal.errors.revision }}
-            </p>
+            </Alert>
         </Card>
-        <Card v-if="can('roles.write')" :title="current ? 'Modifica ruolo' : 'Nuovo ruolo'">
+        <Card v-if="can('roles.write')" :title="current ? 'Modifica ruolo' : 'Nuovo ruolo'" icon="users">
             <form class="grid gap-4" @submit.prevent="save">
                 <ModelInput
                     id="role-name"
@@ -160,12 +172,12 @@ function remove(role: Role) {
                         </template>
                     </DataTable>
                 </fieldset>
-                <p v-if="form.errors.permissions || form.errors.revision" role="alert" class="text-sm text-red-700">
+                <Alert v-if="form.errors.permissions || form.errors.revision" tone="error">
                     {{ form.errors.permissions || form.errors.revision }}
-                </p>
+                </Alert>
                 <div class="flex gap-2">
                     <Button type="submit" :disabled="form.processing">Salva ruolo</Button>
-                    <Button v-if="current" variant="sabbia" @click="select()">Annulla</Button>
+                    <Button v-if="current" variant="secondary" @click="select()">Annulla</Button>
                 </div>
             </form>
         </Card>

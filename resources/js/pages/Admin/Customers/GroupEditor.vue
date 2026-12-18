@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import Alert from '../../../components/Alert.vue';
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
+import EditorLayout from '../../../components/EditorLayout.vue';
 import EmptyState from '../../../components/EmptyState.vue';
+import FormActionBar from '../../../components/FormActionBar.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSwitch from '../../../components/FormSwitch.vue';
 import Icon from '../../../components/Icon.vue';
 import PageHeader from '../../../components/PageHeader.vue';
+import PageNotices from '../../../components/PageNotices.vue';
 import SegmentedControl from '../../../components/SegmentedControl.vue';
 
 type Tier = { minimum_quantity: number; percentage: string };
@@ -36,7 +39,6 @@ const props = defineProps<{
     notice?: string | null;
     issues?: Record<string, string[]>;
 }>();
-defineOptions({ layout: { title: 'Gruppi clienti' } });
 
 const maxTiers = 30;
 const listPath = '/admin/catalog/customer-groups';
@@ -128,17 +130,15 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
         </template>
     </PageHeader>
 
-    <Alert v-if="notice" tone="success">{{ notice }}</Alert>
-    <Alert v-if="stale" tone="error">
-        <span>{{ stale }}</span>
-        <template #actions>
-            <a :href="action" class="shrink-0 font-semibold underline underline-offset-2">Riapri la scheda</a>
-        </template>
-    </Alert>
-    <Alert v-else-if="error('group')" tone="error">{{ error('group') }}</Alert>
-    <Alert v-if="!canWrite" tone="info">Puoi consultare il gruppo ma non modificarlo.</Alert>
+    <PageNotices
+        :notice="notice"
+        :stale="stale"
+        :reload-href="action"
+        :error="error('group')"
+        :read-only="canWrite ? null : 'Puoi consultare il gruppo ma non modificarlo.'"
+    />
 
-    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <EditorLayout>
         <form id="customer-group-form" :action="action" method="post" class="grid min-w-0 gap-6">
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="group[revision]" :value="form.revision" />
@@ -336,24 +336,17 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                 </fieldset>
             </Card>
 
-            <div
+            <FormActionBar
                 v-if="canWrite"
-                class="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white/90 px-5 py-3 shadow-lg shadow-zinc-900/5 backdrop-blur"
+                :message="stale ? 'Riapri la scheda per salvare.' : 'Salva per applicare le modifiche al gruppo.'"
+                :cancel-href="listPath"
             >
-                <p class="text-sm text-zinc-600">
-                    {{ stale ? 'Riapri la scheda per salvare.' : 'Salva per applicare le modifiche al gruppo.' }}
-                </p>
-                <div class="flex items-center gap-2">
-                    <Link :href="listPath" class="px-3 text-sm font-medium text-zinc-600 hover:text-zinc-900">
-                        Annulla
-                    </Link>
-                    <Button type="submit" icon="check" :disabled="!!stale">Salva gruppo</Button>
-                </div>
-            </div>
+                <Button type="submit" icon="check" :disabled="!!stale">Salva gruppo</Button>
+            </FormActionBar>
         </form>
 
-        <aside class="grid gap-6 lg:sticky lg:top-6">
-            <Card title="Riepilogo">
+        <template #aside>
+            <Card title="Riepilogo" icon="box">
                 <dl class="grid gap-3 text-sm">
                     <div class="flex items-center justify-between gap-3">
                         <dt class="text-zinc-600">Assegnazione</dt>
@@ -424,6 +417,6 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                     <Button type="submit" variant="danger" icon="trash" class="w-fit">Elimina gruppo</Button>
                 </form>
             </Card>
-        </aside>
-    </div>
+        </template>
+    </EditorLayout>
 </template>

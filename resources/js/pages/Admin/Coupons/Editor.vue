@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { couponCodeError, discountError } from '../../../composables/formValidation';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import Badge from '../../../components/Badge.vue';
+import FormActionBar from '../../../components/FormActionBar.vue';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
+
 import { ref, computed } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -29,7 +34,6 @@ const props = defineProps<{
     notice?: string | null;
     issues?: Record<string, string[]>;
 }>();
-defineOptions({ layout: { title: 'Coupon' } });
 const title = props.coupon.id ? 'Coupon ' + props.coupon.code : 'Nuovo coupon';
 const kinds = [
     { value: 'percent', label: 'Percentuale' },
@@ -49,24 +53,24 @@ const stale = error('revision') || error('currency');
 
 <template>
     <Head :title="title" />
-    <Link :href="backPath" class="w-fit text-sm font-semibold text-brand-800 hover:underline">Torna ai coupon</Link>
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <div
-        v-if="stale"
-        role="alert"
-        class="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-    >
-        <p>{{ stale }}</p>
-        <Link :href="action" class="w-fit font-semibold underline">Riapri la scheda</Link>
-    </div>
-    <p v-else-if="issues" role="alert" class="text-sm text-red-700">Controlla i campi evidenziati e riprova.</p>
-    <Card :title="title">
-        <p v-if="coupon.id" class="text-sm text-zinc-600">
-            Utilizzi {{ coupon.uses }}<span v-if="coupon.usage_limit !== null"> / {{ coupon.usage_limit }}</span>
-        </p>
-        <form method="post" :action="action" class="grid gap-4">
+    <PageHeader :title="title" :back-href="backPath" back-label="Coupon">
+        <template v-if="coupon.id" #badges>
+            <Badge :variant="form.active ? 'cielo' : 'sabbia'" dot>{{ form.active ? 'Attivo' : 'Disattivato' }}</Badge>
+        </template>
+        <template #description>Codice, valore dello sconto, validità e limite di utilizzi.</template>
+    </PageHeader>
+    <PageNotices
+        :notice="notice"
+        :stale="stale"
+        :reload-href="action"
+        :error="issues ? 'Controlla i campi evidenziati e riprova.' : null"
+        :read-only="canWrite ? null : 'Puoi consultare il coupon ma non modificarlo.'"
+    />
+    <form method="post" :action="action" class="grid gap-6">
+        <Card title="Dati del coupon" description="Come e quando il coupon si applica al carrello." icon="tag">
+            <p v-if="coupon.id" class="text-sm text-zinc-600">
+                Utilizzi {{ coupon.uses }}<span v-if="coupon.usage_limit !== null"> / {{ coupon.usage_limit }}</span>
+            </p>
             <input v-if="coupon.id" type="hidden" name="_method" value="PUT" />
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="revision" :value="form.revision" />
@@ -126,7 +130,13 @@ const stale = error('revision') || error('currency');
                     Attivo
                 </label>
             </fieldset>
-            <Button v-if="canWrite" type="submit" class="w-fit" :disabled="!!stale">Salva coupon</Button>
-        </form>
-    </Card>
+        </Card>
+        <FormActionBar
+            v-if="canWrite"
+            :message="stale ? 'Riapri la scheda per salvare.' : 'Salva per applicare le modifiche al coupon.'"
+            :cancel-href="backPath"
+        >
+            <Button type="submit" icon="check" :disabled="!!stale">Salva coupon</Button>
+        </FormActionBar>
+    </form>
 </template>

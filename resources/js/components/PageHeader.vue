@@ -24,9 +24,9 @@ defineProps<{
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="flex min-w-0 flex-col gap-1.5">
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <h2 class="truncate text-2xl font-semibold tracking-tight text-zinc-900">
+                    <h1 class="truncate text-2xl font-semibold tracking-tight text-zinc-900">
                         {{ title }}
-                    </h2>
+                    </h1>
                     <slot name="badges" />
                 </div>
                 <p v-if="description || $slots.description" class="max-w-prose text-sm text-zinc-600">
@@ -37,5 +37,6 @@ defineProps<{
                 <slot name="actions" />
             </div>
         </div>
+        <slot name="nav" />
     </header>
 </template>

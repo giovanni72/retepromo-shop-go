@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { useRegionalDate } from '../../composables/regionalDate';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import PageHeader from '../../components/PageHeader.vue';
 import { computed } from 'vue';
 
 import Card from '../../components/Card.vue';
@@ -29,7 +30,6 @@ const props = defineProps<{
         customer_name: string;
     })[];
 }>();
-setLayoutProps({ title: 'Dashboard' });
 type Metric = { label: string; value: number; href: string; attention?: boolean };
 type Group = { title: string; icon: IconName; permission: string; metrics: Metric[] };
 const can = useAdminPermissions();
@@ -98,6 +98,7 @@ const regionalDate = useRegionalDate();
 
 <template>
     <Head title="Dashboard" />
+    <PageHeader title="Dashboard" description="Andamento di vendite, ordini e catalogo del negozio." />
 
     <div v-if="groups.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <section
@@ -106,7 +107,7 @@ const regionalDate = useRegionalDate();
             class="rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-xs"
         >
             <h2 class="flex items-center gap-2 pb-2 text-sm font-semibold text-zinc-900">
-                <Icon :name="group.icon" size="sm" class="text-brand-800" /> {{ group.title }}
+                <Icon :name="group.icon" size="sm" class="text-mare-800" /> {{ group.title }}
             </h2>
             <dl class="divide-y divide-zinc-100">
                 <div
@@ -115,7 +116,7 @@ const regionalDate = useRegionalDate();
                     class="flex items-baseline justify-between gap-2 py-2 text-sm"
                 >
                     <dt>
-                        <Link :href="metric.href" class="text-zinc-700 hover:text-brand-800 hover:underline">{{
+                        <Link :href="metric.href" class="text-zinc-700 hover:text-mare-800 hover:underline">{{
                             metric.label
                         }}</Link>
                     </dt>
@@ -133,11 +134,11 @@ const regionalDate = useRegionalDate();
     <SalesHistory v-if="sales" :sales="sales" />
 
     <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Card v-if="recentOrders" title="Ultimi ordini">
+        <Card v-if="recentOrders" title="Ultimi ordini" icon="cart">
             <template #actions>
                 <Link
                     href="/admin/orders"
-                    class="text-sm font-semibold whitespace-nowrap text-brand-800 hover:underline"
+                    class="text-sm font-semibold whitespace-nowrap text-mare-800 hover:underline"
                 >
                     Tutti gli ordini
                 </Link>
@@ -150,7 +151,7 @@ const regionalDate = useRegionalDate();
                     class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
                 >
                     <div class="min-w-0">
-                        <Link :href="'/admin/orders/' + order.id" class="font-semibold text-brand-800 hover:underline">
+                        <Link :href="'/admin/orders/' + order.id" class="font-semibold text-mare-800 hover:underline">
                             {{ order.reference }}<span v-if="order.customer_name"> · {{ order.customer_name }}</span>
                         </Link>
                         <p class="text-xs text-zinc-600">{{ regionalDate(order.created_at) }}</p>
@@ -168,13 +169,13 @@ const regionalDate = useRegionalDate();
             </ul>
         </Card>
 
-        <Card title="Vetrina">
+        <Card title="Vetrina" icon="home">
             <div class="divide-y divide-zinc-100">
                 <Link
                     v-for="item in storefront"
                     :key="item.href"
                     :href="item.href"
-                    class="flex min-h-11 items-center gap-3 px-1 text-sm font-medium text-zinc-700 hover:text-brand-800"
+                    class="flex min-h-11 items-center gap-3 px-1 text-sm font-medium text-zinc-700 hover:text-mare-800"
                 >
                     <Icon :name="item.icon" />
                     <span class="grow">{{ item.label }}</span>

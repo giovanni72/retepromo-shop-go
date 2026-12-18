@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
+import PageNav from '../../../components/PageNav.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -22,7 +25,6 @@ type Administrator = {
     revision: number;
 };
 const props = defineProps<{ administrators: Page<Administrator>; roles: { id: number; name: string }[] }>();
-setLayoutProps({ title: 'Amministratori' });
 const can = useAdminPermissions();
 const current = ref<Administrator>();
 const creation = useForm({ name: '', email: '', password: '', role_id: 0 });
@@ -59,8 +61,19 @@ function save() {
 
 <template>
     <Head title="Amministratori" />
+    <PageHeader title="Amministratori" description="Account che accedono al pannello, con il loro ruolo.">
+        <template #nav>
+            <PageNav
+                label="Utenti"
+                :items="[
+                    { label: 'Amministratori', href: '/admin/settings/administrators' },
+                    { label: 'Ruoli', href: '/admin/settings/roles' },
+                ]"
+            />
+        </template>
+    </PageHeader>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <Card title="Amministratori">
+        <Card title="Amministratori" icon="users">
             <p v-if="!administrators.data.length" class="text-sm text-zinc-600">Nessun amministratore.</p>
             <ul class="divide-y divide-zinc-100">
                 <li
@@ -73,7 +86,7 @@ function save() {
                         <p class="break-words text-zinc-600">{{ item.email }}</p>
                         <p class="mt-1 flex flex-wrap items-center gap-2">
                             {{ item.role_name }}
-                            <Badge :variant="item.active ? 'primary' : 'sabbia'">{{
+                            <Badge :variant="item.active ? 'cielo' : 'sabbia'">{{
                                 item.active ? 'Attivo' : 'Disattivato'
                             }}</Badge>
                         </p>
@@ -81,7 +94,7 @@ function save() {
                     <Button
                         v-if="can('users.write') && roles.some((role) => role.id === item.role_id)"
                         size="sm"
-                        variant="sabbia"
+                        variant="secondary"
                         @click="edit(item)"
                         >Modifica accesso</Button
                     >
@@ -89,7 +102,11 @@ function save() {
             </ul>
             <CatalogPager :page="administrators" label="Paginazione amministratori" />
         </Card>
-        <Card v-if="can('users.write') && roles.length" :title="current ? 'Modifica accesso' : 'Nuovo amministratore'">
+        <Card
+            v-if="can('users.write') && roles.length"
+            :title="current ? 'Modifica accesso' : 'Nuovo amministratore'"
+            icon="users"
+        >
             <form class="grid gap-4" @submit.prevent="save">
                 <template v-if="!current">
                     <ModelInput
@@ -145,15 +162,15 @@ function save() {
                     <label class="flex items-center gap-2 text-sm"
                         ><FormCheckbox v-model="access.active" /> Accesso attivo</label
                     >
-                    <p v-if="access.errors.active || access.errors.revision" role="alert" class="text-sm text-red-700">
+                    <Alert v-if="access.errors.active || access.errors.revision" tone="error">
                         {{ access.errors.active || access.errors.revision }}
-                    </p>
+                    </Alert>
                 </template>
                 <div class="flex gap-2">
                     <Button type="submit" :disabled="creation.processing || access.processing">{{
                         current ? 'Salva accesso' : 'Crea amministratore'
                     }}</Button>
-                    <Button v-if="current" variant="sabbia" @click="current = undefined">Annulla</Button>
+                    <Button v-if="current" variant="secondary" @click="current = undefined">Annulla</Button>
                 </div>
             </form>
         </Card>

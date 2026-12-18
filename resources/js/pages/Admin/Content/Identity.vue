@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
+import Alert from '../../../components/Alert.vue';
+import FormActionBar from '../../../components/FormActionBar.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -28,7 +31,6 @@ type Identity = {
     revision: number;
 };
 const props = defineProps<{ store: Identity; countries: string[]; defaultName: string }>();
-setLayoutProps({ title: 'Identità del negozio' });
 const form = useForm({ ...props.store });
 const logo = computed({
     get: () => (form.logo_media_id ? mediaRef(form.logo_media_id) : ''),
@@ -69,8 +71,12 @@ const canWrite = () => allowed('settings.write');
 </script>
 <template>
     <Head title="Identità del negozio" />
-    <form class="grid gap-4" @submit.prevent="save">
-        <Card title="Marchio">
+    <PageHeader
+        title="Identità del negozio"
+        description="Nome, logo, icona e contatti pubblici mostrati in vetrina, nelle email e nei documenti."
+    />
+    <form class="grid gap-6" @submit.prevent="save">
+        <Card title="Marchio" icon="box">
             <ModelInput
                 id="store-name"
                 v-model="form.name"
@@ -84,7 +90,7 @@ const canWrite = () => allowed('settings.write');
                 <ImageField v-model="favicon" label="Icona della scheda" :error="form.errors.favicon_media_id" />
             </div>
         </Card>
-        <Card title="Contatti pubblici">
+        <Card title="Contatti pubblici" icon="users">
             <div class="grid gap-3 sm:grid-cols-2">
                 <ModelInput
                     v-for="field in fields"
@@ -105,22 +111,22 @@ const canWrite = () => allowed('settings.write');
                 />
             </div>
         </Card>
-        <Card title="Visibilità del negozio">
+        <Card title="Visibilità del negozio" icon="settings">
             <label class="flex items-start gap-2 text-sm text-zinc-900">
                 <FormCheckbox v-model="form.indexing_enabled" class="mt-0.5" />
                 Consenti ai motori di ricerca di indicizzare le pagine pubbliche.
             </label>
-            <p v-if="form.errors.indexing_enabled" role="alert" class="text-sm text-red-700">
+            <Alert v-if="form.errors.indexing_enabled" tone="error">
                 {{ form.errors.indexing_enabled }}
-            </p>
+            </Alert>
             <label class="flex items-start gap-2 text-sm text-zinc-900">
                 <FormCheckbox v-model="form.maintenance_enabled" class="mt-0.5" />
                 Attiva la manutenzione della vetrina. Il backoffice resta accessibile.
             </label>
         </Card>
-        <p v-if="form.errors.revision" role="alert" class="text-sm text-red-700">{{ form.errors.revision }}</p>
-        <Button v-if="canWrite()" type="submit" class="justify-self-start" :disabled="form.processing"
-            >Salva impostazioni</Button
-        >
+        <Alert v-if="form.errors.revision" tone="error">{{ form.errors.revision }}</Alert>
+        <FormActionBar v-if="canWrite()" message="Salva per aggiornare vetrina, email e documenti.">
+            <Button type="submit" icon="check" :disabled="form.processing || !form.isDirty">Salva impostazioni</Button>
+        </FormActionBar>
     </form>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import FormCheckbox from '../FormCheckbox.vue';
 import { useForm } from '@inertiajs/vue3';
 import { watch } from 'vue';
@@ -74,7 +75,7 @@ function checkConnection() {
 </script>
 
 <template>
-    <Card title="Trasporto SMTP">
+    <Card title="Trasporto SMTP" icon="envelope">
         <div class="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span class="font-semibold text-zinc-900">{{ sourceLabels[settings.source] }}</span>
             <span v-if="settings.enabled" class="rounded bg-emerald-50 px-2 py-1 text-emerald-800">Invio attivo</span>
@@ -187,15 +188,15 @@ function checkConnection() {
                     </div>
                 </div>
             </fieldset>
-            <p v-if="form.errors.revision" role="alert" class="text-sm text-red-700">{{ form.errors.revision }}</p>
-            <p v-if="check.errors.connection" role="alert" class="text-sm text-red-700">
+            <Alert v-if="form.errors.revision" tone="error">{{ form.errors.revision }}</Alert>
+            <Alert v-if="check.errors.connection" tone="error">
                 {{ check.errors.connection }}
-            </p>
+            </Alert>
             <div v-if="writable" class="flex flex-wrap gap-3">
                 <Button type="submit" :disabled="form.processing || check.processing">Salva impostazioni SMTP</Button>
                 <Button
                     type="button"
-                    variant="sabbia"
+                    variant="secondary"
                     :disabled="!settings.enabled || form.isDirty || check.processing"
                     @click="checkConnection"
                 >

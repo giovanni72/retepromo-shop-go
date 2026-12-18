@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import DataTable from '../../../components/DataTable.vue';
 import { Head, Link } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
-import Card from '../../../components/Card.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -10,26 +12,21 @@ import type { Page } from '../../../types/catalog';
 import { statusRoles, type OrderStatus } from '../../../types/orders';
 
 defineProps<{ statuses: Page<OrderStatus>; canWrite: boolean; notice?: string | null }>();
-defineOptions({ layout: { title: 'Stati ordine' } });
 const path = '/admin/settings/order-statuses';
 const allowed = useAdminPermissions();
 </script>
 
 <template>
     <Head title="Stati ordine" />
-    <nav aria-label="Collegamenti" class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
-        <Link v-if="allowed('orders.read')" href="/admin/orders" class="hover:underline">Ordini</Link>
-        <Link href="/admin/settings/payments" class="hover:underline">Pagamenti</Link>
-    </nav>
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <Card title="Stati ordine">
+    <PageHeader title="Stati ordine" description="Stati che accompagnano un ordine dalla conferma alla consegna.">
         <template #actions>
-            <Link v-if="canWrite" :href="path + '/new'" class="text-sm font-semibold text-brand-800 hover:underline">
-                Nuovo stato
-            </Link>
+            <ButtonLink v-if="allowed('orders.read')" href="/admin/orders" variant="secondary">Ordini</ButtonLink>
+            <ButtonLink href="/admin/settings/payments" variant="secondary">Pagamenti</ButtonLink>
+            <ButtonLink v-if="canWrite" :href="path + '/new'" icon="plus">Nuovo stato</ButtonLink>
         </template>
+    </PageHeader>
+    <PageNotices :notice="notice" />
+    <div class="grid gap-4">
         <DataTable
             :rows="statuses.data"
             row-key="id"
@@ -51,5 +48,5 @@ const allowed = useAdminPermissions();
             <template #cell-role="{ row: item }">{{ statusRoles[item.role] }}</template>
         </DataTable>
         <CatalogPager :page="statuses" label="Pagine stati ordine" />
-    </Card>
+    </div>
 </template>

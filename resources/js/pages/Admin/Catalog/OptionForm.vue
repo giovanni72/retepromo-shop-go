@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
+import Alert from '../../../components/Alert.vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, nextTick, ref, watch } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -13,7 +15,6 @@ import type { OptionValue, Page } from '../../../types/catalog';
 type Value = OptionValue & { name_en: string; in_use: boolean };
 type Option = { id: number; name: string; name_en: string; kind: 'list' | 'color'; sort_order: number };
 const props = defineProps<{ option: Option; values: Page<Value>; search: string; nextOrder: number; inUse: boolean }>();
-setLayoutProps({ title: 'Opzioni prodotto' });
 const can = useAdminPermissions();
 const base = '/admin/catalog/options';
 const path = computed(() => `${base}/${props.option.id}`);
@@ -107,8 +108,8 @@ function remove(value?: Value) {
 
 <template>
     <Head :title="option.name" />
-    <Link :href="base" class="w-fit text-sm font-semibold text-brand-800 hover:underline">Torna alle opzioni</Link>
-    <Card title="Opzione riutilizzabile">
+    <PageHeader :title="option.name" :back-href="base" back-label="Opzioni prodotto" />
+    <Card title="Opzione riutilizzabile" icon="box">
         <form
             class="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem_8rem]"
             @submit.prevent="saveOption"
@@ -152,7 +153,7 @@ function remove(value?: Value) {
             />
             <div v-if="can('products.write')" class="flex flex-wrap items-center gap-3 md:col-span-4">
                 <Button type="submit" :disabled="form.processing">Salva opzione</Button>
-                <Button v-if="!inUse" type="button" variant="sabbia" :disabled="removal.processing" @click="remove()">
+                <Button v-if="!inUse" type="button" variant="danger" :disabled="removal.processing" @click="remove()">
                     Elimina opzione
                 </Button>
                 <span v-else class="text-sm text-zinc-600">Opzione assegnata a prodotti</span>
@@ -161,16 +162,14 @@ function remove(value?: Value) {
         <p class="text-sm text-zinc-600">Nel negozio vengono mostrate prima le opzioni con il numero più basso.</p>
         <p v-if="option.kind === 'color'" class="text-sm text-zinc-600">
             I valori di questa opzione compaiono come pallini.
-            <Link href="/admin/catalog/colors" class="font-semibold text-brand-800 hover:underline"
+            <Link href="/admin/catalog/colors" class="font-semibold text-mare-800 hover:underline"
                 >Gestisci i colori generali e dei marchi</Link
             >
         </p>
-        <p v-if="removal.errors.confirm" role="alert" class="text-sm text-red-700">
-            {{ removing }} · {{ removal.errors.confirm }}
-        </p>
+        <Alert v-if="removal.errors.confirm" tone="error"> {{ removing }} · {{ removal.errors.confirm }} </Alert>
     </Card>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <Card title="Valori dell’opzione">
+        <Card title="Valori dell’opzione" icon="layers">
             <form role="search" class="flex flex-wrap items-end gap-3" @submit.prevent="findValues">
                 <ModelInput
                     v-model="search"
@@ -179,12 +178,12 @@ function remove(value?: Value) {
                     type="search"
                     maxlength="80"
                 />
-                <Button type="submit" variant="sabbia">Cerca</Button>
+                <Button type="submit" variant="secondary">Cerca</Button>
                 <Link
                     v-if="props.search"
                     :href="path"
                     preserve-scroll
-                    class="py-2 text-sm font-semibold text-brand-800 hover:underline"
+                    class="py-2 text-sm font-semibold text-mare-800 hover:underline"
                 >
                     Azzera ricerca
                 </Link>
@@ -217,7 +216,7 @@ function remove(value?: Value) {
                         <Button
                             type="button"
                             size="sm"
-                            variant="sabbia"
+                            variant="secondary"
                             :aria-label="'Modifica ' + value.name"
                             @click="editValue(value)"
                         >
@@ -226,8 +225,7 @@ function remove(value?: Value) {
                         <Button
                             v-if="!value.in_use"
                             type="button"
-                            size="sm"
-                            variant="sabbia"
+                            variant="danger-text"
                             :disabled="removal.processing"
                             :aria-label="'Elimina ' + value.name"
                             @click="remove(value)"
@@ -240,7 +238,7 @@ function remove(value?: Value) {
             </ul>
             <CatalogPager :page="values" label="Pagine dei valori" />
         </Card>
-        <Card v-if="can('products.write')" :title="editing ? 'Modifica valore' : 'Nuovo valore'">
+        <Card v-if="can('products.write')" :title="editing ? 'Modifica valore' : 'Nuovo valore'" icon="layers">
             <form class="grid gap-3" @submit.prevent="saveValue">
                 <ModelInput
                     v-model="valueForm.value_name"
@@ -272,7 +270,7 @@ function remove(value?: Value) {
                     <Button type="submit" :disabled="valueForm.processing">{{
                         editing ? 'Salva valore' : 'Aggiungi valore'
                     }}</Button>
-                    <Button v-if="editing" type="button" variant="sabbia" @click="editValue()">Annulla</Button>
+                    <Button v-if="editing" type="button" variant="secondary" @click="editValue()">Annulla</Button>
                 </div>
             </form>
         </Card>

@@ -24,3 +24,7 @@ export function isNavItemActive(item: NavItem, url: string): boolean {
         (!item.exact && item.href !== '/' && path.startsWith(`${item.href}/`))
     );
 }
+
+export function activeNavItem<T extends NavItem>(items: readonly T[], url: string): T | undefined {
+    return items.filter((item) => isNavItemActive(item, url)).sort((a, b) => b.href.length - a.href.length)[0];
+}

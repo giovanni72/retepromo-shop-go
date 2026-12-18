@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import { computed, ref, watch } from 'vue';
 import Button from '../Button.vue';
 import { jsonRequest } from '../../types/requests';
@@ -241,13 +242,12 @@ async function submit() {
                                 class="min-w-0 rounded-lg border border-zinc-300 px-3 py-2"
                             />
                         </label>
-                        <p
+                        <Alert
                             v-if="keys.secret.startsWith('sk_live_') && !store.url.startsWith('https://')"
-                            role="alert"
-                            class="text-xs text-red-700"
+                            tone="error"
                         >
                             Per le chiavi live serve HTTPS. In locale usa chiavi di test.
-                        </p>
+                        </Alert>
                         <p v-else-if="!keysReady" class="text-xs text-zinc-600">
                             Per salvare servono ID account, chiave segreta e segreto webhook.
                         </p>
@@ -334,7 +334,7 @@ async function submit() {
                     :disabled="busy"
                     class="min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2"
             /></label>
-            <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
+            <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div class="flex flex-wrap gap-2">
                 <Button
                     v-if="action === 'modules'"

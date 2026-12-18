@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageNav from '../../../components/PageNav.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Badge from '../../../components/Badge.vue';
 import Card from '../../../components/Card.vue';
@@ -10,25 +13,38 @@ import { jobStates, type ImportJob } from '../../../types/catalog-import';
 import type { Page } from '../../../types/catalog';
 
 defineProps<{ jobs: Page<ImportJob> }>();
-setLayoutProps({ title: 'Storico importazioni' });
 const date = useRegionalDate();
 const can = useAdminPermissions();
 </script>
 
 <template>
     <Head title="Storico importazioni" />
-    <div class="flex flex-wrap gap-4 text-sm font-medium text-brand-800">
-        <Link v-if="can('products.write')" href="/admin/catalog/products/import" class="hover:underline"
-            >Importa prodotti</Link
-        >
-        <Link
-            v-if="$page.props.koalaEnabled && can('categories.write', 'brands.write')"
-            href="/admin/catalog/references/import/koala"
-            class="hover:underline"
-            >Importa categorie e marchi</Link
-        >
-    </div>
-    <Card title="Lotti di importazione">
+    <PageHeader
+        title="Storico importazioni"
+        description="Lotti di importazione in corso e conclusi, con il loro esito."
+    >
+        <template #actions>
+            <ButtonLink
+                v-if="$page.props.koalaEnabled && can('categories.write', 'brands.write')"
+                href="/admin/catalog/references/import/koala"
+                variant="secondary"
+                >Importa categorie e marchi</ButtonLink
+            >
+        </template>
+        <template #nav>
+            <PageNav
+                label="Importazioni"
+                :items="[
+                    { label: 'Importa prodotti', href: '/admin/catalog/products/import', exact: true },
+                    { label: 'Storico importazioni', href: '/admin/catalog/products/import/jobs' },
+                    ...($page.props.koalaEnabled
+                        ? [{ label: 'Importa da Koala', href: '/admin/catalog/products/import/koala' }]
+                        : []),
+                ]"
+            />
+        </template>
+    </PageHeader>
+    <Card title="Lotti di importazione" icon="list">
         <p v-if="!jobs.data.length" class="text-sm text-zinc-600">Nessun lotto disponibile.</p>
         <ul v-else class="divide-y divide-zinc-100">
             <li
@@ -39,7 +55,7 @@ const can = useAdminPermissions();
                 <div>
                     <Link
                         :href="`/admin/catalog/products/import/jobs/${job.id}`"
-                        class="font-semibold text-brand-800 hover:underline"
+                        class="font-semibold text-mare-800 hover:underline"
                     >
                         {{ job.source_label || job.source }} · Lotto {{ job.id }}
                     </Link>

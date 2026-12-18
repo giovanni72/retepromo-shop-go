@@ -3,6 +3,9 @@
 
 @source '../js';
 
+/* ButtonLink removes the enabled: prefix from button hover classes at runtime. */
+@source inline("hover:bg-mare-800 hover:bg-zinc-50 hover:bg-cielo-300 hover:bg-sabbia-300 hover:bg-red-800 hover:underline");
+
 @source not '../../storage';
 
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
@@ -29,6 +32,15 @@
     & label {
         @apply text-[13px];
     }
+}
+
+/* Shared storefront components keep their brand-* classes; inside the admin they take the admin accent. */
+.admin-content {
+    --color-brand-50: #e8f4f6;
+    --color-brand-200: #b3dce3;
+    --color-brand-500: var(--color-mare-500);
+    --color-brand-600: var(--color-mare-600);
+    --color-brand-800: var(--color-mare-800);
 }
 
 @utility admin-gutter {

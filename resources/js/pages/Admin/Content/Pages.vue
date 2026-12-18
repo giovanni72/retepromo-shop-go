@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageNav from '../../../components/PageNav.vue';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Badge from '../../../components/Badge.vue';
 import Card from '../../../components/Card.vue';
@@ -10,11 +14,6 @@ import type { PageBody } from '../../../types/content';
 import type { Page } from '../../../types/catalog';
 
 defineProps<{ pages: Page<PageBody>; notice?: string | null }>();
-defineOptions({
-    layout: (props: { adminLocale?: string }) => ({
-        title: props.adminLocale === 'en' ? 'Store pages' : 'Pagine del negozio',
-    }),
-});
 
 const allowed = useAdminPermissions();
 const { t, locale } = useAdminLanguage();
@@ -22,22 +21,32 @@ const { t, locale } = useAdminLanguage();
 
 <template>
     <Head :title="t('Pagine del negozio', 'Store pages')" />
-    <Link href="/admin/content/banners" class="w-fit text-sm font-medium text-brand-800 hover:underline">
-        {{ t('Gestisci i banner', 'Manage banners') }}
-    </Link>
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <Card :title="t('Pagine del negozio', 'Store pages')">
+    <PageHeader
+        :title="t('Pagine del negozio', 'Store pages')"
+        :description="
+            t(
+                'Pagine informative della vetrina, come Chi siamo o Condizioni di vendita.',
+                'Storefront information pages, such as About us or Terms of sale.',
+            )
+        "
+    >
         <template #actions>
-            <Link
-                v-if="allowed('pages.write')"
-                href="/admin/content/pages/new"
-                class="text-sm font-semibold text-brand-800 hover:underline"
-            >
+            <ButtonLink v-if="allowed('pages.write')" href="/admin/content/pages/new" icon="plus">
                 {{ t('Nuova pagina', 'New page') }}
-            </Link>
+            </ButtonLink>
         </template>
+        <template #nav>
+            <PageNav
+                :label="t('Contenuti della vetrina', 'Storefront content')"
+                :items="[
+                    { label: t('Banner della home', 'Homepage banners'), href: '/admin/content/banners' },
+                    { label: t('Pagine del negozio', 'Store pages'), href: '/admin/content/pages' },
+                ]"
+            />
+        </template>
+    </PageHeader>
+    <PageNotices :notice="notice" />
+    <Card>
         <p v-if="!pages.data.length" class="text-sm text-zinc-600">
             {{ t('Nessuna pagina configurata.', 'No pages configured.') }}
         </p>
@@ -50,7 +59,7 @@ const { t, locale } = useAdminLanguage();
                 <div class="grid min-w-0 gap-1">
                     <Link
                         :href="'/admin/content/pages/' + page.id"
-                        class="font-semibold break-words text-brand-800 hover:underline"
+                        class="font-semibold break-words text-mare-800 hover:underline"
                     >
                         {{ page.name }}
                     </Link>

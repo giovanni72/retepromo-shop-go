@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -19,7 +21,6 @@ const props = defineProps<{
     notice: string | null;
 }>();
 const path = '/admin/settings/countries';
-setLayoutProps({ title: 'Paesi abilitati' });
 const selected = ref([...(props.selected ?? [])]);
 const destinations = countryOptions(props.countries);
 const enabled = new Set(props.enabled ?? []);
@@ -28,29 +29,20 @@ const error = computed(() => props.issues?.fiscal_revision?.[0] ?? props.issues?
 
 <template>
     <Head title="Paesi abilitati" />
-    <nav aria-label="Configurazione checkout" class="flex flex-wrap gap-4 text-sm font-semibold text-brand-800">
-        <Link href="/admin/catalog/checkout-methods" class="hover:underline">Impostazioni checkout</Link>
-        <Link href="/admin/settings/shipping" class="hover:underline">Spedizioni</Link>
-        <Link href="/admin/settings/payments" class="hover:underline">Pagamenti</Link>
-    </nav>
-    <p
-        v-if="notice"
-        role="status"
-        class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900"
-    >
-        {{ notice }}
-    </p>
-    <div
-        v-if="error"
-        role="alert"
-        class="grid gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-    >
-        <p>{{ error }}</p>
-        <a v-if="issues?.fiscal_revision" :href="path" class="w-fit font-semibold underline"
-            >Riapri i paesi abilitati</a
-        >
-    </div>
-    <Card title="Destinazioni per gli ordini">
+    <PageHeader
+        title="Paesi abilitati"
+        description="Paesi in cui il negozio accetta ordini e spedisce."
+        back-href="/admin/settings?section=checkout"
+        back-label="Impostazioni checkout"
+    />
+    <PageNotices
+        :notice="notice"
+        :stale="issues?.fiscal_revision ? error : null"
+        :reload-href="path"
+        reload-label="Riapri i paesi abilitati"
+        :error="issues?.fiscal_revision ? null : error"
+    />
+    <Card title="Destinazioni per gli ordini" icon="layers">
         <form method="post" :action="path" class="grid gap-4">
             <input type="hidden" name="_method" value="PUT" />
             <input type="hidden" name="_token" :value="csrfToken" />

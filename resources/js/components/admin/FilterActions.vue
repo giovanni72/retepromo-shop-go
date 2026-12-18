@@ -19,6 +19,6 @@ const advancedOpen = defineModel<boolean>({ required: true });
             Altri filtri{{ count ? ` (${count})` : '' }}
         </Button>
         <Button type="submit" class="min-h-9! py-1!">Applica</Button>
-        <Link :href="resetHref" class="text-sm font-semibold text-brand-800 hover:underline">Azzera</Link>
+        <Link :href="resetHref" class="text-sm font-semibold text-mare-800 hover:underline">Azzera</Link>
     </div>
 </template>

@@ -3,7 +3,8 @@ import { describeModule } from '../../components/admin/moduleInfo';
 import ModuleMount, { type ModuleExtension } from '../../components/ModuleMount.vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import ModelInput from '../../components/catalog/ModelInput.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import PageHeader from '../../components/PageHeader.vue';
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
 import { toast } from '../../components/toast';
@@ -107,7 +108,6 @@ watch(
     (value) => (inventory.value = value),
 );
 
-setLayoutProps({ title: 'Moduli' });
 const can = useAdminPermissions();
 const { locale } = useAdminLanguage();
 const section = ref('modules');
@@ -297,6 +297,10 @@ async function refresh() {
     <Head title="Moduli" />
 
     <div class="grid w-full min-w-0 grid-cols-1 gap-6" :aria-busy="refreshing">
+        <PageHeader
+            title="Moduli"
+            description="Funzionalità aggiuntive del negozio: installazione, attivazione e aggiornamenti."
+        />
         <Alert v-if="refreshError" tone="error">{{ refreshError }}</Alert>
         <Alert v-if="inventory.registry === 'unconfigured'">
             Per installare i moduli configura il registro sul server.
@@ -341,7 +345,7 @@ async function refresh() {
                     v-if="operation.phase === 'failed' && inventory.retry"
                     type="button"
                     size="sm"
-                    variant="sabbia"
+                    variant="secondary"
                     icon="refresh"
                     :disabled="uploading || submitting"
                     @click="chooseRetry"
@@ -520,7 +524,7 @@ async function refresh() {
                 </div>
             </template>
             <template #panel-install>
-                <Card title="Installa o aggiorna un modulo">
+                <Card title="Installa o aggiorna un modulo" icon="box">
                     <template v-if="inventory.packages && !submission">
                         <p class="text-sm text-zinc-600">
                             Carica un pacchetto firmato fino a 128 MB. Potrai verificare versione e firmatario prima di
@@ -581,11 +585,7 @@ async function refresh() {
                 <h2 id="module-confirmation-title" class="text-lg font-semibold text-zinc-900">
                     {{ selectedRetry ? 'Riprova' : actions[selected.action] }} · {{ moduleInfo(selected.id).name }}
                 </h2>
-                <div
-                    v-if="disablingConfigurator"
-                    role="status"
-                    class="rounded-lg bg-amber-50 p-3 text-sm text-amber-950"
-                >
+                <Alert v-if="disablingConfigurator" tone="warning">
                     <p v-if="impactPending">
                         {{
                             refreshing
@@ -604,7 +604,7 @@ async function refresh() {
                             carrello.
                         </p>
                     </template>
-                </div>
+                </Alert>
                 <dl
                     v-if="packagePreview"
                     class="grid gap-3 rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700 ring-1 ring-zinc-200 ring-inset sm:grid-cols-2"
@@ -650,7 +650,9 @@ async function refresh() {
                         <Button type="submit" :disabled="submitting || impactPending">
                             {{ selectedRetry ? 'Conferma tentativo' : actions[selected.action] }}
                         </Button>
-                        <Button type="button" variant="sabbia" :disabled="submitting" @click="cancel">Annulla</Button>
+                        <Button type="button" variant="secondary" :disabled="submitting" @click="cancel"
+                            >Annulla</Button
+                        >
                     </div>
                 </form>
             </div>

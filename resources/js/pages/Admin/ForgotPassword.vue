@@ -52,7 +52,7 @@ const { t } = useAdminLanguage();
                 }}
             </Button>
         </AuthForm>
-        <Link href="/admin/reset" class="w-fit text-sm font-medium text-brand-800 hover:underline">
+        <Link href="/admin/reset" class="w-fit text-sm font-medium text-mare-800 hover:underline">
             {{ t('Usa un codice di recupero', 'Use a recovery code') }}
         </Link>
     </AdminAuthLayout>

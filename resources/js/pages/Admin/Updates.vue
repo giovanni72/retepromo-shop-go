@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
+import { Form, Head } from '@inertiajs/vue3';
+import PageHeader from '../../components/PageHeader.vue';
 
 import Badge from '../../components/Badge.vue';
 import Button from '../../components/Button.vue';
@@ -76,13 +77,13 @@ defineProps<{
     };
 }>();
 
-setLayoutProps({ title: 'Aggiornamenti' });
 const regionalDate = useRegionalDate();
 </script>
 
 <template>
     <Head title="Aggiornamenti" />
-    <Card title="Release applicativa">
+    <PageHeader title="Aggiornamenti" description="Versione installata del negozio e aggiornamenti disponibili." />
+    <Card title="Release applicativa" icon="settings">
         <template #actions>
             <Form
                 v-if="update.state !== 'disabled' && update.state !== 'unconfigured'"
@@ -90,7 +91,7 @@ const regionalDate = useRegionalDate();
                 method="post"
                 v-slot="{ processing }"
             >
-                <Button type="submit" size="sm" variant="cielo" :disabled="processing">
+                <Button type="submit" size="sm" variant="secondary" :disabled="processing">
                     {{ processing ? 'Verifica in corso…' : 'Controlla aggiornamenti' }}
                 </Button>
             </Form>
@@ -125,7 +126,7 @@ const regionalDate = useRegionalDate();
         </dl>
     </Card>
 
-    <Card v-if="update.approval || update.job" title="Installazione">
+    <Card v-if="update.approval || update.job" title="Installazione" icon="settings">
         <p v-if="update.job" aria-live="polite" class="text-sm font-semibold text-zinc-900">
             {{ phases[update.job.phase] }} · {{ update.job.proposal.version }}
         </p>

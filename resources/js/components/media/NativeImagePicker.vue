@@ -24,7 +24,7 @@ defineProps<{
                 maxlength="120"
                 class="grow"
             />
-            <Button type="submit" name="editor_action" value="image-search" variant="sabbia" formnovalidate>
+            <Button type="submit" name="editor_action" value="image-search" variant="secondary" formnovalidate>
                 Cerca immagini
             </Button>
         </div>
@@ -52,7 +52,7 @@ defineProps<{
                     type="submit"
                     name="editor_action"
                     :value="'gallery-add:' + image.id"
-                    variant="sabbia"
+                    variant="secondary"
                     size="sm"
                     formnovalidate
                     :disabled="

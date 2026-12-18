@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useForm } from '@inertiajs/vue3';
@@ -111,7 +112,7 @@ const canWrite = () => allowed('taxes.write');
 
 <template>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <Card title="Zone fiscali">
+        <Card title="Zone fiscali" icon="tag">
             <p v-if="!zones.length" class="text-sm text-zinc-600">Nessuna zona fiscale.</p>
             <ul class="divide-y divide-zinc-100">
                 <li v-for="item in zones" :key="item.id" class="flex flex-wrap justify-between gap-3 py-3 text-sm">
@@ -125,11 +126,10 @@ const canWrite = () => allowed('taxes.write');
                         </p>
                     </div>
                     <div class="flex items-start gap-2">
-                        <Button v-if="canWrite()" size="sm" variant="sabbia" @click="open(item)">Modifica</Button>
+                        <Button v-if="canWrite()" size="sm" variant="secondary" @click="open(item)">Modifica</Button>
                         <Button
                             v-if="canWrite()"
-                            size="sm"
-                            variant="sabbia"
+                            variant="danger-text"
                             :disabled="removal.processing"
                             @click="remove(item)"
                         >
@@ -138,11 +138,11 @@ const canWrite = () => allowed('taxes.write');
                     </div>
                 </li>
             </ul>
-            <p v-if="removal.errors.revision" role="alert" class="text-sm text-red-700">
+            <Alert v-if="removal.errors.revision" tone="error">
                 {{ removal.errors.revision }}
-            </p>
+            </Alert>
         </Card>
-        <Card :title="zoneID ? 'Modifica zona fiscale' : 'Nuova zona fiscale'">
+        <Card :title="zoneID ? 'Modifica zona fiscale' : 'Nuova zona fiscale'" icon="tag">
             <form ref="editor" class="grid gap-4" @submit.prevent="save">
                 <ModelInput
                     id="tax-zone-name"
@@ -173,13 +173,13 @@ const canWrite = () => allowed('taxes.write');
                             :options="[{ value: '', label: 'Seleziona un paese' }, ...available]"
                             :error="zoneForm.errors.countries"
                         />
-                        <Button variant="sabbia" :disabled="!country" @click="addCountry">Aggiungi paese</Button>
+                        <Button variant="secondary" :disabled="!country" @click="addCountry">Aggiungi paese</Button>
                     </div>
                     <ul v-if="zoneForm.countries.length" class="flex flex-wrap gap-2" aria-label="Paesi selezionati">
                         <li v-for="code in zoneForm.countries" :key="code">
                             <Button
                                 size="sm"
-                                variant="sabbia"
+                                variant="secondary"
                                 :aria-label="`Rimuovi ${countryLabels.get(code) ?? code}`"
                                 @click="zoneForm.countries = zoneForm.countries.filter((value) => value !== code)"
                                 >{{ countryLabels.get(code) ?? code }} ×</Button
@@ -201,16 +201,16 @@ const canWrite = () => allowed('taxes.write');
                         "
                         @update:model-value="selectRate(Number(item.value), $event)"
                     />
-                    <p v-if="zoneForm.errors.rules" role="alert" class="text-sm text-red-700">
+                    <Alert v-if="zoneForm.errors.rules" tone="error">
                         {{ zoneForm.errors.rules }}
-                    </p>
+                    </Alert>
                 </fieldset>
-                <p v-if="zoneForm.errors.revision" role="alert" class="text-sm text-red-700">
+                <Alert v-if="zoneForm.errors.revision" tone="error">
                     {{ zoneForm.errors.revision }}
-                </p>
+                </Alert>
                 <div class="flex flex-wrap gap-2">
                     <Button v-if="canWrite()" type="submit" :disabled="zoneForm.processing">Salva zona</Button>
-                    <Button v-if="zoneID" variant="sabbia" @click="edit()">Annulla</Button>
+                    <Button v-if="zoneID" variant="secondary" @click="edit()">Annulla</Button>
                 </div>
             </form>
         </Card>

@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { priceDisplayOptions } from '../../../types/priceDisplay';
+import FormSwitch from '../../../components/FormSwitch.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import ModuleView from '../../../components/ModuleView.vue';
 import { usePage } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
+
 const modulePage = usePage();
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue';
@@ -65,6 +69,7 @@ type Settings = {
         fiscal_revision: number;
         expected_currency: string;
     };
+    checkout?: { revision: number; guest_enabled: boolean };
     destinations?: { fiscal_revision: number; countries: string[] | null };
     module_install?: { mode: string; revision: number };
     section?: string;
@@ -88,7 +93,6 @@ const props = defineProps<{
     publicOrigin: string;
     csrfToken: string;
 }>();
-defineOptions({ layout: { title: 'Impostazioni negozio' } });
 const base = '/admin/settings';
 const draft = { ...props.current, ...props.pending };
 const sectors = [
@@ -101,7 +105,7 @@ const sectors = [
         fields: ['presentation', 'languages', 'configurator', 'artwork_required', 'quantity_layout'],
     },
     { id: 'taxes', label: 'Fiscalità', visible: !!props.current.taxes, fields: ['taxes'] },
-    { id: 'destinations', label: 'Paesi di acquisto', visible: !!props.current.destinations, fields: ['destinations'] },
+    { id: 'checkout', label: 'Checkout', visible: !!props.current.destinations, fields: ['checkout', 'destinations'] },
     { id: 'modules', label: 'Moduli', visible: !!props.current.module_install, fields: ['module_install'] },
 ];
 const fieldErrors = Object.keys(props.issues ?? {});
@@ -118,6 +122,7 @@ const tabs = sectors
     .filter(({ visible }) => visible)
     .map(({ id, label }) => ({ id, label, indicator: invalidTab?.id === id ? ('error' as const) : undefined }));
 const selectedTab = ref(invalidTab?.id ?? props.pending.section ?? tabs[0]?.id ?? 'general');
+if (selectedTab.value === 'destinations') selectedTab.value = 'checkout';
 if (!tabs.some(({ id }) => id === selectedTab.value)) selectedTab.value = tabs[0]?.id ?? 'general';
 const stale = fieldErrors.some((field) => /(?:^|\.)(?:revision|fiscal_revision|presentation_revision)$/.test(field));
 const enhanced = ref(false);
@@ -149,6 +154,8 @@ async function submitSettings(event: SubmitEvent) {
     if (form.reportValidity()) form.submit();
 }
 
+const guestEnabled = ref(draft.checkout?.guest_enabled ?? false);
+const destinations = ref([...(draft.destinations?.countries ?? [])]);
 const countries = countryOptions(props.countries);
 const noCountry = [{ value: '', label: 'Nessun paese' }, ...countries];
 const yesNo = [
@@ -253,7 +260,6 @@ const selections = reactive({
     priceMode: (props.priceModeLocked ? props.current.taxes?.price_mode : draft.taxes?.price_mode) ?? '',
     taxClass: String(draft.taxes?.default_class_id ?? ''),
 });
-const destinations = ref([...(draft.destinations?.countries ?? [])]);
 const selectedImages = reactive({
     logo_media_id: String(draft.identity?.logo_media_id ?? ''),
     favicon_media_id: String(draft.identity?.favicon_media_id ?? ''),
@@ -289,19 +295,17 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
 
 <template>
     <Head title="Impostazioni negozio" />
-    <p v-if="notice" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
-        {{ notice }}
-    </p>
-    <div
-        v-if="issues"
-        role="alert"
-        class="grid gap-1 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-    >
-        <p v-for="(messages, field) in issues" :key="field">{{ messages[0] }}</p>
-        <Link v-if="stale" :href="base + '?section=' + selectedTab" class="w-fit font-semibold underline"
-            >Riapri le impostazioni</Link
-        >
-    </div>
+    <PageHeader
+        title="Impostazioni negozio"
+        description="Identità, aspetto, catalogo, ordini e comunicazioni del negozio, divisi per sezione."
+    />
+    <PageNotices
+        :notice="notice"
+        :stale="stale ? Object.values(issues ?? {})[0]?.[0] : null"
+        :reload-href="base + '?section=' + selectedTab"
+        reload-label="Riapri le impostazioni"
+        :error="stale ? null : Object.values(issues ?? {}).map((messages) => messages[0])"
+    />
 
     <form method="post" :action="base" @submit="submitSettings" class="grid grid-cols-1 gap-6">
         <input type="hidden" name="_method" value="PUT" />
@@ -315,7 +319,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
         <Tabs v-model="selectedTab" label="Impostazioni negozio" :items="tabs" :expanded="!enhanced">
             <template #panel-general>
                 <div v-if="draft.identity && draft.regional" class="grid grid-cols-1 gap-6 2xl:grid-cols-2">
-                    <Card title="Identità e contatti" class="2xl:row-span-2">
+                    <Card title="Identità e contatti" class="2xl:row-span-2" icon="settings">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input type="hidden" name="identity[revision]" :value="draft.identity.revision" />
                             <FormInput
@@ -339,7 +343,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             />
                         </fieldset>
                     </Card>
-                    <Card title="Marchio">
+                    <Card title="Marchio" icon="box">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <div
                                 v-if="!enhanced && canUseMedia && allowGeneral"
@@ -353,7 +357,12 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                     :error="error('identity.image_query')"
                                     maxlength="180"
                                 />
-                                <Button type="submit" name="search_image" value="true" variant="cielo" formnovalidate
+                                <Button
+                                    type="submit"
+                                    name="search_image"
+                                    value="true"
+                                    variant="secondary"
+                                    formnovalidate
                                     >Cerca immagini</Button
                                 >
                             </div>
@@ -384,7 +393,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             </template>
                         </fieldset>
                     </Card>
-                    <Card title="Data e ora">
+                    <Card title="Data e ora" icon="settings">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input type="hidden" name="regional[revision]" :value="draft.regional.revision" />
                             <FormSelect
@@ -408,7 +417,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                 </div>
             </template>
             <template #panel-appearance>
-                <Card v-if="draft.presentation" title="Aspetto della vetrina">
+                <Card v-if="draft.presentation" title="Aspetto della vetrina" icon="home">
                     <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                         <FormSelect
                             v-for="field in appearance"
@@ -443,7 +452,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             stale,
                         }"
                     />
-                    <Card title="Visibilità e sezioni della home">
+                    <Card title="Visibilità e sezioni della home" icon="home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input
                                 type="hidden"
@@ -489,7 +498,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             />
                         </fieldset>
                     </Card>
-                    <Card title="Lingue della vetrina">
+                    <Card title="Lingue della vetrina" icon="home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-3">
                             <input type="hidden" name="languages[revision]" :value="draft.languages.revision" />
                             <FormSelect
@@ -520,6 +529,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                         v-for="language in textLanguages"
                         :key="language.suffix"
                         :title="'Contenuti home · ' + language.label"
+                        icon="home"
                     >
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <FormInput
@@ -537,7 +547,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                 </div>
             </template>
             <template #panel-taxes>
-                <Card v-if="draft.taxes" title="Preferenze IVA">
+                <Card v-if="draft.taxes" title="Preferenze IVA" icon="tag">
                     <fieldset :disabled="!allowTaxes || stale" class="grid gap-4 sm:grid-cols-2">
                         <input type="hidden" name="taxes[fiscal_revision]" :value="draft.taxes.fiscal_revision" />
                         <input type="hidden" name="taxes[expected_currency]" :value="draft.taxes.expected_currency" />
@@ -603,49 +613,61 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             :error="error('taxes.default_class_id')"
                         />
                     </fieldset>
-                    <Link
-                        href="/admin/settings/taxes"
-                        class="w-fit text-sm font-semibold text-brand-800 hover:underline"
+                    <Link href="/admin/settings/taxes" class="w-fit text-sm font-semibold text-mare-800 hover:underline"
                         >Apri la gestione fiscale</Link
                     >
                 </Card>
             </template>
-            <template #panel-destinations>
-                <Card v-if="draft.destinations" title="Paesi di acquisto">
-                    <fieldset :disabled="!allowGeneral || stale" class="grid gap-4">
-                        <input
-                            type="hidden"
-                            name="destinations[fiscal_revision]"
-                            :value="draft.destinations.fiscal_revision"
-                        />
-                        <p class="text-sm text-zinc-600">{{ destinations.length }} destinazioni abilitate</p>
-                        <div
-                            class="grid max-h-96 gap-3 overflow-y-auto rounded-lg border border-zinc-200 p-3 sm:grid-cols-2 lg:grid-cols-3"
-                        >
-                            <label
-                                v-for="country in countries"
-                                :key="country.value"
-                                class="flex items-start gap-2 text-sm text-zinc-900"
+            <template #panel-checkout>
+                <div class="grid gap-6">
+                    <Card v-if="draft.checkout" title="Accesso al checkout" icon="cart">
+                        <fieldset :disabled="!allowGeneral || stale">
+                            <input type="hidden" name="checkout[revision]" :value="draft.checkout.revision" />
+                            <FormSwitch
+                                v-model="guestEnabled"
+                                name="checkout[guest_enabled]"
+                                value="true"
+                                label="Consenti ordini senza account"
+                            />
+                        </fieldset>
+                    </Card>
+                    <Card v-if="draft.destinations" title="Paesi abilitati agli ordini" icon="layers">
+                        <fieldset :disabled="!allowGeneral || stale" class="grid gap-4">
+                            <input
+                                type="hidden"
+                                name="destinations[fiscal_revision]"
+                                :value="draft.destinations.fiscal_revision"
+                            />
+                            <p class="text-sm text-zinc-600">
+                                {{
+                                    destinations.length === 1
+                                        ? '1 paese selezionato'
+                                        : destinations.length + ' paesi selezionati'
+                                }}
+                            </p>
+                            <div
+                                class="grid max-h-96 gap-3 overflow-y-auto rounded-lg border border-zinc-200 p-3 sm:grid-cols-2 lg:grid-cols-3"
                             >
-                                <FormCheckbox
-                                    v-model="destinations"
-                                    name="destinations[countries][]"
-                                    :value="country.value"
-                                    class="mt-0.5"
-                                />
-                                {{ country.label }}
-                            </label>
-                        </div>
-                    </fieldset>
-                    <div class="flex flex-wrap gap-4 text-sm font-semibold text-brand-800">
-                        <Link href="/admin/settings/shipping" class="hover:underline">Spedizioni</Link>
-                        <Link href="/admin/settings/payments" class="hover:underline">Pagamenti</Link>
-                    </div>
-                </Card>
+                                <label
+                                    v-for="country in countries"
+                                    :key="country.value"
+                                    class="flex items-center gap-2 text-sm"
+                                >
+                                    <FormCheckbox
+                                        v-model="destinations"
+                                        name="destinations[countries][]"
+                                        :value="country.value"
+                                    />
+                                    {{ country.label }}
+                                </label>
+                            </div>
+                        </fieldset>
+                    </Card>
+                </div>
             </template>
             <template #panel-modules>
-                <Card v-if="draft.module_install" title="Installazione dei moduli">
-                    <fieldset :disabled="stale" class="grid max-w-lg gap-4">
+                <Card v-if="draft.module_install" title="Installazione dei moduli" icon="box">
+                    <fieldset :disabled="stale" class="grid max-w-xl gap-4">
                         <input type="hidden" name="module_install[revision]" :value="draft.module_install.revision" />
                         <FormSelect
                             id="settings-module-mode"
@@ -670,7 +692,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             hint="Serve per cambiare modalità."
                         />
                     </fieldset>
-                    <Link href="/admin/modules" class="w-fit text-sm font-semibold text-brand-800 hover:underline"
+                    <Link href="/admin/modules" class="w-fit text-sm font-semibold text-mare-800 hover:underline"
                         >Apri gestione moduli</Link
                     >
                 </Card>

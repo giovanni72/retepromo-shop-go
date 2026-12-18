@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
+import { Form, Head } from '@inertiajs/vue3';
+import PageHeader from '../../components/PageHeader.vue';
 import { ref, watch } from 'vue';
 
 import Button from '../../components/Button.vue';
@@ -21,7 +22,6 @@ type Operation = {
 
 const props = defineProps<{ events: Page<Operation>; area: string }>();
 const title = 'Registro operazioni';
-setLayoutProps({ title });
 const date = useRegionalDate();
 const area = ref(props.area);
 watch(
@@ -86,13 +86,14 @@ const resources: Record<string, string> = {
 
 <template>
     <Head :title="title" />
+    <PageHeader :title="title" description="Modifiche eseguite dagli amministratori, filtrabili per area." />
     <Card>
         <Form action="/admin/operations" method="get" class="flex flex-wrap items-end gap-3" v-slot="{ processing }">
             <FormSelect id="operations-area" v-model="area" name="area" label="Area" :options="areas" />
             <Button type="submit" :disabled="processing">Filtra</Button>
         </Form>
     </Card>
-    <Card title="Operazioni registrate">
+    <Card title="Operazioni registrate" icon="list">
         <p v-if="!events.data.length" class="text-sm text-zinc-600">Nessuna operazione per questa selezione.</p>
         <ol v-else class="divide-y divide-zinc-100" aria-label="Operazioni registrate">
             <li

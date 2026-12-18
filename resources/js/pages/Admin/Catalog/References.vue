@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -26,7 +29,6 @@ type Entry = {
     english: { name: string; description: string } | null;
 };
 const props = defineProps<{ references: CatalogReferences; entries: Record<Kind, Entry[]> }>();
-setLayoutProps({ title: 'Categorie, marchi e IVA' });
 const can = useAdminPermissions();
 const kind = ref<Kind>(can('categories.write') ? 'categories' : 'brands');
 const selected = ref<number>();
@@ -103,23 +105,26 @@ function parents() {
 
 <template>
     <Head title="Categorie, marchi e IVA" />
-    <div class="flex flex-wrap gap-4 text-sm font-semibold text-brand-800">
-        <Link v-if="can('products.read')" href="/admin/catalog/products" class="hover:underline"
-            >Torna ai prodotti</Link
-        >
-        <Link
-            v-if="$page.props.koalaEnabled && writable.length"
-            href="/admin/catalog/references/import/koala"
-            class="hover:underline"
-            >Importa da Koala</Link
-        >
-    </div>
+    <PageHeader
+        title="Categorie, marchi e IVA"
+        description="Riepilogo delle voci di riferimento del catalogo e delle classi IVA collegate."
+    >
+        <template #actions>
+            <ButtonLink
+                v-if="$page.props.koalaEnabled && writable.length"
+                href="/admin/catalog/references/import/koala"
+                variant="secondary"
+                >Importa da Koala</ButtonLink
+            >
+        </template>
+    </PageHeader>
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
         <div class="grid gap-4 sm:grid-cols-2">
             <Card
                 v-for="group in kinds"
                 :key="group.value"
                 :title="group.value === 'categories' ? 'Categorie' : 'Marchi'"
+                icon="box"
             >
                 <p v-if="!entries[group.value as Kind].length" class="text-sm text-zinc-600">Nessuna voce.</p>
                 <ul v-else class="divide-y divide-zinc-100 text-sm">
@@ -148,12 +153,11 @@ function parents() {
                             Sottocategoria di {{ categoryNames.get(entry.parent_id) }}
                         </p>
                         <div v-if="can(group.value + '.write')" class="flex gap-2">
-                            <Button size="sm" variant="sabbia" @click="edit(group.value as Kind, entry)"
+                            <Button size="sm" variant="secondary" @click="edit(group.value as Kind, entry)"
                                 >Modifica</Button
                             >
                             <Button
-                                size="sm"
-                                variant="sabbia"
+                                variant="danger-text"
                                 :disabled="removal.processing"
                                 @click="remove(group.value as Kind, entry)"
                                 >Elimina</Button
@@ -162,12 +166,12 @@ function parents() {
                     </li>
                 </ul>
             </Card>
-            <p v-if="removal.errors.reference" class="text-sm text-red-700 sm:col-span-2" role="alert">
+            <Alert v-if="removal.errors.reference" class="sm:col-span-2" tone="error">
                 {{ removal.errors.reference }}
-            </p>
-            <Card v-if="can('taxes.read')" title="Classi fiscali" class="sm:col-span-2">
+            </Alert>
+            <Card v-if="can('taxes.read')" title="Classi fiscali" icon="tag" class="sm:col-span-2">
                 <template #actions>
-                    <Link href="/admin/catalog/taxes" class="text-sm font-semibold text-brand-800 hover:underline"
+                    <Link href="/admin/catalog/taxes" class="text-sm font-semibold text-mare-800 hover:underline"
                         >Gestisci fiscalità</Link
                     >
                 </template>
@@ -176,7 +180,7 @@ function parents() {
                 </ul>
             </Card>
         </div>
-        <Card v-if="writable.length" :title="selected ? 'Modifica voce' : 'Nuova voce'" class="self-start">
+        <Card v-if="writable.length" :title="selected ? 'Modifica voce' : 'Nuova voce'" icon="box" class="self-start">
             <form class="flex flex-col gap-4" @submit.prevent="save">
                 <FormSelect
                     id="kind"
@@ -237,18 +241,14 @@ function parents() {
                         />
                         <span>Logo dalla libreria</span>
                     </div>
-                    <p
-                        v-if="form.logo_key.startsWith('media:') && form.errors.logo_key"
-                        role="alert"
-                        class="text-sm text-red-700"
-                    >
+                    <Alert v-if="form.logo_key.startsWith('media:') && form.errors.logo_key" tone="error">
                         {{ form.errors.logo_key }}
-                    </p>
+                    </Alert>
                     <div class="flex flex-wrap gap-2">
-                        <Button v-if="can('media.read')" size="sm" variant="sabbia" @click="logoPicker = true"
+                        <Button v-if="can('media.read')" size="sm" variant="secondary" @click="logoPicker = true"
                             >Scegli dalla libreria</Button
                         >
-                        <Button v-if="form.logo_key" size="sm" variant="sabbia" @click="form.logo_key = ''"
+                        <Button v-if="form.logo_key" size="sm" variant="secondary" @click="form.logo_key = ''"
                             >Rimuovi logo</Button
                         >
                     </div>
@@ -298,7 +298,7 @@ function parents() {
                 <label class="flex items-center gap-2 text-sm"><FormCheckbox v-model="form.active" /> Attiva</label>
                 <div class="flex flex-wrap gap-2">
                     <Button type="submit" :disabled="form.processing">Salva voce</Button>
-                    <Button v-if="selected" variant="sabbia" @click="edit(kind)">Annulla</Button>
+                    <Button v-if="selected" variant="secondary" @click="edit(kind)">Annulla</Button>
                 </div>
             </form>
         </Card>

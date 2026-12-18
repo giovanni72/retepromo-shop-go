@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRegionalDate } from '../../../composables/regionalDate';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 
 import Card from '../../../components/Card.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
@@ -10,15 +11,17 @@ import type { Page } from '../../../types/catalog';
 type Entry = { revision: number; name_it: string; color: string; admin_id: number | null; created_at: string };
 const props = defineProps<{ orderID: number; history: Page<Entry> }>();
 const title = 'Cronologia stati · Ordine #' + props.orderID;
-setLayoutProps({ title });
 const regionalDate = useRegionalDate();
 </script>
 <template>
     <Head :title="title" />
-    <Link :href="'/admin/orders/' + orderID" class="w-fit text-sm font-medium text-brand-800 hover:underline"
-        >← Ordine #{{ orderID }}</Link
-    >
-    <Card title="Cronologia degli stati">
+    <PageHeader
+        title="Cronologia stati"
+        :back-href="'/admin/orders/' + orderID"
+        :back-label="'Ordine #' + orderID"
+        description="Ogni cambio di stato dell’ordine, con data e operatore."
+    />
+    <Card title="Cronologia degli stati" icon="list">
         <p v-if="!history.data.length" class="text-sm text-zinc-600">Nessun cambio di stato registrato.</p>
         <ol v-else class="divide-y divide-zinc-100">
             <li

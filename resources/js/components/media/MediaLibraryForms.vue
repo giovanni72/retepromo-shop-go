@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Alert from '../Alert.vue';
 import FormSelect from '../FormSelect.vue';
 import FormCheckbox from '../FormCheckbox.vue';
 import CatalogPager from '../catalog/CatalogPager.vue';
@@ -90,13 +91,9 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
         </Link>
     </nav>
 
-    <ul
-        v-if="errorMessages.length"
-        role="alert"
-        class="grid gap-1 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-    >
-        <li v-for="(message, index) in errorMessages" :key="index">{{ message }}</li>
-    </ul>
+    <Alert v-if="errorMessages.length" tone="error">
+        <p v-for="(message, index) in errorMessages" :key="index">{{ message }}</p>
+    </Alert>
 
     <form method="get" :action="path" class="flex flex-wrap items-end gap-3">
         <input v-if="filter.trash" type="hidden" name="trash" value="true" />

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
-import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import PageNotices from '../../../components/PageNotices.vue';
+import PageHeader from '../../../components/PageHeader.vue';
 import { ref } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
@@ -35,7 +37,6 @@ const titles = {
     zones: { plural: 'Zone fiscali', create: 'Nuova zona fiscale' },
 };
 const title = titles[props.directory];
-setLayoutProps({ title: title.plural });
 const can = useAdminPermissions();
 const status = ref(props.filters.status);
 const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
@@ -43,19 +44,18 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
 
 <template>
     <Head :title="title.plural" />
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <TaxNav :current="directory" />
-        <ButtonLink v-if="can('taxes.write')" :href="path + '/new' + querySuffix" icon="plus">
-            {{ title.create }}
-        </ButtonLink>
-    </div>
-    <p
-        v-if="notice"
-        role="status"
-        class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900"
+    <PageHeader
+        :title="title.plural"
+        description="Voci fiscali usate per calcolare l’IVA su prodotti, spedizioni e pagamenti."
     >
-        {{ notice }}
-    </p>
+        <template #actions>
+            <ButtonLink v-if="can('taxes.write')" :href="path + '/new' + querySuffix" icon="plus">
+                {{ title.create }}
+            </ButtonLink>
+        </template>
+        <template #nav><TaxNav :current="directory" /></template>
+    </PageHeader>
+    <PageNotices :notice="notice" />
     <Card>
         <form
             method="get"
@@ -77,11 +77,11 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
             />
             <div class="flex min-h-11 items-center gap-3">
                 <Button type="submit">Filtra</Button>
-                <Link :href="path" class="text-sm font-semibold text-brand-800 hover:underline">Azzera</Link>
+                <Link :href="path" class="text-sm font-semibold text-mare-800 hover:underline">Azzera</Link>
             </div>
         </form>
     </Card>
-    <Card :title="title.plural">
+    <Card :title="title.plural" icon="tag">
         <template #actions
             ><span class="text-sm tabular-nums text-zinc-600">{{
                 rows.total === 1 ? '1 risultato' : rows.total + ' risultati'
@@ -93,7 +93,7 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
                 <div class="grid min-w-0 gap-1">
                     <Link
                         :href="path + '/' + row.id + querySuffix"
-                        class="w-fit font-semibold break-words text-brand-800 hover:underline"
+                        class="w-fit font-semibold break-words text-mare-800 hover:underline"
                         >{{ row.name }}</Link
                     >
                     <p class="text-sm text-zinc-600">

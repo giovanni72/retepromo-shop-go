@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import PageHeader from '../../../components/PageHeader.vue';
 import { ref, watch } from 'vue';
 
 import Button from '../../../components/Button.vue';
@@ -60,7 +62,6 @@ const props = defineProps<{
     preview: { kind: string; locale: string; subject: string; text: string; html: string };
 }>();
 
-setLayoutProps({ title: 'Email' });
 const path = '/admin/settings/email';
 const can = useAdminPermissions();
 const regionalDate = useRegionalDate();
@@ -144,9 +145,13 @@ function templateName(value: string) {
 
 <template>
     <Head title="Email" />
+    <PageHeader
+        title="Email"
+        description="Notifiche inviate a clienti e amministratori, server di invio, anteprime e registro."
+    />
     <Tabs label="Email del negozio" :items="tabs" :model-value="tab" @update:model-value="navigate">
         <template #panel-settings>
-            <Card title="Notifiche per evento">
+            <Card title="Notifiche per evento" icon="envelope">
                 <form class="grid gap-5" @submit.prevent="save">
                     <fieldset :disabled="!can('email.write')" class="grid gap-6 lg:grid-cols-2">
                         <div class="grid content-start gap-3">
@@ -188,9 +193,9 @@ function templateName(value: string) {
                             :error="settings.errors.locale"
                         />
                     </fieldset>
-                    <p v-if="settings.errors.revision" role="alert" class="text-sm text-red-700">
+                    <Alert v-if="settings.errors.revision" tone="error">
                         {{ settings.errors.revision }}
-                    </p>
+                    </Alert>
                     <Button
                         v-if="can('email.write')"
                         type="submit"
@@ -206,7 +211,7 @@ function templateName(value: string) {
             <SMTPTransport :settings="transport" :writable="can('email.write')" />
         </template>
         <template #panel-preview>
-            <Card title="Anteprima dei messaggi">
+            <Card title="Anteprima dei messaggi" icon="envelope">
                 <form
                     class="flex flex-wrap items-end gap-3"
                     @submit.prevent="navigate('preview', { template: kind, locale: language })"
@@ -238,7 +243,7 @@ function templateName(value: string) {
                     </details>
                 </div>
             </Card>
-            <Card v-if="can('email.write') && transport.enabled" title="Invia questa anteprima">
+            <Card v-if="can('email.write') && transport.enabled" title="Invia questa anteprima" icon="envelope">
                 <form class="flex flex-wrap items-end gap-3" @submit.prevent="sendTest">
                     <ModelInput
                         id="mail-test-recipient"
@@ -250,18 +255,18 @@ function templateName(value: string) {
                         :error="test.errors.recipient"
                     />
                     <Button type="submit" :disabled="test.processing">Accoda email di prova</Button>
-                    <p
+                    <Alert
                         v-if="test.errors.key || test.errors.locale || test.errors.template"
-                        role="alert"
-                        class="basis-full text-sm text-red-700"
+                        class="basis-full"
+                        tone="error"
                     >
                         {{ test.errors.key || test.errors.locale || test.errors.template }}
-                    </p>
+                    </Alert>
                 </form>
             </Card>
         </template>
         <template #panel-log>
-            <Card title="Registro invii">
+            <Card title="Registro invii" icon="envelope">
                 <form
                     class="mb-4 flex flex-wrap items-end gap-3"
                     @submit.prevent="navigate('log', order ? { order } : {})"
@@ -287,7 +292,7 @@ function templateName(value: string) {
                         <Link
                             v-if="item.order_id && can('orders.read')"
                             :href="'/admin/orders/' + item.order_id"
-                            class="text-brand-800 hover:underline"
+                            class="text-mare-800 hover:underline"
                         >
                             Ordine #{{ item.order_id }}
                         </Link>
@@ -325,7 +330,7 @@ function templateName(value: string) {
                                 page: log.current_page,
                             }"
                             preserve-scroll
-                            class="block text-brand-800 hover:underline"
+                            class="block text-mare-800 hover:underline"
                         >
                             Tentativi ({{ item.attempts }})
                         </Link>
@@ -340,12 +345,12 @@ function templateName(value: string) {
                         </form>
                     </template>
                 </DataTable>
-                <p v-if="retry.errors.notification" role="alert" class="mt-3 text-sm text-red-700">
+                <Alert v-if="retry.errors.notification" class="mt-3" tone="error">
                     {{ retry.errors.notification }}
-                </p>
+                </Alert>
                 <CatalogPager :page="log" label="Pagine del registro invii" />
             </Card>
-            <Card v-if="selected" title="Tentativi di invio">
+            <Card v-if="selected" title="Tentativi di invio" icon="envelope">
                 <p v-if="!attempts?.length" class="text-sm text-zinc-600">Nessun dettaglio disponibile.</p>
                 <ul v-else class="divide-y divide-zinc-100 text-sm">
                     <li v-for="attempt in attempts" :key="attempt.number" class="flex flex-wrap gap-x-3 py-2">
