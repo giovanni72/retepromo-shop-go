@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
-import { Form, Link, router } from '@inertiajs/vue3';
+import { Form, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import Button from '../../../components/Button.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
@@ -54,11 +54,21 @@ const title = computed(() =>
         ? text(`Risultati per «${props.filters.q}»`, `Results for “${props.filters.q}”`)
         : heading.value?.name || text('Prodotti', 'Products'),
 );
-const children = computed(() =>
-    props.categories.filter((item) =>
-        props.scope === 'category' ? item.parent_slug === props.selectedCategory?.slug : item.depth === 0,
-    ),
+const shared = usePage();
+const navigation = computed(() => shared.props.catalogNavigation);
+const subcategories = computed(() =>
+    props.scope === 'category'
+        ? props.categories.filter((item) => item.parent_slug === props.selectedCategory?.slug)
+        : [],
 );
+const brandChoices = computed(() => {
+    const current = props.selectedBrand;
+    if (props.scope !== 'brand' || !current) return props.brands;
+    const listed = navigation.value?.brands ?? [];
+    // The menu lists a limited number of brands, so the current one may be missing.
+    const brands = listed.some((item) => item.slug === current.slug) ? listed : [current, ...listed];
+    return brands.map(({ name, slug }) => ({ name, slug, depth: 0 }));
+});
 const bySlug = computed(() => new Map(props.categories.map((item) => [item.slug, item])));
 // The chosen category and everything above it, from the top level down.
 const categoryTrail = computed(() => {
@@ -80,6 +90,11 @@ function categoryUrl(slug: string) {
     const query = listingQuery().toString();
     return path(slug ? '/catalog/' + encodeURIComponent(slug) : '/products') + (query && '?' + query);
 }
+function brandUrl(slug: string) {
+    if (props.scope !== 'brand') return listingUrl({ brand: slug });
+    const query = listingQuery().toString();
+    return path(slug ? '/brands/' + encodeURIComponent(slug) : '/products') + (query && '?' + query);
+}
 function choose(changes: Partial<CatalogFilters>) {
     Object.assign(filters.value, changes);
     apply();
@@ -89,7 +104,7 @@ function choiceName(items: TaxonomyChoice[], slug: string) {
     return items.find((item) => item.slug === slug)?.name ?? text('Selezione non disponibile', 'Unavailable selection');
 }
 const chosenCategory = computed(() => choiceName(props.categories, props.filters.category));
-const chosenBrand = computed(() => choiceName(props.brands, props.filters.brand));
+const chosenBrand = computed(() => choiceName(brandChoices.value, props.filters.brand));
 const activeFilters = computed(() => {
     const { q, category, brand, available, color } = props.filters;
     const active: { label: string; clear: Partial<CatalogFilters> }[] = [];
@@ -170,7 +185,7 @@ const views = [
             :photo="selectedBrand.logo_photo"
             slot-size="brand"
             alt=""
-            class="h-12 w-20 object-scale-down"
+            class="surface-frame h-16 w-24 object-scale-down p-2"
         />
         <div class="min-w-0">
             <h1 class="store-display text-3xl font-semibold tracking-tight text-zinc-900 [overflow-wrap:anywhere]">
@@ -182,13 +197,9 @@ const views = [
         </div>
     </header>
     <CategoryBrowser
-        v-if="children.length && (scope === '' || scope === 'category')"
-        :title="
-            scope === 'category'
-                ? text('Sottocategorie', 'Subcategories')
-                : text('Sfoglia le categorie', 'Browse categories')
-        "
-        :items="children"
+        v-if="subcategories.length"
+        :title="text('Sottocategorie', 'Subcategories')"
+        :items="subcategories"
         :categories="categories"
     />
     <div class="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -267,17 +278,14 @@ const views = [
                         @select="choose({ category: $event })"
                     />
                 </FilterSection>
-                <FilterSection
-                    v-if="scope !== 'brand' && brands.length"
-                    :title="text('Marchio', 'Brand')"
-                    :value="chosenBrand"
-                >
+                <FilterSection v-if="brandChoices.length" :title="text('Marchio', 'Brand')" :value="chosenBrand">
                     <FilterList
-                        :items="brands"
+                        :items="brandChoices"
                         :selected="filters.brand"
                         :empty-label="text('Tutti i marchi', 'All brands')"
-                        :search-label="brands.length > 10 ? text('Trova un marchio', 'Find a brand') : undefined"
-                        :href="(slug) => listingUrl({ brand: slug })"
+                        :search-label="brandChoices.length > 10 ? text('Trova un marchio', 'Find a brand') : undefined"
+                        :href="brandUrl"
+                        :navigate="scope === 'brand'"
                         @select="choose({ brand: $event })"
                     />
                 </FilterSection>
