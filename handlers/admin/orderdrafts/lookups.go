@@ -26,6 +26,41 @@ type draftItem struct {
 	MinimumQuantity int    `json:"minimum_quantity"`
 	Packs           int    `json:"packs"`
 	PriceCents      int64  `json:"price_cents"`
+	Image           string `json:"image"`
+	Variant         string `json:"variant"`
+}
+
+// lineLook is what the editor shows next to a draft line. Drafts store only the
+// item's name and code, so the look always follows the current catalog.
+type lineLook struct {
+	ProductID int64  `json:"product_id"`
+	VariantID int64  `json:"variant_id"`
+	Image     string `json:"image"`
+	Variant   string `json:"variant"`
+}
+
+const itemImage = "COALESCE('/catalog-media/' || p.media_id || '/original', p.image_key, '') AS image"
+
+const variantLabel = `COALESCE((SELECT string_agg(o.name || ' ' || ov.name, ' · ' ORDER BY po.position)
+	FROM catalog_variant_values vv JOIN catalog_option_values ov ON ov.id = vv.value_id
+	JOIN catalog_options o ON o.id = ov.option_id
+	JOIN catalog_product_options po ON po.option_id = o.id AND po.product_id = v.product_id
+	WHERE vv.variant_id = v.id), '') AS variant`
+
+func lineLooks(ctx context.Context, lines []checkout.DraftLine) ([]lineLook, error) {
+	if len(lines) == 0 {
+		return []lineLook{}, nil
+	}
+	products, variants := make([]int64, len(lines)), make([]int64, len(lines))
+	for i, line := range lines {
+		products[i], variants[i] = line.ProductID, line.VariantID
+	}
+	simple := db.Table("catalog_products AS p").WhereIn("p.id", products).
+		SelectRaw("p.id AS product_id, 0::bigint AS variant_id, '' AS variant").SelectRaw(itemImage)
+	variable := db.Table("catalog_variants AS v").Join("catalog_products AS p", "p.id", "=", "v.product_id").WhereIn("v.id", variants).
+		SelectRaw("p.id AS product_id, v.id AS variant_id").SelectRaw(variantLabel).
+		SelectRaw(itemImage)
+	return simple.UnionAll(variable).Get[lineLook](ctx)
 }
 
 func Customers(r *web.Request) *web.Response {
@@ -75,10 +110,12 @@ func searchItems(ctx context.Context, term string) ([]draftItem, error) {
 	products := db.Table("catalog_products AS p").WhereIn("p.id", available)
 	simple := products.WhereRaw("(p.name ILIKE ? OR p.model ILIKE ?)", search, search).
 		WhereNotExists(db.Table("catalog_product_options AS o").WhereColumn("o.product_id", "=", "p.id")).
-		SelectRaw("p.id AS product_id, 0::bigint AS variant_id, p.name, p.model AS code, p.minimum_quantity, p.packs, p.price_cents")
+		SelectRaw("p.id AS product_id, 0::bigint AS variant_id, p.name, p.model AS code, p.minimum_quantity, p.packs, p.price_cents, '' AS variant").
+		SelectRaw(itemImage)
 	variable := products.Join("catalog_variants AS v", "v.product_id", "=", "p.id").WhereEq("v.active", true).
 		WhereRaw("(p.name ILIKE ? OR p.model ILIKE ? OR v.sku ILIKE ?)", search, search, search).
-		SelectRaw("p.id AS product_id, v.id AS variant_id, p.name, v.sku AS code, p.minimum_quantity, p.packs, v.price_cents")
+		SelectRaw("p.id AS product_id, v.id AS variant_id, p.name, v.sku AS code, p.minimum_quantity, p.packs, v.price_cents").
+		SelectRaw(variantLabel).SelectRaw(itemImage)
 	return db.TableSub(simple.UnionAll(variable), "sellable").OrderBy("name").OrderBy("code").Limit(24).Get[draftItem](ctx)
 }
 

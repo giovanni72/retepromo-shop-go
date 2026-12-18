@@ -21,6 +21,7 @@ import { buttonBase, buttonClasses, type ButtonStyle } from '../../../components
 import EditorLayout from '../../../components/EditorLayout.vue';
 import Icon from '../../../components/Icon.vue';
 import OrderItems from '../../../components/admin/OrderItems.vue';
+import OrderParties from '../../../components/admin/OrderParties.vue';
 import OrderProgress from '../../../components/admin/OrderProgress.vue';
 import BankCoordinates from '../../../components/orders/BankCoordinates.vue';
 import OrderTotals from '../../../components/orders/OrderTotals.vue';
@@ -325,41 +326,6 @@ function saveNote() {
 }
 const regionalDate = useRegionalDate();
 const pieces = computed(() => props.order.snapshot.lines.reduce((sum, line) => sum + line.quantity, 0));
-const phone = computed(
-    () => props.order.snapshot.checkout_details?.contact?.account_phone || props.order.snapshot.address.phone,
-);
-function joined(...parts: (string | undefined)[]) {
-    return parts.filter(Boolean).join(' ');
-}
-function addressLines(address: Record<string, string>, kind: 'shipping' | 'billing') {
-    const field = (name: string) => address[kind + '_' + name];
-    return [
-        joined(field('street'), field('number')),
-        field('extra') ?? '',
-        joined(field('postal'), field('city'), field('region') && `(${field('region')})`, field('country')),
-    ];
-}
-const delivery = computed(() => {
-    const address = props.order.snapshot.address;
-    return [
-        address.shipping_company ?? '',
-        joined(address.recipient_first_name, address.recipient_last_name),
-        ...addressLines(address, 'shipping'),
-        address.phone && address.phone !== phone.value ? 'Tel. ' + address.phone : '',
-    ].filter(Boolean);
-});
-const billing = computed(() => {
-    const data = props.order.snapshot.billing ?? {};
-    return [
-        data.billing_company ?? '',
-        joined(data.billing_first_name, data.billing_last_name),
-        ...addressLines(data, 'billing'),
-        data.vat_id ? 'Partita IVA ' + data.vat_id : '',
-        data.tax_id ? 'Codice fiscale ' + data.tax_id : '',
-        data.recipient_code ? 'Codice destinatario ' + data.recipient_code : '',
-        data.pec ? 'PEC ' + data.pec : '',
-    ].filter(Boolean);
-});
 const stepDates = computed(() => {
     const date = (action: Event['action']) => props.events.data.find((event) => event.action === action)?.created_at;
     return { preparation: date('preparation'), shipment: date('shipment'), delivery: date('delivery') };
@@ -448,42 +414,12 @@ const canWrite = () => allowed('orders.write');
                 </li>
             </ul>
         </Card>
-        <div class="grid items-start gap-6 md:grid-cols-2">
-            <Card title="Cliente" icon="users">
-                <div class="grid gap-1 text-sm">
-                    <p class="font-semibold text-zinc-900">{{ order.snapshot.name }}</p>
-                    <a
-                        :href="'mailto:' + order.snapshot.email"
-                        class="w-fit wrap-anywhere text-mare-800 hover:underline"
-                        >{{ order.snapshot.email }}</a
-                    >
-                    <a v-if="phone" :href="'tel:' + phone" class="w-fit text-mare-800 hover:underline">{{ phone }}</a>
-                    <p v-if="order.snapshot.group_name" class="text-zinc-600">Gruppo {{ order.snapshot.group_name }}</p>
-                </div>
-                <section v-if="billing.length" class="grid gap-1 border-t border-zinc-100 pt-3 text-sm">
-                    <h3 class="font-semibold text-zinc-900">Fatturazione</h3>
-                    <p v-for="line in billing" :key="line" class="wrap-anywhere">{{ line }}</p>
-                </section>
-                <p v-if="receiptStatus" class="border-t border-zinc-100 pt-3 text-sm">
-                    Riepilogo via email · {{ receiptStatus }}
-                </p>
-            </Card>
-            <Card title="Consegna" icon="home">
-                <div class="grid gap-1 text-sm">
-                    <p class="font-semibold text-zinc-900">{{ order.snapshot.shipping.name }}</p>
-                    <p v-for="line in delivery" :key="line" class="wrap-anywhere">{{ line }}</p>
-                    <p v-if="order.snapshot.shipping.instructions" class="whitespace-pre-line text-zinc-600">
-                        {{ order.snapshot.shipping.instructions }}
-                    </p>
-                </div>
-                <div v-if="order.snapshot.address.delivery_notes" class="rounded-lg bg-sabbia-200/50 px-3 py-2 text-sm">
-                    <p class="text-xs font-medium text-zinc-600">Note per la consegna</p>
-                    <p class="wrap-anywhere whitespace-pre-wrap">{{ order.snapshot.address.delivery_notes }}</p>
-                </div>
-                <div
-                    v-if="order.tracking_carrier || order.tracking_code || order.tracking_url"
-                    class="grid gap-1 border-t border-zinc-100 pt-3 text-sm"
-                >
+        <OrderParties :snapshot="order.snapshot">
+            <template v-if="receiptStatus" #customer>
+                <p class="border-t border-zinc-100 pt-3 text-sm">Riepilogo via email · {{ receiptStatus }}</p>
+            </template>
+            <template v-if="order.tracking_carrier || order.tracking_code || order.tracking_url" #delivery>
+                <div class="grid gap-1 border-t border-zinc-100 pt-3 text-sm">
                     <h3 class="font-semibold text-zinc-900">Tracciamento</h3>
                     <p class="wrap-anywhere">
                         {{ [order.tracking_carrier, order.tracking_code].filter(Boolean).join(' · ') }}
@@ -496,8 +432,8 @@ const canWrite = () => allowed('orders.write');
                         >Segui la spedizione</a
                     >
                 </div>
-            </Card>
-        </div>
+            </template>
+        </OrderParties>
         <Card title="Pagamento" icon="card">
             <dl class="grid gap-3 text-sm sm:grid-cols-3">
                 <div>

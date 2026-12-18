@@ -8,7 +8,9 @@ export type Line = {
     quantity: number | null;
     price: string;
 };
-export type Item = Omit<Line, 'quantity' | 'price'> & { minimum_quantity: number; packs: number; price_cents: number };
+export type LineLook = { product_id: number; variant_id: number; image: string; variant: string };
+export type Item = Omit<Line, 'quantity' | 'price'> &
+    LineLook & { minimum_quantity: number; packs: number; price_cents: number };
 export type Customer = { id: number; first_name: string; last_name: string; email: string };
 type SearchResult = Item | Customer;
 export async function lookup<T>(path: string): Promise<T> {

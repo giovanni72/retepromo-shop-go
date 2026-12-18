@@ -229,6 +229,8 @@ func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 	details.Lines = []checkout.DraftLine{{ItemKey: cart.ItemKey{ProductID: variableID, VariantID: variantID},
 		Quantity: 2, Price: "10,98", Name: "Articolo", Code: "EDIT-SIZE-L"}}
 	admin.PutJSON(guestDraft, map[string]any{"revision": 0, "details": details, "review": true}).AssertRedirect(guestDraft + "?review=1")
+	admin.Get(guestDraft).AssertPropCount("lineLooks", 2).AssertProp("lineLooks.1.variant_id", variantID).AssertProp("lineLooks.1.variant", "Taglia L")
+	admin.GetJSON(drafts+"/items?q=EDIT-SIZE").AssertJSONPath("0.variant", "Taglia L")
 	admin.Get(guestDraft+"?review=1").AssertProp("review.cataloguePrices.1", 1220).AssertProp("review.snapshot.totals.tax", "440")
 	publish(guestDraft, preview(guestDraft, "2440"), false)
 	guestOrder, err := db.Table("shop_orders").WhereNull("customer_id").First[checkout.Order](shop.Context())

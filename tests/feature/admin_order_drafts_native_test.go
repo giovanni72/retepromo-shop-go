@@ -47,6 +47,7 @@ func TestAdminOrderDraftNativeEditingPreservesUnsavedInput(t *testing.T) {
 	admin.Post(path, form).AssertOK().
 		AssertProp("draft.details.lines.0.product_id", productID).
 		AssertProp("draft.details.lines.0.quantity", 2).
+		AssertProp("lineLooks.0.product_id", productID).
 		AssertProp("draft.details.customer.billing_same", true)
 	admin.Get(path).AssertProp("draft.revision", 0).AssertProp("draft.details.lines", []any{})
 	shop.AssertDatabaseCount("shop_orders", 0).

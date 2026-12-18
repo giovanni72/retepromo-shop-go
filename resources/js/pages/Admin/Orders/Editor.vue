@@ -1,7 +1,14 @@
 <script setup lang="ts">
-import { type Line, type Item, type Customer, lookup, useDraftSearch } from '../../../composables/draftSearch';
+import {
+    type Line,
+    type LineLook,
+    type Item,
+    type Customer,
+    lookup,
+    useDraftSearch,
+} from '../../../composables/draftSearch';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -15,7 +22,16 @@ import ModelInput from '../../../components/catalog/ModelInput.vue';
 import CheckoutBillingFields from '../../../components/customer/CheckoutBillingFields.vue';
 import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import type { CheckoutDetails, DetailsFields } from '../../../components/customer/CheckoutDetailsForm.vue';
-import CommercialSummary from '../../../components/orders/CommercialSummary.vue';
+import OrderItems from '../../../components/admin/OrderItems.vue';
+import OrderParties from '../../../components/admin/OrderParties.vue';
+import ProductThumbnail from '../../../components/admin/ProductThumbnail.vue';
+import Badge from '../../../components/Badge.vue';
+import EmptyState from '../../../components/EmptyState.vue';
+import EditorLayout from '../../../components/EditorLayout.vue';
+import Icon from '../../../components/Icon.vue';
+import BankCoordinates from '../../../components/orders/BankCoordinates.vue';
+import OrderTotals from '../../../components/orders/OrderTotals.vue';
+import type { TabItem } from '../../../components/tabs';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useStoreMoney } from '../../../composables/storeMoney';
@@ -36,11 +52,12 @@ type Details = {
 };
 type Method = { id: number; name: string; kind: string; active: boolean; countries: string[] | null };
 
-const { money } = useStoreMoney();
+const { money, currency } = useStoreMoney();
 const { t } = useAdminLanguage();
 const allowed = useAdminPermissions();
 
 const props = defineProps<{
+    lineLooks: LineLook[];
     draft: { id: number; order_id: number | null; revision: number; details: Details };
     fields: DetailsFields;
     methods: Method[];
@@ -79,12 +96,97 @@ onMounted(() => {
 const page = usePage();
 const section = ref(props.section || 'items');
 const { searches, searchResults, searchDone, loading, lookupError, search } = useDraftSearch(props);
-const tabs = computed(() => [
-    { id: 'items', label: 'Articoli', count: form.details.lines.length },
-    { id: 'customer', label: 'Cliente' },
-    { id: 'addresses', label: 'Indirizzi' },
-    { id: 'methods', label: 'Consegna e pagamento' },
-]);
+const currencySymbol = computed(
+    () =>
+        new Intl.NumberFormat('it-IT', { style: 'currency', currency: currency.value })
+            .formatToParts(0)
+            .find((part) => part.type === 'currency')?.value ?? currency.value,
+);
+const looks = ref(new Map<string, LineLook>());
+const lookKey = (line: { product_id: number; variant_id: number }) => line.product_id + ':' + line.variant_id;
+watch(
+    () => props.lineLooks,
+    (rows) => rows.forEach((row) => looks.value.set(lookKey(row), row)),
+    { immediate: true },
+);
+// Variants of one product stay together; the index still addresses the submitted line.
+const lineGroups = computed(() => {
+    const groups = new Map<string, { line: Line; index: number }[]>();
+    form.details.lines.forEach((line, index) => {
+        const key = line.configuration_id || 'product-' + line.product_id;
+        groups.set(key, [...(groups.get(key) ?? []), { line, index }]);
+    });
+    return Array.from(groups, ([key, members]) => ({
+        key,
+        members,
+        name: members[0]!.line.name,
+        image: looks.value.get(lookKey(members[0]!.line))?.image ?? '',
+        pieces: members.reduce((sum, { line }) => sum + (line.quantity ?? 0), 0),
+    }));
+});
+const pieces = computed(() => lineGroups.value.reduce((sum, group) => sum + group.pieces, 0));
+
+function sectionOf(field: string) {
+    const name = field.replace(/^details\./, '').replace(/^customer\./, '');
+    if (name.startsWith('lines')) return 'items';
+    if (/^(contact\.|kind|locale|customer_id)/.test(name)) return 'customer';
+    if (/^(shipping\.|billing|invoice)/.test(name)) return 'addresses';
+    if (/^(shipping_|payment_|coupon)/.test(name)) return 'methods';
+    return '';
+}
+const invalidSections = computed(
+    () =>
+        new Set<string>(
+            [...Object.keys(form.errors), ...(form.isDirty ? [] : Object.keys(props.previewIssues))].map(sectionOf),
+        ),
+);
+const methodName = (id: number) => props.methods.find((method) => method.id === id)?.name ?? '';
+const sections = computed(() => {
+    const { customer, lines, shipping_id, payment_id } = form.details;
+    const { contact, shipping } = customer;
+    const words = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' ');
+    const list: (TabItem & { summary: string; done: boolean })[] = [
+        {
+            id: 'items',
+            label: 'Articoli',
+            icon: 'cart',
+            count: lines.length,
+            summary: pieces.value ? pieces.value + (pieces.value === 1 ? ' pezzo' : ' pezzi') : 'Nessun articolo',
+            done: lines.length > 0,
+        },
+        {
+            id: 'customer',
+            label: 'Cliente',
+            icon: 'users',
+            summary: words(contact.first_name, contact.last_name) || contact.email || 'Da compilare',
+            done: !!contact.email,
+        },
+        {
+            id: 'addresses',
+            label: 'Indirizzi',
+            icon: 'home',
+            summary:
+                [words(shipping.shipping_street, shipping.shipping_number), shipping.shipping_city]
+                    .filter(Boolean)
+                    .join(', ') || 'Da compilare',
+            done: !!shipping.shipping_country && !!shipping.shipping_city,
+        },
+        {
+            id: 'methods',
+            label: 'Consegna e pagamento',
+            icon: 'card',
+            summary: [methodName(shipping_id), methodName(payment_id)].filter(Boolean).join(' · ') || 'Da scegliere',
+            done: !!shipping_id && !!payment_id,
+        },
+    ];
+    return list.map((item) => ({
+        ...item,
+        indicator: invalidSections.value.has(item.id) ? ('error' as const) : undefined,
+    }));
+});
+const changedPrices = computed(() =>
+    (props.review?.snapshot.lines ?? []).filter((line) => props.review?.cataloguePrices[line.id] !== undefined),
+);
 
 function customerFields(customer: CheckoutDetails): Details['customer'] {
     return {
@@ -173,8 +275,18 @@ function includesItem(item: Item) {
         (line) => !line.configuration_id && line.product_id === item.product_id && line.variant_id === item.variant_id,
     );
 }
+function lineFields(line: Line) {
+    return [
+        { name: 'product_id', value: line.product_id },
+        { name: 'variant_id', value: line.variant_id },
+        { name: 'name', value: line.name },
+        { name: 'code', value: line.code },
+        ...(line.configuration_id ? [{ name: 'configuration_id', value: line.configuration_id }] : []),
+    ];
+}
 function addItem(item: Item) {
     if (includesItem(item)) return;
+    looks.value.set(lookKey(item), item);
     form.details.lines.push({
         product_id: item.product_id,
         variant_id: item.variant_id,
@@ -219,13 +331,37 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
 
 <template>
     <Head :title="title" />
-    <PageHeader :title="title" back-href="/admin/orders/drafts" back-label="Bozze ordini" />
-    <div v-if="!review" class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+    <PageHeader
+        :title="title"
+        back-href="/admin/orders/drafts"
+        back-label="Bozze ordini"
+        :description="
+            review
+                ? 'Controlla il preventivo: l’ordine e la giacenza si aggiornano solo con la conferma.'
+                : draft.order_id
+                  ? 'L’ordine originale resta invariato finché non confermi la revisione.'
+                  : 'La bozza diventa un ordine solo dopo la verifica e la conferma.'
+        "
+    >
+        <template #badges>
+            <Badge v-if="review" variant="cielo" dot>Da confermare</Badge>
+            <Badge v-else dot>{{ form.isDirty ? 'Modifiche da salvare' : 'Bozza' }}</Badge>
+        </template>
+        <template #actions>
+            <ButtonLink v-if="review" :href="path + '?section=' + section" variant="secondary" icon="arrow-left">
+                Torna alla bozza
+            </ButtonLink>
+            <ButtonLink v-else-if="draft.order_id" :href="'/admin/orders/' + draft.order_id" variant="secondary">
+                Apri l’ordine
+            </ButtonLink>
+        </template>
+    </PageHeader>
+    <EditorLayout v-if="!review">
         <form
             id="order-draft"
             :action="path"
             method="post"
-            class="grid min-w-0 gap-4"
+            class="grid min-w-0 gap-6"
             novalidate
             @submit.prevent="save(($event.submitter as HTMLButtonElement | null)?.name === 'review')"
         >
@@ -241,22 +377,29 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     <li v-for="message in validation" :key="message">{{ message }}</li>
                 </ul>
             </Alert>
-            <Tabs v-model="section" :items="tabs" label="Sezioni dell’ordine" :expanded="!enhanced">
+            <Tabs v-model="section" :items="sections" label="Sezioni dell’ordine" :expanded="!enhanced">
                 <template #panel-items>
-                    <div class="grid gap-4">
-                        <Card title="Aggiungi dal catalogo" icon="cart">
-                            <div class="flex flex-wrap items-end gap-3">
-                                <ModelInput
-                                    id="draft-item-search"
-                                    name="item_search"
-                                    v-model="searches.items"
-                                    label="Nome o codice articolo"
-                                    maxlength="100"
-                                    class="grow"
-                                    @keydown.enter.prevent="search('items')"
-                                />
+                    <div class="grid gap-6">
+                        <Card
+                            title="Aggiungi dal catalogo"
+                            description="Cerca per nome, modello o codice della variante."
+                            icon="search"
+                        >
+                            <div class="flex items-end gap-3">
+                                <div class="min-w-0 grow">
+                                    <ModelInput
+                                        id="draft-item-search"
+                                        name="item_search"
+                                        v-model="searches.items"
+                                        label="Nome o codice articolo"
+                                        maxlength="100"
+                                        @keydown.enter.prevent="search('items')"
+                                    />
+                                </div>
                                 <Button
                                     :type="enhanced ? 'button' : 'submit'"
+                                    variant="secondary"
+                                    icon="search"
                                     name="action"
                                     value="items"
                                     :disabled="
@@ -264,18 +407,31 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     "
                                     @click="search('items')"
                                 >
-                                    Cerca articoli
+                                    Cerca
                                 </Button>
                             </div>
-                            <ul v-if="searchResults.items.length" class="divide-y divide-zinc-100">
+                            <ul
+                                v-if="searchResults.items.length"
+                                aria-label="Articoli trovati"
+                                class="max-h-96 divide-y divide-zinc-100 overflow-y-auto rounded-lg border border-zinc-200"
+                            >
                                 <li
                                     v-for="item in searchResults.items"
                                     :key="item.product_id + ':' + item.variant_id"
-                                    class="flex items-center justify-between gap-2 py-2 text-sm"
+                                    class="flex items-center gap-3 px-3 py-2 text-sm"
                                 >
-                                    <span>{{ item.name }} · {{ item.code }} · {{ money(item.price_cents) }}</span>
+                                    <ProductThumbnail :src="item.image" :name="item.name" />
+                                    <div class="min-w-0 grow wrap-anywhere">
+                                        <p class="font-medium text-zinc-900">{{ item.name }}</p>
+                                        <p class="text-xs text-zinc-600">
+                                            {{ [item.variant, item.code].filter(Boolean).join(' · ') }}
+                                        </p>
+                                    </div>
+                                    <span class="shrink-0 tabular-nums">{{ money(item.price_cents) }}</span>
                                     <Button
                                         size="sm"
+                                        variant="secondary"
+                                        :icon="includesItem(item) ? 'check' : 'plus'"
                                         :type="enhanced ? 'button' : 'submit'"
                                         name="action"
                                         :value="'add:' + item.product_id + ':' + item.variant_id"
@@ -286,87 +442,111 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     </Button>
                                 </li>
                             </ul>
-                            <p v-else-if="searchDone.items" class="text-sm">Nessun articolo trovato.</p>
+                            <p v-else-if="searchDone.items" class="text-sm text-zinc-600">Nessun articolo trovato.</p>
                         </Card>
-                        <Card title="Articoli in bozza" icon="cart">
-                            <p v-if="!form.details.lines.length" class="text-sm">La bozza è vuota.</p>
-                            <ul v-else class="divide-y divide-zinc-100">
-                                <li
-                                    v-for="(line, index) in form.details.lines"
-                                    :key="line.product_id + ':' + line.variant_id + ':' + (line.configuration_id ?? '')"
-                                    class="grid items-end gap-3 py-3 sm:grid-cols-[1fr_6rem_10rem_auto]"
-                                >
-                                    <div class="text-sm">
-                                        <input
-                                            type="hidden"
-                                            :name="`details[lines][${index}][product_id]`"
-                                            :value="line.product_id"
-                                        />
-                                        <input
-                                            type="hidden"
-                                            :name="`details[lines][${index}][variant_id]`"
-                                            :value="line.variant_id"
-                                        />
-                                        <input
-                                            type="hidden"
-                                            :name="`details[lines][${index}][name]`"
-                                            :value="line.name"
-                                        />
-                                        <input
-                                            type="hidden"
-                                            :name="`details[lines][${index}][code]`"
-                                            :value="line.code"
-                                        />
-                                        <input
-                                            v-if="line.configuration_id"
-                                            type="hidden"
-                                            :name="`details[lines][${index}][configuration_id]`"
-                                            :value="line.configuration_id"
-                                        />
-                                        <p class="font-semibold">{{ line.name }}</p>
-                                        <p>{{ line.code }}</p>
+                        <Card
+                            title="Articoli in bozza"
+                            :description="
+                                form.details.lines.length
+                                    ? pieces + (pieces === 1 ? ' pezzo' : ' pezzi') + ' · prezzi ' + priceLabel
+                                    : undefined
+                            "
+                            icon="cart"
+                        >
+                            <EmptyState
+                                v-if="!form.details.lines.length"
+                                icon="cart"
+                                title="La bozza è vuota"
+                                description="Cerca un articolo qui sopra e aggiungilo all’ordine."
+                            />
+                            <ul v-else class="grid gap-6">
+                                <li v-for="group in lineGroups" :key="group.key" class="grid gap-3">
+                                    <div class="flex items-center gap-3">
+                                        <ProductThumbnail :src="group.image" :name="group.name" />
+                                        <div class="min-w-0">
+                                            <p class="font-semibold wrap-anywhere text-zinc-900">{{ group.name }}</p>
+                                            <p class="text-sm text-zinc-600">{{ group.pieces }} pz</p>
+                                        </div>
                                     </div>
-                                    <ModelInput
-                                        :id="'draft-quantity-' + index"
-                                        :name="`details[lines][${index}][quantity]`"
-                                        v-model="line.quantity"
-                                        type="number"
-                                        label="Quantità"
-                                        min="1"
-                                        step="1"
-                                    />
-                                    <ModelInput
-                                        :id="'draft-price-' + index"
-                                        :name="`details[lines][${index}][price]`"
-                                        v-model="line.price"
-                                        inputmode="decimal"
-                                        label="Prezzo unitario"
-                                        placeholder="Da catalogo"
-                                    />
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        :type="enhanced ? 'button' : 'submit'"
-                                        name="action"
-                                        :value="'remove:' + index"
-                                        :disabled="stale"
-                                        @click="form.details.lines.splice(index, 1)"
-                                        >Rimuovi</Button
-                                    >
+                                    <div class="rounded-lg border border-zinc-200 text-sm">
+                                        <div
+                                            class="draft-line hidden rounded-t-lg border-b border-zinc-200 bg-zinc-50 py-2 text-xs font-medium text-zinc-600 sm:grid"
+                                            aria-hidden="true"
+                                        >
+                                            <span>Variante</span>
+                                            <span>Quantità</span>
+                                            <span>Prezzo unitario</span>
+                                        </div>
+                                        <ul class="divide-y divide-zinc-100">
+                                            <li
+                                                v-for="{ line, index } in group.members"
+                                                :key="lookKey(line)"
+                                                class="draft-line grid py-2.5"
+                                            >
+                                                <div class="min-w-0 wrap-anywhere max-sm:col-span-3">
+                                                    <input
+                                                        v-for="field in lineFields(line)"
+                                                        :key="field.name"
+                                                        type="hidden"
+                                                        :name="`details[lines][${index}][${field.name}]`"
+                                                        :value="field.value"
+                                                    />
+                                                    <p class="font-medium text-zinc-900">
+                                                        {{ looks.get(lookKey(line))?.variant || 'Articolo singolo' }}
+                                                    </p>
+                                                    <p class="text-xs text-zinc-600">{{ line.code }}</p>
+                                                </div>
+                                                <ModelInput
+                                                    :id="'draft-quantity-' + index"
+                                                    :name="`details[lines][${index}][quantity]`"
+                                                    v-model="line.quantity"
+                                                    type="number"
+                                                    :label="'Quantità ' + line.code"
+                                                    hide-label
+                                                    suffix="pz"
+                                                    min="1"
+                                                    step="1"
+                                                />
+                                                <ModelInput
+                                                    :id="'draft-price-' + index"
+                                                    :name="`details[lines][${index}][price]`"
+                                                    v-model="line.price"
+                                                    inputmode="decimal"
+                                                    :label="'Prezzo unitario ' + line.code"
+                                                    hide-label
+                                                    :suffix="currencySymbol"
+                                                    placeholder="Da listino"
+                                                />
+                                                <Button
+                                                    variant="secondary"
+                                                    icon="trash"
+                                                    class="mt-1.5"
+                                                    :aria-label="'Rimuovi ' + line.code"
+                                                    :title="'Rimuovi ' + line.code"
+                                                    :type="enhanced ? 'button' : 'submit'"
+                                                    name="action"
+                                                    :value="'remove:' + index"
+                                                    :disabled="stale"
+                                                    @click="form.details.lines.splice(index, 1)"
+                                                />
+                                            </li>
+                                        </ul>
+                                    </div>
                                 </li>
                             </ul>
-                            <p v-if="form.details.lines.length" class="text-sm text-zinc-600">
-                                {{ priceLabel }}. Se lasci il prezzo vuoto, si applicano il listino attuale e gli sconti
-                                di gruppo.
+                            <p v-if="form.details.lines.length" class="flex items-start gap-2 text-sm text-zinc-600">
+                                <Icon name="info" size="md" class="mt-0.5 shrink-0" />
+                                Se lasci il prezzo vuoto, si applicano il listino attuale e gli sconti di gruppo.
                             </p>
                         </Card>
                     </div>
                 </template>
                 <template #panel-customer>
-                    <div class="grid gap-4">
+                    <div class="grid gap-6">
                         <Card
                             v-if="!draft.order_id && (allowed('customers.read') || form.details.customer_id)"
                             title="Associa un account"
+                            description="Copia i dati di un cliente registrato."
                             icon="users"
                         >
                             <div
@@ -385,17 +565,20 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     >Rimuovi associazione</Button
                                 >
                             </div>
-                            <div v-if="allowed('customers.read')" class="flex flex-wrap items-end gap-3">
-                                <ModelInput
-                                    id="draft-customer-search"
-                                    name="customer_search"
-                                    v-model="searches.customers"
-                                    label="Nome o email del cliente"
-                                    maxlength="100"
-                                    class="grow"
-                                    @keydown.enter.prevent="search('customers')"
-                                />
+                            <div v-if="allowed('customers.read')" class="flex items-end gap-3">
+                                <div class="min-w-0 grow">
+                                    <ModelInput
+                                        id="draft-customer-search"
+                                        name="customer_search"
+                                        v-model="searches.customers"
+                                        label="Nome o email del cliente"
+                                        maxlength="100"
+                                        @keydown.enter.prevent="search('customers')"
+                                    />
+                                </div>
                                 <Button
+                                    variant="secondary"
+                                    icon="search"
                                     :type="enhanced ? 'button' : 'submit'"
                                     name="action"
                                     value="customers"
@@ -405,20 +588,28 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     "
                                     @click="search('customers')"
                                 >
-                                    Cerca clienti
+                                    Cerca
                                 </Button>
                             </div>
-                            <ul v-if="searchResults.customers.length" class="divide-y divide-zinc-100">
+                            <ul
+                                v-if="searchResults.customers.length"
+                                aria-label="Clienti trovati"
+                                class="max-h-96 divide-y divide-zinc-100 overflow-y-auto rounded-lg border border-zinc-200"
+                            >
                                 <li
                                     v-for="customer in searchResults.customers"
                                     :key="customer.id"
-                                    class="flex items-center justify-between gap-2 py-2 text-sm"
+                                    class="flex items-center justify-between gap-3 px-3 py-2 text-sm"
                                 >
-                                    <span
-                                        >{{ customer.first_name }} {{ customer.last_name }} · {{ customer.email }}</span
-                                    >
+                                    <div class="min-w-0 wrap-anywhere">
+                                        <p class="font-medium text-zinc-900">
+                                            {{ customer.first_name }} {{ customer.last_name }}
+                                        </p>
+                                        <p class="text-xs text-zinc-600">{{ customer.email }}</p>
+                                    </div>
                                     <Button
                                         size="sm"
+                                        variant="secondary"
                                         :type="enhanced ? 'button' : 'submit'"
                                         name="action"
                                         :value="'customer:' + customer.id"
@@ -431,27 +622,29 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             <p v-else-if="searchDone.customers" class="text-sm">Nessun cliente trovato.</p>
                         </Card>
                         <Card title="Contatto ordine" icon="users">
-                            <FormSelect
-                                id="draft-customer-kind"
-                                name="details[customer][kind]"
-                                label="Tipologia cliente"
-                                :model-value="form.details.customer.kind"
-                                :options="[
-                                    { value: 'private', label: 'Privato' },
-                                    { value: 'business', label: 'Azienda' },
-                                ]"
-                                @update:model-value="
-                                    form.details.customer.kind = $event === 'business' ? 'business' : 'private'
-                                "
-                            />
-                            <FormSelect
-                                id="draft-language"
-                                name="details[locale]"
-                                v-model="form.details.locale"
-                                :label="t('Lingua delle email al cliente', 'Customer email language')"
-                                :options="draftLanguages"
-                                :error="form.errors['details.locale'] ?? previewIssues['details.locale']?.[0]"
-                            />
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <FormSelect
+                                    id="draft-customer-kind"
+                                    name="details[customer][kind]"
+                                    label="Tipologia cliente"
+                                    :model-value="form.details.customer.kind"
+                                    :options="[
+                                        { value: 'private', label: 'Privato' },
+                                        { value: 'business', label: 'Azienda' },
+                                    ]"
+                                    @update:model-value="
+                                        form.details.customer.kind = $event === 'business' ? 'business' : 'private'
+                                    "
+                                />
+                                <FormSelect
+                                    id="draft-language"
+                                    name="details[locale]"
+                                    v-model="form.details.locale"
+                                    :label="t('Lingua delle email al cliente', 'Customer email language')"
+                                    :options="draftLanguages"
+                                    :error="form.errors['details.locale'] ?? previewIssues['details.locale']?.[0]"
+                                />
+                            </div>
                             <Button
                                 v-if="!enhanced"
                                 type="submit"
@@ -472,8 +665,8 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     </div>
                 </template>
                 <template #panel-addresses>
-                    <div class="grid gap-4">
-                        <Card title="Consegna" icon="card">
+                    <div class="grid gap-6">
+                        <Card title="Consegna" description="Destinatario e indirizzo di spedizione." icon="home">
                             <CustomerFields
                                 v-model="form.details.customer.shipping"
                                 name-scope="details[customer][shipping]"
@@ -481,7 +674,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                 :errors="errors('shipping')"
                             />
                         </Card>
-                        <Card title="Fatturazione" icon="card">
+                        <Card title="Fatturazione" icon="document">
                             <label
                                 v-if="form.details.customer.kind === 'private'"
                                 class="flex items-center gap-2 text-sm"
@@ -513,81 +706,142 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     </div>
                 </template>
                 <template #panel-methods>
-                    <Card title="Metodi e costi" icon="card">
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <FormSelect
-                                id="draft-shipping"
-                                name="details[shipping_id]"
-                                label="Metodo di consegna"
-                                :model-value="String(form.details.shipping_id)"
-                                :options="methodOptions(form.details.shipping_id, shippingKinds)"
-                                @update:model-value="changeShipping"
-                            />
-                            <ModelInput
-                                id="draft-shipping-fee"
-                                name="details[shipping_fee]"
-                                v-model="form.details.shipping_fee"
-                                :label="'Consegna · ' + priceLabel"
-                                :placeholder="freeShipping ? 'Gratuita' : 'Da metodo'"
-                                :readonly="enhanced && freeShipping"
-                                inputmode="decimal"
-                            />
-                            <FormSelect
-                                id="draft-payment"
-                                name="details[payment_id]"
-                                label="Metodo di pagamento"
-                                :model-value="String(form.details.payment_id)"
-                                :options="methodOptions(form.details.payment_id, ['bank_transfer', 'cash_on_delivery'])"
-                                @update:model-value="form.details.payment_id = Number($event ?? 0)"
-                            />
-                            <ModelInput
-                                id="draft-payment-fee"
-                                name="details[payment_fee]"
-                                v-model="form.details.payment_fee"
-                                :label="'Commissione · ' + priceLabel"
-                                placeholder="Da metodo"
-                                inputmode="decimal"
-                            />
-                            <ModelInput
-                                id="draft-coupon"
-                                name="details[coupon_code]"
-                                v-model="form.details.coupon_code"
-                                label="Coupon"
-                                :disabled="!!draft.order_id"
-                                maxlength="40"
-                            />
-                        </div>
-                    </Card>
+                    <div class="grid gap-6">
+                        <Card
+                            title="Consegna"
+                            :description="'Costo ' + priceLabel + '. Se vuoto, vale quello del metodo.'"
+                            icon="home"
+                        >
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <FormSelect
+                                    id="draft-shipping"
+                                    name="details[shipping_id]"
+                                    label="Metodo di consegna"
+                                    :model-value="String(form.details.shipping_id)"
+                                    :options="methodOptions(form.details.shipping_id, shippingKinds)"
+                                    @update:model-value="changeShipping"
+                                />
+                                <ModelInput
+                                    id="draft-shipping-fee"
+                                    name="details[shipping_fee]"
+                                    v-model="form.details.shipping_fee"
+                                    label="Costo di consegna"
+                                    :suffix="currencySymbol"
+                                    :placeholder="freeShipping ? 'Gratuita' : 'Da metodo'"
+                                    :readonly="enhanced && freeShipping"
+                                    inputmode="decimal"
+                                />
+                            </div>
+                        </Card>
+                        <Card
+                            title="Pagamento"
+                            :description="'Commissione ' + priceLabel + '. Se vuota, vale quella del metodo.'"
+                            icon="card"
+                        >
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <FormSelect
+                                    id="draft-payment"
+                                    name="details[payment_id]"
+                                    label="Metodo di pagamento"
+                                    :model-value="String(form.details.payment_id)"
+                                    :options="
+                                        methodOptions(form.details.payment_id, ['bank_transfer', 'cash_on_delivery'])
+                                    "
+                                    @update:model-value="form.details.payment_id = Number($event ?? 0)"
+                                />
+                                <ModelInput
+                                    id="draft-payment-fee"
+                                    name="details[payment_fee]"
+                                    v-model="form.details.payment_fee"
+                                    label="Commissione"
+                                    :suffix="currencySymbol"
+                                    placeholder="Da metodo"
+                                    inputmode="decimal"
+                                />
+                            </div>
+                        </Card>
+                        <Card title="Coupon" icon="tag">
+                            <div class="max-w-xl">
+                                <ModelInput
+                                    id="draft-coupon"
+                                    name="details[coupon_code]"
+                                    v-model="form.details.coupon_code"
+                                    label="Coupon"
+                                    :disabled="!!draft.order_id"
+                                    :hint="draft.order_id ? 'Il coupon dell’ordine non si può cambiare.' : undefined"
+                                    maxlength="40"
+                                />
+                            </div>
+                        </Card>
+                    </div>
                 </template>
             </Tabs>
         </form>
 
-        <aside class="xl:sticky xl:top-20">
-            <Card title="Bozza" icon="cart">
-                <Button form="order-draft" type="submit" variant="secondary" :disabled="stale || form.processing">
-                    Salva bozza
-                </Button>
+        <template #aside>
+            <Card title="Riepilogo" icon="checklist">
+                <ul class="-mx-2 grid gap-1">
+                    <li v-for="item in sections" :key="item.id">
+                        <button
+                            type="button"
+                            :disabled="!enhanced"
+                            :aria-current="section === item.id ? 'true' : undefined"
+                            class="flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left text-sm transition-colors enabled:hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-mare-600 aria-[current=true]:bg-mare-500/10"
+                            @click="section = item.id"
+                        >
+                            <span
+                                class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full"
+                                :class="
+                                    item.indicator
+                                        ? 'bg-corallo-200 text-corallo-900'
+                                        : item.done
+                                          ? 'bg-mare-600 text-white'
+                                          : 'bg-zinc-100 text-zinc-500 ring-1 ring-zinc-300 ring-inset'
+                                "
+                            >
+                                <Icon
+                                    v-if="item.indicator || item.done"
+                                    :name="item.indicator ? 'warning' : 'check'"
+                                    size="sm"
+                                />
+                            </span>
+                            <span class="grid min-w-0">
+                                <span class="font-medium text-zinc-900">{{ item.label }}</span>
+                                <span class="wrap-anywhere text-zinc-600">{{
+                                    item.indicator ? 'Contiene errori' : item.summary
+                                }}</span>
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <div class="grid gap-2 border-t border-zinc-100 pt-4">
+                    <Alert v-if="stale" tone="warning">
+                        La bozza è cambiata. <a :href="path" class="font-semibold underline">Riapri la bozza</a>
+                    </Alert>
+                    <Button
+                        form="order-draft"
+                        type="submit"
+                        name="review"
+                        value="true"
+                        :disabled="stale || form.processing"
+                    >
+                        Salva e verifica
+                    </Button>
+                    <Button form="order-draft" type="submit" variant="secondary" :disabled="stale || form.processing">
+                        Salva bozza
+                    </Button>
+                    <p class="text-xs text-zinc-600">La verifica calcola totali, sconti e disponibilità.</p>
+                </div>
                 <Button
-                    form="order-draft"
-                    type="submit"
-                    name="review"
-                    value="true"
-                    :disabled="stale || form.processing"
-                >
-                    Salva e verifica
-                </Button>
-                <Link v-if="stale" :href="path" class="text-sm font-semibold text-mare-800 hover:underline"
-                    >Riapri la bozza</Link
-                >
-                <Button
-                    v-else-if="enhanced"
-                    variant="danger"
+                    v-if="enhanced && !stale"
+                    variant="danger-text"
+                    class="justify-self-center"
                     :disabled="deletion.processing || form.processing"
                     @click="remove"
                 >
                     Elimina bozza
                 </Button>
-                <details v-else class="grid gap-2 text-sm">
+                <details v-else-if="!stale" class="grid gap-2 text-sm">
                     <summary class="cursor-pointer">Elimina bozza</summary>
                     <form :action="path" method="post" class="mt-2 grid gap-2">
                         <input type="hidden" name="_method" value="DELETE" />
@@ -604,66 +858,106 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     {{ message }}
                 </Alert>
             </Card>
-        </aside>
-    </div>
-    <section v-else class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]" aria-label="Preventivo">
-        <div class="grid min-w-0 gap-4">
-            <ButtonLink :href="path + '?section=' + section" variant="secondary" icon="arrow-left" class="w-fit">
-                Torna alla bozza
-            </ButtonLink>
-            <h2 class="text-lg font-semibold">Preventivo da confermare</h2>
-            <p class="text-sm">{{ review.snapshot.name }} · {{ review.snapshot.email }}</p>
-            <p v-if="review.snapshot.locale" class="text-sm">
-                {{ t('Lingua delle email al cliente', 'Customer email language') }} ·
-                {{ review.snapshot.locale === 'en' ? 'English' : 'Italiano' }}
-            </p>
-            <ul v-if="Object.keys(review.cataloguePrices).length" class="grid gap-1 text-sm text-zinc-700">
-                <template v-for="line in review.snapshot.lines" :key="line.id">
-                    <li v-if="review.cataloguePrices[line.id] !== undefined">
-                        {{ line.code }} · Prezzo unitario {{ money(line.unit_cents) }} · Listino
-                        {{ money(review.cataloguePrices[line.id]!) }}
-                    </li>
-                </template>
-            </ul>
-            <CommercialSummary :snapshot="review.snapshot" />
-        </div>
-        <Card title="Conferma ordine" icon="cart" class="xl:sticky xl:top-20">
-            <form
-                :action="path + '/publication'"
-                method="post"
-                class="grid gap-3"
-                @submit.prevent="publish.post(path + '/publication', { preserveScroll: true })"
-            >
-                <input type="hidden" name="_token" :value="csrfToken" />
-                <input type="hidden" name="token" :value="review.token" />
-                <ModelInput
-                    id="draft-reason"
-                    name="reason"
-                    v-model="publish.reason"
-                    label="Motivo o origine dell’ordine"
-                    maxlength="1000"
-                    required
-                    :error="publicationErrors.reason"
-                />
-                <label v-if="receiptEnabled" class="flex items-center gap-2 text-sm">
-                    <FormCheckbox v-model="publish.email" name="email" value="true" />
-                    Invia il riepilogo al cliente
-                </label>
-                <label class="flex items-center gap-2 text-sm">
-                    <FormCheckbox v-model="publish.confirm" name="confirm" value="true" required />
-                    Confermo il preventivo e l’aggiornamento della giacenza
-                </label>
-                <Alert v-for="(message, field) in publicationErrors" :key="field" tone="error">
-                    {{ message }}
-                </Alert>
-                <Button
-                    type="submit"
-                    class="justify-self-start"
-                    :disabled="publish.processing || (enhanced && !publish.confirm)"
-                >
-                    {{ draft.order_id ? 'Conferma revisione' : 'Conferma ordine' }}
-                </Button>
-            </form>
+        </template>
+    </EditorLayout>
+    <EditorLayout v-else>
+        <Card title="Articoli" icon="cart">
+            <OrderItems :snapshot="review.snapshot" :line-ids="null" />
+            <OrderTotals
+                :snapshot="review.snapshot"
+                class="w-full border-t border-zinc-200 pt-4 sm:ml-auto sm:max-w-xs"
+            />
         </Card>
-    </section>
+        <Card
+            v-if="changedPrices.length"
+            title="Prezzi diversi dal listino"
+            description="Controlla che le differenze siano volute."
+            icon="tag"
+        >
+            <ul class="divide-y divide-zinc-100 text-sm">
+                <li
+                    v-for="line in changedPrices"
+                    :key="line.id"
+                    class="flex flex-wrap justify-between gap-x-4 py-2 first:pt-0 last:pb-0"
+                >
+                    <span class="font-medium wrap-anywhere text-zinc-900">{{ line.code }}</span>
+                    <span class="tabular-nums">
+                        {{ money(line.unit_cents) }}
+                        <span class="text-zinc-600">· listino {{ money(review.cataloguePrices[line.id]!) }}</span>
+                    </span>
+                </li>
+            </ul>
+        </Card>
+        <OrderParties :snapshot="review.snapshot">
+            <template v-if="review.snapshot.locale" #customer>
+                <p class="border-t border-zinc-100 pt-3 text-sm">
+                    {{ t('Lingua delle email al cliente', 'Customer email language') }} ·
+                    {{ review.snapshot.locale === 'en' ? 'English' : 'Italiano' }}
+                </p>
+            </template>
+        </OrderParties>
+        <Card title="Pagamento" icon="card">
+            <p class="text-sm font-semibold text-zinc-900">{{ review.snapshot.payment.name }}</p>
+            <BankCoordinates v-if="review.snapshot.payment.bank" :bank="review.snapshot.payment.bank" />
+            <p v-if="review.snapshot.payment.instructions" class="text-sm whitespace-pre-line">
+                {{ review.snapshot.payment.instructions }}
+            </p>
+        </Card>
+        <template #aside>
+            <Card :title="draft.order_id ? 'Conferma revisione' : 'Conferma ordine'" icon="check">
+                <p class="flex items-baseline justify-between gap-3 text-sm">
+                    <span class="text-zinc-600">Totale</span>
+                    <strong class="text-xl tabular-nums">{{ money(review.snapshot.totals.gross) }}</strong>
+                </p>
+                <form
+                    :action="path + '/publication'"
+                    method="post"
+                    class="grid gap-3"
+                    @submit.prevent="publish.post(path + '/publication', { preserveScroll: true })"
+                >
+                    <input type="hidden" name="_token" :value="csrfToken" />
+                    <input type="hidden" name="token" :value="review.token" />
+                    <ModelInput
+                        id="draft-reason"
+                        name="reason"
+                        v-model="publish.reason"
+                        label="Motivo o origine dell’ordine"
+                        hint="Resta nello storico commerciale."
+                        maxlength="1000"
+                        required
+                        :error="publicationErrors.reason"
+                    />
+                    <label v-if="receiptEnabled" class="flex items-center gap-2 text-sm">
+                        <FormCheckbox v-model="publish.email" name="email" value="true" />
+                        Invia il riepilogo al cliente
+                    </label>
+                    <label class="flex items-center gap-2 text-sm">
+                        <FormCheckbox v-model="publish.confirm" name="confirm" value="true" required />
+                        Confermo il preventivo e l’aggiornamento della giacenza
+                    </label>
+                    <Alert v-for="(message, field) in publicationErrors" :key="field" tone="error">
+                        {{ message }}
+                    </Alert>
+                    <Button type="submit" :disabled="publish.processing || (enhanced && !publish.confirm)">
+                        {{ draft.order_id ? 'Conferma revisione' : 'Conferma ordine' }}
+                    </Button>
+                </form>
+            </Card>
+        </template>
+    </EditorLayout>
 </template>
+
+<style scoped>
+.draft-line {
+    gap: 0.5rem 0.75rem;
+    padding-inline: 0.75rem;
+    align-items: center;
+    grid-template-columns: 1fr 1fr 2.5rem;
+}
+
+@media (width >= 40rem) {
+    .draft-line {
+        grid-template-columns: minmax(0, 1fr) 7rem 10rem 2.5rem;
+    }
+}
+</style>

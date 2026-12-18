@@ -104,6 +104,10 @@ func renderEditor(r *web.Request, draft checkout.AdminDraft, props inertia.Props
 			props["review"] = map[string]any{"snapshot": snapshot, "token": token, "cataloguePrices": benchmarks}
 		}
 	}
+	props["lineLooks"], err = lineLooks(r, draft.Details.V.Lines)
+	if err != nil {
+		return web.Fail(err)
+	}
 	props["draft"] = draft
 	return inertia.Render("Admin/Orders/Editor", props)
 }
