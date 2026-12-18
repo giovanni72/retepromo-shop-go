@@ -12,6 +12,7 @@ import (
 
 	"app/handlers/authforms"
 	"app/models"
+	"app/support/checkout"
 	"app/support/customerfields"
 	"app/support/customerrecords"
 	"app/support/shoplocale"
@@ -28,7 +29,29 @@ func Show(r *web.Request) *web.Response {
 	if value := profile["account_phone"]; value != "" {
 		phone = &value
 	}
+	orders, err := checkout.CustomerOrders(customer.ID).Limit(3).Get[checkout.OrderView](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	editor := customerrecords.Editor{CustomerID: customer.ID}
+	addresses, err := editor.AddressSummaries(r, customer.CustomerType)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var address *customerrecords.AddressSummary
+	if len(addresses) != 0 {
+		address = &addresses[0]
+	}
+	stored, err := editor.Billing(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var billing any
+	if stored.Revision != nil {
+		billing = policy.Visible(customerfields.Billing, customer.CustomerType, stored.Data.V)
+	}
 	return inertia.Render("Shop/Account", inertia.Props{
+		"orders": orders, "address": address, "addressCount": len(addresses), "billing": billing,
 		"csrfToken": r.Session().Token(),
 		"profile": map[string]any{
 			"firstName": profile["first_name"],

@@ -11,6 +11,7 @@ import SegmentedControl from '../SegmentedControl.vue';
 import CheckoutBillingFields from './CheckoutBillingFields.vue';
 import CustomerFields from './CustomerFields.vue';
 import type { CustomerFieldSettings, CustomerType } from '../../types/customer-fields';
+import { addressLines, billingLines, recipientFirst } from '../../composables/customerSummary';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 
 const { path, text } = useStoreLanguage();
@@ -65,10 +66,24 @@ watch(
     () => props.detailsAddress,
     (id) => (addressId.value = id ? String(id) : ''),
 );
+const mirrored = {
+    first_name: 'recipient_first_name',
+    last_name: 'recipient_last_name',
+    account_phone: 'phone',
+};
+// Suggest what the store already knows, unless these details were submitted before.
+function suggestedShipping() {
+    const { contact = {}, shipping = {} } = props.details ?? {};
+    const values: Record<string, string> = { ...shipping };
+    if (props.saved || Object.keys(props.savedErrors ?? {}).length) return values;
+    values.shipping_country ||= props.country ?? '';
+    for (const [from, to] of Object.entries(mirrored)) values[to] ||= contact[from] ?? '';
+    return values;
+}
 function initial() {
     return {
         contact: { ...props.details?.contact },
-        shipping: { shipping_country: props.country ?? '', ...props.details?.shipping } as Record<string, string>,
+        shipping: suggestedShipping(),
         billing: { ...props.details?.billing },
         kind: props.details?.kind ?? 'private',
         invoice_requested: props.details?.invoice_requested ?? false,
@@ -116,44 +131,19 @@ const recap = computed(() => {
         },
         {
             title: text('Consegna', 'Delivery'),
-            lines: [
-                line(shipping.recipient_first_name, shipping.recipient_last_name),
-                shipping.shipping_company,
-                line(shipping.shipping_street, shipping.shipping_number, shipping.shipping_extra),
-                line(
-                    shipping.shipping_postal,
-                    shipping.shipping_city,
-                    shipping.shipping_region,
-                    shipping.shipping_country,
-                ),
-                shipping.delivery_notes,
-            ],
+            lines: [...addressLines(shipping), shipping.delivery_notes],
         },
         ...(billing && (props.details?.invoice_requested || props.details?.kind === 'business')
             ? [
                   {
                       title: text('Fatturazione', 'Billing'),
-                      lines: [
-                          billing.billing_company || line(billing.billing_first_name, billing.billing_last_name),
-                          billing.vat_id,
-                          billing.tax_id,
-                      ],
+                      lines: billingLines(billing),
                   },
               ]
             : []),
     ].map((section) => ({ ...section, lines: section.lines.filter(Boolean) }));
 });
-// The recipient's phone reads better next to the name than before it.
-const shippingFields = computed(() => {
-    const settings = props.fields[form.kind].shipping;
-    const names = settings.fields.filter((field) => field.name.startsWith('recipient_'));
-    return { ...settings, fields: [...names, ...settings.fields.filter((field) => !names.includes(field))] };
-});
-const mirrored = {
-    first_name: 'recipient_first_name',
-    last_name: 'recipient_last_name',
-    account_phone: 'phone',
-};
+const shippingFields = computed(() => recipientFirst(props.fields[form.kind].shipping));
 // Most customers ship to themselves: the recipient follows the contact until it is edited.
 function setContact(contact: Record<string, string>) {
     const shipping = { ...form.shipping };

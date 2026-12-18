@@ -60,6 +60,12 @@ func (view OrderView) CustomerReceipt() OrderView {
 	return view
 }
 
+// CustomerOrders lists a customer's orders, newest first, without their snapshots.
+func CustomerOrders(customerID int64) *db.Query {
+	return WithStatus(Orders.WhereEq("customer_id", customerID).
+		Select("id", "reference", "status", "payment_status", "fulfillment_status", "gross_cents", "created_at")).OrderByDesc("id")
+}
+
 const OrderCurrency = "coalesce(nullif(snapshot->>'currency', ''), 'EUR')"
 
 func WithStatus(query *db.Query) *db.Query {

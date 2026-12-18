@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import AccountPage from '../../../components/customer/AccountPage.vue';
 import AddressEditor from '../../../components/customer/AddressEditor.vue';
+import Icon from '../../../components/Icon.vue';
 import type { CustomerFieldSettings } from '../../../types/customer-fields';
+import { recipientFirst } from '../../../composables/customerSummary';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
 const { path, text } = useStoreLanguage();
@@ -22,23 +25,25 @@ const title = computed(() =>
 </script>
 
 <template>
-    <Head :title="title" />
-    <div class="flex w-full max-w-2xl flex-col gap-4">
-        <Link
-            :href="path(fromCheckout ? '/checkout' : '/account/addresses')"
-            class="w-fit text-sm font-medium text-brand-800 hover:underline"
-            >{{
-                fromCheckout
-                    ? text('Torna al checkout', 'Back to checkout')
-                    : text('Torna agli indirizzi', 'Back to addresses')
-            }}</Link
-        >
-        <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">
-            {{ title }}
-        </h1>
+    <AccountPage section="addresses" :title="title" :csrf-token="csrfToken">
+        <template #actions>
+            <Link
+                :href="path(fromCheckout ? '/checkout' : '/account/addresses')"
+                class="flex w-fit items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline"
+            >
+                <Icon name="arrow-left" size="sm" />
+                {{
+                    fromCheckout
+                        ? text('Torna al checkout', 'Back to checkout')
+                        : text('Torna agli indirizzi', 'Back to addresses')
+                }}
+            </Link>
+        </template>
         <AddressEditor
-            v-bind="{ address, values, fieldSettings, csrfToken, draft }"
+            class="w-full max-w-2xl"
+            v-bind="{ address, values, csrfToken, draft }"
+            :field-settings="recipientFirst(fieldSettings)"
             :base-path="path(fromCheckout ? '/account/addresses?checkout=1' : '/account/addresses')"
         />
-    </div>
+    </AccountPage>
 </template>

@@ -1,87 +1,149 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
-import Button from '../../components/Button.vue';
+import ButtonLink from '../../components/ButtonLink.vue';
 import Card from '../../components/Card.vue';
-import AuthForm from '../../components/AuthForm.vue';
-import type { CustomerType } from '../../types/customer-fields';
+import AccountPage from '../../components/customer/AccountPage.vue';
+import EmptyState from '../../components/EmptyState.vue';
+import OrderList, { type OrderSummary } from '../../components/orders/OrderList.vue';
+import { addressLines, billingLines } from '../../composables/customerSummary';
 import { useStoreLanguage } from '../../composables/storeLanguage';
+import type { CustomerType } from '../../types/customer-fields';
 
-const { path, text } = useStoreLanguage();
-
-defineProps<{
+const props = defineProps<{
     profile: { firstName: string; lastName: string; email: string; phone: string | null; type: CustomerType };
+    orders: OrderSummary[];
+    address: { label: string; values: Record<string, string> } | null;
+    addressCount: number;
+    billing: Record<string, string> | null;
     csrfToken: string;
 }>();
+const { path, text } = useStoreLanguage();
+const fullName = computed(() => [props.profile.firstName, props.profile.lastName].filter(Boolean).join(' '));
+const title = computed(() =>
+    props.profile.firstName
+        ? text(`Ciao ${props.profile.firstName}`, `Hello ${props.profile.firstName}`)
+        : text('Il mio account', 'My account'),
+);
+const action = 'text-sm font-medium whitespace-nowrap text-brand-800 hover:underline';
 </script>
 
 <template>
-    <Head :title="text('Il mio account', 'My account')" />
-
-    <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">{{ text('Il mio account', 'My account') }}</h1>
-    <div class="grid w-full max-w-4xl gap-4 md:grid-cols-2">
-        <Card :title="text('I miei dati', 'My details')">
-            <template #actions>
-                <Link :href="path('/account/profile')" class="text-sm font-medium text-brand-800 hover:underline">{{
-                    text('Modifica', 'Edit')
-                }}</Link>
+    <AccountPage
+        section="overview"
+        :title="title"
+        :description="text('Qui trovi i tuoi ordini e i tuoi dati.', 'Your orders and details, all in one place.')"
+        :csrf-token="csrfToken"
+    >
+        <Card :title="text('Ultimi ordini', 'Recent orders')" icon="box">
+            <template v-if="orders.length" #actions>
+                <Link :href="path('/account/orders')" :class="action">{{ text('Vedi tutti', 'View all') }}</Link>
             </template>
-            <dl class="grid gap-4 sm:grid-cols-2">
-                <div v-if="profile.firstName || profile.lastName">
-                    <dt class="text-sm text-zinc-600">{{ text('Nome e cognome', 'Full name') }}</dt>
-                    <dd>{{ profile.firstName }} {{ profile.lastName }}</dd>
-                </div>
-                <div class="min-w-0">
-                    <dt class="text-sm text-zinc-600">Email</dt>
-                    <dd class="break-words">{{ profile.email }}</dd>
-                </div>
-                <div v-if="profile.phone">
-                    <dt class="text-sm text-zinc-600">{{ text('Telefono', 'Phone') }}</dt>
-                    <dd>{{ profile.phone }}</dd>
-                </div>
-                <div>
-                    <dt class="text-sm text-zinc-600">{{ text('Tipo di cliente', 'Customer type') }}</dt>
-                    <dd>
-                        {{ profile.type === 'business' ? text('Azienda', 'Business') : text('Privato', 'Individual') }}
-                    </dd>
-                </div>
-            </dl>
-            <div class="flex flex-wrap items-center gap-4">
-                <Link :href="path('/account/email')" class="text-sm font-medium text-brand-800 hover:underline">
-                    {{ text('Cambia email', 'Change email') }}
-                </Link>
-                <Link :href="path('/account/password')" class="text-sm font-medium text-brand-800 hover:underline">
-                    {{ text('Cambia password', 'Change password') }}
-                </Link>
-                <AuthForm :action="path('/logout')" :csrf-token="csrfToken" v-slot="{ processing }">
-                    <Button type="submit" icon="logout" variant="cielo" :disabled="processing">{{
-                        text('Esci', 'Sign out')
-                    }}</Button>
-                </AuthForm>
-            </div>
+            <OrderList v-if="orders.length" :orders="orders" />
+            <EmptyState
+                v-else
+                icon="cart"
+                :title="text('Non hai ancora effettuato ordini.', 'You haven’t placed any orders yet.')"
+                :description="text('Quando ordini, li ritrovi qui.', 'Once you order, you’ll find them here.')"
+            >
+                <ButtonLink :href="path('/products')">{{ text('Vai al catalogo', 'Browse the catalog') }}</ButtonLink>
+            </EmptyState>
         </Card>
-        <div class="grid gap-4">
-            <Card :title="text('Ordini', 'Orders')">
-                <Link
-                    :href="path('/account/orders')"
-                    class="w-fit text-sm font-medium text-brand-800 hover:underline"
-                    >{{ text('Vedi i miei ordini', 'View my orders') }}</Link
-                >
+        <div class="grid gap-6 md:grid-cols-2">
+            <Card :title="text('I miei dati', 'My details')" icon="users" class="md:col-span-2">
+                <template #actions>
+                    <Link
+                        :href="path('/account/profile')"
+                        :class="action"
+                        :aria-label="text('Modifica i miei dati', 'Edit my details')"
+                        >{{ text('Modifica', 'Edit') }}</Link
+                    >
+                </template>
+                <dl class="grid gap-4 text-sm sm:grid-cols-2">
+                    <div v-if="fullName">
+                        <dt class="text-zinc-600">{{ text('Nome e cognome', 'Full name') }}</dt>
+                        <dd class="font-medium wrap-anywhere text-zinc-900">{{ fullName }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-zinc-600">Email</dt>
+                        <dd class="font-medium wrap-anywhere text-zinc-900">{{ profile.email }}</dd>
+                    </div>
+                    <div v-if="profile.phone">
+                        <dt class="text-zinc-600">{{ text('Telefono', 'Phone') }}</dt>
+                        <dd class="font-medium text-zinc-900">{{ profile.phone }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-zinc-600">{{ text('Tipo di cliente', 'Customer type') }}</dt>
+                        <dd class="font-medium text-zinc-900">
+                            {{
+                                profile.type === 'business'
+                                    ? text('Azienda', 'Business')
+                                    : text('Privato', 'Individual')
+                            }}
+                        </dd>
+                    </div>
+                </dl>
             </Card>
-            <Card :title="text('Indirizzi di spedizione', 'Shipping addresses')">
-                <Link
-                    :href="path('/account/addresses')"
-                    class="w-fit text-sm font-medium text-brand-800 hover:underline"
-                    >{{ text('Gestisci indirizzi', 'Manage addresses') }}</Link
-                >
+            <Card :title="text('Indirizzo di consegna', 'Shipping address')" icon="home">
+                <template v-if="address" #actions>
+                    <Link :href="path('/account/addresses')" :class="action">{{
+                        addressCount > 1
+                            ? text(`Vedi tutti (${addressCount})`, `View all (${addressCount})`)
+                            : text('Gestisci', 'Manage')
+                    }}</Link>
+                </template>
+                <div v-if="address" class="grid gap-0.5 text-sm">
+                    <p class="font-semibold wrap-anywhere text-zinc-900">{{ address.label }}</p>
+                    <p v-for="line in addressLines(address.values)" :key="line" class="wrap-anywhere">{{ line }}</p>
+                </div>
+                <template v-else>
+                    <p class="text-sm text-zinc-600">
+                        {{
+                            text(
+                                'Salva un indirizzo per completare più in fretta i prossimi ordini.',
+                                'Save an address to check out faster next time.',
+                            )
+                        }}
+                    </p>
+                    <ButtonLink :href="path('/account/addresses/create')" variant="secondary" class="w-fit">{{
+                        text('Aggiungi indirizzo', 'Add address')
+                    }}</ButtonLink>
+                </template>
             </Card>
-            <Card :title="text('Dati di fatturazione', 'Billing details')">
-                <Link
-                    :href="path('/account/billing')"
-                    class="w-fit text-sm font-medium text-brand-800 hover:underline"
-                    >{{ text('Gestisci fatturazione', 'Manage billing details') }}</Link
-                >
+            <Card :title="text('Fatturazione', 'Billing')" icon="document">
+                <template v-if="billing" #actions>
+                    <Link
+                        :href="path('/account/billing')"
+                        :class="action"
+                        :aria-label="text('Modifica i dati di fatturazione', 'Edit billing details')"
+                        >{{ text('Modifica', 'Edit') }}</Link
+                    >
+                </template>
+                <div v-if="billing" class="grid gap-0.5 text-sm">
+                    <p
+                        v-for="(line, index) in billingLines(billing)"
+                        :key="line"
+                        class="wrap-anywhere"
+                        :class="{ 'font-semibold text-zinc-900': !index }"
+                    >
+                        {{ line }}
+                    </p>
+                </div>
+                <template v-else>
+                    <p class="text-sm text-zinc-600">
+                        {{
+                            text(
+                                'Aggiungi i dati di fatturazione: li useremo nei prossimi ordini.',
+                                'Add your billing details and we’ll use them for future orders.',
+                            )
+                        }}
+                    </p>
+                    <ButtonLink :href="path('/account/billing')" variant="secondary" class="w-fit">{{
+                        text('Aggiungi dati', 'Add details')
+                    }}</ButtonLink>
+                </template>
             </Card>
         </div>
-    </div>
+    </AccountPage>
 </template>

@@ -45,6 +45,6 @@ func Update(r *web.Request) *web.Response {
 	if err := editor.SaveBilling(r, form); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Dati di fatturazione salvati.")
+	inertia.Flash(r, "toast", shoplocale.Text(r, "Dati di fatturazione salvati.", "Billing details saved."))
 	return shoplocale.Redirect(r, "dashboard")
 }

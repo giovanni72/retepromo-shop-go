@@ -37,13 +37,11 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Index(r *web.Request) *web.Response {
-	query := checkout.Orders.WhereEq("customer_id", models.CurrentCustomer(r).ID).
-		Select("id", "reference", "status", "payment_status", "fulfillment_status", "gross_cents", "created_at")
-	list, err := checkout.WithStatus(query).OrderByDesc("id").Paginate[checkout.OrderView](r, r.Page(20))
+	list, err := checkout.CustomerOrders(models.CurrentCustomer(r).ID).Paginate[checkout.OrderView](r, r.Page(20))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Shop/Orders/Index", inertia.Props{"orders": list})
+	return inertia.Render("Shop/Orders/Index", inertia.Props{"orders": list, "csrfToken": r.Session().Token()})
 }
 
 func Show(r *web.Request) *web.Response {

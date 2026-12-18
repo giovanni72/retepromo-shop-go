@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 
+import Alert from '../../../components/Alert.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
+import AccountPage from '../../../components/customer/AccountPage.vue';
+import FormCheckbox from '../../../components/FormCheckbox.vue';
 import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import type { CustomerFieldSettings, CustomerType } from '../../../types/customer-fields';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
@@ -30,15 +33,13 @@ onMounted(() => (enhanced.value = true));
 </script>
 
 <template>
-    <Head :title="text('Dati di fatturazione', 'Billing details')" />
-    <div class="flex w-full max-w-2xl flex-col gap-4">
-        <Link :href="path('/account')" class="w-fit text-sm font-medium text-brand-800 hover:underline">{{
-            text('Torna al mio account', 'Back to my account')
-        }}</Link>
-        <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">
-            {{ text('Dati di fatturazione', 'Billing details') }}
-        </h1>
-        <Card>
+    <AccountPage
+        section="billing"
+        :title="text('Dati di fatturazione', 'Billing details')"
+        :description="text('Li proponiamo già compilati nel checkout.', 'We’ll fill them in for you at checkout.')"
+        :csrf-token="csrfToken"
+    >
+        <Card class="w-full max-w-2xl">
             <form
                 class="flex flex-col gap-4"
                 method="post"
@@ -49,22 +50,19 @@ onMounted(() => (enhanced.value = true));
                 <input type="hidden" name="_method" value="PUT" />
                 <input type="hidden" name="_token" :value="csrfToken" />
                 <input type="hidden" name="revision" :value="form.revision ?? ''" />
-                <p v-if="errors.revision" role="alert" class="text-sm text-red-700">{{ errors.revision }}</p>
+                <Alert v-if="errors.revision" tone="error">{{ errors.revision }}</Alert>
                 <CustomerFields v-model="form.values" v-bind="fieldSettings" name-scope="values" :errors="errors" />
-                <label v-if="customerType === 'private'" class="flex w-fit items-center gap-2 text-sm text-zinc-900">
-                    <input
-                        v-model="form.invoice_requested"
-                        type="checkbox"
-                        name="invoice_requested"
-                        value="true"
-                        class="size-4 accent-brand-800"
-                    />
-                    {{ text('Richiedi la fattura per impostazione predefinita', 'Request an invoice by default') }}
+                <label
+                    v-if="customerType === 'private'"
+                    class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-zinc-200 px-4 py-3 text-sm font-medium text-zinc-900"
+                >
+                    <FormCheckbox v-model="form.invoice_requested" name="invoice_requested" value="true" />
+                    {{ text('Richiedi sempre la fattura', 'Always request an invoice') }}
                 </label>
                 <Button type="submit" class="self-start" :disabled="form.processing">{{
                     text('Salva dati di fatturazione', 'Save billing details')
                 }}</Button>
             </form>
         </Card>
-    </div>
+    </AccountPage>
 </template>

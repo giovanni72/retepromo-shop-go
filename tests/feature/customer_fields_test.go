@@ -114,6 +114,11 @@ func TestCustomerAddressAndBillingFieldsFollowPolicyAndStayPrivate(t *testing.T)
 	shop.NewBrowser().ActingAs(&other).Get(addressURL + "/edit").AssertNotFound()
 	shop.NewBrowser().ActingAs(&other).PutJSON(addressURL, map[string]any{"revision": 0, "label": "Ufficio", "values": shipping}).AssertNotFound()
 
+	shop.Get("/account/addresses").AssertProp("addresses.0.values.shipping_street", "Via Roma")
+	shop.Get("/account").AssertProp("address.label", "Ufficio").AssertProp("address.values.shipping_city", "Milano").
+		AssertProp("addressCount", 1).AssertProp("billing", nil)
+	shop.NewBrowser().ActingAs(&other).Get("/account").AssertProp("address", nil).AssertProp("addressCount", 0)
+
 	shop.PostJSON("/account/addresses", map[string]any{"label": "Magazzino", "is_default": true, "values": shipping}).
 		AssertRedirect("/account/addresses")
 	shop.AssertDatabaseHas("customer_addresses", db.Values{"id": id, "is_default": false, "revision": 1})
@@ -136,6 +141,7 @@ func TestCustomerAddressAndBillingFieldsFollowPolicyAndStayPrivate(t *testing.T)
 		"customer_id": customer.ID, "billing_company": "Example Srl", "billing_first_name": "", "invoice_requested": true,
 		"vat_id": "12345678903", "recipient_code": "ABCDEFG", "pec": "contabilita@example.test",
 	})
+	shop.Get("/account").AssertProp("billing.billing_company", "Example Srl")
 	shop.Get("/account/billing").AssertInertia("Shop/Customer/Billing").AssertProp("values.billing_company", "Example Srl")
 	shop.NewBrowser().ActingAs(&other).Get("/account/billing").AssertInertia("Shop/Customer/Billing").
 		AssertProp("billing.revision", nil).AssertPropMissing("values.billing_company")

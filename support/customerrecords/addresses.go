@@ -26,6 +26,12 @@ type Address struct {
 	Data      db.JSON[map[string]any] `json:"-"`
 }
 
+// AddressSummary carries the fields the customer may see.
+type AddressSummary struct {
+	Address
+	Values map[string]string `json:"values"`
+}
+
 type AddressForm struct {
 	Revision  *int64                         `json:"revision"`
 	Label     string                         `json:"label"`
@@ -49,6 +55,24 @@ func (f *AddressForm) Rules() validation.Rules {
 func (editor Editor) Addresses(ctx context.Context) ([]Address, error) {
 	return models.CustomerAddresses(editor.CustomerID).
 		Select("id", "label", "is_default", "revision").OrderByDesc("is_default").OrderBy("id").Get[Address](ctx)
+}
+
+func (editor Editor) AddressSummaries(ctx context.Context, kind models.CustomerType) ([]AddressSummary, error) {
+	policy, err := editor.Policy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := models.CustomerAddresses(editor.CustomerID).
+		Select("id", "label", "is_default", "revision").SelectRaw("to_jsonb(customer_addresses) AS data").
+		OrderByDesc("is_default").OrderBy("id").Get[Address](ctx)
+	if err != nil {
+		return nil, err
+	}
+	summaries := make([]AddressSummary, len(stored))
+	for i, address := range stored {
+		summaries[i] = AddressSummary{Address: address, Values: policy.Visible(customerfields.Shipping, kind, address.Data.V)}
+	}
+	return summaries, nil
 }
 
 func (editor Editor) Address(ctx context.Context, id int64) (Address, error) {

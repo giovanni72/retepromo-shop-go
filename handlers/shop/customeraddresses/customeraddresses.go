@@ -13,7 +13,7 @@ import (
 )
 
 func Index(r *web.Request) *web.Response {
-	addresses, err := editor(r).Addresses(r)
+	addresses, err := editor(r).AddressSummaries(r, models.CurrentCustomer(r).CustomerType)
 	if err != nil {
 		return web.Fail(err)
 	}
