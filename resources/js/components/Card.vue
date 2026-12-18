@@ -25,7 +25,7 @@ withDefaults(
             class="flex items-center justify-between gap-4 border-b px-5 py-4"
             :class="tone === 'danger' ? 'border-red-100 bg-red-50/50' : 'border-zinc-100'"
         >
-            <div class="flex min-w-0 items-start gap-3">
+            <div class="flex min-w-0 gap-3" :class="description ? 'items-start' : 'items-center'">
                 <span
                     v-if="icon"
                     class="grid size-8 shrink-0 place-items-center rounded-lg ring-1"

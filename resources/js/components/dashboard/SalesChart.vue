@@ -15,10 +15,24 @@ const dateLabel = (value: string) =>
 const valueLabel = (value: bigint) =>
     props.currency ? minorMoney(value.toString(), props.currency) : integer.format(value);
 const chartTitle = computed(() => (props.currency ? `Importo degli ordini · ${props.currency}` : 'Numero di ordini'));
-const width = 900;
+const plot = ref<HTMLElement>();
+const plotWidth = ref(0);
+const width = computed(() => plotWidth.value || 900);
 const height = 180;
 const padding = 6;
 const plotHeight = height - padding * 2;
+// Rounds the axis up to an even, readable number so its midpoint is readable too.
+function axisTop(maximum: bigint) {
+    let unit = 1n;
+    while (maximum > unit * 10n) unit *= 10n;
+    return [2n, 4n, 6n, 8n, 10n].map((factor) => factor * unit).find((top) => top >= maximum)!;
+}
+function column(x: number, barWidth: number, barHeight: number) {
+    const radius = Math.min(4, barWidth / 2, barHeight);
+    const bottom = height - padding;
+    const top = bottom - barHeight;
+    return `M${x},${bottom}V${top + radius}Q${x},${top} ${x + radius},${top}H${x + barWidth - radius}Q${x + barWidth},${top} ${x + barWidth},${top + radius}V${bottom}Z`;
+}
 const chart = computed(() => {
     let maximum = 0n;
     let total = 0n;
@@ -28,19 +42,17 @@ const chart = computed(() => {
         total += value;
         return value;
     });
-    const top = maximum > 0n ? maximum + (maximum % 2n) : 2n;
-    const step = width / Math.max(1, values.length);
+    const top = axisTop(maximum);
+    const step = width.value / Math.max(1, values.length);
     const points = values.map((value, i) => ({
         x: step * (i + 0.5),
         height: value > 0n ? Math.max(1, Number(value * BigInt(plotHeight)) / Number(top)) : 0,
         value,
         date: props.dates[i]!,
     }));
-    return { top, total, points, barWidth: step * 0.56 };
+    return { top, total, points, barWidth: Math.min(step * 0.62, 40) };
 });
 const activePoint = computed(() => chart.value.points[activeIndex.value ?? -1]);
-const plot = ref<HTMLElement>();
-const plotWidth = ref(0);
 let observer: ResizeObserver | undefined;
 onMounted(() => {
     observer = new ResizeObserver(([entry]) => {
@@ -69,10 +81,12 @@ function track(event: PointerEvent) {
 </script>
 
 <template>
-    <figure class="grid min-w-0 gap-4 rounded-lg border border-zinc-200 p-4 sm:p-5">
-        <figcaption class="flex flex-wrap items-baseline justify-between gap-2">
-            <span class="text-sm font-semibold text-zinc-700">{{ chartTitle }}</span>
-            <strong class="text-lg font-semibold tabular-nums text-zinc-950">{{ valueLabel(chart.total) }}</strong>
+    <figure
+        class="grid min-w-0 gap-4 rounded-xl border border-mare-600/15 bg-linear-to-b from-mare-500/8 to-white p-4 sm:p-5"
+    >
+        <figcaption class="grid gap-1">
+            <span class="text-sm font-medium text-zinc-700">{{ chartTitle }}</span>
+            <strong class="text-3xl font-semibold tracking-tight text-zinc-950">{{ valueLabel(chart.total) }}</strong>
         </figcaption>
 
         <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
@@ -98,23 +112,28 @@ function track(event: PointerEvent) {
                 >
                     <path
                         :d="`M0,${padding}H${width} M0,${height / 2}H${width} M0,${height - padding}H${width}`"
-                        class="fill-none stroke-[#e4e8f0]"
+                        class="fill-none stroke-zinc-200"
                         vector-effect="non-scaling-stroke"
                     />
                     <rect
-                        v-for="point in chart.points"
+                        v-if="activePoint"
+                        :x="activePoint.x - width / chart.points.length / 2"
+                        :y="padding"
+                        :width="width / chart.points.length"
+                        :height="plotHeight"
+                        class="fill-mare-500/10"
+                    />
+                    <path
+                        v-for="point in chart.points.filter((point) => point.height)"
                         :key="point.date"
-                        :x="point.x - chart.barWidth / 2"
-                        :y="height - padding - point.height"
-                        :width="chart.barWidth"
-                        :height="point.height"
-                        :class="point === activePoint ? 'fill-mare-700' : 'fill-[#1d2e4e]'"
+                        :d="column(point.x - chart.barWidth / 2, chart.barWidth, point.height)"
+                        :class="point === activePoint ? 'fill-mare-800' : 'fill-mare-500'"
                     />
                 </svg>
                 <div
                     v-if="activePoint"
                     aria-hidden="true"
-                    class="pointer-events-none absolute w-max max-w-full -translate-x-1/2 rounded-md bg-[#1d2e4e] px-3 py-1.5 text-xs text-white shadow-md"
+                    class="pointer-events-none absolute w-max max-w-full -translate-x-1/2 rounded-md bg-mare-800 px-3 py-1.5 text-xs text-white shadow-md"
                     :style="{
                         left: `clamp(min(50%, 6rem), ${(activePoint.x / width) * 100}%, max(50%, 100% - 6rem))`,
                         bottom: `calc(${((activePoint.height + padding) / height) * 100}% + 6px)`,

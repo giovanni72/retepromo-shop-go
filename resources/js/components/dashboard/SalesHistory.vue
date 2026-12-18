@@ -62,7 +62,7 @@ function apply(event: SubmitEvent) {
 </script>
 
 <template>
-    <Card title="Andamento vendite">
+    <Card title="Andamento vendite" icon="trend-up">
         <form
             action="/admin"
             method="get"
