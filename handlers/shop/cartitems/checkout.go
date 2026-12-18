@@ -64,6 +64,9 @@ func renderCheckout(r *web.Request, view *checkoutDetailsView) *web.Response {
 			return shoplocale.Redirect(r, "login")
 		})
 	}
+	if customer == nil {
+		customerrecords.RememberDestination(r)
+	}
 	if customer != nil && !customer.CanUseAccount() {
 		return customerrecords.RequireAccountAccess(r, func(*web.Request) *web.Response {
 			return shoplocale.Redirect(r, "verification.notice")

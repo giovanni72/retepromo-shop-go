@@ -8,6 +8,7 @@ import (
 	"app/models"
 	"app/support/cart"
 	"app/support/checkout"
+	"app/support/customerrecords"
 	"app/support/shoplocale"
 )
 
@@ -56,6 +57,7 @@ func PlaceGuest(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Put("shop_guest_receipt", token)
+	customerrecords.ForgetDestination(r)
 	return shoplocale.Redirect(r, "checkout.receipt", "order", reference)
 }
 

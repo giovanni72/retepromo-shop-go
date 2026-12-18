@@ -5,6 +5,7 @@ import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
 import Button from '../Button.vue';
+import Alert from '../Alert.vue';
 import Card from '../Card.vue';
 import ModelInput from '../catalog/ModelInput.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
@@ -60,7 +61,8 @@ function merge() {
 <template>
     <Card
         id="unione-carrelli"
-        class="scroll-mt-24"
+        class="scroll-mt-32"
+        icon="cart"
         :title="text('Articoli ospite da unire', 'Guest items waiting to be merged')"
     >
         <p class="text-sm text-zinc-700">
@@ -71,11 +73,7 @@ function merge() {
                 )
             }}
         </p>
-        <p
-            v-if="item.hasErrors || merger.hasErrors || page.props.errors?.merge"
-            role="alert"
-            class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800"
-        >
+        <Alert v-if="item.hasErrors || merger.hasErrors || page.props.errors?.merge" tone="error">
             {{
                 item.errors.quantity ||
                 item.errors.revision ||
@@ -83,7 +81,7 @@ function merge() {
                 Object.values(merger.errors)[0] ||
                 page.props.errors?.merge
             }}
-        </p>
+        </Alert>
         <ul v-if="cart.lines.length" class="divide-y divide-zinc-200">
             <li v-for="{ first: line, ...group } in groups" :key="line.id" class="flex flex-col gap-3 py-3">
                 <div class="min-w-0">
@@ -127,7 +125,7 @@ function merge() {
                                 class="w-28"
                                 required
                             />
-                            <Button variant="sabbia" type="submit" :disabled="item.processing || merger.processing">
+                            <Button variant="secondary" type="submit" :disabled="item.processing || merger.processing">
                                 {{ text('Aggiorna', 'Update') }}
                             </Button>
                         </form>

@@ -3,7 +3,9 @@ import { Head, Link } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import Button from '../../../components/Button.vue';
+import Alert from '../../../components/Alert.vue';
 import Card from '../../../components/Card.vue';
+import Icon from '../../../components/Icon.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 import { minorMoney } from '../../../types/catalog';
 
@@ -145,15 +147,18 @@ async function pay() {
 <template>
     <Head :title="title" />
     <section class="mx-auto grid w-full max-w-xl gap-4">
-        <Link :href="receipt" class="w-fit text-sm font-semibold text-brand-800 hover:underline">
-            {{ text('← Riepilogo ordine', '← Order summary') }}
+        <Link
+            :href="receipt"
+            class="flex w-fit items-center gap-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900"
+        >
+            <Icon name="arrow-left" size="sm" />
+            {{ text('Riepilogo ordine', 'Order summary') }}
         </Link>
         <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
-        <Card>
-            <header class="flex flex-wrap items-baseline justify-between gap-3 border-b border-zinc-200 pb-3">
-                <p class="text-sm">{{ reference }}</p>
-                <p class="text-2xl font-semibold tabular-nums text-zinc-900">{{ amount }}</p>
-            </header>
+        <Card :title="text('Ordine', 'Order') + ' ' + reference" icon="card">
+            <template #actions>
+                <p class="text-xl font-semibold tabular-nums text-zinc-900">{{ amount }}</p>
+            </template>
             <p v-if="!enhanced" class="text-sm">
                 {{ text('Il modulo della carta richiede JavaScript.', 'The card form requires JavaScript.') }}
             </p>
@@ -166,31 +171,39 @@ async function pay() {
                             : text('Caricamento del modulo…', 'Loading payment form…')
                     }}
                 </p>
-                <p v-if="paymentError" role="alert" class="text-sm text-red-700">
+                <Alert v-if="paymentError" tone="error">
                     {{
                         text(
                             'Pagamento non confermato. Controlla i dati della carta e riprova.',
                             'Payment could not be confirmed. Check your card details and try again.',
                         )
                     }}
-                </p>
+                </Alert>
                 <Button
                     v-if="state === 'ready' || state === 'paying'"
                     type="submit"
-                    class="w-fit"
+                    class="min-h-12 w-full text-base"
                     :disabled="!canConfirm || state !== 'ready'"
                 >
                     {{ text('Paga', 'Pay') }} {{ amount }}
                 </Button>
             </form>
-            <p v-if="state === 'failed'" role="alert" class="text-sm text-red-700">
+            <Alert v-if="state === 'failed'" tone="error">
                 {{
                     text(
                         'Il modulo di pagamento non è disponibile. Torna al riepilogo per riprovare.',
                         'The payment form is unavailable. Return to the order summary to try again.',
                     )
                 }}
-            </p>
+            </Alert>
         </Card>
+        <p v-if="state !== 'failed'" class="text-center text-xs text-zinc-600">
+            {{
+                text(
+                    'I dati della carta sono gestiti da Stripe e non passano dal negozio.',
+                    'Your card details are handled by Stripe and never reach the store.',
+                )
+            }}
+        </p>
     </section>
 </template>

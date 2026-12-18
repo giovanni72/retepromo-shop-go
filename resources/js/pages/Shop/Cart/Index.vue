@@ -5,7 +5,12 @@ import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 
+import Alert from '../../../components/Alert.vue';
 import Button from '../../../components/Button.vue';
+import ButtonLink from '../../../components/ButtonLink.vue';
+import CheckoutSteps from '../../../components/cart/CheckoutSteps.vue';
+import EmptyState from '../../../components/EmptyState.vue';
+import Icon from '../../../components/Icon.vue';
 import Card from '../../../components/Card.vue';
 import { useStoreMoney } from '../../../composables/storeMoney';
 import PurchaseQuantity from '../../../components/catalog/PurchaseQuantity.vue';
@@ -35,6 +40,10 @@ const groups = computed(() => groupCartLines(props.quote.lines));
 const page = usePage();
 const enhanced = ref(false);
 onMounted(() => (enhanced.value = true));
+const pieces = computed(() => groups.value.reduce((sum, group) => sum + group.quantity, 0));
+const ready = computed(
+    () => !props.mergePending && !props.quote.coupon_error && props.quote.lines.every((line) => !line.issue),
+);
 const changedPrices = computed(() => new Set(props.quote.changed_price_ids));
 const form = useForm({
     quantity: null as number | null,
@@ -93,30 +102,54 @@ function save(line: CartLine, remove = false, group = false) {
 
 <template>
     <Head :title="text('Carrello', 'Cart')" />
-    <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">
-        {{ text('Carrello', 'Cart') }}
-    </h1>
-    <Link :href="path('/products')" class="w-fit text-sm font-medium text-brand-800 hover:underline">{{
-        text('← Continua nel catalogo', '← Continue shopping')
-    }}</Link>
+    <CheckoutSteps v-if="quote.lines.length" current="cart" />
+    <header class="flex flex-wrap items-end justify-between gap-3">
+        <div class="grid gap-1">
+            <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">{{ text('Carrello', 'Cart') }}</h1>
+            <p v-if="quote.lines.length" class="text-sm text-zinc-600">
+                {{ pieces }} {{ pieces === 1 ? text('pezzo', 'piece') : text('pezzi', 'pieces') }}
+            </p>
+        </div>
+        <Link
+            v-if="quote.lines.length"
+            :href="path('/products')"
+            class="flex w-fit items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline"
+        >
+            <Icon name="arrow-left" size="sm" />
+            {{ text('Continua nel catalogo', 'Continue shopping') }}
+        </Link>
+    </header>
     <PendingGuestCart v-if="pendingGuest" :cart="pendingGuest" :country="quote.country" :csrf-token="csrfToken" />
-    <p v-if="!quote.lines.length">{{ text('Il tuo carrello è vuoto.', 'Your cart is empty.') }}</p>
-    <p v-if="itemError" role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-        {{ itemError }}
-    </p>
-    <div v-if="quote.lines.length" class="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)]">
-        <ul class="grid gap-3">
+    <EmptyState
+        v-if="!quote.lines.length"
+        icon="cart"
+        :title="text('Il tuo carrello è vuoto.', 'Your cart is empty.')"
+        :description="
+            text('Scegli un prodotto dal catalogo per iniziare.', 'Choose a product from the catalog to get started.')
+        "
+    >
+        <ButtonLink :href="path('/products')">{{ text('Vai al catalogo', 'Browse the catalog') }}</ButtonLink>
+    </EmptyState>
+    <Alert v-if="itemError" tone="error">{{ itemError }}</Alert>
+    <div v-if="quote.lines.length" class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <ul class="grid min-w-0 gap-4">
             <li v-for="group in groups" :key="group.first.id">
                 <Card>
-                    <div class="flex flex-wrap items-start gap-3">
+                    <div class="flex items-start gap-4">
                         <CatalogImage
                             v-if="group.image || group.first.image"
                             :url="group.image || group.first.image!"
                             slot-size="preview"
                             alt=""
-                            class="size-16 rounded-lg border border-zinc-200 object-contain"
+                            class="size-20 shrink-0 rounded-lg border border-zinc-200 object-contain"
                         />
-                        <div class="min-w-0 flex-1 basis-40 wrap-anywhere">
+                        <span
+                            v-else
+                            class="grid size-20 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-400"
+                        >
+                            <Icon name="image" />
+                        </span>
+                        <div class="grid min-w-0 grow gap-1 wrap-anywhere">
                             <Link
                                 v-if="group.first.slug"
                                 :href="path(cartProductPath(group.first, quote.country))"
@@ -135,38 +168,49 @@ function save(line: CartLine, remove = false, group = false) {
                                     }}</span
                                 >
                             </p>
+                            <div class="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 tabular-nums">
+                                <p class="text-sm">
+                                    <span class="font-semibold text-zinc-900"
+                                        >{{ group.quantity }} {{ text('pz', 'pcs') }}</span
+                                    >
+                                    <template v-if="group.unit !== null">
+                                        × {{ priceText(group.unitNet!, group.unit) }}
+                                        <span v-if="group.first.configuration_id" class="text-zinc-600">{{
+                                            text('in media', 'on average')
+                                        }}</span>
+                                    </template>
+                                </p>
+                                <p class="text-lg font-semibold text-zinc-900">
+                                    {{ group.gross !== null ? priceText(group.net!, group.gross) : '—' }}
+                                </p>
+                            </div>
                         </div>
-                    </div>
-                    <dl
-                        class="grid grid-cols-2 items-stretch overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 text-sm font-medium text-zinc-600 tabular-nums sm:grid-cols-3"
-                    >
-                        <div class="flex flex-col justify-between gap-1 px-3 py-3 sm:px-4">
-                            <dt>{{ text('Quantità totale', 'Total quantity') }}</dt>
-                            <dd class="text-xl font-bold text-zinc-950">
-                                {{ group.quantity }} {{ text('pz', 'pcs') }}
-                            </dd>
-                        </div>
-                        <div class="flex flex-col justify-between gap-1 border-l border-zinc-200 px-3 py-3 sm:px-4">
-                            <dt>
-                                {{
-                                    group.first.configuration_id
-                                        ? text('Prezzo medio unitario', 'Average unit price')
-                                        : text('Prezzo unitario', 'Unit price')
-                                }}
-                            </dt>
-                            <dd class="wrap-anywhere text-lg font-bold text-zinc-950">
-                                {{ group.unit !== null ? priceText(group.unitNet!, group.unit) : '—' }}
-                            </dd>
-                        </div>
-                        <div
-                            class="col-span-2 flex items-center justify-between gap-2 bg-brand-50 px-3 py-3 text-brand-800 sm:col-span-1 sm:flex-col sm:items-end sm:gap-1 sm:px-4 sm:text-right"
+                        <form
+                            class="-mt-2 -mr-2 shrink-0"
+                            method="post"
+                            :action="
+                                path('/cart/items/' + group.first.id) +
+                                (group.first.configuration_id ? '?configuration=true' : '')
+                            "
+                            @submit.prevent="save(group.first, true, Boolean(group.first.configuration_id))"
                         >
-                            <dt class="font-semibold">{{ text('Totale', 'Total') }}</dt>
-                            <dd class="wrap-anywhere text-right text-xl font-bold tracking-tight">
-                                {{ group.gross !== null ? priceText(group.net!, group.gross) : '—' }}
-                            </dd>
-                        </div>
-                    </dl>
+                            <input type="hidden" name="_method" value="DELETE" />
+                            <input type="hidden" name="_token" :value="csrfToken" />
+                            <input type="hidden" name="revision" :value="revision" />
+                            <input type="hidden" name="country" :value="quote.country" />
+                            <CartRemoveButton
+                                type="submit"
+                                :disabled="form.processing"
+                                :label="
+                                    (group.first.configuration_id
+                                        ? text('Rimuovi configurazione', 'Remove configuration')
+                                        : text('Rimuovi', 'Remove')) +
+                                    ' · ' +
+                                    group.code
+                                "
+                            />
+                        </form>
+                    </div>
                     <p v-if="group.personalized && group.gross !== null" class="text-xs text-zinc-600">
                         {{
                             text(
@@ -177,7 +221,11 @@ function save(line: CartLine, remove = false, group = false) {
                     </p>
                     <ConfigurationDetails
                         :members="group.members"
-                        :expanded="Boolean(group.issue) || group.members.some(({ line }) => changedPrices.has(line.id))"
+                        :expanded="
+                            group.members.length <= 4 ||
+                            Boolean(group.issue) ||
+                            group.members.some(({ line }) => changedPrices.has(line.id))
+                        "
                         v-slot="{ line }"
                     >
                         <p v-if="!line.configuration_id && line.issue" class="text-sm text-red-700">
@@ -217,7 +265,7 @@ function save(line: CartLine, remove = false, group = false) {
                                     :maximum="line.maximum_quantity"
                                 >
                                     <Button
-                                        variant="sabbia"
+                                        variant="secondary"
                                         type="submit"
                                         :disabled="form.processing || line.maximum_quantity === 0"
                                         >{{
@@ -229,7 +277,7 @@ function save(line: CartLine, remove = false, group = false) {
                                 </PurchaseQuantity>
                             </form>
                             <form
-                                v-if="!line.configuration_id || group.members.length > 1"
+                                v-if="line.configuration_id && group.members.length > 1"
                                 method="post"
                                 :action="path('/cart/items/' + line.id)"
                                 @submit.prevent="save(line, true)"
@@ -241,134 +289,133 @@ function save(line: CartLine, remove = false, group = false) {
                                 <CartRemoveButton
                                     type="submit"
                                     :disabled="form.processing"
-                                    :label="
-                                        (line.configuration_id
-                                            ? text('Rimuovi variante', 'Remove variant')
-                                            : text('Rimuovi', 'Remove')) +
-                                        ' · ' +
-                                        line.code
-                                    "
+                                    :label="text('Rimuovi variante', 'Remove variant') + ' · ' + line.code"
                                 />
                             </form>
                         </div>
                     </ConfigurationDetails>
-                    <form
-                        v-if="group.first.configuration_id"
-                        class="self-end"
-                        method="post"
-                        :action="path('/cart/items/' + group.first.id + '?configuration=true')"
-                        @submit.prevent="save(group.first, true, true)"
-                    >
-                        <input type="hidden" name="_method" value="DELETE" />
-                        <input type="hidden" name="_token" :value="csrfToken" />
-                        <input type="hidden" name="revision" :value="revision" />
-                        <input type="hidden" name="country" :value="quote.country" />
-                        <CartRemoveButton
-                            type="submit"
-                            :disabled="form.processing"
-                            :label="text('Rimuovi configurazione', 'Remove configuration') + ' · ' + group.code"
-                        />
-                    </form>
                 </Card>
             </li>
         </ul>
-        <Card :title="text('Subtotale articoli', 'Item subtotal')">
-            <p v-if="quote.group_name" class="text-sm">
-                {{ quote.group_name }} ·
-                <template v-if="quote.group_markup !== '0'">
-                    {{ text('Ricarico quantità', 'Volume markup') }} +{{
-                        priceText(quote.group_markup_net, quote.group_markup)
-                    }}
-                </template>
-                <template v-else>
-                    {{ text('Sconto quantità', 'Volume discount') }} {{ money(quote.group_discount) }}
-                </template>
-            </p>
-            <div class="grid gap-2">
-                <form
-                    id="apply-cart-coupon"
-                    method="post"
-                    :action="path('/cart/coupon')"
-                    @submit.prevent="applyCoupon()"
-                >
-                    <input type="hidden" name="_method" value="PUT" />
-                    <input type="hidden" name="_token" :value="csrfToken" />
-                    <input type="hidden" name="revision" :value="revision" />
-                    <input type="hidden" name="country" :value="quote.country" />
-                    <ModelInput
-                        id="coupon-cart"
-                        v-model="couponForm.code"
-                        name="code"
-                        :label="text('Codice coupon', 'Coupon code')"
-                        maxlength="40"
-                        :error="couponForm.errors.code || page.props.errors?.code"
-                        required
-                    />
-                </form>
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        variant="sabbia"
-                        type="submit"
-                        form="apply-cart-coupon"
-                        :disabled="couponForm.processing || (enhanced && !couponForm.code)"
-                        >{{ text('Applica', 'Apply') }}</Button
-                    >
-                    <form
-                        v-if="quote.coupon_code"
-                        method="post"
-                        :action="path('/cart/coupon')"
-                        @submit.prevent="applyCoupon(true)"
-                    >
-                        <input type="hidden" name="_method" value="PUT" />
-                        <input type="hidden" name="_token" :value="csrfToken" />
-                        <input type="hidden" name="revision" :value="revision" />
-                        <input type="hidden" name="country" :value="quote.country" />
-                        <CartRemoveButton
+        <aside class="lg:sticky lg:top-32">
+            <Card :title="text('Riepilogo', 'Summary')" icon="cart">
+                <p v-if="quote.group_name" class="text-sm">
+                    {{ quote.group_name }} ·
+                    <template v-if="quote.group_markup !== '0'">
+                        {{ text('Ricarico quantità', 'Volume markup') }} +{{
+                            priceText(quote.group_markup_net, quote.group_markup)
+                        }}
+                    </template>
+                    <template v-else>
+                        {{ text('Sconto quantità', 'Volume discount') }} {{ money(quote.group_discount) }}
+                    </template>
+                </p>
+                <div class="grid gap-2">
+                    <div class="flex items-start gap-2">
+                        <form
+                            id="apply-cart-coupon"
+                            class="min-w-0 grow"
+                            method="post"
+                            :action="path('/cart/coupon')"
+                            @submit.prevent="applyCoupon()"
+                        >
+                            <input type="hidden" name="_method" value="PUT" />
+                            <input type="hidden" name="_token" :value="csrfToken" />
+                            <input type="hidden" name="revision" :value="revision" />
+                            <input type="hidden" name="country" :value="quote.country" />
+                            <ModelInput
+                                id="coupon-cart"
+                                v-model="couponForm.code"
+                                name="code"
+                                :label="text('Codice coupon', 'Coupon code')"
+                                maxlength="40"
+                                :error="couponForm.errors.code || page.props.errors?.code"
+                                required
+                            />
+                        </form>
+                        <Button
+                            variant="secondary"
                             type="submit"
-                            :disabled="couponForm.processing"
-                            :label="text('Rimuovi coupon', 'Remove coupon')"
-                        />
-                    </form>
+                            class="mt-6.5"
+                            form="apply-cart-coupon"
+                            :disabled="couponForm.processing || (enhanced && !couponForm.code)"
+                            >{{ text('Applica', 'Apply') }}</Button
+                        >
+                        <form
+                            v-if="quote.coupon_code"
+                            class="mt-6.5"
+                            method="post"
+                            :action="path('/cart/coupon')"
+                            @submit.prevent="applyCoupon(true)"
+                        >
+                            <input type="hidden" name="_method" value="PUT" />
+                            <input type="hidden" name="_token" :value="csrfToken" />
+                            <input type="hidden" name="revision" :value="revision" />
+                            <input type="hidden" name="country" :value="quote.country" />
+                            <CartRemoveButton
+                                type="submit"
+                                :disabled="couponForm.processing"
+                                :label="text('Rimuovi coupon', 'Remove coupon')"
+                            />
+                        </form>
+                    </div>
+                    <p v-if="quote.coupon_error" role="alert" class="text-sm text-red-700">{{ quote.coupon_error }}</p>
                 </div>
-                <p v-if="quote.coupon_error" role="alert" class="text-sm text-red-700">
-                    {{ quote.coupon_error }}
-                </p>
-                <p v-if="quote.coupon" class="text-sm">
-                    {{ quote.coupon.code }} · {{ text('Sconto', 'Discount') }}
-                    {{ money(quote.coupon.discount) }}
-                </p>
-            </div>
 
-            <p v-if="groups.some((group) => group.issue)" class="text-sm text-red-700">
-                {{
-                    text(
-                        'Il totale esclude gli articoli con errori, comprese tutte le varianti della stessa configurazione.',
-                        'The total excludes items with errors, including all variants in the same configuration.',
-                    )
-                }}
-            </p>
-            <dl class="grid gap-2 text-sm tabular-nums">
-                <div class="flex justify-between gap-3">
-                    <dt>{{ text('Imponibile', 'Subtotal before tax') }}</dt>
-                    <dd>{{ money(quote.totals.net) }}</dd>
-                </div>
-                <div class="flex justify-between gap-3">
-                    <dt>{{ text('IVA', 'VAT') }}</dt>
-                    <dd>{{ money(quote.totals.tax) }}</dd>
-                </div>
-                <div
-                    class="flex flex-wrap items-baseline justify-between gap-2 border-t border-zinc-200 pt-3 text-lg font-bold text-brand-800"
+                <Alert v-if="groups.some((group) => group.issue)" tone="warning">
+                    {{
+                        text(
+                            'Il totale esclude gli articoli con errori, comprese tutte le varianti della stessa configurazione.',
+                            'The total excludes items with errors, including all variants in the same configuration.',
+                        )
+                    }}
+                </Alert>
+                <dl class="grid gap-2 border-t border-zinc-200 pt-4 text-sm tabular-nums">
+                    <div v-if="quote.coupon" class="flex justify-between gap-3 text-mare-800">
+                        <dt>Coupon {{ quote.coupon.code }}</dt>
+                        <dd>−{{ money(quote.coupon.discount) }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-3">
+                        <dt>{{ text('Imponibile', 'Subtotal before tax') }}</dt>
+                        <dd>{{ money(quote.totals.net) }}</dd>
+                    </div>
+                    <div class="flex justify-between gap-3">
+                        <dt>{{ text('IVA', 'VAT') }}</dt>
+                        <dd>{{ money(quote.totals.tax) }}</dd>
+                    </div>
+                    <div
+                        class="flex flex-wrap items-baseline justify-between gap-2 border-t border-zinc-200 pt-3 text-base font-semibold text-zinc-900"
+                    >
+                        <dt>{{ text('Totale', 'Total') }}</dt>
+                        <dd class="wrap-anywhere text-xl">{{ money(quote.totals.gross) }}</dd>
+                    </div>
+                </dl>
+                <ButtonLink
+                    v-if="ready"
+                    :href="path('/checkout?country=' + quote.country)"
+                    class="min-h-12 w-full text-base"
                 >
-                    <dt>{{ text('Totale', 'Total') }}</dt>
-                    <dd class="wrap-anywhere text-xl tracking-tight">{{ money(quote.totals.gross) }}</dd>
-                </div>
-            </dl>
-            <Link
-                v-if="!mergePending && !quote.coupon_error && quote.lines.every((line) => !line.issue)"
-                :href="path('/checkout?country=' + quote.country)"
-                class="w-fit rounded-lg bg-mare-600 px-4 py-2 font-semibold text-white hover:bg-mare-800"
-                >{{ text('Vai alla consegna e al pagamento', 'Continue to checkout') }}</Link
-            >
-        </Card>
+                    {{ text('Procedi all’acquisto', 'Proceed to checkout') }}
+                </ButtonLink>
+                <p v-else class="rounded-lg bg-zinc-50 px-3 py-2 text-sm">
+                    {{
+                        mergePending
+                            ? text('Unisci i carrelli per proseguire.', 'Merge the carts to continue.')
+                            : quote.coupon_error
+                              ? text(
+                                    'Rimuovi o cambia il coupon per proseguire.',
+                                    'Remove or change the coupon to continue.',
+                                )
+                              : text(
+                                    'Correggi gli articoli segnalati per proseguire.',
+                                    'Fix the highlighted items to continue.',
+                                )
+                    }}
+                </p>
+                <p v-if="ready" class="text-center text-xs text-zinc-600">
+                    {{ text('Consegna calcolata nel prossimo passaggio.', 'Shipping is calculated in the next step.') }}
+                </p>
+            </Card>
+        </aside>
     </div>
 </template>

@@ -5,8 +5,13 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
+
+	"go.laravel.com/hash"
+	"go.laravel.com/model"
 
 	"app/database/factories"
+	"app/models"
 	"app/tests"
 )
 
@@ -66,4 +71,32 @@ func TestNativeGuestCheckoutRefreshesFieldsBeforeSaving(t *testing.T) {
 	shop.Get(page).AssertProp("detailsSaved", true).AssertProp("details.contact.email", "checkout-html@example.test").
 		AssertProp("details.shipping.delivery_notes", "Lasciare alla portineria")
 	shop.AssertDatabaseCount("shop_checkout_drafts", 1)
+}
+
+func TestGuestReturnsToCheckoutAfterSigningIn(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	const settings = "/admin/catalog/checkout-methods"
+	admin.PutJSON(settings+"/settings", withFiscalRevision(t, admin, map[string]any{
+		"countries": []string{"IT"}, "guest_enabled": true,
+	})).AssertRedirect(settings)
+	item := catalogProductData("merce-accesso", "MERCE-ACCESSO")
+	item["status"], item["stock"], item["minimum_quantity"], item["packs"] = "published", 6, 1, 1
+	item["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(http.StatusFound)
+	product := catalogID(t, admin, "catalog_products", "slug", "merce-accesso")
+	const password = "checkout-test-password!"
+	digest, err := hash.Make(shop.Context(), password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	customer := models.Customer{FirstName: "Ada", LastName: "Rossi", Email: "checkout-login@example.test", Password: digest, EmailVerifiedAt: new(time.Now())}
+	if err := model.Create(shop.Context(), &customer); err != nil {
+		t.Fatal(err)
+	}
+	shop.PostJSON("/cart/items", map[string]any{"product_id": product, "quantity": 1}).AssertRedirect("/cart?country=IT")
+	shop.Get("/checkout?country=IT").AssertOK().AssertProp("signedIn", false)
+	shop.Post("/login", credentials(customer.Email, password)).AssertRedirect("/checkout?country=IT")
+	shop.Get("/checkout?country=IT").AssertOK().AssertProp("signedIn", true)
 }
