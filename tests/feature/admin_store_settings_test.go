@@ -120,3 +120,28 @@ func TestUnifiedStoreSettingsKeepFiscalAndGeneralPermissionsSeparate(t *testing.
 		}
 	}
 }
+
+func TestUnifiedStoreSettingsCheckoutAccess(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	const path = "/admin/settings"
+	initial := admin.Get(path+"?section=checkout").AssertProp("pending.section", "checkout")
+	form := url.Values{
+		"_method": {"PUT"}, "section": {"checkout"},
+		"checkout[revision]":            {fmt.Sprint(initial.Prop[int64]("current.checkout.revision"))},
+		"checkout[guest_enabled]":       {"true"},
+		"destinations[fiscal_revision]": {fmt.Sprint(initial.Prop[int64]("current.destinations.fiscal_revision"))},
+		"destinations[countries][]":     {"IT", "FR"},
+	}
+	admin.Post(path, form).AssertRedirect(path + "?section=checkout")
+	enabled := admin.Get(path).AssertProp("current.checkout.guest_enabled", true).AssertProp("current.destinations.countries", []string{"FR", "IT"})
+	form.Del("checkout[guest_enabled]")
+	form.Set("checkout[revision]", fmt.Sprint(enabled.Prop[int64]("current.checkout.revision")))
+	form.Set("destinations[fiscal_revision]", fmt.Sprint(enabled.Prop[int64]("current.destinations.fiscal_revision")))
+	admin.Post(path, form).AssertRedirect(path + "?section=checkout")
+	form.Set("checkout[guest_enabled]", "true")
+	form.Del("destinations[countries][]")
+	form.Set("destinations[fiscal_revision]", fmt.Sprint(admin.Get(path).Prop[int64]("current.destinations.fiscal_revision")))
+	admin.Post(path, form).AssertUnprocessable().AssertProp("issues", map[string][]string{"checkout.revision": {"Le impostazioni di accesso sono cambiate. Ricarica e riprova."}})
+	admin.Get(path).AssertProp("current.checkout.guest_enabled", false).AssertProp("current.destinations.countries", []string{"FR", "IT"})
+}

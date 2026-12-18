@@ -26,6 +26,7 @@ import (
 	"app/support/catalog"
 	"app/support/checkout"
 	"app/support/customerfields"
+	"app/support/customerregistration"
 	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/media"
@@ -36,7 +37,13 @@ import (
 	"app/support/storefront"
 )
 
+type checkoutAccess struct {
+	Revision     *int64 `json:"revision"`
+	GuestEnabled bool   `json:"guest_enabled"`
+}
+
 type settingsForm struct {
+	Checkout            *checkoutAccess                 `json:"checkout,omitempty"`
 	ConfiguratorVersion string                          `json:"configurator_version,omitempty"`
 	QuantityLayout      string                          `json:"quantity_layout,omitempty"`
 	ArtworkRequired     *bool                           `json:"artwork_required,omitempty"`
@@ -105,7 +112,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func (input settingsForm) save(r *web.Request) error {
-	general := input.changesConfigurator() || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
+	general := input.Checkout != nil || input.changesConfigurator() || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
 		input.Languages != nil || input.Destinations != nil || input.ModuleInstall != nil
 	if !general && input.Taxes == nil {
 		return catalog.Invalid("settings", "Scegli le impostazioni da salvare.")
@@ -128,7 +135,7 @@ func (input settingsForm) save(r *web.Request) error {
 
 func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 	var current fiscal.Settings
-	if input.Taxes != nil || input.Destinations != nil || input.Regional != nil {
+	if input.Checkout != nil || input.Taxes != nil || input.Destinations != nil || input.Regional != nil {
 		var err error
 		current, err = fiscal.Lock(ctx)
 		if err != nil {
@@ -175,6 +182,11 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 			return inSection("destinations", err)
 		}
 	}
+	if input.Checkout != nil {
+		if err := input.Checkout.save(ctx); err != nil {
+			return inSection("checkout", err)
+		}
+	}
 	if input.changesConfigurator() {
 		preferences := artworksettings.Input{Required: input.ArtworkRequired}
 		if input.QuantityLayout != "" {
@@ -190,6 +202,25 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 		}
 	}
 	return nil
+}
+
+func (access checkoutAccess) save(ctx context.Context) error {
+	registration, err := customerregistration.SettingsTable.LockForUpdate().Find[customerregistration.Settings](ctx, 1)
+	if err != nil {
+		return err
+	}
+	if access.Revision == nil || *access.Revision != registration.Revision {
+		return catalog.Invalid("revision", "Le impostazioni di accesso sono cambiate. Ricarica e riprova.")
+	}
+	settings, err := checkout.LoadSettings(ctx)
+	if err != nil || settings.GuestEnabled == access.GuestEnabled {
+		return err
+	}
+	if _, err := checkout.SettingsTable.WhereEq("id", 1).Update(ctx, db.Values{"guest_enabled": access.GuestEnabled}); err != nil {
+		return err
+	}
+	_, err = customerregistration.SettingsTable.WhereEq("id", 1).Update(ctx, db.Values{"revision": registration.Revision + 1})
+	return err
 }
 
 func inSection(section string, err error) error {
@@ -215,6 +246,7 @@ func render(r *web.Request, pending settingsForm, issues validation.Errors) *web
 	}
 	// Draft values can only be returned for sections the caller could edit.
 	if !role.Has(adminaccess.SettingsWrite) {
+		pending.Checkout = nil
 		pending.QuantityLayout, pending.ArtworkRequired, pending.ConfiguratorVersion = "", nil, ""
 		pending.Identity, pending.Presentation, pending.Languages, pending.Regional, pending.Destinations = nil, nil, nil, nil, nil
 	}
@@ -250,11 +282,16 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 		if err != nil {
 			return nil, err
 		}
+		cs, err := checkout.LoadSettings(ctx)
+		if err != nil {
+			return nil, err
+		}
+		registration, err := customerregistration.LoadSettings(ctx)
+		if err != nil {
+			return nil, err
+		}
+		current.Checkout = &checkoutAccess{Revision: &registration.Revision, GuestEnabled: cs.GuestEnabled}
 		if services.From(ctx).ConfiguratorState(ctx) == customization.Ready {
-			cs, err := checkout.LoadSettings(ctx)
-			if err != nil {
-				return nil, err
-			}
 			current.ArtworkRequired = &cs.ArtworkRequired
 			current.QuantityLayout = cs.QuantityLayout
 		}
