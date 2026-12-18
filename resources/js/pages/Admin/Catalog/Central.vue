@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 import CentralImportProgress, { type CatalogBatch } from '../../../components/admin/CentralImportProgress.vue';
-import ProductThumbnail from '../../../components/admin/ProductThumbnail.vue';
+import ProductThumbnail from '../../../components/ProductThumbnail.vue';
 import Card from '../../../components/Card.vue';
 import Button from '../../../components/Button.vue';
 import { jsonRequest } from '../../../types/requests';

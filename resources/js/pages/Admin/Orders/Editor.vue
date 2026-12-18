@@ -22,9 +22,9 @@ import ModelInput from '../../../components/catalog/ModelInput.vue';
 import CheckoutBillingFields from '../../../components/customer/CheckoutBillingFields.vue';
 import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import type { CheckoutDetails, DetailsFields } from '../../../components/customer/CheckoutDetailsForm.vue';
-import OrderItems from '../../../components/admin/OrderItems.vue';
-import OrderParties from '../../../components/admin/OrderParties.vue';
-import ProductThumbnail from '../../../components/admin/ProductThumbnail.vue';
+import OrderItems from '../../../components/orders/OrderItems.vue';
+import OrderParties from '../../../components/orders/OrderParties.vue';
+import ProductThumbnail from '../../../components/ProductThumbnail.vue';
 import Badge from '../../../components/Badge.vue';
 import EmptyState from '../../../components/EmptyState.vue';
 import EditorLayout from '../../../components/EditorLayout.vue';
@@ -888,7 +888,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                 </li>
             </ul>
         </Card>
-        <OrderParties :snapshot="review.snapshot">
+        <OrderParties :snapshot="review.snapshot" show-group>
             <template v-if="review.snapshot.locale" #customer>
                 <p class="border-t border-zinc-100 pt-3 text-sm">
                     {{ t('Lingua delle email al cliente', 'Customer email language') }} ·

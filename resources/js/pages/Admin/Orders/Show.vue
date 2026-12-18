@@ -20,9 +20,9 @@ import Badge from '../../../components/Badge.vue';
 import { buttonBase, buttonClasses, type ButtonStyle } from '../../../components/buttonStyles';
 import EditorLayout from '../../../components/EditorLayout.vue';
 import Icon from '../../../components/Icon.vue';
-import OrderItems from '../../../components/admin/OrderItems.vue';
-import OrderParties from '../../../components/admin/OrderParties.vue';
-import OrderProgress from '../../../components/admin/OrderProgress.vue';
+import OrderItems from '../../../components/orders/OrderItems.vue';
+import OrderParties from '../../../components/orders/OrderParties.vue';
+import OrderProgress from '../../../components/orders/OrderProgress.vue';
 import BankCoordinates from '../../../components/orders/BankCoordinates.vue';
 import OrderTotals from '../../../components/orders/OrderTotals.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
@@ -414,7 +414,7 @@ const canWrite = () => allowed('orders.write');
                 </li>
             </ul>
         </Card>
-        <OrderParties :snapshot="order.snapshot">
+        <OrderParties :snapshot="order.snapshot" show-group>
             <template v-if="receiptStatus" #customer>
                 <p class="border-t border-zinc-100 pt-3 text-sm">Riepilogo via email · {{ receiptStatus }}</p>
             </template>

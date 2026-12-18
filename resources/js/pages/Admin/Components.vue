@@ -3,7 +3,7 @@ import { Head, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import FilterActions from '../../components/admin/FilterActions.vue';
-import ProductThumbnail from '../../components/admin/ProductThumbnail.vue';
+import ProductThumbnail from '../../components/ProductThumbnail.vue';
 import RichEditor from '../../components/admin/RichEditor.vue';
 import ButtonLink from '../../components/ButtonLink.vue';
 import ColorChoices from '../../components/catalog/ColorChoices.vue';

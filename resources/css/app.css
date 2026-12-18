@@ -211,13 +211,21 @@ main.admin-gutter input.form-field:is([type='tel'], [autocomplete~='postal-code'
     }
 
     .order-receipt,
-    .order-receipt .commercial-summary,
-    .order-receipt .commercial-summary > section {
+    .order-receipt .receipt-columns,
+    .order-receipt .receipt-columns > div {
         display: block;
     }
 
+    .order-receipt .receipt-columns > aside {
+        position: static;
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+        gap: 0.75rem;
+    }
+
     .order-receipt > * + *,
-    .order-receipt .commercial-summary > section + section {
+    .order-receipt .receipt-columns > * + *,
+    .order-receipt .receipt-columns > div > * + * {
         margin-block-start: 0.75rem;
     }
 

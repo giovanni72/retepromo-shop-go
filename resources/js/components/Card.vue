@@ -32,7 +32,7 @@ withDefaults(
                     :class="
                         tone === 'danger'
                             ? 'bg-red-100 text-red-700 ring-red-200'
-                            : 'bg-mare-500/10 text-mare-800 ring-mare-600/15'
+                            : 'bg-brand-500/10 text-brand-800 ring-brand-600/15'
                     "
                 >
                     <Icon :name="icon" size="md" />

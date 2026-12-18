@@ -12,7 +12,7 @@ import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import FormSelect from '../../../components/FormSelect.vue';
-import ProductThumbnail from '../../../components/admin/ProductThumbnail.vue';
+import ProductThumbnail from '../../../components/ProductThumbnail.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { imageRef, previewUrl } from '../../../types/media';
