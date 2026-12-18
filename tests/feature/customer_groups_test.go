@@ -14,6 +14,50 @@ import (
 	"app/tests"
 )
 
+func TestCatalogShowsQuantityTiersAtPurchasablePackSizes(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	group, err := db.Table("customer_groups").InsertGetID(ctx, db.Values{
+		"name_it": "Fasce confezioni", "name_en": "Pack tiers", "quantity_discounts_enabled": true, "quantity_markup": true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for threshold, rate := range map[int]int{50: 1000, 90: 500, 120: 400, 201: 100} {
+		if err := db.Table("customer_group_quantity_tiers").Insert(ctx, db.Values{
+			"group_id": group, "minimum_quantity": threshold, "basis_points": rate,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Table("shop_checkout_settings").WhereEq("id", 1).Update(ctx, db.Values{"default_customer_group_id": group}); err != nil {
+		t.Fatal(err)
+	}
+	product, err := db.Table("catalog_products").InsertGetID(ctx, db.Values{
+		"name": "Confezioni di prova", "model": "PACKS", "slug": "confezioni-di-prova", "status": "published",
+		"tax_class_id": catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT"),
+		"price_cents":  1000, "minimum_quantity": 50, "packs": 100, "manage_stock": true, "stock": 250,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const listing = "/products?view=list"
+	shop.Get(listing).AssertProp("products.data.0.price_cents", 1050).
+		AssertProp("products.data.0.tiers.0.quantity", 100).AssertProp("products.data.0.tiers.0.price_cents", 1050).
+		AssertProp("products.data.0.tiers.1.quantity", 200).AssertProp("products.data.0.tiers.1.price_cents", 1040).
+		AssertPropMissing("products.data.0.tiers.2")
+	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(ctx, db.Values{"stock": 99}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(listing).AssertProp("products.data.0.available", false).AssertProp("products.data.0.price_cents", 1050).
+		AssertPropMissing("products.data.0.tiers.0")
+	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(ctx, db.Values{"manage_stock": false}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(listing).AssertProp("products.data.0.available", true).
+		AssertProp("products.data.0.tiers.2.quantity", 300).AssertProp("products.data.0.tiers.2.price_cents", 1010)
+}
+
 func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	shop := tests.New(t)
 	admin := tests.AdminOnSharedDatabase(t, shop)
@@ -87,7 +131,7 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	guest.AssertDatabaseMissing("shop_carts", db.Values{"customer_id": nil})
 
 	user.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": blueID, "quantity": 2}).AssertRedirect("/cart?country=IT")
-	initial := user.Get("/cart").AssertPropMissing("quote.changed_price_ids").AssertProp("quote.group_name", "Rivenditori").AssertProp("quote.group_discount", "400").
+	initial := user.Get("/cart").AssertPropMissing("quote.changed_price_ids").AssertPropMissing("quote.group_name").AssertProp("quote.group_discount", "400").
 		AssertProp("quote.lines.0.group_basis_points", 1000).AssertProp("quote.lines.1.group_basis_points", 1000).AssertProp("quote.totals.gross", "3600")
 	admin.PostJSON("/admin/catalog/coupons", map[string]any{"code": "GRUPPI", "kind": "fixed", "value": "1", "active": true}).AssertRedirect("/admin/catalog/coupons")
 	user.PutJSON("/cart/coupon", map[string]any{"code": "GRUPPI", "revision": 2}).AssertRedirect("/cart?country=IT")
@@ -133,7 +177,8 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	guest.Get(price+"&quantity=6").AssertJSONPath("gross", 1200)
 	guest.Get("/").AssertProp("featured.0.tiers.0.price_cents", 1100)
 	guest.Get("/products?q=merce-gruppi").AssertProp("products.data.0.tiers.0.price_cents", 1100)
-	user.Get("/cart").AssertProp("quote.group_markup", "400").AssertProp("quote.group_discount", "0").AssertProp("quote.totals.gross", "4300")
+	user.Get("/cart").AssertPropMissing("quote.group_name").AssertPropMissing("quote.group_markup").
+		AssertProp("quote.group_discount", "0").AssertProp("quote.totals.gross", "4300")
 	setPromotion("variant", 0, false)
 	guest.Get(price+"&quantity=4").AssertJSONPath("gross", 825)
 	setPromotion("fixed", 0, false)
@@ -167,8 +212,8 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	anonymous := shop.NewBrowser()
 	anonymous.Get(price+"&quantity=4").AssertJSONPath("gross", 6000)
 	anonymous.PostJSON("/cart/items", map[string]any{"product_id": product, "variant_id": yellowID, "quantity": 6}).AssertRedirect("/cart?country=IT")
-	saved := anonymous.Get("/cart").AssertPropMissing("quote.changed_price_ids").AssertProp("quote.group_markup", "60030").
-		AssertProp("quote.group_markup_net", "49205").AssertProp("quote.totals.gross", "66030")
+	saved := anonymous.Get("/cart").AssertPropMissing("quote.changed_price_ids").AssertPropMissing("quote.group_markup").
+		AssertPropMissing("quote.group_markup_net").AssertProp("quote.totals.gross", "66030")
 	schedule.Set("group[revision]", "7")
 	schedule.Set("group[tiers][1][percentage]", "9999999999")
 	admin.Post(editor, schedule).AssertRedirect(editor)

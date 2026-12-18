@@ -64,7 +64,7 @@ func (p *product) applyMarkup(variants []variant, group customergroups.Group, pr
 				continue
 			}
 			qty := catalog.FirstQuantity(int(step.MinimumQuantity-existing), p.Packs)
-			qty = combinedQuantity(qty, first, limit, capacities)
+			qty = cart.CombinedQuantity(qty, first, limit, capacities)
 			if qty == 0 {
 				continue
 			}
@@ -76,29 +76,4 @@ func (p *product) applyMarkup(variants []variant, group customergroups.Group, pr
 		}
 	}
 	return nil
-}
-
-// Include the priced variant and use the largest remaining stocks first
-// to minimise the number of per-variant minimums needed for this tier.
-func combinedQuantity(want, first, own int, capacities []int) int {
-	if want <= own {
-		return want
-	}
-	total, count := own, 1
-	skippedOwn := false
-	for _, capacity := range capacities {
-		if !skippedOwn && capacity == own {
-			skippedOwn = true
-			continue
-		}
-		if capacity < first || count >= cart.ItemLimit {
-			break
-		}
-		total += capacity
-		count++
-		if total >= want {
-			return max(want, first*count)
-		}
-	}
-	return 0
 }

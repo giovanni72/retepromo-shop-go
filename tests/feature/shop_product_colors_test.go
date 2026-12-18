@@ -93,7 +93,7 @@ func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 	shop.Get(fmt.Sprintf("/products/t-shirt?value_1=%d", navy)).AssertOK().AssertProp("selection.values.0", navy)
 
 	group := insert("customer_groups", db.Values{"name_it": "Ospiti", "name_en": "Guests", "quantity_discounts_enabled": true})
-	for quantity, points := range map[int]int{10: 1000, 50: 2000} {
+	for quantity, points := range map[int]int{10: 1000, 25: 1500, 50: 2000} {
 		if err := db.Table("customer_group_quantity_tiers").Insert(ctx, db.Values{"group_id": group, "minimum_quantity": quantity, "basis_points": points}); err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +109,8 @@ func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 		AssertProp("products.data.0.sizes.name", "Taglia").AssertProp("products.data.0.sizes.values", []string{"L"}).
 		AssertProp("products.data.0.price_cents", 500).
 		AssertProp("products.data.0.tiers.0.quantity", 10).AssertProp("products.data.0.tiers.0.price_cents", 450).
-		AssertProp("products.data.0.tiers.1.quantity", 50).AssertProp("products.data.0.tiers.1.price_cents", 400)
+		AssertProp("products.data.0.tiers.1.quantity", 25).AssertProp("products.data.0.tiers.1.price_cents", 425).
+		AssertPropMissing("products.data.0.tiers.2")
 	shop.Get("/products?view=list").AssertProp("filters.view", "list").AssertProp("products.first_page_url", "http://example.com/products?view=list&per_page=21&page=1")
 	shop.Get("/products").AssertProp("filters.view", "list")
 	shop.Get("/products?view=tabella").AssertStatus(400)

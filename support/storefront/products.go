@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/support/cart"
 	"app/support/catalog"
 	"app/support/customergroups"
 	"app/support/fiscal"
@@ -21,25 +22,29 @@ type Card struct {
 	BestSeller   bool  `json:"best_seller" db:"best_seller"`
 	Promo        bool  `json:"promo"`
 
-	ID         int64               `json:"-"`
-	Name       string              `json:"name"`
-	Model      string              `json:"model"`
-	Summary    string              `json:"summary"`
-	BrandName  string              `json:"brand_name" db:"brand_name"`
-	BrandLogo  string              `json:"brand_logo" db:"brand_logo"`
-	LogoPhoto  *media.Presentation `json:"brand_logo_photo,omitempty" db:"-"`
-	Slug       string              `json:"slug"`
-	Image      string              `json:"image"`
-	Photo      *media.Presentation `json:"photo,omitempty" db:"-"`
-	Configured bool                `json:"configured"`
-	Available  bool                `json:"available"`
-	NetCents   int64               `json:"net_cents" db:"-"`
-	PriceCents int64               `json:"price_cents"`
-	TaxClassID int64               `json:"-" db:"tax_class_id"`
-	Colors     []CardColor         `json:"colors" db:"-"`
-	ColorCount int                 `json:"color_count" db:"-"`
-	Sizes      *CardSizes          `json:"sizes" db:"-"`
-	Tiers      []CardTier          `json:"tiers" db:"-"`
+	ID          int64               `json:"-"`
+	Name        string              `json:"name"`
+	Model       string              `json:"model"`
+	Summary     string              `json:"summary"`
+	BrandName   string              `json:"brand_name" db:"brand_name"`
+	BrandLogo   string              `json:"brand_logo" db:"brand_logo"`
+	LogoPhoto   *media.Presentation `json:"brand_logo_photo,omitempty" db:"-"`
+	Slug        string              `json:"slug"`
+	Image       string              `json:"image"`
+	Photo       *media.Presentation `json:"photo,omitempty" db:"-"`
+	Configured  bool                `json:"configured"`
+	Available   bool                `json:"available"`
+	NetCents    int64               `json:"net_cents" db:"-"`
+	PriceCents  int64               `json:"price_cents"`
+	TaxClassID  int64               `json:"-" db:"tax_class_id"`
+	Minimum     int                 `json:"-" db:"minimum_quantity"`
+	Packs       int                 `json:"-"`
+	Stock       int                 `json:"-"`
+	ManageStock bool                `json:"-"`
+	Colors      []CardColor         `json:"colors" db:"-"`
+	ColorCount  int                 `json:"color_count" db:"-"`
+	Sizes       *CardSizes          `json:"sizes" db:"-"`
+	Tiers       []CardTier          `json:"tiers" db:"-"`
 }
 
 // CardTier is the gross unit price from a quantity on, for the shopper's customer group.
@@ -54,7 +59,7 @@ const ImageColumn = catalog.ProductImageColumn
 func Cards(ctx context.Context, query *db.Query) *db.Query {
 	locale := shoplocale.Current(ctx)
 	summary := ProductDescription(locale, shoplocale.For(ctx).Primary)
-	return query.Select("best_seller", "promo", "slug", "tax_class_id", "model").SelectRaw("catalog_products.id").
+	return query.Select("best_seller", "promo", "slug", "tax_class_id", "model", "minimum_quantity", "packs", "stock", "manage_stock").SelectRaw("catalog_products.id").
 		SelectRaw(ProductName(locale) + " AS name").SelectRaw(ImageColumn).
 		SelectRaw("left(regexp_replace(btrim(COALESCE(" + summary + ", '')), '\\s+', ' ', 'g'), 240) AS summary").
 		SelectRaw(`COALESCE((SELECT b.name FROM catalog_brands b WHERE b.id=catalog_products.brand_id AND b.active), '') AS brand_name`).
@@ -124,6 +129,10 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 	if err != nil {
 		return err
 	}
+	stocks, err := cardVariantStocks(ctx, cards, tiers)
+	if err != nil {
+		return err
+	}
 	rates := map[int64]fiscal.Tariff{}
 	for i := range cards {
 		row := &cards[i]
@@ -166,34 +175,107 @@ func PrepareCards(ctx context.Context, cards []Card, country string, tiers []cus
 			row.OriginalNet = tariff.Line(base, 1).Net
 			row.Original = tariff.Line(base, 1).Gross
 		}
-		row.Tiers = make([]CardTier, 0, len(tiers))
-		for j := len(tiers) - 1; j >= 0; j-- {
-			if tiers[j].BasisPoints != 0 {
-				source := row.PriceCents
-				if promo.PromotionStack || tiers[j].BasisPoints < 0 {
-					source = special
-				}
-				cost, valid := tiers[j].Unit(source)
-				if !valid {
-					continue
-				}
-				if tiers[j].BasisPoints > 0 {
-					cost = min(special, cost)
-				}
-				if _, ok := tariff.CheckedLine(cost, int(tiers[j].MinimumQuantity)); ok && cost != special {
-					row.Tiers = append(row.Tiers, CardTier{Quantity: tiers[j].MinimumQuantity, NetCents: tariff.Line(cost, 1).Net, PriceCents: tariff.Line(cost, 1).Gross})
-				}
-			}
+		row.prepareTiers(customergroups.Group{Tiers: tiers}, promo, tariff, special, stocks[row.ID])
+	}
+	return nil
+}
+
+func cardVariantStocks(ctx context.Context, cards []Card, tiers []customergroups.Tier) (map[int64][]int, error) {
+	if len(tiers) == 0 {
+		return nil, nil
+	}
+	var ids []int64
+	for _, row := range cards {
+		if row.Configured && row.ManageStock && row.Available {
+			ids = append(ids, row.ID)
 		}
-		row.NetCents = tariff.Line(special, 1).Net
-		row.PriceCents = tariff.Line(special, 1).Gross
-		if len(tiers) > 0 && tiers[len(tiers)-1].MinimumQuantity == 1 && tiers[len(tiers)-1].BasisPoints < 0 && len(row.Tiers) > 0 && row.Tiers[0].Quantity == 1 {
-			row.NetCents = row.Tiers[0].NetCents
-			row.PriceCents = row.Tiers[0].PriceCents
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := db.Select[struct {
+		ProductID int64
+		Stock     int
+	}](ctx, `
+		SELECT p.id AS product_id, v.stock
+		FROM unnest(?::bigint[]) AS p(id)
+		CROSS JOIN LATERAL (
+			SELECT stock FROM catalog_variants WHERE product_id=p.id AND active
+			ORDER BY stock DESC LIMIT ?
+		) v
+		ORDER BY p.id, v.stock DESC`, ids, cart.ItemLimit)
+	if err != nil {
+		return nil, err
+	}
+	stocks := make(map[int64][]int, len(ids))
+	for _, row := range rows {
+		stocks[row.ProductID] = append(stocks[row.ProductID], row.Stock)
+	}
+	return stocks, nil
+}
+
+func (row *Card) prepareTiers(group customergroups.Group, promo catalog.Promotion, tariff fiscal.Tariff, special int64, stocks []int) {
+	base := row.PriceCents
+	unit := tariff.Line(special, 1)
+	row.NetCents, row.PriceCents = unit.Net, unit.Gross
+	row.Tiers = make([]CardTier, 0, len(group.Tiers))
+	if len(group.Tiers) == 0 {
+		return
+	}
+	first := catalog.FirstQuantity(row.Minimum, row.Packs)
+	// Sold-out cards still display the retail price, without a quantity offer.
+	if tier := group.TierFor(int64(first)); tier.BasisPoints < 0 {
+		cost, valid := tier.Unit(special)
+		if unit, ok := tariff.CheckedLine(cost, 1); valid && ok {
+			row.NetCents, row.PriceCents = unit.Net, unit.Gross
 			row.Original = 0
 		}
 	}
-	return nil
+	if !row.Available {
+		return
+	}
+	limit := catalog.MaxQuantity
+	if row.ManageStock {
+		if row.Configured {
+			for i, stock := range stocks {
+				stocks[i] = catalog.QuantityLimit(stock, 0, row.Minimum, row.Packs)
+			}
+			limit = 0
+			if len(stocks) > 0 {
+				limit = stocks[0]
+			}
+		} else {
+			limit = catalog.QuantityLimit(row.Stock, 0, row.Minimum, row.Packs)
+		}
+	}
+
+	last := 0
+	for i := len(group.Tiers) - 1; i >= 0; i-- {
+		threshold := max(row.Minimum, int(group.Tiers[i].MinimumQuantity))
+		quantity := cart.CombinedQuantity(catalog.FirstQuantity(threshold, row.Packs), first, limit, stocks)
+		if quantity <= last || quantity > catalog.MaxQuantity {
+			continue
+		}
+		last = quantity
+		// Different thresholds can lead to the same purchasable quantity.
+		tier := group.TierFor(int64(quantity))
+		source := base
+		if promo.PromotionStack || tier.BasisPoints < 0 {
+			source = special
+		}
+		cost, valid := tier.Unit(source)
+		if !valid {
+			continue
+		}
+		if tier.BasisPoints > 0 {
+			cost = min(special, cost)
+		}
+		if _, ok := tariff.CheckedLine(cost, quantity); !ok || cost == special {
+			continue
+		}
+		unit := tariff.Line(cost, 1)
+		row.Tiers = append(row.Tiers, CardTier{Quantity: int64(quantity), NetCents: unit.Net, PriceCents: unit.Gross})
+	}
 }
 
 func Featured(ctx context.Context, locale string, tiers []customergroups.Tier) ([]Card, error) {

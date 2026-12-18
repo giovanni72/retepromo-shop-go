@@ -32,10 +32,7 @@ export type CartQuote = {
     country: string;
     changed_price_ids?: number[];
     totals: CartTotals;
-    group_name: string;
     group_discount: string;
-    group_markup: string;
-    group_markup_net: string;
     coupon_code: string | null;
     coupon_error: string;
     coupon: { code: string; discount: string } | null;

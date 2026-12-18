@@ -299,16 +299,8 @@ function save(line: CartLine, remove = false, group = false) {
         </ul>
         <aside class="lg:sticky lg:top-32">
             <Card :title="text('Riepilogo', 'Summary')" icon="cart">
-                <p v-if="quote.group_name" class="text-sm">
-                    {{ quote.group_name }} ·
-                    <template v-if="quote.group_markup !== '0'">
-                        {{ text('Ricarico quantità', 'Volume markup') }} +{{
-                            priceText(quote.group_markup_net, quote.group_markup)
-                        }}
-                    </template>
-                    <template v-else>
-                        {{ text('Sconto quantità', 'Volume discount') }} {{ money(quote.group_discount) }}
-                    </template>
+                <p v-if="quote.group_discount !== '0'" class="text-sm">
+                    {{ text('Sconto quantità', 'Volume discount') }} {{ money(quote.group_discount) }}
                 </p>
                 <div class="grid gap-2">
                     <div class="flex items-start gap-2">
