@@ -5,6 +5,10 @@ il proprietario trova **Negozi** nel pannello e può creare altri negozi. La vet
 centrale conserva nome, catalogo, clienti, ordini e impostazioni. Con
 `SHOPS_ENABLED=false` resta disponibile il funzionamento a negozio singolo.
 
+Per configurare catalogo, prezzi, checkout e ordini dopo la creazione, usa
+la [guida del negozio](guida-negozio.md). Per compilare e installare il
+modulo di stampa nel centrale, consulta la [guida al configuratore](configuratore.md).
+
 ## Creare un negozio
 
 1. Apri **Negozi** (`/admin/shops`) come proprietario del centrale.

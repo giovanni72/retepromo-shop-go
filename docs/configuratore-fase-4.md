@@ -1,5 +1,9 @@
 # Fase 4 · Interfacce installabili del configuratore
 
+> **Documento storico.** Collaudo del pacchetto 3.0.0 e del profilo integrato
+> temporaneo. Per compatibilità e HTML senza JavaScript consulta la
+> [guida al configuratore](configuratore.md).
+
 13 dicembre 2026 · Collaudo locale · [Piano](piano-implementazione-configuratore.md)
 
 ## Cosa contiene il pacchetto

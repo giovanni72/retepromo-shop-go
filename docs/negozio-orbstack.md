@@ -5,26 +5,32 @@ o l’[amministrazione](http://localhost:8000/admin). Il pannello richiede un ac
 amministratore del negozio. Per questa installazione già configurata non occorre
 eseguire il setup o avviare Docker Compose.
 
-## Configurazione verificata il 15 dicembre 2026
+Per identificare ciò che la porta 8000 sta servendo, leggi la release dei
+processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac).
+Lo stato può cambiare dopo ogni attivazione. Confronta il binario in
+esecuzione con il manifesto della release.
 
-La VM `ubuntu` serve la preview Linux ARM64 **`0.4.0-dev.121`** sulla porta 8000.
-La sequenza 121 deriva dal commit `4e2ecd4` e sostituisce la 120. Attivazione
-con backup standard del centrale, verifica del database e dei media.
-Il pannello riporta 118/118 migrazioni per entrambi i negozi, senza errori.
-Le versioni dei moduli installati separatamente sono rimaste invariate.
-Il centrale non ha ancora destinazioni abilitate per gli ordini. I due
-negozi da consegnare richiedono la configurazione SMTP.
+## Storico della preview 121
+
+Il 15 dicembre 2026 la VM `ubuntu` serviva la preview Linux ARM64
+**`0.4.0-dev.121`** sulla porta 8000. La sequenza 121 derivava dal commit
+`4e2ecd4` e aveva sostituito la 120 con backup standard del centrale e
+verifica del database e dei media. Il pannello riportava 118/118 migrazioni
+per entrambi i negozi, senza errori. Le versioni dei moduli installati
+separatamente erano rimaste invariate.
+
+La configurazione osservata durante quel collaudo è riportata qui sotto.
 La preview 116 ha portato il registro alla versione 4. Il centrale gestisce
-il routing. Dalla 118 ogni negozio ha un processo isolato che serve vetrina,
-pannello, worker e scheduler. Sono registrati `negozio1.localhost` e
-`test-ssr.localhost`. Con i profili attuali ciascuna sandbox dispone di
+il routing. Dalla 118 ogni negozio ha un processo isolato per vetrina,
+pannello, worker e scheduler. Erano registrati `negozio1.localhost` e
+`test-ssr.localhost`. Con i profili del collaudo ciascuna sandbox disponeva di
 256 MiB, una quota di due CPU, zero swap e un massimo di 256 task.
-Il centrale usa Inertia SSR con `INERTIA_SSR=true` in `store.env`.
-Il servizio utente persistente `rp-shop-ssr.service` esegue Node dalla release
-`control/current` e ascolta su `127.0.0.1:13714`. Il bundle usa `cluster: true`
-(12 worker osservati). Il supervisore gestisce il servizio con
-`--ssr rp-shop-ssr.service`. I due negozi usano lo stesso renderer.
-La configurazione del web in `shops.env` contiene inoltre
+Il centrale usava Inertia SSR con `INERTIA_SSR=true` in `store.env`.
+Il servizio utente persistente `rp-shop-ssr.service` eseguiva Node dalla release
+`control/current` su `127.0.0.1:13714`. Il bundle usava `cluster: true`
+(12 worker osservati). Il supervisore gestiva il servizio con
+`--ssr rp-shop-ssr.service`. I due negozi usavano lo stesso renderer.
+La configurazione del web in `shops.env` conteneva questi valori.
 
 ```dotenv
 SHOPS_RUNTIME='{"*":{"pool":6,"background_pool":2,"ssr":true,"concurrency":24},"negozio1.localhost":{"pool":8,"background_pool":2,"ssr":true,"concurrency":24}}'
@@ -35,7 +41,7 @@ SHOPS_DB_IDLE_SECONDS=45
 ```
 
 I file `saas-resources.conf` sotto `~/.config/systemd/user/rp-shop-*.service.d/`
-impostano per SSR `CPUAffinity=0-11` e
+impostavano per SSR `CPUAffinity=0-11` e
 `NODE_OPTIONS=--max-old-space-size=512 --max-semi-space-size=8`. I limiti
 riguardano aree dell'heap V8 per worker. La memoria complessiva si misura con
 `systemctl --user show rp-shop-ssr -p MemoryCurrent -p MemoryPeak`.
@@ -49,8 +55,9 @@ Le colonne indicano le connessioni massime configurate.
 | `negozio1.localhost` | 8 | 2 | 2 | 1 | 13 |
 | `test-ssr.localhost` | 6 | 2 | 2 | 1 | 11 |
 
-Con questi due secondari la riga `SaaS database pools` deve mostrare
-`budget=75 configured=37` e `headroom=38`. Il valore `open` varia con il traffico.
+Con i pool e i due secondari del collaudo, la riga `SaaS database pools`
+riportava `budget=75 configured=37` e `headroom=38`. Il valore `open` varia
+con il traffico.
 Il [budget](negozi.md#limiti-del-processo-web-saas) include le prenotazioni
 durante la creazione. Con cinque secondari il massimo sale a 70. Il sesto
 richiederebbe 81 connessioni e viene rifiutato.
@@ -142,18 +149,22 @@ Per scegliere i prodotti apri [Importazione Koala](http://localhost:8000/admin/c
 Controlla l’avanzamento nello [storico delle importazioni](http://localhost:8000/admin/catalog/products/import/jobs).
 Le pagine disponibili dipendono dai permessi dell’account.
 
-| Modulo | Versione | Servizio nella VM | Stato nel centrale |
+La tabella conserva le versioni e gli stati annotati nella fotografia
+storica della preview 121. Per il dato corrente apri **Moduli** nel centrale
+e **Gestisci moduli** in **Negozi** per verificare le assegnazioni.
+
+| Modulo | Versione al collaudo | Servizio nella VM | Stato al collaudo |
 | --- | --- | --- | --- |
 | Importazione Koala | 1.2.0 | `rp-shop-koala` | Attivo |
 | Configuratore prodotti | 4.0.2 | `rp-shop-configurator` | Attivo |
 | Catalogo centrale | 1.1.0 | `rp-shop-central-catalog` | Attivo |
 | Stripe | 1.0.0 | `rp-shop-stripe` | Installato, inattivo |
 
-Sono attivi anche `rp-shop-web`, `rp-shop-supervisor`, `rp-shop-queue`,
-`rp-shop-schedule` e `rp-shop-koala-queue`. Le assegnazioni ai singoli negozi
-si controllano in **Gestisci moduli**. [Catalogo centrale](catalogo-condiviso.md)
-funziona anche senza configuratore. Per [Stripe per negozio](negozi.md#stripe-per-negozio)
-usa credenziali di test dedicate sulla preview HTTP.
+Controlla anche `rp-shop-web`, `rp-shop-supervisor`, `rp-shop-queue`,
+`rp-shop-schedule` e, se accodi importazioni Koala, `rp-shop-koala-queue`.
+Le guide del [Catalogo centrale](catalogo-condiviso.md), del
+[Configuratore](configuratore.md) e di [Stripe per negozio](negozi.md#stripe-per-negozio)
+descrivono la configurazione dei singoli moduli.
 
 ## Verifiche dal Mac
 
@@ -169,11 +180,13 @@ orb -m ubuntu bash -ec 'pid=$(systemctl --user show -p MainPID --value rp-shop-w
 orb -m ubuntu journalctl --user -u rp-shop-web.service -g "Controllo database negozi" -n 1 --no-pager
 ```
 
-Le tre sonde devono restituire `ready`. Verifica che `active.version` indichi
+Ripeti le sonde per il centrale e per i domini effettivamente registrati.
+Il risultato atteso è `ready`. Verifica che `active.version` indichi
 la release attesa e che `fenced` sia `false`. Confronta il percorso del processo
-con `active.directory` e la sua impronta con `active.binary_sha256`. Se la VM è spenta, esegui
-`orb start ubuntu` e ripeti i controlli. Per diagnosticare problemi del server
-o delle importazioni consulta i log dei servizi interessati.
+con `active.directory` e la sua impronta con `active.binary_sha256`. Leggi versioni
+e stato effettivo dei moduli dal pannello **Moduli**. Se la VM è spenta, esegui
+`orb start ubuntu` e ripeti i controlli. Per diagnosticare problemi del
+server o delle importazioni consulta i log dei servizi interessati.
 
 ```sh
 orb -m ubuntu journalctl --user -u rp-shop-web.service -n 40 --no-pager

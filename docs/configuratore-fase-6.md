@@ -1,5 +1,9 @@
 # Fase 6 · Distribuzione e ripristino del configuratore
 
+> **Documento storico.** Procedura e risultati del collaudo con i pacchetti
+> della fase 6. Per distribuire o aggiornare una versione corrente consulta
+> la [guida al configuratore](configuratore.md#distribuzione-sul-server).
+
 13 dicembre 2026 · [Piano](piano-implementazione-configuratore.md) · [Stati di avvio](../README.md#configuratore-installabile)
 
 Lo shop si compila senza la directory `modules/product-configurator`. Il pacchetto contiene il motore e le risorse delle schermate cliente e amministrative. Il negozio conserva i dati, gli ordini e gli allegati. Senza pacchetto rimangono gli acquisti ordinari di prodotti e singole varianti.

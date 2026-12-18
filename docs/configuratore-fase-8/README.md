@@ -1,5 +1,9 @@
 # Fase 8 · Prestazioni del carrello e della scheda prodotto
 
+> **Documento storico.** Misure e compatibilità al momento dell’introduzione
+> di UI 3. Per la procedura di aggiornamento corrente consulta la
+> [guida al configuratore](../configuratore.md).
+
 13 dicembre 2026 · [Piano](../piano-implementazione-configuratore.md) · [Confronto con la fase 7](../configuratore-fase-7/README.md)
 
 ## Risultati locali

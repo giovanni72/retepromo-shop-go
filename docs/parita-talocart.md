@@ -4,6 +4,10 @@ Il riferimento è il checkout locale di Talocart. La verifica riguarda i flussi
 utente, le regole applicate dal server e la conservazione dei dati. I riferimenti
 si intendono relativi alla radice di Talocart.
 
+Per configurare la versione corrente di RetePromo Shop Go, consulta la
+[guida del negozio](guida-negozio.md) e la [guida al configuratore](configuratore.md).
+I risultati di collaudo riportano le prove svolte sulle rispettive build.
+
 ## Verifiche di parità
 
 La demo Docker Compose avvia PostgreSQL, migrazioni esplicite, il negozio,
@@ -106,9 +110,9 @@ Riferimento in `base/docs/guides/docker-demo.md`.
 | Account | Registrazione con accesso immediato, conferma monouso prima del login o verifica dopo l’accesso. Accesso ospite configurabile indipendentemente, con ritorno al checkout dopo l’accesso e la conferma email. Accesso, registrazione, verifica e recupero password conservano la lingua nell’URL, anche nei link inviati per email. Profilo, indirizzi, dati fiscali, campi configurabili e scheda amministrativa con storico ordini paginato, revoca delle sessioni e recupero assistito. | `base/docs/guides/customers.md`, `base/crates/platform/src/identity/customer_registration.rs`, `base/crates/platform/src/identity/customer_admin.rs` |
 | Catalogo | Prodotti semplici e variabili, varianti, attributi raggruppati, marchi, categorie, ricerca, filtri e scheda con galleria, descrizioni ricche e correlati. Import JSON con anteprima e import MySQL da Koala per marchio, entrambi con prodotti in bozza. I lotti Koala includono anche albero delle categorie e riconciliazione dei marchi. FTPS trasferisce immagini dei prodotti e loghi mancanti. I lotti hanno ricevute per ID esterno, diagnostica per voce, sospensione e ripresa. | `base/docs/guides/catalog.md`, `base/crates/commerce/src/products/imports.rs`, `modules/koala-import/docs/usage.md` |
 | Media | Libreria condivisa per immagini di prodotti, varianti, banner, pagine informative e marchio del negozio. Ogni amministratore ha una libreria personale dal profilo, con cartelle, caricamento, copie, anteprime, download, ripristino e svuotamento del proprio cestino. La foto profilo può essere copiata dalla libreria personale o, con il permesso di lettura, dalla libreria condivisa. Profili responsivi da 128, 512, 1024 e 2048 px. Le copie preservano le proporzioni e la trasparenza. Il server ricontrolla la pubblicazione anche sulle richieste condizionali. | `base/docs/guides/media.md`, `base/crates/platform/src/media/library.rs` |
-| Fiscalità | Aliquote, classi, regole per paese, zone fiscali e copertura delle destinazioni in amministrazione. Imponibile e IVA per articoli e costi accessori, prezzi IVA inclusa/esclusa e snapshot per ordine con la zona applicata. Valuta del negozio configurabile tra le 13 valute a due decimali di Talocart e mantenuta nei riepiloghi e nelle email degli ordini. | `base/docs/guides/commerce.md`, `base/crates/commerce/src/taxes`, `base/crates/platform/src/geography.rs` |
+| Fiscalità | Aliquote, classi, regole per paese, zone fiscali e copertura delle destinazioni in amministrazione. Imponibile e IVA per articoli e costi accessori, con snapshot per ordine. La vetrina può mostrare prezzi IVA inclusa, esclusa o entrambi, con una preferenza per negozio distinta dalla modalità di inserimento. Valuta del negozio configurabile tra le 13 valute a due decimali di Talocart e mantenuta nei riepiloghi e nelle email degli ordini. | `base/docs/guides/commerce.md`, `base/crates/commerce/src/taxes`, `base/crates/platform/src/geography.rs` |
 | Acquisto | Carrello, accesso ospite configurabile, paesi abilitati, metodi di consegna e pagamento offline, soglie, preventivo, conferma idempotente, giacenza e riepilogo stampabile. I percorsi di acquisto sono disponibili in IT/EN con un carrello condiviso. I metodi di spedizione e pagamento hanno nome e istruzioni in inglese opzionali. L’ordine inglese conserva la lingua per le notifiche e il ritorno dal pagamento. Bonifico con beneficiario, IBAN e BIC/SWIFT. Checkout ospitato Stripe nelle 13 valute del negozio, tentativi persistiti, webhook firmati, riconciliazione, chiusura della sessione e rimborso integrale. Il riepilogo legge automaticamente lo stato del pagamento o del rimborso durante l’attesa. Il collaudo con sandbox Stripe ha verificato il pagamento ospitato, Elements e il rimborso integrale. | `base/docs/guides/commerce.md`, `base/crates/web/src/orders.rs`, `base/crates/commerce/src/payments.rs` |
-| Promozioni | Coupon fissi e percentuali, scadenze, limiti e riscatto registrato all’ordine. Sconti per gruppo e quantità prima del coupon. La pagina Promozioni mostra i banner attivi contrassegnati dal pannello, con i collegamenti impostati dal negozio. | `base/crates/commerce/src/coupons.rs`, `base/crates/commerce/src/group_discounts.rs`, `base/crates/platform/src/banners.rs` |
+| Promozioni | Coupon fissi e percentuali, scadenze, limiti e riscatto registrato all’ordine. Promozioni sulla merce per prodotto o variante, fasce di sconto e ricarico per gruppo e regole di cumulo. La pagina Promozioni mostra i banner attivi contrassegnati dal pannello, con i collegamenti impostati dal negozio. | `base/crates/commerce/src/coupons.rs`, `base/crates/commerce/src/group_discounts.rs`, `base/crates/platform/src/banners.rs` |
 | Gestione ordini | Archivio cliente e admin, pagamento manuale, preparazione, spedizione e consegna, tracciamento correggibile con corriere, codice e link, note interne e cronologia operativa paginata. Annullamento e ripristino giacenza. Editor con bozze, creazione manuale, revisione degli ordini offline da pagare e da evadere, storico prima/dopo e riepiloghi per revisione. Stati visibili configurabili in IT/EN con colori, ordine, storico e impostazione iniziale per pagamento. Annullamenti e rimborsi online sono verificati con il provider e registrati nello storico. | `base/docs/guides/commerce.md`, `base/crates/commerce/src/orders`, `base/crates/commerce/src/order_statuses.rs` |
 | Email transazionali | Notifiche per evento e destinatari interni configurabili. Riepilogo iniziale e aggiornato, conferma pagamento, spedizione, consegna, aggiornamento tracciamento, annullamento e rimborso. Coda persistente, anteprime sintetiche IT/EN, registro dei tentativi e riaccodamento. SMTP configurabile dal pannello con password cifrata, mittente, indirizzo di risposta, verifica connessione e invio di prova. Permessi dedicati di lettura e modifica. | `base/crates/commerce/src/notifications.rs`, `base/crates/web/src/mail.rs`, `base/docs/guides/commerce.md` |
 | Contenuti e vetrina | Pagine informative con bozze, menu configurabili, contenuti IT/EN e reindirizzamento dei vecchi slug. Banner ordinabili dalla libreria, logo, icona e recapiti del negozio. Home con introduzione e SEO IT/EN, attivazione dei banner e selezione automatica dei primi otto prodotti pubblici. Temi Standard ed Essenziale, palette, tipografia e spaziatura configurabili. Lingue attive e lingua principale configurabili, con navigazione e acquisto sugli URL della lingua scelta. Indicizzazione su consenso esplicito, robots e sitemap per gli URL canonici pubblici. | `base/docs/guides/storefront.md`, `base/crates/web/src/storefront.rs`, `base/crates/web/src/store_language.rs` |
@@ -357,6 +361,9 @@ Il modulo GET apre una pagina dei risultati condivisibile con il termine
 nell’indirizzo. I collegamenti conservano lingua, filtri e paginazione. La
 ricerca con testo funziona anche senza JavaScript e imposta `noindex, nofollow`.
 Riferimento in `base/crates/web/src/products/search.rs`.
+Con JavaScript i filtri si aggiornano alla selezione e la ricerca durante la
+digitazione. Nel layout desktop i filtri rimangono a lato, mentre i riquadri
+delle sottocategorie compaiono sulle pagine delle categorie.
 Il filtro per categoria include i prodotti delle sottocategorie attive anche
 quando un livello intermedio è inattivo. I marchi proposti nella categoria
 derivano dai prodotti pubblici del ramo. Le pagine da 21, 42, 63, 84 o 96 prodotti
@@ -425,7 +432,10 @@ Il messaggio sul campo indica quanto attendere. I codici validi e le revisioni
 superate non consumano tentativi. La rimozione resta sempre disponibile.
 
 **Impostazioni negozio** riunisce identità, marchio, data e ora, aspetto,
-contenuti e lingue, preferenze IVA e paesi di acquisto. Il salvataggio unico
+contenuti e lingue, preferenze IVA, paesi di acquisto e accesso ospite.
+**Checkout** contiene i paesi abilitati e **Consenti ordini senza account**.
+Le pagine **Spedizioni** e **Pagamenti** in **Vendite** gestiscono i rispettivi
+metodi. Il salvataggio unico delle impostazioni del negozio
 controlla permessi e revisioni delle sezioni inviate. Applicazione delle
 modifiche e registro operazioni condividono la stessa transazione. Un errore
 conserva il modulo e annulla tutte le scritture. Con SSR attivo si possono
@@ -512,7 +522,7 @@ escludono questi metodi finché non vengono corretti. Gli ordini esistenti
 conservano le coordinate registrate nel riepilogo d’acquisto. Riferimento
 in `base/crates/commerce/src/payments.rs`.
 
-Il grafico della dashboard raggruppa gli ordini per data di creazione nel
+Il grafico a colonne della dashboard raggruppa gli ordini per data di creazione nel
 fuso di **Data e ora** e applica il filtro allo stato attuale dell’ordine. Le viste
 disponibili sono 7, 30, 90 giorni e 12 mesi. Gli importi lordi del periodo
 sono separati per valuta. I collegamenti **Da incassare** e **Da evadere**
@@ -546,7 +556,10 @@ L’ordine conserva entrambi gli indirizzi usati per il preventivo.
 
 Con il rendering Inertia lato server attivo (`INERTIA_SSR=true` e
 `npm run ssr`), la scheda prodotto e il carrello funzionano anche senza
-JavaScript. Si possono selezionare le opzioni e la destinazione IVA,
+JavaScript. Con il pacchetto del configuratore che supporta HTML si possono
+anche calcolare preventivi neutri e con stampa, caricare gli allegati e
+aggiungere configurazioni al carrello. Nel flusso ordinario si possono
+selezionare le opzioni e la destinazione IVA,
 ricalcolare il prezzo unitario con lo sconto quantità, aggiungere
 articoli, cambiare le quantità, rimuovere righe, gestire il coupon e
 completare un’unione con il carrello ospite. Nel checkout **Usa indirizzo**
@@ -848,9 +861,12 @@ Nell’editor, **Usa come principale** scambia la foto della galleria con la
 precedente immagine principale. **Salva prodotto** applica lo scambio.
 
 Il prezzo unitario in scheda prodotto applica le fasce quantità del gruppo
-cliente o, per gli ospiti, del gruppo predefinito. La soglia considera anche i pezzi dello stesso
-prodotto già nel carrello, comprese le altre varianti. Il prezzo include
-l’IVA del paese selezionato. Il coupon si calcola sul carrello.
+cliente o, per gli ospiti, del gruppo predefinito. La soglia considera anche
+i pezzi dello stesso prodotto già nel carrello, comprese le altre varianti.
+Il prezzo **Da** e le quantità proposte considerano giacenza, minimo e
+confezioni acquistabili. Il paese selezionato determina l’aliquota e la
+preferenza del negozio determina se mostrare prezzo netto, lordo o entrambi.
+Il coupon si calcola sul carrello secondo le regole di cumulo.
 
 Dall’intestazione della vetrina il carrello rapido mostra quantità, miniature
 delle varianti, subtotale e IVA. La rimozione usa la revisione del carrello.
@@ -858,12 +874,13 @@ I collegamenti riportano alla combinazione aggiunta e mantengono il paese.
 Quando si chiude il pannello nel checkout, il preventivo si aggiorna e i dati
 ancora in modifica restano nel modulo.
 
-Il carrello segnala le variazioni di prezzo di catalogo, aliquota, modalità
-IVA e valuta rispetto all’ultima aggiunta o modifica della riga. Carrello,
-pannello rapido e checkout mostrano gli importi correnti. Salvare la quantità
-aggiorna il riferimento della riga. Per i carrelli precedenti alla migrazione
-il riferimento viene registrato al primo salvataggio. La conferma richiede
-un nuovo preventivo se gli importi sono cambiati dopo la revisione.
+Il carrello segnala le variazioni di prezzo di catalogo, promozione, fasce
+applicabili, aliquota, modalità di inserimento IVA e valuta rispetto
+all’ultima aggiunta o modifica della riga. Carrello, pannello rapido e
+checkout mostrano gli importi correnti. Il carrello espone lo sconto di gruppo
+quando applicato e incorpora i ricarichi nelle righe. Salvare la quantità
+aggiorna il riferimento della riga. La conferma richiede un nuovo preventivo
+se gli importi sono cambiati dopo la revisione.
 
 Il carrello ospite dura 30 giorni dalla creazione e usa un cookie cifrato
 distinto dalla sessione del negozio. Alla scadenza, un’aggiunta apre un nuovo

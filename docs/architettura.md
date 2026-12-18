@@ -1,6 +1,8 @@
 # Architettura e sviluppo delle funzioni
 
-L’applicazione è un monolite modulare in Go con interfaccia Inertia e Vue.
+L’applicazione è un monolite modulare con Laravel per Go 0.4.0, Inertia 3
+e Vue 3. Versioni e requisiti sono in [go.mod](../go.mod) e
+[package.json](../package.json).
 Il binario principale gestisce il negozio singolo oppure il centrale SaaS.
 Ogni negozio gestito esegue lo stesso codice in un processo dedicato.
 I pacchetti opzionali hanno eseguibili separati. La vendita ordinaria deve
@@ -22,6 +24,24 @@ si verificano sul server anche quando la voce di menu è nascosta.
 Per ordini e carrello, riutilizzare le operazioni in `support/checkout` e
 `support/cart`. Conservare le verifiche di revisione e le transazioni quando
 più utenti possono modificare gli stessi dati.
+
+## Validazione dei moduli
+
+Per consultare le guide di Laravel corrispondenti a `go.mod`, dalla radice
+eseguire `bash .agents/skills/writing-laravel-go-apps/scripts/docs-path.sh`.
+Le guide `validation.md` e `inertia.md` descrivono Precognition e i form HTML.
+
+Il form prodotto verifica nel browser formato e campi obbligatori e usa
+Precognition per i controlli server su modello e slug. Le rotte di verifica
+coprono anche registrazione, clienti, coupon e indirizzi, secondo i rispettivi
+campi e permessi. Vedi le [rotte del pannello](../routes/admin_catalog.go)
+e le [rotte della vetrina](../routes/shop.go).
+
+La [superficie amministrativa](../bootstrap/surfaces.go) inoltra le richieste
+Precognition al pannello. I controlli parziali riusano le regole del form
+senza eseguire il salvataggio. L’invio finale valida l’intero modulo nel
+server. Per la copertura di un form verificare i campi parziali, l’invio
+completo e il percorso HTML con SSR dove previsto.
 
 ## Dati e processi
 
@@ -71,8 +91,18 @@ Non sono ammesse selezioni duplicate, sconosciute o contraddittorie.
 
 I composable in `resources/js/composables` separano la ricerca nelle bozze
 ordine, gli errori dei moduli ordine, la navigazione fra schede prodotto,
-le cartelle media e il controllo della creazione dei negozi. La navigazione
-del configuratore resta nel suo pacchetto in `ui/useConfiguratorSteps.ts`.
+le cartelle media e il controllo della creazione dei negozi.
+[`catalogFilters.ts`](../resources/js/composables/catalogFilters.ts) gestisce
+ricerca e filtri della vetrina. [`storeMoney.ts`](../resources/js/composables/storeMoney.ts)
+usa la preferenza di visualizzazione prezzi del negozio. Il configuratore
+gestisce la navigazione nel [pacchetto Vue](../modules/product-configurator/ui/useConfiguratorSteps.ts)
+e il rendering senza JavaScript nelle [regole HTML](../modules/product-configurator/rules/native.go).
+
+La [galleria dei componenti](../resources/js/pages/Admin/Components.vue) è
+disponibile da **Utility → Componenti** con il permesso di lettura operazioni.
+Per estendere una pagina amministrativa riusa i componenti condivisi.
+La [guida del negozio](guida-negozio.md) documenta i percorsi disponibili agli
+utenti del pannello e della vetrina.
 
 Per distribuire i domini su più centrali indipendenti e per il ripristino
 fisico di un nodo vedere la [guida operativa](rete-operativa.md).

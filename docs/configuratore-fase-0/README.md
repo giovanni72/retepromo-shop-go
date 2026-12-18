@@ -1,5 +1,8 @@
 # Configuratore · Riferimento prima dell'estrazione
 
+> **Documento storico.** Riferimento prima dell’estrazione del modulo.
+> Per la versione in uso consulta la [guida al configuratore](../configuratore.md).
+
 13 dicembre 2026 · codice applicativo `33cf4e0` · [Piano di implementazione](../piano-implementazione-configuratore.md)
 
 **Fase 0 completata.** I quattro test Go selezionati sono passati due volte, inclusi i due casi di tiratura. Superati anche i cinque test di raggruppamento JavaScript. Le cifre seguenti sono valori attesi da conservare durante l'estrazione. I tempi sono misure di confronto locali.

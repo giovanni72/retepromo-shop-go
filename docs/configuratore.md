@@ -1,0 +1,147 @@
+# Configuratore prodotti
+
+`product-configurator` è un pacchetto firmato indipendente. Aggiunge selezione
+multipla di varianti, preventivi neutri e con stampa, gestione dei file
+grafici e amministrazione dei listini. La vendita ordinaria di prodotti e
+singole varianti è disponibile nel negozio base.
+
+## Uso nel negozio
+
+- Apri **Personalizzazioni** nel pannello per gestire tecniche, posizioni,
+  codici, scaglioni e listini. Dal codice di stampa puoi gestire posizioni e
+  tecniche associate. In **Catalogo → Prodotti → Prezzo e disponibilità**
+  assegna il codice e scegli gli incroci posizione–tecnica da escludere per
+  il singolo prodotto.
+- In **Impostazioni negozio → Vetrina** imposta la disposizione delle
+  quantità e la preferenza sugli allegati. Per modificare anche altre
+  impostazioni, salva prima quelle generali e poi le opzioni del
+  configuratore, perché il suo salvataggio ricarica la pagina.
+- In vetrina scegli i colori e le taglie, inserisci le quantità e calcola il
+  preventivo. Il configuratore mostra foto, nomi dei colori e giacenze
+  disponibili per variante. Per una fornitura stampata scegli posizioni,
+  tecniche e formati proposti dal listino e carica gli allegati richiesti
+  prima dell’aggiunta al carrello.
+- Con Inertia SSR attivo e un pacchetto che supporta il rendering HTML,
+  preventivo neutro, scelta della stampa, caricamento degli allegati e
+  aggiunta al carrello funzionano anche senza JavaScript. Verifica la funzione
+  sulla scheda del prodotto con il pacchetto effettivamente installato.
+
+Le promozioni e le fasce di gruppo si applicano alla merce. La tiratura per
+stampa e impianto è quella della configurazione. Gli importi di merce e
+stampa seguono la modalità di visualizzazione IVA del negozio quando modulo
+e base la supportano. Vedi le [regole del negozio](guida-negozio.md#prezzi-gruppi-e-promozioni).
+
+## Compatibilità e avvio
+
+La base riconosce UI 2 e UI 3 con regole v1 per le funzioni complete. UI 3
+prevede risorse distinte per vetrina e amministrazione. Aggiorna base,
+supervisore e strumenti prima di passare a un contratto di interfaccia che
+la release in uso non riconosce. Per i negozi SaaS, installa il pacchetto sul
+centrale e [assegnalo al negozio](negozi.md#gestione-di-un-negozio-esistente).
+
+Sul negozio singolo o sul centrale, usa la stessa configurazione del
+modulo sulle superfici e nei processi del negozio. Ogni processo legge
+la scelta e il registro all’avvio.
+
+| `SHOP_CONFIGURATOR` | Comportamento |
+|---|---|
+| `auto`, vuoto o variabile assente | Usa il pacchetto abilitato. In sua assenza è disponibile la vendita ordinaria e le rotte premium rispondono 404. |
+| `absent`, `disabled` | Esclude il motore e conserva i dati. Un vecchio pacchetto pilota UI 1 può offrire la sola anteprima. |
+| `module` | Richiede il modulo. Se manca o è incompatibile, le rotte premium rispondono 503. |
+| `unreachable`, `incompatible`, `embedded` o valore sconosciuto | Motore indisponibile. Le rotte premium rispondono 503. |
+
+Il profilo `configurator_embedded` appartiene alle build storiche. Prima di
+aggiornare un impianto che lo usa, predisponi il passaggio al pacchetto e
+conserva il vecchio binario con gli asset compatibili. Il [collaudo della
+migrazione](configuratore-fase-7/README.md) riporta i passaggi verificati sulle
+versioni di partenza.
+
+## Distribuzione sul server
+
+Dalla radice del progetto, con le dipendenze Go e npm disponibili, compila un
+pacchetto con un numero di versione nuovo e la chiave Ed25519 del firmatario.
+L’esempio presuppone che `CONFIGURATOR_VERSION` contenga la versione di
+distribuzione. Usa `linux arm64` per il server dell’esempio oppure `all` per
+generare i pacchetti macOS ARM64 e Linux ARM64.
+
+```sh
+./scripts/build-configurator.sh "${CONFIGURATOR_VERSION:?Impostare la versione del modulo}" /privato/moduli.pem /privato/uscita linux arm64
+```
+
+Lo [script](../scripts/build-configurator.sh) compila il binario e le risorse
+con la stessa versione, firma e verifica il pacchetto. I passaggi seguenti
+predispongono un nuovo impianto con supervisore systemd.
+
+1. Come utente del negozio inizializza il registro con
+   `shop-module init --root /srv/shop/modules` se è nuovo. Includi il
+   registro esistente nel backup. Imposta `SHOP_MODULE_ROOT=/srv/shop/modules`
+   e `SHOP_CONFIGURATOR=auto` nell’ambiente del negozio.
+2. Crea l’unità utente `retepromo-module-configurator.service` in
+   `~/.config/systemd/user/`. Adatta il percorso del binario, del registro
+   e della directory di controllo ai servizi dell’impianto.
+
+   ```systemd
+   [Unit]
+   Description=Configuratore prodotti RetePromo
+
+   [Service]
+   Type=exec
+   ExecCondition=/srv/shop/bin/shop-module check-enabled --root /srv/shop/modules --id product-configurator
+   ExecStart=/srv/shop/bin/shop-module run --root /srv/shop/modules --id product-configurator --release-root /srv/shop/control
+   Restart=on-failure
+   UMask=0077
+
+   [Install]
+   WantedBy=default.target
+   ```
+
+3. Esegui `systemctl --user daemon-reload` e
+   `systemctl --user enable retepromo-module-configurator.service`. Aggiungi
+   `"product-configurator": "retepromo-module-configurator.service"` alla
+   mappa `managed_modules` del launcher. Con il supervisore avviato
+   direttamente usa `--managed-module product-configurator=retepromo-module-configurator.service`.
+4. Imposta `SHOP_MODULE_PUBLISHERS_DIR` nell’ambiente del supervisore con la
+   directory delle chiavi pubbliche PEM autorizzate e riavvialo con la
+   configurazione aggiornata. Segui la [procedura di firma e approvazione
+   dei pacchetti](../README.md#caricamento-di-pacchetti-firmati-dal-pannello).
+   In modalità **Dal pannello**, il proprietario carica il pacchetto in
+   **Moduli**, confronta identificatore, versione e firmatario, approva con
+   password e lo abilita dopo l’installazione.
+
+## Aggiornamento, disponibilità e ripristino
+
+Per un aggiornamento carica dal pannello il pacchetto firmato per la
+piattaforma del server. Il supervisore coordina riavvio e sonde. Per il
+configuratore verifica contratto, impronte delle risorse e un calcolo
+sintetico via socket. A operazione conclusa controlla la versione riportata
+in **Moduli**, `/health/ready`, una scheda con preventivo neutro e una con
+stampa. Dopo il cambio di pacchetto ricarica le pagine già aperte.
+
+Una nuova installazione parte come **Necessario**. Con **Rendi accessorio**
+il proprietario mantiene la vendita ordinaria disponibile in caso di guasto
+del modulo. Le configurazioni attive richiedono comunque il motore per
+essere modificate o confermate. Il cliente può rimuoverle per intero. Gli
+ordini già acquisiti e gli allegati conservano l’accesso secondo i permessi.
+
+Prima di disabilitare o rimuovere il pacchetto consulta i carrelli coinvolti
+mostrati in **Moduli**. Se un aggiornamento fallisce, verifica esito del
+ripristino automatico, versione attiva, disponibilità e un prezzo noto. In
+caso di ripristino incompleto mantieni il traffico sospeso e segui le
+[operazioni di riconciliazione](../README.md#operazioni-dei-moduli-dal-pannello).
+
+## Documentazione storica
+
+Le guide delle singole fasi riportano configurazioni, pacchetti e risultati
+dei collaudi del dicembre 2026.
+
+| Fase | Contenuto |
+|---|---|
+| [Fattibilità](fattibilita-pacchetto-configuratore.md) e [piano](piano-implementazione-configuratore.md) | Decisione di estrazione, perimetro e sequenza delle fasi. |
+| [Fase 0](configuratore-fase-0/README.md) | Riferimento iniziale, dati e misure. |
+| [Fase 2](configuratore-fase-2.md) | Pilota installabile con UI 1. |
+| [Fase 3](configuratore-fase-3.md) | Motore esterno e listini durante la transizione. |
+| [Fase 4](configuratore-fase-4.md) | Estrazione delle interfacce con UI 2. |
+| [Fase 5](configuratore-fase-5.md) | Collaudi di carrello, checkout e ordini. |
+| [Fase 6](configuratore-fase-6.md) | Collaudi di distribuzione e ripristino. |
+| [Fase 7](configuratore-fase-7/README.md) | Migrazione dal motore integrato e rientro. |
+| [Fase 8](configuratore-fase-8/README.md) | Misure del carrello e introduzione di UI 3. |

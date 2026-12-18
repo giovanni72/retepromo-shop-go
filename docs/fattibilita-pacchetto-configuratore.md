@@ -1,5 +1,8 @@
 # Fattibilità del pacchetto Configuratore
 
+> **Documento storico.** Analisi precedente all’estrazione del modulo.
+> Per il pacchetto corrente consulta la [guida al configuratore](configuratore.md).
+
 RetePromo Shop Go · 13 dicembre 2026 · analisi del commit `33cf4e0`
 
 **Esito favorevole.** Il negozio può vendere prodotti semplici e varianti anche senza installare il configuratore. Raccomando un solo pacchetto opzionale con moduli interni per preventivi, stampa, gestione dei listini e grafica. Installazione, versione, attivazione e ripristino devono valere per l'intero pacchetto. Serve prima un aggiornamento della piattaforma per ospitarlo.
@@ -18,7 +21,7 @@ Esempio operativo. Senza pacchetto si può comprare una maglia rossa M e aggiung
 
 ## Evidenze e punti di separazione
 
-- **Scheda prodotto.** [Show.vue](../resources/js/pages/Shop/Products/Show.vue) ha già un modulo di acquisto ordinario su `/cart/items`. Il pulsante «Calcola preventivo», gli esempi e [ProductConfigurator.vue](../resources/js/components/catalog/ProductConfigurator.vue) dipendono dalla proprietà `configurator`. Oggi [quoteExamples](../handlers/shop/products/quote.go) può valorizzarla anche senza codice stampa. La verifica del pacchetto deve precedere la lettura dei listini, altrimenti rimane attivo il preventivo neutro.
+- **Scheda prodotto.** Al momento dell’analisi, [Show.vue](../resources/js/pages/Shop/Products/Show.vue) aveva già un modulo di acquisto ordinario su `/cart/items`. Il pulsante «Calcola preventivo», gli esempi e `ProductConfigurator.vue` dipendevano dalla proprietà `configurator`. Il componente è poi confluito nel [pacchetto del configuratore](../modules/product-configurator/ui/ProductConfigurator.vue). Nella build analizzata [quoteExamples](../handlers/shop/products/quote.go) poteva valorizzare la proprietà anche senza codice di stampa. La verifica del pacchetto doveva precedere la lettura dei listini per escludere il preventivo neutro.
 - **Accesso diretto.** Proteggere insieme le tre [rotte pubbliche](../routes/shop.go) per preventivo, personalizzazioni e `/cart/configurations`, le [rotte amministrative](../routes/admin_catalog.go), i collegamenti e le impostazioni grafiche. Conservare i permessi esistenti. A pacchetto assente il server deve rifiutare anche una richiesta senza stampe da una scheda rimasta aperta.
 - **Due quantità diverse.** [Il preventivo](../handlers/shop/productcustomizations/quote.go) considera anche la merce già in carrello per lo sconto di gruppo. [Il listino stampa](../modules/product-configurator/rules/prices.go) usa solo la tiratura, verifica gli scaglioni completi e applica minimo garantito, impianto e maggiorazione A3. I codici sono associati al prodotto e condivisi dalle varianti.
 - **Integrità economica.** [L'inserimento](../handlers/shop/cartitems/configurations.go) riconosce i tentativi ripetuti e ricontrolla in transazione valuta e totale prima dei coupon. [Il carrello](../support/cart/printing.go) ripartisce imponibile e IVA tra SKU. [La revisione ordini](../support/checkout/admin_publish.go) può riusare i costi storici a tiratura invariata. Conservare questi vincoli anche dopo l'estrazione.

@@ -1,5 +1,9 @@
 # Configuratore indipendente · Piano di implementazione
 
+> **Documento storico.** Piano concluso il 13 dicembre 2026.
+> Per funzionalità e procedure correnti consulta la
+> [guida al configuratore](configuratore.md).
+
 13 dicembre 2026 · Base di analisi `33cf4e0` · [Report di fattibilità](fattibilita-pacchetto-configuratore.md)
 
 **Piano chiuso il 13 dicembre 2026** · Fasi 0–8 completate · Commit applicativo `e395774` · Preview `0.4.0-dev.69` · Modulo `product-configurator` versione `4.0.0`.

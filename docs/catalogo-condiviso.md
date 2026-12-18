@@ -1,9 +1,12 @@
 # Immagini del catalogo condiviso
 
-Nella [preview OrbStack](negozio-orbstack.md) il modulo Catalogo centrale 1.1.0
-è installato e attivo. Per assegnarlo a un negozio e importare prodotti segui
-la [procedura della fase 7](#fase-7--modulo-indipendente-catalogo-centrale).
-I risultati degli audit sotto descrivono le prove svolte nelle singole fasi.
+Il modulo **Catalogo centrale** permette a un negozio di importare e
+sincronizzare prodotti dal centrale, condividendo le immagini autorizzate.
+Per assegnarlo e importare prodotti segui la
+[procedura operativa](#fase-7--modulo-indipendente-catalogo-centrale).
+I risultati degli audit descrivono le prove svolte nelle singole fasi.
+Per leggere versione e stato del pacchetto sulla preview, consulta
+le [verifiche OrbStack](negozio-orbstack.md#verifiche-dal-mac).
 
 ## Fase 1 — inventario e audit del 15 dicembre 2026
 
@@ -161,9 +164,11 @@ nel registro della preview.
 5. Revocare l'accesso da **Negozi** per bloccare nuove operazioni. Il servizio
    immagini continua a usare le autorizzazioni nel database del negozio.
 
-Includere SHOPS_ROOT/shared-catalog nei backup coordinati dei database e dei
-media. La configurazione provata usa un solo processo web SaaS. Dopo modifiche
-alle assegnazioni riavviare eventuali repliche per riallinearne la memoria.
+Includere `SHOPS_ROOT/shared-catalog` nei backup coordinati dei database e dei
+media. Ogni registro ammette un solo processo web centrale attivo, che
+applica le assegnazioni ai processi dei negozi interessati. Per distribuire
+i domini fra centrali con registri autonomi, vedi la
+[guida operativa di rete](rete-operativa.md).
 Il servizio del modulo riceve soltanto importi e percentuale via socket locale.
 Le foto condivise sono servite dal processo Go sul dominio del negozio.
 Non vengono trasferiti dati dei clienti, ordini o credenziali del centrale.

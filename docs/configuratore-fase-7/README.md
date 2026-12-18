@@ -1,5 +1,9 @@
 # Fase 7 · Migrazione del configuratore e ritorno alla versione precedente
 
+> **Documento storico.** Prova di migrazione e rientro sulle versioni
+> indicate nella matrice. Per la gestione corrente consulta la
+> [guida al configuratore](../configuratore.md).
+
 13 dicembre 2026 · [Piano](../piano-implementazione-configuratore.md) · [Distribuzione](../configuratore-fase-6.md)
 
 ## Esito della prova locale

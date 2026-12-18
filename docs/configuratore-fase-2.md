@@ -1,5 +1,8 @@
 # Configuratore · Pilota installabile
 
+> **Documento storico.** Le istruzioni si riferiscono al pilota UI 1.
+> Per installare il pacchetto corrente consulta la [guida al configuratore](configuratore.md).
+
 Il [pilota della fase 2](piano-implementazione-configuratore.md) aggiunge un’anteprima alla scheda di un prodotto con varianti e alla pagina **Moduli**. Il numero di versione è visibile in entrambe le schermate. **Dettagli → Aggiorna** ricarica i dati. Il negozio continua a vendere singole varianti con il carrello ordinario. Per i preventivi, i codici di stampa e i prezzi personalizzati serve ancora il motore integrato.
 
 ## Preparare il pacchetto

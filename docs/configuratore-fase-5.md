@@ -1,5 +1,9 @@
 # Fase 5 · Carrello, checkout e ordini
 
+> **Documento storico.** Collaudo del ciclo commerciale durante
+> l’estrazione. Per l’operatività corrente consulta la
+> [guida al configuratore](configuratore.md) e la [guida del negozio](guida-negozio.md).
+
 13 dicembre 2026 · [Piano di implementazione](piano-implementazione-configuratore.md)
 
 ## Comportamento

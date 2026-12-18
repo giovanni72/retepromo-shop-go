@@ -9,8 +9,9 @@ e l’eliminazione con backup completo, solo database o senza backup.
 Da **Negozi → Gestisci moduli** puoi modificare le assegnazioni prima e dopo
 la consegna. Ogni negozio può vendere senza moduli aggiuntivi.
 
-La [guida all’architettura](docs/architettura.md) indica dove aggiungere
-funzioni di base, moduli opzionali e operazioni della rete SaaS.
+La [guida del negozio](docs/guida-negozio.md) copre catalogo, prezzi, checkout,
+clienti e ordini. La [guida all’architettura](docs/architettura.md) indica dove
+aggiungere funzioni di base, moduli opzionali e operazioni della rete SaaS.
 La [guida operativa di rete](docs/rete-operativa.md) descrive il dimensionamento
 dei pool, la distribuzione dei domini e il backup e ripristino di un nodo.
 
@@ -38,9 +39,11 @@ docker compose exec app demo-shop admin:setup-code
 Apri `http://127.0.0.1:3300/setup`, inserisci il codice monouso e crea il
 proprietario. Seleziona **Carica il catalogo dimostrativo** per provare
 prodotti, varianti e immagini in italiano e inglese. Per completare un
-ordine, abilita una destinazione e i relativi metodi in **Spedizioni e
-pagamenti**. Se la porta 3300 è occupata, imposta `RETEPROMO_DEMO_PORT`
-prima di avviare Compose e usa quella porta nel browser.
+ordine, abilita almeno un paese in **Impostazioni → Impostazioni negozio →
+Checkout**. Configura per quel paese almeno un metodo in **Vendite → Spedizioni**
+e uno in **Vendite → Pagamenti**. Per provare un ordine ospite, attiva
+**Consenti ordini senza account** nella scheda **Checkout**. Se la porta 3300
+è occupata, imposta `RETEPROMO_DEMO_PORT` prima di avviare Compose.
 
 Compose applica le migrazioni prima di avviare il negozio, con rendering
 server, coda e scheduler. La porta della vetrina è esposta solo su loopback.
@@ -75,14 +78,17 @@ Linux della piattaforma indicata nel manifesto (`linux/arm64` o `linux/amd64`).
 
 ## Shop e amministrazione
 
-Per sviluppare dai sorgenti, `npm run dev` avvia un solo server Go per lo shop
-e il pannello, oltre a Vite, al worker delle code e allo scheduler.
+Per sviluppare dai sorgenti, usa Go 1.27 secondo [go.mod](go.mod), una versione
+Node prevista da [package.json](package.json) e PostgreSQL. Installa le
+dipendenze frontend con `npm ci`. `npm run dev` avvia un solo server Go per
+lo shop e il pannello, oltre a Vite, al worker delle code e allo scheduler.
 La porta predefinita deve essere libera. Se usi già la release OrbStack
 sulla 8000, evita di avviare un secondo server sulla stessa porta. Visita
 `http://localhost:8000/` per lo shop e `http://localhost:8000/admin` per il
 pannello.
 
-Per una nuova installazione, configura PostgreSQL in `.env`, esegui
+Per una nuova installazione, copia `.env.example` in `.env`, configura
+PostgreSQL ed esegui
 `go run . key:generate` e `go run . migrate`. Crea un amministratore, se
 necessario, con `go run . admin:create`.
 
@@ -664,34 +670,12 @@ Stripe integrato usa le tre variabili dall’ambiente del negozio quando
 
 Lo shop base vende prodotti e singole varianti anche senza configuratore.
 Preventivo neutro, selezione multipla, stampa e gestione delle personalizzazioni
-richiedono il pacchetto firmato `product-configurator` con UI 2 o UI 3 e regole v1.
-Per il configuratore 4.0.0 aggiornare prima base, supervisore e strumenti.
-La [fase 8](docs/configuratore-fase-8/README.md) descrive risorse separate,
-compatibilità e misure del carrello.
-Segui la [guida di distribuzione e ripristino](docs/configuratore-fase-6.md).
-Usa lo stesso valore di `SHOP_CONFIGURATOR` per negozio e amministrazione.
-Ogni processo legge la scelta e il registro all'avvio.
-
-| Valore | Comportamento |
-|---|---|
-| `auto`, vuoto o variabile assente | Usa il pacchetto abilitato. In sua assenza la vendita ordinaria rimane disponibile e le rotte premium rispondono 404 |
-| `absent`, `disabled` | Esclude il motore anche con pacchetto abilitato. I dati restano disponibili. Con i vecchi piloti UI 1 è possibile solo l'anteprima |
-| `module` | Richiede il modulo. Se manca o è incompatibile, le rotte premium rispondono 503 |
-| `unreachable`, `incompatible`, `embedded` o valore sconosciuto | Motore indisponibile, risposta 503 sulle rotte premium |
-
-Il profilo temporaneo `configurator_embedded` è stato rimosso. Prima di
-aggiornare un impianto che lo usa, predisponi il passaggio al pacchetto
-e conserva il vecchio binario per il ritorno alla versione precedente.
-Consulta il [collaudo di migrazione e la procedura di rientro](docs/configuratore-fase-7/README.md).
-
-La [fase 5](docs/configuratore-fase-5.md) introduce la verifica dei carrelli coinvolti
-prima della disattivazione dal pannello Moduli.
-Quando il motore è indisponibile i gruppi già nel carrello non possono
-essere confermati o modificati. Si possono rimuovere per intero. Gli ordini
-già acquisiti e gli allegati restano consultabili con i permessi previsti.
-Con motore attivo la preferenza sui file grafici in **Impostazioni negozio →
-Vetrina** ha un salvataggio separato. Salva eventuali modifiche generali
-prima di usare quel pulsante, perché la pagina viene ricaricata.
+richiedono il pacchetto firmato `product-configurator`. Con SSR e un pacchetto
+che offre il rendering HTML, il cliente può usare il configuratore anche
+senza JavaScript. La [guida al configuratore](docs/configuratore.md) descrive
+compatibilità, impostazioni, uso, distribuzione e ripristino. Le [guide delle
+fasi di estrazione](docs/configuratore.md#documentazione-storica) conservano
+i risultati dei collaudi e le procedure delle versioni precedenti.
 
 #### Importazione Koala
 
@@ -716,8 +700,10 @@ importate rimangono nel database e nella libreria del negozio.
 Avvia un worker per la coda dedicata con `retepromo queue:work --queue=koala
 --concurrency=3` e includi la sua unità tra i `writers` del supervisore. La
 prima installazione crea `retepromo-koala-queue.service`. L’importazione
-accoda prima le schede e lavora su loghi e immagini in parallelo. Lo
-scheduler recupera i lotti in caso di interruzione.
+accoda prima le schede e lavora su loghi e immagini in parallelo. I job sono
+deduplicati per lotto e slot di elaborazione. Lo scheduler cerca ogni minuto
+i lotti interrotti e riprende il lavoro in sospeso. Dal pannello consulta lo
+storico e gli esiti prima di accodare un’altra importazione.
 
 Con il supervisore aggiungi anche l’unità Koala a `modules` e passa alla sua
 `ExecStart` lo stesso `--release-root` usato per il negozio. Dopo una modifica

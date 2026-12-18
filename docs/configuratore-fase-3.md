@@ -1,5 +1,9 @@
 # Configuratore · Motore esterno e listini
 
+> **Documento storico.** Le istruzioni riguardano il motore 2.0.0 e il
+> profilo integrato delle vecchie build. Per il pacchetto corrente consulta
+> la [guida al configuratore](configuratore.md).
+
 Il pacchetto `product-configurator` 2.0.0 esegue le [regole economiche](../modules/product-configurator/rules/prices.go) e le [validazioni amministrative](../modules/product-configurator/rules/admin.go) in un processo separato. Lo shop mantiene autenticazione, autorizzazioni, persistenza, prezzi merce per gruppo, fiscalità, file, carrello e ordini. La fase 4 sposterà le schermate. La modalità integrata continua temporaneamente a compilare le stesse regole nella base. La vecchia query di calcolo è conservata soltanto nei test.
 
 ## Attivazione in collaudo
