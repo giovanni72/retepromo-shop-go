@@ -67,12 +67,31 @@ if (label) {
         await page.waitForURL(/code=\d+/);
         const code = new URL(page.url()).searchParams.get('code');
         await go(catalog + '/matrix?code=' + code);
-        await button('Aggiungi lavorazione').click();
-        await page.locator('#print-technique').selectOption({ label: 'Serigrafia 1 colore' });
-        await page.locator('#print-position').selectOption({ label: 'Fronte' });
+        const manage = page.getByRole('link', { name: 'Gestisci combinazioni' });
+        await manage.waitFor();
+        assert.equal(await button('Aggiungi lavorazione').count(), 0);
+        assert.equal(await button('Aggiungi combinazioni').count(), 0);
+        await manage.click();
+        await page.locator('#print-code').waitFor();
+        assert.equal(await page.locator('#print-code').inputValue(), 'P4');
+        await button('Annulla').click();
+        await page.waitForURL(url + catalog + '/matrix?code=' + code);
+        await manage.click();
+        const front = page
+            .locator('details')
+            .filter({ has: page.locator('summary').filter({ hasText: /^\s*Fronte\s/ }) });
+        await front.locator('summary').click();
+        await front.getByLabel('Serigrafia 1 colore', { exact: true }).check();
+        await submit('Salva', catalog + '/codes/' + code);
+        await page.waitForURL(url + catalog + '/matrix?code=' + code);
+        await button('Apri').click();
         for (const field of await page.locator('input[id^=print-unit-]').all()) await field.fill('1,50');
-        await submit('Salva listino', catalog + '/combinations');
-        await button('Apri').first().waitFor();
+        const update = page.waitForResponse(
+            (r) => r.request().method() === 'PUT' && r.url().includes(catalog + '/combinations/'),
+        );
+        await button('Salva listino').click();
+        assert.ok([302, 303].includes((await update).status()));
+        await button('Apri').waitFor();
         await page.locator('#select-type').selectOption('0');
         await button('Crea e assegna nuovo listino').click();
         await page.locator('#list-code').fill('P4-STD');
@@ -88,12 +107,9 @@ if (label) {
         page.once('dialog', (dialog) => dialog.accept());
         await submit('Salva listino', catalog + '/lists');
         await page.getByText('P4-STD', { exact: true }).waitFor();
-        await button('Aggiungi combinazioni').click();
-        await page.getByLabel('Serigrafia 1 colore', { exact: true }).check();
-        await page.getByLabel('Fronte', { exact: true }).check();
-        await page.getByText('1 già presenti, lasciate invariate.').waitFor();
-        await button('Annulla selezione').click();
-        console.log('Shared list, paste, percentage and duplicate handling OK');
+        await manage.waitFor();
+        assert.equal(await button('Aggiungi combinazioni').count(), 0);
+        console.log('Code editor, independent prices and shared list OK');
         const assignment = '/admin/catalog/products/' + id + '/customizations';
         await go(assignment + '?code=' + code);
         await page.locator('#product-print-minimum').fill('1');

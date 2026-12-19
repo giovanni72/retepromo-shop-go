@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useVersion } from './version';
 import FormCheckbox from '@/components/FormCheckbox.vue';
-import { Link, useForm } from '@inertiajs/vue3';
-import { computed, nextTick, ref } from 'vue';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { tierRanges, type CodeLink, type Directory, type PrintEntry } from './customizations';
 import { positionFigures, positionImage } from './positionImages';
 import Alert from '@/components/Alert.vue';
@@ -142,6 +142,23 @@ function edit(item?: PrintEntry) {
         editor.value?.querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true });
     });
 }
+const page = usePage();
+const matrixCode = ref<number | null>(null);
+onMounted(() => {
+    if (props.kind !== 'codes' || !props.canWrite) return;
+    const id = new URL(page.url, window.location.origin).searchParams.get('edit');
+    const code = props.rows.find((row) => String(row.id) === id);
+    if (!code) return;
+    matrixCode.value = code.id;
+    edit(code);
+});
+function closeEditor() {
+    if (matrixCode.value !== null) {
+        router.get('/admin/catalog/customizations/matrix', { code: matrixCode.value }, { replace: true });
+        return;
+    }
+    editing.value = null;
+}
 async function save() {
     if (busy.value || editing.value === null) return;
     const id = editing.value;
@@ -160,9 +177,7 @@ async function save() {
     const options = {
         headers: version.headers,
         preserveScroll: true,
-        onSuccess: () => {
-            editing.value = null;
-        },
+        onSuccess: closeEditor,
     };
     if (id) form.put(path + '/' + id, options);
     else form.post(path, options);
@@ -425,7 +440,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                             }}
                         </h2>
                     </div>
-                    <Button variant="secondary" size="sm" icon="close" aria-label="Chiudi" @click="editing = null" />
+                    <Button variant="secondary" size="sm" icon="close" aria-label="Chiudi" @click="closeEditor" />
                 </header>
                 <form class="grid gap-4 p-5" @submit.prevent="save">
                     <ModelInput
@@ -555,7 +570,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                         </legend>
                         <p class="mt-1 mb-4 text-sm text-zinc-600">
                             Apri una posizione e seleziona almeno una tecnica per abilitarla. Il configuratore mostra
-                            solo le voci attive con prezzi completi in Listini. Deselezionare una tecnica conserva i
+                            solo le voci attive con prezzi completi nella Matrice. Deselezionare una tecnica conserva i
                             prezzi.
                         </p>
                         <Alert v-if="!codePositions.length || !types.length"
@@ -608,7 +623,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                         :class="{ 'sticky bottom-0 pb-4': editingCode }"
                     >
                         <Button type="submit" icon="check" :disabled="busy">Salva</Button
-                        ><Button variant="secondary" @click="editing = null">Annulla</Button>
+                        ><Button variant="secondary" @click="closeEditor">Annulla</Button>
                     </div>
                 </form>
             </aside>

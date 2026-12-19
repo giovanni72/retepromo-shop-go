@@ -9,6 +9,7 @@ import { printCodeChoices, tierRanges } from './customizations';
 import { positionImage } from './positionImages';
 import Alert from '@/components/Alert.vue';
 import Badge from '@/components/Badge.vue';
+import ButtonLink from '@/components/ButtonLink.vue';
 import Button from '@/components/Button.vue';
 import Icon from '@/components/Icon.vue';
 import PrintRateTools from './PrintRateTools.vue';
@@ -112,7 +113,6 @@ const groups = computed(() => {
         rows,
     }));
 });
-const creating = ref(false);
 const checked = ref<number[]>([]);
 const library = computed(() => props.section === 'lists' || form.targets.length > 0);
 const editingCombination = computed(() =>
@@ -208,7 +208,6 @@ function closeEditor() {
     editing.value = null;
     form.targets = [];
     checked.value = [];
-    creating.value = false;
 }
 function editList(list?: PrintList, duplicate = false) {
     edit();
@@ -252,7 +251,6 @@ async function save() {
         return;
     }
     if (editing.value) form.put(base + '/combinations/' + editing.value, options);
-    else form.post(base + '/combinations', options);
 }
 </script>
 <template>
@@ -469,15 +467,19 @@ async function save() {
                     </p>
                 </div>
                 <Link :href="base + '/lists'" class="text-sm underline">Listini di stampa</Link>
-                <Button v-if="can('products.write')" icon="plus" size="sm" @click="edit()">Aggiungi lavorazione</Button>
+                <ButtonLink
+                    v-if="can('products.write')"
+                    icon="pencil"
+                    size="sm"
+                    :href="base + '/codes?edit=' + selected.id"
+                    >Gestisci combinazioni</ButtonLink
+                >
             </header>
             <PrintBatch
-                v-if="can('products.write')"
+                v-if="can('products.write') && combinations.length"
                 :key="selectedCode"
                 v-model="checked"
-                v-model:creating="creating"
                 :code="selectedCode"
-                :positions="positions"
                 :types="types"
                 :lists="lists"
                 :rows="combinations"
@@ -490,11 +492,13 @@ async function save() {
                     <Icon name="card" />
                 </span>
                 <p class="max-w-sm text-sm text-zinc-600">
-                    Nessuna lavorazione per questo codice. Aggiungi una combinazione di tecnica e posizione per
-                    impostarne i prezzi.
+                    Nessuna lavorazione per questo codice.
+                    <span v-if="can('products.write')"
+                        >Apri <strong>Gestisci combinazioni</strong> per abbinare posizioni e tecniche di stampa.</span
+                    >
                 </p>
             </div>
-            <div v-else v-show="!creating" class="overflow-x-auto">
+            <div v-else class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <caption class="sr-only">
                         Listino per codice stampa
@@ -590,7 +594,7 @@ async function save() {
             <header class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
                 <div>
                     <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase">
-                        {{ library ? 'Listino condiviso' : editing ? 'Prezzi della lavorazione' : 'Nuova lavorazione' }}
+                        {{ library ? 'Listino condiviso' : 'Prezzi della lavorazione' }}
                     </p>
                     <h2 class="text-sm font-semibold text-zinc-900">
                         {{
@@ -656,29 +660,6 @@ async function save() {
                             Object.values(assignment.errors).join(' ')
                         }}</Alert>
                     </div>
-                    <div v-else-if="!editing" class="grid gap-4 sm:grid-cols-2">
-                        <FormSelect
-                            id="print-technique"
-                            label="Tecnica"
-                            :model-value="String(form.type_id)"
-                            :options="[
-                                { value: '0', label: 'Scegli tecnica', disabled: true },
-                                ...types.map((t) => ({ value: String(t.id), label: t.name })),
-                            ]"
-                            @update:model-value="form.type_id = Number($event)"
-                        />
-                        <FormSelect
-                            id="print-position"
-                            label="Posizione"
-                            :model-value="String(form.position_id)"
-                            :options="[
-                                { value: '0', label: 'Scegli posizione', disabled: true },
-                                ...positions.map((p) => ({ value: String(p.id), label: p.name })),
-                            ]"
-                            @update:model-value="form.position_id = Number($event)"
-                        />
-                    </div>
-
                     <fieldset :disabled="!!editingCombination?.list_id" class="space-y-6">
                         <div>
                             <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">

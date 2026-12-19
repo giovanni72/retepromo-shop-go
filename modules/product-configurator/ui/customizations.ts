@@ -63,7 +63,7 @@ export function tierRanges(tiers: PrintEntry[]) {
     return ranges;
 }
 
-export type ListTarget = { id: number; revision: number } | { position_id: number; type_id: number };
+export type ListTarget = { id: number; revision: number };
 export type ListMatch = { id: number; revision: number; label: string };
 export type DuplicateGroup = Pick<PrintList, 'guaranteed_quantity' | 'guaranteed_cents' | 'prices'> & {
     rows: ListMatch[];
