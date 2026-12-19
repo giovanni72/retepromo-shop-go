@@ -88,6 +88,14 @@ func (c count) store(root string) {
 	_, _ = f.Write(raw[:])
 }
 
+// Current returns the last reconciled total plus subsequent changes under the shop lock.
+func Current(ctx context.Context, root string) (int64, error) {
+	if c, ok := cached(root); ok {
+		return c.bytes, nil
+	}
+	return Recount(ctx, root)
+}
+
 func Recount(ctx context.Context, root string) (int64, error) {
 	if err := Invalidate(root); err != nil {
 		return 0, err
@@ -104,14 +112,15 @@ func Recount(ctx context.Context, root string) (int64, error) {
 // must never leave the old total available to another worker.
 func Apply(ctx context.Context, root string, limit, delta int64, write func() error) error {
 	c, ok := cached(root)
-	if !ok && delta > 0 {
+	// Unlimited shops only start tracking after a dashboard has requested usage.
+	if limit > 0 && !ok && delta > 0 {
 		used, err := Recount(ctx, root)
 		if err != nil {
 			return ErrPolicy
 		}
 		c, ok = count{used, time.Now().UnixNano()}, true
 	}
-	if delta > 0 && delta > limit-c.bytes {
+	if limit > 0 && delta > 0 && delta > limit-c.bytes {
 		return ErrFull
 	}
 	if err := Invalidate(root); err != nil {

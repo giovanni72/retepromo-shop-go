@@ -57,7 +57,7 @@ func TestDashboardSalesHistoryAndOrderQueues(t *testing.T) {
 		}
 	}
 
-	admin.Get("/admin?period=7d").AssertInertia("Admin/Dashboard").
+	admin.Get("/admin?period=7d").AssertInertia("Admin/Dashboard").AssertPropMissing("mediaSpace").
 		AssertProp("overview.orders.total", 8).AssertProp("overview.orders.payment", 2).AssertProp("overview.orders.shipment", 4).
 		AssertProp("recentOrders.0.id", lastOrder).AssertProp("recentOrders.0.currency", "EUR").
 		AssertProp("sales.time_zone", "Europe/Rome").

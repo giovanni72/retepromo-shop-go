@@ -9,11 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/internal/mediaquota"
+	"app/models"
 	"app/support/media"
 	"app/tests"
 )
@@ -162,5 +164,60 @@ func TestMediaQuotaRegenerationAndPurgeMatchPhysicalBytes(t *testing.T) {
 	upload(used).AssertStatus(201)
 	if size, err := mediaquota.Usage(ctx, root); err != nil || size != mediaquota.MiB {
 		t.Fatal(size, err)
+	}
+}
+
+func TestDashboardMediaSpace(t *testing.T) {
+	root, env := quotaShop(t)
+	admin := tests.NewAdmin(t, env)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	check := func(used, limit int64) {
+		t.Helper()
+		page := admin.Get("/admin").AssertInertia("Admin/Dashboard").AssertProp("managedShop", true).AssertDeferred("mediaSpace").AssertPropMissing("mediaSpace")
+		page.LoadDeferredProps().AssertProp("mediaSpace.used", used).AssertProp("mediaSpace.limit", limit)
+	}
+	check(0, mediaquota.MiB)
+	upload := func() {
+		data := make([]byte, 600<<10)
+		copy(data, "%PDF-1.6")
+		admin.WithHeader("Accept", "application/json").Upload(mediaFilesPath, nil, webtest.File{Field: "file", Name: "scheda.pdf", Content: data}).AssertStatus(201)
+	}
+	upload()
+	check(600<<10, mediaquota.MiB)
+	if err := mediaquota.Init(t.Context(), root, 0); err != nil {
+		t.Fatal(err)
+	}
+	check(600<<10, 0)
+	upload()
+	check(1200<<10, 0)
+	if err := mediaquota.Init(t.Context(), root, 1); err != nil {
+		t.Fatal(err)
+	}
+	check(1200<<10, mediaquota.MiB)
+	if err := os.Remove(filepath.Join(mediaquota.Directory(root), "limit")); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get("/admin").AssertDeferred("mediaSpace").LoadDeferredProps().AssertProp("mediaSpace", nil)
+}
+
+func TestDashboardMediaSpacePermissions(t *testing.T) {
+	_, env := quotaShop(t)
+	admin := tests.NewAdmin(t, env)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	const roles = "/admin/settings/roles"
+	for _, permission := range []string{"overview.read", "media.read", "brands.read"} {
+		admin.PostJSON(roles, map[string]any{"name": permission, "permissions": []string{permission}}).AssertRedirect(roles)
+		id := catalogID(t, admin, "admin_roles", "name", permission)
+		user := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+			user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &id
+		}))
+		page := admin.NewBrowser().ActingAs(&user).Get("/admin").AssertInertia("Admin/Dashboard")
+		if permission == "brands.read" {
+			page.ReloadOnly("mediaSpace").AssertPropMissing("mediaSpace")
+			continue
+		}
+		page.AssertDeferred("mediaSpace").LoadDeferredProps().AssertProp("mediaSpace.limit", mediaquota.MiB)
 	}
 }

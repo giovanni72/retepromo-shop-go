@@ -7,6 +7,8 @@ import { computed } from 'vue';
 
 import Card from '../../components/Card.vue';
 import Icon from '../../components/Icon.vue';
+import MediaSpace from '../../components/dashboard/MediaSpace.vue';
+import type { Space } from '../../components/dashboard/mediaSpace';
 import SalesHistory, { type SalesHistory as SalesData } from '../../components/dashboard/SalesHistory.vue';
 import type { IconName } from '../../components/icons';
 import StatusLabel from '../../components/orders/StatusLabel.vue';
@@ -14,6 +16,7 @@ import { minorMoney } from '../../types/catalog';
 import { orderStatus, type Order } from '../../types/orders';
 
 const props = defineProps<{
+    mediaSpace?: Space | null;
     overview?: {
         orders: { total: number; payment: number; shipment: number };
         customers: number;
@@ -211,6 +214,7 @@ const regionalDate = useRegionalDate();
         </section>
     </div>
 
+    <MediaSpace v-if="page.props.managedShop && can('overview.read', 'media.read')" :space="mediaSpace" />
     <SalesHistory v-if="sales" :sales="sales" />
 
     <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

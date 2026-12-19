@@ -9,13 +9,25 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/checkout"
+	"app/support/media"
 )
 
 func Show(r *web.Request) *web.Response {
 	actor := adminaccess.Current(r)
 	props := inertia.Props{}
+	if services.From(r).Managed && (actor.Has(adminaccess.OverviewRead) || actor.Has(adminaccess.MediaRead)) {
+		props["mediaSpace"] = inertia.Defer(func(ctx context.Context) (*media.Space, error) {
+			space, err := media.MediaSpace(ctx)
+			if err != nil {
+				r.Report(err)
+				return nil, nil
+			}
+			return space, nil
+		})
+	}
 	if !actor.Has(adminaccess.OverviewRead) {
 		return inertia.Render("Admin/Dashboard", props)
 	}

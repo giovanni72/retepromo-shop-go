@@ -545,3 +545,17 @@ Le modifiche manuali nelle sottocartelle possono passare inosservate fino al
 ricalcolo. Dopo interventi esterni usa **Calcola spazio media** prima di riaprire
 le scritture. Il comando del pannello forza sempre una verifica completa e
 riallinea il contatore.
+
+### Spazio nella dashboard del negozio
+
+Nel pannello del singolo negozio SaaS chi ha il permesso di lettura della
+dashboard o della libreria media vede **Spazio media**. Il riquadro mostra
+occupazione, spazio disponibile e quota totale. Dal 90% segnala lo spazio in
+esaurimento. Al 100% indica il blocco dei nuovi caricamenti e, se il limite
+è superato, mostra di quanto. Con quota zero mostra **Senza limite**.
+
+Il riquadro si carica separatamente all'apertura della dashboard. **Aggiorna**
+rilegge solo il dato del negozio corrente, usando il contatore se valido.
+Per i negozi senza limite il conteggio parte alla prima consultazione e le
+scritture successive lo aggiornano finché resta valido. Il collegamento alla
+libreria è visibile solo a chi ha accesso ai media.
