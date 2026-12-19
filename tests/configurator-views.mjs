@@ -41,6 +41,12 @@ if (label) {
 } else
     try {
         const catalog = '/admin/catalog/customizations';
+        const checkPricingGuide = async () => {
+            await page.getByRole('heading', { name: 'Come si applica il minimo garantito' }).waitFor();
+            await page.getByText('Se gli scaglioni sono cambiati', { exact: true }).waitFor();
+            await page.getByText(/quante lavorazioni perderanno la disponibilità/).waitFor();
+            await page.getByText(/Con un minimo di 12 €.*17 €/).waitFor();
+        };
         await go(catalog + '/lists');
         assert.equal(await page.locator('header a[href="' + catalog + '/matrix"]').count(), 0);
         const guide = page.getByRole('heading', { name: 'Come funzionano i listini condivisi' });
@@ -48,6 +54,7 @@ if (label) {
         assert.equal(await guide.isVisible(), false);
         await button('Leggi la guida').press('Enter');
         await guide.waitFor();
+        await checkPricingGuide();
         await page.getByText('Accorpa selezione', { exact: true }).waitFor();
         await button('Chiudi la guida').click();
         await guide.waitFor({ state: 'hidden' });
@@ -73,7 +80,8 @@ if (label) {
             assert.equal(await panel.isVisible(), false);
             await help.press('Enter');
             await panel.waitFor();
-            assert.equal(await panel.getByRole('heading', { level: 4 }).count(), 3);
+            assert.equal(await panel.getByRole('heading', { level: 4, name: /^[123]\. / }).count(), 3);
+            if (section === 'tiers') await checkPricingGuide();
             await panel.getByText('Esempio.', { exact: true }).waitFor();
             await button('Chiudi la guida').click();
             await panel.waitFor({ state: 'hidden' });
@@ -139,6 +147,7 @@ if (label) {
         assert.equal(await matrixGuide.isVisible(), false);
         await readGuide.press('Enter');
         await matrixGuide.waitFor();
+        await checkPricingGuide();
         for (const name of ['Assegnare un listino', 'Copiare i prezzi', 'Scollegare un listino']) {
             await matrixGuide.getByRole('heading', { name }).waitFor();
         }

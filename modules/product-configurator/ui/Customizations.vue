@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrintPricingGuide from './PrintPricingGuide.vue';
 import { useVersion } from './version';
 import FormCheckbox from '@/components/FormCheckbox.vue';
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
@@ -339,8 +340,7 @@ async function save() {
                             </li>
                             <li>
                                 Per ogni fascia di quantità inserisci il prezzo per pezzo e l’eventuale impianto,
-                                addebitato una volta per lavorazione. Con il minimo garantito puoi fissare un importo
-                                minimo sotto una certa quantità.
+                                addebitato una volta per lavorazione.
                             </li>
                             <li>
                                 Premi <strong>Salva listino</strong>. Nella <strong>Matrice</strong> seleziona le
@@ -369,6 +369,10 @@ async function save() {
                         </ol>
                     </div>
                 </div>
+                <PrintPricingGuide>
+                    Se fronte e retro condividono un listino completo e cancelli il prezzo da 100 pezzi, entrambe le
+                    lavorazioni diventano indisponibili per tutte le quantità, anche per 10 pezzi.
+                </PrintPricingGuide>
                 <p class="rounded-md bg-white p-3">
                     <strong>Vuoi mantenere prezzi indipendenti?</strong> Nella Matrice usa
                     <strong>Copia prezzi</strong> per copiare gli importi una sola volta. Se una lavorazione è già
@@ -523,6 +527,10 @@ async function save() {
                         </p>
                     </div>
                 </div>
+                <PrintPricingGuide>
+                    Se assegni o copi un listino con 9 scaglioni compilati su 10 attivi a tre righe, di cui una già
+                    incompleta, l’avviso conta le due che perderanno la disponibilità per tutte le quantità.
+                </PrintPricingGuide>
                 <p class="rounded-md bg-white p-3">
                     <strong>Prima di confermare.</strong> Assegnare un listino o copiarne i prezzi sostituisce prezzi
                     per pezzo, impianti e minimo garantito delle righe scelte. Se vuoi cambiare solo il prezzo del

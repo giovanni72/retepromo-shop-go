@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrintPricingGuide from './PrintPricingGuide.vue';
 import { printGuides } from './printGuides';
 import { useVersion } from './version';
 import FormCheckbox from '@/components/FormCheckbox.vue';
@@ -233,6 +234,10 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                 </div>
             </div>
             <p class="rounded-md bg-white p-3"><strong>Esempio.</strong> {{ guide.example }}</p>
+            <PrintPricingGuide v-if="kind === 'tiers'">
+                Se attivi la soglia da 50 pezzi prima di inserire i prezzi, le lavorazioni senza tariffa per quella
+                fascia spariscono anche per ordini da 10 pezzi. Prepara i prezzi mentre lo scaglione è inattivo.
+            </PrintPricingGuide>
         </section>
         <section
             v-else
