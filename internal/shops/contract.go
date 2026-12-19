@@ -3,13 +3,15 @@ package shops
 import (
 	"context"
 	"errors"
-	"io/fs"
+	"log/slog"
 	"net/mail"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"app/internal/mediaquota"
 	"app/internal/shopmodules"
 )
 
@@ -30,7 +32,7 @@ var ErrContract = errors.New("Verifica cliente, email, piano, moduli, quota e da
 
 func (c Contract) valid() bool {
 	email, err := mail.ParseAddress(c.Contact)
-	if err != nil || email.Address != c.Contact || len(c.Contact) > 254 || strings.TrimSpace(c.Customer) == "" || strings.TrimSpace(c.Plan) == "" || c.QuotaMiB < 0 || c.QuotaMiB > 100000000 || !shopmodules.ValidSelection(c.Included, nil) {
+	if err != nil || email.Address != c.Contact || len(c.Contact) > 254 || strings.TrimSpace(c.Customer) == "" || strings.TrimSpace(c.Plan) == "" || c.QuotaMiB < 0 || c.QuotaMiB > mediaquota.MaxMiB || !shopmodules.ValidSelection(c.Included, nil) {
 		return false
 	}
 	for _, v := range []string{c.Customer, c.Plan, c.Code} {
@@ -93,10 +95,39 @@ func (n *Network) SaveContract(ctx context.Context, domain, reference string, c 
 		action = "Contratto rinnovato"
 	}
 	c.Version++
+	var policy *os.File
+	if c.QuotaMiB != s.Contract.QuotaMiB {
+		root := filepath.Join(n.root, s.ID, "media")
+		policy, err = mediaquota.Lock(ctx, root)
+		if err != nil {
+			return Contract{}, err
+		}
+		defer policy.Close()
+		if err = mediaquota.Set(policy, c.QuotaMiB); err != nil {
+			return Contract{}, mediaquota.ErrPolicy
+		}
+	}
 	tag, err := conn.Exec(ctx, `WITH changed AS (UPDATE public.managed_shops SET contract=$1
  WHERE id=$2 AND coalesce((contract->>'version')::bigint,0)=$3 AND removal='' RETURNING domain)
  INSERT INTO public.managed_activity(domain,actor,action,detail) SELECT domain,$4,$5,$6 FROM changed`, c, s.ID, s.Contract.Version, actor, action, c.Ends)
 	if err != nil || tag.RowsAffected() != 1 {
+		if policy != nil {
+			// A lost connection can hide a committed change. Reconcile before releasing writers.
+			verify, cancel := context.WithTimeout(n.life, 5*time.Second)
+			defer cancel()
+			var saved Contract
+			e := n.registry.QueryRow(verify, "SELECT contract FROM public.managed_shops WHERE id=$1 FOR UPDATE", s.ID).Scan(&saved)
+			if e != nil || mediaquota.Set(policy, saved.QuotaMiB) != nil {
+				if removeErr := os.Remove(filepath.Join(policy.Name(), "limit")); removeErr != nil {
+					slog.Error("Verifica quota media necessaria", "domain", domain)
+				}
+				return Contract{}, mediaquota.ErrPolicy
+			}
+			s.Contract = saved
+			n.mu.Lock()
+			n.stores[domain] = s
+			n.mu.Unlock()
+		}
 		return Contract{}, ErrDomain
 	}
 	s.Contract = c
@@ -113,26 +144,11 @@ func (n *Network) MediaUsage(ctx context.Context, domain, ref string) (int64, er
 	if !ok || s.Reference != ref || !identifier.MatchString(s.ID) {
 		return 0, ErrDomain
 	}
-	var bytes int64
-	err := filepath.WalkDir(filepath.Join(n.root, s.ID, "media"), func(_ string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			return ErrDomain
-		}
-		info, e := d.Info()
-		if e != nil {
-			return e
-		}
-		bytes += info.Size()
-		return nil
-	})
-	return bytes, err
+	root := filepath.Join(n.root, s.ID, "media")
+	lock, err := mediaquota.Lock(ctx, root)
+	if err != nil {
+		return 0, err
+	}
+	defer lock.Close()
+	return mediaquota.Usage(ctx, root)
 }

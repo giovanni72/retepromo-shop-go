@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { jsonRequest } from '../../types/requests';
 import type { Store } from '../../composables/shopProvisioning';
@@ -11,8 +11,10 @@ const password = ref('');
 const error = ref('');
 const busy = ref(false);
 const bytes = ref<number>();
+const limit = computed(() => props.store.contract.quotaMiB * 1048576);
 const renew = ref(false);
 async function usage() {
+    bytes.value = undefined;
     busy.value = true;
     error.value = '';
     try {
@@ -119,12 +121,25 @@ async function save() {
                 <div class="self-end">
                     <Button size="sm" variant="secondary" @click="usage">Calcola spazio media</Button>
                     <p v-if="bytes !== undefined">
-                        {{ (bytes / 1048576).toFixed(2) }} MiB
-                        <strong v-if="form.quotaMiB && bytes > form.quotaMiB * 1048576"
-                            >Quota indicativa superata</strong
-                        >
+                        {{ (bytes / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 2 }) }} MiB occupati
+                        <template v-if="limit">
+                            su {{ store.contract.quotaMiB }} MiB
+                            <strong v-if="bytes >= limit" class="block text-red-700">
+                                {{ bytes > limit ? 'Quota superata' : 'Quota esaurita' }}. Svuota il cestino o aumenta
+                                la quota.
+                            </strong>
+                            <strong v-else-if="bytes >= limit * 0.9" class="block text-amber-700"
+                                >Resta al massimo il 10% dello spazio.</strong
+                            >
+                        </template>
+                        <span v-else> · Nessun limite</span>
                     </p>
                 </div>
+                <p class="col-span-full text-xs">
+                    La quota salvata blocca le operazioni che superano lo spazio disponibile. Comprende originali,
+                    copie, formati generati e cestino. Le foto condivise del catalogo centrale sono escluse. Ridurla
+                    conserva i file esistenti.
+                </p>
                 <label
                     >Password centrale<input
                         v-model="password"

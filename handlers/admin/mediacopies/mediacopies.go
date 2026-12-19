@@ -21,7 +21,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	file, err := media.CopyFile(r, id, input.FolderID, input.Name, adminaccess.MediaWriteGuard(r))
 	if err != nil {
-		return web.Fail(err)
+		return web.Fail(media.WriteError(r, "file", err))
 	}
 	return adminaccess.MediaOperationResponse(r, web.Created(file))
 }

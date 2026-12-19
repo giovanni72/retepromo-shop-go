@@ -75,11 +75,6 @@ func maintainResponsive(ctx context.Context, id int64, kind MaintenanceKind) (in
 		if err := lockStorageKey(ctx, file.StorageKey); err != nil {
 			return 0, err
 		}
-		if kind == MaintenanceClear {
-			if err := storage.Use(Disk).DeleteDirectory(ctx, file.StorageKey+"/responsive-v1"); err != nil {
-				return 0, err
-			}
-		}
 		if missing != nil && file.ResponsiveFormat == checked.ResponsiveFormat {
 			if !missing["thumbnail"] {
 				copies.thumbnail = nil
@@ -91,7 +86,7 @@ func maintainResponsive(ctx context.Context, id int64, kind MaintenanceKind) (in
 			}
 		}
 		file.ResponsiveFormat = checked.ResponsiveFormat
-		if err := copies.write(ctx, file); err != nil {
+		if err := file.writeMedia(ctx, nil, copies, kind == MaintenanceClear); err != nil {
 			return 0, err
 		}
 		_, err = Files.WhereEq("id", id).Update(ctx, db.Values{"responsive_format": file.ResponsiveFormat})

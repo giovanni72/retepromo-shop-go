@@ -2,6 +2,8 @@ package feature_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,9 +16,11 @@ import (
 
 	"app/bootstrap"
 	"app/database/factories"
+	"app/internal/mediaquota"
 	"app/internal/shopmodules"
 	"app/jobs"
 	"app/models"
+	"app/services"
 	"app/support/catalogimport"
 	"app/support/koalaimport"
 	"app/tests"
@@ -32,10 +36,11 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 	mysql["revision"], mysql["tls_mode"], mysql["language_id"], mysql["currency"] = 0, "disabled", 91, "EUR"
 	ftp["revision"], ftp["tls_mode"], ftp["root_directory"], ftp["passive"], ftp["timeout_seconds"] = 0, "required", "/image/", true, 6
 	ftp["password"] = "intentionally-incorrect"
+	root := filepath.Join(t.TempDir(), "media")
 	env := laraveltest.Env(map[string]string{
 		shopmodules.RootEnv: koalaModuleRoot(t),
 		"APP_KEY":           crypt.GenerateKey(crypt.AES256CBC), "SHOP_APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
-		"CATALOG_MEDIA_ROOT": t.TempDir(),
+		"CATALOG_MEDIA_ROOT": root,
 	})
 	shop := tests.New(t, env, koalaQueueEnv())
 	admin := tests.AdminOnSharedDatabase(t, shop, env)
@@ -109,6 +114,27 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 	admin.Get(setup).AssertPropMissing("ftp.password_ciphertext").AssertDontSee(ciphertext).AssertDontSee(secret)
 	defer shop.TravelBack()
 	shop.Travel(11 * time.Second)
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := mediaquota.Init(ctx, root, 1); err != nil {
+		t.Fatal(err)
+	}
+	services.From(ctx).ManagedShopID = "tenant"
+	pad := filepath.Join(root, "quota-fixture")
+	if err := os.WriteFile(pad, make([]byte, mediaquota.MiB), 0600); err != nil {
+		t.Fatal(err)
+	}
+	drainMedia(job)
+	admin.Get(batch).AssertProp("job.state", "completed").AssertProp("mediaTotals.failed", 4)
+	admin.AssertDatabaseCount("media_files", 0).AssertDatabaseHas("koala_import_media", db.Values{"job_id": job, "state": "failed", "problem": mediaquota.ErrFull.Error()})
+	if err := os.Remove(pad); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
+	job = newestTaxonomyJob(t, admin, "products")
+	batch = fmt.Sprintf("%s/%d", history, job)
+	loadProducts()
 	drainMedia(job)
 	admin.Get(batch).AssertProp("job.state", "completed").AssertProp("totals.skipped", 4).
 		AssertProp("mediaTotals.completed", 1).AssertProp("mediaTotals.warning", 1).AssertProp("mediaTotals.failed", 2)

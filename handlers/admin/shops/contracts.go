@@ -4,6 +4,7 @@ import (
 	"errors"
 	"go.laravel.com/web"
 
+	"app/internal/mediaquota"
 	"app/internal/shops"
 	"app/models"
 	"app/services"
@@ -31,6 +32,9 @@ func (Contracts) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	c, err := services.From(r).Network.SaveContract(r, input.Domain, input.Reference, input.Contract, input.Renew, user.ID)
+	if errors.Is(err, mediaquota.ErrPolicy) {
+		return web.Invalid("contract", mediaquota.ErrPolicy.Error())
+	}
 	if errors.Is(err, shops.ErrContract) {
 		return web.Invalid("contract", err.Error())
 	}

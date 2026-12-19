@@ -26,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.laravel.com/config"
 
+	"app/internal/mediaquota"
 	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
 )
@@ -371,7 +372,11 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 		s.StripeUnavailable = n.connectStripe(ctx, *s, site) != nil
 	}
 	if err == nil && site != nil && site.Prepare != nil {
-		if err = site.Prepare(ctx); err != nil {
+		err = mediaquota.Init(ctx, env.String("CATALOG_MEDIA_ROOT"), s.Contract.QuotaMiB)
+		if err == nil {
+			err = site.Prepare(ctx)
+		}
+		if err != nil {
 			site.Close()
 			site = nil
 		}
@@ -711,6 +716,7 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 			}
 		}
 		_ = os.RemoveAll(filepath.Join(dir, "media"))
+		_ = os.RemoveAll(filepath.Join(dir, "media-quota"))
 		if dirErr == nil {
 			_ = os.Remove(dir)
 		}

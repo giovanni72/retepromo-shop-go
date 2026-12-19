@@ -182,6 +182,8 @@ func (s *Services) CheckoutGateway(ctx context.Context, provider string) payment
 	return gateway
 }
 
+func (s *Services) ManagedMedia() bool { return s.ManagedShopID != "" }
+
 func From(ctx context.Context) *Services {
 	return laravel.ServicesOf[*Services](ctx)
 }

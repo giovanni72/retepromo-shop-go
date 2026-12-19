@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"app/internal/mediaquota"
 	"app/models"
 	"app/support/adminaccess"
 	"app/support/catalogimport"
@@ -164,6 +165,10 @@ func runMediaItem(ctx context.Context, claim mediaClaim) error {
 			})
 		}
 		warning = strings.TrimSpace(warning + " Trasferimento interrotto dopo tre tentativi.")
+	} else if errors.Is(err, mediaquota.ErrFull) {
+		warning = mediaquota.ErrFull.Error()
+	} else if errors.Is(err, mediaquota.ErrPolicy) {
+		warning = mediaquota.ErrPolicy.Error()
 	} else if errors.Is(err, errMediaBrand) {
 		warning = err.Error()
 	} else if err != nil {

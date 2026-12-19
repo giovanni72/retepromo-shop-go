@@ -16,6 +16,7 @@ import (
 	"app/services"
 	"app/support/adminaccess"
 	"app/support/adminsetup"
+	"app/support/media"
 	"app/support/shoplocale"
 	"app/support/storecontent"
 )
@@ -121,7 +122,7 @@ func Store(r *web.Request) *web.Response {
 	case errors.Is(err, adminsetup.ErrDemoCatalog):
 		return web.Invalid("demo", adminaccess.Text(r, "Il catalogo dimostrativo richiede un catalogo vuoto.", "The demo catalogue requires an empty catalogue."))
 	case err != nil:
-		return web.Fail(err)
+		return web.Fail(media.WriteError(r, "demo", err))
 	}
 	response := web.RedirectRoute("login")
 	if svc := services.From(r); svc.Managed {

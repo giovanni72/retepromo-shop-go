@@ -136,10 +136,7 @@ func (f *File) Register(ctx context.Context, original io.Reader, copies Copies) 
 		if registered {
 			return errors.New("chiave dello storage media già registrata")
 		}
-		if err := copies.write(ctx, *f); err != nil {
-			return err
-		}
-		if err := storage.Use(Disk).WriteStream(ctx, f.Original(), original); err != nil {
+		if err := f.writeMedia(ctx, original, copies, false); err != nil {
 			return err
 		}
 		f.ID, err = allFiles.InsertGetID(ctx, db.Values{
@@ -150,19 +147,4 @@ func (f *File) Register(ctx context.Context, original io.Reader, copies Copies) 
 		})
 		return err
 	})
-}
-
-func (copies Copies) write(ctx context.Context, file File) error {
-	disk := storage.Use(Disk)
-	if copies.thumbnail != nil {
-		if err := disk.Put(ctx, file.Thumbnail(), copies.thumbnail); err != nil {
-			return err
-		}
-	}
-	for profile, data := range copies.profiles {
-		if err := disk.Put(ctx, file.responsivePath(profile), data); err != nil {
-			return err
-		}
-	}
-	return nil
 }

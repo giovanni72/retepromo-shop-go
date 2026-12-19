@@ -498,11 +498,35 @@ Il backup conserva anche la modalità della vetrina.
 In **Cliente e piano** registra cliente, codice, email di contatto, piano,
 moduli inclusi, attivazione, eventuale scadenza e quota media in MiB.
 La scheda è specifica del negozio. I nomi dei piani esistenti sono proposti
-come suggerimenti. Il piano non modifica i moduli attivi. La quota è indicativa,
-zero la disattiva. Il conteggio su richiesta comprende solo i file media privati.
+come suggerimenti. Il piano non modifica i moduli attivi. La quota media è bloccante dal salvataggio, con zero senza limite.
 Le date sono inclusive e lo stato è calcolato alla lettura in UTC.
 La prova richiede una scadenza. Il filtro dei rinnovi include scaduti e contratti
 in scadenza entro 30 giorni. Per un rinnovo seleziona la casella e prolunga
 la scadenza mantenendo la data di attivazione. Conferma con la password centrale.
 La scadenza non blocca la vendita e non genera fatture o email.
 Il backup completo include la scheda. Trattalo come dato riservato.
+
+### Quota media per negozio
+
+In **Cliente e piano** usa **Calcola spazio media** per confrontare l'occupazione
+con la quota salvata (1 MiB = 1.048.576 byte). Al 90% compare un avviso.
+Si sommano le dimensioni logiche dei file privati sotto `media`, inclusi originali,
+miniature, formati responsive, libreria locale, file orfani e cestino. Restano
+esclusi database, backup e archivio condiviso. Le foto collegate dal catalogo
+centrale e le loro varianti condivise occupano zero byte della quota del negozio.
+Una copia caricata privatamente viene invece conteggiata. Per liberare spazio elimina
+definitivamente i file dal cestino.
+
+Upload, duplicazioni, acquisizioni, importazioni e rigenerazioni devono rientrare
+nel limite, incluse le varianti generate. Ogni file viene verificato separatamente.
+Se abbassi il limite o ripristini un backup sopra quota, i file rimangono
+disponibili e sono consentite le operazioni che non aumentano l'occupazione.
+Il limite riguarda le scritture applicative, non riserva spazio sul volume
+per operazioni temporanee o interventi manuali.
+
+Il centrale rigenera `media-quota/limit` dal contratto all'avvio del negozio
+e lo aggiorna al cambio quota. Il processo isolato lo legge in sola lettura.
+In caso di errore di lettura le scritture si fermano. Verifica permessi e registro
+e riavvia la rete per riallineare il limite. Con quota positiva ogni aumento
+richiede una scansione dei file sotto lock del singolo negozio. Valuta il costo
+sugli import massivi. Aggiorna insieme centrale, processi web e worker.

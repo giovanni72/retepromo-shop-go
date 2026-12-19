@@ -242,7 +242,11 @@ func Store(r *web.Request) *web.Response {
 		if cleanupErr := file.RemoveUnregistered(r); cleanupErr != nil {
 			r.Report(cleanupErr)
 		}
-		return web.Fail(err)
+		field := "file"
+		if input.Image != nil {
+			field = "image"
+		}
+		return web.Fail(media.WriteError(r, field, err))
 	}
 	return adminaccess.MediaOperationResponse(r, web.Created(file))
 }

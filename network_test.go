@@ -1289,7 +1289,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	}
 	stores := n.List(ctx)
 	firstStore := stores[0]
-	terms := map[string]any{"customer": "Cliente", "contact": "shop@example.test", "plan": "Pro", "starts": "2026-01-01", "ends": "2026-12-31", "included": []string{"stripe"}}
+	terms := map[string]any{"quotaMiB": 1, "customer": "Cliente", "contact": "shop@example.test", "plan": "Pro", "starts": "2026-01-01", "ends": "2026-12-31", "included": []string{"stripe"}}
 	contract := map[string]any{"domain": assisted, "reference": firstStore.Reference, "password": password, "contract": terms}
 	request("central.test", "/admin/shops/contracts", contract, 200)
 	request("central.test", "/admin/shops/contracts", contract, 422)
@@ -1299,7 +1299,28 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	request("central.test", "/admin/shops/contracts", contract, 200)
 	root := env.String("SHOPS_ROOT")
 	private := filepath.Join(root, firstStore.ID, "media", "fixture")
+	check(os.WriteFile(private, make([]byte, 1<<20), 0600))
+	login(chosen, 302)
+	var photo int64
+	check(tenant.QueryRow(ctx, "SELECT id FROM media_files WHERE name LIKE '%.png' LIMIT 1").Scan(&photo))
+	duplicate := func(status int) string {
+		return request(assisted, fmt.Sprintf("/admin/media/files/%d/copies", photo), map[string]any{"folder_id": 1, "name": "quota.png"}, status)
+	}
+	if !strings.Contains(duplicate(422), "media") {
+		t.Fatal("manca il messaggio quota")
+	}
+	contract["renew"] = false
+	terms["version"] = 2
+	terms["quotaMiB"] = 0
+	request("central.test", "/admin/shops/contracts", contract, 200)
+	duplicate(201)
+	terms["version"] = 3
+	terms["quotaMiB"] = 1
+	request("central.test", "/admin/shops/contracts", contract, 200)
+	duplicate(422)
 	check(os.WriteFile(private, []byte("private"), 0600))
+	privateUsage, err := n.MediaUsage(ctx, assisted, firstStore.Reference)
+	check(err)
 	digest := fmt.Sprintf("%x", sha256.Sum256([]byte("shared")))
 	sharedPath := filepath.Join("shared-catalog", "v1", digest[:2], digest, "original")
 	check(os.MkdirAll(filepath.Dir(filepath.Join(root, sharedPath)), 0700))
@@ -1308,6 +1329,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	check(err)
 	_, err = tenant.Exec(ctx, `INSERT INTO catalog_image_grants SELECT $1,product_id FROM catalog_central_links`, digest)
 	check(err)
+	sharedUsage, err := n.MediaUsage(ctx, assisted, firstStore.Reference)
+	check(err)
+	if sharedUsage != privateUsage || privateUsage < int64(len("private")) {
+		t.Fatalf("uso media prima e dopo il collegamento al catalogo centrale: %d / %d", privateUsage, sharedUsage)
+	}
 	remove(firstStore, "", 422)
 	request("central.test", deletion, map[string]any{"domain": assisted, "reference": firstStore.Reference, "confirmation": "other.test", "backup": "none", "password": password}, 422)
 	request("central.test", deletion, map[string]any{"domain": assisted, "reference": firstStore.Reference, "confirmation": assisted, "backup": "none", "password": "wrong"}, 422)
@@ -1353,7 +1379,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatal("sovrascrittura accettata")
 	}
 	request(assisted, "/", nil, 200)
-	if restored := n.Panel()[0]; restored.Contract.Version != 2 || restored.Contract.Ends != "2027-12-31" {
+	if restored := n.Panel()[0]; restored.Contract.Version != 4 || restored.Contract.QuotaMiB != 1 || restored.Contract.Ends != "2027-12-31" {
 		t.Fatal("contratto perso")
 	}
 	rawMedia, err := os.ReadFile(private)

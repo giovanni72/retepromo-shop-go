@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"app/internal/mediaquota"
 )
 
 func TestShopSandbox(t *testing.T) {
@@ -25,6 +27,17 @@ func TestShopSandbox(t *testing.T) {
 			t.Fatal("scrittura esterna consentita")
 		}
 		path := os.Getenv("WRITE_DIR")
+		lock, err := mediaquota.Lock(t.Context(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer lock.Close()
+		if limit, err := mediaquota.Limit(lock); err != nil || limit != mediaquota.MiB {
+			t.Fatal(limit, err)
+		}
+		if mediaquota.Set(lock, 0) == nil {
+			t.Fatal("quota modificabile dal negozio")
+		}
 		if err := os.WriteFile(filepath.Join(path, "ready"), []byte("ok"), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -47,11 +60,17 @@ func TestShopSandbox(t *testing.T) {
 		}
 		return p
 	}
-	marker, read, write := file("marker"), file("read"), t.TempDir()
+	marker, read, write := file("marker"), file("read"), filepath.Join(root, "media")
+	if err := os.Mkdir(write, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := mediaquota.Init(t.Context(), write, 1); err != nil {
+		t.Fatal(err)
+	}
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestShopSandbox$")
 	cmd.Env = []string{"BOX_MARKER=" + marker, "READ_FILE=" + read, "WRITE_DIR=" + write, fmt.Sprintf("HOST_PID=%d", os.Getpid())}
 	cmd.Stderr, cmd.Stdout = os.Stderr, os.Stdout
-	if err := (Limits{MemoryMiB: 128, CPUs: 1}).Wrap(cmd, Files{Read: []string{read}, Write: []string{write}}); err != nil {
+	if err := (Limits{MemoryMiB: 128, CPUs: 1}).Wrap(cmd, Files{Read: []string{read, mediaquota.Directory(write)}, Write: []string{write}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := cmd.Start(); err != nil {
