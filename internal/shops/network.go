@@ -602,7 +602,7 @@ func (n *Network) Handover(ctx context.Context, domain, reference string) (strin
 	return site.Handover(ctx, s)
 }
 
-func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, task string) (Store, string, error) {
+func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, task string, restore *snapshot) (Store, string, error) {
 	n.management.RLock()
 	defer n.management.RUnlock()
 	domain, err := Domain(s.Domain)
@@ -618,6 +618,21 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 	var id [12]byte
 	rand.Read(id[:])
 	s.ID = "shop_" + hex.EncodeToString(id[:])
+	if restore != nil {
+		s.ID = restore.ID
+		s.AssistedOwnerID = restore.Owner
+		s.stripe = restore.Stripe
+		s.previousKeys = restore.Previous
+		s.assistedSecret = restore.Initial
+		if len(s.stripe) > 0 {
+			n.stripeMu.Lock()
+			defer n.stripeMu.Unlock()
+			keys, e := n.stripeKeys(s)
+			if e != nil || n.uniqueStripe(s, &keys) != nil {
+				return Store{}, "", ErrStripe
+			}
+		}
+	}
 	s.StripeConfigured = len(s.stripe) > 0
 	s.Reference = n.reference(s.ID)
 	if s.Modules == nil {
@@ -662,7 +677,14 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 		return Store{}, "", err
 	}
 	dir := filepath.Join(n.root, s.ID)
-	if err = os.Mkdir(dir, 0700); err != nil {
+	dirErr := os.Mkdir(dir, 0700)
+	if dirErr != nil && !(restore != nil && os.IsExist(dirErr) && privateDir(dir)) {
+		return Store{}, "", dirErr
+	}
+	if err = os.Mkdir(filepath.Join(dir, "media"), 0700); err != nil {
+		if dirErr == nil {
+			_ = os.Remove(dir)
+		}
 		return Store{}, "", err
 	}
 	// CREATE DATABASE cannot run inside a transaction. Compensate only for resources created by this request.
@@ -694,11 +716,10 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 			}
 		}
 		_ = os.RemoveAll(filepath.Join(dir, "media"))
-		_ = os.Remove(dir)
+		if dirErr == nil {
+			_ = os.Remove(dir)
+		}
 	}()
-	if err = os.Mkdir(filepath.Join(dir, "media"), 0700); err != nil {
-		return Store{}, "", err
-	}
 	if _, err = conn.Exec(ctx, "CREATE ROLE "+s.ID+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"+roleVerifier(n.secret(s.ID, "postgres"))+"'"); err != nil {
 		return Store{}, "", errors.New("creazione ruolo fallita")
 	}
@@ -722,14 +743,26 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 	if err = step("migrating"); err != nil {
 		return Store{}, "", err
 	}
-	site, err = n.initialize(ctx, &s, true)
+	if restore != nil {
+		if err = n.loadSnapshot(ctx, s, restore); err != nil {
+			return Store{}, "", err
+		}
+	}
+	site, err = n.initialize(ctx, &s, restore == nil)
 	if err != nil {
 		return Store{}, "", err
 	}
 	if err = step("configuring"); err != nil {
 		return Store{}, "", err
 	}
-	code, err := site.Issue(ctx)
+	var code string
+	if restore != nil {
+		if s.StripeUnavailable {
+			return Store{}, "", ErrStripe
+		}
+	} else {
+		code, err = site.Issue(ctx)
+	}
 	if err != nil {
 		return Store{}, "", err
 	}

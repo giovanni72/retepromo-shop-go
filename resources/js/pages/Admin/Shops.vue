@@ -4,6 +4,7 @@ import { type Store, creationLabels, useShopProvisioning } from '../../composabl
 import { Head } from '@inertiajs/vue3';
 import PageHeader from '../../components/PageHeader.vue';
 import { computed, nextTick, ref, watch } from 'vue';
+import NetworkBackup from '../../components/admin/NetworkBackup.vue';
 import NetworkActivity from '../../components/admin/NetworkActivity.vue';
 import ShopManagement from '../../components/admin/ShopManagement.vue';
 
@@ -320,6 +321,7 @@ async function submit() {
         </template>
     </PageHeader>
     <NetworkActivity />
+    <NetworkBackup :stores="stores" />
     <p v-if="supportNotice" role="status">{{ supportNotice }}</p>
     <Alert v-if="inspectionError" tone="error">Verifica non completata. Riprova tra poco.</Alert>
     <Card v-if="findings" title="Integrità rete" icon="list" class="text-sm">

@@ -141,7 +141,11 @@ func (n *Network) archive(ctx context.Context, s Store, mode string) (string, er
 		if err = n.copyStorage(ctx, s, dsn, tmp); err != nil {
 			return "", err
 		}
-		data, err := json.MarshalIndent(map[string]any{"id": s.ID, "domain": s.Domain, "name": s.Name, "email": s.Email, "modules": s.Modules, "assisted_owner_id": s.AssistedOwnerID, "release": n.release, "database": dump}, "", "  ")
+		versions, err := n.packages(s.Modules)
+		if err != nil {
+			return "", err
+		}
+		data, err := json.MarshalIndent(snapshot{ID: s.ID, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules, Owner: s.AssistedOwnerID, Release: n.release, Database: dump, Stripe: s.stripe, Previous: s.previousKeys, Initial: s.assistedSecret, Packages: versions, Schema: s.Database.Applied}, "", "  ")
 		if err != nil {
 			return "", err
 		}
@@ -165,6 +169,9 @@ func (n *Network) archive(ctx context.Context, s Store, mode string) (string, er
 		return "", err
 	}
 	name := s.ID + "-" + mode + "-" + filepath.Base(tmp)[len(".partial-"):] + "-" + digest
+	if mode == "full" {
+		name = s.ID + "-full-" + n.signature(s.ID, digest) + "-" + digest
+	}
 	if err = diskatomic.RenameNew(tmp, filepath.Join(root, name)); err != nil {
 		return "", err
 	}

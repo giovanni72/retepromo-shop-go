@@ -40,6 +40,9 @@ func TestStripeIsolationAcrossDisabledShops(t *testing.T) {
 		t.Fatal(err)
 	}
 	n.stores = map[string]Store{"first.test": first}
+	if n.uniqueStripe(Store{ID: "disabled"}, &original) != ErrStripe {
+		t.Fatal("ripristino credenziali duplicate")
+	}
 	other := shopmodules.TenantStripe{Account: "second", Secret: "second", Webhook: "second"}
 	if err := n.checkKeys(second, &other); err != nil {
 		t.Fatal(err)

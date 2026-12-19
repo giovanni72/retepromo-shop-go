@@ -100,6 +100,9 @@ func (n *Network) checkKeys(s Store, keys *shopmodules.TenantStripe) error {
 		_, err := n.runtimeStripeKeys(s)
 		return err
 	}
+	return n.uniqueStripe(s, keys)
+}
+func (n *Network) uniqueStripe(s Store, keys *shopmodules.TenantStripe) error {
 	if strings.HasPrefix(keys.Secret, "sk_live_") && n.central.Scheme != "https" {
 		return ErrStripe
 	}

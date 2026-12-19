@@ -1322,6 +1322,24 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	if _, err = os.Stat(private); !os.IsNotExist(err) {
 		t.Fatal("media privati residui")
 	}
+	backupName := filepath.Base(result.Backup)
+	if err = n.Restore(ctx, "wrong.test", backupName, 1); err == nil {
+		t.Fatal("dominio diverso accettato")
+	}
+	check(n.Restore(ctx, assisted, backupName, 1))
+	if err = n.Restore(ctx, assisted, backupName, 1); err == nil {
+		t.Fatal("sovrascrittura accettata")
+	}
+	request(assisted, "/", nil, 200)
+	rawMedia, err := os.ReadFile(private)
+	check(err)
+	if string(rawMedia) != "private" {
+		t.Fatal("media non ripristinati")
+	}
+	_, err = n.Snapshot(ctx, assisted, firstStore.Reference, 1)
+	check(err)
+	_, err = n.Remove(ctx, assisted, firstStore.Reference, "none")
+	check(err)
 	check(other.Close(ctx))
 	check(json.Unmarshal([]byte(remove(stores[1], "database", 200)), &result))
 	files, err := os.ReadDir(filepath.Join(root, result.Backup))
@@ -1332,7 +1350,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	remove(stores[2], "none", 200)
 	files, err = os.ReadDir(filepath.Join(root, "deleted-backups"))
 	check(err)
-	if len(files) != 2 {
+	if len(files) != 3 {
 		t.Fatal("numero backup inatteso")
 	}
 	check(db.QueryRow(ctx, `SELECT (SELECT count(*) FROM pg_database WHERE datname ~ '^shop_[a-f0-9]{24}$') +

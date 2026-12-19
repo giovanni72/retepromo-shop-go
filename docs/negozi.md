@@ -300,8 +300,7 @@ Il registro centrale conserva le chiavi cifrate
 con AES-GCM e una chiave derivata da `SHOPS_KEY` e dall’identificativo del negozio.
 La riattivazione recupera la configurazione salvata. Per ruotare le chiavi dello
 stesso account seleziona **Aggiorna credenziali**. Conserva una copia separata
-delle credenziali nel gestore dei segreti. I backup di eliminazione del singolo
-negozio escludono le chiavi Stripe salvate nel registro centrale.
+delle credenziali nel gestore dei segreti. Solo i nuovi backup completi firmati includono le chiavi Stripe cifrate.
 
 **Elimina negozio** richiede il dominio esatto e la password del proprietario
 centrale. L’operazione è definitiva. Scegli una delle tre opzioni.
@@ -316,7 +315,16 @@ Il servizio web deve trovare `pg_dump` e `pg_restore` nel PATH per le due
 opzioni con backup. Il pannello mostra la directory privata sotto
 `SHOPS_ROOT/deleted-backups/`. Proteggi queste copie e conserva separatamente
 `SHOPS_KEY` e i pacchetti della release. Il codice applicativo è comune.
-Per il ripristino manuale servono anche il ruolo, il registro e le chiavi.
+In **Backup e ripristino** puoi anche creare una copia completa senza eliminare il negozio.
+La copia ferma temporaneamente il singolo negozio. Il nome firmato è riportato nello storico.
+I nuovi archivi completi includono le credenziali cifrate, le versioni e le impronte dei pacchetti.
+Il ripristino automatico richiede la stessa SHOPS_KEY e i medesimi pacchetti installati,
+il dominio originale libero, database, ruolo e directory media assenti.
+Conserva le vecchie chiavi separatamente e rinnova le copie dopo ogni rotazione.
+Il sistema verifica la firma e il contenuto, ricrea ruolo e database, elimina sessioni e cache
+e prepara il processo prima di pubblicare il negozio. Prima di procedere riconcilia pagamenti
+e attività in coda con i servizi esterni. Le operazioni successive alla copia non sono incluse.
+I vecchi archivi non firmati e le copie solo database richiedono ripristino manuale.
 La copia locale occupa spazio sulla stessa macchina.
 
 Il sistema ferma le richieste e i worker del negozio, verifica il dump con

@@ -1,0 +1,169 @@
+package shops
+
+import (
+	"app/database/migrations"
+	"app/internal/deploymentdb"
+	"app/internal/diskatomic"
+	"app/internal/shopmodules"
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"github.com/jackc/pgx/v5"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+type snapshot struct {
+	ID                        string            `json:"id"`
+	Domain                    string            `json:"domain"`
+	Name                      string            `json:"name"`
+	Email                     string            `json:"email"`
+	Owner                     int64             `json:"assisted_owner_id"`
+	Modules                   []string          `json:"modules"`
+	Packages                  map[string]string `json:"packages"`
+	Release                   string            `json:"release"`
+	Schema                    int               `json:"schema"`
+	Database                  string            `json:"database"`
+	Stripe, Initial, Previous []byte
+	dir                       string
+}
+
+func (n *Network) packages(ids []string) (map[string]string, error) {
+	result := map[string]string{}
+	if len(ids) == 0 {
+		return result, nil
+	}
+	entries, err := shopmodules.Load(n.moduleRoot)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		for _, e := range entries {
+			if id == e.ID {
+				result[id] = e.Version + "@" + e.Digest
+			}
+		}
+	}
+	return result, nil
+}
+func (n *Network) signature(id, digest string) string {
+	mac := hmac.New(sha256.New, n.secret(id, "tenant-backup-v1"))
+	mac.Write([]byte(digest))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+func (n *Network) Snapshot(ctx context.Context, domain, ref string, actor int64) (string, error) {
+	n.management.RLock()
+	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
+	s, conn, err := n.managed(ctx, domain, ref)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close(context.Background())
+	if s.Removal != "" || !n.stopStore(domain) {
+		return "", ErrDomain
+	}
+	defer n.resume(s)
+	name, err := n.archive(ctx, s, "full")
+	if err == nil {
+		n.Record(domain, actor, "Backup completo", name)
+	}
+	return name, err
+}
+func (n *Network) Restore(ctx context.Context, domain, name string, actor int64) error {
+	parts := strings.Split(name, "-")
+	if len(parts) != 4 || !identifier.MatchString(parts[0]) || parts[1] != "full" || !digestPattern.MatchString(parts[3]) || !hmac.Equal([]byte(parts[2]), []byte(n.signature(parts[0], parts[3]))) {
+		return ErrDamagedArchive
+	}
+	dir := filepath.Join(n.root, "deleted-backups", name)
+	digest, err := archiveDigest(ctx, dir)
+	if err != nil || digest != parts[3] {
+		return ErrDamagedArchive
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "shop.json"))
+	var m snapshot
+	if err != nil || json.Unmarshal(raw, &m) != nil || m.Domain != domain || m.ID != parts[0] || m.Schema > len(migrations.All) || !strings.HasSuffix(m.Database, ".dump") || filepath.Base(m.Database) != m.Database {
+		return ErrDamagedArchive
+	}
+	versions, err := n.packages(m.Modules)
+	if err != nil || len(versions) != len(m.Modules) || !maps.Equal(m.Packages, versions) {
+		return ErrBackup
+	}
+	m.dir = dir
+	key := rand.Text()
+	if err = n.reserve(domain, actor, key); err != nil {
+		return err
+	}
+	defer func() { n.mu.Lock(); delete(n.provisions, key); n.mu.Unlock() }()
+	select {
+	case n.openings <- struct{}{}:
+		defer func() { <-n.openings }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	_, _, err = n.create(ctx, Store{Domain: domain, Name: m.Name, Email: m.Email, Modules: m.Modules}, nil, "", &m)
+	if err == nil {
+		n.Record(domain, actor, "Negozio ripristinato", name)
+	}
+	return err
+}
+func (n *Network) loadSnapshot(ctx context.Context, s Store, m *snapshot) error {
+	if err := copyTree(ctx, filepath.Join(m.dir, "media"), filepath.Join(n.root, s.ID, "media")); err != nil {
+		return err
+	}
+	images, err := filepath.Glob(filepath.Join(m.dir, "shared-catalog", "v1", "*", "*"))
+	if err != nil {
+		return err
+	}
+	for _, src := range images {
+		hash := filepath.Base(src)
+		if !digestPattern.MatchString(hash) {
+			return ErrBackup
+		}
+		dst := filepath.Join(n.root, "shared-catalog", "v1", hash[:2], hash)
+		if _, err := os.Lstat(dst); os.IsNotExist(err) {
+			if err = os.MkdirAll(filepath.Dir(dst), 0700); err != nil {
+				return err
+			}
+			stage, e := os.MkdirTemp(filepath.Dir(dst), ".restore-")
+			if e != nil {
+				return e
+			}
+			defer os.RemoveAll(stage)
+			if copyTree(ctx, src, stage) != nil || diskatomic.RenameNew(stage, dst) != nil {
+				return ErrBackup
+			}
+		}
+		original, e := os.ReadFile(filepath.Join(dst, "original"))
+		sum := sha256.Sum256(original)
+		if e != nil || hex.EncodeToString(sum[:]) != hash {
+			return ErrBackup
+		}
+	}
+	dsn := n.environment(s).String("DATABASE_URL")
+	address, err := deploymentdb.Address(dsn, "tenant-restore")
+	if err != nil {
+		return err
+	}
+	file, err := os.Open(filepath.Join(m.dir, m.Database))
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	if err = deploymentdb.PostgresCommand(ctx, address, file, nil, "pg_restore", "--dbname="+s.ID, "--no-owner", "--no-acl", "--no-password", "--single-transaction", "--exit-on-error"); err != nil {
+		return err
+	}
+	db, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer db.Close(context.Background())
+	_, err = db.Exec(ctx, `TRUNCATE sessions,shop_sessions,cache,shop_cache,cache_locks,shop_cache_locks,admin_assisted_resets;
+ UPDATE users SET remember_token=NULL;UPDATE customers SET remember_token=NULL`)
+	return err
+}
