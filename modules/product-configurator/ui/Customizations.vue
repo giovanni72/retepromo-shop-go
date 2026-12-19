@@ -21,6 +21,7 @@ import { useAdminPermissions } from '@/composables/adminPermissions';
 import type { CodeLink, Directory, PrintCombination, PrintEntry, PrintList, PrintPrice } from './customizations';
 
 const version = useVersion();
+const guideOpen = ref(false);
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(
     defineProps<{
@@ -175,6 +176,7 @@ const form = useForm({
     price_mode: props.priceMode,
 });
 function edit(c?: PrintCombination) {
+    guideOpen.value = false;
     target.value = 0;
     assignment.clearErrors();
     form.reset();
@@ -274,9 +276,85 @@ async function save() {
                         Condividi gli importi tra più tecniche, posizioni e codici stampa.
                     </p>
                 </div>
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    icon="info"
+                    aria-controls="print-list-guide"
+                    :aria-expanded="guideOpen"
+                    @click="guideOpen = !guideOpen"
+                >
+                    {{ guideOpen ? 'Chiudi la guida' : 'Leggi la guida' }}
+                </Button>
                 <Link :href="base + '/matrix'" class="text-sm underline">Matrice</Link>
                 <Button v-if="can('products.write')" icon="plus" @click="editList()">Nuovo listino</Button>
             </header>
+            <section
+                id="print-list-guide"
+                v-show="guideOpen"
+                aria-labelledby="print-guide-title"
+                class="mx-5 mb-4 space-y-4 rounded-lg border border-mare-600/20 bg-mare-500/5 p-4 text-sm leading-6 text-zinc-700 sm:p-5"
+            >
+                <div class="max-w-3xl">
+                    <h3 id="print-guide-title" class="text-base font-semibold text-zinc-900">
+                        Come funzionano i listini condivisi
+                    </h3>
+                    <p class="mt-1">
+                        Un listino raccoglie i costi di stampa per fascia di quantità. Puoi usarlo per più lavorazioni,
+                        anche con codici stampa diversi.
+                    </p>
+                    <p class="mt-2">
+                        <strong>Esempio.</strong> Se la serigrafia sul fronte e sul retro costa uguale, collega entrambe
+                        le posizioni allo stesso listino. Se cambi il prezzo per 100 pezzi, il nuovo importo vale per
+                        entrambe.
+                    </p>
+                </div>
+                <div class="grid gap-5 border-t border-mare-600/15 pt-4 lg:grid-cols-2">
+                    <div>
+                        <h4 class="font-semibold text-zinc-900">Se parti da zero</h4>
+                        <ol class="mt-2 list-decimal space-y-2 pl-5 marker:font-semibold marker:text-mare-800">
+                            <li>
+                                Scegli <strong>Nuovo listino</strong>. Inserisci un codice riconoscibile, ad esempio
+                                SER-01, e una descrizione.
+                            </li>
+                            <li>
+                                Per ogni fascia di quantità inserisci il prezzo per pezzo e l’eventuale impianto,
+                                addebitato una volta per lavorazione. Con il minimo garantito puoi fissare un importo
+                                minimo sotto una certa quantità.
+                            </li>
+                            <li>
+                                Premi <strong>Salva listino</strong>. Nella <strong>Matrice</strong> seleziona le
+                                lavorazioni, scegli il listino e premi <strong>Assegna listino</strong>. Gli importi del
+                                listino sostituiscono quelli delle righe selezionate.
+                            </li>
+                        </ol>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold text-zinc-900">Se hai già inserito gli stessi prezzi più volte</h4>
+                        <ol class="mt-2 list-decimal space-y-2 pl-5 marker:font-semibold marker:text-mare-800">
+                            <li>
+                                Apri <strong>Individua listini identici</strong> e scegli un gruppo. Il confronto
+                                include prezzi e impianti di tutti gli scaglioni, anche inattivi, e il minimo garantito.
+                            </li>
+                            <li>
+                                Seleziona solo le lavorazioni che vuoi aggiornare insieme in futuro. Per creare un nuovo
+                                listino selezionane almeno due e indica codice e descrizione. Se compare un listino
+                                compatibile, puoi sceglierlo come <strong>Destinazione</strong> anche per una sola
+                                lavorazione.
+                            </li>
+                            <li>
+                                Premi <strong>Accorpa selezione</strong> e conferma. I prezzi attuali restano uguali. Da
+                                quel momento ogni modifica al listino si applica a tutte le lavorazioni collegate.
+                            </li>
+                        </ol>
+                    </div>
+                </div>
+                <p class="rounded-md bg-white p-3">
+                    <strong>Vuoi mantenere prezzi indipendenti?</strong> Nella Matrice usa
+                    <strong>Copia prezzi</strong> per copiare gli importi una sola volta. Se una lavorazione è già
+                    collegata, aprila e scegli <strong>Scollega mantenendo i prezzi</strong> prima di modificarla.
+                </p>
+            </section>
             <details v-if="can('products.write')" class="mx-5 mb-4 rounded-lg bg-zinc-50 p-4 text-sm">
                 <summary class="cursor-pointer font-medium">
                     Individua listini identici · {{ duplicates.length }} gruppi

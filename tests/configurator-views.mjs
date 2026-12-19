@@ -41,6 +41,16 @@ if (label) {
 } else
     try {
         const catalog = '/admin/catalog/customizations';
+        await go(catalog + '/lists');
+        const guide = page.getByRole('heading', { name: 'Come funzionano i listini condivisi' });
+        await button('Leggi la guida').waitFor();
+        assert.equal(await guide.isVisible(), false);
+        await button('Leggi la guida').press('Enter');
+        await guide.waitFor();
+        await page.getByText('Accorpa selezione', { exact: true }).waitFor();
+        await button('Chiudi la guida').click();
+        await guide.waitFor({ state: 'hidden' });
+        console.log('Print list guide OK');
         await go(catalog);
         await page.locator('#matrix-code').waitFor();
         for (const section of ['types', 'positions', 'tiers', 'codes']) {
