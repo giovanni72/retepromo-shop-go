@@ -48,3 +48,29 @@ func BenchmarkDomainRouting(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkNetworkPanel(b *testing.B) {
+	for _, count := range []int{10, 100, 1000} {
+		b.Run(fmt.Sprint(count), func(b *testing.B) {
+			n := Network{stores: map[string]Store{}, sites: map[string]*Instance{}}
+			for i := range count {
+				domain := fmt.Sprintf("shop%d.test", i)
+				n.stores[domain] = Store{Domain: domain, Contract: Contract{Version: 1, Starts: "2026-01-01", Ends: "2030-01-01"}}
+				n.sites[domain] = &Instance{Completed: func() bool { return true }, health: healthSample{at: "2026-01-01T00:00:00Z", smtp: true}}
+			}
+			samples := make([]time.Duration, min(b.N, 65536))
+			b.ResetTimer()
+			for i := range b.N {
+				start := time.Now()
+				stores := n.Panel()
+				samples[i%len(samples)] = time.Since(start)
+				if len(stores) != count || !stores[0].SMTPReady {
+					b.Fatal("campione incompleto")
+				}
+			}
+			b.StopTimer()
+			slices.Sort(samples)
+			b.ReportMetric(float64(samples[(len(samples)*99-1)/100]), "p99-ns")
+		})
+	}
+}

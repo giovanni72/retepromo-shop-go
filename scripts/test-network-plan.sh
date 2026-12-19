@@ -5,11 +5,12 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cat > "$work/plan.json" <<'JSON'
 [
- {"central":"hub.test","address":"127.0.0.1:8443","shops":["a.test"],"budget":32,"central_cost":8},
- {"central":"other.test","address":"127.0.0.1:9443","shops":["b.test"],"budget":32,"central_cost":8}
+ {"central":"hub.test","address":"127.0.0.1:8443","shops":[],"budget":32,"central_cost":8},
+ {"central":"other.test","address":"127.0.0.1:9443","shops":[],"budget":32,"central_cost":8}
 ]
 JSON
-go run ./cmd/network-plan "$work/plan.json" > "$work/nodes.conf"
+echo '["a.test","b.test"]' > "$work/domains.json"
+go run ./cmd/network-plan "$work/plan.json" "$work/domains.json" > "$work/nodes.conf"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=fixture.test -keyout "$work/key" -out "$work/cert" 2>/dev/null
 cat > "$work/nginx.conf" <<'CONF'
 events {}

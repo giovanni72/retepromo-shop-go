@@ -20,3 +20,16 @@ func TestPlan(t *testing.T) {
 		}
 	}
 }
+
+func TestDistribute(t *testing.T) {
+	const nodes = `[{"central":"one.test","address":"10.0.0.1:443","budget":50,"central_cost":10,"memory_mib":256},{"central":"two.test","address":"10.0.0.2:443","budget":50,"central_cost":10,"max_stores":2,"cpu":4}]`
+	out, err := distribute(strings.NewReader(nodes), []string{"a.test", "b.test", "c.test"})
+	if err != nil || !strings.Contains(out, "a.test 10.0.0.2:443;") || !strings.Contains(out, "b.test 10.0.0.1:443;") {
+		t.Fatal(out, err)
+	}
+	for _, domains := range [][]string{{"one.test"}, {"a.test", "a.test"}, {"a.test", "b.test", "c.test", "d.test"}} {
+		if out, err := distribute(strings.NewReader(nodes), domains); err == nil || out != "" {
+			t.Fatal(out)
+		}
+	}
+}

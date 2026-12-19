@@ -6,8 +6,8 @@ import { join, relative } from 'node:path';
 const root = new URL('../resources/js/', import.meta.url).pathname;
 const pagesDir = join(root, 'pages/Admin');
 
-// Sign-in pages use AdminAuthLayout; module pages render the configurator's own view.
-const outsideAdminLayout = ['Login', 'ForgotPassword', 'ResetPassword', 'AssistedReset', 'Setup'];
+// Standalone authentication pages do not mount AdminLayout.
+const outsideAdminLayout = ['Login', 'Support', 'ForgotPassword', 'ResetPassword', 'AssistedReset', 'Setup'];
 const moduleViews = ['Catalog/Customizations', 'Catalog/ProductCustomizations'];
 // Partials rendered inside another admin page.
 const partials = ['Taxes/TaxNav', 'Taxes/Zones', 'Taxes/Coverage'];
@@ -40,6 +40,13 @@ const adminSources = [
 function offenders(list, check) {
     return list.filter(check).map(({ name }) => name);
 }
+
+test('Standalone admin routes match the Inertia layout configuration', () => {
+    const source = readFileSync(join(root, 'app.ts'), 'utf8');
+    const standalone = source.match(/const standalonePages = \[([^\]]*)\]/)?.[1] ?? '';
+    const names = [...standalone.matchAll(/['"]Admin\/([^'"]+)['"]/g)].map((match) => match[1]);
+    assert.deepEqual(new Set(names), new Set(outsideAdminLayout));
+});
 
 test('Every admin page starts from PageHeader', () => {
     assert.deepEqual(

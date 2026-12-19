@@ -392,7 +392,8 @@ func (n *Network) origin(domain string) string {
 
 func (n *Network) Panel() []Store {
 	n.mu.RLock()
-	defer n.mu.RUnlock()
+	now := time.Now().UTC()
+	today, cutoff := now.Format(time.DateOnly), now.AddDate(0, 0, 30).Format(time.DateOnly)
 	stores := make([]Store, 0, len(n.stores))
 	for _, s := range n.stores {
 		s.Status = "unavailable"
@@ -411,9 +412,10 @@ func (n *Network) Panel() []Store {
 				s.StripePackageBlocked = site.health.blocked
 			}
 		}
-		s.Commercial = s.Contract.state(time.Now().UTC())
+		s.Commercial = s.Contract.state(today, cutoff)
 		stores = append(stores, s)
 	}
+	n.mu.RUnlock()
 	slices.SortFunc(stores, func(a, b Store) int { return strings.Compare(a.Domain, b.Domain) })
 	return stores
 }

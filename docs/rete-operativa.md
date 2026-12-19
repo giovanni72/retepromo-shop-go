@@ -139,3 +139,43 @@ il precedente fermo. Nessun comando sovrascrive i servizi correnti.
 con PostgreSQL 17, dati sintetici e una copia alterata. Il test verifica anche
 il riavvio del database ripristinato. La prova periodica sui propri archivi
 resta necessaria per verificare configurazioni, permessi e segreti reali.
+
+## Assegnare nuovi domini
+
+Per ogni nodo sono disponibili tre limiti opzionali sui secondari.
+`memory_mib` somma i massimi di memoria, `cpu` somma il parallelismo
+e `max_stores` limita il numero di negozi. Zero esclude il relativo vincolo.
+Riserva separatamente capacità per il centrale e i servizi comuni.
+Per proporre una distribuzione mantenendo fisse le assegnazioni già presenti
+passa un secondo file JSON, ad esempio `["nuovo.example.it","altro.example.it"]`.
+
+```sh
+go run ./cmd/network-plan nodi.json nuovi-domini.json > nodi.candidato.conf
+```
+
+Per ciascun dominio, in ordine, il programma sceglie il nodo con il minore
+utilizzo previsto della risorsa più impegnata, a parità vince il primo.
+È una scelta progressiva. Se non trova spazio prova un ordine diverso o
+preassegna i negozi più pesanti. In caso di errore il piano non viene emesso.
+Verifica le proposte e riporta le assegnazioni accettate in nodi.json.
+Questo comando non crea negozi, non sposta database e non attiva la mappa.
+
+## Misure riproducibili su Ubuntu OrbStack
+
+Da macOS esegui `bash scripts/benchmark-network-linux.sh`. Compila due
+binari temporanei statici, collauda Bubblewrap e cgroup e ripete tre volte
+i benchmark sintetici. Il P99 è calcolato sugli ultimi 65.536 campioni al massimo.
+Il 19 dicembre 2026 la VM Linux arm64 esponeva 17 CPU logiche e 31 GiB di RAM.
+Go 1.27.4, una richiesta per volta. Mediana dei tre valori P99 per dimensione.
+
+| Domini | Routing per richiesta | Preparazione elenco in memoria |
+|---:|---:|---:|
+| 10 | 875 ns | 20,08 µs |
+| 100 | 541 ns | 1,56 ms |
+| 1000 | 417 ns | 3,70 ms |
+
+Nessun errore nelle verifiche dei domini o delle righe. Le misure escludono
+rete, SQL, rendering e processi ecommerce reali. Con 1000 righe la preparazione
+esegue tre allocazioni per circa 598 kB. Questi dati non stimano quanti negozi
+attivi possa sostenere un server. Il test di routing TLS su due nodi simulati
+è separato e si esegue con `bash scripts/test-network-plan.sh`.

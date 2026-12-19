@@ -225,14 +225,24 @@ func (n *Network) Recent(ctx context.Context, actor int64) ([]Creation, error) {
 
 // PlannedConnections applies the same per-domain reserves used by provisioning.
 func PlannedConnections(runtime string, domains []string) (int, error) {
+	usage, err := PlannedResources(runtime, domains)
+	return usage.Connections, err
+}
+
+type Resources struct{ Connections, MemoryMiB, CPU int }
+
+func PlannedResources(runtime string, domains []string) (Resources, error) {
 	settings, err := readRuntime(config.NewEnv(map[string]string{"SHOPS_RUNTIME": runtime}))
 	if err != nil {
-		return 0, err
+		return Resources{}, err
 	}
 	n := Network{settings: settings}
-	total := 0
+	var usage Resources
 	for _, domain := range domains {
-		total += n.cost(domain)
+		opt := n.options(domain)
+		usage.Connections += n.cost(domain)
+		usage.MemoryMiB += opt.MemoryMiB
+		usage.CPU += opt.Parallelism
 	}
-	return total, nil
+	return usage, nil
 }

@@ -48,11 +48,11 @@ func (c Contract) valid() bool {
 	end, err := time.Parse(time.DateOnly, c.Ends)
 	return err == nil && !end.Before(start)
 }
-func (c Contract) state(now time.Time) string {
+func (c Contract) state(today, cutoff string) string {
 	if c.Version == 0 {
 		return "Da assegnare"
 	}
-	today := now.Format(time.DateOnly)
+
 	if today < c.Starts {
 		return "Programmato"
 	}
@@ -60,7 +60,7 @@ func (c Contract) state(now time.Time) string {
 		if today > c.Ends {
 			return "Scaduto"
 		}
-		if now.AddDate(0, 0, 30).Format(time.DateOnly) >= c.Ends {
+		if cutoff >= c.Ends {
 			return "In scadenza"
 		}
 	}

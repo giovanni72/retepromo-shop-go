@@ -12,8 +12,8 @@ func TestContractCalendar(t *testing.T) {
 	}
 	for day, want := range map[string]string{"2027-12-31": "Programmato", "2028-01-29": "Attivo", "2028-01-30": "In scadenza", "2028-02-29": "In scadenza", "2028-03-01": "Scaduto"} {
 		d, _ := time.Parse(time.DateOnly, day)
-		if c.state(d) != want {
-			t.Fatal(day, c.state(d))
+		if got := c.state(day, d.AddDate(0, 0, 30).Format(time.DateOnly)); got != want {
+			t.Fatal(day, got)
 		}
 	}
 	c.Ends = "2027-01-01"
