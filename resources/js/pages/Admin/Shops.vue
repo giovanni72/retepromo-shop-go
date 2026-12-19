@@ -8,7 +8,10 @@ import ShopManagement from '../../components/admin/ShopManagement.vue';
 
 import ShopDatabaseHistory from '../../components/admin/ShopDatabaseHistory.vue';
 import Card from '../../components/Card.vue';
+import Badge from '../../components/Badge.vue';
 import Button from '../../components/Button.vue';
+import FormCheckbox from '../../components/FormCheckbox.vue';
+import Icon from '../../components/Icon.vue';
 import { jsonRequest } from '../../types/requests';
 
 const props = defineProps<{
@@ -28,6 +31,34 @@ const upgraded = computed(
     () => stores.value.filter((store) => !store.database.failure && store.database.added > 0).length,
 );
 const filter = ref<'all' | 'failed' | 'upgraded'>('all');
+const tiles = computed(() => [
+    {
+        id: 'all' as const,
+        icon: 'home' as const,
+        label: 'Negozi',
+        count: stores.value.length,
+        surface: 'border-mare-600/20 from-mare-500/20 to-mare-500/5',
+        chip: 'bg-mare-600',
+    },
+    {
+        id: 'upgraded' as const,
+        icon: 'refresh' as const,
+        label: 'Aggiornati all’avvio',
+        count: upgraded.value,
+        surface: 'border-cielo-700/20 from-cielo-200 to-cielo-200/25',
+        chip: 'bg-cielo-700',
+    },
+    {
+        id: 'failed' as const,
+        icon: 'warning' as const,
+        label: 'Con errori',
+        count: failed.value,
+        surface: failed.value
+            ? 'border-corallo-600/30 from-corallo-200 to-corallo-200/30'
+            : 'border-zinc-200 from-white to-white',
+        chip: failed.value ? 'bg-corallo-600' : 'bg-zinc-400',
+    },
+]);
 const visible = computed(() =>
     stores.value.filter(({ database }) => {
         if (filter.value === 'failed') return !!database.failure;
@@ -54,6 +85,13 @@ const password = ref('');
 const restarting = ref(false);
 const { progress, waitForStore } = useShopProvisioning();
 const renew = ref<Store>();
+const creating = ref(!props.stores.length);
+const formTitle = computed(() => {
+    if (!renew.value) return 'Nuovo negozio';
+    if (restarting.value) return 'Riavvia negozio';
+    if (accessMode.value) return 'Accesso al pannello';
+    return renew.value.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice';
+});
 const accessMode = ref(false);
 const replace = ref(false);
 const actionLabel = computed(() => {
@@ -108,7 +146,19 @@ function choose(shop?: Store, access = false, restart = false) {
     error.value = '';
     password.value = '';
     setup.value = undefined;
-    void nextTick(() => editor.value?.scrollIntoView({ block: 'start' }));
+    creating.value = false;
+    if (shop) reveal();
+}
+function create() {
+    choose();
+    creating.value = true;
+    reveal();
+}
+function reveal() {
+    void nextTick(() => {
+        editor.value?.scrollIntoView({ block: 'center' });
+        editor.value?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    });
 }
 async function submit() {
     if (busy.value) return;
@@ -186,6 +236,7 @@ async function submit() {
                 code: result.initialPassword ?? result.code,
             };
             form.value = blank();
+            creating.value = false;
         }
         await nextTick();
         resultBox.value?.focus();
@@ -203,66 +254,141 @@ async function submit() {
     <PageHeader
         title="Gestione negozi"
         description="Negozi della rete: creazione, accesso al pannello e codici di consegna."
-    />
-    <div class="grid items-start gap-5 text-sm xl:grid-cols-[minmax(20rem,26rem)_1fr]">
-        <Card
-            :title="
-                restarting
-                    ? 'Riavvia negozio'
-                    : accessMode
-                      ? 'Accesso al pannello'
-                      : renew?.status === 'assisted'
-                        ? 'Consegna al cliente'
-                        : renew
-                          ? 'Rigenera codice'
-                          : 'Nuovo negozio'
+    >
+        <template #actions>
+            <Button v-if="!creating" icon="plus" :disabled="busy" @click="create">Nuovo negozio</Button>
+        </template>
+    </PageHeader>
+
+    <div class="grid gap-4 sm:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)]">
+        <button
+            v-for="item in tiles"
+            :key="item.id"
+            type="button"
+            class="flex items-center gap-4 rounded-xl border bg-white bg-linear-to-br p-5 text-left shadow-xs transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mare-600"
+            :class="[item.surface, filter === item.id ? 'ring-2 ring-mare-600' : '']"
+            :aria-pressed="filter === item.id"
+            @click="
+                filter = item.id;
+                historyDomain = undefined;
             "
-            icon="users"
         >
-            <form ref="editor" class="grid scroll-mt-24 gap-4" @submit.prevent="submit">
-                <fieldset :disabled="busy" class="grid min-w-0 gap-4">
-                    <template v-if="!renew">
-                        <label
+            <span
+                class="grid size-10 shrink-0 place-items-center rounded-xl text-white shadow-sm sm:max-lg:hidden"
+                :class="item.chip"
+            >
+                <Icon :name="item.icon" />
+            </span>
+            <span class="min-w-0">
+                <span class="block text-3xl font-semibold tracking-tight text-zinc-950">{{ item.count }}</span>
+                <span class="text-sm text-zinc-700">{{ item.label }}</span>
+            </span>
+        </button>
+        <section
+            class="grid content-center gap-2 rounded-xl border border-sabbia-700/25 bg-white bg-linear-to-br from-sabbia-200 to-sabbia-200/25 p-5 text-sm shadow-xs sm:col-span-3 xl:col-span-1"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-semibold text-zinc-900">Database</h2>
+                <span
+                    class="inline-flex items-center gap-1 text-xs font-semibold"
+                    :class="centralReady ? 'text-green-800' : 'text-red-700'"
+                >
+                    <Icon :name="centralReady ? 'check' : 'warning'" size="sm" />
+                    {{ centralReady ? 'Centrale aggiornato' : 'Verifica il database centrale' }}
+                </span>
+            </div>
+            <p class="text-xs text-zinc-700">
+                Versione {{ release }} · {{ target }} migrazioni previste. Il controllo si ripete a ogni avvio del
+                servizio.
+            </p>
+            <Button v-if="historyDomain === undefined" variant="text" class="w-fit" @click="historyDomain = ''"
+                >Storico aggiornamenti</Button
+            >
+        </section>
+    </div>
+
+    <Alert v-if="failed" tone="error">
+        I negozi con errori restano sospesi. Dopo la correzione, riavvia il servizio per riprovare.
+    </Alert>
+    <Alert v-if="removalNotice" tone="success"><span class="break-all">{{ removalNotice }}</span></Alert>
+
+    <Card v-if="creating || renew" :title="formTitle" :icon="renew ? 'settings' : 'plus'" class="text-sm">
+        <form ref="editor" class="scroll-mt-24" @submit.prevent="submit">
+            <fieldset :disabled="busy" class="grid min-w-0 gap-6">
+                <div v-if="!renew" class="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
+                    <div class="grid gap-4">
+                        <label class="grid gap-1.5 font-medium text-zinc-900"
                             >Nome del negozio<input
                                 v-model.trim="form.name"
                                 required
                                 maxlength="80"
-                                class="form-field mt-1"
+                                class="form-field font-normal"
                         /></label>
-                        <label
+                        <label class="grid gap-1.5 font-medium text-zinc-900"
                             >Dominio o sottodominio<input
                                 v-model.trim="form.domain"
                                 required
                                 maxlength="253"
                                 placeholder="negozio.esempio.it"
-                                class="form-field mt-1"
+                                class="form-field font-normal"
                                 autocapitalize="off"
-                        /></label>
-                        <label
+                                aria-describedby="shop-domain-hint"
+                            /><span id="shop-domain-hint" class="text-xs font-normal text-zinc-600"
+                                >Configura DNS e HTTPS per il dominio. Link e codici vanno comunicati a mano.</span
+                            ></label
+                        >
+                        <label class="grid gap-1.5 font-medium text-zinc-900"
                             >Email del proprietario<input
                                 v-model.trim="form.email"
                                 type="email"
                                 required
                                 maxlength="255"
-                                class="form-field mt-1"
+                                class="form-field font-normal"
                         /></label>
+                        <fieldset class="grid gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+                            <legend class="sr-only">Moduli</legend>
+                            <strong class="font-semibold text-zinc-900">Moduli aggiuntivi</strong>
+                            <p class="text-xs text-zinc-600">
+                                Senza moduli aggiuntivi resta disponibile la vendita ordinaria.
+                            </p>
+                            <label
+                                v-for="id in available"
+                                :key="id"
+                                class="flex min-h-8 cursor-pointer items-center gap-2"
+                                ><FormCheckbox v-model="form.modules" :value="id" />{{ labels[id] ?? id }}</label
+                            >
+                            <p v-if="stripeAvailable" class="text-xs text-zinc-600">
+                                Puoi attivare Stripe dopo la creazione in Gestisci moduli.
+                            </p>
+                            <p v-if="!available.length && !stripeAvailable" class="text-zinc-600">
+                                Nessun modulo assegnabile attivo nel centrale.
+                            </p>
+                        </fieldset>
+                    </div>
+                    <div class="grid gap-4">
                         <fieldset class="grid gap-2">
-                            <legend class="mb-2 font-semibold">Chi configura il negozio?</legend>
+                            <legend class="mb-2 font-semibold text-zinc-900">Chi configura il negozio?</legend>
                             <label
                                 v-for="option in [false, true]"
                                 :key="String(option)"
-                                class="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
-                                :class="form.assisted === option ? 'border-mare-600 bg-mare-50' : 'border-zinc-200'"
+                                class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors"
+                                :class="
+                                    form.assisted === option
+                                        ? 'border-mare-600 bg-mare-500/10'
+                                        : 'border-zinc-200 hover:bg-zinc-50'
+                                "
                             >
                                 <input
                                     v-model="form.assisted"
                                     type="radio"
                                     name="mode"
                                     :value="option"
-                                    class="mt-1 accent-mare-700"
+                                    class="mt-1 accent-mare-600"
                                 />
                                 <span
-                                    ><strong>{{ option ? 'Noi per il cliente' : 'Il cliente' }}</strong
+                                    ><strong class="font-semibold text-zinc-900">{{
+                                        option ? 'Noi per il cliente' : 'Il cliente'
+                                    }}</strong
                                     ><span class="mt-1 block text-xs text-zinc-600">{{
                                         option
                                             ? 'Accedi al pannello e prepara il negozio. Consegna l’accesso quando è pronto.'
@@ -271,295 +397,284 @@ async function submit() {
                                 >
                             </label>
                         </fieldset>
-                        <div v-if="form.assisted" class="grid gap-3">
-                            <label
+                        <div v-if="form.assisted" class="grid gap-4">
+                            <label class="grid gap-1.5 font-medium text-zinc-900"
                                 >Nome del proprietario<input
                                     v-model.trim="form.owner_name"
                                     required
                                     maxlength="255"
-                                    class="form-field mt-1"
+                                    class="form-field font-normal"
                             /></label>
-                            <label
-                                >Lingua principale<select v-model="form.primary" class="form-field mt-1">
+                            <label class="grid gap-1.5 font-medium text-zinc-900"
+                                >Lingua principale<select v-model="form.primary" class="form-field font-normal">
                                     <option value="it">Italiano</option>
                                     <option value="en">Inglese</option>
                                 </select></label
                             >
-                            <label
-                                ><input v-model="form.bilingual" type="checkbox" /> Abilita anche
+                            <label class="flex cursor-pointer items-center gap-2"
+                                ><FormCheckbox v-model="form.bilingual" /> Abilita anche
                                 {{ form.primary === 'it' ? 'l’inglese' : 'l’italiano' }}</label
                             >
-                            <label><input v-model="form.demo" type="checkbox" /> Carica il catalogo dimostrativo</label>
-                        </div>
-                        <fieldset class="grid gap-2 rounded-lg bg-zinc-50 p-4">
-                            <legend class="sr-only">Moduli</legend>
-                            <strong>Moduli aggiuntivi</strong>
-                            <p class="text-zinc-600">Senza moduli aggiuntivi resta disponibile la vendita ordinaria.</p>
-                            <label v-for="id in available" :key="id" class="flex items-center gap-2"
-                                ><input v-model="form.modules" type="checkbox" :value="id" />{{
-                                    labels[id] ?? id
-                                }}</label
+                            <label class="flex cursor-pointer items-center gap-2"
+                                ><FormCheckbox v-model="form.demo" /> Carica il catalogo dimostrativo</label
                             >
-                            <p v-if="stripeAvailable" class="text-xs">
-                                Puoi attivare Stripe dopo la creazione in Gestisci moduli.
-                            </p>
-                            <p v-if="!available.length && !stripeAvailable">
-                                Nessun modulo assegnabile attivo nel centrale.
-                            </p>
-                        </fieldset>
-                        <p class="text-xs text-zinc-600">
-                            Configura DNS e HTTPS per il dominio. Link e codici vanno comunicati a mano.
-                        </p>
-                    </template>
-                    <p v-else-if="restarting">
-                        Conferma il riavvio di <strong>{{ renew.domain }}</strong>. Solo questo negozio sarà brevemente
-                        indisponibile.
-                    </p>
-                    <div v-else-if="accessMode" class="grid gap-2">
-                        <strong class="break-all">{{ renew.domain }}</strong>
-                        <span class="break-all">{{ renew.email }}</span>
-                        <Alert v-if="replace" tone="warning">
-                            La password iniziale di questo negozio non è recuperabile. Conferma di nuovo per
-                            sostituirla. La vecchia password smetterà di funzionare. Il codice di consegna resta valido.
-                        </Alert>
-                        <p v-else>Conferma la tua identità per vedere la password iniziale del negozio.</p>
+                        </div>
                     </div>
-                    <p v-else-if="renew.status === 'assisted'">
-                        Genera un codice per <strong>{{ renew.email }}</strong> su <strong>{{ renew.domain }}</strong>.
-                        Sostituirà eventuali codici precedenti. Quando il cliente imposta la password, il tuo accesso
-                        iniziale termina.
-                    </p>
-                    <p v-else>Il codice precedente di <strong>{{ renew.domain }}</strong> smetterà di funzionare.</p>
-                    <label
-                        >La tua password di amministratore<input
-                            v-model="password"
-                            type="password"
-                            required
-                            autocomplete="current-password"
-                            class="form-field mt-1"
-                    /></label>
+                </div>
+                <p v-else-if="restarting">
+                    Conferma il riavvio di <strong>{{ renew.domain }}</strong>. Solo questo negozio sarà brevemente
+                    indisponibile.
+                </p>
+                <div v-else-if="accessMode" class="grid gap-2">
+                    <strong class="break-all">{{ renew.domain }}</strong>
+                    <span class="break-all">{{ renew.email }}</span>
+                    <Alert v-if="replace" tone="warning">
+                        La password iniziale di questo negozio non è recuperabile. Conferma di nuovo per sostituirla. La
+                        vecchia password smetterà di funzionare. Il codice di consegna resta valido.
+                    </Alert>
+                    <p v-else>Conferma la tua identità per vedere la password iniziale del negozio.</p>
+                </div>
+                <p v-else-if="renew.status === 'assisted'">
+                    Genera un codice per <strong>{{ renew.email }}</strong> su <strong>{{ renew.domain }}</strong>.
+                    Sostituirà eventuali codici precedenti. Quando il cliente imposta la password, il tuo accesso
+                    iniziale termina.
+                </p>
+                <p v-else>Il codice precedente di <strong>{{ renew.domain }}</strong> smetterà di funzionare.</p>
+
+                <div class="grid gap-4 border-t border-zinc-100 pt-5">
                     <p v-if="progress" role="status" class="text-mare-800">
                         {{ progress }} · Puoi lasciare la pagina e controllare l’esito in Negozi.
                     </p>
                     <Alert v-if="error" tone="error">{{ error }}</Alert>
-                    <div class="flex flex-wrap gap-2">
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label class="grid w-full gap-1.5 font-medium text-zinc-900 sm:w-80"
+                            >La tua password di amministratore<input
+                                v-model="password"
+                                type="password"
+                                required
+                                autocomplete="current-password"
+                                class="form-field font-normal"
+                        /></label>
                         <Button type="submit">{{ busy ? 'Attendi…' : actionLabel }}</Button>
-                        <Button v-if="renew" variant="secondary" @click="choose()">Annulla</Button>
+                        <Button v-if="renew || stores.length" variant="secondary" @click="choose()">Annulla</Button>
                     </div>
-                </fieldset>
-            </form>
-        </Card>
-        <div class="grid min-w-0 gap-5">
-            <Card v-if="creations?.length" title="Creazioni recenti" icon="list">
-                <p v-for="(creation, i) in creations" :key="i" class="break-all">
-                    {{ creation.domain }} · {{ creationLabels[creation.state] }}
-                </p>
-                <a href="/admin/shops" class="text-mare-800 underline">Aggiorna elenco</a>
-            </Card>
-            <Card v-if="setup" :title="titles[setup.kind]" icon="settings">
-                <div
-                    ref="resultBox"
-                    tabindex="-1"
-                    class="grid min-w-0 scroll-mt-24 gap-3 break-words outline-none"
-                    role="status"
+                </div>
+            </fieldset>
+        </form>
+    </Card>
+
+    <Card v-if="setup" :title="titles[setup.kind]" icon="login" class="text-sm">
+        <div
+            ref="resultBox"
+            tabindex="-1"
+            class="grid min-w-0 scroll-mt-24 gap-3 break-words outline-none"
+            role="status"
+        >
+            <strong>{{ setup.store.name }} · {{ setup.store.domain }}</strong>
+            <p v-if="setup.kind === 'handover'">
+                Comunica al cliente il link e il codice monouso tramite un canale riservato. Ha 30 minuti per scegliere
+                la sua password. Potrà poi accedere da {{ setup.store.url }}/admin/login.
+            </p>
+            <p v-else-if="setup.kind === 'setup'">
+                Consegna al proprietario il link e il codice monouso. Il codice vale un’ora.
+            </p>
+            <dl class="grid gap-4 rounded-xl border border-mare-600/20 bg-mare-500/10 p-4 sm:grid-cols-2">
+                <div class="min-w-0">
+                    <dt class="text-xs text-zinc-700">
+                        {{ setup.kind === 'login' ? 'Email di accesso' : 'Email del proprietario' }}
+                    </dt>
+                    <dd class="mt-1 font-semibold break-all select-all">{{ setup.store.email }}</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs text-zinc-700">
+                        {{ setup.kind === 'login' ? 'Password iniziale' : 'Codice monouso' }}
+                    </dt>
+                    <dd class="mt-1">
+                        <code class="text-base font-semibold break-all select-all">{{ setup.code }}</code>
+                    </dd>
+                </div>
+            </dl>
+            <p v-if="setup.kind === 'login'" class="text-xs text-zinc-600">
+                La password si nasconde dopo un minuto. Le nuove credenziali iniziali scadono dopo 24 ore o quando il
+                cliente sceglie la propria password.
+            </p>
+            <a
+                :href="setup.url"
+                target="_blank"
+                rel="noreferrer"
+                class="w-fit font-semibold break-all text-mare-800 underline"
+                >{{ setup.kind === 'login' ? 'Apri pannello di amministrazione ↗' : setup.url }}</a
+            >
+            <Button variant="secondary" class="w-fit" @click="setup = undefined">Nascondi</Button>
+        </div>
+    </Card>
+
+    <Card v-if="creations?.length" title="Creazioni recenti" icon="list" class="text-sm">
+        <template #actions>
+            <a href="/admin/shops" class="font-semibold whitespace-nowrap text-mare-800 hover:underline"
+                >Aggiorna elenco</a
+            >
+        </template>
+        <ul class="divide-y divide-zinc-100">
+            <li
+                v-for="(creation, i) in creations"
+                :key="i"
+                class="flex flex-wrap items-center justify-between gap-2 py-2"
+            >
+                <strong class="break-all">{{ creation.domain }}</strong>
+                <span :class="['failed', 'interrupted'].includes(creation.state) ? 'text-red-700' : 'text-zinc-700'">{{
+                    creationLabels[creation.state]
+                }}</span>
+            </li>
+        </ul>
+    </Card>
+
+    <ShopDatabaseHistory
+        v-if="historyDomain !== undefined"
+        :initial-domain="historyDomain"
+        :domains="stores.map((store) => store.domain)"
+        class="text-sm"
+        @close="historyDomain = undefined"
+    />
+    <section v-else class="grid gap-4 text-sm" aria-labelledby="shops-title">
+        <h2 id="shops-title" class="text-base font-semibold text-zinc-900">
+            Negozi creati <span class="font-normal text-zinc-600">({{ visible.length }})</span>
+        </h2>
+        <p v-if="stores.length && !visible.length" class="surface-frame p-6 text-center text-zinc-600">
+            Nessun negozio con questo filtro.
+        </p>
+        <p v-if="!stores.length" class="surface-frame p-6 text-center text-zinc-600">
+            Crea il primo negozio per assegnargli un dominio e un database indipendente.
+        </p>
+        <article v-for="store in visible" :key="store.reference" class="surface-frame overflow-hidden">
+            <header class="flex flex-wrap items-center gap-x-4 gap-y-3 p-5">
+                <span
+                    aria-hidden="true"
+                    class="grid size-11 shrink-0 place-items-center rounded-xl bg-mare-600 text-lg font-semibold text-white"
+                    >{{ [...store.name][0]?.toUpperCase() }}</span
                 >
-                    <strong>{{ setup.store.name }} · {{ setup.store.domain }}</strong>
-                    <div v-if="setup.kind === 'login'" class="grid gap-2">
-                        <span class="text-xs text-zinc-600">Email di accesso</span>
-                        <strong class="select-all break-all">{{ setup.store.email }}</strong>
-                        <span class="text-xs text-zinc-600">Password iniziale</span>
-                        <code class="select-all rounded-lg bg-zinc-100 p-3 break-all">{{ setup.code }}</code>
-                        <p class="text-xs text-zinc-600">
-                            La password si nasconde dopo un minuto. Le nuove credenziali iniziali scadono dopo 24 ore o
-                            quando il cliente sceglie la propria password.
-                        </p>
-                    </div>
-                    <p v-else-if="setup.kind === 'handover'">
-                        Comunica al cliente il link e il codice monouso tramite un canale riservato. Ha 30 minuti per
-                        scegliere la sua password. Potrà poi accedere da {{ setup.store.url }}/admin/login.
-                    </p>
-                    <p v-else>Consegna al proprietario il link e il codice monouso. Il codice vale un’ora.</p>
-                    <strong v-if="setup.kind !== 'login'" class="break-all">{{ setup.store.email }}</strong>
+                <div class="min-w-0 grow">
+                    <h3 class="text-base font-semibold break-words text-zinc-950">{{ store.name }}</h3>
                     <a
-                        :href="setup.url"
+                        :href="store.url"
                         target="_blank"
                         rel="noreferrer"
-                        class="break-all font-semibold text-mare-800 underline"
-                        >{{ setup.kind === 'login' ? 'Apri pannello di amministrazione ↗' : setup.url }}</a
-                    >
-                    <code v-if="setup.kind !== 'login'" class="select-all rounded-lg bg-zinc-100 p-3 break-all">{{
-                        setup.code
-                    }}</code>
-                    <Button variant="secondary" class="w-fit" @click="setup = undefined">Nascondi</Button>
+                        class="inline-flex items-center gap-1 break-all text-mare-800 hover:underline"
+                        >{{ store.domain }} <Icon name="external" size="sm"
+                    /></a>
                 </div>
-            </Card>
-            <Card title="Aggiornamento database" icon="settings">
-                <template #actions><span class="text-xs text-zinc-600">{{ release }}</span></template>
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span :class="centralReady ? 'text-green-800' : 'text-red-700'">{{
-                        centralReady ? 'Centrale aggiornato' : 'Verifica il database centrale'
-                    }}</span>
-                    <span class="text-zinc-600">{{ target }} migrazioni previste per database</span>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                    <button
-                        v-for="item in [
-                            { id: 'all', label: 'Negozi', count: stores.length },
-                            { id: 'upgraded', label: 'Aggiornati all’avvio', count: upgraded },
-                            { id: 'failed', label: 'Con errori', count: failed },
-                        ] as const"
-                        :key="item.id"
-                        type="button"
-                        class="rounded-lg border p-2 text-left sm:p-3"
-                        :class="filter === item.id ? 'border-mare-600 bg-mare-50' : 'border-zinc-200 hover:bg-zinc-50'"
-                        :aria-pressed="filter === item.id"
-                        @click="
-                            filter = item.id;
-                            historyDomain = undefined;
-                        "
-                    >
-                        <span
-                            class="block text-xl font-semibold tabular-nums"
-                            :class="item.id === 'failed' && failed ? 'text-red-700' : 'text-zinc-900'"
-                            >{{ item.count }}</span
-                        >
-                        <span class="text-xs">{{ item.label }}</span>
-                    </button>
-                </div>
-                <p class="text-xs text-zinc-600">
-                    Database già in linea o appena creati · {{ stores.length - upgraded - failed }}. Il controllo si
-                    ripete a ogni avvio del servizio.
-                </p>
-                <p v-if="failed" class="text-xs text-red-700">
-                    I negozi con errori restano sospesi. Dopo la correzione, riavvia il servizio per riprovare.
-                </p>
-                <Button v-if="historyDomain === undefined" variant="secondary" class="w-fit" @click="historyDomain = ''"
-                    >Storico aggiornamenti</Button
+                <Badge
+                    dot
+                    :variant="
+                        store.removal || store.status === 'setup' || store.status === 'assisted'
+                            ? 'sabbia'
+                            : store.status === 'active'
+                              ? 'primary'
+                              : 'secondary'
+                    "
+                    >{{ store.removal ? 'Eliminazione in sospeso' : statuses[store.status] }}</Badge
                 >
-            </Card>
-            <ShopDatabaseHistory
-                v-if="historyDomain !== undefined"
-                :initial-domain="historyDomain"
-                :domains="stores.map((store) => store.domain)"
-                @close="historyDomain = undefined"
-            />
-            <Card v-else :title="'Negozi creati (' + visible.length + ')'" icon="box">
-                <p v-if="removalNotice" role="status" class="break-all text-green-800">{{ removalNotice }}</p>
-                <p v-if="stores.length && !visible.length" class="text-zinc-600">Nessun negozio con questo filtro.</p>
-                <p v-if="!stores.length" class="text-zinc-600">
-                    Crea il primo negozio per assegnargli un dominio e un database indipendente.
-                </p>
-                <article
-                    v-for="store in visible"
-                    :key="store.reference"
-                    class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 last:border-0 last:pb-0"
-                >
-                    <div class="grid min-w-0 gap-1 break-words">
-                        <strong>{{ store.name }}</strong>
-                        <span
-                            class="text-xs font-medium"
-                            :class="store.status === 'active' ? 'text-green-700' : 'text-amber-800'"
-                            >{{ store.removal ? 'Eliminazione in sospeso' : statuses[store.status] }}</span
-                        >
-                        <a
-                            :href="store.url"
-                            target="_blank"
-                            rel="noreferrer"
-                            class="break-all text-mare-800 underline"
-                            >{{ store.domain }}</a
-                        >
-                        <span class="break-all">{{ store.email }}</span>
-                        <span class="text-xs text-zinc-500">{{
-                            store.modules.map((id) => labels[id] ?? id).join(' · ') || 'Solo funzioni base'
+            </header>
+            <dl
+                class="grid gap-x-6 gap-y-5 border-y border-zinc-100 bg-zinc-50/70 px-5 py-4 sm:grid-cols-2 xl:grid-cols-4"
+            >
+                <div class="min-w-0">
+                    <dt class="text-xs text-zinc-600">Proprietario</dt>
+                    <dd class="mt-1 font-medium break-all text-zinc-900">{{ store.email }}</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs text-zinc-600">Moduli</dt>
+                    <dd class="mt-1 flex flex-wrap gap-1.5">
+                        <Badge v-for="id in store.modules" :key="id" variant="cielo">{{ labels[id] ?? id }}</Badge>
+                        <span v-if="!store.modules.length" class="text-zinc-700">Solo funzioni base</span>
+                    </dd>
+                </div>
+                <div v-if="!store.removal && ['active', 'assisted'].includes(store.status)" class="min-w-0">
+                    <dt class="text-xs text-zinc-600">Invio email</dt>
+                    <dd class="mt-1 grid justify-items-start gap-1">
+                        <span class="font-medium" :class="store.smtpReady ? 'text-green-800' : 'text-amber-800'">{{
+                            store.smtpReady ? 'SMTP configurato' : 'Da configurare'
                         }}</span>
-                    </div>
-                    <div v-if="store.status === 'setup' || store.status === 'assisted'" class="flex flex-wrap gap-2">
-                        <Button
-                            v-if="store.status === 'assisted'"
-                            size="sm"
-                            :disabled="busy"
-                            @click="choose(store, true)"
-                            >Mostra credenziali</Button
-                        >
-                        <Button variant="secondary" size="sm" :disabled="busy" @click="choose(store)">{{
-                            store.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice'
-                        }}</Button>
-                    </div>
-                    <Button
-                        v-if="!store.removal"
-                        variant="secondary"
-                        size="sm"
-                        :disabled="busy"
-                        @click="choose(store, false, true)"
-                        >Riavvia negozio</Button
-                    >
-                    <p
-                        v-if="!store.removal && ['active', 'assisted'].includes(store.status)"
-                        class="w-full text-xs"
-                        :class="store.smtpReady ? 'text-zinc-600' : 'text-amber-800'"
-                    >
-                        {{
+                        <span class="text-xs text-zinc-600">{{
                             store.smtpReady
-                                ? 'SMTP configurato. Prima della consegna verifica l’invio.'
-                                : 'Invio email da configurare. Prima della consegna attiva SMTP e invia una prova.'
-                        }}
+                                ? 'Prima della consegna verifica l’invio.'
+                                : 'Prima della consegna attiva SMTP e invia una prova.'
+                        }}</span>
                         <a
                             :href="store.url + '/admin/settings/email'"
                             target="_blank"
                             rel="noreferrer"
-                            class="underline"
+                            class="text-xs font-semibold text-mare-800 hover:underline"
                             >Impostazioni email ↗</a
                         >
+                    </dd>
+                </div>
+                <div v-if="!store.removal" class="min-w-0">
+                    <dt class="text-xs text-zinc-600">Database</dt>
+                    <dd class="mt-1 grid justify-items-start gap-1">
+                        <span class="font-medium" :class="store.database.failure ? 'text-red-700' : 'text-green-800'">{{
+                            store.database.failure
+                                ? 'Verifica richiesta'
+                                : store.database.added
+                                  ? 'Aggiornato all’avvio'
+                                  : 'In linea'
+                        }}</span>
+                        <span class="text-xs text-zinc-600">
+                            <template v-if="!store.database.failure || store.database.applied"
+                                >{{ store.database.applied }}/{{ target }} migrazioni<template
+                                    v-if="store.database.added"
+                                >
+                                    (+{{ store.database.added }})</template
+                                >
+                                · </template
+                            ><time :datetime="store.database.checkedAt">{{ checkedAt(store.database.checkedAt) }}</time>
+                        </span>
+                        <button
+                            type="button"
+                            class="text-xs font-semibold text-mare-800 hover:underline"
+                            :aria-label="'Storico di ' + store.domain"
+                            @click="historyDomain = store.domain"
+                        >
+                            Storico
+                        </button>
+                    </dd>
+                </div>
+                <div
+                    v-if="!store.removal && (store.database.failure || store.database.next || store.database.backup)"
+                    class="grid gap-1 text-xs sm:col-span-full"
+                >
+                    <p v-if="store.database.failure" class="text-red-700">{{ store.database.failure }}</p>
+                    <p v-if="store.database.next" class="break-all">Da applicare · {{ store.database.next }}</p>
+                    <p v-if="store.database.backup" class="break-all text-zinc-600">
+                        Backup verificato · {{ store.database.backup }}
                     </p>
-                    <ShopManagement
-                        :store="store"
-                        :available="stripeAvailable ? [...available, 'stripe'] : available"
-                        :labels="labels"
-                        @assigned="Object.assign(store, $event)"
-                        @removed="removed(store, $event)"
-                    />
-                    <div
-                        v-if="!store.removal"
-                        class="grid w-full min-w-0 gap-1 rounded-lg bg-zinc-50 px-3 py-2 text-xs"
+                </div>
+            </dl>
+            <ShopManagement
+                class="px-5 py-4"
+                :store="store"
+                :available="stripeAvailable ? [...available, 'stripe'] : available"
+                :labels="labels"
+                @assigned="Object.assign(store, $event)"
+                @removed="removed(store, $event)"
+            >
+                <template v-if="store.status === 'setup' || store.status === 'assisted'">
+                    <Button v-if="store.status === 'assisted'" size="sm" :disabled="busy" @click="choose(store, true)"
+                        >Mostra credenziali</Button
                     >
-                        <div class="flex flex-wrap items-center justify-between gap-1">
-                            <span
-                                class="font-medium"
-                                :class="store.database.failure ? 'text-red-700' : 'text-green-800'"
-                            >
-                                {{
-                                    store.database.failure
-                                        ? 'Verifica richiesta'
-                                        : store.database.added
-                                          ? 'Aggiornato all’avvio'
-                                          : 'In linea'
-                                }}
-                                <span v-if="!store.database.failure || store.database.applied">
-                                    · {{ store.database.applied }}/{{ target }} migrazioni</span
-                                >
-                                <span v-if="store.database.added"> (+{{ store.database.added }})</span>
-                            </span>
-                            <div class="flex items-center gap-2">
-                                <time class="text-zinc-500" :datetime="store.database.checkedAt">{{
-                                    checkedAt(store.database.checkedAt)
-                                }}</time
-                                ><Button
-                                    variant="text"
-                                    size="sm"
-                                    :aria-label="'Storico di ' + store.domain"
-                                    @click="historyDomain = store.domain"
-                                    >Storico</Button
-                                >
-                            </div>
-                        </div>
-                        <p v-if="store.database.failure" class="text-red-700">{{ store.database.failure }}</p>
-                        <p v-if="store.database.next" class="break-all">Da applicare · {{ store.database.next }}</p>
-                        <p v-if="store.database.backup" class="break-all text-zinc-600">
-                            Backup verificato · {{ store.database.backup }}
-                        </p>
-                    </div>
-                </article>
-            </Card>
-        </div>
-    </div>
+                    <Button variant="secondary" size="sm" :disabled="busy" @click="choose(store)">{{
+                        store.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice'
+                    }}</Button>
+                </template>
+                <Button
+                    v-if="!store.removal"
+                    variant="secondary"
+                    size="sm"
+                    :disabled="busy"
+                    @click="choose(store, false, true)"
+                    >Riavvia negozio</Button
+                >
+            </ShopManagement>
+        </article>
+    </section>
 </template>

@@ -146,10 +146,11 @@ async function submit() {
 </script>
 <template>
     <div class="grid w-full min-w-0 gap-2 text-sm">
-        <p v-if="notice && !action" role="status" class="text-green-800">{{ notice }}</p>
-        <div v-if="!action" class="flex flex-wrap items-center gap-3">
+        <Alert v-if="notice && !action" tone="success">{{ notice }}</Alert>
+        <div v-if="!action" class="flex flex-wrap items-center gap-2">
+            <slot />
             <Button v-if="!store.removal" size="sm" variant="secondary" @click="edit">Gestisci moduli</Button>
-            <Button size="sm" variant="danger-text" @click="action = 'deletions'">{{
+            <Button size="sm" variant="danger-text" class="min-h-8 sm:ml-auto" @click="action = 'deletions'">{{
                 store.removal ? 'Completa eliminazione' : 'Elimina negozio'
             }}</Button>
         </div>
@@ -213,7 +214,7 @@ async function submit() {
                                 required
                                 autocomplete="off"
                                 placeholder="acct_…"
-                                class="min-w-0 rounded-lg border border-zinc-300 px-3 py-2"
+                                class="form-field"
                             />
                         </label>
                         <label class="grid gap-1"
@@ -222,7 +223,7 @@ async function submit() {
                                 type="password"
                                 required
                                 autocomplete="new-password"
-                                class="min-w-0 rounded-lg border border-zinc-300 px-3 py-2"
+                                class="form-field"
                         /></label>
                         <label class="grid gap-1"
                             >Segreto webhook<input
@@ -230,7 +231,7 @@ async function submit() {
                                 type="password"
                                 required
                                 autocomplete="new-password"
-                                class="min-w-0 rounded-lg border border-zinc-300 px-3 py-2"
+                                class="form-field"
                         /></label>
                         <label class="grid gap-1"
                             >Chiave pubblicabile per Elements (facoltativa)<textarea
@@ -239,7 +240,7 @@ async function submit() {
                                 autocapitalize="none"
                                 v-model.trim="keys.publishable"
                                 autocomplete="off"
-                                class="min-w-0 rounded-lg border border-zinc-300 px-3 py-2"
+                                class="form-field"
                             />
                         </label>
                         <Alert
@@ -320,7 +321,7 @@ async function submit() {
                         required
                         autocomplete="off"
                         :disabled="busy"
-                        class="min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2"
+                        class="form-field"
                     />
                 </label>
             </template>
@@ -332,7 +333,7 @@ async function submit() {
                     type="password"
                     autocomplete="current-password"
                     :disabled="busy"
-                    class="min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2"
+                    class="form-field"
             /></label>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div class="flex flex-wrap gap-2">
@@ -343,10 +344,11 @@ async function submit() {
                     :disabled="busy || !keysReady || (!add.length && !remove.length && !needsKeys) || !password"
                     >{{ busy ? 'Salvataggio…' : 'Salva modifiche' }}</Button
                 >
-                <button
+                <Button
                     v-else
                     type="submit"
-                    class="rounded-lg bg-red-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    size="sm"
+                    variant="danger"
                     :disabled="busy || confirmation !== store.domain || !password"
                 >
                     {{
@@ -358,7 +360,7 @@ async function submit() {
                                 ? 'Elimina senza backup'
                                 : 'Crea backup ed elimina'
                     }}
-                </button>
+                </Button>
                 <Button size="sm" variant="secondary" :disabled="busy" @click="close">Annulla</Button>
             </div>
         </form>
