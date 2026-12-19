@@ -24,6 +24,22 @@ const props = defineProps<{
     target: number;
     centralReady: boolean;
 }>();
+type Finding = { id: string; domain: string; step: string; issues: string[] };
+const findings = ref<Finding[]>();
+const inspecting = ref(false);
+const inspectionError = ref(false);
+async function inspectNetwork() {
+    inspecting.value = true;
+    inspectionError.value = false;
+    findings.value = undefined;
+    try {
+        findings.value = await jsonRequest<Finding[]>('/admin/shops/integrity');
+    } catch {
+        inspectionError.value = true;
+    } finally {
+        inspecting.value = false;
+    }
+}
 const stores = ref([...props.stores]);
 const historyDomain = ref<string>();
 const failed = computed(() => stores.value.filter((store) => store.database.failure).length);
@@ -286,9 +302,22 @@ async function submit() {
         description="Negozi della rete: creazione, accesso al pannello e codici di consegna."
     >
         <template #actions>
+            <Button :disabled="inspecting" @click="inspectNetwork">{{
+                inspecting ? 'Verifica in corso…' : 'Verifica integrità rete'
+            }}</Button>
             <Button v-if="!creating" icon="plus" :disabled="busy" @click="create">Nuovo negozio</Button>
         </template>
     </PageHeader>
+    <Alert v-if="inspectionError" tone="error">Verifica non completata. Riprova tra poco.</Alert>
+    <Card v-if="findings" title="Integrità rete" icon="list" class="text-sm">
+        <p v-if="!findings.length">Nessuna anomalia rilevata.</p>
+        <p v-else>
+            Controlla le risorse segnalate anche negli altri registri del cluster. Nessuna risorsa è stata modificata.
+        </p>
+        <div v-for="row in findings" :key="row.id" class="border-t py-2 break-all">
+            <strong>{{ row.domain }} {{ row.id }}</strong> {{ row.step }} · {{ row.issues.join(', ') }}
+        </div>
+    </Card>
 
     <div class="grid gap-4 sm:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)]">
         <button

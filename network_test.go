@@ -294,6 +294,12 @@ func TestShopNetwork(t *testing.T) {
 	if len(n.List(ctx)) != 0 {
 		t.Fatal("negozio inatteso")
 	}
+	orphan := filepath.Join(env.String("SHOPS_ROOT"), "shop_0123456789abcdef01234567")
+	check(os.Mkdir(orphan, 0700))
+	if !strings.Contains(request("central.test", "/admin/shops/integrity", nil, 200), filepath.Base(orphan)) {
+		t.Fatal("directory fuori registro non rilevata")
+	}
+	check(os.Remove(orphan))
 	data := map[string]any{"name": "Nuovo", "domain": "uno.central.test", "email": "owner@uno.test", "password": password, "modules": []string{"stripe"}}
 	request("central.test", "/admin/shops", data, 422)
 	createShop := func() string {
@@ -310,6 +316,14 @@ func TestShopNetwork(t *testing.T) {
 				replay := request("central.test", "/admin/shops/progress", map[string]any{"token": ticket.Token}, 200)
 				if strings.Contains(replay, "code") || strings.Contains(replay, "initialPassword") {
 					t.Fatal("segreto restituito due volte")
+				}
+				var step string
+				check(db.QueryRow(ctx, "SELECT step FROM managed_provisioning p JOIN managed_shops s ON s.id=p.shop_id WHERE s.domain=$1", data["domain"]).Scan(&step))
+				if step != "active" {
+					t.Fatal(step)
+				}
+				if findings := request("central.test", "/admin/shops/integrity", nil, 200); strings.Contains(findings, job.Store.Domain) {
+					t.Fatal(findings)
 				}
 				return result
 			}

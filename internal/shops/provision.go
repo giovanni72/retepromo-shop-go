@@ -85,7 +85,7 @@ func (n *Network) Create(ctx context.Context, s Store, a *Assistance) (Store, st
 		return Store{}, "", err
 	}
 	defer func() { n.mu.Lock(); delete(n.provisions, key); n.mu.Unlock() }()
-	return n.create(ctx, s, a)
+	return n.create(ctx, s, a, "")
 }
 
 // Only the process owning the live registry can publish a tenant to the router.
@@ -123,7 +123,7 @@ func (n *Network) runProvision(key string, s Store, a *Assistance) {
 		}
 		ctx, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
-		if _, err := n.registry.Exec(ctx, "UPDATE public.managed_provisioning SET state=$2,finished_at=now() WHERE token_hash=$1", key, result.State); err != nil {
+		if _, err := n.registry.Exec(ctx, "UPDATE public.managed_provisioning SET step=CASE WHEN $2='completed' THEN 'active' ELSE step END,state=$2,finished_at=now() WHERE token_hash=$1", key, result.State); err != nil {
 			slog.Error("Esito creazione non registrato", "domain", s.Domain)
 		}
 		n.mu.Lock()
@@ -146,7 +146,7 @@ func (n *Network) runProvision(key string, s Store, a *Assistance) {
 	n.mu.Lock()
 	n.provisions[key].result.State = "running"
 	n.mu.Unlock()
-	created, code, err := n.create(ctx, s, a)
+	created, code, err := n.create(ctx, s, a, key)
 	if err != nil {
 		slog.Error("Creazione negozio fallita", "domain", s.Domain)
 		return

@@ -24,6 +24,7 @@ var registryMigrations = []string{
  ALTER TABLE public.managed_shops ADD COLUMN assisted_secret bytea;`,
 	`ALTER TABLE public.managed_shops ADD COLUMN previous_keys bytea;
  CREATE TABLE public.managed_key_state(singleton boolean PRIMARY KEY CHECK(singleton), fingerprint bytea NOT NULL, generation bigint NOT NULL);`,
+	`ALTER TABLE public.managed_provisioning ADD COLUMN shop_id text, ADD COLUMN step text NOT NULL DEFAULT 'queued';`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {
@@ -58,7 +59,7 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 		if _, err := tx.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq TO "+reader); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `UPDATE public.managed_provisioning p SET state=CASE WHEN EXISTS(SELECT FROM public.managed_shops s WHERE s.domain=p.domain) THEN 'completed' ELSE 'interrupted' END,finished_at=now() WHERE finished_at IS NULL`)
+		_, err := tx.Exec(ctx, `UPDATE public.managed_provisioning p SET state=CASE WHEN EXISTS(SELECT FROM public.managed_shops s WHERE s.domain=p.domain AND (p.shop_id IS NULL OR p.shop_id=s.id)) THEN 'completed' ELSE 'interrupted' END,finished_at=now() WHERE finished_at IS NULL`)
 		return err
 	})
 }

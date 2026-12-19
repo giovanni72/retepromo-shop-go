@@ -59,6 +59,15 @@ func (f *credentials) Rules() validation.Rules {
 	)
 }
 
+type Integrity struct{}
+
+func (Integrity) Index(r *web.Request) *web.Response {
+	rows, err := services.From(r).Network.Integrity(r)
+	if err != nil {
+		return web.Abort(503)
+	}
+	return web.JSON(rows).WithHeader("Cache-Control", "no-store")
+}
 func Index(r *web.Request) *web.Response {
 	svc := services.From(r)
 	if svc.Network == nil {

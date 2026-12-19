@@ -594,7 +594,7 @@ func (n *Network) Handover(ctx context.Context, domain, reference string) (strin
 	return site.Handover(ctx, s)
 }
 
-func (n *Network) create(ctx context.Context, s Store, assistance *Assistance) (Store, string, error) {
+func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, task string) (Store, string, error) {
 	n.management.RLock()
 	defer n.management.RUnlock()
 	domain, err := Domain(s.Domain)
@@ -636,6 +636,22 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance) (
 	}
 	if taken {
 		return Store{}, "", ErrTaken
+	}
+	step := func(name string) error {
+		if task == "" {
+			return nil
+		}
+		tag, e := conn.Exec(ctx, "UPDATE public.managed_provisioning SET shop_id=$1,step=$2 WHERE token_hash=$3 AND finished_at IS NULL", s.ID, name, task)
+		if e != nil {
+			return e
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrDomain
+		}
+		return nil
+	}
+	if err = step("preparing"); err != nil {
+		return Store{}, "", err
 	}
 	dir := filepath.Join(n.root, s.ID)
 	if err = os.Mkdir(dir, 0700); err != nil {
@@ -679,6 +695,9 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance) (
 		return Store{}, "", errors.New("creazione ruolo fallita")
 	}
 	role = true
+	if err = step("role_created"); err != nil {
+		return Store{}, "", err
+	}
 	if _, err = conn.Exec(ctx, "GRANT "+s.ID+" TO CURRENT_USER"); err != nil {
 		return Store{}, "", err
 	}
@@ -686,11 +705,20 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance) (
 		return Store{}, "", err
 	}
 	created = true
+	if err = step("database_created"); err != nil {
+		return Store{}, "", err
+	}
 	if _, err = conn.Exec(ctx, "REVOKE ALL ON DATABASE "+s.ID+" FROM PUBLIC"); err != nil {
+		return Store{}, "", err
+	}
+	if err = step("migrating"); err != nil {
 		return Store{}, "", err
 	}
 	site, err = n.initialize(ctx, &s, true)
 	if err != nil {
+		return Store{}, "", err
+	}
+	if err = step("configuring"); err != nil {
 		return Store{}, "", err
 	}
 	code, err := site.Issue(ctx)
@@ -712,6 +740,9 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance) (
 			site.SetInitial(s.AssistedOwnerID, a.Expires)
 		}
 		s.Status = "assisted"
+	}
+	if err = step("registering"); err != nil {
+		return Store{}, "", err
 	}
 	if err = n.register(ctx, conn, s); err != nil {
 		// A timeout can hide a successful commit. Never compensate an unknown outcome.
