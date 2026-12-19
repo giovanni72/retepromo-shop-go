@@ -144,7 +144,7 @@ func Store(r *web.Request) *web.Response {
 	created := false
 	missing := []string{}
 	err = db.Transaction(r, func(ctx context.Context) error {
-		role, e := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite)
+		role, e := adminaccess.CheckActor(ctx, adminaccess.ProductsImport)
 		if e != nil {
 			return e
 		}

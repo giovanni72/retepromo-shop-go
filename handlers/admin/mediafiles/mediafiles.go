@@ -52,7 +52,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	personal := media.LibraryOwner(r) != 0
 	props := inertia.Props{"personal": personal, "listing": list, "filter": filter, "csrfToken": r.Session().Token()}
-	if personal || adminaccess.Current(r).Has(adminaccess.MediaWrite) {
+	if personal || adminaccess.Current(r).Has(adminaccess.MediaPurge) {
 		maintenance, err := media.LatestMaintenance(r)
 		if err != nil {
 			return web.Fail(err)
@@ -310,7 +310,7 @@ func Purge(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	switch err := media.PurgeTrashed(r, id, adminaccess.MediaWriteGuard(r)); {
+	switch err := media.PurgeTrashed(r, id, adminaccess.MediaPurgeGuard(r)); {
 	case errors.Is(err, media.ErrNotInTrash):
 		return web.Invalid("file", adminaccess.Text(r, "Sposta prima il file nel cestino.", "Move the file to the trash first."))
 	case errors.Is(err, media.ErrInUse):

@@ -36,7 +36,7 @@ func TestKoalaImportIndexRequiresAnImportPermission(t *testing.T) {
 	admin := client.NewBrowser().ActingAs(&owner)
 	admin.Get(path).AssertOK().AssertInertia("Admin/Catalog/KoalaImports")
 
-	for _, permission := range []string{"products.write", "categories.write", "brands.write", "settings.read"} {
+	for _, permission := range []string{"products.import", "categories.write", "brands.write", "settings.read"} {
 		admin.PostJSON(roles, map[string]any{"name": permission, "permissions": []string{permission}}).AssertRedirect(roles)
 		role := catalogID(t, admin, "admin_roles", "name", permission)
 		user := client.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
@@ -45,6 +45,8 @@ func TestKoalaImportIndexRequiresAnImportPermission(t *testing.T) {
 		response := client.NewBrowser().ActingAs(&user).Get(path)
 		if permission == "settings.read" {
 			response.AssertForbidden()
+		} else if permission == "products.import" {
+			response.AssertOK().AssertInertia("Admin/Catalog/KoalaImports").AssertProp("adminPermissions", []string{"products.import", "products.read"})
 		} else {
 			response.AssertOK().AssertInertia("Admin/Catalog/KoalaImports").AssertProp("adminPermissions.1", permission)
 		}

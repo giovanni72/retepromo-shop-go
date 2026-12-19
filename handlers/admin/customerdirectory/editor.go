@@ -72,7 +72,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	id, err := db.TransactionValue(r, func(ctx context.Context) (int64, error) {
-		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.CustomersWrite); err != nil {
+		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.CustomersCreate); err != nil {
 			return 0, err
 		}
 		if _, err := fiscal.Lock(ctx); err != nil {

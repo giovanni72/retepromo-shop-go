@@ -57,7 +57,7 @@ const props = defineProps<{
 
 const allowed = useAdminPermissions();
 const regionalDate = useRegionalDate();
-const canWrite = () => allowed('customers.write');
+const canWrite = () => allowed(editing.value ? 'customers.write' : 'customers.create');
 const path = '/admin/catalog/customers';
 const editing = computed(() => props.customer.id > 0);
 const customerPath = computed(() => `${path}/${props.customer.id}`);
@@ -80,7 +80,7 @@ const tabs = computed(() => [
               { id: 'addresses', label: 'Indirizzi', count: props.addresses?.length },
               { id: 'billing', label: 'Fatturazione' },
               ...(props.orders ? [{ id: 'orders', label: 'Ordini' }] : []),
-              ...(canWrite() ? [{ id: 'access', label: 'Accesso' }] : []),
+              ...(allowed('customers.recovery') ? [{ id: 'access', label: 'Accesso' }] : []),
           ]
         : []),
 ]);
@@ -181,7 +181,7 @@ function deleteBilling() {
                 }}
             </Badge>
         </template>
-        <template v-if="editing && canWrite() && active" #actions>
+        <template v-if="editing && allowed('customers.recovery') && active" #actions>
             <ButtonLink :href="customerPath + '/recovery'" variant="secondary" icon="refresh"
                 >Recupero assistito</ButtonLink
             >

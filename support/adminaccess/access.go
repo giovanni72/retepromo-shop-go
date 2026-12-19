@@ -16,6 +16,15 @@ import (
 type Permission string
 
 const (
+	MediaPurge          Permission = "media.purge"
+	CustomersRecovery   Permission = "customers.recovery"
+	CustomersCreate     Permission = "customers.create"
+	ProductsDelete      Permission = "products.delete"
+	ProductsBulk        Permission = "products.bulk"
+	ProductsImport      Permission = "products.import"
+	ProductsCreate      Permission = "products.create"
+	GroupsRead          Permission = "groups.read"
+	GroupsWrite         Permission = "groups.write"
 	RegistrationRead    Permission = "registration.read"
 	RegistrationWrite   Permission = "registration.write"
 	StatusesRead        Permission = "statuses.read"
@@ -70,6 +79,7 @@ type Area struct {
 }
 
 var Areas = []Area{
+	{"Gruppi clienti e ricarichi", GroupsRead, GroupsWrite},
 	{"Registrazione e campi clienti", RegistrationRead, RegistrationWrite},
 	{"Configurazione stati ordine", StatusesRead, StatusesWrite},
 	{"Integrazioni Koala", IntegrationsRead, IntegrationsWrite},
@@ -87,7 +97,7 @@ var Areas = []Area{
 	{"Prodotti e attributi", ProductsRead, ProductsWrite},
 	{"Libreria media", MediaRead, MediaWrite},
 	{"Pagine e banner", PagesRead, PagesWrite},
-	{"Clienti e gruppi", CustomersRead, CustomersWrite},
+	{"Clienti", CustomersRead, CustomersWrite},
 	{"Ordini", OrdersRead, OrdersWrite},
 	{"Email e registro invii", EmailRead, EmailWrite},
 }
@@ -99,6 +109,13 @@ type Action struct {
 }
 
 var Actions = []Action{
+	{"Manutenzione e cancellazione definitiva media", MediaPurge, MediaWrite},
+	{"Recupero e revoca accesso clienti", CustomersRecovery, CustomersRead},
+	{"Creazione clienti", CustomersCreate, CustomersRead},
+	{"Eliminazione prodotti", ProductsDelete, ProductsWrite},
+	{"Modifiche massive prodotti", ProductsBulk, ProductsRead},
+	{"Importazione prodotti", ProductsImport, ProductsRead},
+	{"Creazione prodotti", ProductsCreate, ProductsRead},
 	{"Registrazione incassi", PaymentsCollect, PaymentsRead},
 	{"Rimborsi", PaymentsRefund, PaymentsRead},
 	{"Gestione pagamenti online", PaymentsManage, PaymentsRead},

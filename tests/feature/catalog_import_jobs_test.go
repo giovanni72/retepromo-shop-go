@@ -97,7 +97,7 @@ func TestCatalogSourceImportRechecksPermissionsAndPriceConvention(t *testing.T) 
 	admin := tests.NewAdmin(t)
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
 	const roles = "/admin/settings/roles"
-	role := map[string]any{"name": "Operatore importazioni", "permissions": []string{"products.write"}}
+	role := map[string]any{"name": "Operatore importazioni", "permissions": []string{"products.import"}}
 	admin.PostJSON(roles, role).AssertRedirect(roles)
 	roleID := catalogID(t, admin, "admin_roles", "name", "Operatore importazioni")
 	account := func() models.User {
@@ -162,7 +162,7 @@ func TestCatalogImportRechecksLibraryAccessBeforeAttachingImages(t *testing.T) {
 		webtest.FakeImage("image", "catalogo-import.png", 32, 32)).AssertStatus(201).JSON[media.File]()
 	const roles = "/admin/settings/roles"
 	name := "Importazione con foto"
-	admin.PostJSON(roles, map[string]any{"name": name, "permissions": []string{"products.write", "media.read"}}).AssertRedirect(roles)
+	admin.PostJSON(roles, map[string]any{"name": name, "permissions": []string{"products.import", "media.read"}}).AssertRedirect(roles)
 	roleID := catalogID(t, admin, "admin_roles", "name", name)
 	user := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
 		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &roleID
@@ -179,10 +179,10 @@ func TestCatalogImportRechecksLibraryAccessBeforeAttachingImages(t *testing.T) {
 	path := fmt.Sprintf("%s/jobs/%d", base, job)
 
 	rolePath := fmt.Sprintf("%s/%d", roles, roleID)
-	admin.PutJSON(rolePath, map[string]any{"revision": 0, "name": name, "permissions": []string{"products.write"}}).AssertRedirect(roles)
+	admin.PutJSON(rolePath, map[string]any{"revision": 0, "name": name, "permissions": []string{"products.import"}}).AssertRedirect(roles)
 	staleContext := auth.WithUser(admin.Context(), &user)
 	err := db.Transaction(staleContext, func(ctx context.Context) error {
-		_, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite)
+		_, err := adminaccess.CheckActor(ctx, adminaccess.ProductsImport)
 		return err
 	})
 	var denied *auth.Denial
@@ -198,7 +198,7 @@ func TestCatalogImportRechecksLibraryAccessBeforeAttachingImages(t *testing.T) {
 	operator.PostJSON(base+"/preview", preview).AssertUnauthorized()
 	operator.Post("/admin/login", credentials(user.Email, "password")).AssertRedirect("/admin")
 	operator.PostJSON(base+"/preview", preview).AssertForbidden()
-	admin.PutJSON(rolePath, map[string]any{"revision": 1, "name": name, "permissions": []string{"products.write", "media.read"}}).AssertRedirect(roles)
+	admin.PutJSON(rolePath, map[string]any{"revision": 1, "name": name, "permissions": []string{"products.import", "media.read"}}).AssertRedirect(roles)
 	admin.PutJSON(path, map[string]any{"generation": 1, "paused": false}).AssertRedirect(path)
 	if err := catalogimport.Run(admin.Context()); err != nil {
 		t.Fatal(err)

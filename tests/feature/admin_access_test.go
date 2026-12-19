@@ -129,7 +129,7 @@ func TestAdminPermissionMatrix(t *testing.T) {
 	admin = admin.ActingAs(&owner)
 	routes := map[string]string{
 		"promotions.read": "/settings/coupons", "shipping.read": "/settings/shipping", "payment_methods.read": "/settings/payments", "statuses.read": "/settings/order-statuses", "registration.read": "/settings/customer-fields",
-		"users.read": "/settings/administrators", "roles.read": "/settings/roles", "orders.read": "/orders",
+		"groups.read": "/catalog/customer-groups", "users.read": "/settings/administrators", "roles.read": "/settings/roles", "orders.read": "/orders",
 		"products.read": "/catalog/products", "customers.read": "/catalog/customers", "media.read": "/media",
 		"pages.read": "/content/pages", "settings.read": "/settings/regional", "operations.read": "/operations",
 		"email.read": "/settings/email", "taxes.read": "/settings/taxes",
@@ -161,5 +161,30 @@ func TestAdminPermissionMatrix(t *testing.T) {
 		browser.PostJSON("/admin/settings/roles", nil).AssertForbidden()
 		browser.PostJSON("/admin/orders/1/payment/refund", nil).AssertForbidden()
 		browser.DeleteJSON("/admin/catalog/products/1", nil).AssertForbidden()
+	}
+}
+
+func TestSpecificAdminActionsAreIndependent(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	const roles = "/admin/settings/roles"
+	admin.PostJSON(roles, map[string]any{"name": "Redazione", "permissions": []string{"products.write", "customers.write", "media.write", "settings.write", "products.bulk"}}).AssertRedirect(roles)
+	id := catalogID(t, admin, "admin_roles", "name", "Redazione")
+	user := admin.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.IsAdmin, u.AdminActive, u.AdminRoleID = true, true, &id }))
+	editor := admin.NewBrowser().ActingAs(&user)
+	for _, path := range []string{"catalog/products/new", "catalog/products/import", "catalog/customers/new", "catalog/customers/1/recovery", "catalog/customer-groups", "settings/coupons", "settings/shipping", "settings/payments", "catalog/checkout-methods"} {
+		editor.Get("/admin/" + path).AssertForbidden()
+	}
+	editor.DeleteJSON("/admin/catalog/products/1", nil).AssertForbidden()
+	editor.PutJSON("/admin/catalog/products/bulk", map[string]any{"delete": true, "confirm": true, "products": []map[string]int{{"id": 1, "revision": 0}}}).AssertForbidden()
+	editor.PostJSON("/admin/media/files/1/purge", nil).AssertForbidden()
+	editor.PostJSON("/admin/media/maintenance", nil).AssertForbidden()
+	editor.PostJSON("/admin/catalog/customers/1/access", nil).AssertForbidden()
+	for _, action := range adminaccess.Actions {
+		keys, err := adminaccess.NormalizePermissions([]adminaccess.Permission{action.Key})
+		if err != nil || !slices.Contains(keys, action.Requires) || !slices.Contains(keys, action.Key) {
+			t.Fatalf("%s: %v %v", action.Key, keys, err)
+		}
 	}
 }

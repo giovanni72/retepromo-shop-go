@@ -55,6 +55,7 @@ function toggle(area: Area, permission: string, event: Event) {
             if (!action) break;
             key = action.requires;
             updated.add(key);
+            if (key.endsWith('.write')) updated.add(key.replace(/\.write$/, '.read'));
         }
     } else {
         function removePermission(key: string) {

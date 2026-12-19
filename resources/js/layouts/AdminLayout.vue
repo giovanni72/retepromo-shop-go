@@ -44,7 +44,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             {
                 label: t('Importa prodotti', 'Import products'),
                 href: '/admin/catalog/products/import',
-                permission: ['products.write'],
+                permission: ['products.import'],
                 excludes: [koalaImportRoutes.products],
             },
             ...(page.props.centralCatalogEnabled
@@ -52,7 +52,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                       {
                           label: t('Catalogo centrale', 'Central catalogue'),
                           href: '/admin/catalog/central',
-                          permission: ['products.write'],
+                          permission: ['products.import'],
                       },
                   ]
                 : []),
@@ -135,7 +135,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             {
                 label: t('Importazioni', 'Imports'),
                 href: koalaImportRoutes.index,
-                permission: ['products.write', 'categories.write', 'brands.write'],
+                permission: ['products.import', 'categories.write', 'brands.write'],
                 matches: [koalaImportRoutes.products, koalaImportRoutes.taxonomy],
             },
         ],
@@ -171,7 +171,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             {
                 label: t('Gruppi clienti', 'Customer groups'),
                 href: '/admin/catalog/customer-groups',
-                permission: ['customers.read'],
+                permission: ['groups.read'],
             },
         ],
     },

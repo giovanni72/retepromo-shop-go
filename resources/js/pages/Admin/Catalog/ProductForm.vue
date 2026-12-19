@@ -331,9 +331,10 @@ const optionChoices = computed(() => [
     ...props.options.map((option) => ({ value: String(option.id), label: option.name })),
 ]);
 
+const allowed = useAdminPermissions();
 const tabs = computed<TabItem[]>(() =>
     sections
-        .filter(({ id }) => id !== 'delete' || (canWrite() && editing))
+        .filter(({ id }) => id !== 'delete' || (allowed('products.delete') && editing))
         .map((section) => ({
             ...section,
             count:
@@ -436,8 +437,8 @@ async function showDeleteError() {
     await nextTick();
     productEditor.value?.querySelector<HTMLElement>('#product-delete-error')?.focus();
 }
-const allowed = useAdminPermissions();
-const canWrite = () => allowed('products.write');
+
+const canWrite = () => allowed(editing ? 'products.write' : 'products.create');
 const canChooseMedia = () => canWrite() && allowed('media.read');
 </script>
 

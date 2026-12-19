@@ -388,6 +388,7 @@ onBeforeUnmount(() => {
     detailRequest?.abort();
 });
 const allowed = useAdminPermissions();
+const canPurge = computed(() => props.personal || allowed('media.purge'));
 const canWrite = () => props.personal || allowed('media.write');
 </script>
 
@@ -439,7 +440,7 @@ const canWrite = () => props.personal || allowed('media.write');
         </div>
 
         <MediaMaintenance
-            v-if="!picker && canWrite() && (!personal || trash)"
+            v-if="!picker && canPurge && (!personal || trash)"
             :trash="trash"
             :library-path="mediaPath"
             @completed="refreshAfterMaintenance"
@@ -791,12 +792,12 @@ const canWrite = () => props.personal || allowed('media.write');
                             )
                         }}
                     </p>
-                    <label class="flex items-center gap-2 text-sm">
+                    <label v-if="canPurge" class="flex items-center gap-2 text-sm">
                         <FormCheckbox v-model="confirmPurge" />
                         {{ t('Confermo l’eliminazione definitiva', 'Confirm permanent deletion') }}
                     </label>
                     <Button
-                        v-if="canWrite()"
+                        v-if="canPurge"
                         variant="danger"
                         class="text-red-800"
                         :disabled="busy || !confirmPurge"

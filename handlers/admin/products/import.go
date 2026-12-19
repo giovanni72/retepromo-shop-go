@@ -71,7 +71,7 @@ func ImportPreview(r *web.Request) *web.Response {
 	var token importToken
 	var rows []catalogimport.ReviewRow
 	err = db.Transaction(r, func(ctx context.Context) error {
-		role, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite)
+		role, err := adminaccess.CheckActor(ctx, adminaccess.ProductsImport)
 		if err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func ImportStore(r *web.Request) *web.Response {
 	var jobID int64
 	var count int
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
-		role, err := adminaccess.LockActor(ctx, actor, adminaccess.ProductsWrite)
+		role, err := adminaccess.LockActor(ctx, actor, adminaccess.ProductsImport)
 		if err != nil {
 			return err
 		}

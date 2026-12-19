@@ -299,7 +299,11 @@ func save(r *web.Request, id int64) *web.Response {
 	}
 	productID := id
 	err := operationlog.Transaction(r, func(ctx context.Context) error {
-		role, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite)
+		required := adminaccess.ProductsWrite
+		if id == 0 {
+			required = adminaccess.ProductsCreate
+		}
+		role, err := adminaccess.CheckActor(ctx, required)
 		if err != nil {
 			return err
 		}
@@ -454,7 +458,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Invalid("confirm", "Ricarica la scheda prodotto prima di confermare l’eliminazione.")
 	}
 	count, err := operationlog.TransactionValue(r, func(ctx context.Context) (int64, error) {
-		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
+		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsDelete); err != nil {
 			return 0, err
 		}
 		return products.WhereEq("id", id).WhereEq("revision", *form.Revision).Delete(ctx)

@@ -85,7 +85,7 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
         "
     >
         <template #actions>
-            <ButtonLink v-if="allowed('customers.write')" :href="path + '/new'" icon="plus">
+            <ButtonLink v-if="allowed('customers.create')" :href="path + '/new'" icon="plus">
                 {{ t('Nuovo cliente', 'New customer') }}
             </ButtonLink>
         </template>

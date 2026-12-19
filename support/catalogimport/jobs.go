@@ -141,7 +141,7 @@ func WritePermission(kind string) adminaccess.Permission {
 	case Brands:
 		return adminaccess.BrandsWrite
 	default:
-		return adminaccess.ProductsWrite
+		return adminaccess.ProductsImport
 	}
 }
 

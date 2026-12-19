@@ -158,7 +158,7 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	admin.PostJSON(centralPath, data).AssertUnprocessable()
 	data["markup"] = 20
 	const roles = "/admin/settings/roles"
-	admin.PostJSON(roles, map[string]any{"name": "Solo prodotti", "permissions": []string{"products.write"}}).AssertRedirect(roles)
+	admin.PostJSON(roles, map[string]any{"name": "Solo prodotti", "permissions": []string{"products.import"}}).AssertRedirect(roles)
 	roleID := catalogID(t, admin, "admin_roles", "name", "Solo prodotti")
 	delegate := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
 		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &roleID

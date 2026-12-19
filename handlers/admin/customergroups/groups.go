@@ -57,7 +57,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	props["canWrite"] = adminaccess.Current(r).Has(adminaccess.CustomersWrite)
+	props["canWrite"] = adminaccess.Current(r).Has(adminaccess.GroupsWrite)
 	props["notice"] = r.Session().Get("group_notice")
 	return inertia.Render("Admin/Customers/Groups", props)
 }
@@ -224,7 +224,7 @@ func checkNames(ctx context.Context, group customergroups.Group, form input) err
 }
 
 func lockSettings(ctx context.Context, user *models.User) (customergroups.Settings, error) {
-	if _, err := adminaccess.LockActor(ctx, user, adminaccess.CustomersWrite); err != nil {
+	if _, err := adminaccess.LockActor(ctx, user, adminaccess.GroupsWrite); err != nil {
 		return customergroups.Settings{}, err
 	}
 	if _, err := fiscal.Lock(ctx); err != nil {

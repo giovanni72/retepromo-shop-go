@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -65,8 +66,12 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
-		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
+		role, err := adminaccess.CheckActor(ctx, adminaccess.ProductsBulk)
+		if err != nil {
 			return err
+		}
+		if form.Delete && !role.Has(adminaccess.ProductsDelete) {
+			return auth.Allow(false)
 		}
 		if _, err := fiscal.Lock(ctx); err != nil {
 			return err

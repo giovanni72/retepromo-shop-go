@@ -32,6 +32,7 @@ const page = usePage();
 const { t, locale } = useAdminLanguage();
 const allowed = useAdminPermissions();
 const path = props.personal ? personalMediaPath : mediaPath;
+const canPurge = computed(() => props.personal || allowed('media.purge'));
 const canWrite = computed(() => props.personal || allowed('media.write'));
 const folders = computed(() => props.listing.folders ?? []);
 const folderOptions = computed(() =>
@@ -200,7 +201,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
     </div>
 
     <details
-        v-if="canWrite && (filter.trash || !personal)"
+        v-if="canPurge && (filter.trash || !personal)"
         class="rounded-xl border border-sabbia-400/60 bg-white px-4 py-3"
     >
         <summary class="cursor-pointer text-sm font-medium">
@@ -305,6 +306,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                         <Button type="submit" size="sm">{{ t('Ripristina', 'Restore') }}</Button>
                     </MediaLibraryForm>
                     <MediaLibraryForm
+                        v-if="canPurge"
                         :action="libraryURL(`${path}/files/${file.id}/purge`)"
                         :csrf-token="csrfToken"
                         class="mt-3 flex flex-wrap items-center gap-3"

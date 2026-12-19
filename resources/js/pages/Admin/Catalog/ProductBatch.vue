@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useAdminPermissions } from '../../../composables/adminPermissions';
+const allowed = useAdminPermissions();
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import PageNotices from '../../../components/PageNotices.vue';
@@ -74,7 +76,7 @@ function apply() {
     <div v-if="!selectionError" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <Card title="Azioni da applicare" icon="sliders">
             <form class="grid gap-4" @submit.prevent="apply">
-                <label class="flex items-center gap-2 text-sm">
+                <label v-if="allowed('products.delete')" class="flex items-center gap-2 text-sm">
                     <FormCheckbox v-model="form.remove_products" @change="chooseDeletion" />
                     Elimina i prodotti
                 </label>

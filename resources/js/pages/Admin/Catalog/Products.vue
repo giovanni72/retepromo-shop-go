@@ -90,7 +90,7 @@ const columns: (DataTableColumn<Row> & { sortKey?: string })[] = [
     { key: 'updated_at', label: 'Modificato', sortKey: 'updated_at' },
 ];
 const allowed = useAdminPermissions();
-const canWrite = () => allowed('products.write');
+const canWrite = () => allowed('products.bulk');
 const availableColumns = computed(() => columns.filter((column) => column.key !== 'selection' || canWrite()));
 const tableColumns = computed<DataTableColumn<Row>[]>(() =>
     availableColumns.value
@@ -224,7 +224,9 @@ const advancedOpen = ref(advancedCount.value > 0);
             >
                 <span aria-live="polite">Azioni multiple{{ selected.length ? ` (${selected.length})` : '' }}</span>
             </Button>
-            <ButtonLink v-if="canWrite()" :href="`${path}/new`" icon="plus"> Nuovo prodotto </ButtonLink>
+            <ButtonLink v-if="allowed('products.create')" :href="`${path}/new`" icon="plus">
+                Nuovo prodotto
+            </ButtonLink>
         </template>
     </PageHeader>
     <Alert v-if="batch.errors.products" tone="error">{{ batch.errors.products }}</Alert>

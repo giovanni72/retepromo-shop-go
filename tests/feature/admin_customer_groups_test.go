@@ -67,7 +67,7 @@ func TestAdminCustomerGroupEditorVerifiesRevisionAndProtectsAssignments(t *testi
 	admin.WithoutRedirects().Post(editor, form).AssertStatus(http.StatusSeeOther).AssertRedirect(editor)
 	admin.Get(editor).AssertProp("form.quantity_discounts_enabled", false).AssertProp("form.tiers.0.percentage", "12,50")
 
-	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettura gruppi", "permissions": []string{"customers.read"}}).AssertRedirect("/admin/settings/roles")
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettura gruppi", "permissions": []string{"groups.read"}}).AssertRedirect("/admin/settings/roles")
 	roleID := catalogID(t, admin, "admin_roles", "name", "Lettura gruppi")
 	employee := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
 		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &roleID

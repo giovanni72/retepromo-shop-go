@@ -86,7 +86,7 @@ func changeAccess(r *web.Request, id int64, input accessInput) (accessChange, er
 		return accessChange{}, catalog.Invalid("confirm", "Conferma la revoca delle sessioni.")
 	}
 	return db.TransactionValue(r, func(ctx context.Context) (accessChange, error) {
-		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.CustomersWrite); err != nil {
+		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.CustomersRecovery); err != nil {
 			return accessChange{}, err
 		}
 		customer, err := customers.LockForUpdate().Find[models.Customer](ctx, id)

@@ -15,7 +15,7 @@ const importTypes = computed(() => {
     const brands = can('brands.write');
     return [
         {
-            available: can('products.write'),
+            available: can('products.import'),
             title: 'Prodotti e immagini',
             description: 'Importa i prodotti di un marchio e le relative immagini, se il trasferimento è configurato.',
             href: koalaImportRoutes.products,

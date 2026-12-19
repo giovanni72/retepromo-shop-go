@@ -32,7 +32,7 @@ func Store(r *web.Request) *web.Response {
 	if !input.Confirm {
 		return web.Invalid("confirm", adminaccess.Text(r, "Conferma l’operazione di manutenzione.", "Confirm the maintenance operation."))
 	}
-	run, err := media.StartMaintenance(r, input.Kind, adminaccess.MediaWriteGuard(r))
+	run, err := media.StartMaintenance(r, input.Kind, adminaccess.MediaPurgeGuard(r))
 	if errors.Is(err, media.ErrMaintenanceActive) {
 		return web.Invalid("kind", adminaccess.Text(r, "Attendi la conclusione della manutenzione in corso.", "Wait for the current operation to finish."))
 	}

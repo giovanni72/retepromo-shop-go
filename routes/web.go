@@ -264,17 +264,21 @@ func personalMedia(r *web.Request, next web.Next) *web.Response {
 }
 
 func mediaRoutes(route *routing.Router, name string, write ...web.Middleware) {
+	purge := write
+	if len(write) > 0 {
+		purge = []web.Middleware{adminaccess.RequireAny(adminaccess.MediaPurge)}
+	}
 	route.Get("/", mediafiles.Index).Name(name)
 	route.Get("/files", mediafiles.List)
-	route.Get("/maintenance", mediamaintenance.Index).Middleware(write...)
-	route.Post("/maintenance", mediamaintenance.Store).Middleware(write...)
+	route.Get("/maintenance", mediamaintenance.Index).Middleware(purge...)
+	route.Post("/maintenance", mediamaintenance.Store).Middleware(purge...)
 	route.Post("/files", mediafiles.Store).Middleware(write...).Limits(web.Limits{Uploads: media.MaxDocumentBytes + 64<<10, Files: 1})
 	route.Get("/files/{file}", mediafiles.Show)
 	route.Put("/files/{file}", mediafiles.Update).Middleware(write...)
 	route.Post("/files/{file}/copies", mediacopies.Store).Middleware(write...)
 	route.Delete("/files/{file}", mediafiles.Destroy).Middleware(write...)
 	route.Post("/files/{file}/restore", mediafiles.Restore).Middleware(write...)
-	route.Post("/files/{file}/purge", mediafiles.Purge).Middleware(write...)
+	route.Post("/files/{file}/purge", mediafiles.Purge).Middleware(purge...)
 	route.Get("/files/{file}/preview", mediafiles.Preview)
 	route.Get("/files/{file}/download", mediafiles.Download)
 	route.Post("/folders", mediafolders.Store).Middleware(write...)

@@ -46,7 +46,7 @@ type Request struct {
 
 func Start(ctx context.Context, actor *models.User, source koalasource.Settings, brand koalasource.Brand, selection Selection) (int64, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (int64, error) {
-		role, err := adminaccess.LockActor(ctx, actor, adminaccess.ProductsWrite)
+		role, err := adminaccess.LockActor(ctx, actor, adminaccess.ProductsImport)
 		if err != nil {
 			return 0, err
 		}

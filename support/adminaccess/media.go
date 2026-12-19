@@ -40,6 +40,10 @@ func MediaOperationResponse(r *web.Request, response *web.Response) *web.Respons
 }
 
 func MediaWriteGuard(r *web.Request) func(context.Context) error {
+	return mediaGuard(r, MediaWrite)
+}
+func MediaPurgeGuard(r *web.Request) func(context.Context) error { return mediaGuard(r, MediaPurge) }
+func mediaGuard(r *web.Request, required Permission) func(context.Context) error {
 	user := models.CurrentUser(r)
 	owner := media.LibraryOwner(r)
 	session := config.From(r).Session
@@ -49,7 +53,7 @@ func MediaWriteGuard(r *web.Request) func(context.Context) error {
 			return auth.Allow(false)
 		}
 		if owner == 0 {
-			if _, err := authorizeActor(ctx, user, MediaWrite, false); err != nil {
+			if _, err := authorizeActor(ctx, user, required, false); err != nil {
 				return err
 			}
 		} else {

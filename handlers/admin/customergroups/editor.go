@@ -175,7 +175,7 @@ func render(r *web.Request, id int64, draft *input, issues validation.Errors) *w
 		return web.Fail(err)
 	}
 	props["action"], props["csrfToken"] = editorPath(id), r.Session().Token()
-	props["canWrite"] = adminaccess.Current(r).Has(adminaccess.CustomersWrite)
+	props["canWrite"] = adminaccess.Current(r).Has(adminaccess.GroupsWrite)
 	props["notice"] = r.Session().Get("group_notice")
 	if len(issues) != 0 {
 		props["issues"] = issues

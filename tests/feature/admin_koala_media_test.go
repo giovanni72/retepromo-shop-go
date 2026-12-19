@@ -54,7 +54,7 @@ func TestKoalaFTPSImportsImagesAndResumesAfterTransferFailure(t *testing.T) {
 	localBrand := catalogID(t, admin, "catalog_brands", "name", "Destinazione Foto")
 	taxClass := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
 	selection := map[string]any{"brand_id": 2, "target_brand_id": localBrand, "tax_class_id": taxClass, "source_price_mode": "exclusive", "source_revision": 1, "import_images": true}
-	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Solo catalogo", "permissions": []string{"products.write"}}).AssertRedirect("/admin/settings/roles")
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Solo catalogo", "permissions": []string{"products.import"}}).AssertRedirect("/admin/settings/roles")
 	role := catalogID(t, admin, "admin_roles", "name", "Solo catalogo")
 	limited := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
 		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
