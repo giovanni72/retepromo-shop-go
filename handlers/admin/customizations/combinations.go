@@ -45,11 +45,14 @@ func UpdateCombination(r *web.Request) *web.Response {
 }
 
 func saveCombination(r *web.Request, id int64) *web.Response {
-	f, err := r.Bind[p.MatrixInput]()
+	f, err := r.Bind[struct {
+		p.MatrixInput
+		PriceGuard
+	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	decision, err := services.From(r).Configurator.Active().Evaluate(r, p.Request{Operation: "matrix", Matrix: &f})
+	decision, err := services.From(r).Configurator.Active().Evaluate(r, p.Request{Operation: "matrix", Matrix: &f.MatrixInput})
 	if err != nil {
 		return web.Abort(503)
 	}
@@ -61,30 +64,32 @@ func saveCombination(r *web.Request, id int64) *web.Response {
 		if err := lockPrices(ctx, f.Currency, f.PriceMode); err != nil {
 			return err
 		}
-		values := db.Values{"template_prices": false, "guaranteed_quantity": f.GuaranteedQuantity, "guaranteed_cents": guaranteed, "active": f.Active}
-		if id == 0 {
-			values["code_id"], values["type_id"], values["position_id"] = f.CodeID, f.TypeID, f.PositionID
-			id, err = db.Table("print_combinations").InsertGetID(ctx, values)
-		} else {
-			values["revision"] = f.Revision + 1
-			var n int64
-			n, err = db.Table("print_combinations").WhereEq("id", id).WhereEq("code_id", f.CodeID).WhereEq("type_id", f.TypeID).WhereEq("position_id", f.PositionID).WhereEq("revision", f.Revision).WhereNull("list_id").Update(ctx, values)
-			if err == nil && n == 0 {
-				return catalog.Invalid("revision", stale)
+		return f.protect(ctx, func() error {
+			values := db.Values{"template_prices": false, "guaranteed_quantity": f.GuaranteedQuantity, "guaranteed_cents": guaranteed, "active": f.Active}
+			if id == 0 {
+				values["code_id"], values["type_id"], values["position_id"] = f.CodeID, f.TypeID, f.PositionID
+				id, err = db.Table("print_combinations").InsertGetID(ctx, values)
+			} else {
+				values["revision"] = f.Revision + 1
+				var n int64
+				n, err = db.Table("print_combinations").WhereEq("id", id).WhereEq("code_id", f.CodeID).WhereEq("type_id", f.TypeID).WhereEq("position_id", f.PositionID).WhereEq("revision", f.Revision).WhereNull("list_id").Update(ctx, values)
+				if err == nil && n == 0 {
+					return catalog.Invalid("revision", stale)
+				}
 			}
-		}
-		if err != nil {
-			return err
-		}
-		if _, err = db.Table("print_prices").WhereEq("combination_id", id).Delete(ctx); err != nil {
-			return err
-		}
-		for _, p := range prices {
-			if err = db.Table("print_prices").Insert(ctx, db.Values{"combination_id": id, "tier_id": p.TierID, "unit_cents": p.UnitCents, "setup_cents": p.SetupCents}); err != nil {
+			if err != nil {
 				return err
 			}
-		}
-		return nil
+			if _, err = db.Table("print_prices").WhereEq("combination_id", id).Delete(ctx); err != nil {
+				return err
+			}
+			for _, p := range prices {
+				if err = db.Table("print_prices").Insert(ctx, db.Values{"combination_id": id, "tier_id": p.TierID, "unit_cents": p.UnitCents, "setup_cents": p.SetupCents}); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
 	})
 	if db.IsUniqueViolation(err) {
 		return web.Invalid("combination", "Questo abbinamento esiste già nel codice stampa.")

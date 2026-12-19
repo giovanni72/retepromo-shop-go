@@ -154,7 +154,7 @@ func offers(c p.Catalog, quantity int) []p.Offer {
 			continue
 		}
 		o.PrintCents = o.UnitCents * int64(quantity)
-		if quantity < o.GuaranteedQuantity {
+		if quantity < o.GuaranteedQuantity && o.GuaranteedCents > o.PrintCents && o.GuaranteedCents+setup > o.PrintCents+o.SetupCents {
 			o.GuaranteedApplied = true
 			o.PrintCents = o.GuaranteedCents
 			o.SetupCents = setup

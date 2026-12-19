@@ -120,10 +120,18 @@ func matrixPage(r *web.Request, section string) *web.Response {
 			return web.Fail(err)
 		}
 		props[string(d)] = rows
+		if d == Tiers {
+			props["tierVersion"] = tierVersion(rows)
+		}
 		if d == Codes && filter.Code == 0 && len(rows) > 0 {
 			filter.Code = rows[0].ID
 		}
 	}
+	available, err := availableCombinations(ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["availableIds"] = available
 	combos, err := combinations(ctx, filter.Code)
 	if err != nil {
 		return web.Fail(err)

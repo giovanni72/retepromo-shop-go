@@ -5,7 +5,7 @@ import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import FormSelect from '@/components/FormSelect.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
-import { printCodeChoices, tierRanges } from './customizations';
+import { lostCombinations, lossWarning, printCodeChoices, tierRanges } from './customizations';
 import { positionImage } from './positionImages';
 import Alert from '@/components/Alert.vue';
 import Badge from '@/components/Badge.vue';
@@ -35,6 +35,8 @@ const props = withDefaults(
         codeLinks?: CodeLink[];
         codes?: PrintEntry[];
         tiers?: PrintEntry[];
+        tierVersion?: string;
+        availableIds?: number[];
         selectedCode?: number;
         combinations?: PrintCombination[];
         prices?: PrintPrice[];
@@ -49,6 +51,8 @@ const props = withDefaults(
         codeLinks: () => [],
         codes: () => [],
         tiers: () => [],
+        tierVersion: '',
+        availableIds: () => [],
         selectedCode: 0,
         combinations: () => [],
         prices: () => [],
@@ -98,7 +102,8 @@ const money = computed(() =>
         : new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2 }),
 );
 function startingPrice(c: PrintCombination) {
-    const rates = [...(ratesByCombination.value.get(c.id)?.values() ?? [])].map((p) => p.unit_cents);
+    const prices = ratesByCombination.value.get(c.id);
+    const rates = activeTiers.value.flatMap((t) => prices?.get(t.id)?.unit_cents ?? []);
     return rates.length ? money.value.format(Math.min(...rates) / 100) : '';
 }
 function filledRates(c: PrintCombination) {
@@ -125,6 +130,8 @@ const currentList = computed(() =>
 const target = ref(0);
 const source = computed(() => props.lists.find((l) => l.id === target.value));
 const assignment = useForm({
+    tier_version: '',
+    confirmed_loss: 0,
     action: '',
     id: 0,
     revision: 0,
@@ -137,16 +144,25 @@ const assignment = useForm({
 async function assign(action: string) {
     const c = editingCombination.value;
     if (!c || !(await version.check())) return;
+    const loss =
+        source.value && action !== 'detach'
+            ? lostCombinations(props.tiers, source.value.prices, props.availableIds, [c])
+            : 0;
     if (
         action !== 'detach' &&
         !window.confirm(
-            'Sostituire tutti i prezzi, impianti e minimo garantito con quelli del listino ' + source.value?.code + '?',
+            'Sostituire tutti i prezzi, impianti e minimo garantito con quelli del listino ' +
+                source.value?.code +
+                '?' +
+                lossWarning(loss),
         )
     )
         return;
     Object.assign(assignment, {
         action,
         id: c.id,
+        tier_version: form.tier_version,
+        confirmed_loss: loss,
         revision: c.revision,
         code_id: c.code_id,
         list_id: target.value,
@@ -162,6 +178,8 @@ async function assign(action: string) {
     });
 }
 const form = useForm({
+    tier_version: '',
+    confirmed_loss: 0,
     targets: [] as ListTarget[],
     code: '',
     name: '',
@@ -181,6 +199,7 @@ function edit(c?: PrintCombination) {
     target.value = 0;
     assignment.clearErrors();
     form.reset();
+    form.tier_version = props.tierVersion;
     form.currency = props.currency;
     form.price_mode = props.priceMode;
     form.clearErrors();
@@ -238,15 +257,27 @@ async function save() {
             closeEditor();
         },
     };
+    const targets = library.value
+        ? form.targets.length
+            ? form.targets
+            : (currentList.value?.links ?? [])
+        : editingCombination.value
+          ? [editingCombination.value]
+          : [];
+    const loss = lostCombinations(
+        props.tiers,
+        !library.value && !form.active ? [] : form.rates.filter((r) => r.unit.trim()),
+        props.availableIds,
+        targets,
+    );
+    let question = '';
+    if (form.targets.length)
+        question = 'Creare il listino e applicarne gli importi a ' + form.targets.length + ' combinazioni?';
+    else if (library.value && targets.length)
+        question = 'Aggiornare tutte le ' + targets.length + ' combinazioni collegate a questo listino?';
+    if ((question || loss) && !window.confirm((question + lossWarning(loss)).trim())) return;
+    form.confirmed_loss = loss;
     if (library.value) {
-        if (
-            form.targets.length &&
-            !window.confirm('Creare il listino e applicarne gli importi a ' + form.targets.length + ' combinazioni?')
-        )
-            return;
-        const count = currentList.value?.links.length;
-        if (count && !window.confirm('Aggiornare tutte le ' + count + ' combinazioni collegate a questo listino?'))
-            return;
         if (editing.value) form.put(base + '/lists/' + editing.value, options);
         else form.post(base + '/lists', options);
         return;
@@ -528,6 +559,9 @@ async function save() {
             <PrintBatch
                 v-if="can('products.write') && combinations.length"
                 :key="selectedCode"
+                :tiers="tiers"
+                :tier-version="tierVersion"
+                :available-ids="availableIds"
                 v-model="checked"
                 :code="selectedCode"
                 :types="types"
@@ -795,7 +829,8 @@ async function save() {
                         <div class="rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200">
                             <h3 class="text-sm font-semibold text-zinc-900">Minimo garantito</h3>
                             <p class="mb-3 text-xs text-zinc-500">
-                                Sotto questa quantità il cliente paga almeno l’importo indicato.
+                                Sotto questa quantità il minimo si applica solo se aumenta il costo di stampa e il
+                                totale con impianto.
                             </p>
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <ModelInput

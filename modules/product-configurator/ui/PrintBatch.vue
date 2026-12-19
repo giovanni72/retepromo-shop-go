@@ -6,7 +6,11 @@ import FormSelect from '@/components/FormSelect.vue';
 import Alert from '@/components/Alert.vue';
 import { useVersion } from './version';
 import type { PrintEntry, PrintCombination, PrintList, ListTarget } from './customizations';
+import { lostCombinations, lossWarning } from './customizations';
 const props = defineProps<{
+    tiers: PrintEntry[];
+    tierVersion: string;
+    availableIds: number[];
     code: number;
     types: PrintEntry[];
     lists: PrintList[];
@@ -23,6 +27,8 @@ const source = computed(() => props.lists.find((l) => l.id === list.value));
 const chosen = computed(() => props.rows.filter((c) => selected.value.includes(c.id)));
 const targets = computed<ListTarget[]>(() => chosen.value.map(({ id, revision }) => ({ id, revision })));
 const batch = useForm({
+    tier_version: '',
+    confirmed_loss: 0,
     targets: [] as ListTarget[],
     list_id: 0,
     list_revision: 0,
@@ -43,6 +49,10 @@ function selectType(value: string) {
 }
 async function submit(action: string) {
     if (!(await version.check())) return;
+    const loss =
+        source.value && action !== 'detach'
+            ? lostCombinations(props.tiers, source.value.prices, props.availableIds, targets.value)
+            : 0;
     if (
         !window.confirm(
             action === 'detach'
@@ -51,13 +61,16 @@ async function submit(action: string) {
                       targets.value.length +
                       ' lavorazioni con il listino ' +
                       source.value?.code +
-                      '?',
+                      '?' +
+                      lossWarning(loss),
         )
     )
         return;
     Object.assign(batch, {
         action,
         code_id: props.code,
+        tier_version: props.tierVersion,
+        confirmed_loss: loss,
         list_id: list.value,
         list_revision: source.value?.revision ?? 0,
         targets: targets.value,

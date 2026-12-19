@@ -17,7 +17,8 @@ func TestPrintSharedLists(t *testing.T) {
 	admin := client.ActingAs(new(client.Create(factories.User.State(factories.Admin))))
 	tier := catalogID(t, admin, "print_tiers", "minimum", 1)
 	rate := map[string]any{"tier_id": tier, "unit": "1,25", "setup": "8"}
-	list := map[string]any{"currency": "EUR", "price_mode": "inclusive", "name": "Standard", "code": "ser", "rates": []any{rate}, "guaranteed_quantity": 3, "guaranteed": "12"}
+	tierVersion := admin.Get(printBase + "/lists").Prop[string]("tierVersion")
+	list := map[string]any{"tier_version": tierVersion, "currency": "EUR", "price_mode": "inclusive", "name": "Standard", "code": "ser", "rates": []any{rate}, "guaranteed_quantity": 3, "guaranteed": "12"}
 	admin.PostJSON(printBase+"/lists", list).AssertRedirect(printBase + "/lists")
 	id := catalogID(t, admin, "print_lists", "code", "SER")
 	path := fmt.Sprintf("%s/lists/%d", printBase, id)
@@ -27,9 +28,15 @@ func TestPrintSharedLists(t *testing.T) {
 	if err != nil || len(rows) != 2 {
 		t.Fatal(err)
 	}
-	link := map[string]any{"currency": "EUR", "price_mode": "inclusive", "list_id": id, "action": "link"}
+	link := map[string]any{"tier_version": tierVersion, "confirmed_loss": 1, "currency": "EUR", "price_mode": "inclusive", "list_id": id, "action": "link"}
 	for i, row := range rows {
 		link["code_id"], link["id"], link["list_revision"] = row.CodeID, row.ID, i
+		if i == 0 {
+			link["confirmed_loss"] = 0
+			admin.PostJSON(printBase+"/assignments", link).AssertUnprocessable().AssertInvalid("confirmed_loss")
+			admin.AssertDatabaseHas("print_combinations", db.Values{"id": row.ID, "list_id": nil, "revision": 0})
+			link["confirmed_loss"] = 1
+		}
 		admin.PostJSON(printBase+"/assignments", link).AssertRedirect(fmt.Sprintf("%s/matrix?code=%d", printBase, row.CodeID))
 		admin.AssertDatabaseHas("print_combinations", db.Values{"id": row.ID, "list_id": id, "guaranteed_cents": 1200})
 	}
@@ -46,6 +53,10 @@ func TestPrintSharedLists(t *testing.T) {
 	admin.PutJSON(path, list).AssertRedirect(printBase + "/lists")
 	admin.AssertDatabaseHas("print_prices", db.Values{"combination_id": rows[1].ID, "unit_cents": 200})
 	admin.AssertDatabaseHas("print_prices", db.Values{"combination_id": rows[0].ID, "unit_cents": 300})
+	next := catalogID(t, admin, "print_tiers", "minimum", 10)
+	admin.PutJSON(fmt.Sprintf("%s/tiers/%d", printBase, next), map[string]any{"active": true, "minimum": 11, "revision": 0}).AssertRedirect(printBase + "/tiers")
+	list["revision"] = 5
+	admin.PutJSON(path, list).AssertUnprocessable().AssertInvalid("tier_version")
 }
 
 func TestPrintListBatch(t *testing.T) {
@@ -60,14 +71,15 @@ func TestPrintListBatch(t *testing.T) {
 	tier := catalogID(t, admin, "print_tiers", "minimum", 1)
 	dest := fmt.Sprintf("%s/matrix?code=%d", printBase, code)
 	pairs := []map[string]any{{"type_id": 1, "position_id": 1}, {"type_id": 1, "position_id": 2}}
-	form := map[string]any{"currency": "EUR", "price_mode": "inclusive", "name": "Prova", "code": "batch", "code_id": code, "targets": pairs, "rates": []any{map[string]any{"tier_id": tier, "unit": "3"}}}
+	tierVersion := admin.Get(printBase + "/lists").Prop[string]("tierVersion")
+	form := map[string]any{"tier_version": tierVersion, "currency": "EUR", "price_mode": "inclusive", "name": "Prova", "code": "batch", "code_id": code, "targets": pairs, "rates": []any{map[string]any{"tier_id": tier, "unit": "3"}}}
 	admin.PostJSON(printBase+"/lists", form).AssertRedirect(dest)
 	listID := catalogID(t, admin, "print_lists", "code", "BATCH")
 	rows, err := db.Select[struct{ ID int64 }](admin.Context(), "SELECT id FROM print_combinations WHERE list_id=? ORDER BY id", listID)
 	if err != nil || len(rows) != 2 {
 		t.Fatal(err)
 	}
-	batch := map[string]any{"currency": "EUR", "price_mode": "inclusive", "action": "copy", "list_id": listID, "list_revision": 1, "code_id": code, "targets": append(pairs, map[string]any{"type_id": 1, "position_id": 3})}
+	batch := map[string]any{"tier_version": tierVersion, "currency": "EUR", "price_mode": "inclusive", "action": "copy", "list_id": listID, "list_revision": 1, "code_id": code, "targets": append(pairs, map[string]any{"type_id": 1, "position_id": 3})}
 	admin.PostJSON(printBase+"/assignments", batch).AssertRedirect(dest)
 	admin.AssertDatabaseHas("print_combinations", db.Values{"code_id": code, "position_id": 3, "list_id": nil})
 	targets := []map[string]any{{"id": rows[0].ID, "revision": 1}, {"id": rows[1].ID, "revision": 0}}

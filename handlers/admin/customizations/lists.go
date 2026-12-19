@@ -47,6 +47,7 @@ func UpdateList(r *web.Request) *web.Response {
 func saveList(r *web.Request, id int64) *web.Response {
 	f, err := r.Bind[struct {
 		p.MatrixInput
+		PriceGuard
 		Code    string       `json:"code"`
 		Name    string       `json:"name"`
 		Targets []listTarget `json:"targets"`
@@ -73,43 +74,45 @@ func saveList(r *web.Request, id int64) *web.Response {
 		if err := lockPrices(ctx, f.Currency, f.PriceMode); err != nil {
 			return err
 		}
-		values := db.Values{"code": f.Code, "name": f.Name, "guaranteed_quantity": f.GuaranteedQuantity, "guaranteed_cents": decision.Guaranteed}
-		if id == 0 {
-			newID, err := db.Table("print_lists").InsertGetID(ctx, values)
-			if err != nil {
+		return f.protect(ctx, func() error {
+			values := db.Values{"code": f.Code, "name": f.Name, "guaranteed_quantity": f.GuaranteedQuantity, "guaranteed_cents": decision.Guaranteed}
+			if id == 0 {
+				newID, err := db.Table("print_lists").InsertGetID(ctx, values)
+				if err != nil {
+					return err
+				}
+				id = newID
+			} else {
+				values["revision"] = f.Revision + 1
+				n, err := db.Table("print_lists").WhereEq("id", id).WhereEq("revision", f.Revision).Update(ctx, values)
+				if err != nil {
+					return err
+				}
+				if n != 1 {
+					return catalog.Invalid("revision", stale)
+				}
+				if _, err = db.Table("print_list_prices").WhereEq("list_id", id).Delete(ctx); err != nil {
+					return err
+				}
+			}
+			for _, rate := range decision.Prices {
+				if err := db.Table("print_list_prices").Insert(ctx, db.Values{"list_id": id, "tier_id": rate.TierID, "unit_cents": rate.UnitCents, "setup_cents": rate.SetupCents}); err != nil {
+					return err
+				}
+			}
+			if len(f.Targets) > 0 {
+				return (listAssignment{Action: "link", ListID: id, CodeID: f.CodeID, Targets: f.Targets}).applyAll(ctx)
+			}
+			// Keep the existing quote and cart snapshots consistent in the same transaction.
+			if _, err := db.Exec(ctx, `UPDATE print_combinations SET revision=revision+1, guaranteed_quantity=?, guaranteed_cents=? WHERE list_id=?`, f.GuaranteedQuantity, decision.Guaranteed, id); err != nil {
 				return err
 			}
-			id = newID
-		} else {
-			values["revision"] = f.Revision + 1
-			n, err := db.Table("print_lists").WhereEq("id", id).WhereEq("revision", f.Revision).Update(ctx, values)
-			if err != nil {
+			if _, err := db.Exec(ctx, `DELETE FROM print_prices USING print_combinations b WHERE combination_id=b.id AND b.list_id=?`, id); err != nil {
 				return err
 			}
-			if n != 1 {
-				return catalog.Invalid("revision", stale)
-			}
-			if _, err = db.Table("print_list_prices").WhereEq("list_id", id).Delete(ctx); err != nil {
-				return err
-			}
-		}
-		for _, rate := range decision.Prices {
-			if err := db.Table("print_list_prices").Insert(ctx, db.Values{"list_id": id, "tier_id": rate.TierID, "unit_cents": rate.UnitCents, "setup_cents": rate.SetupCents}); err != nil {
-				return err
-			}
-		}
-		if len(f.Targets) > 0 {
-			return (listAssignment{Action: "link", ListID: id, CodeID: f.CodeID, Targets: f.Targets}).applyAll(ctx)
-		}
-		// Keep the existing quote and cart snapshots consistent in the same transaction.
-		if _, err := db.Exec(ctx, `UPDATE print_combinations SET revision=revision+1, guaranteed_quantity=?, guaranteed_cents=? WHERE list_id=?`, f.GuaranteedQuantity, decision.Guaranteed, id); err != nil {
+			_, err := db.Exec(ctx, `INSERT INTO print_prices SELECT b.id,r.tier_id,r.unit_cents,r.setup_cents FROM print_combinations b JOIN print_list_prices r ON r.list_id=b.list_id WHERE b.list_id=?`, id)
 			return err
-		}
-		if _, err := db.Exec(ctx, `DELETE FROM print_prices USING print_combinations b WHERE combination_id=b.id AND b.list_id=?`, id); err != nil {
-			return err
-		}
-		_, err := db.Exec(ctx, `INSERT INTO print_prices SELECT b.id,r.tier_id,r.unit_cents,r.setup_cents FROM print_combinations b JOIN print_list_prices r ON r.list_id=b.list_id WHERE b.list_id=?`, id)
-		return err
+		})
 	})
 	if db.IsUniqueViolation(err) {
 		return web.Invalid("code", "Codice listino già utilizzato.")
@@ -144,6 +147,7 @@ type listTarget struct {
 	PositionID int64 `json:"position_id"`
 }
 type listAssignment struct {
+	PriceGuard
 	Targets      []listTarget `json:"targets"`
 	CodeID       int64        `json:"code_id"`
 	Currency     string       `json:"currency"`
@@ -170,7 +174,10 @@ func Assign(r *web.Request) *web.Response {
 			}
 			f.Targets = []listTarget{{ID: f.ID, Revision: f.Revision}}
 		}
-		return f.applyAll(ctx)
+		if f.Action == "detach" {
+			return f.applyAll(ctx)
+		}
+		return f.protect(ctx, func() error { return f.applyAll(ctx) })
 	})
 	if db.FailureOf(err) == db.ForeignKeyViolation {
 		return web.Invalid("targets", stale)

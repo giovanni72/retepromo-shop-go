@@ -50,7 +50,7 @@ func TestPrintCatalogManagement(t *testing.T) {
 	pos := catalogID(t, admin, "print_positions", "code", "TAS")
 	tier := catalogID(t, admin, "print_tiers", "minimum", 1)
 	rates := []map[string]any{{"tier_id": tier, "unit": "0,73", "setup": "4,01"}}
-	form := map[string]any{"code_id": code, "type_id": typeID, "position_id": pos, "active": true, "rates": rates, "currency": "EUR", "price_mode": "inclusive"}
+	form := map[string]any{"tier_version": admin.Get(base + "/matrix").Prop[string]("tierVersion"), "code_id": code, "type_id": typeID, "position_id": pos, "active": true, "rates": rates, "currency": "EUR", "price_mode": "inclusive"}
 	admin.PostJSON(base+"/combinations", form).AssertRedirect(fmt.Sprintf("%s/matrix?code=%d", base, code))
 	combo := catalogID(t, admin, "print_combinations", "code_id", code)
 	path := fmt.Sprintf("%s/combinations/%d", base, combo)
@@ -190,7 +190,17 @@ func TestPrintOffersFollowProductCodeTiersAndExclusions(t *testing.T) {
 	}
 	shop.Get(public + "?quantity=0").AssertBadRequest()
 	shop.Get(public+"?quantity=2").AssertJSONPath("minimum_quantity", 3).AssertJSONPath("offers", []any{})
-	shop.Get(public+"?quantity=3").AssertJSONPath("offers.0.guaranteed_applied", true).AssertJSONPath("offers.0.total_cents", 805).AssertJSONPath("offers.0.a3_total_cents", 886)
+	shop.Get(public+"?quantity=3").AssertJSONPath("offers.0.guaranteed_applied", false).AssertJSONPath("offers.0.total_cents", 855).AssertJSONPath("offers.0.a3_total_cents", 941)
+	for _, minimum := range []struct {
+		cents   int
+		applied bool
+		total   int
+	}{{750, false, 855}, {900, true, 1005}, {700, false, 855}} {
+		if _, err := db.Table("print_combinations").WhereEq("id", combo).Update(ctx, db.Values{"guaranteed_cents": minimum.cents}); err != nil {
+			t.Fatal(err)
+		}
+		shop.Get(public+"?quantity=3").AssertJSONPath("offers.0.guaranteed_applied", minimum.applied).AssertJSONPath("offers.0.total_cents", minimum.total)
+	}
 	shop.Get(public+"?quantity=5").AssertJSONPath("offers.0.guaranteed_applied", false).AssertJSONPath("offers.0.total_cents", 1355)
 	shop.Get(public+"?quantity=9").AssertJSONPath("offers.0.tier_minimum", 1)
 	shop.Get(public+"?quantity=10").AssertJSONPath("offers.0.tier_minimum", 10).AssertJSONPath("offers.0.total_cents", 2300)

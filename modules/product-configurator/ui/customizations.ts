@@ -69,3 +69,19 @@ export type DuplicateGroup = Pick<PrintList, 'guaranteed_quantity' | 'guaranteed
     rows: ListMatch[];
     lists: ListMatch[];
 };
+
+export function lostCombinations(
+    tiers: PrintEntry[],
+    prices: { tier_id: number }[],
+    available: number[],
+    targets: { id: number }[],
+) {
+    const filled = new Set(prices.map((p) => p.tier_id));
+    if (tiers.every((t) => !t.active || filled.has(t.id))) return 0;
+    const active = new Set(available);
+    return targets.filter((t) => active.has(t.id)).length;
+}
+
+export function lossWarning(count: number) {
+    return count ? `\n\nLavorazioni che diventeranno indisponibili per tutte le quantità: ${count}. Continuare?` : '';
+}
