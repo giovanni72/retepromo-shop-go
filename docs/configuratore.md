@@ -31,6 +31,35 @@ stampa e impianto è quella della configurazione. Gli importi di merce e
 stampa seguono la modalità di visualizzazione IVA del negozio quando modulo
 e base la supportano. Vedi le [regole del negozio](guida-negozio.md#prezzi-gruppi-e-promozioni).
 
+## Mockup degli ordini
+
+In **Impostazioni negozio → Vetrina → Personalizzazioni** trovi lo switch
+**Gestione mockup degli ordini**, attivo di default per ciascun negozio.
+Disattivandolo nascondi stati, filtri e allegati delle proposte e sospendi
+i link inviati. Le stampe e i file caricati nel configuratore restano disponibili.
+Alla riattivazione ritrovi lo storico e i link ancora validi, con la scadenza
+originale. Gli ordini ricevuti durante la pausa restano fuori dal flusso.
+
+In **Ordini → Altri filtri → Stato mockup** puoi cercare le proposte da
+preparare, in attesa di conferma, da rivedere o confermate. Basta una riga
+con stampa per richiedere il mockup. Per gli ordini neutri compare **Non necessario**.
+
+1. Nel dettaglio ordine allega uno o più file PDF, JPG, PNG o WebP fino a
+   10 MB ciascuno. La descrizione di ogni allegato è visibile al cliente.
+2. Con **Invia proposta al cliente** il negozio invia all’indirizzo
+   dell’ordine un link valido sette giorni. Chi lo riceve può scaricare
+   i file e rispondere una volta, anche senza account.
+3. Il cliente può confermare o descrivere le modifiche richieste. La risposta
+   compare nella cronologia del mockup e viene notificata ai destinatari
+   configurati per le email interne degli ordini.
+4. Per una revisione rimuovi i file superati, allega quelli aggiornati e
+   invia la nuova proposta. Ogni modifica dei file o nuovo invio invalida
+   il link precedente. Una proposta confermata si può riaprire esplicitamente.
+
+L’annullamento blocca il link. Una revisione commerciale dell’ordine avvia una
+nuova proposta senza allegati. Per attivare il pannello occorrono la base con
+la migrazione degli ordini e il pacchetto aggiornato su entrambe le superfici.
+
 ## Compatibilità e avvio
 
 La base riconosce UI 2 e UI 3 con regole v1 per le funzioni complete. UI 3

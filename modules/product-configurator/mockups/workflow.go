@@ -1,0 +1,135 @@
+package mockups
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"fmt"
+	"html"
+	"log/slog"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/mail"
+
+	"app/mails"
+	"app/services"
+	"app/support/catalog"
+	"app/support/checkout"
+	"app/support/storefront"
+)
+
+type File struct {
+	ID       int64  `json:"id"`
+	Filename string `json:"filename"`
+	Caption  string `json:"caption"`
+}
+
+type event struct {
+	At      time.Time `json:"at"`
+	Actor   string    `json:"actor"`
+	Message string    `json:"message"`
+}
+
+type Proposal struct {
+	OrderID   int64            `json:"-"`
+	Reference string           `json:"-"`
+	Email     string           `json:"email"`
+	Revision  int64            `json:"revision"`
+	Version   int64            `json:"version"`
+	State     string           `json:"state"`
+	Notes     string           `json:"notes"`
+	History   db.JSON[[]event] `json:"history"`
+	Files     db.JSON[[]File]  `json:"files"`
+	ExpiresAt *time.Time       `json:"expires_at"`
+}
+
+// Keep the shop preference stable until the proposal change commits.
+func lockEnabled(ctx context.Context) error {
+	_, err := checkout.SettingsTable.Select("id").WhereEq("mockup_enabled", true).SharedLock().Find[struct{ ID int64 }](ctx, 1)
+	return err
+}
+
+func current() *db.Query {
+	return db.Table("order_mockups AS m").Join("shop_orders AS o", "o.id", "=", "m.order_id").
+		WhereColumn("o.commercial_revision", "=", "m.revision").
+		WhereRaw("EXISTS (SELECT 1 FROM shop_checkout_settings WHERE id=1 AND mockup_enabled)")
+}
+
+func proposals() *db.Query {
+	return current().Select("m.order_id", "m.revision", "m.version", "m.state", "m.notes", "m.history", "m.expires_at", "o.reference").
+		SelectRaw("coalesce(o.snapshot->>'email','') AS email").
+		SelectRaw(`coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'filename',filename,'caption',caption) ORDER BY id)
+ FROM order_mockup_files f WHERE f.order_id=m.order_id AND f.revision=m.revision),'[]'::jsonb) AS files`)
+}
+
+func ForOrder(ctx context.Context, id, revision int64) (Proposal, error) {
+	return proposals().WhereEq("m.order_id", id).WhereEq("m.revision", revision).First[Proposal](db.Writer(ctx))
+}
+
+func digest(token string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(token))) }
+
+func offered(ctx context.Context, q *db.Query, token string) *db.Query {
+	return q.WhereEq("o.status", "placed").WhereEq("m.state", "awaiting_confirmation").WhereEq("m.digest", digest(token)).Where("m.expires_at", ">", date.Now(ctx))
+}
+
+func (p Proposal) record(ctx context.Context, actor, message, state, token, notes string) error {
+	values := db.Values{"state": state, "version": p.Version + 1, "notes": notes, "digest": nil, "expires_at": nil,
+		"history": db.NewJSON(append(p.History.V, event{date.Now(ctx), actor, message}))}
+	if token != "" {
+		values["digest"] = digest(token)
+		values["expires_at"] = date.Now(ctx).Add(7 * 24 * time.Hour)
+	}
+	_, err := db.Table("order_mockups").WhereEq("order_id", p.OrderID).WhereEq("revision", p.Revision).Update(ctx, values)
+	return err
+}
+
+type Message struct{ Reference, URL, Body string }
+
+func (m Message) Build() mail.Message {
+	subject := "Mockup ordine " + m.Reference
+	return mail.Message{Subject: subject, Text: m.Body + "\n\n" + m.URL + "\n",
+		HTML: `<h1>` + html.EscapeString(subject) + `</h1><p>` + html.EscapeString(m.Body) + `</p><p><a href="` + html.EscapeString(m.URL) + `">Apri il mockup</a></p>`}
+}
+
+func send(ctx context.Context, to string, message Message) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if mails.ManagedMailer(ctx) {
+		rev, err := services.From(ctx).SMTP.TestRevision(ctx)
+		if err != nil {
+			return err
+		}
+		ctx = mails.WithSMTPRevision(ctx, rev)
+	}
+	return mail.To(mail.Addr(to)).Send(ctx, message)
+}
+
+func (p Proposal) invite(ctx context.Context, actor string) error {
+	if len(p.Files.V) == 0 || p.Email == "" || storefront.Origin(ctx) == "" {
+		return catalog.Invalid("mockup", "Verifica allegati, email cliente e indirizzo del negozio.")
+	}
+	token := rand.Text()
+	link := storefront.Origin(ctx) + "/mockup?version=" + token
+	if err := p.record(ctx, actor, "Proposta inviata a "+p.Email, "awaiting_confirmation", token, ""); err != nil {
+		return err
+	}
+	if err := send(ctx, p.Email, Message{p.Reference, link, "Scarica e controlla i file del mockup. Puoi confermare la proposta o chiedere modifiche entro 7 giorni."}); err != nil {
+		return catalog.Invalid("mockup", "Invio non riuscito. Verifica le impostazioni email e riprova.")
+	}
+	return nil
+}
+
+func (p Proposal) notify(ctx context.Context, body string) {
+	settings, err := checkout.LoadNotificationSettings(ctx)
+	if err != nil {
+		slog.Error("Destinatari mockup non disponibili", "order", p.OrderID)
+		return
+	}
+	for _, to := range settings.Recipients.V {
+		if err := send(ctx, to, Message{p.Reference, fmt.Sprintf("%s/admin/orders/%d", storefront.Origin(ctx), p.OrderID), body}); err != nil {
+			slog.Error("Notifica risposta mockup non inviata", "order", p.OrderID)
+		}
+	}
+}

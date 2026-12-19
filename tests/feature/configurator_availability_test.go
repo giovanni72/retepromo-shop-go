@@ -68,7 +68,7 @@ func TestConfiguratorUnavailableProtectsShopAndAdmin(t *testing.T) {
 			admin.PutJSON(assignment, map[string]any{"revision": revision + 1, "code_id": 0}).AssertStatus(tc.status)
 			admin.PostJSON(catalog+"/types", map[string]any{"name": "Stampa sospesa", "active": true}).AssertStatus(tc.status)
 			admin.PutJSON(catalog+"/combinations/1", map[string]any{}).AssertStatus(tc.status)
-			admin.Get("/admin/settings").AssertProp("configuratorState", tc.mode).AssertPropMissing("current.artwork_required").AssertPropMissing("current.quantity_layout")
+			admin.Get("/admin/settings").AssertProp("configuratorState", tc.mode).AssertPropMissing("current.mockup_enabled").AssertPropMissing("current.artwork_required").AssertPropMissing("current.quantity_layout")
 			admin.PutJSON("/admin/settings/artwork", map[string]any{"artwork_required": false}).AssertStatus(tc.status)
 			admin.PutJSON("/admin/settings", map[string]any{"artwork_required": false}).AssertUnprocessable()
 			admin.AssertDatabaseMissing("print_types", db.Values{"name": "Stampa sospesa"}).AssertDatabaseHas("product_print_codes", db.Values{"product_id": id, "code_id": code})

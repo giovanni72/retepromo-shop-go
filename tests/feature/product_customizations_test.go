@@ -355,6 +355,7 @@ func checkConfiguredPurchase(t *testing.T, shop, admin *laraveltest.Client, prod
 	interruptPrintCheckout(t, shop, token)
 	shop.WithoutRedirects().PostJSON("/checkout/guest-orders", map[string]any{"review_token": token, "confirm": true}).AssertStatus(302)
 	order := catalogID(t, shop, "shop_orders", "gross_cents", 16210)
+	shop.AssertDatabaseHas("order_mockups", db.Values{"order_id": order, "state": "to_prepare"})
 	services.From(admin.Context()).Configurator = customization.Configurator{}
 	services.From(shop.Context()).Configurator = customization.Configurator{}
 	fileID := catalogID(t, admin, "print_artworks", "order_id", order)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -18,6 +18,8 @@ import { useRegionalDate } from '../../../composables/regionalDate';
 import { minorMoney, type Page } from '../../../types/catalog';
 import { fulfillmentStatus, orderStatus, paymentStatus, type Order, type OrderStatus } from '../../../types/orders';
 
+import { mockupLabels, type Mockup } from '@/types/mockups';
+const modulePage = usePage();
 type Filters = Record<
     | 'q'
     | 'reference'
@@ -28,6 +30,7 @@ type Filters = Record<
     | 'payment'
     | 'fulfillment'
     | 'work'
+    | 'mockup'
     | 'total'
     | 'total_op'
     | 'sort'
@@ -47,9 +50,10 @@ type Entry = Pick<
     | 'fulfillment_status'
     | 'gross_cents'
     | 'currency'
-> & { customer_name: string; customer_email: string };
+> & { customer_name: string; customer_email: string; mockup_state?: Mockup['state'] };
 
 const props = defineProps<{
+    mockupEnabled: boolean;
     orders: Page<Entry>;
     filters: Filters;
     filterIssues: Record<string, string[]>;
@@ -59,8 +63,9 @@ const props = defineProps<{
 }>();
 
 const commercialStatus = ref(props.filters.status);
+const mockupStatus = ref(props.filters.mockup);
 const total = ref(props.filters.total);
-const advancedCount = computed(() => [commercialStatus.value, total.value].filter(Boolean).length);
+const advancedCount = computed(() => [commercialStatus.value, total.value, mockupStatus.value].filter(Boolean).length);
 const advancedOpen = ref(
     advancedCount.value > 0 || !!(props.filterIssues.status || props.filterIssues.total || props.filterIssues.total_op),
 );
@@ -243,6 +248,15 @@ function sortDirection(column: Sort) {
             @invalid.capture="advancedOpen = true"
         >
             <FormSelect
+                v-if="mockupEnabled && modulePage.props.configuratorViews"
+                id="order-mockup"
+                name="mockup"
+                label="Stato mockup"
+                :options="[all, ...Object.entries(mockupLabels).map(([value, label]) => ({ value, label }))]"
+                v-model="mockupStatus"
+                :error="filterIssues.mockup?.[0]"
+            />
+            <FormSelect
                 id="order-status"
                 name="status"
                 label="Stato commerciale"
@@ -289,6 +303,12 @@ function sortDirection(column: Sort) {
                 :name="order.display_status?.name_it ?? orderStatus[order.status]"
                 :color="order.display_status?.color"
             />
+            <div
+                v-if="mockupEnabled && modulePage.props.configuratorViews && order.mockup_state"
+                class="mt-1 text-xs text-zinc-600"
+            >
+                Mockup · {{ mockupLabels[order.mockup_state] }}
+            </div>
         </template>
         <template #cell-payment_status="{ row: order }">{{ paymentStatus[order.payment_status] }}</template>
         <template #cell-fulfillment_status="{ row: order }">

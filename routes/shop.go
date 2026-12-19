@@ -2,6 +2,7 @@ package routes
 
 import (
 	"app/handlers/moduleassets"
+	"app/modules/product-configurator/mockups"
 	"net/http"
 
 	"go.laravel.com/config"
@@ -55,6 +56,9 @@ func ShopBare(route *routing.Router, _ *config.Config) {
 }
 
 func Shop(route *routing.Router, _ *config.Config) {
+	route.Get("/mockup", mockups.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
+	route.Get("/mockup/files/{file}", mockups.Download).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
+	route.Post("/mockup", mockups.Respond).Middleware(web.MiddlewareFunc(privateNoReferrerPage), middleware.ThrottlePerMinute(20).WithBucket("mockup-review"), web.MiddlewareFunc(configuratorAvailable))
 	route.Get("/module-assets/product-configurator/{digest}/{file}", moduleassets.Show)
 	route.Get("/catalog-media/{file}/{size}", products.Image)
 	for _, surface := range []*routing.Router{route, route.Prefix("/en").Name("en."), route.Prefix("/it").Name("it.")} {
@@ -187,9 +191,19 @@ func shopCustomerRoutes(route *routing.Router) {
 
 }
 
-func requireConfigurator(r *web.Request, next web.Next) *web.Response {
+func configuratorAvailable(r *web.Request, next web.Next) *web.Response {
 	switch services.From(r).ConfiguratorState(r) {
 	case customization.Ready:
+		return next(r)
+	case customization.Incompatible, customization.Unreachable:
+		return web.Abort(http.StatusServiceUnavailable)
+	default:
+		return web.Abort(http.StatusNotFound)
+	}
+}
+
+func requireConfigurator(r *web.Request, next web.Next) *web.Response {
+	return configuratorAvailable(r, func(r *web.Request) *web.Response {
 		if digest := r.PathValue("digest"); digest != "" {
 			views := services.From(r).ConfiguratorViews()
 			if views == nil || digest != views.Digest {
@@ -203,11 +217,7 @@ func requireConfigurator(r *web.Request, next web.Next) *web.Response {
 			}
 		}
 		return next(r)
-	case customization.Incompatible, customization.Unreachable:
-		return web.Abort(http.StatusServiceUnavailable)
-	default:
-		return web.Abort(http.StatusNotFound)
-	}
+	})
 }
 
 func privateCustomerPage(r *web.Request, next web.Next) *web.Response {

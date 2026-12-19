@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/services"
 	"app/support/catalog"
 	"app/support/checkout"
 	"app/support/regional"
@@ -28,26 +29,29 @@ var orderPageSizes = []int{10, 20, 25, 50, 100}
 var orderTotalPattern = regexp.MustCompile(`^[0-9]{1,17}([.,][0-9]{1,2})?$`)
 
 type orderFilters struct {
-	Search      string `json:"q"`
-	Reference   string `json:"reference"`
-	Customer    string `json:"customer"`
-	Date        string `json:"date"`
-	Status      string `json:"status"`
-	StatusID    string `json:"status_id"`
-	Payment     string `json:"payment"`
-	Fulfillment string `json:"fulfillment"`
-	Work        string `json:"work"`
-	Total       string `json:"total"`
-	Comparison  string `json:"total_op"`
-	Sort        string `json:"sort"`
-	Direction   string `json:"dir"`
-	PerPage     string `json:"per_page"`
-	totalCents  int64
-	statusID    int64
-	pageSize    int
+	mockupEnabled bool
+	Mockup        string `json:"mockup"`
+	Search        string `json:"q"`
+	Reference     string `json:"reference"`
+	Customer      string `json:"customer"`
+	Date          string `json:"date"`
+	Status        string `json:"status"`
+	StatusID      string `json:"status_id"`
+	Payment       string `json:"payment"`
+	Fulfillment   string `json:"fulfillment"`
+	Work          string `json:"work"`
+	Total         string `json:"total"`
+	Comparison    string `json:"total_op"`
+	Sort          string `json:"sort"`
+	Direction     string `json:"dir"`
+	PerPage       string `json:"per_page"`
+	totalCents    int64
+	statusID      int64
+	pageSize      int
 }
 
 type orderRow struct {
+	MockupState       string                        `json:"mockup_state,omitempty"`
 	ID                int64                         `json:"id"`
 	Reference         string                        `json:"reference"`
 	CreatedAt         time.Time                     `json:"created_at"`
@@ -84,6 +88,15 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	savedSize := r.CookieValue(orderPageSizeCookie)
+	if services.From(r).ConfiguratorViews() != nil {
+		filters.mockupEnabled, err = checkout.SettingsTable.WhereEq("id", 1).Value[bool](db.Writer(r), "mockup_enabled")
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	if !filters.mockupEnabled {
+		filters.Mockup = ""
+	}
 	issues := filters.validate(savedSize)
 	page := pagination.New([]orderRow{}, 0, r.Page(filters.pageSize))
 	if len(issues) == 0 {
@@ -97,7 +110,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	response := inertia.Render("Admin/Orders/Index", inertia.Props{
-		"orders": page.Appends(filters.query()), "filters": filters, "filterIssues": issues,
+		"mockupEnabled": filters.mockupEnabled, "orders": page.Appends(filters.query()), "filters": filters, "filterIssues": issues,
 		"pageSizes": orderPageSizes, "statuses": statuses, "csrfToken": r.Session().Token(),
 	})
 	if len(issues) > 0 {
@@ -131,6 +144,9 @@ func (f *orderFilters) validate(savedSize string) validation.Errors {
 		if err != nil || f.statusID < 1 {
 			issues.Add("status_id", "Scegli uno stato visibile valido.")
 		}
+	}
+	if f.Mockup != "" && !slices.Contains([]string{"none", "to_prepare", "awaiting_confirmation", "revision", "confirmed"}, f.Mockup) {
+		issues.Add("mockup", "Scegli uno stato mockup valido.")
 	}
 	if f.Payment != "" && !slices.Contains([]string{"pending", "paid", "refunded"}, f.Payment) {
 		issues.Add("payment", "Scegli uno stato del pagamento valido.")
@@ -196,7 +212,7 @@ func parseOrderTotal(input string) (int64, bool) {
 func (f orderFilters) query() url.Values {
 	return url.Values{
 		"q": {f.Search}, "reference": {f.Reference}, "customer": {f.Customer}, "date": {f.Date},
-		"status": {f.Status}, "status_id": {f.StatusID}, "work": {f.Work}, "payment": {f.Payment}, "fulfillment": {f.Fulfillment},
+		"status": {f.Status}, "status_id": {f.StatusID}, "work": {f.Work}, "mockup": {f.Mockup}, "payment": {f.Payment}, "fulfillment": {f.Fulfillment},
 		"total": {f.Total}, "total_op": {f.Comparison}, "sort": {f.Sort}, "dir": {f.Direction}, "per_page": {f.PerPage},
 	}
 }
@@ -234,6 +250,9 @@ func readOrderArchive(ctx context.Context, f orderFilters, page pagination.Page)
 
 func (f orderFilters) orders() *db.Query {
 	query := checkout.WorkOrders(checkout.Orders, f.Work)
+	if f.Mockup != "" {
+		query = query.WhereRaw("EXISTS (SELECT 1 FROM order_mockups WHERE order_id=shop_orders.id AND revision=shop_orders.commercial_revision AND state=?)", f.Mockup)
+	}
 	if f.Search != "" {
 		query = checkout.OrderByReference(query, f.Search)
 	}
@@ -272,6 +291,9 @@ func (f orderFilters) orders() *db.Query {
 func (f orderFilters) pageRows(ctx context.Context, query *db.Query, page pagination.Page) ([]orderRow, error) {
 	query = checkout.WithStatus(query.Select("id", "reference", "status", "payment_status", "fulfillment_status", "created_at", "gross_cents")).
 		SelectRaw(orderArchiveName + " AS customer_name").SelectRaw(orderArchiveEmail + " AS customer_email")
+	if f.mockupEnabled {
+		query = query.SelectRaw("(SELECT state FROM order_mockups WHERE order_id=shop_orders.id AND revision=shop_orders.commercial_revision) AS mockup_state")
+	}
 	for _, column := range orderSorts[f.Sort] {
 		query = query.OrderByRaw(column + " " + f.Direction + " NULLS LAST")
 	}

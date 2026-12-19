@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { type OrderForms, useOrderForms } from '../../../composables/orderForms';
+import ModuleView from '@/components/ModuleView.vue';
+import type { Mockup } from '@/types/mockups';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useOrderPaymentAction } from '../../../composables/orderPaymentAction';
 import { useRegionalDate } from '../../../composables/regionalDate';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -73,7 +75,9 @@ type StockMovement = {
     stock_after: number | null;
     created_at: string;
 };
+const modulePage = usePage();
 const props = defineProps<{
+    mockup: Mockup | null;
     artworks: {
         id: number;
         label: string;
@@ -396,6 +400,15 @@ const canWrite = () => allowed('orders.write');
                 class="w-full border-t border-zinc-200 pt-4 sm:ml-auto sm:max-w-xs"
             />
         </Card>
+        <ModuleView
+            v-if="modulePage.props.configuratorViews && mockup"
+            admin
+            :extension="modulePage.props.configuratorViews"
+            view="mockup"
+            :data="{ proposal: mockup, path: path + '/mockup', writable: canWrite() && order.status === 'placed' }"
+        >
+            <template #fallback><span hidden></span></template>
+        </ModuleView>
         <Card v-if="artworks.length" title="File di personalizzazione" icon="document">
             <ul class="divide-y divide-zinc-100 text-sm">
                 <li v-for="file in artworks" :key="file.id" class="grid gap-1 py-3 first:pt-0 last:pb-0">

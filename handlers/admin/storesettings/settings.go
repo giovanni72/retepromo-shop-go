@@ -46,6 +46,7 @@ type settingsForm struct {
 	Checkout            *checkoutAccess                 `json:"checkout,omitempty"`
 	ConfiguratorVersion string                          `json:"configurator_version,omitempty"`
 	QuantityLayout      string                          `json:"quantity_layout,omitempty"`
+	MockupEnabled       *bool                           `json:"mockup_enabled,omitempty"`
 	ArtworkRequired     *bool                           `json:"artwork_required,omitempty"`
 	Identity            *storecontent.Identity          `json:"identity,omitempty"`
 	Presentation        *storecontent.Presentation      `json:"presentation,omitempty"`
@@ -64,7 +65,7 @@ func Edit(r *web.Request) *web.Response {
 }
 
 func (input settingsForm) changesConfigurator() bool {
-	return input.ArtworkRequired != nil || input.QuantityLayout != ""
+	return input.MockupEnabled != nil || input.ArtworkRequired != nil || input.QuantityLayout != ""
 }
 
 func Update(r *web.Request) *web.Response {
@@ -188,7 +189,7 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 		}
 	}
 	if input.changesConfigurator() {
-		preferences := artworksettings.Input{Required: input.ArtworkRequired}
+		preferences := artworksettings.Input{Required: input.ArtworkRequired, MockupEnabled: input.MockupEnabled}
 		if input.QuantityLayout != "" {
 			preferences.Layout = &input.QuantityLayout
 		}
@@ -247,6 +248,7 @@ func render(r *web.Request, pending settingsForm, issues validation.Errors) *web
 	// Draft values can only be returned for sections the caller could edit.
 	if !role.Has(adminaccess.SettingsWrite) {
 		pending.Checkout = nil
+		pending.MockupEnabled = nil
 		pending.QuantityLayout, pending.ArtworkRequired, pending.ConfiguratorVersion = "", nil, ""
 		pending.Identity, pending.Presentation, pending.Languages, pending.Regional, pending.Destinations = nil, nil, nil, nil, nil
 	}
@@ -292,6 +294,7 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 		}
 		current.Checkout = &checkoutAccess{Revision: &registration.Revision, GuestEnabled: cs.GuestEnabled}
 		if services.From(ctx).ConfiguratorState(ctx) == customization.Ready {
+			current.MockupEnabled = &cs.MockupEnabled
 			current.ArtworkRequired = &cs.ArtworkRequired
 			current.QuantityLayout = cs.QuantityLayout
 		}

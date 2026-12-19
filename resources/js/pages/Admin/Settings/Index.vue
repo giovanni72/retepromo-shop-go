@@ -55,6 +55,7 @@ type Presentation = {
 };
 type Settings = {
     artwork_required?: boolean;
+    mockup_enabled?: boolean;
     quantity_layout?: 'swatches' | 'table';
     identity?: Identity;
     presentation?: Presentation;
@@ -102,7 +103,7 @@ const sectors = [
         id: 'storefront',
         label: 'Vetrina',
         visible: !!props.current.presentation,
-        fields: ['presentation', 'languages', 'configurator', 'artwork_required', 'quantity_layout'],
+        fields: ['presentation', 'languages', 'configurator', 'artwork_required', 'mockup_enabled', 'quantity_layout'],
     },
     { id: 'taxes', label: 'Fiscalità', visible: !!props.current.taxes, fields: ['taxes'] },
     { id: 'checkout', label: 'Checkout', visible: !!props.current.destinations, fields: ['checkout', 'destinations'] },
@@ -129,11 +130,15 @@ const enhanced = ref(false);
 onMounted(() => (enhanced.value = true));
 const error = (key: string) => props.issues?.[key]?.[0];
 const configurator = useTemplateRef('configurator');
+const mockupEnabled = ref(draft.mockup_enabled);
+const mockupChanged = computed(() => mockupEnabled.value !== props.current.mockup_enabled);
 const artworkRequired = ref(draft.artwork_required);
 const quantityLayout = ref(draft.quantity_layout);
 const artworkChanged = computed(() => artworkRequired.value !== props.current.artwork_required);
 const layoutChanged = computed(() => quantityLayout.value !== props.current.quantity_layout);
-const saveConfigurator = computed(() => props.allowGeneral && !stale && (artworkChanged.value || layoutChanged.value));
+const saveConfigurator = computed(
+    () => props.allowGeneral && !stale && (artworkChanged.value || layoutChanged.value || mockupChanged.value),
+);
 const checkingConfigurator = ref(false);
 
 async function submitSettings(event: SubmitEvent) {
@@ -313,6 +318,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
         <input type="hidden" name="section" :value="selectedTab" />
         <template v-if="saveConfigurator">
             <input type="hidden" name="configurator_version" :value="modulePage.props.configuratorViews?.digest" />
+            <input v-if="mockupChanged" type="hidden" name="mockup_enabled" :value="String(mockupEnabled)" />
             <input v-if="artworkChanged" type="hidden" name="artwork_required" :value="String(artworkRequired)" />
             <input v-if="layoutChanged" type="hidden" name="quantity_layout" :value="quantityLayout" />
         </template>
@@ -443,6 +449,8 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                         view="artwork"
                         :data="{
                             required: artworkRequired,
+                            mockupEnabled,
+                            onMockupChange: (value: boolean) => (mockupEnabled = value),
                             quantityLayout,
                             onArtworkChange: (value: boolean) => (artworkRequired = value),
                             onLayoutChange: (value: Settings['quantity_layout']) => (quantityLayout = value),

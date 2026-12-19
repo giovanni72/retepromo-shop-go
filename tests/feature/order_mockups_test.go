@@ -1,0 +1,190 @@
+package feature_test
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/factory"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/mailtest"
+	"go.laravel.com/webtest"
+
+	"app/database/factories"
+	"app/models"
+	"app/modules/product-configurator/mockups"
+	"app/services"
+	"app/support/checkout"
+	"app/tests"
+)
+
+func TestOrderMockupReview(t *testing.T) {
+	env := laraveltest.Env(map[string]string{"APP_URL": "https://shop.example.test", "MAIL_MAILER": "smtp", "MAIL_HOST": "smtp.example.test", "MAIL_PORT": "465", "MAIL_ENCRYPTION": "tls"})
+	shop := tests.New(t, env)
+	admin := tests.AdminOnSharedDatabase(t, shop, env)
+	shop.Get("/mockup?version=unknown").AssertNotFound()
+	useRulesSocket(t, shop, admin)
+	outgoing := mailtest.New(admin)
+	staff := mailtest.New(shop)
+	ctx := shop.Context()
+	if _, err := checkout.SettingsTable.WhereEq("id", 1).Update(ctx, db.Values{"notification_recipients": db.NewJSON([]string{"staff@example.test"})}); err != nil {
+		t.Fatal(err)
+	}
+	insert := func(cart int, lines []any) string {
+		t.Helper()
+		id, err := checkout.Orders.InsertGetID(ctx, db.Values{"cart_id": cart, "cart_revision": 1, "gross_cents": 100, "created_at": time.Now(), "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "awaiting"),
+			"snapshot": db.NewJSON(map[string]any{"email": "client@example.test", "lines": lines})})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf("/admin/orders/%d", id)
+	}
+	neutral := insert(1, []any{map[string]any{"configuration_id": "neutral"}})
+	order := insert(2, []any{map[string]any{}, map[string]any{"prints": []any{map[string]any{}}}})
+	endpoint := order + "/mockup"
+	admin.Get(endpoint + "/1").AssertRedirect("/admin/login")
+	withRulesVersion(admin.NewBrowser()).ActingAs(new(admin.Create(factories.User))).PostJSON(endpoint, map[string]any{"action": "send"}).AssertForbidden()
+	admin = withRulesVersion(admin).ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	state := func(want string) { t.Helper(); admin.Get(order).AssertOK().AssertProp("mockup.state", want) }
+	admin.Get(neutral).AssertProp("mockup.state", "none")
+	state("to_prepare")
+	admin.Get("/admin/orders?sort=created&dir=desc").AssertProp("orders.data.0.mockup_state", "to_prepare")
+	data := func(version int) map[string]any {
+		return map[string]any{"action": "send", "version": version, "revision": 0}
+	}
+	admin.PostJSON(endpoint, data(0)).AssertUnprocessable()
+	form := url.Values{"action": {"upload"}, "version": {"0"}, "revision": {"0"}, "caption": {"Fronte"}}
+	admin.WithHeader("Accept", "application/json").Upload(endpoint, form, webtest.File{Field: "file", Name: "fake.pdf", Content: []byte("not pdf")}).AssertUnprocessable()
+	for _, broken := range []webtest.File{
+		{Field: "file", Name: "troncato.pdf", Content: []byte("%PDF-1.7\n")},
+		{Field: "file", Name: "troncato.png", Content: []byte("\x89PNG\r\n\x1a\n")},
+	} {
+		admin.WithHeader("Accept", "application/json").Upload(endpoint, form, broken).AssertUnprocessable().AssertInvalid("mockup")
+	}
+	form.Set("caption", "Testo\x00non valido")
+	admin.WithHeader("Accept", "application/json").Upload(endpoint, form, webtest.FakeImage("file", "logo.png", 2, 2)).AssertUnprocessable().AssertInvalid("mockup")
+	form.Set("caption", "Fronte")
+	admin.Upload(endpoint, form, webtest.FakeImage("file", "logo.png", 2, 2)).AssertRedirect(order)
+	file := fmt.Sprint(admin.Get(order).Prop[int64]("mockup.files.0.id"))
+	admin.Get(endpoint + "/" + file).AssertOK()
+	const roles = "/admin/settings/roles"
+	admin.PostJSON(roles, map[string]any{"name": "Lettore ordini", "permissions": []string{"orders.read"}}).AssertRedirect(roles)
+	role := catalogID(t, admin, "admin_roles", "name", "Lettore ordini")
+	user := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
+	}))
+	reader := withRulesVersion(admin.NewBrowser()).ActingAs(&user)
+	reader.Get("/admin/module-assets/product-configurator/" + services.From(admin.Context()).ConfiguratorViews().Digest + "/current").AssertOK()
+	reader.Get(endpoint + "/" + file).AssertOK()
+	reader.PostJSON(endpoint, data(1)).AssertForbidden()
+	disabled := tests.AdminOnSharedDatabase(t, shop)
+	useRulesSocket(t, disabled)
+	disabled = withRulesVersion(disabled).ActingAs(new(disabled.Create(factories.User.State(factories.Admin))))
+	disabled.PostJSON(endpoint, data(1)).AssertUnprocessable()
+	admin.Get(order).AssertProp("mockup.version", 1).AssertProp("mockup.state", "to_prepare")
+	admin.Get(neutral + "/mockup/" + file).AssertNotFound()
+	admin.PostJSON(endpoint, data(0)).AssertUnprocessable()
+	invite := func(version int) string {
+		t.Helper()
+		admin.PostJSON(endpoint, data(version)).AssertRedirect(order)
+		sent := outgoing.Sent[mockups.Message]()
+		if len(sent) == 0 {
+			t.Fatal("invio mockup mancante")
+		}
+		last := sent[len(sent)-1]
+		if !last.HasTo("client@example.test") {
+			t.Fatal("destinatario errato")
+		}
+		return strings.TrimPrefix(last.Mailable.URL, "https://shop.example.test")
+	}
+	link := invite(1)
+	state("awaiting_confirmation")
+	shop.Get(link).AssertOK().AssertSee("logo.png").AssertSee("Fronte").
+		AssertHeader("Cache-Control", "no-store").AssertHeader("Referrer-Policy", "no-referrer").AssertHeader("X-Frame-Options", "DENY")
+	download := strings.Replace(link, "/mockup?", "/mockup/files/"+file+"?", 1)
+	shop.Get(download).AssertOK()
+	const settings = "/admin/settings"
+	initial := admin.Get(settings).AssertProp("current.mockup_enabled", true)
+	toggle := func(enabled bool) {
+		t.Helper()
+		admin.Post(settings, url.Values{"_method": {"PUT"}, "section": {"storefront"}, "configurator_version": {initial.Prop[string]("configuratorViews.digest")}, "mockup_enabled": {fmt.Sprint(enabled)}}).AssertRedirect(settings + "?section=storefront")
+		admin.Get(settings).AssertProp("current.mockup_enabled", enabled)
+	}
+	reader.PutJSON(settings+"/artwork", map[string]any{"mockup_enabled": false}).AssertForbidden()
+	toggle(false)
+	admin.Get(order).AssertOK().AssertProp("mockup", nil)
+	admin.Get("/admin/orders?mockup=revision").AssertProp("mockupEnabled", false).AssertProp("orders.total", 2).AssertPropMissing("orders.data.0.mockup_state")
+	admin.Get(endpoint + "/" + file).AssertNotFound()
+	admin.PostJSON(endpoint, data(2)).AssertNotFound()
+	shop.Get(link).AssertStatus(410)
+	shop.Get(download).AssertNotFound()
+	shop.Post(link, url.Values{"decision": {"confirmed"}}).AssertStatus(410)
+	outgoing.AssertSentTimes[mockups.Message](1)
+	staff.AssertNothingSent()
+	paused := insert(3, []any{map[string]any{"prints": []any{map[string]any{}}}})
+	admin.AssertDatabaseCount("order_mockups", 2)
+	toggle(true)
+	admin.Get(paused).AssertOK().AssertProp("mockup", nil)
+	state("awaiting_confirmation")
+	shop.Get(download).AssertOK()
+	pending := db.Table("order_mockups").WhereEq("state", "awaiting_confirmation")
+	expires, err := pending.Value[time.Time](ctx, "expires_at")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if delta := expires.Sub(shop.Now()); delta < 7*24*time.Hour-time.Minute || delta > 7*24*time.Hour+time.Minute {
+		t.Fatalf("durata link inattesa: %v", delta)
+	}
+	if _, err := pending.Update(ctx, db.Values{"expires_at": shop.Now().Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(link).AssertStatus(410)
+	shop.Get(download).AssertNotFound()
+	shop.Post(link, url.Values{"decision": {"confirmed"}}).AssertStatus(410)
+	if _, err := pending.Update(ctx, db.Values{"expires_at": expires}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Post(link, url.Values{"decision": {"revision"}, "notes": {"no"}}).AssertStatus(422)
+	shop.Post(link, url.Values{"decision": {"revision"}, "notes": {"Spostare a destra"}}).AssertOK()
+	state("revision")
+	admin.Get("/admin/orders?mockup=revision").AssertProp("orders.total", 1).AssertProp("orders.data.0.mockup_state", "revision")
+	admin.Get("/admin/orders?mockup=bad").AssertUnprocessable()
+	admin.Get(order).AssertProp("mockup.notes", "Spostare a destra")
+	confirm := url.Values{"decision": {"confirmed"}}
+	shop.Post(link, confirm).AssertStatus(410)
+	shop.Get(download).AssertNotFound()
+	link = invite(3)
+	next := invite(4)
+	shop.Get(link).AssertStatus(410)
+	shop.Post(next, confirm).AssertOK().AssertSee("Mockup confermato")
+	shop.Post(next, confirm).AssertStatus(410)
+	state("confirmed")
+	admin.PostJSON(endpoint, data(6)).AssertUnprocessable()
+	staff.AssertSentTimes[mockups.Message](2)
+	admin.PostJSON(endpoint, map[string]any{"action": "reopen", "version": 6, "revision": 0}).AssertRedirect(order)
+	link = invite(7)
+	admin.PostJSON(endpoint, map[string]any{"action": "remove", "file_id": file, "version": 8, "revision": 0}).AssertRedirect(order)
+	shop.Get(link).AssertStatus(410)
+	state("to_prepare")
+	admin.PostJSON(endpoint, data(9)).AssertUnprocessable()
+	form.Set("version", "9")
+	admin.Upload(endpoint, form, webtest.FakeImage("file", "new.png", 2, 2)).AssertRedirect(order)
+	form.Set("version", "10")
+	admin.Upload(endpoint, form, webtest.File{Field: "file", Name: "retro.pdf", Content: []byte("%PDF-1.7\nRetro\n%%EOF\n")}).AssertRedirect(order)
+	link = invite(11)
+	shop.Get(link).AssertOK().AssertSee("new.png").AssertSee("retro.pdf")
+	if _, err := checkout.Orders.WhereEq("cart_id", 2).Update(ctx, db.Values{"status": "cancelled", "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "cancelled"), "status_revision": 1}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Post(link, confirm).AssertStatus(410)
+	shop.Get(link).AssertStatus(410)
+	admin.PostJSON(endpoint, data(12)).AssertNotFound()
+	if _, err := checkout.Orders.WhereEq("cart_id", 2).Update(ctx, db.Values{"commercial_revision": 1, "status": "placed", "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "awaiting"), "status_revision": 2}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Post(link, confirm).AssertStatus(410)
+	admin.Get(order).AssertProp("mockup.version", 0).AssertProp("mockup.revision", 1).AssertProp("mockup.files", []any{})
+}

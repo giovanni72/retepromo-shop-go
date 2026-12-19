@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="it">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Mockup ordine {{.Reference}}</title>
+        <style>
+            body {
+                background: #f3f6f7;
+                color: #183346;
+                font: 1rem/1.55 system-ui;
+                margin: 0;
+            }
+            main {
+                max-width: 38rem;
+                margin: 5vh auto;
+                background: white;
+                padding: clamp(1rem, 5vw, 3rem);
+                border-radius: 1rem;
+                overflow-wrap: anywhere;
+            }
+            h1 {
+                line-height: 1.2;
+                font-size: 1.6rem;
+            }
+            a {
+                color: #006961;
+                font-weight: 600;
+            }
+            section {
+                padding: 1rem 0;
+                border-top: 1px solid #dfe7ea;
+            }
+            textarea {
+                width: 100%;
+                box-sizing: border-box;
+                font: inherit;
+                padding: 0.6rem;
+                margin: 0.5rem 0;
+                border-radius: 0.5rem;
+            }
+            button {
+                color: white;
+                background: #006961;
+                padding: 0.75rem 1rem;
+                border-radius: 0.5rem;
+                font: inherit;
+                border: none;
+                cursor: pointer;
+            }
+            form {
+                margin: 1rem 0;
+            }
+            form + form button {
+                background: #24465b;
+            }
+            [role='alert'] {
+                color: #a32222;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>Mockup {{if .Reference}}ordine {{.Reference}}{{end}}</h1>
+            {{if .Message}}
+            <p>{{.Message}}</p>
+            {{else}}
+            <p>Scarica tutti i file e controlla testi, colori e posizione della stampa prima di confermare.</p>
+            {{range .Files.V}}
+            <section>
+                <a href="/mockup/files/{{.ID}}?version={{$.Token}}">Scarica {{.Filename}}</a> {{if .Caption}}
+                <div>{{.Caption}}</div>
+                {{end}}
+            </section>
+            {{end}}
+            <form method="post">
+                <input type="hidden" name="_token" value="{{.CSRF}}" />
+                <button name="decision" value="confirmed">Confermo il mockup</button>
+            </form>
+            <form method="post">
+                <label for="notes">Vuoi cambiare qualcosa? Descrivi le modifiche.</label>
+                {{if .Error}}
+                <p role="alert">{{.Error}}</p>
+                {{end}}
+                <textarea id="notes" name="notes" minlength="5" maxlength="2000" rows="4" required>{{.Input}}</textarea>
+                <input type="hidden" name="_token" value="{{.CSRF}}" />
+                <button name="decision" value="revision">Chiedi una revisione</button>
+            </form>
+            {{end}}
+        </main>
+    </body>
+</html>

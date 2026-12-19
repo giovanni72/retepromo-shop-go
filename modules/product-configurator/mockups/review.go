@@ -1,0 +1,131 @@
+package mockups
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	_ "embed"
+	"html/template"
+	"mime"
+	"strings"
+	"unicode/utf8"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+)
+
+//go:embed review.html
+var markup string
+var review = template.Must(template.New("mockup").Parse(markup))
+
+type page struct {
+	Proposal
+	Token, CSRF, Message, Error, Input string
+}
+
+func render(data page, status int) *web.Response {
+	var buf bytes.Buffer
+	if err := review.Execute(&buf, data); err != nil {
+		return web.Fail(err)
+	}
+	return web.HTML(buf.String()).WithStatus(status).
+		WithHeader("X-Frame-Options", "DENY").
+		WithHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+}
+
+func unavailable(err error) *web.Response {
+	if db.IsNotFound(err) {
+		return render(page{Message: "Proposta non disponibile. Il link potrebbe essere sospeso, scaduto, sostituito o già utilizzato. Contatta il negozio per assistenza."}, 410)
+	}
+	return web.Fail(err)
+}
+
+func Show(r *web.Request) *web.Response {
+	return present(r, "", "")
+}
+
+func present(r *web.Request, issue, input string) *web.Response {
+	token := r.URL.Query().Get("version")
+	p, err := offered(r, proposals(), token).First[Proposal](db.Writer(r))
+	if err != nil {
+		return unavailable(err)
+	}
+	status := 200
+	if issue != "" {
+		status = 422
+	}
+	return render(page{Proposal: p, Token: token, CSRF: r.Session().Token(), Error: issue, Input: input}, status)
+}
+
+func Respond(r *web.Request) *web.Response {
+	var input struct {
+		Decision string `json:"decision"`
+		Notes    string `json:"notes"`
+	}
+	if err := r.BindInto(&input); err != nil {
+		return web.Fail(err)
+	}
+	state, message := "confirmed", "Mockup confermato"
+	notes := ""
+	switch input.Decision {
+	case "confirmed":
+	case "revision":
+		notes = strings.TrimSpace(input.Notes)
+		if n := utf8.RuneCountInString(notes); n < 5 || n > 2000 || strings.ContainsRune(notes, 0) {
+			return present(r, "Descrivi le modifiche con un testo da 5 a 2000 caratteri.", notes)
+		}
+		state, message = "revision", "Revisione richiesta"
+	default:
+		return web.Abort(422)
+	}
+	var p Proposal
+	err := db.Transaction(r, func(ctx context.Context) error {
+		if err := lockEnabled(ctx); err != nil {
+			return err
+		}
+		var err error
+		p, err = offered(ctx, proposals(), r.URL.Query().Get("version")).LockForUpdate().First[Proposal](ctx)
+		if err != nil {
+			return err
+		}
+		if p.ExpiresAt == nil || !p.ExpiresAt.After(date.Now(ctx)) {
+			return sql.ErrNoRows
+		}
+		return p.record(ctx, "Cliente", strings.TrimSpace(message+" "+notes), state, "", notes)
+	})
+	if err != nil {
+		return unavailable(err)
+	}
+	p.notify(r, strings.TrimSpace(message+" "+notes))
+	return render(page{Proposal: p, Message: message + ". Grazie, abbiamo registrato la tua risposta."}, 200)
+}
+
+func Download(r *web.Request) *web.Response {
+	id, err := r.PathInt("file")
+	if err != nil {
+		return web.Fail(err)
+	}
+	q := current().Join("order_mockup_files AS f", "f.order_id", "=", "m.order_id").
+		WhereColumn("f.revision", "=", "m.revision").WhereEq("f.id", id).Select("f.filename", "f.content")
+	if r.PathValue("order") != "" {
+		order, err := r.PathInt("order")
+		if err != nil {
+			return web.Fail(err)
+		}
+		q = q.WhereEq("m.order_id", order)
+	} else {
+		q = offered(r, q, r.URL.Query().Get("version"))
+	}
+	f, err := q.First[struct {
+		Filename string
+		Content  []byte
+	}](db.Writer(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	res := web.Text("")
+	res.Body = f.Content
+	return res.WithHeader("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Filename})).
+		WithHeader("Content-Type", "application/octet-stream").WithHeader("X-Content-Type-Options", "nosniff").WithHeader("Cache-Control", "private, no-store")
+}

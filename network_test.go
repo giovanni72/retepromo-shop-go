@@ -551,6 +551,12 @@ func TestShopNetwork(t *testing.T) {
 	tenant, err := pgx.Connect(ctx, tenantURL.String())
 	check(err)
 	defer tenant.Close(ctx)
+	var tenantMockups, centralMockups bool
+	check(tenant.QueryRow(ctx, "UPDATE shop_checkout_settings SET mockup_enabled=false WHERE id=1 RETURNING mockup_enabled").Scan(&tenantMockups))
+	check(db.QueryRow(ctx, "SELECT mockup_enabled FROM shop_checkout_settings WHERE id=1").Scan(&centralMockups))
+	if tenantMockups || !centralMockups {
+		t.Fatal("lo stato mockup deve essere indipendente per negozio")
+	}
 	var configured bool
 	check(tenant.QueryRow(ctx, `SELECT EXISTS(SELECT FROM store_identity WHERE name='Nuovo' AND primary_locale='en' AND english_enabled AND italian_enabled)
  AND EXISTS(SELECT FROM users WHERE name='Mario Rossi' AND email='owner@uno.test' AND admin_locale='en')
@@ -743,9 +749,15 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_17_000120_observe_cart_tiers",
 		"2026_12_17_000121_price_display",
 		"2026_12_19_000122_print_lists",
+		"2026_12_19_000123_order_mockups",
+		"2026_12_19_000124_mockup_setting",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+ALTER TABLE shop_checkout_settings DROP COLUMN mockup_enabled;
+DROP TRIGGER create_order_mockup ON shop_orders;
+DROP FUNCTION create_order_mockup(), initial_mockup_state(jsonb);
+DROP TABLE order_mockup_files, order_mockups;
 ALTER TABLE print_combinations DROP COLUMN list_id;
 DROP TABLE print_list_prices, print_lists;
 ALTER TABLE catalog_tax_settings DROP COLUMN price_display;

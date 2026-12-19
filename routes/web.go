@@ -3,6 +3,7 @@ package routes
 import (
 	"app/handlers/admin/shops"
 	"app/handlers/moduleassets"
+	"app/modules/product-configurator/mockups"
 	"app/services"
 	"net/http"
 
@@ -137,7 +138,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Put("/settings/roles/{role}", roles.Update).Middleware(adminaccess.RequireAny(adminaccess.RolesWrite))
 			route.Delete("/settings/roles/{role}", roles.Destroy).Middleware(adminaccess.RequireAny(adminaccess.RolesWrite))
 			route.Get("/components", components.Index).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("components")
-			route.Get("/module-assets/product-configurator/{digest}/{file}", moduleassets.Admin).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead, adminaccess.ProductsRead, adminaccess.SettingsRead))
+			route.Get("/module-assets/product-configurator/{digest}/{file}", moduleassets.Admin).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead, adminaccess.OperationsRead, adminaccess.ProductsRead, adminaccess.SettingsRead))
 			route.Middleware(web.MiddlewareFunc(localManagement)).Group(func(route *routing.Router) {
 				route.Get("/modules", modules.Index).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("modules")
 				route.Post("/modules/operations", moduleoperations.Store).
@@ -234,6 +235,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Put("/orders/drafts/{draft}", orderdrafts.Update).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Delete("/orders/drafts/{draft}", orderdrafts.Destroy).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Post("/orders/drafts/{draft}/publication", orderdrafts.Publish).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Get("/orders/{order}/mockup/{file}", mockups.Download).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead), web.MiddlewareFunc(requireConfigurator))
+			route.Post("/orders/{order}/mockup", mockups.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), web.MiddlewareFunc(requireConfigurator), middleware.ThrottlePerMinute(30).WithBucket("admin-mockup")).Limits(web.Limits{Uploads: media.MaxDocumentBytes + 64<<10, Files: 1})
 			route.Get("/orders/{order}/artwork/{file}", orders.DownloadArtwork).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
 			route.Get("/orders/{order}", orders.Show).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead)).Name("orders.show")
 			route.Post("/orders/{order}/events", orders.StoreEvent).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))

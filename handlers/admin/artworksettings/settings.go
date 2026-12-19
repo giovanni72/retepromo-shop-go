@@ -14,8 +14,9 @@ import (
 )
 
 type Input struct {
-	Required *bool   `json:"artwork_required"`
-	Layout   *string `json:"quantity_layout"`
+	MockupEnabled *bool   `json:"mockup_enabled"`
+	Required      *bool   `json:"artwork_required"`
+	Layout        *string `json:"quantity_layout"`
 }
 
 func Update(r *web.Request) *web.Response {
@@ -42,6 +43,9 @@ func Save(ctx context.Context, input Input) error {
 			return catalog.Invalid("quantity_layout", "Scegli un layout valido per le quantità.")
 		}
 		values["quantity_layout"] = *input.Layout
+	}
+	if input.MockupEnabled != nil {
+		values["mockup_enabled"] = *input.MockupEnabled
 	}
 	if input.Required != nil {
 		values["artwork_required"] = *input.Required

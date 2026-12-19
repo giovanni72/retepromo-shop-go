@@ -8,11 +8,14 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/modules/product-configurator/mockups"
+	"app/services"
 	"app/support/catalog"
 	"app/support/checkout"
 )
@@ -108,7 +111,16 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Orders/Show", inertia.Props{"artworks": artworks, "order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
+	var mockup *mockups.Proposal
+	if settings.MockupEnabled && services.From(r).ConfiguratorViews() != nil {
+		proposal, err := mockups.ForOrder(r, id, order.CommercialRevision)
+		if err == nil {
+			mockup = &proposal
+		} else if !db.IsNotFound(err) {
+			return web.Fail(err)
+		}
+	}
+	return inertia.Render("Admin/Orders/Show", inertia.Props{"mockup": mockup, "artworks": artworks, "order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
 		"paymentReference": paymentReference, "paymentIssue": paymentIssue, "paymentAttempt": attempt,
 		"onlineRefund": refund, "refundIssue": refundIssue, "canRefund": canRefund,
 		"manualPayment":  manualPayment,

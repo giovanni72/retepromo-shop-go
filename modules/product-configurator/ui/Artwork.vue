@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import FormSelect from '@/components/FormSelect.vue';
+import FormSwitch from '@/components/FormSwitch.vue';
 import Card from '@/components/Card.vue';
 
 defineProps<{
     required: boolean;
+    mockupEnabled?: boolean;
     quantityLayout?: string;
     allowGeneral: boolean;
     stale: boolean;
@@ -11,6 +13,7 @@ defineProps<{
     artworkError?: string;
 }>();
 const emit = defineEmits<{
+    mockupChange: [value: boolean];
     artworkChange: [value: boolean];
     layoutChange: [value: string];
 }>();
@@ -44,5 +47,19 @@ const emit = defineEmits<{
             :error="artworkError"
             :disabled="!allowGeneral || stale"
         />
+        <div v-if="mockupEnabled !== undefined" class="border-t border-zinc-200 pt-3">
+            <FormSwitch
+                id="mockup-enabled"
+                label="Gestione mockup degli ordini"
+                :model-value="mockupEnabled"
+                :disabled="!allowGeneral || stale"
+                aria-describedby="mockup-help"
+                @update:model-value="emit('mockupChange', $event)"
+            />
+            <p id="mockup-help" class="text-sm text-zinc-600">
+                Abilita le proposte grafiche, l’invio al cliente e le richieste di revisione. Se disattivi la gestione,
+                i link vengono sospesi e lo storico resta disponibile alla riattivazione.
+            </p>
+        </div>
     </Card>
 </template>
