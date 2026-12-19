@@ -50,3 +50,18 @@ Binario Linux di tests/feature con -test.v e -test.count=101, selezionando con -
 | TestConfiguredQuoteAppliesDestinationTaxToNetPrintAndGoods | 100 | 50 | 60 | 70 | 80 |
 
 **Audit.** Tutte le 505 esecuzioni di primo livello sono passate. La prova [mockup](../../tests/feature/order_mockups_test.go) copre invio, nuove versioni, conferma, link superati, riapertura, rimozione e cambio della revisione commerciale. La parità col catalogo è lo scenario più lungo ma comprende anche le condizioni di indisponibilità simulate. Nessuna deduzione sui tempi percepiti da questi test.
+
+## D5 · Carico misto su Ubuntu
+
+Cinque minuti continuativi. Vetrina su loopback con pool 4, GOMAXPROCS=2 e sei client con il mix D3. In parallelo quattro processi Linux ripetono in blocchi da dieci i casi elencati sotto. Ogni processo usa una base di test distinta sullo stesso PostgreSQL. Il test di coda accoda due messaggi, esegue queue:work fino a svuotamento e verifica consegne simulate e assenza di job falliti. Il test di import verifica ripresa e deduplicazione delle ricevute. Una sessione preliminare per processo è esclusa e tutti i blocchi avviati entro il termine sono inclusi.
+
+| Scenario | Casi | P50 ms | P95 ms | P99 ms | Max ms |
+|---|---:|---:|---:|---:|---:|
+| TestOrderMockupReview | 1390 | 210 | 270 | 280 | 310 |
+| TestCatalogSourceImportResumesAndDeduplicatesUsingSourceReceipts | 4990 | 60 | 90 | 90 | 120 |
+| TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce | 1760 | 160 | 220 | 240 | 310 |
+| TestSharedWorkerDeliversAdminAndShopMail | 12170 | 20 | 50 | 60 | 70 |
+
+**Audit.** 20.310 scenari completati, nessun blocco fallito. In parallelo la vetrina ha servito 217.533 richieste valide senza errori, 725,1 req/s, P50 7,92 ms, P95 13,20 ms e P99 16,83 ms. In 60 rilevazioni ogni circa cinque secondi il server web è passato da 36,5 MiB RSS dopo il primo intervallo a 37,6 MiB nell'ultimo, con massimo 38,8 MiB. Massimo di 13 connessioni client su tutto il cluster, 6 attive, esclusa la sonda. Durante la misura sono stati preparati anche il modulo Stripe e una sessione di test e sono stati copiati gli strumenti di ripristino.
+
+La prova misura la contesa di CPU e I/O sulla stessa macchina. Le transazioni di test sono annullate a fine scenario. Restano da validare la crescita dello storico, i lock su articoli condivisi, l'accumulo delle code in un singolo negozio e il carico di almeno un'ora sulla VPS prima di assegnare 50 negozi stabili.
