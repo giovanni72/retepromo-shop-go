@@ -130,3 +130,37 @@ func TestMediaQuotaPreflightsRenditionsAndAcquisition(t *testing.T) {
 	}
 	client.AssertDatabaseCount("media_files", 1)
 }
+
+func TestMediaQuotaRegenerationAndPurgeMatchPhysicalBytes(t *testing.T) {
+	root, env := quotaShop(t)
+	admin := tests.NewAdmin(t, env)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner).WithHeader("Accept", "application/json")
+	ctx := admin.Context()
+	img := webtest.FakeImage("image", "foto.png", 720, 480)
+	photo := admin.Upload(mediaFilesPath, nil, img).AssertStatus(201).JSON[media.File]()
+	used, err := mediaquota.Usage(ctx, root)
+	if err != nil || used <= int64(len(img.Content)) || used >= mediaquota.MiB-100 {
+		t.Fatal(used, err)
+	}
+	for range 2 {
+		if _, err := media.BackfillResponsive(ctx, photo.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	upload := func(size int64) *webtest.Response {
+		data := make([]byte, size)
+		copy(data, "%PDF-1.6")
+		return admin.Upload(mediaFilesPath, nil, webtest.File{Field: "file", Name: "manuale.pdf", Content: data})
+	}
+	upload(mediaquota.MiB - used + 1).AssertUnprocessable().AssertInvalid("file")
+	upload(mediaquota.MiB - used).AssertStatus(201)
+	url := fmt.Sprintf("%s/%d", mediaFilesPath, photo.ID)
+	admin.DeleteJSON(url, nil).AssertNoContent()
+	admin.PostJSON(url+"/purge", map[string]bool{"confirm": true}).AssertNoContent()
+	upload(used + 1).AssertUnprocessable().AssertInvalid("file")
+	upload(used).AssertStatus(201)
+	if size, err := mediaquota.Usage(ctx, root); err != nil || size != mediaquota.MiB {
+		t.Fatal(size, err)
+	}
+}

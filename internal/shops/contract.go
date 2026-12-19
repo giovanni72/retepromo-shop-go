@@ -150,5 +150,5 @@ func (n *Network) MediaUsage(ctx context.Context, domain, ref string) (int64, er
 		return 0, err
 	}
 	defer lock.Close()
-	return mediaquota.Usage(ctx, root)
+	return mediaquota.Recount(ctx, root)
 }

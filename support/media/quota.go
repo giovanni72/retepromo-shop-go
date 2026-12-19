@@ -35,33 +35,77 @@ func (c Copies) renditions(f File) []rendition {
 	return out
 }
 
-// Hold one shop's lock from accounting through the last atomic rename. Never
-// change existing renditions until the entire replacement fits.
+func lockMedia(ctx context.Context) (string, *os.File, error) {
+	if !laravel.ServicesOf[mediaScope](ctx).ManagedMedia() {
+		return "", nil, nil
+	}
+	disk, ok := config.From(ctx).Filesystems.Disks[Disk].(config.LocalDisk)
+	if !ok || !filepath.IsAbs(disk.Root) {
+		return "", nil, mediaquota.ErrPolicy
+	}
+	lock, err := mediaquota.Lock(ctx, disk.Root)
+	return disk.Root, lock, err
+}
+
+func invalidateUsage(ctx context.Context) error {
+	root, lock, err := lockMedia(ctx)
+	if err != nil || lock == nil {
+		return err
+	}
+	defer lock.Close()
+	return mediaquota.Invalidate(root)
+}
+
+func (f File) DeleteContent(ctx context.Context) error {
+	remove := func() error { return storage.Use(Disk).DeleteDirectory(ctx, f.StorageKey) }
+	root, lock, err := lockMedia(ctx)
+	if err != nil {
+		return err
+	}
+	if lock == nil {
+		return remove()
+	}
+	defer lock.Close()
+	size, err := mediaquota.Usage(ctx, filepath.Join(root, f.StorageKey))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return mediaquota.Apply(ctx, root, 0, -size, remove)
+}
+
+// Hold one shop's lock from accounting through the last atomic rename.
 func (f File) writeMedia(ctx context.Context, original io.Reader, copies Copies, clear bool) error {
 	files := copies.renditions(f)
-	if laravel.ServicesOf[mediaScope](ctx).ManagedMedia() {
-		disk, ok := config.From(ctx).Filesystems.Disks[Disk].(config.LocalDisk)
-		if !ok || !filepath.IsAbs(disk.Root) {
-			return mediaquota.ErrPolicy
-		}
-		lock, err := mediaquota.Lock(ctx, disk.Root)
-		if err != nil {
-			return err
-		}
-		defer lock.Close()
-		limit, err := mediaquota.Limit(lock)
-		if err != nil {
-			return err
-		}
-		if limit > 0 {
-			if err := f.checkQuota(ctx, disk.Root, limit, files, original != nil, clear); err != nil {
-				return err
-			}
-			if original != nil {
-				original = &exactSource{source: original, remaining: f.ByteSize}
-			}
-		}
+	write := func() error { return f.publish(ctx, original, files, clear) }
+	root, lock, err := lockMedia(ctx)
+	if err != nil {
+		return err
 	}
+	if lock == nil {
+		return write()
+	}
+	defer lock.Close()
+	limit, err := mediaquota.Limit(lock)
+	if err != nil {
+		return err
+	}
+	if limit == 0 {
+		return write()
+	}
+	delta, err := f.mediaDelta(ctx, root, files, original != nil, clear)
+	if err != nil {
+		return err
+	}
+	if original != nil {
+		original = &exactSource{source: original, remaining: f.ByteSize}
+	}
+	return mediaquota.Apply(ctx, root, limit, delta, write)
+}
+
+func (f File) publish(ctx context.Context, original io.Reader, files []rendition, clear bool) error {
 	disk := storage.Use(Disk)
 	if clear {
 		if err := disk.DeleteDirectory(ctx, f.StorageKey+"/responsive-v1"); err != nil {
@@ -79,18 +123,18 @@ func (f File) writeMedia(ctx context.Context, original io.Reader, copies Copies,
 	return nil
 }
 
-func (f File) checkQuota(ctx context.Context, root string, limit int64, files []rendition, adding, clear bool) error {
+func (f File) mediaDelta(ctx context.Context, root string, files []rendition, adding, clear bool) (int64, error) {
 	var delta int64
 	if adding {
 		if f.ByteSize < 1 || f.ByteSize > MaxDocumentBytes {
-			return ErrFileSize
+			return 0, ErrFileSize
 		}
 		delta = f.ByteSize
 	}
 	if clear {
 		bytes, e := mediaquota.Usage(ctx, filepath.Join(root, f.StorageKey, "responsive-v1"))
 		if e != nil && !os.IsNotExist(e) {
-			return mediaquota.ErrPolicy
+			return 0, mediaquota.ErrPolicy
 		}
 		delta -= bytes
 	}
@@ -101,24 +145,15 @@ func (f File) checkQuota(ctx context.Context, root string, limit int64, files []
 			if e == nil && info.Mode().IsRegular() {
 				size -= info.Size()
 			} else if !os.IsNotExist(e) {
-				return mediaquota.ErrPolicy
+				return 0, mediaquota.ErrPolicy
 			}
 		}
 		files[i].delta = size
 		delta += size
 	}
-	if delta > 0 {
-		used, e := mediaquota.Usage(ctx, root)
-		if e != nil {
-			return mediaquota.ErrPolicy
-		}
-		if delta > limit-used {
-			return mediaquota.ErrFull
-		}
-	}
 	// Write shrinking replacements first, so even an interrupted batch fits.
 	slices.SortFunc(files, func(a, b rendition) int { return cmp.Compare(a.delta, b.delta) })
-	return nil
+	return delta, nil
 }
 
 // Reject a stream that differs from its inspected length, before publication.

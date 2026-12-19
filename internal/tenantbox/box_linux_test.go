@@ -35,11 +35,11 @@ func TestShopSandbox(t *testing.T) {
 		if limit, err := mediaquota.Limit(lock); err != nil || limit != mediaquota.MiB {
 			t.Fatal(limit, err)
 		}
+		if err := mediaquota.Apply(t.Context(), path, mediaquota.MiB, 2, func() error { return os.WriteFile(filepath.Join(path, "ready"), []byte("ok"), 0600) }); err != nil {
+			t.Fatal(err)
+		}
 		if mediaquota.Set(lock, 0) == nil {
 			t.Fatal("quota modificabile dal negozio")
-		}
-		if err := os.WriteFile(filepath.Join(path, "ready"), []byte("ok"), 0600); err != nil {
-			t.Fatal(err)
 		}
 		for i := 0; i < 200; i++ {
 			if _, err := os.Stat(filepath.Join(path, "done")); err == nil {
@@ -70,7 +70,7 @@ func TestShopSandbox(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestShopSandbox$")
 	cmd.Env = []string{"BOX_MARKER=" + marker, "READ_FILE=" + read, "WRITE_DIR=" + write, fmt.Sprintf("HOST_PID=%d", os.Getpid())}
 	cmd.Stderr, cmd.Stdout = os.Stderr, os.Stdout
-	if err := (Limits{MemoryMiB: 128, CPUs: 1}).Wrap(cmd, Files{Read: []string{read, mediaquota.Directory(write)}, Write: []string{write}}); err != nil {
+	if err := (Limits{MemoryMiB: 128, CPUs: 1}).Wrap(cmd, Files{Read: []string{read, mediaquota.Directory(write)}, Write: []string{write, mediaquota.CounterPath(write)}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := cmd.Start(); err != nil {

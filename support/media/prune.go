@@ -14,6 +14,8 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+
+	"app/internal/mediaquota"
 )
 
 const pruneAge = 24 * time.Hour
@@ -131,6 +133,18 @@ func pruneStorageKey(ctx context.Context, root *os.Root, key string, registered 
 			return nil
 		}
 		registered := file.ID != 0
+		if !dryRun {
+			rootPath, lock, err := lockMedia(ctx)
+			if err != nil {
+				return err
+			}
+			if lock != nil {
+				defer lock.Close()
+				if err := mediaquota.Invalidate(rootPath); err != nil {
+					return err
+				}
+			}
+		}
 		before := report.Files
 		if err := pruneFiles(object, originals, registered, cutoff, dryRun, report); err != nil {
 			return err

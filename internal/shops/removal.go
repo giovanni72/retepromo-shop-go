@@ -114,6 +114,9 @@ func finishRemoval(ctx context.Context, conn *pgx.Conn, s Store, dir string) err
 	if err := os.RemoveAll(filepath.Join(dir, "media-quota")); err != nil {
 		return err
 	}
+	if err := os.Remove(filepath.Join(dir, "media-usage")); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	_ = os.Remove(dir) // Keep earlier migration backups.
 	tag, err := conn.Exec(ctx, "DELETE FROM public.managed_shops WHERE id=$1 AND domain=$2 AND removal=$3", s.ID, s.Domain, s.Removal)
 	if err != nil || tag.RowsAffected() != 1 {

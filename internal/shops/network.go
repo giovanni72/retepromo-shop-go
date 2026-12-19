@@ -717,6 +717,7 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 		}
 		_ = os.RemoveAll(filepath.Join(dir, "media"))
 		_ = os.RemoveAll(filepath.Join(dir, "media-quota"))
+		_ = os.Remove(filepath.Join(dir, "media-usage"))
 		if dirErr == nil {
 			_ = os.Remove(dir)
 		}

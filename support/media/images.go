@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"go.laravel.com/db"
-	"go.laravel.com/storage"
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
@@ -100,10 +99,6 @@ func (f File) Original() string {
 
 func (f File) Thumbnail() string {
 	return f.StorageKey + "/thumbnail.png"
-}
-
-func (f File) DeleteContent(ctx context.Context) error {
-	return storage.Use(Disk).DeleteDirectory(ctx, f.StorageKey)
 }
 
 func (f File) RemoveUnregistered(ctx context.Context) error {

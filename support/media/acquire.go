@@ -43,6 +43,12 @@ func Acquire(ctx context.Context, directory string, dryRun bool) (Acquisition, e
 	if err != nil {
 		return report, err
 	}
+	if !dryRun {
+		// Operators may have populated library outside the application.
+		if err := invalidateUsage(ctx); err != nil {
+			return report, err
+		}
+	}
 	err = fs.WalkDir(library.FS(), directory, func(relative string, entry fs.DirEntry, walkErr error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()

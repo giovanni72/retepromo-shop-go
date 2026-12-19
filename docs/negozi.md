@@ -527,6 +527,21 @@ per operazioni temporanee o interventi manuali.
 Il centrale rigenera `media-quota/limit` dal contratto all'avvio del negozio
 e lo aggiorna al cambio quota. Il processo isolato lo legge in sola lettura.
 In caso di errore di lettura le scritture si fermano. Verifica permessi e registro
-e riavvia la rete per riallineare il limite. Con quota positiva ogni aumento
-richiede una scansione dei file sotto lock del singolo negozio. Valuta il costo
-sugli import massivi. Aggiorna insieme centrale, processi web e worker.
+e riavvia la rete per riallineare il limite. Aggiorna insieme centrale, processi
+web e worker.
+
+Con quota positiva il primo aumento misura i file privati. Il contatore
+`media-usage`, esterno ai media e ai backup, conserva il totale per negozio.
+Le scritture successive aggiornano solo la differenza in byte sotto lo stesso
+lock della quota. La cancellazione definitiva misura la sola cartella eliminata.
+Il processo isolato può aggiornare il contatore ma il limite resta in sola lettura.
+
+Il contatore viene invalidato prima della modifica e riscritto solo a operazione
+riuscita. Dopo interruzioni, record danneggiati, riavvio del negozio, cambio
+quota, pulizia degli orfani o avvio di un’acquisizione dalla libreria, il primo
+aumento utile ricalcola il totale. Lo stesso avviene se cambia la data di modifica
+della directory principale o è passata un’ora dalla scansione.
+Le modifiche manuali nelle sottocartelle possono passare inosservate fino al
+ricalcolo. Dopo interventi esterni usa **Calcola spazio media** prima di riaprire
+le scritture. Il comando del pannello forza sempre una verifica completa e
+riallinea il contatore.

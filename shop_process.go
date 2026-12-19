@@ -286,7 +286,7 @@ func (p *shopProcess) mounts(run string) error {
 			return err
 		}
 	}
-	files := tenantbox.Files{Work: work, Read: []string{filepath.Join(work, "public"), shared, mediaquota.Directory(media)}, Write: []string{filepath.Dir(p.spec.Socket), media, journal}}
+	files := tenantbox.Files{Work: work, Read: []string{filepath.Join(work, "public"), shared, mediaquota.Directory(media)}, Write: []string{filepath.Dir(p.spec.Socket), media, journal, mediaquota.CounterPath(media)}}
 	if p.spec.Catalog != "" {
 		files.Read = append(files.Read, p.spec.Catalog)
 	}

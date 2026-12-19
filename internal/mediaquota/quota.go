@@ -58,12 +58,20 @@ func Init(ctx context.Context, root string, mib int64) error {
 		return err
 	}
 	defer lock.Close()
+	counter, err := openCounter(root, unix.O_WRONLY|unix.O_CREAT)
+	if err != nil {
+		return err
+	}
+	counter.Close()
 	return Set(lock, mib)
 }
 
 func Set(lock *os.File, mib int64) error {
 	if mib < 0 || mib > MaxMiB {
 		return ErrPolicy
+	}
+	if err := Invalidate(filepath.Join(filepath.Dir(lock.Name()), "media")); err != nil {
+		return err
 	}
 	file, err := os.CreateTemp(lock.Name(), ".pending-")
 	if err != nil {
