@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OrderDocuments, { type OrderDocument } from '../../../components/orders/OrderDocuments.vue';
 import { type OrderForms, useOrderForms } from '../../../composables/orderForms';
 import ModuleView from '@/components/ModuleView.vue';
 import type { Mockup } from '@/types/mockups';
@@ -85,6 +86,7 @@ const props = defineProps<{
         lines: { id: number; name: string; code: string; quantity: number; variant: string }[];
     }[];
     order: Order;
+    documents: OrderDocument[];
     events: Page<Event>;
     receiptStatus: string;
     receiptEnabled: boolean;
@@ -456,6 +458,13 @@ const canWrite = () => allowed('orders.write');
                 </div>
             </template>
         </OrderParties>
+        <OrderDocuments
+            admin
+            :files="documents"
+            :writable="canWrite()"
+            :revision="order.commercial_revision"
+            :endpoint="`/admin/orders/${order.id}/documents`"
+        />
         <Card title="Pagamento" icon="card">
             <dl class="grid gap-3 text-sm sm:grid-cols-3">
                 <div>

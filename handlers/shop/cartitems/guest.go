@@ -1,6 +1,7 @@
 package cartitems
 
 import (
+	"app/handlers/orderdocuments"
 	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -79,6 +80,10 @@ func GuestReceipt(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Shop/Orders/Show", inertia.Props{"order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
+	files, err := orderdocuments.Guest.List(r, order.Order)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Shop/Orders/Show", inertia.Props{"documents": files, "order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
 		"csrfToken": r.Session().Token()})
 }

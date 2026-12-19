@@ -1,6 +1,7 @@
 package orders
 
 import (
+	"app/handlers/orderdocuments"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -126,7 +127,11 @@ func Show(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	return inertia.Render("Admin/Orders/Show", inertia.Props{"mockup": mockup, "artworks": artworks, "order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
+	files, err := orderdocuments.Admin.List(r, order.Order)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Orders/Show", inertia.Props{"documents": files, "mockup": mockup, "artworks": artworks, "order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
 		"paymentReference": paymentReference, "paymentIssue": paymentIssue, "paymentAttempt": attempt,
 		"onlineRefund": refund, "refundIssue": refundIssue, "canRefund": canRefund,
 		"manualPayment":  manualPayment,

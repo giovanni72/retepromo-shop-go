@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OrderDocuments, { type OrderDocument } from '../../../components/orders/OrderDocuments.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -35,6 +36,7 @@ const page = usePage();
 
 const props = defineProps<{
     order: Order;
+    documents: OrderDocument[];
     guest?: boolean;
     onlinePayment?: OnlinePayment | null;
     onlineRefund?: OnlineRefund | null;
@@ -147,6 +149,12 @@ function printReceipt() {
                 text('Stampa riepilogo', 'Print order summary')
             }}</Button>
         </header>
+        <OrderDocuments
+            :files="documents"
+            :english="text('it', 'en') === 'en'"
+            :revision="order.commercial_revision"
+            :endpoint="receiptPath + '/documents'"
+        />
         <OrderProgress v-if="order.status !== 'cancelled'" :order="order" class="print:hidden" />
         <div class="receipt-columns grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div class="grid min-w-0 gap-6">

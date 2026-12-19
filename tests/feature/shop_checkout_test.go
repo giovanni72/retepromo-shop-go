@@ -2,6 +2,8 @@ package feature_test
 
 import (
 	"fmt"
+	"go.laravel.com/webtest"
+	neturl "net/url"
 	"strings"
 	"testing"
 	"time"
@@ -158,6 +160,23 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 	shop.NewBrowser().ActingAs(&stranger).Get(orderURL + "/pdf").AssertNotFound()
 	browser.Get(orderURL + "/pdf?version=999").AssertStatus(409)
 	adminOrder := fmt.Sprintf("/admin/orders/%d", id)
+	upload := adminOrder + "/documents"
+	dataDoc := neturl.Values{"revision": {"0"}, "kind": {"invoice"}}
+	fileDoc := webtest.File{Field: "file", Name: "fattura.pdf", Content: []byte("%PDF-1.7\nFattura\n%%EOF")}
+	admin.WithHeader("Accept", "application/json").Upload(upload, dataDoc, webtest.File{Field: "file", Name: "errore.pdf", Content: []byte("non pdf")}).AssertUnprocessable()
+	admin.Upload(upload, dataDoc, fileDoc).AssertRedirect(adminOrder)
+	internalID := admin.Get(adminOrder).Prop[int64]("documents.0.id")
+	admin.Get(fmt.Sprintf("%s/%d", upload, internalID)).AssertDownload("fattura.pdf")
+	browser.Get(fmt.Sprintf("%s/documents/%d", orderURL, internalID)).AssertNotFound()
+	dataDoc.Set("shared", "1")
+	dataDoc.Set("kind", "delivery")
+	admin.Upload(upload, dataDoc, fileDoc).AssertRedirect(adminOrder)
+	sharedID := browser.Get(orderURL).AssertPropMissing("documents.0.author").AssertPropMissing("documents.1").Prop[int64]("documents.0.id")
+	sharedURL := fmt.Sprintf("%s/documents/%d", orderURL, sharedID)
+	browser.Get(sharedURL).AssertDownload("fattura.pdf")
+	shop.NewBrowser().ActingAs(&stranger).Get(sharedURL).AssertNotFound()
+	admin.Delete(fmt.Sprintf("%s/%d", upload, sharedID)).AssertRedirect(adminOrder)
+	browser.Get(sharedURL).AssertNotFound()
 	lineID := admin.Get(adminOrder).AssertInertia("Admin/Orders/Show").AssertProp("order.status_revision", 0).
 		AssertProp("stockMovements.total", 1).AssertProp("stockMovements.data.0.kind", "debit").
 		AssertProp("stockMovements.data.0.quantity", 2).AssertProp("stockMovements.data.0.stock_after", 0).Prop[int64]("lineIds.0")

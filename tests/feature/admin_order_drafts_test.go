@@ -3,6 +3,8 @@ package feature_test
 import (
 	"context"
 	"fmt"
+	"go.laravel.com/webtest"
+	neturl "net/url"
 	"strings"
 	"testing"
 	"time"
@@ -98,6 +100,12 @@ func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 	payload := publish(draft, token, true)
 	orderID := catalogID(t, admin, "shop_orders", "customer_id", customer.ID)
 	order := fmt.Sprintf("/admin/orders/%d", orderID)
+	docForm := neturl.Values{"revision": {"0"}, "kind": {"other"}, "shared": {"1"}}
+	docFile := webtest.File{Field: "file", Name: "rev0.pdf", Content: []byte("%PDF-1.7\nDocumento\n%%EOF")}
+	admin.Upload(order+"/documents", docForm, docFile).AssertRedirect(order)
+	docID := admin.Get(order).Prop[int64]("documents.0.id")
+	docPath := fmt.Sprintf("/account/orders/%d/documents/%d", orderID, docID)
+	shop.ActingAs(&customer).Get(docPath).AssertDownload("rev0.pdf")
 	admin.PostJSON(draft+"/publication", payload).AssertRedirect(order)
 	originalLine := admin.Get(order+"/history/0").AssertProp("record.previous", nil).AssertProp("record.snapshot.totals.gross", "2376").
 		AssertProp("record.snapshot.billing.billing_street", "Via Roma").AssertProp("record.snapshot.billing.billing_first_name", "Intestataria").
@@ -152,6 +160,8 @@ func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 	admin.PostJSON(concurrent+"/publication", map[string]any{"token": concurrentToken, "reason": "Contemporanea", "confirm": true}).AssertUnprocessable()
 	admin.Get(order).AssertProp("order.commercial_revision", 1).AssertProp("order.snapshot.locale", "en").AssertProp("history.total", 2)
 	admin.Get(newDraft(orderID)).AssertProp("draft.details.locale", "en")
+	shop.ActingAs(&customer).Get(docPath).AssertNotFound()
+	admin.WithHeader("Accept", "application/json").Upload(order+"/documents", docForm, docFile).AssertUnprocessable()
 	admin.Get(order + "/documents/pdf").AssertDownload("order.pdf")
 	admin.Get(order + "/history/0/pdf").AssertDownload("order.pdf")
 	admin.Get(order + "/history/1/pdf").AssertDownload("order.pdf")
