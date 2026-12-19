@@ -220,11 +220,14 @@ func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, l
 	// Without facets PostgreSQL can count separately and stop the ordered index scan early.
 	if page.Number <= 1 && locale != "en" && filters.Color == "" && filters.Category == "" &&
 		filters.Brand == "" && filters.Search == "" && !filters.Available {
-		colors, err := db.Table("catalog_product_colors").Exists(ctx)
+		// Estimates only choose the plan. Totals always use the current snapshot.
+		largePlainCatalog, err := db.SelectOne[bool](ctx, `
+ SELECT reltuples >= 50000 AND NOT EXISTS (SELECT 1 FROM catalog_product_colors)
+ FROM pg_catalog.pg_class WHERE oid = 'catalog_products'::regclass`)
 		if err != nil {
 			return pageSelection{}, err
 		}
-		if !colors {
+		if largePlainCatalog {
 			return db.SelectOne[pageSelection](ctx, fmt.Sprintf(`
  WITH candidates AS NOT MATERIALIZED (%s)
  SELECT count(*) AS total, '[]'::json AS colors,

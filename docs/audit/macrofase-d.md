@@ -9,3 +9,16 @@ Le prove usano la VM Ubuntu 24.04 ARM64 di OrbStack con 17 CPU logiche, un clust
 La migrazione 000131 aggiunge un indice su stato, ordinamento, nome minuscolo e ID. In [listingPage](../../support/storefront/listing.go) il conteggio e la lettura ordinata possono usare piani distinti sullo stesso snapshot. Il conteggio esatto verifica ancora la visibilità di tutti i prodotti. Il percorso si applica alla prima pagina senza filtri, senza traduzione inglese e con tabella dei colori vuota. Negli altri casi si conserva la selezione materializzata che condivide il lavoro con le faccette. Un solo colore registrato esclude l'ottimizzazione per quel catalogo.
 
 **Audit.** Passati 18 test di vetrina su Ubuntu, inclusa la nuova regressione su ordinamento, parità, bozza esclusa, totale e pagina oltre il limite. Con auto_explain su 10.000 prodotti il ramo ordinato ha letto 21 righe tramite catalog_products_public_order. L'indice aggiunge costi di spazio e scrittura. La migrazione va pianificata con scritture ferme su ogni database. Prima dell'attivazione verificare la compatibilità del binario di rientro con la nuova migrazione secondo la [procedura B](consolidamento.md).
+
+## D2 · Confronto della prima pagina
+
+[BenchmarkPublicCatalog](../../tests/feature/catalog_benchmark_test.go) sul sorgente 38b8f5e con il solo benchmark aggiunto, su 01dda38 e sulla correzione D2. Eseguire il binario Linux di tests/feature con `-test.run '^$' -test.bench '^BenchmarkPublicCatalog$/^100000$' -test.benchtime=100x`, sostituendo la taglia e usando un database di test distinto per ogni misura. Dieci varianti per prodotto, 20 categorie, ANALYZE, un GET di riscaldamento e 100 GET sequenziali per cella. Tempi in ms del client feature, inclusi controlli su totale, primo e ventunesimo prodotto. Asset Vite assenti nel banco di prova, con avvisi su entrambe le versioni. Il test esclude SSR, rete, concorrenza e download degli asset. I tempi HTTP della fase C appartengono a un altro protocollo.
+
+| Prodotti | P50 base | P95 base | P99 base | P95 D1 | P50 D2 | P95 D2 | P99 D2 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1.000 | 3,74 | 7,32 | 7,86 | 8,57 | 4,13 | 8,46 | 11,36 |
+| 10.000 | 12,59 | 17,98 | 18,55 | 22,76 | 13,29 | 18,98 | 19,78 |
+| 50.000 | 41,90 | 47,31 | 49,82 | 39,49 | 34,55 | 40,88 | 41,92 |
+| 100.000 | 89,60 | 94,47 | 96,57 | 71,46 | 67,77 | 74,58 | 76,27 |
+
+**Audit e correzione.** D1 penalizzava i cataloghi piccoli. D2 riserva il nuovo piano a una stima PostgreSQL di almeno 50.000 righe. Le statistiche possono essere datate e contano anche le bozze. Influenzano solo il piano. I totali reali restano esatti. Il P95 finale migliora del 21% a 100.000 e del 14% a 50.000. Rimane circa 1 ms aggiuntivo nei due casi piccoli. Una serie per taglia, con preparazioni parzialmente sovrapposte sulla VM, non isola variazioni di questa entità. Ripetere sul catalogo reale prima di estendere il piano ai colori. Passati i 18 test di regressione e 1.200 richieste verificate. Gli ID delle fixture sono espliciti per tollerare sequenze già avanzate.
