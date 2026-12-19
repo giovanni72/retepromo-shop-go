@@ -77,7 +77,7 @@ const price = (cents: number) => minorMoney(cents, props.currency);
         <p v-else class="py-4 text-sm text-zinc-600">Nessun metodo configurato.</p>
     </Card>
     <Card
-        v-if="can('settings.write')"
+        v-if="can(shipping ? 'shipping.write' : 'payment_methods.write')"
         :title="shipping ? 'Aggiungi una spedizione' : 'Aggiungi un pagamento'"
         icon="card"
     >

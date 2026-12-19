@@ -91,7 +91,7 @@ func render(r *web.Request, id int64, draft *input, issues validation.Errors) *w
 	if err != nil {
 		return web.Fail(err)
 	}
-	props["csrfToken"], props["canWrite"] = r.Session().Token(), adminaccess.Current(r).Has(adminaccess.SettingsWrite)
+	props["csrfToken"], props["canWrite"] = r.Session().Token(), adminaccess.Current(r).Has(adminaccess.PromotionsWrite)
 	props["notice"] = r.Session().Get("coupon_notice")
 	if len(issues) != 0 {
 		props["issues"] = issues

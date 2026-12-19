@@ -142,7 +142,7 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 	}
 	savedID := id
 	err := operationlog.Transaction(r, func(ctx context.Context) error {
-		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.SettingsWrite); err != nil {
+		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), family.WritePermission()); err != nil {
 			return err
 		}
 		settings, err := fiscal.Lock(ctx)
@@ -365,7 +365,7 @@ func destroy(r *web.Request, family Family) *web.Response {
 		return methodFailure(r, family, id, "", nil, catalog.Invalid("confirm", "Conferma l’eliminazione del metodo."))
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
-		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.SettingsWrite); err != nil {
+		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), family.WritePermission()); err != nil {
 			return err
 		}
 		if _, err := fiscal.Lock(ctx); err != nil {

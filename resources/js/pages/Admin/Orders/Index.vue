@@ -135,7 +135,7 @@ function sortDirection(column: Sort) {
     <Head title="Ordini" />
     <PageHeader title="Ordini" description="Ordini ricevuti dal negozio, con stato, pagamento e totale.">
         <template #actions>
-            <ButtonLink v-if="allowed('settings.read')" href="/admin/settings/order-statuses" variant="secondary">
+            <ButtonLink v-if="allowed('statuses.read')" href="/admin/settings/order-statuses" variant="secondary">
                 Stati ordine
             </ButtonLink>
             <ButtonLink v-if="allowed('orders.write')" href="/admin/orders/drafts" variant="secondary"

@@ -130,7 +130,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             {
                 label: t('Impostazioni', 'Settings'),
                 href: koalaImportRoutes.settings,
-                permission: ['settings.read'],
+                permission: ['integrations.read'],
             },
             {
                 label: t('Importazioni', 'Imports'),
@@ -145,16 +145,16 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         icon: 'cart',
         children: [
             { label: t('Ordini', 'Orders'), href: '/admin/orders', permission: ['orders.read'] },
-            { label: t('Coupon', 'Coupons'), href: '/admin/settings/coupons', permission: ['settings.read'] },
+            { label: t('Coupon', 'Coupons'), href: '/admin/settings/coupons', permission: ['promotions.read'] },
             {
                 label: t('Spedizioni', 'Shipping'),
                 href: '/admin/settings/shipping',
-                permission: ['settings.read'],
+                permission: ['shipping.read'],
             },
             {
                 label: t('Pagamenti', 'Payments'),
                 href: '/admin/settings/payments',
-                permission: ['settings.read'],
+                permission: ['payment_methods.read'],
             },
         ],
     },
@@ -166,7 +166,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             {
                 label: t('Campi clienti', 'Customer fields'),
                 href: '/admin/settings/customer-fields',
-                permission: ['settings.read'],
+                permission: ['registration.read'],
             },
             {
                 label: t('Gruppi clienti', 'Customer groups'),

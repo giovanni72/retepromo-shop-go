@@ -49,7 +49,7 @@ func TestNativeCouponEditorRetainsDraftAndEnforcesWriteAccess(t *testing.T) {
 		AssertProp("issues.revision.0", "Il coupon è cambiato. Ricarica e riprova.")
 	admin.Get(editorPath).AssertProp("coupon.code", "PROMOZIONE-15").AssertProp("form.active", false)
 
-	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettura coupon", "permissions": []string{"settings.read"}}).
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettura coupon", "permissions": []string{"promotions.read"}}).
 		AssertRedirect("/admin/settings/roles")
 	role := catalogID(t, admin, "admin_roles", "name", "Lettura coupon")
 	reader := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {

@@ -106,7 +106,7 @@ func TestCheckoutMethodDirectoriesSupportNativeEditorsAndScopeWrites(t *testing.
 	admin.Get(bankPath).AssertProp("method.bank_iban", "IT60X0542811101000000123456").AssertProp("method.bank_bic", "BCITITMM")
 	admin.Get(payments).AssertPropMissing("methods.0.bank_iban")
 
-	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettura configurazione", "permissions": []string{"settings.read"}}).
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettura configurazione", "permissions": []string{"payment_methods.read"}}).
 		AssertRedirect("/admin/settings/roles")
 	role := catalogID(t, admin, "admin_roles", "name", "Lettura configurazione")
 	reader := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {

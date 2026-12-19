@@ -33,7 +33,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	store := services.From(r).Koala
 	err := db.Transaction(r, func(ctx context.Context) error {
-		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.SettingsWrite); err != nil {
+		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.IntegrationsWrite); err != nil {
 			return err
 		}
 		return store.SaveFTP(ctx, input.FTPSettings, input.Password)

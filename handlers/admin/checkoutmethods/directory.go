@@ -23,6 +23,21 @@ const (
 	Payments Family = "payments"
 )
 
+func (f Family) ReadPermission() adminaccess.Permission {
+	if f == Shipping {
+		return adminaccess.ShippingRead
+	}
+	return adminaccess.PaymentMethodsRead
+}
+func (f Family) WritePermission() adminaccess.Permission {
+	switch f {
+	case Shipping:
+		return adminaccess.ShippingWrite
+	case Payments:
+		return adminaccess.PaymentMethodsWrite
+	}
+	return adminaccess.SettingsWrite
+}
 func (f Family) Path() string { return "/admin/settings/" + string(f) }
 
 func (f Family) kinds() []string {
@@ -142,7 +157,7 @@ func (f Family) renderEditor(r *web.Request, id int64, newKind string, draft *me
 		return web.Fail(err)
 	}
 	props["path"], props["family"] = f.Path(), f
-	props["canWrite"], props["csrfToken"] = adminaccess.Current(r).Has(adminaccess.SettingsWrite), r.Session().Token()
+	props["canWrite"], props["csrfToken"] = adminaccess.Current(r).Has(f.WritePermission()), r.Session().Token()
 	props["providerAvailability"], props["notice"] = providerAvailability(r), r.Session().Get("checkout_notice")
 	props["draft"], props["issues"] = draft, issues
 	response := inertia.Render("Admin/Checkout/MethodForm", props)

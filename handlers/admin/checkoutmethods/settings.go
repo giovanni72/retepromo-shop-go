@@ -32,6 +32,11 @@ func UpdateSettings(r *web.Request) *web.Response {
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)
 	}
+	if input.GuestEnabled.Present {
+		if err := adminaccess.Require(r, adminaccess.RegistrationWrite); err != nil {
+			return web.Fail(err)
+		}
+	}
 	var countries []string
 	if input.Countries != nil {
 		var err error

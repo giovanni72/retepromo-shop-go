@@ -16,37 +16,49 @@ import (
 type Permission string
 
 const (
-	PaymentsCollect Permission = "payments.collect"
-	PaymentsRefund  Permission = "payments.refund"
-	PaymentsManage  Permission = "payments.manage"
-	PaymentsRead    Permission = "payments.read"
-	OrdersStatus    Permission = "orders.status"
-	OverviewRead    Permission = "overview.read"
-	OperationsRead  Permission = "operations.read"
-	SettingsRead    Permission = "settings.read"
-	SettingsWrite   Permission = "settings.write"
-	UsersRead       Permission = "users.read"
-	UsersWrite      Permission = "users.write"
-	RolesRead       Permission = "roles.read"
-	RolesWrite      Permission = "roles.write"
-	CategoriesRead  Permission = "categories.read"
-	CategoriesWrite Permission = "categories.write"
-	BrandsRead      Permission = "brands.read"
-	BrandsWrite     Permission = "brands.write"
-	TaxesRead       Permission = "taxes.read"
-	TaxesWrite      Permission = "taxes.write"
-	ProductsRead    Permission = "products.read"
-	ProductsWrite   Permission = "products.write"
-	MediaRead       Permission = "media.read"
-	MediaWrite      Permission = "media.write"
-	PagesRead       Permission = "pages.read"
-	PagesWrite      Permission = "pages.write"
-	CustomersRead   Permission = "customers.read"
-	CustomersWrite  Permission = "customers.write"
-	OrdersRead      Permission = "orders.read"
-	OrdersWrite     Permission = "orders.write"
-	EmailRead       Permission = "email.read"
-	EmailWrite      Permission = "email.write"
+	RegistrationRead    Permission = "registration.read"
+	RegistrationWrite   Permission = "registration.write"
+	StatusesRead        Permission = "statuses.read"
+	StatusesWrite       Permission = "statuses.write"
+	IntegrationsRead    Permission = "integrations.read"
+	IntegrationsWrite   Permission = "integrations.write"
+	PaymentMethodsRead  Permission = "payment_methods.read"
+	PaymentMethodsWrite Permission = "payment_methods.write"
+	ShippingRead        Permission = "shipping.read"
+	ShippingWrite       Permission = "shipping.write"
+	PromotionsRead      Permission = "promotions.read"
+	PromotionsWrite     Permission = "promotions.write"
+	PaymentsCollect     Permission = "payments.collect"
+	PaymentsRefund      Permission = "payments.refund"
+	PaymentsManage      Permission = "payments.manage"
+	PaymentsRead        Permission = "payments.read"
+	OrdersStatus        Permission = "orders.status"
+	OverviewRead        Permission = "overview.read"
+	OperationsRead      Permission = "operations.read"
+	SettingsRead        Permission = "settings.read"
+	SettingsWrite       Permission = "settings.write"
+	UsersRead           Permission = "users.read"
+	UsersWrite          Permission = "users.write"
+	RolesRead           Permission = "roles.read"
+	RolesWrite          Permission = "roles.write"
+	CategoriesRead      Permission = "categories.read"
+	CategoriesWrite     Permission = "categories.write"
+	BrandsRead          Permission = "brands.read"
+	BrandsWrite         Permission = "brands.write"
+	TaxesRead           Permission = "taxes.read"
+	TaxesWrite          Permission = "taxes.write"
+	ProductsRead        Permission = "products.read"
+	ProductsWrite       Permission = "products.write"
+	MediaRead           Permission = "media.read"
+	MediaWrite          Permission = "media.write"
+	PagesRead           Permission = "pages.read"
+	PagesWrite          Permission = "pages.write"
+	CustomersRead       Permission = "customers.read"
+	CustomersWrite      Permission = "customers.write"
+	OrdersRead          Permission = "orders.read"
+	OrdersWrite         Permission = "orders.write"
+	EmailRead           Permission = "email.read"
+	EmailWrite          Permission = "email.write"
 )
 
 const SessionVersionKey = "admin.access_version"
@@ -58,9 +70,15 @@ type Area struct {
 }
 
 var Areas = []Area{
+	{"Registrazione e campi clienti", RegistrationRead, RegistrationWrite},
+	{"Configurazione stati ordine", StatusesRead, StatusesWrite},
+	{"Integrazioni Koala", IntegrationsRead, IntegrationsWrite},
+	{"Metodi di pagamento", PaymentMethodsRead, PaymentMethodsWrite},
+	{"Metodi di spedizione", ShippingRead, ShippingWrite},
+	{"Coupon e promozioni", PromotionsRead, PromotionsWrite},
 	{"Dashboard", OverviewRead, ""},
 	{"Strumenti amministrativi", OperationsRead, ""},
-	{"Impostazioni e promozioni", SettingsRead, SettingsWrite},
+	{"Impostazioni generali", SettingsRead, SettingsWrite},
 	{"Amministratori", UsersRead, UsersWrite},
 	{"Ruoli", RolesRead, RolesWrite},
 	{"Categorie", CategoriesRead, CategoriesWrite},

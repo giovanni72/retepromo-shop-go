@@ -136,6 +136,11 @@ func (input settingsForm) save(r *web.Request) error {
 
 func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 	var current fiscal.Settings
+	if input.Checkout != nil {
+		if err := adminaccess.Require(ctx, adminaccess.RegistrationWrite); err != nil {
+			return err
+		}
+	}
 	if input.Checkout != nil || input.Taxes != nil || input.Destinations != nil || input.Regional != nil {
 		var err error
 		current, err = fiscal.Lock(ctx)
@@ -292,7 +297,9 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 		if err != nil {
 			return nil, err
 		}
-		current.Checkout = &checkoutAccess{Revision: &registration.Revision, GuestEnabled: cs.GuestEnabled}
+		if role.Has(adminaccess.RegistrationWrite) || !role.Has(adminaccess.SettingsWrite) && role.Has(adminaccess.RegistrationRead) {
+			current.Checkout = &checkoutAccess{Revision: &registration.Revision, GuestEnabled: cs.GuestEnabled}
+		}
 		if services.From(ctx).ConfiguratorState(ctx) == customization.Ready {
 			current.MockupEnabled = &cs.MockupEnabled
 			current.ArtworkRequired = &cs.ArtworkRequired

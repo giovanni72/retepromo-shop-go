@@ -457,13 +457,25 @@ async function refresh() {
                             <footer
                                 v-if="
                                     module.actions?.length ||
-                                    (moduleInfo(module.id).href && can('settings.read')) ||
+                                    (moduleInfo(module.id).href &&
+                                        can(
+                                            moduleInfo(module.id).href.endsWith('/koala')
+                                                ? 'integrations.read'
+                                                : 'payment_methods.read',
+                                        )) ||
                                     (module.state === 'not_installed' && inventory.packages && !submission)
                                 "
                                 class="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-zinc-100 bg-zinc-50/70 px-5 py-3"
                             >
                                 <Link
-                                    v-if="moduleInfo(module.id).href && can('settings.read')"
+                                    v-if="
+                                        moduleInfo(module.id).href &&
+                                        can(
+                                            moduleInfo(module.id).href.endsWith('/koala')
+                                                ? 'integrations.read'
+                                                : 'payment_methods.read',
+                                        )
+                                    "
                                     :href="moduleInfo(module.id).href"
                                     class="inline-flex items-center gap-1.5 text-xs font-semibold text-mare-800 hover:underline"
                                     ><Icon name="settings" size="sm" />{{ moduleInfo(module.id).action }}</Link

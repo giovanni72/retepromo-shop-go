@@ -50,7 +50,7 @@ function save() {
         </Badge>
         <p class="text-sm text-zinc-700">Usa un account che possa leggere i file della cartella immagini Koala.</p>
         <form class="grid max-w-xl gap-4" @submit.prevent="save">
-            <fieldset :disabled="!allowed('settings.write') || form.processing" class="grid gap-4">
+            <fieldset :disabled="!allowed('integrations.write') || form.processing" class="grid gap-4">
                 <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
                     <ModelInput
                         id="koala-ftp-host"
@@ -129,7 +129,7 @@ function save() {
             </fieldset>
             <Alert v-if="form.errors.revision" tone="error">{{ form.errors.revision }}</Alert>
             <Button
-                v-if="allowed('settings.write')"
+                v-if="allowed('integrations.write')"
                 type="submit"
                 class="justify-self-start"
                 :disabled="form.processing"

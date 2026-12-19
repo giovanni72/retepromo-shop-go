@@ -95,7 +95,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("Admin/Coupons/Index", inertia.Props{"coupons": page.WithQueryString(),
-		"currency": currency, "filters": filter, "suffix": filter.suffix(), "canWrite": adminaccess.Current(r).Has(adminaccess.SettingsWrite)})
+		"currency": currency, "filters": filter, "suffix": filter.suffix(), "canWrite": adminaccess.Current(r).Has(adminaccess.PromotionsWrite)})
 }
 
 func Store(r *web.Request) *web.Response { return saveLegacy(r, 0) }
@@ -126,7 +126,7 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 		return 0, err
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
-		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.SettingsWrite); err != nil {
+		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.PromotionsWrite); err != nil {
 			return err
 		}
 		settings, err := fiscal.Lock(ctx)

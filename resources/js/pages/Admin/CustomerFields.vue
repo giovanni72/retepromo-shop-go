@@ -52,7 +52,7 @@ function save() {
     });
 }
 const allowed = useAdminPermissions();
-const canWrite = () => allowed('settings.write');
+const canWrite = () => allowed('registration.write');
 </script>
 
 <template>

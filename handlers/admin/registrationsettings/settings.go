@@ -35,7 +35,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Invalid("mode", "Scegli una modalità di registrazione.")
 	}
 	err := operationlog.Transaction(r, func(ctx context.Context) error {
-		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.SettingsWrite); err != nil {
+		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.RegistrationWrite); err != nil {
 			return err
 		}
 		if _, err := fiscal.Lock(ctx); err != nil {

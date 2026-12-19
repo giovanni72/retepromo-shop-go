@@ -53,7 +53,7 @@ const importTypes = computed(() => {
                         ...(can('categories.write', 'brands.write')
                             ? [{ label: 'Categorie e marchi', href: koalaImportRoutes.taxonomy }]
                             : []),
-                        ...(can('settings.read')
+                        ...(can('integrations.read')
                             ? [{ label: 'Impostazioni sorgente', href: koalaImportRoutes.settings }]
                             : []),
                     ]"

@@ -98,7 +98,7 @@ function start() {
                     ...(allowed('categories.write', 'brands.write')
                         ? [{ label: 'Categorie e marchi', href: koalaImportRoutes.taxonomy }]
                         : []),
-                    ...(allowed('settings.read')
+                    ...(allowed('integrations.read')
                         ? [{ label: 'Impostazioni sorgente', href: koalaImportRoutes.settings }]
                         : []),
                 ]"

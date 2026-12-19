@@ -12,6 +12,8 @@ import type { Choice } from '../../types/catalog';
 import { countryOptions, methodKinds, type MethodDraft } from '../../types/checkout-methods';
 import type { OrderStatus } from '../../types/orders';
 
+import { useAdminPermissions } from '../../composables/adminPermissions';
+const can = useAdminPermissions();
 const props = defineProps<{
     fixedKind?: boolean;
     provider?: string | null;
@@ -79,7 +81,11 @@ const classes = computed(() => [
             :error="errors.initial_status_id"
             @update:model-value="form.initial_status_id = Number($event) || null"
         />
-        <Link href="/admin/settings/order-statuses" class="w-fit text-sm font-medium text-brand-800 hover:underline">
+        <Link
+            v-if="can('statuses.read')"
+            href="/admin/settings/order-statuses"
+            class="w-fit text-sm font-medium text-brand-800 hover:underline"
+        >
             Gestisci stati ordine
         </Link>
     </div>

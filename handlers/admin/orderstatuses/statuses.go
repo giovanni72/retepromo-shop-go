@@ -26,7 +26,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("Admin/Orders/Statuses", inertia.Props{
-		"statuses": page.WithQueryString(), "canWrite": adminaccess.Current(r).Has(adminaccess.SettingsWrite),
+		"statuses": page.WithQueryString(), "canWrite": adminaccess.Current(r).Has(adminaccess.StatusesWrite),
 		"notice": r.Session().Get("order_status_notice"),
 	})
 }
@@ -149,7 +149,7 @@ func destroy(r *web.Request, id int64, input deleteInput, native bool) error {
 }
 
 func lockConfiguration(ctx context.Context, user *models.User, revision *int64, required bool) error {
-	if _, err := adminaccess.LockActor(ctx, user, adminaccess.SettingsWrite); err != nil {
+	if _, err := adminaccess.LockActor(ctx, user, adminaccess.StatusesWrite); err != nil {
 		return err
 	}
 	if _, err := fiscal.Lock(ctx); err != nil {

@@ -128,6 +128,7 @@ func TestAdminPermissionMatrix(t *testing.T) {
 	owner := admin.Create(factories.User.State(factories.Admin))
 	admin = admin.ActingAs(&owner)
 	routes := map[string]string{
+		"promotions.read": "/settings/coupons", "shipping.read": "/settings/shipping", "payment_methods.read": "/settings/payments", "statuses.read": "/settings/order-statuses", "registration.read": "/settings/customer-fields",
 		"users.read": "/settings/administrators", "roles.read": "/settings/roles", "orders.read": "/orders",
 		"products.read": "/catalog/products", "customers.read": "/catalog/customers", "media.read": "/media",
 		"pages.read": "/content/pages", "settings.read": "/settings/regional", "operations.read": "/operations",

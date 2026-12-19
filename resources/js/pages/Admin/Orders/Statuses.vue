@@ -21,7 +21,9 @@ const allowed = useAdminPermissions();
     <PageHeader title="Stati ordine" description="Stati che accompagnano un ordine dalla conferma alla consegna.">
         <template #actions>
             <ButtonLink v-if="allowed('orders.read')" href="/admin/orders" variant="secondary">Ordini</ButtonLink>
-            <ButtonLink href="/admin/settings/payments" variant="secondary">Pagamenti</ButtonLink>
+            <ButtonLink v-if="allowed('payment_methods.read')" href="/admin/settings/payments" variant="secondary"
+                >Pagamenti</ButtonLink
+            >
             <ButtonLink v-if="canWrite" :href="path + '/new'" icon="plus">Nuovo stato</ButtonLink>
         </template>
     </PageHeader>

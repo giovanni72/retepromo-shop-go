@@ -72,7 +72,7 @@ func TestOrderStatusEditorSharesRevisionWithPaymentsAndProtectsReferences(t *tes
 	admin.AssertDatabaseHas("shop_order_statuses", db.Values{"id": id, "name_it": "Verifica conclusiva", "revision": 1})
 	admin.Post(editor+"/delete", remove).AssertStatus(http.StatusConflict)
 
-	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettura impostazioni", "permissions": []string{"settings.read"}}).
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Lettura impostazioni", "permissions": []string{"statuses.read"}}).
 		AssertRedirect("/admin/settings/roles")
 	roleID := catalogID(t, admin, "admin_roles", "name", "Lettura impostazioni")
 	employee := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
