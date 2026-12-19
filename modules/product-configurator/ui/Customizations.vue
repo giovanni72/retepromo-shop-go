@@ -11,6 +11,8 @@ import Alert from '@/components/Alert.vue';
 import Badge from '@/components/Badge.vue';
 import Button from '@/components/Button.vue';
 import Icon from '@/components/Icon.vue';
+import PrintBatch from './PrintBatch.vue';
+import type { ListTarget } from './customizations';
 import PrintDirectory from './PrintDirectory.vue';
 import { useAdminPermissions } from '@/composables/adminPermissions';
 import type { CodeLink, Directory, PrintCombination, PrintEntry, PrintList, PrintPrice } from './customizations';
@@ -104,7 +106,9 @@ const groups = computed(() => {
         rows,
     }));
 });
-const library = computed(() => props.section === 'lists');
+const creating = ref(false);
+const checked = ref<number[]>([]);
+const library = computed(() => props.section === 'lists' || form.targets.length > 0);
 const editingCombination = computed(() =>
     library.value ? undefined : props.combinations.find((c) => c.id === editing.value),
 );
@@ -146,11 +150,12 @@ async function assign(action: string) {
     assignment.post(base + '/assignments', {
         headers: version.headers,
         onSuccess: () => {
-            editing.value = null;
+            closeEditor();
         },
     });
 }
 const form = useForm({
+    targets: [] as ListTarget[],
     code: '',
     name: '',
     code_id: 0,
@@ -188,6 +193,16 @@ function edit(c?: PrintCombination) {
         };
     });
 }
+function newBatchList(targets: ListTarget[]) {
+    edit();
+    form.targets = targets;
+}
+function closeEditor() {
+    editing.value = null;
+    form.targets = [];
+    checked.value = [];
+    creating.value = false;
+}
 function editList(list?: PrintList, duplicate = false) {
     edit();
     if (!list) return;
@@ -213,10 +228,15 @@ async function save() {
         headers: version.headers,
         preserveScroll: true,
         onSuccess: () => {
-            editing.value = null;
+            closeEditor();
         },
     };
     if (library.value) {
+        if (
+            form.targets.length &&
+            !window.confirm('Creare il listino e applicarne gli importi a ' + form.targets.length + ' combinazioni?')
+        )
+            return;
         const count = currentList.value?.links.length;
         if (count && !window.confirm('Aggiornare tutte le ' + count + ' combinazioni collegate a questo listino?'))
             return;
@@ -351,6 +371,20 @@ async function save() {
                 <Link :href="base + '/lists'" class="text-sm underline">Listini di stampa</Link>
                 <Button v-if="can('products.write')" icon="plus" size="sm" @click="edit()">Aggiungi lavorazione</Button>
             </header>
+            <PrintBatch
+                v-if="can('products.write')"
+                :key="selectedCode"
+                v-model="checked"
+                v-model:creating="creating"
+                :code="selectedCode"
+                :positions="positions"
+                :types="types"
+                :lists="lists"
+                :rows="combinations"
+                :currency="currency"
+                :mode="priceMode"
+                @create="newBatchList"
+            />
             <div v-if="!combinations.length" class="grid justify-items-center gap-3 px-6 py-14 text-center">
                 <span class="grid size-12 place-items-center rounded-full bg-zinc-100 text-zinc-500">
                     <Icon name="card" />
@@ -360,7 +394,7 @@ async function save() {
                     impostarne i prezzi.
                 </p>
             </div>
-            <div v-else class="overflow-x-auto">
+            <div v-else v-show="!creating" class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <caption class="sr-only">
                         Listino per codice stampa
@@ -405,6 +439,14 @@ async function save() {
                             class="border-t border-zinc-100 transition-colors hover:bg-zinc-50"
                         >
                             <th scope="row" class="py-2.5 pr-4 pl-17 text-left font-medium text-zinc-800">
+                                <input
+                                    v-if="can('products.write')"
+                                    v-model="checked"
+                                    class="mr-2"
+                                    type="checkbox"
+                                    :aria-label="c.technique + ' · ' + c.position"
+                                    :value="c.id"
+                                />
                                 {{ c.technique }}
                             </th>
                             <td class="px-4 py-2.5">
@@ -460,13 +502,7 @@ async function save() {
                         }}
                     </h2>
                 </div>
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    icon="close"
-                    aria-label="Chiudi listino"
-                    @click="editing = null"
-                />
+                <Button variant="secondary" size="sm" icon="close" aria-label="Chiudi listino" @click="closeEditor" />
             </header>
             <form class="space-y-6 p-5" @submit.prevent="save">
                 <fieldset class="space-y-6" :disabled="!can('products.write')">
@@ -668,7 +704,7 @@ async function save() {
                         icon="check"
                         :disabled="form.processing"
                         >Salva listino</Button
-                    ><Button variant="secondary" @click="editing = null">Chiudi</Button>
+                    ><Button variant="secondary" @click="closeEditor">Chiudi</Button>
                 </div>
             </form>
         </section>

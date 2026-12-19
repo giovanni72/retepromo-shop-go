@@ -47,3 +47,37 @@ func TestPrintSharedLists(t *testing.T) {
 	admin.AssertDatabaseHas("print_prices", db.Values{"combination_id": rows[1].ID, "unit_cents": 200})
 	admin.AssertDatabaseHas("print_prices", db.Values{"combination_id": rows[0].ID, "unit_cents": 300})
 }
+
+func TestPrintListBatch(t *testing.T) {
+	client := tests.NewAdmin(t)
+	useRulesSocket(t, client)
+	client = withRulesVersion(client)
+	admin := client.ActingAs(new(client.Create(factories.User.State(factories.Admin))))
+	code, err := db.Table("print_codes").InsertGetID(admin.Context(), db.Values{"code": "BATCH", "name": "Prova"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tier := catalogID(t, admin, "print_tiers", "minimum", 1)
+	dest := fmt.Sprintf("%s/matrix?code=%d", printBase, code)
+	pairs := []map[string]any{{"type_id": 1, "position_id": 1}, {"type_id": 1, "position_id": 2}}
+	form := map[string]any{"currency": "EUR", "price_mode": "inclusive", "name": "Prova", "code": "batch", "code_id": code, "targets": pairs, "rates": []any{map[string]any{"tier_id": tier, "unit": "3"}}}
+	admin.PostJSON(printBase+"/lists", form).AssertRedirect(dest)
+	listID := catalogID(t, admin, "print_lists", "code", "BATCH")
+	rows, err := db.Select[struct{ ID int64 }](admin.Context(), "SELECT id FROM print_combinations WHERE list_id=? ORDER BY id", listID)
+	if err != nil || len(rows) != 2 {
+		t.Fatal(err)
+	}
+	batch := map[string]any{"currency": "EUR", "price_mode": "inclusive", "action": "copy", "list_id": listID, "list_revision": 1, "code_id": code, "targets": append(pairs, map[string]any{"type_id": 1, "position_id": 3})}
+	admin.PostJSON(printBase+"/assignments", batch).AssertRedirect(dest)
+	admin.AssertDatabaseHas("print_combinations", db.Values{"code_id": code, "position_id": 3, "list_id": nil})
+	targets := []map[string]any{{"id": rows[0].ID, "revision": 1}, {"id": rows[1].ID, "revision": 0}}
+	batch["action"], batch["targets"] = "detach", targets
+	admin.PostJSON(printBase+"/assignments", batch).AssertUnprocessable()
+	admin.AssertDatabaseHas("print_combinations", db.Values{"id": rows[0].ID, "list_id": listID, "revision": 1})
+	targets[1]["revision"] = 1
+	admin.PostJSON(printBase+"/assignments", batch).AssertRedirect(dest)
+	for _, row := range rows {
+		admin.AssertDatabaseHas("print_combinations", db.Values{"id": row.ID, "list_id": nil, "revision": 2})
+		admin.AssertDatabaseHas("print_prices", db.Values{"combination_id": row.ID, "unit_cents": 300})
+	}
+}

@@ -62,3 +62,5 @@ export function tierRanges(tiers: PrintEntry[]) {
     for (const tier of tiers) if (!ranges.has(tier.id)) ranges.set(tier.id, 'da ' + tier.minimum);
     return ranges;
 }
+
+export type ListTarget = { id: number; revision: number } | { position_id: number; type_id: number };

@@ -47,11 +47,15 @@ func UpdateList(r *web.Request) *web.Response {
 func saveList(r *web.Request, id int64) *web.Response {
 	f, err := r.Bind[struct {
 		p.MatrixInput
-		Code string `json:"code"`
-		Name string `json:"name"`
+		Code    string       `json:"code"`
+		Name    string       `json:"name"`
+		Targets []listTarget `json:"targets"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if id != 0 && len(f.Targets) > 0 {
+		return web.Invalid("targets", stale)
 	}
 	f.Code = strings.ToUpper(strings.TrimSpace(f.Code))
 	f.Name = strings.TrimSpace(f.Name)
@@ -94,6 +98,9 @@ func saveList(r *web.Request, id int64) *web.Response {
 				return err
 			}
 		}
+		if len(f.Targets) > 0 {
+			return (listAssignment{Action: "link", ListID: id, CodeID: f.CodeID, Targets: f.Targets}).applyAll(ctx)
+		}
 		// Keep the existing quote and cart snapshots consistent in the same transaction.
 		if _, err := db.Exec(ctx, `UPDATE print_combinations SET revision=revision+1, guaranteed_quantity=?, guaranteed_cents=? WHERE list_id=?`, f.GuaranteedQuantity, decision.Guaranteed, id); err != nil {
 			return err
@@ -113,6 +120,9 @@ func saveList(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if len(f.Targets) > 0 {
+		return web.Redirect(fmt.Sprintf("%s/matrix?code=%d", base, f.CodeID))
+	}
 	return web.Redirect(base + "/lists")
 }
 
@@ -127,15 +137,22 @@ func lockPrices(ctx context.Context, currency, mode string) error {
 	return nil
 }
 
+type listTarget struct {
+	ID         int64 `json:"id"`
+	Revision   int64 `json:"revision"`
+	TypeID     int64 `json:"type_id"`
+	PositionID int64 `json:"position_id"`
+}
 type listAssignment struct {
-	CodeID       int64  `json:"code_id"`
-	Currency     string `json:"currency"`
-	PriceMode    string `json:"price_mode"`
-	Action       string `json:"action"`
-	ListID       int64  `json:"list_id"`
-	ListRevision int64  `json:"list_revision"`
-	ID           int64  `json:"id"`
-	Revision     int64  `json:"revision"`
+	Targets      []listTarget `json:"targets"`
+	CodeID       int64        `json:"code_id"`
+	Currency     string       `json:"currency"`
+	PriceMode    string       `json:"price_mode"`
+	Action       string       `json:"action"`
+	ListID       int64        `json:"list_id"`
+	ListRevision int64        `json:"list_revision"`
+	ID           int64        `json:"id"`
+	Revision     int64        `json:"revision"`
 }
 
 func Assign(r *web.Request) *web.Response {
@@ -147,15 +164,67 @@ func Assign(r *web.Request) *web.Response {
 		if err := lockPrices(ctx, f.Currency, f.PriceMode); err != nil {
 			return err
 		}
-		return f.apply(ctx)
+		if f.ID > 0 {
+			if len(f.Targets) > 0 {
+				return catalog.Invalid("targets", stale)
+			}
+			f.Targets = []listTarget{{ID: f.ID, Revision: f.Revision}}
+		}
+		return f.applyAll(ctx)
 	})
+	if db.FailureOf(err) == db.ForeignKeyViolation {
+		return web.Invalid("targets", stale)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	return web.Redirect(fmt.Sprintf("%s/matrix?code=%d", base, f.CodeID))
 }
 
-func (f listAssignment) apply(ctx context.Context) error {
+func (f listAssignment) applyAll(ctx context.Context) error {
+	if len(f.Targets) < 1 || len(f.Targets) > 500 || f.CodeID <= 0 {
+		return catalog.Invalid("targets", "Seleziona da 1 a 500 combinazioni.")
+	}
+	seen := map[int64]bool{}
+	changed := map[int64]bool{}
+	for _, target := range f.Targets {
+		f.ID, f.Revision = target.ID, target.Revision
+		if f.ID == 0 {
+			if target.TypeID <= 0 || target.PositionID <= 0 || f.Revision != 0 || f.Action == "detach" {
+				return catalog.Invalid("targets", stale)
+			}
+			inserted, err := db.Select[struct{ ID int64 }](ctx, `INSERT INTO print_combinations(code_id,type_id,position_id)
+ VALUES(?,?,?) ON CONFLICT(code_id,type_id,position_id) DO NOTHING RETURNING id`, f.CodeID, target.TypeID, target.PositionID)
+			if err != nil {
+				return err
+			}
+			if len(inserted) == 0 {
+				continue
+			}
+			f.ID = inserted[0].ID
+		} else if target.TypeID != 0 || target.PositionID != 0 || seen[f.ID] {
+			return catalog.Invalid("targets", stale)
+		}
+		seen[f.ID] = true
+		if err := f.apply(ctx, changed); err != nil {
+			return err
+		}
+
+	}
+	for id := range changed {
+		if id > 0 {
+			if _, err := db.Exec(ctx, "UPDATE print_lists SET revision=revision+1 WHERE id=?", id); err != nil {
+				return err
+			}
+		}
+	}
+	if len(seen) == 0 {
+		return catalog.Invalid("targets", "Le combinazioni esistono già. Ricarica la matrice.")
+	}
+	return nil
+}
+
+func (f listAssignment) apply(ctx context.Context, changed map[int64]bool) error {
 	rows, err := db.Select[struct{ ListID int64 }](ctx, "SELECT coalesce(list_id,0) AS list_id FROM print_combinations WHERE id=? AND code_id=? AND revision=? FOR UPDATE", f.ID, f.CodeID, f.Revision)
 	if err != nil {
 		return err
@@ -182,6 +251,7 @@ func (f listAssignment) apply(ctx context.Context) error {
 		}
 		if f.Action == "link" {
 			values["list_id"] = f.ListID
+			changed[f.ListID] = true
 		}
 		values["template_prices"] = false
 		values["guaranteed_quantity"], values["guaranteed_cents"] = lists[0].GuaranteedQuantity, lists[0].GuaranteedCents
@@ -199,6 +269,6 @@ func (f listAssignment) apply(ctx context.Context) error {
 		return err
 	}
 	// A confirmation must cover exactly the links shown to the editor.
-	_, err = db.Exec(ctx, "UPDATE print_lists SET revision=revision+1 WHERE id=? OR id=(SELECT list_id FROM print_combinations WHERE id=?)", old, f.ID)
-	return err
+	changed[old] = true
+	return nil
 }
