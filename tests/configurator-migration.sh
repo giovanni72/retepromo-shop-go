@@ -5,6 +5,11 @@ umask 077
 cd "$(dirname "$0")/.."
 root=$PWD
 results=${1:-}
+forward_only=false
+if [[ "$results" == --forward-only ]]; then
+    forward_only=true
+    results=
+fi
 w=$(mktemp -d /tmp/rp7.XXXXXXXX)
 container=
 web=
@@ -108,6 +113,7 @@ koala=$pid
 run_step legacy
 stop "$koala"
 koala=
+# Before migration 000122 a missing list_id is equivalent to an unassigned list.
 snapshot() {
     docker exec "$container" psql -U postgres -XAt -v ON_ERROR_STOP=1 -d "rp7_$1" -c "
     SELECT count(*),sum(gross_cents), (SELECT count(*) FROM print_artworks),
@@ -116,7 +122,7 @@ snapshot() {
     SELECT 'order',id,sha256(convert_to(row_to_json(o)::text,'UTF8')) FROM shop_orders o ORDER BY id;
     SELECT 'artwork',id,sha256(content) FROM print_artworks ORDER BY id;
     SELECT 'prices',sha256(convert_to(string_agg(row_to_json(p)::text,',' ORDER BY p.combination_id,p.tier_id),'UTF8')) FROM print_prices p;
-    SELECT 'combinations',sha256(convert_to(string_agg(row_to_json(c)::text,',' ORDER BY c.id),'UTF8')) FROM print_combinations c;"
+    SELECT 'combinations',sha256(convert_to(string_agg((jsonb_build_object('list_id',NULL) || to_jsonb(c))::text,',' ORDER BY c.id),'UTF8')) FROM print_combinations c;"
 }
 clone_db() {
     snapshot "$1" > "$1.before"
@@ -136,12 +142,22 @@ tar -xf backup.tar -C restored
 for item in store.env modules media oldbin newbin public.pem old/public/build; do diff -qr "$item" "restored/$item";done
 clone_db legacy module
 export SHOP_CONFIGURATOR=auto
+./newbin/app deployment-check plan
+./newbin/app migrate --force
+snapshot module > migrated
+cmp legacy.before migrated
 install_module product-configurator "$w"/product-configurator-4.0.0-*.rpmodule
 start_module koala-import
 koala=$pid
 start_module product-configurator
 configurator=$pid
 run_step current
+snapshot module > current.snapshot
+grep -qx '3|178000|2|122|1220|450' current.snapshot
+if "$forward_only"; then
+    echo 'Forward migration and new purchases verified'
+    exit 0
+fi
 if [[ -n "$results" ]]; then
     (cd "$root"; CONFIGURATOR_BENCH_ROOT="$SHOP_MODULE_ROOT" ./tests/configurator-baseline.sh "$results")
 fi
