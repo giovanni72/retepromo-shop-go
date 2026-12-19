@@ -9,7 +9,7 @@ In corso · ID 09, 10, 15, 16
 | Fase | Attività e risultato verificabile |
 |---|---|
 | [F1.1](F1.1.md) ✓ | Confrontare le viste Shop 2 con tre esempi Go sullo stesso articolo. Annotare differenze per spedizione, coupon e revisione. Produrre una tabella campo, sorgente e valore atteso. |
-| F1.2 | Separare raccolta dati e impaginazione. Provare una pagina semplice e un documento lungo con immagini mancanti, accenti e righe su più pagine. Registrare la scelta del motore. |
+| F1.2 ✓ | Separare raccolta dati e impaginazione. Provare una pagina semplice e un documento lungo con immagini mancanti, accenti e righe su più pagine. Registrare la scelta del motore. |
 | F1.3 | Gestire logo, intestazione, riferimenti aziendali e lingua dal negozio. Verificare due identità grafiche e il comportamento senza logo. |
 | F1.4 | 09 · Generare il preventivo dalla scheda con e senza stampa. Confrontare i totali con la configurazione validata. |
 | F1.5 | 10 · Generare il riepilogo del carrello corrente. Riesaminare quantità e sconti dopo la modifica di una riga. |
@@ -18,3 +18,9 @@ In corso · ID 09, 10, 15, 16
 | F1.8 | Collaudare i tre PDF e gli allegati, controllare resa visiva e accessi, misurare generazioni simultanee e chiudere l'audit. |
 
 **Controllo finale** · Usare il campione monetario di F0.6 e confrontare testo estratto e resa visiva. Misurare pagine, byte, tempo e memoria per documento. Verificare anche carrello e ordini senza configuratore.
+
+### F1.2
+
+Scelto codeberg.org/go-pdf/fpdf v0.12.0 in Go puro con font Go incorporati e input già prezzato. Ubuntu OrbStack arm64, confronto sintetico su 30 generazioni di una riga di testo. Helvetica standard con conversione occidentale ha richiesto 1,17 ms e 0,88 MB allocati per documento, ma Łódź è diventato .ód. Con Go Regular 5,72 ms e 5,08 MB allocati, testo corretto. La misura del font isolato è distinta dalla prova del documento completo. Nessun browser richiesto sul server. Supporto mirato alle lingue IT/EN, nessuna garanzia per scritture extraeuropee.
+
+Verificati con Poppler testo, accenti e impaginazione dei campioni da 1 e 60 righe senza foto (1 e 7 pagine). Controllati in anteprima il foglio singolo e una pagina intermedia. Esecuzione del binario di test Linux nella VM riuscita anche con quattro esecutori paralleli.
