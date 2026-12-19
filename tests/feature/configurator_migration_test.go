@@ -44,7 +44,7 @@ func TestConfiguratorMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin = admin.ActingAs(&owner)
-	if phase == "module" {
+	if phase != "legacy" {
 		digest := os.Getenv("RP7_DIGEST")
 		shop = shop.WithHeader("X-Configurator-Version", digest)
 		admin = admin.WithHeader("X-Configurator-Version", digest)
@@ -80,7 +80,7 @@ func TestConfiguratorMigration(t *testing.T) {
 	revision := quote.JSON[struct {
 		Revision string `json:"revision"`
 	}]().Revision
-	if phase == "module" && revision == "" {
+	if phase != "legacy" && revision == "" {
 		t.Fatal("missing revision")
 	}
 	history := func(count int) {

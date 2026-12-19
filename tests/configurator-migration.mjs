@@ -29,9 +29,9 @@ try {
         const wizard = page.locator('#product-quote');
         await wizard.getByRole('button', { name: prefix ? /Personalised supply/ : /Fornitura personalizzata/ }).click();
         await wizard.locator('input[type=number]').first().waitFor();
-        assert.equal(assets.has('pilot.js'), phase === 'module');
-        assert.equal(assets.has('pilot.css'), phase === 'module');
-        assert.equal(assets.size, phase === 'module' ? 2 : 0);
+        assert.equal(assets.has('pilot.js'), phase !== 'legacy');
+        assert.equal(assets.has('pilot.css'), phase !== 'legacy');
+        assert.equal(assets.size, phase !== 'legacy' ? 2 : 0);
         assert.deepEqual(errors, []);
         await page.close();
     }

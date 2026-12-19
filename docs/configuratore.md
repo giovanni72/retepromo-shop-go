@@ -181,3 +181,27 @@ dei collaudi del dicembre 2026.
 | [Fase 6](configuratore-fase-6.md) | Collaudi di distribuzione e ripristino. |
 | [Fase 7](configuratore-fase-7/README.md) | Migrazione dal motore integrato e rientro. |
 | [Fase 8](configuratore-fase-8/README.md) | Misure del carrello e introduzione di UI 3. |
+
+## Collaudo di aggiornamento e rientro
+
+Eseguire `bash tests/configurator-migration.sh` in un checkout di prova con storico
+Git completo, dipendenze installate, Docker, PostgreSQL 17 in container, OpenSSL,
+Python 3, Playwright risolvibile da Node e Chromium. Lo script usa database
+temporanei e sovrascrive gli asset di build del checkout. Con
+`--forward-only` si ferma dopo la verifica delle vendite sulla versione nuova.
+
+| Binario | Schema di prova | Risultato richiesto |
+|---|---|---|
+| 819d043 con motore integrato | 114 migrazioni | Acquisto iniziale con stampa |
+| Candidato con modulo firmato | 135 migrazioni al 19 dicembre 2026 | Impronte conservate e due acquisti ulteriori |
+| 819d043 | Schema aggiornato | Rifiuto del piano prima dell’apertura al traffico |
+| 3d0306d con il modulo installato | Schema aggiornato | Rientro con i tre ordini recenti e quarto acquisto |
+
+Il riferimento compatibile è fissato nel test. A ogni nuova migrazione rivalutare
+la compatibilità del binario di ritorno. Il controllo `deployment-check plan`
+deve precedere la riapertura, con verifica successiva di readiness e acquisti.
+Per il rientro si mantiene il modulo installato e si ripristinano eseguibile e
+asset della release compatibile. Lo scambio di registri nel laboratorio serve
+solo a verificare la versione storica su dati isolati. Non eseguirlo su un nodo
+attivo. Le procedure del [collaudo storico](configuratore-fase-7/README.md)
+restano riferite alla coppia di versioni indicata in quel rapporto.

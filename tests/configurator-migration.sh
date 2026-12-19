@@ -39,6 +39,20 @@ cp tests/feature/configurator_migration_test.go "$w/old/tests/feature/"
     go test -c -o "$w/legacy.test" ./tests/feature
     go build -trimpath -o "$w/oldbin/" . ./cmd/shop-module
 )
+if ! "$forward_only"; then
+    # Pin a real previous shop build that understands the migrated schema.
+    previous=3d0306d34c8e3e27d3b18eeb23e1171d239fc1b7
+    mkdir "$w/previous"
+    git archive "$previous" | tar -xf - -C "$w/previous"
+    cp tests/feature/configurator_migration_test.go "$w/previous/tests/feature/"
+    (
+        cd "$w/previous"
+        ln -s "$root/node_modules" node_modules
+        npm run build >"$w/previous-build.log" 2>&1 || { tail "$w/previous-build.log"; exit 1; }
+        go test -c -o "$w/previous.test" ./tests/feature
+        go build -trimpath -o "$w/previousbin/" . ./cmd/shop-module
+    )
+fi
 go test -c -o "$w/current.test" ./tests/feature
 go build -trimpath -o "$w/newbin/" . ./cmd/shop-module ./cmd/shop-release ./modules/koala-import
 openssl genpkey -algorithm ED25519 -out "$w/signing.pem"
@@ -92,6 +106,7 @@ run_step() {
     echo "Testing $RP7_STEP"
     local project="$w/current" binary="$w/newbin/app" http_port
     if [[ $1 == legacy ]];then project="$w/old"; binary="$w/oldbin/app";fi
+    if [[ $1 == previous ]];then project="$w/previous"; binary="$w/previousbin/app";fi
     (cd "$project"; "$w/$1.test" -test.run '^TestConfiguratorMigration$' -test.v)
     http_port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
     export APP_URL="http://127.0.0.1:$http_port"
@@ -165,6 +180,7 @@ stop "$configurator"
 configurator=
 stop "$koala"
 koala=
+cp modules/registry.json active-registry.json
 "$cli" disable --root "$SHOP_MODULE_ROOT" --id product-configurator
 if ./oldbin/shop-module status --root "$SHOP_MODULE_ROOT" >legacy-status.log 2>&1; then
     echo 'Legacy accepted unknown module'
@@ -186,10 +202,27 @@ mv modules/registry.next modules/registry.json
 ./oldbin/shop-module status --root "$SHOP_MODULE_ROOT"
 clone_db module return
 export SHOP_CONFIGURATOR=embedded
-cli=./oldbin/shop-module
+# Refuse the incompatible historical binary before serving any requests.
+if ./oldbin/app deployment-check plan >old-plan.log 2>&1; then
+    echo 'Unexpectedly accepted a newer schema'
+    exit 1
+fi
+grep -q 'non sono un prefisso' old-plan.log || { cat old-plan.log; exit 1; }
+echo 'Incompatible legacy rollback blocked before startup'
+snapshot return > blocked
+cmp module.before blocked
+
+# Keep the latest sales and the installed module. Only the shop is rolled back.
+cp active-registry.json modules/registry.next
+mv modules/registry.next modules/registry.json
+export SHOP_CONFIGURATOR=auto
+cli=./previousbin/shop-module
+./previousbin/app deployment-check plan
 start_module koala-import
 koala=$pid
-run_step legacy
+start_module product-configurator
+configurator=$pid
+run_step previous
 snapshot return > final
 head -1 final
 grep -qx '1|62000|1|122|1220|550' legacy.before
