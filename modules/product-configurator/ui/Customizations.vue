@@ -11,6 +11,7 @@ import Alert from '@/components/Alert.vue';
 import Badge from '@/components/Badge.vue';
 import ButtonLink from '@/components/ButtonLink.vue';
 import Button from '@/components/Button.vue';
+import GuideButton from '@/components/GuideButton.vue';
 import Icon from '@/components/Icon.vue';
 import PrintRateTools from './PrintRateTools.vue';
 import PrintDuplicates from './PrintDuplicates.vue';
@@ -274,16 +275,7 @@ async function save() {
                         Condividi gli importi tra più tecniche, posizioni e codici stampa.
                     </p>
                 </div>
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    icon="info"
-                    aria-controls="print-list-guide"
-                    :aria-expanded="guideOpen"
-                    @click="guideOpen = !guideOpen"
-                >
-                    {{ guideOpen ? 'Chiudi la guida' : 'Leggi la guida' }}
-                </Button>
+                <GuideButton v-model="guideOpen" controls="print-list-guide" />
                 <Link :href="base + '/matrix'" class="text-sm underline">Matrice</Link>
                 <Button v-if="can('products.write')" icon="plus" @click="editList()">Nuovo listino</Button>
             </header>
@@ -440,16 +432,7 @@ async function save() {
                     </dd>
                 </div>
             </dl>
-            <Button
-                variant="secondary"
-                size="sm"
-                icon="info"
-                class="self-center"
-                aria-controls="matrix-guide"
-                :aria-expanded="guideOpen"
-                @click="guideOpen = !guideOpen"
-                >{{ guideOpen ? 'Chiudi la guida' : 'Leggi la guida' }}</Button
-            >
+            <GuideButton v-model="guideOpen" controls="matrix-guide" class="self-center" />
             <section
                 id="matrix-guide"
                 v-show="guideOpen"

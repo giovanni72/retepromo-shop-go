@@ -8,6 +8,7 @@ import { positionFigures, positionImage } from './positionImages';
 import Alert from '@/components/Alert.vue';
 import Badge from '@/components/Badge.vue';
 import Button from '@/components/Button.vue';
+import GuideButton from '@/components/GuideButton.vue';
 import Icon from '@/components/Icon.vue';
 import type { IconName } from '@/components/icons';
 import FormSelect from '@/components/FormSelect.vue';
@@ -76,6 +77,7 @@ const visible = computed(() => {
             (!words || [row.code, row.name].join(' ').toLowerCase().includes(words)),
     );
 });
+const guideOpen = ref(false);
 const editing = ref<number | null>(null);
 const editingCode = computed(() => props.kind === 'codes' && editing.value !== null && props.canWrite);
 const codePositions = ref<{ position: PrintEntry; links: CodeLink[]; selected: number[] }[]>([]);
@@ -206,8 +208,70 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                     {{ rows.length }} in totale · {{ activeCount }} {{ section.female ? 'attive' : 'attivi' }}
                 </p>
             </div>
+            <GuideButton v-if="kind === 'codes'" v-model="guideOpen" controls="print-code-guide" />
             <Button v-if="canWrite && !editingCode" icon="plus" @click="edit()">Aggiungi</Button>
         </header>
+
+        <section
+            v-if="kind === 'codes'"
+            v-show="guideOpen"
+            id="print-code-guide"
+            aria-labelledby="print-code-guide-title"
+            class="space-y-4 rounded-xl border border-mare-600/20 bg-mare-500/5 p-4 text-sm leading-6 text-zinc-700 sm:p-5"
+        >
+            <div class="max-w-3xl">
+                <h3 id="print-code-guide-title" class="text-base font-semibold text-zinc-900">
+                    Come creare un codice stampa e scegliere le lavorazioni
+                </h3>
+                <p class="mt-1">
+                    Un codice stampa raggruppa prodotti che offrono le stesse possibilità di personalizzazione. La
+                    posizione indica dove stampare, per esempio sul fronte. La tecnica indica come stampare, per esempio
+                    in serigrafia.
+                </p>
+            </div>
+            <div class="grid gap-4 border-t border-mare-600/15 pt-4 lg:grid-cols-3">
+                <div>
+                    <h4 class="font-semibold text-zinc-900">1. Crea il codice</h4>
+                    <p>
+                        Premi <strong>Aggiungi</strong>. Inserisci un <strong>Codice</strong> univoco, per esempio
+                        POLO01, e una <strong>Descrizione</strong> come “Polo in cotone”. Lascia il codice attivo se
+                        vuoi usarlo nel negozio.
+                    </p>
+                    <p class="mt-2">
+                        Per aggiornare un codice esistente, scegli <strong>Modifica</strong> nella sua riga.
+                    </p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-zinc-900">2. Abbina posizioni e tecniche</h4>
+                    <p>
+                        In <strong>Posizioni e tecniche di stampa</strong> apri una posizione e spunta una o più
+                        tecniche. Ripeti per ogni posizione. Una posizione senza tecniche selezionate resta
+                        disabilitata.
+                    </p>
+                    <p class="mt-2">
+                        Se manca una voce, creala nella sezione <strong>Posizioni</strong> o
+                        <strong>Tecniche</strong> prima di iniziare.
+                    </p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-zinc-900">3. Salva e completa i prezzi</h4>
+                    <p>
+                        Premi <strong>Salva</strong>. Nell’elenco scegli <strong>Apri listino</strong> sotto la
+                        descrizione del codice per passare alla <strong>Matrice</strong>. Se sei arrivato dalla Matrice,
+                        ci tornerai automaticamente.
+                    </p>
+                    <p class="mt-2">
+                        Assegna un listino o inserisci i prezzi per ogni scaglione attivo. Il configuratore mostra solo
+                        le lavorazioni attive con prezzi completi.
+                    </p>
+                </div>
+            </div>
+            <p class="rounded-md bg-white p-3">
+                <strong>Esempio.</strong> Se sul fronte di una polo selezioni serigrafia e ricamo, e sul retro solo
+                serigrafia, nella Matrice trovi tre combinazioni. Per togliere il ricamo, deselezionalo solo sul fronte
+                e salva. I prezzi rimangono disponibili se lo riattivi.
+            </p>
+        </section>
 
         <Alert v-if="kind === 'tiers'">
             <p>

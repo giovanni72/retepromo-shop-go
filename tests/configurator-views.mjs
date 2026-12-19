@@ -59,10 +59,27 @@ if (label) {
             await page.waitForURL(url + catalog + '/' + section);
             assert.equal(await link.getAttribute('aria-current'), 'page');
             await button('Aggiungi').waitFor();
+            if (section !== 'codes') assert.equal(await button('Leggi la guida').count(), 0);
         }
+        const codeGuide = page.getByRole('region', { name: 'Come creare un codice stampa e scegliere le lavorazioni' });
+        const codeHelp = button('Leggi la guida');
+        assert.equal(await codeHelp.getAttribute('aria-controls'), 'print-code-guide');
+        assert.equal(await codeHelp.getAttribute('aria-expanded'), 'false');
+        assert.equal(await codeGuide.isVisible(), false);
+        const background = await codeHelp.evaluate((el) => getComputedStyle(el).backgroundColor);
+        assert.notEqual(background, 'rgba(0, 0, 0, 0)');
+        await codeHelp.press('Enter');
+        await codeGuide.getByRole('heading', { name: '2. Abbina posizioni e tecniche' }).waitFor();
+        await button('Chiudi la guida').click();
+        await codeGuide.waitFor({ state: 'hidden' });
         await button('Aggiungi').click();
         await page.locator('#print-code').fill('P4');
         await page.locator('#print-name').fill('Prova modulo');
+        await codeHelp.click();
+        await codeGuide.waitFor();
+        await button('Chiudi la guida').click();
+        assert.equal(await page.locator('#print-code').inputValue(), 'P4');
+        console.log('Code guide and form OK');
         await submit('Salva', catalog + '/codes');
         await page.waitForURL(/code=\d+/);
         const code = new URL(page.url()).searchParams.get('code');
