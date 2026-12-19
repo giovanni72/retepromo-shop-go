@@ -133,6 +133,13 @@ func ShopOptions() laravel.Options {
 		props["storeContact"] = map[string]string{"legalName": identity.LegalName, "email": identity.ContactEmail, "phone": identity.Phone,
 			"address": identity.Address, "postalCode": identity.PostalCode, "city": identity.City, "region": identity.Region, "country": identity.Country}
 		props["contentNavigation"] = navigation
+		props["popups"] = inertia.Lazy(func(ctx context.Context) ([]storecontent.StorefrontPopup, error) {
+			var id int64
+			if c := models.CurrentCustomer(r); c != nil {
+				id = c.ID
+			}
+			return storecontent.PublicPopups(ctx, r.URL.Path, storefront.Locale(r), id)
+		})
 		return props, nil
 	}, web.MiddlewareFunc(customerrecords.CheckAccess))
 	app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {

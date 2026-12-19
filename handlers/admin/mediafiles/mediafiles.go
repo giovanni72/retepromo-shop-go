@@ -160,7 +160,7 @@ func Show(r *web.Request) *web.Response {
 		switch {
 		case use.ProductID > 0 && actor.Has(adminaccess.ProductsRead):
 			visible = append(visible, use)
-		case use.AdminURL != nil && *use.AdminURL == "/admin/content/banners" && actor.Has(adminaccess.PagesRead):
+		case use.AdminURL != nil && (*use.AdminURL == "/admin/content/banners" || *use.AdminURL == "/admin/content/popups") && actor.Has(adminaccess.PagesRead):
 			visible = append(visible, use)
 		case use.AdminURL != nil && strings.HasPrefix(*use.AdminURL, "/admin/content/pages/") && actor.Has(adminaccess.PagesRead):
 			visible = append(visible, use)

@@ -787,6 +787,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_19_000127_catalog_permissions",
 		"2026_12_19_000128_access_history",
 		"2026_12_19_000129_variant_permissions",
+		"2026_12_19_000130_store_popups",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -804,6 +805,7 @@ CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plp
 				nullif(current_setting('retepromo.administrator_id', true), '')::bigint);
 			RETURN NULL;
 		END; $$;
+DROP TABLE store_popup_views, store_popups;
 ALTER TABLE operation_events DROP COLUMN support, DROP COLUMN role_change;
 UPDATE admin_roles SET permissions='["overview.read","settings.read","media.read"]' WHERE name='Lettore';
 DELETE FROM admin_roles WHERE name NOT IN ('Proprietario','Lettore');

@@ -49,6 +49,7 @@ const { t, locale } = useAdminLanguage();
             <PageNav
                 :label="t('Contenuti della vetrina', 'Storefront content')"
                 :items="[
+                    { label: t('Popup e messaggi', 'Popups and messages'), href: '/admin/content/popups' },
                     { label: t('Banner della home', 'Homepage banners'), href: '/admin/content/banners' },
                     { label: t('Pagine del negozio', 'Store pages'), href: '/admin/content/pages' },
                 ]"

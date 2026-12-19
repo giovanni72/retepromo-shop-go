@@ -52,6 +52,7 @@ import (
 	"app/handlers/admin/orderstatuses"
 	"app/handlers/admin/passwordresetlinks"
 	"app/handlers/admin/passwordresets"
+	"app/handlers/admin/popups"
 	"app/handlers/admin/regionalsettings"
 	"app/handlers/admin/registrationsettings"
 	"app/handlers/admin/roles"
@@ -211,6 +212,10 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/content/identity", storeidentity.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("content.identity")
 			route.Put("/content/identity", storeidentity.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Get("/content/banners", homebanners.Index).Middleware(adminaccess.RequireAny(adminaccess.PagesRead)).Name("content.banners")
+			route.Get("/content/popups", popups.Index).Middleware(adminaccess.RequireAny(adminaccess.PagesRead))
+			route.Post("/content/popups", popups.Store).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Put("/content/popups/{popup}", popups.Update).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Delete("/content/popups/{popup}", popups.Destroy).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			route.Get("/content/banners/new", homebanners.Create).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			route.Post("/content/banners/new", homebanners.StoreFromEditor).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			route.Post("/content/banners", homebanners.Store).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))

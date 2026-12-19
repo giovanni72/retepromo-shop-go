@@ -32,6 +32,7 @@ import (
 	"app/handlers/shop/passwordresetlinks"
 	"app/handlers/shop/passwordresets"
 	"app/handlers/shop/paymentstatuses"
+	"app/handlers/shop/popupviews"
 	"app/handlers/shop/productcustomizations"
 	"app/handlers/shop/productprices"
 	"app/handlers/shop/products"
@@ -56,6 +57,7 @@ func ShopBare(route *routing.Router, _ *config.Config) {
 }
 
 func Shop(route *routing.Router, _ *config.Config) {
+	route.Post("/popup-views", popupviews.Store).Middleware(middleware.ThrottlePerMinute(60).WithBucket("popup-views"))
 	route.Get("/mockup", mockups.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Get("/mockup/files/{file}", mockups.Download).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Post("/mockup", mockups.Respond).Middleware(web.MiddlewareFunc(privateNoReferrerPage), middleware.ThrottlePerMinute(20).WithBucket("mockup-review"), web.MiddlewareFunc(configuratorAvailable))

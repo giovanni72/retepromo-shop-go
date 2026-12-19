@@ -2,6 +2,7 @@
 import { Form, Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 
+import StorePopups from '../components/StorePopups.vue';
 import AppLogo from '../components/AppLogo.vue';
 import Button from '../components/Button.vue';
 import StoreCatalogMobileMenu from '../components/catalog/StoreCatalogMobileMenu.vue';
@@ -110,6 +111,7 @@ watch(
         :data-density="style?.density"
         class="store-shell flex min-h-screen flex-col font-sans text-zinc-700"
     >
+        <StorePopups />
         <header class="store-header sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur">
             <div class="mx-auto flex h-16 max-w-storefront items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6">
                 <AppLogo :href="path('/')" />

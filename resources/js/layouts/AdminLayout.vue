@@ -213,6 +213,11 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         icon: 'folder',
         children: [
             { label: t('Libreria media', 'Media library'), href: '/admin/media', permission: ['media.read'] },
+            {
+                label: t('Popup e messaggi', 'Popups and messages'),
+                href: '/admin/content/popups',
+                permission: ['pages.read'],
+            },
             { label: t('Banner home', 'Home banners'), href: '/admin/content/banners', permission: ['pages.read'] },
             { label: t('Pagine del negozio', 'Store pages'), href: '/admin/content/pages', permission: ['pages.read'] },
             { label: t('Diagnostica', 'Diagnostics'), href: '/admin/diagnostics', permission: ['operations.read'] },
