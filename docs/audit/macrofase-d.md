@@ -65,3 +65,22 @@ Cinque minuti continuativi. Vetrina su loopback con pool 4, GOMAXPROCS=2 e sei c
 **Audit.** 20.310 scenari completati, nessun blocco fallito. In parallelo la vetrina ha servito 217.533 richieste valide senza errori, 725,1 req/s, P50 7,92 ms, P95 13,20 ms e P99 16,83 ms. In 60 rilevazioni ogni circa cinque secondi il server web è passato da 36,5 MiB RSS dopo il primo intervallo a 37,6 MiB nell'ultimo, con massimo 38,8 MiB. Massimo di 13 connessioni client su tutto il cluster, 6 attive, esclusa la sonda. Durante la misura sono stati preparati anche il modulo Stripe e una sessione di test e sono stati copiati gli strumenti di ripristino.
 
 La prova misura la contesa di CPU e I/O sulla stessa macchina. Le transazioni di test sono annullate a fine scenario. Restano da validare la crescita dello storico, i lock su articoli condivisi, l'accumulo delle code in un singolo negozio e il carico di almeno un'ora sulla VPS prima di assegnare 50 negozi stabili.
+
+## D6 · Ordine con modulo Stripe installato
+
+Sandbox temporanea dedicata con scadenza indicata al 26 dicembre 2026. Profilo CLI separato e [carta sintetica di test](https://docs.stripe.com/testing). Nessun addebito reale. È stato compilato per Linux sul Mac e avviato su Ubuntu il modulo Stripe del progetto, impacchettato come 1.0.0 di laboratorio, installato con verifica del manifest e abilitato in una directory privata. Il client dell'applicazione comunica sul socket Unix. Il negozio di prova era autonomo, senza dati o moduli di altri tenant.
+
+1. Preparare una base vuota migrata e un modulo in modalità test secondo il [README](../../README.md). Usare credenziali e segreto webhook della stessa sandbox. Avviare il listener prima del checkout.
+2. Riprendere la preparazione EUR del [test locale](../../tests/feature/shop_online_payments_test.go) in una copia isolata, usando il modulo reale al posto del gateway simulato e un database persistente di laboratorio. Attivare ritiro e carta, creare un cliente sintetico e ordinare due articoli da 12,20 €. Ripresentare il token di riepilogo e verificare un solo ordine.
+3. Aprire il checkout ospitato in Chromium dopo il controllo di dominio, sessione di test e importo. Un primo controllo del banco di prova ammetteva solo il percorso /c/pay/. La sandbox ha usato /g/pay/. La prima sessione inutilizzata è stata fatta scadere prima della prova completata.
+4. Inoltrare con Stripe CLI al ricevitore isolato, conservando corpo e firma originali. Ripresentare due volte checkout.session.completed attraverso il client HTTP di test alla rotta /api/payments/stripe/webhook e avviare la riconciliazione dopo ogni consegna. Ripetere per refund.created dopo la doppia richiesta amministrativa di rimborso.
+
+| Controllo | Esito |
+|---|---|
+| Ordine e incasso | Un ordine, tentativo paid, EUR 2.440 centesimi e una ricevuta iniziale |
+| Notifiche duplicate | Quattro risposte 204, due eventi persistiti |
+| Rimborso | Un record nel negozio e un solo rimborso succeeded di 2.440 centesimi confermato anche tramite API Stripe |
+| Stato finale | Pagamento ordine refunded, ordine cancelled, ricevuta di rimborso registrata |
+| Stock | 6 → 4 → 6, due movimenti |
+
+**Audit.** TestDSandbox superato nel banco temporaneo. Il tempo include l'attesa dell'operatore e non è una misura di latenza del provider. Gli eventi charge.refunded e refund.updated sono stati ricevuti dalla CLI ma non reiniettati in questo scenario. La prova copre il gestore dell'app e la deduplicazione. Restano esclusi ingresso HTTPS pubblico, consegna SMTP e instradamento del tenant SaaS gestito. Listener e modulo di laboratorio arrestati. Nessun identificativo di pagamento, payload o chiave è incluso nel repository.
