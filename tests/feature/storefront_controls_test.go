@@ -91,7 +91,16 @@ func TestStorefrontMaintenanceRunsBeforeSessionsAndLeavesAdminAvailable(t *testi
 	shop.Head(status).AssertNoContent()
 	admin.PutJSON(identity, map[string]any{"revision": 0, "maintenance_enabled": true}).AssertUnauthorized()
 	admin = admin.ActingAs(&owner)
-	admin.PutJSON(identity, map[string]any{"revision": 0, "maintenance_enabled": true}).AssertRedirect(identity)
+	ctx := shop.Context()
+	logo, err := media.Files.InsertGetID(ctx, db.Values{"folder_id": 1, "name": "logo.png", "storage_key": "closed-logo", "content_type": "image/png", "width": 64, "height": 64, "byte_size": 4, "created_at": date.Now(ctx)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := shop.Disk(media.Disk).Put(ctx, "closed-logo/thumbnail.png", []byte("logo")); err != nil {
+		t.Fatal(err)
+	}
+	admin.PutJSON(identity, map[string]any{"revision": 0, "maintenance_enabled": true, "name": "Moda & Stile",
+		"contact_email": "aiuto@example.com", "logo_media_id": logo}).AssertRedirect(identity)
 
 	policy, err := maintenance.ContentSecurityPolicy()
 	if err != nil {
@@ -100,7 +109,9 @@ func TestStorefrontMaintenanceRunsBeforeSessionsAndLeavesAdminAvailable(t *testi
 	shop.Get("/").AssertStatus(503).AssertSee("Negozio in manutenzione").AssertSee("Store under maintenance").
 		AssertHeader("X-Robots-Tag", "noindex, nofollow").AssertHeader("Cache-Control", "no-store").
 		AssertHeader("Retry-After", "300").AssertHeaderMissing("Set-Cookie").
-		AssertHeader("Content-Security-Policy", policy).AssertSee(status)
+		AssertHeader("Content-Security-Policy", policy).AssertSee(status).
+		AssertSee("<span>Moda &amp; Stile</span>").AssertSee(`href="mailto:aiuto@example.com"`).
+		AssertSee("data:image/png;base64,bG9nbw==")
 	if body := shop.Head("/").AssertStatus(503).Body; body != "" {
 		t.Fatal("maintenance HEAD included a response body")
 	}

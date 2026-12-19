@@ -5,6 +5,8 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"fmt"
+	"html"
+	"net/url"
 	"strings"
 )
 
@@ -15,6 +17,32 @@ const (
 
 //go:embed page.html
 var Page string
+
+type Store struct {
+	Name  string
+	Email string
+	Logo  []byte // PNG, embedded because the closed storefront also blocks its images.
+}
+
+// StorePage adds the store's identity to Page, which stays anonymous for the release proxy.
+func StorePage(store Store) string {
+	brand := ""
+	if len(store.Logo) > 0 {
+		brand = `<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(store.Logo) + `" alt="" />`
+	}
+	if store.Name != "" {
+		brand += "<span>" + html.EscapeString(store.Name) + "</span>"
+	}
+	if brand != "" {
+		brand = `<div class="brand">` + brand + "</div>"
+	}
+	contact := ""
+	if store.Email != "" {
+		contact = `<p class="contact">Hai bisogno di aiuto? / <span lang="en">Need help?</span><br /><a href="mailto:` +
+			html.EscapeString(url.PathEscape(store.Email)) + `">` + html.EscapeString(store.Email) + "</a></p>"
+	}
+	return strings.NewReplacer("<!-- brand -->", brand, "<!-- contact -->", contact).Replace(Page)
+}
 
 var policy, policyErr = pagePolicy(Page)
 

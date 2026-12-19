@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"go.laravel.com/config"
-	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
 	"app/internal/shopdoc"
@@ -77,20 +76,11 @@ func ProductImage(ctx context.Context, path string) []byte {
 }
 
 func thumbnail(ctx context.Context, id int64) []byte {
-	f, err := media.Images.WhereNull("trashed_at").WhereEq("purging", false).Find[media.File](ctx, id)
-	if err != nil {
-		return nil
-	}
-	s, err := storage.Use(media.Disk).ReadStream(ctx, f.Thumbnail())
-	if err != nil {
-		return nil
-	}
-	defer s.Close()
-	return flatten(s)
+	return flatten(bytes.NewReader(media.ReadThumbnail(ctx, id)))
 }
 
 func flatten(src io.Reader) []byte {
-	img, err := png.Decode(io.LimitReader(src, 1<<20))
+	img, err := png.Decode(src)
 	if err != nil {
 		return nil
 	}

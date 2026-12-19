@@ -15,6 +15,7 @@ import (
 	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
 
+	"app/support/media"
 	"app/support/shoplocale"
 	"app/support/storecontent"
 )
@@ -103,9 +104,9 @@ func maintenanceResponse(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err).WithHeader("Cache-Control", "no-store").WithHeader(robotsTag, NoIndex)
 	}
-	body := maintenance.Page
-	if r.Method == http.MethodHead {
-		body = ""
+	body := ""
+	if r.Method != http.MethodHead {
+		body = maintenancePage(r)
 	}
 	response := web.HTML(body).WithStatus(http.StatusServiceUnavailable).
 		WithHeader("Content-Security-Policy", policy).WithHeader("Referrer-Policy", "no-referrer")
@@ -119,6 +120,21 @@ func maintenanceResponse(r *web.Request) *web.Response {
 	return response.WithHeader("Retry-After", maintenance.RetryAfter).WithHeader("Cache-Control", "no-store").
 		WithHeader("Vary", "X-Inertia").WithHeader(robotsTag, NoIndex).
 		WithHeader(releaseproxy.StoreStateHeader, releaseproxy.StoreMaintenance)
+}
+
+func maintenancePage(r *web.Request) string {
+	identity, err := Identity(r)
+	if err != nil {
+		return maintenance.Page
+	}
+	store := maintenance.Store{Name: identity.Name, Email: identity.ContactEmail}
+	if store.Name == "" {
+		store.Name = config.From(r).App.Name
+	}
+	if identity.LogoMediaID != nil {
+		store.Logo = media.ReadThumbnail(r, *identity.LogoMediaID)
+	}
+	return maintenance.StorePage(store)
 }
 
 func Localized(r *web.Request, next web.Next) *web.Response {
