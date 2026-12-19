@@ -80,4 +80,31 @@ func TestPrintListBatch(t *testing.T) {
 		admin.AssertDatabaseHas("print_combinations", db.Values{"id": row.ID, "list_id": nil, "revision": 2})
 		admin.AssertDatabaseHas("print_prices", db.Values{"combination_id": row.ID, "unit_cents": 300})
 	}
+
+	admin.Get(printBase+"/lists").AssertProp("section", "lists")
+	merge := map[string]any{"currency": "EUR", "price_mode": "inclusive", "code": "MERGED", "name": "Accorpato", "rows": targets}
+	admin.PostJSON(printBase+"/merges", merge).AssertUnprocessable()
+	for _, target := range targets {
+		target["revision"] = 2
+	}
+	if _, err := db.Table("print_prices").WhereEq("combination_id", rows[0].ID).Update(admin.Context(), db.Values{"setup_cents": 55}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(printBase+"/merges", merge).AssertUnprocessable()
+	if _, err := db.Table("print_prices").WhereEq("combination_id", rows[0].ID).Update(admin.Context(), db.Values{"setup_cents": 0}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(printBase+"/merges", merge).AssertRedirect(printBase + "/lists")
+	merged := catalogID(t, admin, "print_lists", "code", "MERGED")
+	for _, row := range rows {
+		admin.AssertDatabaseHas("print_combinations", db.Values{"id": row.ID, "list_id": merged})
+	}
+	third, err := db.Table("print_combinations").WhereEq("code_id", code).WhereEq("position_id", 3).Value[int64](admin.Context(), "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	merge["rows"] = []any{map[string]any{"id": third, "revision": 1}}
+	merge["list"] = map[string]any{"id": merged, "revision": 1}
+	admin.PostJSON(printBase+"/merges", merge).AssertRedirect(printBase + "/lists")
+	admin.AssertDatabaseHas("print_combinations", db.Values{"id": third, "list_id": merged})
 }

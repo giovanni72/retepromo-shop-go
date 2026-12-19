@@ -11,6 +11,9 @@ import Alert from '@/components/Alert.vue';
 import Badge from '@/components/Badge.vue';
 import Button from '@/components/Button.vue';
 import Icon from '@/components/Icon.vue';
+import PrintRateTools from './PrintRateTools.vue';
+import PrintDuplicates from './PrintDuplicates.vue';
+import type { DuplicateGroup } from './customizations';
 import PrintBatch from './PrintBatch.vue';
 import type { ListTarget } from './customizations';
 import PrintDirectory from './PrintDirectory.vue';
@@ -23,6 +26,7 @@ const props = withDefaults(
     defineProps<{
         section: Directory | 'matrix' | 'lists';
         lists?: PrintList[];
+        duplicates?: DuplicateGroup[];
         types?: PrintEntry[];
         positions?: PrintEntry[];
         codeLinks?: CodeLink[];
@@ -36,6 +40,7 @@ const props = withDefaults(
     }>(),
     {
         lists: () => [],
+        duplicates: () => [],
         types: () => [],
         positions: () => [],
         codeLinks: () => [],
@@ -272,6 +277,23 @@ async function save() {
                 <Link :href="base + '/matrix'" class="text-sm underline">Matrice</Link>
                 <Button v-if="can('products.write')" icon="plus" @click="editList()">Nuovo listino</Button>
             </header>
+            <details v-if="can('products.write')" class="mx-5 mb-4 rounded-lg bg-zinc-50 p-4 text-sm">
+                <summary class="cursor-pointer font-medium">
+                    Individua listini identici · {{ duplicates.length }} gruppi
+                </summary>
+                <p class="mt-2">
+                    Confronto fra lavorazioni indipendenti e listini condivisi su tutti i codici, inclusi impianti,
+                    minimo e scaglioni inattivi. I listini senza prezzi sono esclusi.
+                </p>
+                <PrintDuplicates
+                    v-for="group in duplicates"
+                    :key="group.rows.map((r) => r.id + '-' + r.revision).join(',')"
+                    :group="group"
+                    :ranges="ranges"
+                    :currency="currency"
+                    :mode="priceMode"
+                />
+            </details>
             <p v-if="!lists.length" class="p-5 text-sm">
                 Nessun listino condiviso. Le lavorazioni esistenti conservano i propri prezzi.
             </p>
@@ -589,6 +611,11 @@ async function save() {
                                     applica una volta per lavorazione.
                                 </p>
                             </div>
+                            <PrintRateTools
+                                v-if="can('products.write') && !editingCombination?.list_id"
+                                v-model="form.rates"
+                                :ranges="ranges"
+                            />
                             <div class="overflow-x-auto rounded-lg border border-zinc-200">
                                 <table class="w-full text-sm">
                                     <thead class="bg-zinc-50 text-left text-xs text-zinc-500">

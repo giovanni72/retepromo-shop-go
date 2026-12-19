@@ -104,6 +104,13 @@ func matrixPage(r *web.Request, section string) *web.Response {
 	}
 	ctx := db.Writer(r)
 	props := inertia.Props{"section": section}
+	if section == "lists" {
+		groups, err := duplicates(ctx)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["duplicates"] = groups
+	}
 	if err := listProps(ctx, props); err != nil {
 		return web.Fail(err)
 	}

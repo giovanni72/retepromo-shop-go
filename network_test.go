@@ -686,9 +686,12 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_17_000119_group_markup_amounts",
 		"2026_12_17_000120_observe_cart_tiers",
 		"2026_12_17_000121_price_display",
+		"2026_12_19_000122_print_lists",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+ALTER TABLE print_combinations DROP COLUMN list_id;
+DROP TABLE print_list_prices, print_lists;
 ALTER TABLE catalog_tax_settings DROP COLUMN price_display;
 ALTER TABLE shop_checkout_settings DROP COLUMN base_customer_group_id;
 ALTER TABLE customer_groups DROP COLUMN quantity_markup;
