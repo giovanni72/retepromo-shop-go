@@ -101,3 +101,43 @@ Il [workflow SaaS](../../.github/workflows/saas.yml) mantiene i trigger esistent
 **Audit.** In Ubuntu passati sei test su renderer, pressione, attesa e budget, compresi i limiti di 99/100 campioni e 299.999/300.000 microsecondi. Osservato WARN per una richiesta rifiutata. Passati anche il race detector mirato sul Mac, go mod verify, npm run check e la lettura YAML dei due job. La prima suite completa ha trovato un errore nella simulazione di aggiornamento di TestShopNetwork. D1 aveva aggiunto l'indice ma il test conservava la relativa migrazione nella ricostruzione del database storico. Corretto il caso di test per rimuovere entrambi e verificare la ricreazione dell'indice dopo l'aggiornamento.
 
 Dopo la correzione sono passati go vet ./... e go test -count=1 ./... su 29 pacchetti con test, compresa la rete SaaS. Le prove condizionali che richiedono ambienti esterni mantengono i propri prerequisiti.
+
+## D8 · Recupero del negozio con ordine rimborsato
+
+In assenza di un host esterno autorizzato si è usata una seconda Ubuntu 24.04 ARM64 su OrbStack, 4 CPU e 8 GiB. La [prova C6](macrofase-c.md) copriva l'intera rete con un backup fisico. D8 verifica il ripristino logico del singolo negozio di D6 con [shop-recovery](../../cmd/shop-recovery), PostgreSQL 16.16 e un database vuoto da template0. La VM di destinazione aveva già binari e asset. Il cluster sorgente è stato arrestato prima del ripristino.
+
+| Passaggio | Tempo osservato |
+|---|---:|
+| Backup e verifica integrata, tar di 931.840 byte | 71 ms per il backup e 2 ms per il tar |
+| Estrazione, verifica e ripristino riuscito | 1 + 2 + 479 ms |
+| Dall'estrazione riuscita al confronto SQL e media | 508 ms |
+| Dall'estrazione riuscita alla lista e alla readiness | 706 ms |
+
+Questi intervalli riguardano un archivio minimo. Escludono il primo tentativo, la preparazione, la reinstallazione del modulo e il ritorno operativo dei pagamenti. Non rappresentano il tempo di ripresa di un negozio commerciale.
+
+**Audit dei dati.** Confrontati conteggi e impronte SHA-256 delle righe complete ordinate e serializzate in JSONB prima della copia, dopo il ripristino e dopo i controlli applicativi. Corrispondenza su tutte le nove tabelle.
+
+| Contenuto | Righe |
+|---|---:|
+| migrations | 136 |
+| shop_orders | 1 |
+| shop_payment_attempts | 1 |
+| shop_payment_events | 2 |
+| shop_payment_refunds | 1 |
+| shop_order_receipts | 2 |
+| shop_order_stock_movements | 2 |
+| catalog_products | 1 |
+| media_files | 1 |
+
+Controllata separatamente l'impronta dell'originale PNG di prova. Il campione copre l'archivio media del catalogo. Il recupero dei file di produzione e delle grafiche dei clienti richiede un esercizio dedicato.
+
+**Due controlli da aggiungere alla procedura operativa.**
+
+1. Verificare che pg_restore funzioni nell'ambiente ridotto usato dal servizio. Nel primo tentativo il client estratto localmente dipendeva da LD_LIBRARY_PATH e non trovava libpq. La destinazione era ancora vuota. Installate le librerie Ubuntu necessarie sulla sola VM temporanea, si è ripartiti dalla stessa copia verificata.
+2. Verificare i pagamenti anche con readiness positiva. Il primo doctor segnalava l'assenza del metodo italiano. Reinstallato separatamente il pacchetto Stripe dopo confronto di impronta e manifest, ripristinata la configurazione di test e avviato il servizio. Secondo doctor con otto controlli OK. Lista, scheda prodotto e readiness verificate. Worker avviato fino a coda vuota, zero job pendenti e zero falliti. Nessun nuovo addebito e nessuna consegna esterna. Il pacchetto e le sue credenziali richiedono custodia separata dal backup del negozio.
+
+## Decisione dopo D8
+
+**Pilota controllato consigliato.** Definire le soglie sulla VPS candidata, ripetere il carico per almeno un'ora con dati persistenti, varianti colore e articoli condivisi. Verificare ripristino da un archivio esterno al Mac, tempi di indisponibilità e perdita massima ammissibile prima di estendere il servizio. La migrazione 000131 richiede una finestra di manutenzione e un binario di rientro compatibile. Le prove non autorizzano automaticamente il rilascio.
+
+I servizi temporanei sono stati fermati e sono stati rimossi VM aggiuntiva, archivi locali e credenziali di test. La preview esistente risponde ready sulla porta 8000. Nessuna modifica applicata ai database della preview, nessuna attivazione di release e nessun canale di allarme esterno configurato.
