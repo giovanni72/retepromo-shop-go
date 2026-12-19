@@ -4,12 +4,15 @@ import { useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import type { ProductQuote } from './productQuote';
 import { useStoreLanguage } from '@/composables/storeLanguage';
+import DocumentDownload from '@/components/DocumentDownload.vue';
 import Button from '@/components/Button.vue';
 
 const version = useVersion();
 
 const props = defineProps<{
     productId: number;
+    endpoint: string;
+    csrfToken: string;
     country: string;
     quote: ProductQuote;
     attachments: Record<string, File>;
@@ -57,6 +60,24 @@ async function add() {
             @click="add"
             >{{ text('Aggiungi al carrello', 'Add to cart') }}</Button
         >
+        <DocumentDownload
+            :endpoint="endpoint"
+            :token="csrfToken"
+            filename="quote.pdf"
+            :headers="version.headers"
+            :payload="{
+                lines: quote.lines,
+                country,
+                document: {
+                    revision: quote.revision,
+                    currency: quote.currency,
+                    total_gross: quote.totalGross,
+                    prints: quote.prints,
+                },
+            }"
+        >
+            {{ text('Preventivo PDF', 'Quote PDF') }}
+        </DocumentDownload>
         <template v-if="error">
             <p role="alert" class="text-sm text-red-700">{{ error }}</p>
             <Button variant="secondary" :disabled="form.processing" @click="emit('refresh')">{{

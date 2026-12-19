@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import Button from '../../../components/Button.vue';
+import DocumentDownload from '../../../components/DocumentDownload.vue';
 import PurchaseQuantity from '../../../components/catalog/PurchaseQuantity.vue';
 import RichContent from '../../../components/RichContent.vue';
 import Icon from '../../../components/Icon.vue';
@@ -595,6 +596,21 @@ function choosePhoto(event: MouseEvent, url: string) {
                             :formaction="path(productPath + '/price' + viewQuery(selection))"
                             >{{ text('Aggiorna prezzo', 'Update price') }}</Button
                         >
+                        <DocumentDownload
+                            :endpoint="path(productPath + '/quote.pdf')"
+                            :token="csrfToken"
+                            filename="quote.pdf"
+                            :disabled="!cartForm.quantity || price == null"
+                            :payload="{
+                                variant_id: variant?.id ?? 0,
+                                quantity: cartForm.quantity,
+                                country: tariff.country,
+                                currency,
+                                unit_gross: String(price),
+                            }"
+                        >
+                            {{ text('Preventivo PDF', 'Quote PDF') }}
+                        </DocumentDownload>
                     </PurchaseQuantity>
                 </form>
                 <ModuleView

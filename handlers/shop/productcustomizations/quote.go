@@ -46,8 +46,9 @@ func Quote(r *web.Request) *web.Response {
 }
 
 type quoteInput struct {
-	Country string         `json:"country" transform:"uppercase"`
-	Lines   []quantityLine `json:"lines"`
+	Document *documentRequest `json:"document"`
+	Country  string           `json:"country" transform:"uppercase"`
+	Lines    []quantityLine   `json:"lines"`
 }
 
 type NativeQuote struct {
@@ -201,6 +202,13 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 		}
 		goods += gross
 		goodsNet += tariff.Line(line.UnitCents, line.Quantity).Net
+	}
+	if input.Document != nil {
+		revision := customization.Revision(snapshot, quantities, in.Variants)
+		if revision != input.Document.Revision || tariff.Currency != input.Document.Currency {
+			return web.Abort(409)
+		}
+		return configuredDocument(r, input, p.ID, in.Variants)
 	}
 	offers := result.Offers
 	options := make([]selectionPrice, 0, len(offers))

@@ -83,6 +83,7 @@ func shopPublicRoutes(route *routing.Router) {
 	route.Get("/products/{slug}/configure/{digest}", products.Configure).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Post("/products/{slug}/configure/{digest}", products.Configure).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Post("/cart/configurations/{digest}", cartitems.StoreConfiguration).Middleware(web.MiddlewareFunc(requireConfigurator)).Limits(web.Limits{Uploads: 26 << 20})
+	route.Post("/products/{slug}/quote.pdf", productcustomizations.Document).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(30).WithBucket("product-document"))
 	route.Post("/products/{slug}/quote", productcustomizations.Quote).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Get("/products/{slug}/customizations", productcustomizations.Show).Middleware(web.MiddlewareFunc(privateCustomerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Get("/products/{slug}/price", productprices.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))

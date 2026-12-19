@@ -788,6 +788,8 @@ function restart() {
                             />
                             <p v-if="uploadError" role="alert">{{ uploadError }}</p>
                             <ConfiguredCartButton
+                                :endpoint="endpoint"
+                                :csrf-token="csrfToken"
                                 :product-id="productId"
                                 :country="country"
                                 v-if="quote"
@@ -948,6 +950,8 @@ function restart() {
                             }}</Button>
                         </div>
                         <ConfiguredCartButton
+                            :endpoint="endpoint"
+                            :csrf-token="csrfToken"
                             :product-id="productId"
                             :country="country"
                             v-if="mode === 'neutral' && quote"

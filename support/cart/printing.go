@@ -12,7 +12,8 @@ import (
 
 type PrintChoice = protocol.PrintChoice
 type PrintLine struct {
-	Filename string `json:"filename,omitempty"`
+	SetupGross *int64 `json:"setup_gross,string,omitempty"`
+	Filename   string `json:"filename,omitempty"`
 	PrintChoice
 	Position  string `json:"position"`
 	Technique string `json:"technique"`
@@ -21,6 +22,7 @@ type PrintLine struct {
 
 type printCharge struct {
 	PrintLine
+	setup  *int64
 	amount int64
 }
 
@@ -71,7 +73,7 @@ func selectedCharges(choices []PrintChoice, selection protocol.Selection) []prin
 			}
 			amount = *offer.A3TotalCents
 		}
-		charges = append(charges, printCharge{PrintLine: PrintLine{PrintChoice: choice, Position: offer.Position, Technique: offer.Technique}, amount: amount})
+		charges = append(charges, printCharge{PrintLine: PrintLine{PrintChoice: choice, Position: offer.Position, Technique: offer.Technique}, setup: &offer.SetupCents, amount: amount})
 	}
 	return charges
 }
@@ -136,11 +138,24 @@ func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tar
 			fee := tariff.Line(charge.amount, 1)
 			nets := coupons.Allocate(quantities, int64(total), fee.Net)
 			taxes := coupons.Allocate(quantities, int64(total), fee.Tax)
+			var setups []int64
+			if charge.setup != nil {
+				grossShares := make([]int64, len(indices))
+				for j := range indices {
+					grossShares[j] = nets[j] + taxes[j]
+				}
+				setups = coupons.Allocate(grossShares, fee.Gross, tariff.Line(*charge.setup, 1).Gross)
+			}
 			for j, index := range indices {
 				line := &lines[index]
 				gross := nets[j] + taxes[j]
 				print := charge.PrintLine
 				print.Gross = gross
+				if setups != nil {
+					print.SetupGross = new(min(gross, setups[j]))
+				} else if len(previous[line.ConfigurationID]) > 0 {
+					print.SetupGross = nil
+				}
 				line.Prints = append(line.Prints, print)
 				line.printFee.Net += nets[j]
 				line.printFee.Tax += taxes[j]

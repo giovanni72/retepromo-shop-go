@@ -31,6 +31,11 @@ func TestShopCartAcceptsNativeForms(t *testing.T) {
 		"code": "CARRELLO", "kind": "percent", "value": "10", "active": true,
 	}).AssertRedirect("/admin/catalog/coupons")
 
+	doc := map[string]any{"country": "IT", "quantity": 2, "unit_gross": "1220", "currency": "EUR"}
+	shop.PostJSON("/en/products/merce-carrello-html/quote.pdf", doc).AssertDownload("quote.pdf").AssertHeader("Content-Type", "application/pdf")
+	doc["unit_gross"] = "1"
+	shop.PostJSON("/en/products/merce-carrello-html/quote.pdf", doc).AssertStatus(409)
+	shop.Get("/cart").AssertProp("quote.lines", []any{})
 	const cartPath = "/en/cart?country=IT"
 	shop.Post("/en/cart/items", url.Values{
 		"product_id": {strconv.FormatInt(product, 10)}, "variant_id": {"0"}, "quantity": {"2"}, "country": {"IT"},
