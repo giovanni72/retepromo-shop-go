@@ -84,3 +84,20 @@ Sandbox temporanea dedicata con scadenza indicata al 26 dicembre 2026. Profilo C
 | Stock | 6 → 4 → 6, due movimenti |
 
 **Audit.** TestDSandbox superato nel banco temporaneo. Il tempo include l'attesa dell'operatore e non è una misura di latenza del provider. Gli eventi charge.refunded e refund.updated sono stati ricevuti dalla CLI ma non reiniettati in questo scenario. La prova copre il gestore dell'app e la deduplicazione. Restano esclusi ingresso HTTPS pubblico, consegna SMTP e instradamento del tenant SaaS gestito. Listener e modulo di laboratorio arrestati. Nessun identificativo di pagamento, payload o chiave è incluso nel repository.
+
+## D7 · Monitoraggio del pilota
+
+Il resoconto SaaS ogni 30 secondi conserva i campi esistenti. Il livello sale a WARN con almeno un rifiuto o fallback SSR, oppure con almeno 100 campioni e P95 di almeno 300 ms. La latenza è calcolata sui più recenti 2.048 campioni al massimo. Per i pool con budget positivo si segnala anche il margine pari a zero. La soglia temporale è una proposta per il pilota, da ricalibrare sul traffico reale. Le soglie riguardano il processo SaaS e includono percorsi diversi.
+
+| Avviso nel registro | Prima verifica operativa |
+|---|---|
+| SaaS traffic con rejected positivo | Controllare dominio, attesa, limite di concorrenza e risposte 429 |
+| SaaS traffic con ssr_fallbacks positivo | Controllare renderer, timeout, log e HTML effettivo |
+| SaaS traffic con p95_us elevato | Confrontare P99, code e attesa dei pool su finestre consecutive e isolare il percorso lento |
+| SaaS database pools con headroom nullo o negativo | Sospendere nuove assegnazioni e ricalcolare pool e riserva del nodo |
+
+Il [workflow SaaS](../../.github/workflows/saas.yml) mantiene i trigger esistenti e la verifica alle 03:17 UTC. Aggiunti download e verifica dei moduli Go, npm run check e controllo delle variazioni dei file delle dipendenze dopo i test. La verifica di integrità non copre gli avvisi di sicurezza dei fornitori. Gli avvisi operativi restano nel registro locale, senza invii esterni.
+
+**Audit.** In Ubuntu passati sei test su renderer, pressione, attesa e budget, compresi i limiti di 99/100 campioni e 299.999/300.000 microsecondi. Osservato WARN per una richiesta rifiutata. Passati anche il race detector mirato sul Mac, go mod verify, npm run check e la lettura YAML dei due job. La prima suite completa ha trovato un errore nella simulazione di aggiornamento di TestShopNetwork. D1 aveva aggiunto l'indice ma il test conservava la relativa migrazione nella ricostruzione del database storico. Corretto il caso di test per rimuovere entrambi e verificare la ricreazione dell'indice dopo l'aggiornamento.
+
+Dopo la correzione sono passati go vet ./... e go test -count=1 ./... su 29 pacchetti con test, compresa la rete SaaS. Le prove condizionali che richiedono ambienti esterni mantengono i propri prerequisiti.

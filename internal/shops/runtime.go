@@ -251,9 +251,12 @@ func (t *traffic) report(host string, pools Pools, child map[string]sql.DBStats)
 	t.requests, t.peak, t.rejected, t.elapsed, t.slowest, t.queued = 0, active, 0, 0, 0, 0
 	t.mu.Unlock()
 	slices.Sort(samples)
-	args := []any{"shop", host, "ssr_fallbacks", t.renderer.TakeFallbacks(), "requests", count, "mean_us", mean.Microseconds(), "max_us", slowest.Microseconds(), "active", active, "peak", peak, "waiting", waiting, "queue_ms", queued.Milliseconds(), "rejected", denied}
+	fallbacks := t.renderer.TakeFallbacks()
+	args := []any{"shop", host, "ssr_fallbacks", fallbacks, "requests", count, "mean_us", mean.Microseconds(), "max_us", slowest.Microseconds(), "active", active, "peak", peak, "waiting", waiting, "queue_ms", queued.Milliseconds(), "rejected", denied}
+	var p95 int64
 	if size := len(samples); size > 0 {
-		args = append(args, "samples", size, "p95_us", samples[(95*size-1)/100], "p99_us", samples[(99*size-1)/100])
+		p95 = samples[(95*size-1)/100]
+		args = append(args, "samples", size, "p95_us", p95, "p99_us", samples[(99*size-1)/100])
 	}
 	addPool := func(name string, s sql.DBStats) {
 		args = append(args, slog.Group(name, "open", s.OpenConnections, "busy", s.InUse, "limit", s.MaxOpenConnections, "waits", s.WaitCount, "wait_ms", s.WaitDuration.Milliseconds()))
@@ -266,7 +269,14 @@ func (t *traffic) report(host string, pools Pools, child map[string]sql.DBStats)
 	for name, s := range child {
 		addPool(name, s)
 	}
-	slog.Info("SaaS traffic", args...)
+	slog.Log(context.Background(), trafficLevel(denied, fallbacks, len(samples), p95), "SaaS traffic", args...)
+}
+
+func trafficLevel(rejected int, fallbacks uint64, samples int, p95Micros int64) slog.Level {
+	if rejected > 0 || fallbacks > 0 || (samples >= 100 && p95Micros >= (300*time.Millisecond).Microseconds()) {
+		return slog.LevelWarn
+	}
+	return slog.LevelInfo
 }
 
 func (n *Network) LogTraffic(ctx context.Context, central Pools) {
@@ -303,7 +313,7 @@ func (n *Network) LogTraffic(ctx context.Context, central Pools) {
 			}
 			if n.limits.budget > 0 {
 				level := slog.LevelInfo
-				if usage.limit > n.limits.budget {
+				if usage.limit >= n.limits.budget {
 					level = slog.LevelWarn
 				}
 				slog.Log(ctx, level, "SaaS database pools", "budget", n.limits.budget, "configured", usage.limit, "open", usage.open, "busy", usage.busy, "headroom", n.limits.budget-usage.limit)

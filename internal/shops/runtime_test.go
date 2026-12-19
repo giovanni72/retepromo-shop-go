@@ -3,6 +3,7 @@ package shops
 import (
 	"context"
 	"database/sql"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -239,5 +240,26 @@ func TestPilotPoolBudget(t *testing.T) {
 	}
 	if total := 12 + 49*n.cost("standard.test") + n.cost("promozioni.test"); total != 366 {
 		t.Fatalf("connessioni riservate nel pilota: %d", total)
+	}
+}
+
+func TestTrafficWarningThresholds(t *testing.T) {
+	for _, tc := range []struct {
+		rejected  int
+		fallbacks uint64
+		samples   int
+		p95       int64
+		want      slog.Level
+	}{
+		{0, 0, 0, 0, slog.LevelInfo},
+		{1, 0, 0, 0, slog.LevelWarn},
+		{0, 1, 1, 1000, slog.LevelWarn},
+		{0, 0, 99, 500000, slog.LevelInfo},
+		{0, 0, 100, 299999, slog.LevelInfo},
+		{0, 0, 100, 300000, slog.LevelWarn},
+	} {
+		if got := trafficLevel(tc.rejected, tc.fallbacks, tc.samples, tc.p95); got != tc.want {
+			t.Errorf("%+v: livello %s", tc, got)
+		}
 	}
 }

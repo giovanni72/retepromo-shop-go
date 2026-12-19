@@ -31,12 +31,16 @@ jobs:
                   /usr/lib/postgresql/17/bin/pg_dump --version
                   /usr/lib/postgresql/17/bin/pg_restore --version
                   echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+            - run: go mod download
+            - run: go mod verify
             - run: npm ci
+            - run: npm run check
             - run: npm run types:check
             - run: node --test tests/*.test.mjs
             - run: npm run build:ssr
             - run: go vet ./...
             - run: go test -count=1 ./...
+            - run: git diff --exit-code -- go.mod go.sum package-lock.json
             - run: bash scripts/test-central-module.sh
             - run: bash scripts/test-network-plan.sh
             - run: bash scripts/test-network-recovery.sh
