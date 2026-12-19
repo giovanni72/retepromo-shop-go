@@ -22,3 +22,17 @@ La migrazione 000131 aggiunge un indice su stato, ordinamento, nome minuscolo e 
 | 100.000 | 89,60 | 94,47 | 96,57 | 71,46 | 67,77 | 74,58 | 76,27 |
 
 **Audit e correzione.** D1 penalizzava i cataloghi piccoli. D2 riserva il nuovo piano a una stima PostgreSQL di almeno 50.000 righe. Le statistiche possono essere datate e contano anche le bozze. Influenzano solo il piano. I totali reali restano esatti. Il P95 finale migliora del 21% a 100.000 e del 14% a 50.000. Rimane circa 1 ms aggiuntivo nei due casi piccoli. Una serie per taglia, con preparazioni parzialmente sovrapposte sulla VM, non isola variazioni di questa entità. Ripetere sul catalogo reale prima di estendere il piano ai colori. Passati i 18 test di regressione e 1.200 richieste verificate. Gli ID delle fixture sono espliciti per tollerare sequenze già avanzate.
+
+## D3 · Pool per dominio
+
+Un processo HTTP con GOMAXPROCS=2 e DB_MAX_CONNECTIONS variabile sulla VM. Database dedicato di 1.000 prodotti e 10.000 varianti. Dodici client Go su loopback, mix Inertia 30% lista, 20% ricerca, 40% scheda e 10% carrello. Un secondo di riscaldamento e otto di misura, riavvio a ogni riga. Verificati stato 200, JSON e componente. Il conteggio delle connessioni PostgreSQL subito dopo ogni finestra coincide col limite impostato.
+
+| Pool web | Richieste | req/s | P50 ms | P95 ms | P99 ms |
+|---:|---:|---:|---:|---:|---:|
+| 2 | 4.424 | 552 | 20,44 | 37,77 | 44,57 |
+| 4 | 6.572 | 821 | 14,14 | 23,12 | 28,65 |
+| 8 | 10.010 | 1.250 | 9,55 | 13,95 | 16,33 |
+| 6 | 8.455 | 1.056 | 11,24 | 16,61 | 19,75 |
+| 4 ripetuto | 6.861 | 856 | 13,49 | 22,36 | 27,30 |
+
+**Audit.** Zero errori. Sei test Ubuntu superati su limiti, coda e isolamento, incluso TestPilotPoolBudget. La prova isola il pool web e non misura contesa tra 50 processi né il lavoro dei pool amministrativi. Mantenere 4 per i domini ordinari, provare 8 su un solo dominio caldo e confrontare P95, saturazione e attesa anche sugli altri domini. [Profilo del pilota](../negozi.md#profilo-del-pilota). Nessun cambiamento globale ai negozi esistenti.

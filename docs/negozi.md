@@ -575,3 +575,13 @@ fallisce o il negozio è in eliminazione, la riga indica **Non disponibile**.
 Usa **Aggiorna consumi** per rileggere i contatori della lista. Per forzare
 una scansione di un singolo archivio usa **Calcola spazio media** nella sua
 scheda **Cliente e piano**, poi aggiorna i consumi.
+
+### Profilo del pilota
+
+Per un nodo con il budget della [prova D3](audit/macrofase-d.md) si può riservare un pool maggiore a un singolo negozio. Sostituire il dominio e integrare i valori nei profili esistenti conservando le impostazioni SSR e gli altri limiti.
+
+```dotenv
+SHOPS_RUNTIME='{"*":{"pool":4,"background_pool":1,"concurrency":16},"promozioni.test":{"pool":8}}'
+```
+
+Con 49 domini ordinari, un dominio di punta e 12 connessioni centrali si riservano 49 × 7 + 11 + 12 = 366 connessioni. Su 410 ne rimangono 44. Con 8 su tutti servirebbero 562 connessioni. Verificare sempre il budget reale e misurare anche le code dei worker prima di ridurre i pool in background. Per annullare la prova ripristinare il profilo precedente e ricontrollare le metriche dei processi riavviati.

@@ -225,3 +225,19 @@ func TestHealthSweepLimitsParallelProbes(t *testing.T) {
 		}
 	}
 }
+
+func TestPilotPoolBudget(t *testing.T) {
+	settings, err := readRuntime(config.NewEnv(map[string]string{
+		"SHOPS_RUNTIME": `{"*":{"pool":4,"background_pool":1,"concurrency":16},"promozioni.test":{"pool":8}}`,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := Network{settings: settings}
+	if n.cost("standard.test") != 7 || n.cost("promozioni.test") != 11 {
+		t.Fatal("il dominio di punta deve ereditare i pool di background")
+	}
+	if total := 12 + 49*n.cost("standard.test") + n.cost("promozioni.test"); total != 366 {
+		t.Fatalf("connessioni riservate nel pilota: %d", total)
+	}
+}
