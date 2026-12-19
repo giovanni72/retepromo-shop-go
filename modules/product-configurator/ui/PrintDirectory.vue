@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { printGuides } from './printGuides';
 import { useVersion } from './version';
 import FormCheckbox from '@/components/FormCheckbox.vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
@@ -78,6 +79,8 @@ const visible = computed(() => {
     );
 });
 const guideOpen = ref(false);
+const guide = computed(() => (props.kind === 'codes' ? null : printGuides[props.kind]));
+const guideId = computed(() => (props.kind === 'codes' ? 'print-code-guide' : 'print-' + props.kind + '-guide'));
 const editing = ref<number | null>(null);
 const editingCode = computed(() => props.kind === 'codes' && editing.value !== null && props.canWrite);
 const codePositions = ref<{ position: PrintEntry; links: CodeLink[]; selected: number[] }[]>([]);
@@ -208,14 +211,33 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                     {{ rows.length }} in totale · {{ activeCount }} {{ section.female ? 'attive' : 'attivi' }}
                 </p>
             </div>
-            <GuideButton v-if="kind === 'codes'" v-model="guideOpen" controls="print-code-guide" />
+            <GuideButton v-model="guideOpen" :controls="guideId" />
             <Button v-if="canWrite && !editingCode" icon="plus" @click="edit()">Aggiungi</Button>
         </header>
 
         <section
-            v-if="kind === 'codes'"
+            v-if="guide"
             v-show="guideOpen"
-            id="print-code-guide"
+            :id="guideId"
+            :aria-labelledby="guideId + '-title'"
+            class="space-y-4 rounded-xl border border-mare-600/20 bg-mare-500/5 p-4 text-sm leading-6 text-zinc-700 sm:p-5"
+        >
+            <div class="max-w-3xl">
+                <h3 :id="guideId + '-title'" class="text-base font-semibold text-zinc-900">{{ guide.title }}</h3>
+                <p class="mt-1">{{ guide.introduction }}</p>
+            </div>
+            <div class="grid gap-4 border-t border-mare-600/15 pt-4 lg:grid-cols-3">
+                <div v-for="(step, index) in guide.steps" :key="step.title">
+                    <h4 class="font-semibold text-zinc-900">{{ index + 1 }}. {{ step.title }}</h4>
+                    <p>{{ step.text }}</p>
+                </div>
+            </div>
+            <p class="rounded-md bg-white p-3"><strong>Esempio.</strong> {{ guide.example }}</p>
+        </section>
+        <section
+            v-else
+            v-show="guideOpen"
+            :id="guideId"
             aria-labelledby="print-code-guide-title"
             class="space-y-4 rounded-xl border border-mare-600/20 bg-mare-500/5 p-4 text-sm leading-6 text-zinc-700 sm:p-5"
         >

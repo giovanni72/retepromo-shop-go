@@ -42,6 +42,7 @@ if (label) {
     try {
         const catalog = '/admin/catalog/customizations';
         await go(catalog + '/lists');
+        assert.equal(await page.locator('header a[href="' + catalog + '/matrix"]').count(), 0);
         const guide = page.getByRole('heading', { name: 'Come funzionano i listini condivisi' });
         await button('Leggi la guida').waitFor();
         assert.equal(await guide.isVisible(), false);
@@ -53,13 +54,30 @@ if (label) {
         console.log('Print list guide OK');
         await go(catalog);
         await page.locator('#matrix-code').waitFor();
-        for (const section of ['types', 'positions', 'tiers', 'codes']) {
+        const directoryGuides = {
+            types: 'Come configurare le tecniche di stampa',
+            positions: 'Come configurare le posizioni di stampa',
+            tiers: 'Come funzionano gli scaglioni di quantità',
+        };
+        for (const section of [...Object.keys(directoryGuides), 'codes']) {
             const link = page.locator('aside a[href="' + catalog + '/' + section + '"]');
             await link.click();
             await page.waitForURL(url + catalog + '/' + section);
             assert.equal(await link.getAttribute('aria-current'), 'page');
             await button('Aggiungi').waitFor();
-            if (section !== 'codes') assert.equal(await button('Leggi la guida').count(), 0);
+            if (section === 'codes') continue;
+            const help = button('Leggi la guida');
+            const panel = page.getByRole('region', { name: directoryGuides[section] });
+            assert.equal(await help.getAttribute('aria-controls'), 'print-' + section + '-guide');
+            assert.equal(await help.getAttribute('aria-expanded'), 'false');
+            assert.equal(await panel.isVisible(), false);
+            await help.press('Enter');
+            await panel.waitFor();
+            assert.equal(await panel.getByRole('heading', { level: 4 }).count(), 3);
+            await panel.getByText('Esempio.', { exact: true }).waitFor();
+            await button('Chiudi la guida').click();
+            await panel.waitFor({ state: 'hidden' });
+            console.log(section, 'guide OK');
         }
         const codeGuide = page.getByRole('region', { name: 'Come creare un codice stampa e scegliere le lavorazioni' });
         const codeHelp = button('Leggi la guida');

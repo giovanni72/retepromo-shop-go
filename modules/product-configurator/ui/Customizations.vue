@@ -276,7 +276,6 @@ async function save() {
                     </p>
                 </div>
                 <GuideButton v-model="guideOpen" controls="print-list-guide" />
-                <Link :href="base + '/matrix'" class="text-sm underline">Matrice</Link>
                 <Button v-if="can('products.write')" icon="plus" @click="editList()">Nuovo listino</Button>
             </header>
             <section
