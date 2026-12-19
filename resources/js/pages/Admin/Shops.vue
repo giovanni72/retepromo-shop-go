@@ -5,6 +5,7 @@ import { Head } from '@inertiajs/vue3';
 import PageHeader from '../../components/PageHeader.vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import NetworkBackup from '../../components/admin/NetworkBackup.vue';
+import StorefrontState from '../../components/admin/StorefrontState.vue';
 import NetworkActivity from '../../components/admin/NetworkActivity.vue';
 import ShopManagement from '../../components/admin/ShopManagement.vue';
 
@@ -798,6 +799,12 @@ async function submit() {
                     store.healthAt ? 'Ultima verifica · ' + checkedAt(store.healthAt) : 'Prima verifica in attesa'
                 }}</span>
             </div>
+            <StorefrontState
+                v-if="!store.removal"
+                :key="store.storefront"
+                :store="store"
+                @changed="store.storefront = $event"
+            />
             <ShopManagement
                 class="px-5 py-4"
                 :store="store"

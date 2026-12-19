@@ -1017,8 +1017,19 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	check(err)
 	change(assisted, 1, added, removeAll, keys, 200)
 	change(assisted, 1, nil, added, nil, 422)
-	change("secondo.test", 0, added, nil, keys, 422)
 	const webhook = "/api/payments/stripe/webhook"
+	check(n.SetStorefront(ctx, assisted, refs[assisted], "", "maintenance", 1))
+	request(assisted, "/", nil, 503)
+	request(assisted, webhook, map[string]any{}, 400)
+	request(assisted, "/admin/support", nil, 200)
+	request("uno.central.test", "/health/live", nil, 200)
+	if n.SetStorefront(ctx, assisted, refs[assisted], "", "suspended", 1) == nil {
+		t.Fatal("stato superato accettato")
+	}
+	check(n.SetStorefront(ctx, assisted, refs[assisted], "maintenance", "suspended", 1))
+
+	change("secondo.test", 0, added, nil, keys, 422)
+
 	request(assisted, webhook, map[string]any{}, 400)
 	request("secondo.test", webhook, map[string]any{}, 503)
 	_, err = tenant.Exec(ctx, `WITH o AS (INSERT INTO shop_orders(cart_id,cart_revision,created_at,gross_cents,snapshot) VALUES(1,1,now(),1220,'{}') RETURNING id)
@@ -1038,6 +1049,9 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	}
 	n.Close()
 	restart()
+	request(assisted, "/", nil, 503)
+	check(n.SetStorefront(ctx, assisted, refs[assisted], "suspended", "", 1))
+	request(assisted, "/", nil, 200)
 	change(assisted, 3, added, nil, nil, 200)
 	request(assisted, webhook, map[string]any{}, 400)
 	body := request("central.test", path+"?domain="+assisted+"&reference="+refs[assisted], nil, 200)

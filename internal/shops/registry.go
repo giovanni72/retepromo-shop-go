@@ -29,6 +29,7 @@ var registryMigrations = []string{
 	`CREATE TABLE public.managed_activity(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),domain text NOT NULL,actor bigint NOT NULL,action text NOT NULL, detail text NOT NULL DEFAULT '');
  CREATE INDEX managed_activity_domain ON public.managed_activity(domain,id DESC);`,
+	`ALTER TABLE public.managed_shops ADD COLUMN storefront text NOT NULL DEFAULT '' CHECK (storefront IN ('','suspended','maintenance'));`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

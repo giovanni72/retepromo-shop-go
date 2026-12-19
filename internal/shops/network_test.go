@@ -48,3 +48,18 @@ func TestRoutingAndSeparation(t *testing.T) {
 		t.Fatal("configurazione centrale ereditata")
 	}
 }
+
+func TestStorefrontAccess(t *testing.T) {
+	for _, test := range []struct {
+		method, path string
+		allowed      bool
+	}{
+		{"GET", "/admin", true}, {"GET", "/build/assets/app.js", true}, {"GET", "/admin/login", true},
+		{"POST", "/api/payments/stripe/webhook", true}, {"GET", "/", false}, {"POST", "/checkout", false},
+		{"GET", "/admin/../checkout", false}, {"GET", "/administrator", false}, {"POST", "/build/file", false},
+	} {
+		if serviceRequest(httptest.NewRequest(test.method, test.path, nil)) != test.allowed {
+			t.Fatal(test)
+		}
+	}
+}

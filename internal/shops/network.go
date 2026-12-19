@@ -51,6 +51,7 @@ type DatabaseReport struct {
 }
 
 type Store struct {
+	Storefront     string `json:"storefront"`
 	previousKeys   []byte
 	assistedSecret []byte
 	HealthAt       string `json:"healthAt,omitempty"`
@@ -268,14 +269,14 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if maintenance != nil {
 		return nil, maintenance(ctx, n)
 	}
-	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret,previous_keys FROM public.managed_shops")
+	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret,previous_keys,storefront FROM public.managed_shops")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s Store
-		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret, &s.previousKeys); err != nil {
+		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret, &s.previousKeys, &s.Storefront); err != nil {
 			return nil, err
 		}
 		if domain, e := Domain(s.Domain); s.Modules == nil || e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
@@ -427,7 +428,7 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 		}
 		n.mu.RLock()
 		site := n.sites[host]
-		_, known := n.stores[host]
+		store, known := n.stores[host]
 		if site != nil {
 			site.requests.Add(1)
 			defer site.requests.Done()
@@ -439,6 +440,16 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 		}
 		if site == nil {
 			http.Error(w, "Negozio non disponibile", http.StatusServiceUnavailable)
+			return
+		}
+		if store.Storefront != "" && !serviceRequest(r) {
+			w.Header().Set("Cache-Control", "no-store")
+			message := "Negozio temporaneamente non disponibile."
+			if store.Storefront == "maintenance" {
+				message = "Negozio in manutenzione. Riprova più tardi."
+				w.Header().Set("Retry-After", "600")
+			}
+			http.Error(w, message, http.StatusServiceUnavailable)
 			return
 		}
 		site.traffic.serve(w, r, site)

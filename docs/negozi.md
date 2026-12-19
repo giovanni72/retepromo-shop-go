@@ -482,3 +482,13 @@ di negozi, memoria configurata e parallelismo dei secondari. Riserva a parte
 le risorse del centrale, dei moduli e del database. `SHOPS_MIN_FREE_MIB` verifica
 lo spazio disponibile sul volume SHOPS_ROOT prima delle prenotazioni e dei backup
 del singolo negozio. È una soglia di ingresso e non garantisce spazio per l'intero dump.
+
+### Stato della vetrina
+
+Da **Vetrina** scegli Aperta, Sospesa o In manutenzione e conferma con la
+password centrale. Il cambio è persistente e controlla lo stato precedente.
+I due stati di chiusura rispondono con 503 alle nuove richieste pubbliche.
+In manutenzione viene indicato un nuovo tentativo dopo 600 secondi.
+Le richieste già ammesse possono terminare. Rimangono attivi amministrazione,
+asset compilati, health/live, webhook Stripe, scheduler e worker.
+Il backup conserva anche la modalità della vetrina.

@@ -1,6 +1,7 @@
 import { ref, onUnmounted } from 'vue';
 import { jsonRequest } from '../types/requests';
 export type Store = {
+    storefront: '' | 'maintenance' | 'suspended';
     healthAt?: string;
     smtpReady: boolean;
     revision: number;
