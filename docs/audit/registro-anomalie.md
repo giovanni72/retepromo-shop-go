@@ -1,6 +1,8 @@
 # Registro delle anomalie
 
-[Indice](README.md) · Tutti i rilievi sono aperti. Le complessità sono stime preliminari. Nessuna correzione in A.
+[Esiti successivi della macrofase B](consolidamento.md)
+
+[Indice](README.md) · Alla chiusura di A tutti i rilievi erano aperti. Le complessità sono stime preliminari. Nessuna correzione in A.
 
 | ID e fonte | Priorità | Evidenza e impatto | Complessità |
 |---|---|---|---|

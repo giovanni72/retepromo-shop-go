@@ -1,5 +1,7 @@
 # Rapporto finale · Macrofase A
 
+[Esiti successivi della macrofase B](consolidamento.md)
+
 [Indice](README.md) · 19 dicembre 2026 · main · 3d0306d
 
 **Consiglio di proseguire lo sviluppo e tenere in sospeso il via libera alla distribuzione indipendente e al rientro storico.** La vendita ordinaria, i calcoli economici e i controlli tra negozi hanno superato le prove descritte. Nessun P0 osservato nel campione. Restano due P1 circoscritti alla distribuzione, tre P2 e un P3. [Registro e criteri di chiusura](registro-anomalie.md).

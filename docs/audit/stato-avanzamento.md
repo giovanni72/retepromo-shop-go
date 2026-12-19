@@ -1,5 +1,7 @@
 # Avanzamento al 19 dicembre 2026
 
+[Esiti successivi della macrofase B](consolidamento.md)
+
 [Indice](README.md) · 12 diagnosi concluse, 6 rilievi aperti, 0 interventi applicati.
 
 | Fase | Peso proposto | Evidenza principale |

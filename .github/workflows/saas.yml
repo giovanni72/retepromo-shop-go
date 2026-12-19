@@ -40,3 +40,36 @@ jobs:
             - run: bash scripts/test-central-module.sh
             - run: bash scripts/test-network-plan.sh
             - run: bash scripts/test-network-recovery.sh
+    configurator:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  # The migration lab builds both historical shops from Git.
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: actions/setup-go@v7
+              with:
+                  go-version-file: go.mod
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - name: Compilazione indipendente del negozio
+              run: bash tests/configurator-base.sh
+            - name: Chromium per i test del configuratore
+              run: |
+                  npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright@1.61.1
+                  "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+                  echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+            - name: Prodotto e impostazioni con e senza configuratore
+              run: |
+                  npm run build
+                  npm run build:configurator
+                  export CONFIGURATOR_UI_DIR="$(mktemp -d)"
+                  go test -count=1 -run '^TestConfiguratorUnavailableProtectsShopAndAdmin$' ./tests/feature
+                  node tests/configurator-availability.mjs "$CONFIGURATOR_UI_DIR"
+            - name: Migrazione e rientro con acquisti e allegati
+              run: bash tests/configurator-migration.sh
