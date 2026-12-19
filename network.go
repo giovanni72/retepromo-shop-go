@@ -167,9 +167,10 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 	management.SetMaxIdleConns(0)
 	opened = true
 	return &shops.Instance{
-		SetInitial: access.set,
-		SMTPReady:  func(ctx context.Context) bool { _, err := svc.SMTP.TestRevision(admin.Context(ctx)); return err == nil },
-		Pools:      shops.Pools{"management": management},
+		BindActivity: func(report func(int64, string)) { proc.activity = report },
+		SetInitial:   access.set,
+		SMTPReady:    func(ctx context.Context) bool { _, err := svc.SMTP.TestRevision(admin.Context(ctx)); return err == nil },
+		Pools:        shops.Pools{"management": management},
 		SetStripe: func(client *shopmodules.PaymentClient) {
 			svc.SetShopStripe(client)
 			proc.spec.Stripe = client.TenantConnection()

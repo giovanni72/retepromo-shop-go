@@ -224,6 +224,7 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	if err != nil || tag.RowsAffected() != 1 {
 		return Store{}, ErrDomain
 	}
+	n.Record(domain, change.Actor, "Configurazione moduli aggiornata", "")
 	updated.Revision++
 	committed = true
 	n.publish(updated, next)

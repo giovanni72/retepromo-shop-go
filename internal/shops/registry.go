@@ -26,6 +26,9 @@ var registryMigrations = []string{
  CREATE TABLE public.managed_key_state(singleton boolean PRIMARY KEY CHECK(singleton), fingerprint bytea NOT NULL, generation bigint NOT NULL);`,
 	`ALTER TABLE public.managed_provisioning ADD COLUMN shop_id text, ADD COLUMN step text NOT NULL DEFAULT 'queued';`,
 	`ALTER TABLE public.managed_shops ADD COLUMN delivered_at timestamptz;`,
+	`CREATE TABLE public.managed_activity(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),domain text NOT NULL,actor bigint NOT NULL,action text NOT NULL, detail text NOT NULL DEFAULT '');
+ CREATE INDEX managed_activity_domain ON public.managed_activity(domain,id DESC);`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {
@@ -54,10 +57,10 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 			}
 		}
 		reader := pgx.Identifier{user}.Sanitize()
-		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning, public.managed_key_state TO "+reader); err != nil {
+		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning, public.managed_key_state,public.managed_activity TO "+reader); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq TO "+reader); err != nil {
+		if _, err := tx.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq,public.managed_activity_id_seq TO "+reader); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE public.managed_provisioning p SET state=CASE WHEN EXISTS(SELECT FROM public.managed_shops s WHERE s.domain=p.domain AND (p.shop_id IS NULL OR p.shop_id=s.id)) THEN 'completed' ELSE 'interrupted' END,finished_at=now() WHERE finished_at IS NULL`)

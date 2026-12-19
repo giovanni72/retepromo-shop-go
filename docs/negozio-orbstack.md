@@ -209,7 +209,7 @@ con `APP_URL=http://localhost:8000`. Restano attivi i controlli di firma, schema
 e disponibilità. Il comando standard e il supervisore continuano a richiedere
 il backup. Prima di usarli, verifica che il ruolo del backup possa leggere
 `public.managed_shops`, `public.managed_shop_history`, `public.managed_module_history`,
-`public.managed_registry_migrations`, `public.managed_provisioning`, `public.managed_key_state` e le sequenze dei due storici.
+`public.managed_registry_migrations`, `public.managed_provisioning`, `public.managed_activity`, `public.managed_activity_id_seq`, `public.managed_key_state` e le sequenze dei due storici.
 
 Per i negozi gestiti la nuova versione richiede il backup prima delle migrazioni
 anche su localhost. L’eventuale eccezione locale `SHOPS_SKIP_LOCAL_BACKUP=true`

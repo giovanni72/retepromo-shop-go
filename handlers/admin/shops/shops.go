@@ -59,6 +59,23 @@ func (f *credentials) Rules() validation.Rules {
 	)
 }
 
+type Activity struct{}
+
+func (Activity) Index(r *web.Request) *web.Response {
+	q, err := r.Query[struct {
+		Domain string `json:"domain"`
+		Before int64  `json:"before"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	rows, err := services.From(r).Network.Activity(r, q.Domain, q.Before)
+	if err != nil {
+		return web.Abort(503)
+	}
+	return web.JSON(rows).WithHeader("Cache-Control", "no-store")
+}
+
 type Integrity struct{}
 
 func (Integrity) Index(r *web.Request) *web.Response {
@@ -176,6 +193,7 @@ func (Restarts) Store(r *web.Request) *web.Response {
 	if err = n.Restart(r, input.Domain, input.Reference); err != nil {
 		return web.Invalid("domain", "Riavvio non riuscito. Consulta lo storico del negozio.")
 	}
+	n.Record(input.Domain, models.CurrentUser(r).ID, "Negozio riavviato", "")
 	return web.JSON(map[string]bool{"ok": true})
 }
 
@@ -200,6 +218,11 @@ func (SetupAccess) Store(r *web.Request) *web.Response {
 	if password == "" {
 		return web.JSON(map[string]bool{"needsReplacement": true}).WithHeader("Cache-Control", "no-store")
 	}
+	action := "Credenziali visualizzate"
+	if input.Replace {
+		action = "Credenziali sostituite"
+	}
+	svc.Network.Record(input.Domain, models.CurrentUser(r).ID, action, "")
 	return web.JSON(map[string]string{"email": email, "initialPassword": password}).WithHeader("Cache-Control", "no-store")
 }
 
@@ -226,6 +249,7 @@ func issueCode(r *web.Request, handover bool) *web.Response {
 		if err != nil {
 			return web.Invalid("domain", "Consegna non disponibile. Aggiorna la lista e verifica lo stato del negozio.")
 		}
+		svc.Network.Record(input.Domain, models.CurrentUser(r).ID, "Codice di consegna emesso", "")
 		return web.JSON(map[string]string{"code": code}).WithHeader("Cache-Control", "no-store")
 	}
 	code, err := svc.Network.Issue(r, input.Domain, input.Reference)
@@ -235,5 +259,6 @@ func issueCode(r *web.Request, handover bool) *web.Response {
 	if err != nil {
 		return web.Invalid("domain", "Impossibile generare il codice per questo negozio.")
 	}
+	svc.Network.Record(input.Domain, models.CurrentUser(r).ID, "Codice di configurazione emesso", "")
 	return web.JSON(map[string]string{"code": code}).WithHeader("Cache-Control", "no-store")
 }

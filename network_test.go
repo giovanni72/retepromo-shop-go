@@ -460,6 +460,10 @@ func TestShopNetwork(t *testing.T) {
 			}
 			request(host, "/admin", nil, 302)
 			request(host, "/admin/support", redeem, 403)
+			events := request("central.test", "/admin/shops/activity?domain="+host, nil, 200)
+			if !strings.Contains(events, "Assistenza terminata") || !strings.Contains(events, "Assistenza avviata") || strings.Contains(events, token) || strings.Contains(events, password) {
+				t.Fatal("storico assistenza incoerente")
+			}
 			request("central.test", "/admin/shops", nil, 200)
 			request(host, "/admin/login", map[string]any{"email": "owner@uno.test", "password": password}, 302)
 		}
@@ -1039,7 +1043,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	body := request("central.test", path+"?domain="+assisted+"&reference="+refs[assisted], nil, 200)
 	var changes []shops.ModuleEvent
 	check(json.Unmarshal([]byte(body), &changes))
-	if len(changes) != 5 || changes[0].Actor == 0 || !changes[2].CredentialsChanged || len(changes[2].Removed) != 3 {
+	if len(changes) != 5 || changes[4].Actor == 0 || changes[0].Actor == 0 || !changes[2].CredentialsChanged || len(changes[2].Removed) != 3 {
 		t.Fatal("storico moduli non coerente", changes)
 	}
 	var encrypted []byte

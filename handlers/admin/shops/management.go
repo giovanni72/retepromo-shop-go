@@ -94,6 +94,7 @@ func (Deletions) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Invalid("domain", "Impossibile eliminare il negozio. Ricarica l’elenco e verifica i dati.")
 	}
+	svc.Network.Record(f.Domain, models.CurrentUser(r).ID, "Negozio eliminato", f.Backup+" "+backup)
 	return web.JSON(map[string]string{"backup": backup}).WithHeader("Cache-Control", "no-store")
 }
 

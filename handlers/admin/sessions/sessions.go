@@ -3,6 +3,7 @@ package sessions
 import (
 	"errors"
 	"log/slog"
+	"strconv"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -72,7 +73,7 @@ func Destroy(r *web.Request) *web.Response {
 		}
 		inertia.ClearHistory(r)
 		slog.InfoContext(r, "assistenza terminata", "central_admin", grant.Actor, "owner", grant.Owner)
-		return web.Redirect("/admin/support").With("support_return", grant.ReturnURL)
+		return web.Redirect("/admin/support").WithHeader("X-Internal-Support-Actor", strconv.FormatInt(grant.Actor, 10)).With("support_return", grant.ReturnURL)
 	}
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)

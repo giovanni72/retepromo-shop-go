@@ -74,6 +74,7 @@ type Store struct {
 }
 
 type Instance struct {
+	BindActivity func(func(int64, string))
 	Prepare      func(context.Context) error
 	Available    func() bool
 	ChildStats   func() map[string]sql.DBStats
@@ -337,6 +338,10 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 			err = errors.New("istanza del negozio mancante")
 		}
 	} else {
+		if site.BindActivity != nil {
+			domain := s.Domain
+			site.BindActivity(func(actor int64, action string) { n.Record(domain, actor, action, "") })
+		}
 		closeSite := site.Close
 		site.Close = func() { defer renderer.Close(); closeSite() }
 		if s.AssistedOwnerID > 0 && site.SetInitial != nil {
@@ -747,7 +752,7 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 	if err = step("registering"); err != nil {
 		return Store{}, "", err
 	}
-	if err = n.register(ctx, conn, s); err != nil {
+	if err = n.register(ctx, conn, s, task); err != nil {
 		// A timeout can hide a successful commit. Never compensate an unknown outcome.
 		verify, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()

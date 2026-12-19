@@ -38,6 +38,7 @@ type shopProcess struct {
 	control    *laravel.App
 	catalog    http.Handler
 	access     *initialAccessLimit
+	activity   func(int64, string)
 	setupDone  func()
 	proxy      *httputil.ReverseProxy
 	transport  *http.Transport
@@ -131,6 +132,16 @@ func (p *shopProcess) prepare(ctx context.Context) error {
 		r.Out.Header.Set(expiryHeader, strconv.FormatInt(p.access.expires.Unix(), 10))
 		p.access.mu.RUnlock()
 	}, ModifyResponse: func(res *http.Response) error {
+		actor, _ := strconv.ParseInt(res.Header.Get("X-Internal-Support-Actor"), 10, 64)
+		res.Header.Del("X-Internal-Support-Actor")
+		if actor > 0 && p.activity != nil && res.Request.Method == http.MethodPost {
+			switch res.Request.URL.Path {
+			case "/admin/support":
+				p.activity(actor, "Assistenza avviata")
+			case "/admin/logout":
+				p.activity(actor, "Assistenza terminata")
+			}
+		}
 		completed := res.Header.Get(adminsetup.CompletedHeader) == "1"
 		res.Header.Del(adminsetup.CompletedHeader)
 		if completed && res.Request.Method == http.MethodPost && res.Request.URL.Path == "/admin/setup" {

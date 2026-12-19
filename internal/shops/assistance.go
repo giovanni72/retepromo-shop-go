@@ -64,6 +64,7 @@ func (n *Network) finishDelivery(domain string) {
 	if err != nil || tag.RowsAffected() != 1 {
 		return
 	}
+	n.Record(domain, 0, "Credenziali iniziali ritirate", "")
 	s.AssistedOwnerID = 0
 	s.assistedSecret = nil
 	n.mu.Lock()

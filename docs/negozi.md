@@ -355,7 +355,7 @@ consente di omettere il backup prima della migrazione dei negozi. Il flag
 non cambia i backup di rimozione o quelli della release centrale. All’avvio il ruolo di provisioning concede al ruolo
 di scrittura del centrale il solo permesso aggiuntivo di lettura su
 `public.managed_shops`, `public.managed_shop_history`, `public.managed_module_history`,
-`public.managed_registry_migrations`, `public.managed_provisioning`, `public.managed_key_state`
+`public.managed_registry_migrations`, `public.managed_provisioning`, `public.managed_activity`, `public.managed_activity_id_seq`, `public.managed_key_state`
 e sulle sequenze `public.managed_shop_history_id_seq` e
 `public.managed_module_history_id_seq` per consentire il dump con `pg_dump`.
 

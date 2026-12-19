@@ -3,6 +3,7 @@ package sessions
 import (
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -64,6 +65,6 @@ func (Support) Store(r *web.Request) *web.Response {
 	r.Session().Put(adminaccess.SupportKey, grant)
 	inertia.ClearHistory(r)
 	slog.InfoContext(r, "assistenza avviata", "central_admin", grant.Actor, "shop", svc.ManagedShopID, "owner", owner.ID)
-	return web.JSON(map[string]bool{"ok": true}).
+	return web.JSON(map[string]bool{"ok": true}).WithHeader("X-Internal-Support-Actor", strconv.FormatInt(grant.Actor, 10)).
 		WithHeader("Cache-Control", "no-store")
 }
