@@ -467,3 +467,18 @@ esclude questi lock con transaction pooling. Il [pool per coppia utente e databa
 resta distinto per ogni negozio. Valuta un proxy dedicato ai soli flussi web
 se le attese crescono e il budget di PostgreSQL è insufficiente, verificando
 prima le query preparate e i limiti complessivi. La preview usa connessioni dirette.
+
+### Capacità e monitoraggio SaaS
+
+Il pannello usa campioni in memoria per istanza. Fino a quattro controlli simultanei
+con timeout di due secondi, prima raccolta dopo tre secondi e nuova raccolta
+30 secondi dopo la precedente. **Verifica servizi** aggiorna un singolo negozio.
+La paginazione locale mostra venti negozi per volta.
+
+I limiti seguenti sono facoltativi. Zero li disattiva. Per nuove creazioni e
+ripristini, incluse le prenotazioni in coda, il centrale applica
+`SHOPS_MAX_STORES`, `SHOPS_MEMORY_BUDGET_MIB` e `SHOPS_CPU_BUDGET` alle somme
+di negozi, memoria configurata e parallelismo dei secondari. Riserva a parte
+le risorse del centrale, dei moduli e del database. `SHOPS_MIN_FREE_MIB` verifica
+lo spazio disponibile sul volume SHOPS_ROOT prima delle prenotazioni e dei backup
+del singolo negozio. È una soglia di ingresso e non garantisce spazio per l'intero dump.

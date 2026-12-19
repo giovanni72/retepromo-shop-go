@@ -59,6 +59,28 @@ func (f *credentials) Rules() validation.Rules {
 	)
 }
 
+type Health struct{}
+
+func (Health) Store(r *web.Request) *web.Response {
+	input, err := r.Bind[struct {
+		Reference string `json:"reference"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	n := services.From(r).Network
+	for _, s := range n.Panel() {
+		if s.Reference == input.Reference && s.Status != "unavailable" {
+			checked, e := n.Refresh(r, s)
+			if e == nil {
+				return web.JSON(checked).WithHeader("Cache-Control", "no-store")
+			}
+			break
+		}
+	}
+	return web.Invalid("reference", "Verifica non disponibile. Ricarica l’elenco.")
+}
+
 type Activity struct{}
 
 func (Activity) Index(r *web.Request) *web.Response {
@@ -101,7 +123,7 @@ func Index(r *web.Request) *web.Response {
 	plan, planErr := operations.PlanUpgrade(r)
 	return inertia.Render("Admin/Shops", inertia.Props{
 		"stripeAvailable": svc.Network.StripeAvailable(),
-		"stores":          svc.Network.List(r),
+		"stores":          svc.Network.Panel(),
 		"available":       svc.AvailableModules(r),
 		"labels":          shopmodules.Labels(),
 		"release":         build.DisplayVersion(), "target": len(migrations.All),
@@ -143,6 +165,8 @@ func Store(r *web.Request) *web.Response {
 	switch {
 	case errors.Is(err, shops.ErrDomain):
 		return web.Invalid("domain", "Inserisci un dominio o sottodominio diverso dal centrale, senza protocollo, porta o percorso.")
+	case errors.Is(err, shops.ErrCapacity):
+		return web.Invalid("domain", shops.ErrCapacity.Error())
 	case errors.Is(err, shops.ErrBudget):
 		return web.Invalid("domain", shops.ErrBudget.Error())
 	case errors.Is(err, shops.ErrTaken):

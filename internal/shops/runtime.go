@@ -88,6 +88,10 @@ func readPoolLimits(env *config.Env) (poolLimits, error) {
 		value *int
 		max   int
 	}{
+		{"SHOPS_MAX_STORES", &limits.stores, 100000},
+		{"SHOPS_MEMORY_BUDGET_MIB", &limits.memory, 100000000},
+		{"SHOPS_CPU_BUDGET", &limits.cpu, 1000000},
+		{"SHOPS_MIN_FREE_MIB", &limits.disk, 100000000},
 		{"SHOPS_ADMIN_POOL", &limits.admin, 1000},
 		{"SHOPS_DB_IDLE_SECONDS", &limits.idleSeconds, 86400},
 		{"SHOPS_DB_BUDGET", &limits.budget, 100000},
@@ -111,7 +115,7 @@ func readPoolLimits(env *config.Env) (poolLimits, error) {
 }
 
 type poolLimits struct {
-	admin, idleSeconds, budget int
+	admin, idleSeconds, budget, stores, memory, cpu, disk int
 }
 
 func (n *Network) ConfigureCentralPools(pools Pools) {

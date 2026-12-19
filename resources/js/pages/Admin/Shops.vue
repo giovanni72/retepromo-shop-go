@@ -84,6 +84,30 @@ const visible = computed(() =>
         return true;
     }),
 );
+const page = ref(1);
+const pages = computed(() => Math.max(1, Math.ceil(visible.value.length / 20)));
+watch(filter, () => {
+    page.value = 1;
+});
+watch(pages, (count) => {
+    page.value = Math.min(count, page.value);
+});
+const currentStores = computed(() => visible.value.slice((page.value - 1) * 20, page.value * 20));
+const checking = ref('');
+const checkError = ref('');
+async function refresh(store: Store) {
+    if (checking.value) return;
+    checking.value = store.reference;
+    checkError.value = '';
+    try {
+        const value = await jsonRequest<Store>('/admin/shops/health', 'post', { reference: store.reference });
+        if (value.revision === store.revision) Object.assign(store, value);
+    } catch {
+        checkError.value = store.reference;
+    } finally {
+        checking.value = '';
+    }
+}
 function checkedAt(value: string) {
     return new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' });
 }
@@ -632,7 +656,11 @@ async function submit() {
         <p v-if="!stores.length" class="surface-frame p-6 text-center text-zinc-600">
             Crea il primo negozio per assegnargli un dominio e un database indipendente.
         </p>
-        <article v-for="store in visible" :key="store.reference" class="surface-frame overflow-hidden">
+        <nav v-if="pages > 1" class="flex items-center gap-3" aria-label="Pagine dei negozi">
+            <Button size="sm" :disabled="page === 1" @click="page--">Precedente</Button> {{ page }} / {{ pages }}
+            <Button size="sm" :disabled="page === pages" @click="page++">Successiva</Button>
+        </nav>
+        <article v-for="store in currentStores" :key="store.reference" class="surface-frame overflow-hidden">
             <header class="flex flex-wrap items-center gap-x-4 gap-y-3 p-5">
                 <span
                     aria-hidden="true"
@@ -702,12 +730,14 @@ async function submit() {
                     <dt class="text-xs text-zinc-600">Invio email</dt>
                     <dd class="mt-1 grid justify-items-start gap-1">
                         <span class="font-medium" :class="store.smtpReady ? 'text-green-800' : 'text-amber-800'">{{
-                            store.smtpReady ? 'SMTP configurato' : 'Da configurare'
+                            !store.healthAt ? 'In verifica' : store.smtpReady ? 'SMTP configurato' : 'Da configurare'
                         }}</span>
                         <span class="text-xs text-zinc-600">{{
-                            store.smtpReady
-                                ? 'Prima della consegna verifica l’invio.'
-                                : 'Prima della consegna attiva SMTP e invia una prova.'
+                            !store.healthAt
+                                ? 'Verifica i servizi prima della consegna.'
+                                : store.smtpReady
+                                  ? 'Prima della consegna verifica l’invio.'
+                                  : 'Prima della consegna attiva SMTP e invia una prova.'
                         }}</span>
                         <a
                             :href="store.url + '/admin/settings/email'"
@@ -759,6 +789,15 @@ async function submit() {
                     </p>
                 </div>
             </dl>
+            <div v-if="store.status !== 'unavailable'" class="flex flex-wrap items-center gap-2 px-5 pb-3 text-xs">
+                <Button size="sm" variant="secondary" :disabled="!!checking" @click="refresh(store)"
+                    >Verifica servizi</Button
+                >
+                <span v-if="checkError === store.reference" role="alert">Verifica non riuscita</span>
+                <span v-else>{{
+                    store.healthAt ? 'Ultima verifica · ' + checkedAt(store.healthAt) : 'Prima verifica in attesa'
+                }}</span>
+            </div>
             <ShopManagement
                 class="px-5 py-4"
                 :store="store"

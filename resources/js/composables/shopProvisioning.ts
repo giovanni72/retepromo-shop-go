@@ -1,6 +1,7 @@
 import { ref, onUnmounted } from 'vue';
 import { jsonRequest } from '../types/requests';
 export type Store = {
+    healthAt?: string;
     smtpReady: boolean;
     revision: number;
     stripeConfigured: boolean;

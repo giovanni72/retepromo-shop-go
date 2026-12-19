@@ -167,3 +167,61 @@ func TestNetworkDefaults(t *testing.T) {
 		t.Fatal("policy HTTPS mancante")
 	}
 }
+
+func TestPanelReadsSnapshotAndCapacityCountsReservations(t *testing.T) {
+	for _, limits := range []poolLimits{{stores: 1}, {memory: 256}, {cpu: 2}} {
+		settings, err := readRuntime(config.NewEnv(nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := Network{life: t.Context(), settings: settings, limits: limits, provisions: map[string]*provisionTask{}}
+		if n.reserve("one.test", 1, "a") != nil || n.reserve("two.test", 1, "b") != ErrCapacity {
+			t.Fatal(limits)
+		}
+	}
+	calls := 0
+	n := Network{stores: map[string]Store{"one.test": {Domain: "one.test", Reference: "one"}}, sites: map[string]*Instance{"one.test": {Completed: func() bool { return true }, SMTPReady: func(context.Context) bool { calls++; return true }}}}
+	if n.Panel()[0].HealthAt != "" || calls != 0 {
+		t.Fatal("controllo sincrono")
+	}
+	n.List(t.Context())
+	if !n.Panel()[0].SMTPReady || calls != 1 {
+		t.Fatal("campione non riutilizzato")
+	}
+}
+
+func TestHealthSweepLimitsParallelProbes(t *testing.T) {
+	n := Network{stores: map[string]Store{}, sites: map[string]*Instance{}}
+	entered := make(chan struct{}, 8)
+	resume := make(chan struct{})
+	for _, domain := range []string{"a.test", "b.test", "c.test", "d.test", "e.test", "f.test"} {
+		n.stores[domain] = Store{Domain: domain, Reference: domain}
+		n.sites[domain] = &Instance{Completed: func() bool { return true }, SMTPReady: func(ctx context.Context) bool {
+			entered <- struct{}{}
+			select {
+			case <-resume:
+				return true
+			case <-ctx.Done():
+				return false
+			}
+		}}
+	}
+	done := make(chan []Store, 1)
+	go func() { done <- n.List(t.Context()) }()
+	for range 4 {
+		select {
+		case <-entered:
+		case <-time.After(time.Second):
+			t.Fatal("controlli seriali")
+		}
+	}
+	if len(entered) > 0 {
+		t.Fatal("superato limite controlli")
+	}
+	close(resume)
+	for _, s := range <-done {
+		if !s.SMTPReady {
+			t.Fatal(s.Domain)
+		}
+	}
+}

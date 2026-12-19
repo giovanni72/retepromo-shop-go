@@ -120,6 +120,9 @@ func finishRemoval(ctx context.Context, conn *pgx.Conn, s Store, dir string) err
 }
 
 func (n *Network) archive(ctx context.Context, s Store, mode string) (string, error) {
+	if !n.diskReady() {
+		return "", ErrCapacity
+	}
 	root := filepath.Join(n.root, "deleted-backups")
 	if err := os.Mkdir(root, 0700); err != nil && !os.IsExist(err) {
 		return "", err

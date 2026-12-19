@@ -53,7 +53,8 @@ type DatabaseReport struct {
 type Store struct {
 	previousKeys   []byte
 	assistedSecret []byte
-	SMTPReady      bool `json:"smtpReady"`
+	HealthAt       string `json:"healthAt,omitempty"`
+	SMTPReady      bool   `json:"smtpReady"`
 
 	stripe               []byte
 	StripeConfigured     bool           `json:"stripeConfigured"`
@@ -74,6 +75,7 @@ type Store struct {
 }
 
 type Instance struct {
+	health       healthSample
 	BindActivity func(func(int64, string))
 	Prepare      func(context.Context) error
 	Available    func() bool
@@ -299,6 +301,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	n.tasks.Go(n.monitor)
 	n.tasks.Go(n.retryFailed)
 	n.tasks.Go(n.trackDeliveries)
+	n.tasks.Go(n.monitorHealth)
 	if async {
 		n.tasks.Go(boot)
 	} else {
@@ -382,10 +385,9 @@ func (n *Network) origin(domain string) string {
 	return n.central.Scheme + "://" + domain
 }
 
-func (n *Network) List(ctx context.Context) []Store {
-	n.management.RLock()
-	defer n.management.RUnlock()
+func (n *Network) Panel() []Store {
 	n.mu.RLock()
+	defer n.mu.RUnlock()
 	stores := make([]Store, 0, len(n.stores))
 	for _, s := range n.stores {
 		s.Status = "unavailable"
@@ -393,53 +395,22 @@ func (n *Network) List(ctx context.Context) []Store {
 			s.Status = "setup"
 			if site.Completed() {
 				s.Status = "active"
+				if s.AssistedOwnerID > 0 {
+					s.Status = "assisted"
+				}
+			}
+			s.HealthAt = site.health.at
+			s.SMTPReady = site.health.smtp
+			if site.health.at != "" && site.stripeClient != nil {
+				s.StripeUnavailable = site.health.stripe
+				s.StripePackageBlocked = site.health.blocked
 			}
 		}
 		stores = append(stores, s)
 	}
-	n.mu.RUnlock()
-	for i, s := range stores {
-		if s.Status == "unavailable" {
-			continue
-		}
-		n.mu.RLock()
-		site := n.sites[s.Domain]
-		if site != nil && n.stores[s.Domain].Reference == s.Reference {
-			site.requests.Add(1)
-		} else {
-			site = nil
-		}
-		n.mu.RUnlock()
-		if site == nil {
-			stores[i].Status = "unavailable"
-			continue
-		}
-		func() {
-			defer site.requests.Done()
-			ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			defer cancel()
-			if site.SMTPReady != nil {
-				stores[i].SMTPReady = site.SMTPReady(ctx)
-			}
-			if site.stripeClient != nil {
-				stores[i].StripeUnavailable = site.stripeClient.Ready(ctx) != nil
-				stores[i].StripePackageBlocked = site.stripeClient.PackageBlocked()
-			}
-			if s.Status != "active" || s.AssistedOwnerID == 0 {
-				return
-			}
-			pending, err := site.Pending(ctx, s)
-			if err != nil {
-				stores[i].Status = "unavailable"
-			} else if pending {
-				stores[i].Status = "assisted"
-			}
-		}()
-	}
 	slices.SortFunc(stores, func(a, b Store) int { return strings.Compare(a.Domain, b.Domain) })
 	return stores
 }
-
 func (n *Network) CentralRenderer(renderer *Renderer) { n.centralTraffic.renderer = renderer }
 
 func (n *Network) Handler(central http.Handler) http.Handler {

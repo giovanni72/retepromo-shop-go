@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"golang.org/x/sys/unix"
 	"log/slog"
 	"strings"
 	"time"
@@ -14,6 +15,16 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.laravel.com/config"
 )
+
+var ErrCapacity = errors.New("Risorse insufficienti. Controlla numero negozi, memoria, CPU e spazio libero.")
+
+func (n *Network) diskReady() bool {
+	if n.limits.disk == 0 {
+		return true
+	}
+	var stat unix.Statfs_t
+	return unix.Statfs(n.root, &stat) == nil && uint64(stat.Bavail)*uint64(stat.Bsize)>>20 >= uint64(n.limits.disk)
+}
 
 var ErrBudget = errors.New("Budget PostgreSQL insufficiente per questo negozio. Verifica i pool prima di continuare.")
 
@@ -37,6 +48,9 @@ func (n *Network) cost(domain string) int {
 }
 
 func (n *Network) reserve(domain string, actor int64, key string) error {
+	if !n.diskReady() {
+		return ErrCapacity
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.life.Err() != nil {
@@ -45,9 +59,17 @@ func (n *Network) reserve(domain string, actor int64, key string) error {
 	if _, exists := n.stores[domain]; exists {
 		return ErrTaken
 	}
-	total := n.centralCost + n.cost(domain)
-	for host := range n.stores {
+	total, count, memory, cpu := n.centralCost, 0, 0, 0
+	add := func(host string) {
+		opt := n.options(host)
+		count++
+		cpu += opt.Parallelism
+		memory += opt.MemoryMiB
 		total += n.cost(host)
+	}
+	add(domain)
+	for host := range n.stores {
+		add(host)
 	}
 	for id, p := range n.provisions {
 		if !p.expires.IsZero() {
@@ -60,8 +82,12 @@ func (n *Network) reserve(domain string, actor int64, key string) error {
 			return ErrTaken
 		}
 		if _, exists := n.stores[p.domain]; !exists {
-			total += n.cost(p.domain)
+			add(p.domain)
 		}
+	}
+	l := n.limits
+	if l.stores > 0 && count > l.stores || l.memory > 0 && memory > l.memory || l.cpu > 0 && cpu > l.cpu {
+		return ErrCapacity
 	}
 	if n.limits.budget > 0 && total > n.limits.budget {
 		return ErrBudget
