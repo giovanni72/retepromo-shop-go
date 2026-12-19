@@ -44,6 +44,29 @@ def directories(folder, pattern, marker):
             and not p.is_symlink() and p.is_dir() and (p / marker).is_file()}
 
 
+def preview_hosts():
+    domains = json.loads(subprocess.check_output(
+        [ROOT / "bin/orbstack-domains", ROOT / "store.env"], timeout=12))
+    if not isinstance(domains, list):
+        raise RuntimeError("Risposta inattesa dal registro negozi")
+    for host in domains:
+        if (not isinstance(host, str) or len(host) > 253 or not re.fullmatch(
+                r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host)):
+            raise RuntimeError("Dominio non valido nel registro negozi")
+    return ("localhost", *domains)
+
+
+def check_hosts(hosts):
+    for host in hosts:
+        try:
+            response = subprocess.check_output(["curl", "-q", "--noproxy", "*", "-fsS",
+                "--max-time", "8", "-H", f"Host: {host}:8000", "http://127.0.0.1:8000/health/ready"])
+        except subprocess.CalledProcessError:
+            raise RuntimeError(f"Sonda non riuscita per {host}") from None
+        if response.strip() != b"ready":
+            raise RuntimeError(f"Negozio non pronto: {host}")
+
+
 def ready():
     state = json.loads((CONTROL / "activation.json").read_text())
     active = state["active"]
@@ -56,18 +79,16 @@ def ready():
                                    "-p", "MainPID", "--value"], text=True).strip()
     if not (Path("/proc") / pid / "exe").samefile(current / "bin/retepromo"):
         raise RuntimeError("Processo web disallineato")
-    for host in ("localhost", "negozio1.localhost", "test-ssr.localhost"):
-        response = subprocess.check_output(["curl", "-fsS", "--max-time", "8",
-            "-H", f"Host: {host}:8000", "http://127.0.0.1:8000/health/ready"])
-        if response.strip() != b"ready":
-            raise RuntimeError(host)
-    return name
+    hosts = preview_hosts()
+    check_hosts(hosts)
+    print("Domini verificati:", *hosts, flush=True)
+    return name, hosts
 
 
 def run(args):
     with (CONTROL / "activation.lock").open("rb") as lock:
         fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        current = ready()
+        current, hosts = ready()
         marker = ROOT / ".retention-release"
         if args.automatic and marker.is_file() and marker.read_text().strip() == current:
             print("Rotazione già completata per", current)
@@ -89,8 +110,8 @@ def run(args):
         for name in sorted(keep):
             subprocess.run([releases / current / "bin/shop-recovery", "verify", backups / name],
                            env={**os.environ, "PATH": f"{ROOT}/pg-client/bin:/usr/bin:/bin"}, check=True)
-        if ready() != current:
-            raise RuntimeError("Release cambiata")
+        if ready() != (current, hosts):
+            raise RuntimeError("Release o domini cambiati")
         for name in sorted(names - keep):
             shutil.rmtree(backups / name)
         for name in sorted(old):

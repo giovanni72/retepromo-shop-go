@@ -172,8 +172,7 @@ descrivono la configurazione dei singoli moduli.
 orb list
 orb -m ubuntu curl -fsS http://127.0.0.1:13714/health
 curl -fsS http://localhost:8000/health/ready
-curl -fsS -H 'Host: negozio1.localhost:8000' http://127.0.0.1:8000/health/ready
-curl -fsS -H 'Host: test-ssr.localhost:8000' http://127.0.0.1:8000/health/ready
+orb -m ubuntu bash -ec '~/.local/share/rp-shop/bin/orbstack-retention'
 orb -m ubuntu systemctl --user list-units --all 'rp-shop-*'
 orb -m ubuntu bash -lc 'cd ~/.local/share/rp-shop && bin/shop-release deployment-status --root "$PWD/control"'
 orb -m ubuntu bash -ec 'pid=$(systemctl --user show -p MainPID --value rp-shop-web.service); readlink /proc/$pid/exe; sha256sum /proc/$pid/exe'
@@ -226,8 +225,13 @@ dei moduli attivi, che mantengono un blocco condiviso su `activation.lock`. Riav
 Dal 17 dicembre 2026 la VM Ubuntu esegue il servizio utente
 [`rp-preview-retention.service`](../scripts/rp-preview-retention.service)
 quando parte `rp-shop-web.service`. Il [comando di rotazione](../scripts/orbstack_retention.py)
-controlla la release attiva, il processo web e la disponibilità del centrale e dei due
-negozi locali. Se la release è già stata gestita, termina senza modifiche.
+controlla la release attiva, il processo web, il centrale e tutti i negozi registrati
+che non sono in rimozione. Il [lettore dei domini](../scripts/orbstack_domains.go)
+usa la connessione del centrale in `store.env` per leggere solo i domini da
+`public.managed_shops`. Le sonde raggiungono sempre la porta 8000 su loopback.
+Se il registro non è leggibile, una sonda fallisce o i domini cambiano durante
+la verifica dei backup, il servizio interrompe la rotazione prima delle eliminazioni.
+Se la release è già stata gestita, termina senza modifiche.
 Un errore di verifica interrompe la pulizia e systemd riprova dopo 20 secondi,
 con un massimo di 12 avvii in dieci minuti.
 
@@ -243,12 +247,19 @@ Restano fuori i backup separati dei negozi, i log, i moduli e i dati attivi.
 Per installare o aggiornare il servizio dalla radice del progetto sul Mac:
 
 ```sh
+(
+set -eu
+work=$(mktemp -d .retention.XXXXXX)
+trap 'rm -f "$work/orbstack-domains" && rmdir "$work"' EXIT
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$work/orbstack-domains" ./scripts/orbstack_domains.go
 orb -m ubuntu bash -ec '
+  install -m 700 "$1/orbstack-domains" ~/.local/share/rp-shop/bin/
   install -m 700 scripts/orbstack_retention.py ~/.local/share/rp-shop/bin/orbstack-retention
   install -m 644 scripts/rp-preview-retention.service ~/.config/systemd/user/
   systemctl --user daemon-reload
   systemctl --user enable rp-preview-retention.service
-'
+' bash "$work"
+)
 ```
 
 Per simulare la rotazione, controllare il servizio e leggere gli esiti:
