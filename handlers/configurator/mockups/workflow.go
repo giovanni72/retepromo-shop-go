@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"html"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 
+	p "app/internal/configprotocol"
 	"app/mails"
 	"app/services"
 	"app/support/catalog"
@@ -132,4 +134,25 @@ func (p Proposal) notify(ctx context.Context, body string) {
 			slog.Error("Notifica risposta mockup non inviata", "order", p.OrderID)
 		}
 	}
+}
+
+// Ask before opening a transaction. The module never receives customer data or tokens.
+func policy(ctx context.Context) (*p.MockupPolicy, error) {
+	engine := services.From(ctx).Configurator.Active()
+	if engine == nil {
+		return nil, errors.New("configuratore non disponibile")
+	}
+	result, err := engine.Evaluate(ctx, p.Request{Operation: "mockup"})
+	if err != nil {
+		return nil, err
+	}
+	// Earlier v1 packages explicitly report unknown operations.
+	if result.Issue != nil && result.Issue.Field == "operation" {
+		return &p.MockupPolicy{Editable: []string{"to_prepare", "revision", "awaiting_confirmation"}, Reopenable: []string{"confirmed", "awaiting_confirmation"}, MinimumNotes: 5, MaximumNotes: 2000}, nil
+	}
+	rules := result.Mockup
+	if result.Issue != nil || rules == nil || rules.MinimumNotes < 1 || rules.MaximumNotes < rules.MinimumNotes || rules.MaximumNotes > 2000 {
+		return nil, errors.New("regole mockup non valide")
+	}
+	return rules, nil
 }

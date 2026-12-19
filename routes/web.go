@@ -2,8 +2,8 @@ package routes
 
 import (
 	"app/handlers/admin/shops"
+	"app/handlers/configurator/mockups"
 	"app/handlers/moduleassets"
-	"app/modules/product-configurator/mockups"
 	"app/services"
 	"net/http"
 

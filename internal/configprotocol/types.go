@@ -166,7 +166,13 @@ type GoodsLine struct {
 	VariantID, UnitCents int64
 	Quantity, Available  int
 }
+type MockupPolicy struct {
+	Editable, Reopenable       []string
+	MinimumNotes, MaximumNotes int
+}
+
 type Result struct {
+	Mockup              *MockupPolicy     `json:",omitempty"`
 	NativeSupported     bool              `json:"-"`
 	HTML                map[string]string `json:",omitempty"`
 	Goods               []GoodsLine

@@ -33,6 +33,13 @@ e base la supportano. Vedi le [regole del negozio](guida-negozio.md#prezzi-grupp
 
 ## Mockup degli ordini
 
+Il configuratore fornisce la schermata amministrativa e le regole del flusso
+tramite l’operazione `mockup` sul socket. Il negozio gestisce sessioni, permessi,
+file, persistenza e invii in `handlers/configurator/mockups`. La richiesta
+delle regole non trasmette dati dei clienti. Per i pacchetti v1 che rispondono
+esplicitamente con operazione sconosciuta valgono i limiti storici. Una
+risposta mancante o non valida interrompe l’operazione che richiede le regole.
+
 In **Impostazioni negozio → Vetrina → Personalizzazioni** trovi lo switch
 **Gestione mockup degli ordini**, attivo di default per ciascun negozio.
 Disattivandolo nascondi stati, filtri e allegati delle proposte e sospendi

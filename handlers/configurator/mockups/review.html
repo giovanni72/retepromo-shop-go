@@ -82,7 +82,15 @@
                 {{if .Error}}
                 <p role="alert">{{.Error}}</p>
                 {{end}}
-                <textarea id="notes" name="notes" minlength="5" maxlength="2000" rows="4" required>{{.Input}}</textarea>
+                <textarea
+                    id="notes"
+                    name="notes"
+                    minlength="{{.Rules.MinimumNotes}}"
+                    maxlength="{{.Rules.MaximumNotes}}"
+                    rows="4"
+                    required
+                >
+{{.Input}}</textarea>
                 <input type="hidden" name="_token" value="{{.CSRF}}" />
                 <button name="decision" value="revision">Chiedi una revisione</button>
             </form>

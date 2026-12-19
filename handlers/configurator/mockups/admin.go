@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 
 	"go.laravel.com/db"
@@ -52,6 +53,10 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	rules, err := policy(r)
+	if err != nil {
+		return web.Abort(http.StatusServiceUnavailable)
+	}
 	actor := models.CurrentUser(r).Name
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.CheckActor(ctx, adminaccess.OrdersWrite); err != nil {
@@ -67,7 +72,7 @@ func Store(r *web.Request) *web.Response {
 		if input.Version == nil || input.Revision == nil || *input.Version != p.Version || *input.Revision != p.Revision {
 			return catalog.Invalid("mockup", "La proposta è cambiata. Ricarica l’ordine.")
 		}
-		if p.State == "none" || p.State == "confirmed" && input.Action != "reopen" {
+		if p.State == "none" || (input.Action != "reopen" && (p.State == "confirmed" || !slices.Contains(rules.Editable, p.State))) {
 			return catalog.Invalid("mockup", "Operazione non disponibile per questo stato.")
 		}
 		files := db.Table("order_mockup_files")
@@ -90,7 +95,7 @@ func Store(r *web.Request) *web.Response {
 			}
 			message = "Allegato rimosso"
 		case "reopen":
-			if p.State != "confirmed" && p.State != "awaiting_confirmation" {
+			if !slices.Contains(rules.Reopenable, p.State) {
 				return catalog.Invalid("mockup", "La proposta è già in preparazione.")
 			}
 			message = "Proposta riaperta"

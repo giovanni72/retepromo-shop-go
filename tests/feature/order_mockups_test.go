@@ -14,10 +14,12 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
+	"app/handlers/configurator/mockups"
+	p "app/internal/configprotocol"
 	"app/models"
-	"app/modules/product-configurator/mockups"
 	"app/services"
 	"app/support/checkout"
+	"app/support/customization"
 	"app/tests"
 )
 
@@ -104,6 +106,38 @@ func TestOrderMockupReview(t *testing.T) {
 	state("awaiting_confirmation")
 	shop.Get(link).AssertOK().AssertSee("logo.png").AssertSee("Fronte").
 		AssertHeader("Cache-Control", "no-store").AssertHeader("Referrer-Policy", "no-referrer").AssertHeader("X-Frame-Options", "DENY")
+	svc := services.From(shop.Context())
+	original := svc.Configurator
+	for _, test := range []struct {
+		name    string
+		result  p.Result
+		status  int
+		minimum int
+	}{
+		{"legacy", p.Result{Issue: &p.Issue{Field: "operation"}}, 200, 5},
+		{"custom", p.Result{Mockup: &p.MockupPolicy{MinimumNotes: 20, MaximumNotes: 500}}, 200, 20},
+		{"missing", p.Result{}, 503, 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			engine, _ := rulesSocket(t, func(in p.Request) p.Result {
+				if in.Operation != "mockup" {
+					t.Errorf("unexpected operation %s", in.Operation)
+				}
+				result := test.result
+				result.Version = p.Version
+				return result
+			})
+			svc.Configurator = customization.External(engine)
+			defer func() { svc.Configurator = original }()
+			response := shop.Get(link).AssertStatus(test.status)
+			if test.minimum > 0 {
+				response.AssertSee(fmt.Sprintf(`minlength="%d"`, test.minimum))
+			}
+			if test.minimum == 20 {
+				shop.Post(link, url.Values{"decision": {"revision"}, "notes": {"Prova breve"}}).AssertStatus(422)
+			}
+		})
+	}
 	download := strings.Replace(link, "/mockup?", "/mockup/files/"+file+"?", 1)
 	shop.Get(download).AssertOK()
 	const settings = "/admin/settings"

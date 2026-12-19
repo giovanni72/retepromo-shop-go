@@ -13,8 +13,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/handlers/configurator/mockups"
 	"app/models"
-	"app/modules/product-configurator/mockups"
 	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"

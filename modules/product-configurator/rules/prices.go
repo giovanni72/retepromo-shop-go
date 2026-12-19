@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	p "app/internal/configprotocol"
+	"app/modules/product-configurator/mockups"
 	"app/support/catalog"
 )
 
@@ -15,6 +16,8 @@ func Evaluate(in p.Request) p.Result {
 		out.Minimum = &c.Minimum
 	}
 	switch in.Operation {
+	case "mockup":
+		out.Mockup = mockups.Policy()
 	case "native":
 		if in.Native != nil {
 			out.HTML = renderNative(*in.Native)

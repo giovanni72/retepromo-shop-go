@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
+	"fmt"
 	"html/template"
 	"mime"
 	"strings"
@@ -13,6 +14,8 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
+
+	"app/internal/configprotocol"
 )
 
 //go:embed review.html
@@ -21,6 +24,7 @@ var review = template.Must(template.New("mockup").Parse(markup))
 
 type page struct {
 	Proposal
+	Rules                              *configprotocol.MockupPolicy
 	Token, CSRF, Message, Error, Input string
 }
 
@@ -51,11 +55,15 @@ func present(r *web.Request, issue, input string) *web.Response {
 	if err != nil {
 		return unavailable(err)
 	}
+	rules, err := policy(r)
+	if err != nil {
+		return web.Abort(503)
+	}
 	status := 200
 	if issue != "" {
 		status = 422
 	}
-	return render(page{Proposal: p, Token: token, CSRF: r.Session().Token(), Error: issue, Input: input}, status)
+	return render(page{Proposal: p, Rules: rules, Token: token, CSRF: r.Session().Token(), Error: issue, Input: input}, status)
 }
 
 func Respond(r *web.Request) *web.Response {
@@ -71,9 +79,13 @@ func Respond(r *web.Request) *web.Response {
 	switch input.Decision {
 	case "confirmed":
 	case "revision":
+		rules, err := policy(r)
+		if err != nil {
+			return web.Abort(503)
+		}
 		notes = strings.TrimSpace(input.Notes)
-		if n := utf8.RuneCountInString(notes); n < 5 || n > 2000 || strings.ContainsRune(notes, 0) {
-			return present(r, "Descrivi le modifiche con un testo da 5 a 2000 caratteri.", notes)
+		if n := utf8.RuneCountInString(notes); n < rules.MinimumNotes || n > rules.MaximumNotes || strings.ContainsRune(notes, 0) {
+			return present(r, fmt.Sprintf("Descrivi le modifiche con un testo da %d a %d caratteri.", rules.MinimumNotes, rules.MaximumNotes), notes)
 		}
 		state, message = "revision", "Revisione richiesta"
 	default:

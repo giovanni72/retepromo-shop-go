@@ -1,8 +1,8 @@
 package routes
 
 import (
+	"app/handlers/configurator/mockups"
 	"app/handlers/moduleassets"
-	"app/modules/product-configurator/mockups"
 	"net/http"
 
 	"go.laravel.com/config"
