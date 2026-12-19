@@ -1289,6 +1289,14 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	}
 	stores := n.List(ctx)
 	firstStore := stores[0]
+	terms := map[string]any{"customer": "Cliente", "contact": "shop@example.test", "plan": "Pro", "starts": "2026-01-01", "ends": "2026-12-31", "included": []string{"stripe"}}
+	contract := map[string]any{"domain": assisted, "reference": firstStore.Reference, "password": password, "contract": terms}
+	request("central.test", "/admin/shops/contracts", contract, 200)
+	request("central.test", "/admin/shops/contracts", contract, 422)
+	terms["version"] = 1
+	contract["renew"] = true
+	terms["ends"] = "2027-12-31"
+	request("central.test", "/admin/shops/contracts", contract, 200)
 	root := env.String("SHOPS_ROOT")
 	private := filepath.Join(root, firstStore.ID, "media", "fixture")
 	check(os.WriteFile(private, []byte("private"), 0600))
@@ -1345,6 +1353,9 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatal("sovrascrittura accettata")
 	}
 	request(assisted, "/", nil, 200)
+	if restored := n.Panel()[0]; restored.Contract.Version != 2 || restored.Contract.Ends != "2027-12-31" {
+		t.Fatal("contratto perso")
+	}
 	rawMedia, err := os.ReadFile(private)
 	check(err)
 	if string(rawMedia) != "private" {

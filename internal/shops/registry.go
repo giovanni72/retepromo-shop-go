@@ -30,6 +30,7 @@ var registryMigrations = []string{
  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),domain text NOT NULL,actor bigint NOT NULL,action text NOT NULL, detail text NOT NULL DEFAULT '');
  CREATE INDEX managed_activity_domain ON public.managed_activity(domain,id DESC);`,
 	`ALTER TABLE public.managed_shops ADD COLUMN storefront text NOT NULL DEFAULT '' CHECK (storefront IN ('','suspended','maintenance'));`,
+	`ALTER TABLE public.managed_shops ADD COLUMN contract jsonb NOT NULL DEFAULT '{}';`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

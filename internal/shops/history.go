@@ -55,15 +55,15 @@ type HistoryPage struct {
 
 func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store, task string) error {
 	_, err := conn.Exec(ctx, `WITH created AS (
- INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id,assisted_secret,stripe_credentials,previous_keys,storefront)
- VALUES($1,$2,$3,$4,$5,$6,$10,$12,$13,$14) RETURNING id,domain,modules
+ INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id,assisted_secret,stripe_credentials,previous_keys,storefront,contract,created_at,delivered_at)
+ VALUES($1,$2,$3,$4,$5,$6,$10,$12,$13,$14,$15,$16,$17) RETURNING id,domain,modules
  ), assigned AS (INSERT INTO public.managed_module_history(shop_id,actor,added,removed)
  SELECT id,coalesce((SELECT actor FROM public.managed_provisioning WHERE token_hash=$11),0),modules,'{}' FROM created WHERE cardinality(modules)>0),
  logged AS (INSERT INTO public.managed_activity(domain,actor,action,detail)
  SELECT domain,coalesce((SELECT actor FROM public.managed_provisioning WHERE token_hash=$11),0),'Negozio creato',array_to_string(modules,', ') FROM created)
  INSERT INTO public.managed_shop_history(shop_id,domain,release,target,outcome,report)
  SELECT id,domain,$7,$8,'created',$9 FROM created`,
-		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database, s.assistedSecret, task, s.stripe, s.previousKeys, s.Storefront)
+		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database, s.assistedSecret, task, s.stripe, s.previousKeys, s.Storefront, s.Contract, s.CreatedAt, s.DeliveredAt)
 	return err
 }
 

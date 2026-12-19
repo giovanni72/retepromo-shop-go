@@ -5,6 +5,7 @@ import { Head } from '@inertiajs/vue3';
 import PageHeader from '../../components/PageHeader.vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import NetworkBackup from '../../components/admin/NetworkBackup.vue';
+import ShopContract from '../../components/admin/ShopContract.vue';
 import StorefrontState from '../../components/admin/StorefrontState.vue';
 import NetworkActivity from '../../components/admin/NetworkActivity.vue';
 import ShopManagement from '../../components/admin/ShopManagement.vue';
@@ -78,12 +79,20 @@ const tiles = computed(() => [
         chip: failed.value ? 'bg-corallo-600' : 'bg-zinc-400',
     },
 ]);
+const dueOnly = ref(false);
+const due = (s: Store) => ['Scaduto', 'In scadenza'].includes(s.commercial);
+const dueCount = computed(() => stores.value.filter(due).length);
+watch(dueOnly, () => {
+    page.value = 1;
+});
 const visible = computed(() =>
-    stores.value.filter(({ database }) => {
-        if (filter.value === 'failed') return !!database.failure;
-        if (filter.value === 'upgraded') return !database.failure && database.added > 0;
-        return true;
-    }),
+    stores.value
+        .filter((s) => !dueOnly.value || due(s))
+        .filter(({ database }) => {
+            if (filter.value === 'failed') return !!database.failure;
+            if (filter.value === 'upgraded') return !database.failure && database.added > 0;
+            return true;
+        }),
 );
 const page = ref(1);
 const pages = computed(() => Math.max(1, Math.ceil(visible.value.length / 20)));
@@ -648,6 +657,11 @@ async function submit() {
         @close="historyDomain = undefined"
     />
     <section v-else class="grid gap-4 text-sm" aria-labelledby="shops-title">
+        <label class="flex items-center gap-2"
+            ><FormCheckbox v-model="dueOnly" />Solo contratti scaduti o in scadenza entro 30 giorni ({{
+                dueCount
+            }})</label
+        >
         <h2 id="shops-title" class="text-base font-semibold text-zinc-900">
             Negozi creati <span class="font-normal text-zinc-600">({{ visible.length }})</span>
         </h2>
@@ -799,6 +813,13 @@ async function submit() {
                     store.healthAt ? 'Ultima verifica · ' + checkedAt(store.healthAt) : 'Prima verifica in attesa'
                 }}</span>
             </div>
+            <ShopContract
+                v-if="!store.removal"
+                :key="store.reference + store.contract.version"
+                :store="store"
+                :labels="labels"
+                :plans="stores.map((s) => s.contract.plan).filter(Boolean)"
+            />
             <StorefrontState
                 v-if="!store.removal"
                 :key="store.storefront"

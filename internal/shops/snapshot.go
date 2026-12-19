@@ -16,9 +16,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type snapshot struct {
+	Contract                  Contract
+	CreatedAt                 time.Time
+	DeliveredAt               *time.Time
 	Storefront                string            `json:"storefront"`
 	ID                        string            `json:"id"`
 	Domain                    string            `json:"domain"`

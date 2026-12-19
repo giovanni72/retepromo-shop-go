@@ -65,6 +65,8 @@ func (n *Network) finishDelivery(domain string) {
 		return
 	}
 	n.Record(domain, 0, "Credenziali iniziali ritirate", "")
+	now := time.Now().UTC()
+	s.DeliveredAt = &now
 	s.AssistedOwnerID = 0
 	s.assistedSecret = nil
 	n.mu.Lock()

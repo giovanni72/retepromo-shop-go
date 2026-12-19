@@ -492,3 +492,17 @@ In manutenzione viene indicato un nuovo tentativo dopo 600 secondi.
 Le richieste già ammesse possono terminare. Rimangono attivi amministrazione,
 asset compilati, health/live, webhook Stripe, scheduler e worker.
 Il backup conserva anche la modalità della vetrina.
+
+### Scheda commerciale
+
+In **Cliente e piano** registra cliente, codice, email di contatto, piano,
+moduli inclusi, attivazione, eventuale scadenza e quota media in MiB.
+La scheda è specifica del negozio. I nomi dei piani esistenti sono proposti
+come suggerimenti. Il piano non modifica i moduli attivi. La quota è indicativa,
+zero la disattiva. Il conteggio su richiesta comprende solo i file media privati.
+Le date sono inclusive e lo stato è calcolato alla lettura in UTC.
+La prova richiede una scadenza. Il filtro dei rinnovi include scaduti e contratti
+in scadenza entro 30 giorni. Per un rinnovo seleziona la casella e prolunga
+la scadenza mantenendo la data di attivazione. Conferma con la password centrale.
+La scadenza non blocca la vendita e non genera fatture o email.
+Il backup completo include la scheda. Trattalo come dato riservato.

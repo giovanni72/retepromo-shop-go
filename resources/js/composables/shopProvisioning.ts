@@ -1,6 +1,22 @@
 import { ref, onUnmounted } from 'vue';
 import { jsonRequest } from '../types/requests';
+export type Contract = {
+    customer: string;
+    code: string;
+    contact: string;
+    plan: string;
+    starts: string;
+    ends: string;
+    version: number;
+    quotaMiB: number;
+    included: string[] | null;
+    trial: boolean;
+};
 export type Store = {
+    contract: Contract;
+    commercial: string;
+    createdAt: string;
+    deliveredAt?: string;
     storefront: '' | 'maintenance' | 'suspended';
     healthAt?: string;
     smtpReady: boolean;

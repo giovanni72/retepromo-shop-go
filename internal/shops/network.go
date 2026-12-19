@@ -51,7 +51,11 @@ type DatabaseReport struct {
 }
 
 type Store struct {
-	Storefront     string `json:"storefront"`
+	Contract       Contract   `json:"contract"`
+	Commercial     string     `json:"commercial"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	DeliveredAt    *time.Time `json:"deliveredAt,omitempty"`
+	Storefront     string     `json:"storefront"`
 	previousKeys   []byte
 	assistedSecret []byte
 	HealthAt       string `json:"healthAt,omitempty"`
@@ -269,14 +273,14 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if maintenance != nil {
 		return nil, maintenance(ctx, n)
 	}
-	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret,previous_keys,storefront FROM public.managed_shops")
+	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret,previous_keys,storefront,contract,created_at,delivered_at FROM public.managed_shops")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s Store
-		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret, &s.previousKeys, &s.Storefront); err != nil {
+		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret, &s.previousKeys, &s.Storefront, &s.Contract, &s.CreatedAt, &s.DeliveredAt); err != nil {
 			return nil, err
 		}
 		if domain, e := Domain(s.Domain); s.Modules == nil || e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
@@ -407,6 +411,7 @@ func (n *Network) Panel() []Store {
 				s.StripePackageBlocked = site.health.blocked
 			}
 		}
+		s.Commercial = s.Contract.state(time.Now().UTC())
 		stores = append(stores, s)
 	}
 	slices.SortFunc(stores, func(a, b Store) int { return strings.Compare(a.Domain, b.Domain) })
@@ -592,6 +597,7 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 		return Store{}, "", ErrDomain
 	}
 	defer n.lockDomain(domain)()
+	s.CreatedAt = time.Now().UTC()
 	s.AssistedOwnerID = 0
 	s.Removal = ""
 	s.Status = "setup"
@@ -602,6 +608,11 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 	s.ID = "shop_" + hex.EncodeToString(id[:])
 	if restore != nil {
 		s.ID = restore.ID
+		s.Contract = restore.Contract
+		if !restore.CreatedAt.IsZero() {
+			s.CreatedAt = restore.CreatedAt
+		}
+		s.DeliveredAt = restore.DeliveredAt
 		s.AssistedOwnerID = restore.Owner
 		s.stripe = restore.Stripe
 		s.previousKeys = restore.Previous
