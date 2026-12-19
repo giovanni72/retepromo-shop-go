@@ -151,6 +151,17 @@ func TestGroupDiscountsSumVariantQuantitiesBeforeCoupon(t *testing.T) {
 	setPromotion("variant", 0, true)
 	user.Get(price+"&quantity=2").AssertJSONPath("gross", 600)
 	user.Get("/cart").AssertProp("quote.totals.gross", "3050")
+	const methods = "/admin/catalog/checkout-methods"
+	admin.PutJSON(methods+"/settings", withFiscalRevision(t, admin, map[string]any{"countries": []string{"IT"}})).AssertRedirect(methods)
+	setPromotion("fixed", 700, false)
+	for _, locale := range []struct{ prefix, message string }{
+		{"", "Il coupon non dà diritto a uno sconto su questi articoli."},
+		{"/en", "This coupon does not apply to these items."},
+	} {
+		user.Get(locale.prefix+"/cart?country=IT").AssertProp("quote.coupon_error", locale.message).AssertProp("quote.totals.gross", "2800")
+		user.Get(locale.prefix+"/cart?country=IT&view=minicart").AssertJSONPath("quote.coupon_error", locale.message).AssertJSONPath("canCheckout", false)
+		user.Get(locale.prefix+"/checkout?country=IT").AssertProp("quote.issue", locale.message).AssertProp("quote.cart.totals.gross", "2800")
+	}
 	setPromotion("fixed", 950, false)
 	user.Get("/cart").AssertProp("quote.totals.gross", "3500")
 	setPromotion("fixed", 0, false)

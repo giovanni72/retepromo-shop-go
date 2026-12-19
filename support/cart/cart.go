@@ -501,7 +501,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 	}
 	quote.validateGroups(ctx, rates)
 	if terms.RetainedCoupon != nil {
-		applyCoupon(&quote, *terms.RetainedCoupon, rates, true)
+		applyCoupon(ctx, &quote, *terms.RetainedCoupon, rates, true)
 	} else if terms.CouponID != nil || terms.CouponCode != nil {
 		quote.CouponCode = terms.CouponCode
 		var coupon coupons.Coupon
@@ -519,7 +519,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		} else if err != nil {
 			return quote, err
 		} else {
-			applyCoupon(&quote, coupon, rates, false)
+			applyCoupon(ctx, &quote, coupon, rates, false)
 		}
 	}
 	quote.Totals = Totals{}
