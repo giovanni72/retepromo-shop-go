@@ -110,7 +110,12 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                           permission: ['products.read'],
                       },
                       {
-                          label: t('Listini', 'Price lists'),
+                          label: t('Listini di stampa', 'Print price lists'),
+                          href: '/admin/catalog/customizations/lists',
+                          permission: ['products.read'],
+                      },
+                      {
+                          label: t('Matrice', 'Matrix'),
                           href: '/admin/catalog/customizations/matrix',
                           permission: ['products.read'],
                       },

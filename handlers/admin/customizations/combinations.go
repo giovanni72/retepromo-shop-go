@@ -11,10 +11,10 @@ import (
 	p "app/internal/configprotocol"
 	"app/services"
 	"app/support/catalog"
-	"app/support/fiscal"
 )
 
 type combination struct {
+	ListID             *int64 `json:"list_id"`
 	ID                 int64  `json:"id"`
 	CodeID             int64  `json:"code_id"`
 	TypeID             int64  `json:"type_id"`
@@ -58,12 +58,8 @@ func saveCombination(r *web.Request, id int64) *web.Response {
 	}
 	guaranteed, prices := decision.Guaranteed, decision.Prices
 	err = db.Transaction(r, func(ctx context.Context) error {
-		settings, err := fiscal.Lock(ctx)
-		if err != nil {
+		if err := lockPrices(ctx, f.Currency, f.PriceMode); err != nil {
 			return err
-		}
-		if settings.Currency != f.Currency || settings.PriceMode != f.PriceMode {
-			return catalog.Invalid("currency", "Valuta o modalità IVA cambiata. Ricarica il listino.")
 		}
 		values := db.Values{"template_prices": false, "guaranteed_quantity": f.GuaranteedQuantity, "guaranteed_cents": guaranteed, "active": f.Active}
 		if id == 0 {
@@ -72,7 +68,7 @@ func saveCombination(r *web.Request, id int64) *web.Response {
 		} else {
 			values["revision"] = f.Revision + 1
 			var n int64
-			n, err = db.Table("print_combinations").WhereEq("id", id).WhereEq("code_id", f.CodeID).WhereEq("type_id", f.TypeID).WhereEq("position_id", f.PositionID).WhereEq("revision", f.Revision).Update(ctx, values)
+			n, err = db.Table("print_combinations").WhereEq("id", id).WhereEq("code_id", f.CodeID).WhereEq("type_id", f.TypeID).WhereEq("position_id", f.PositionID).WhereEq("revision", f.Revision).WhereNull("list_id").Update(ctx, values)
 			if err == nil && n == 0 {
 				return catalog.Invalid("revision", stale)
 			}

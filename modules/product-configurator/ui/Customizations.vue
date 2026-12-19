@@ -13,13 +13,14 @@ import Button from '@/components/Button.vue';
 import Icon from '@/components/Icon.vue';
 import PrintDirectory from './PrintDirectory.vue';
 import { useAdminPermissions } from '@/composables/adminPermissions';
-import type { CodeLink, Directory, PrintCombination, PrintEntry, PrintPrice } from './customizations';
+import type { CodeLink, Directory, PrintCombination, PrintEntry, PrintList, PrintPrice } from './customizations';
 
 const version = useVersion();
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(
     defineProps<{
-        section: Directory | 'matrix';
+        section: Directory | 'matrix' | 'lists';
+        lists?: PrintList[];
         types?: PrintEntry[];
         positions?: PrintEntry[];
         codeLinks?: CodeLink[];
@@ -32,6 +33,7 @@ const props = withDefaults(
         priceMode?: string;
     }>(),
     {
+        lists: () => [],
         types: () => [],
         positions: () => [],
         codeLinks: () => [],
@@ -46,7 +48,8 @@ const props = withDefaults(
 );
 const base = '/admin/catalog/customizations';
 const titles = {
-    matrix: 'Listini',
+    matrix: 'Matrice',
+    lists: 'Listini di stampa',
     types: 'Tecniche',
     positions: 'Posizioni',
     codes: 'Codici Stampa',
@@ -54,7 +57,7 @@ const titles = {
 };
 const title = computed(() => titles[props.section]);
 setLayoutProps({ title: title.value });
-const dir = computed(() => (props.section === 'matrix' ? null : props.section));
+const dir = computed(() => (props.section === 'matrix' || props.section === 'lists' ? null : props.section));
 const can = useAdminPermissions();
 const editing = ref<number | null>(null);
 const amount = (cents: number) => (cents / 100).toFixed(2);
@@ -101,8 +104,55 @@ const groups = computed(() => {
         rows,
     }));
 });
-const editingCombination = computed(() => props.combinations.find((c) => c.id === editing.value));
+const library = computed(() => props.section === 'lists');
+const editingCombination = computed(() =>
+    library.value ? undefined : props.combinations.find((c) => c.id === editing.value),
+);
+const currentList = computed(() =>
+    props.lists.find((l) => l.id === (library.value ? editing.value : editingCombination.value?.list_id)),
+);
+const target = ref(0);
+const source = computed(() => props.lists.find((l) => l.id === target.value));
+const assignment = useForm({
+    action: '',
+    id: 0,
+    revision: 0,
+    code_id: 0,
+    list_id: 0,
+    list_revision: 0,
+    currency: '',
+    price_mode: '',
+});
+async function assign(action: string) {
+    const c = editingCombination.value;
+    if (!c || !(await version.check())) return;
+    if (
+        action !== 'detach' &&
+        !window.confirm(
+            'Sostituire tutti i prezzi, impianti e minimo garantito con quelli del listino ' + source.value?.code + '?',
+        )
+    )
+        return;
+    Object.assign(assignment, {
+        action,
+        id: c.id,
+        revision: c.revision,
+        code_id: c.code_id,
+        list_id: target.value,
+        list_revision: source.value?.revision ?? 0,
+        currency: props.currency,
+        price_mode: props.priceMode,
+    });
+    assignment.post(base + '/assignments', {
+        headers: version.headers,
+        onSuccess: () => {
+            editing.value = null;
+        },
+    });
+}
 const form = useForm({
+    code: '',
+    name: '',
     code_id: 0,
     type_id: 0,
     position_id: 0,
@@ -115,7 +165,11 @@ const form = useForm({
     price_mode: props.priceMode,
 });
 function edit(c?: PrintCombination) {
+    target.value = 0;
+    assignment.clearErrors();
     form.reset();
+    form.currency = props.currency;
+    form.price_mode = props.priceMode;
     form.clearErrors();
     editing.value = c?.id ?? 0;
     form.code_id = props.selectedCode;
@@ -134,6 +188,25 @@ function edit(c?: PrintCombination) {
         };
     });
 }
+function editList(list?: PrintList, duplicate = false) {
+    edit();
+    if (!list) return;
+    if (!duplicate) {
+        editing.value = list.id;
+        form.code = list.code;
+        form.revision = list.revision;
+    }
+    form.name = list.name;
+    form.guaranteed_quantity = list.guaranteed_quantity;
+    form.guaranteed = list.guaranteed_cents ? amount(list.guaranteed_cents) : '';
+    for (const row of form.rates) {
+        const rate = list.prices.find((r) => r.tier_id === row.tier_id);
+        if (rate) {
+            row.unit = amount(rate.unit_cents);
+            row.setup = rate.setup_cents ? amount(rate.setup_cents) : '';
+        }
+    }
+}
 async function save() {
     if (!(await version.check())) return;
     const options = {
@@ -143,6 +216,14 @@ async function save() {
             editing.value = null;
         },
     };
+    if (library.value) {
+        const count = currentList.value?.links.length;
+        if (count && !window.confirm('Aggiornare tutte le ' + count + ' combinazioni collegate a questo listino?'))
+            return;
+        if (editing.value) form.put(base + '/lists/' + editing.value, options);
+        else form.post(base + '/lists', options);
+        return;
+    }
     if (editing.value) form.put(base + '/combinations/' + editing.value, options);
     else form.post(base + '/combinations', options);
 }
@@ -160,7 +241,45 @@ async function save() {
         :can-write="can('products.write')"
     />
     <div v-else class="space-y-4">
-        <header class="flex flex-wrap items-end gap-4 rounded-xl border border-zinc-200 bg-white px-5 py-4 shadow-xs">
+        <section v-if="library && editing === null" class="rounded-xl border border-zinc-200 bg-white shadow-xs">
+            <header class="flex flex-wrap items-center gap-3 p-5">
+                <div class="flex-1">
+                    <h2 class="font-semibold">Listini di stampa</h2>
+                    <p class="text-sm text-zinc-500">
+                        Condividi gli importi tra più tecniche, posizioni e codici stampa.
+                    </p>
+                </div>
+                <Link :href="base + '/matrix'" class="text-sm underline">Matrice</Link>
+                <Button v-if="can('products.write')" icon="plus" @click="editList()">Nuovo listino</Button>
+            </header>
+            <p v-if="!lists.length" class="p-5 text-sm">
+                Nessun listino condiviso. Le lavorazioni esistenti conservano i propri prezzi.
+            </p>
+            <div
+                v-for="l in lists"
+                :key="l.id"
+                class="flex flex-wrap items-center gap-4 border-t border-zinc-100 p-5 text-sm"
+            >
+                <div class="min-w-48 flex-1">
+                    <strong>{{ l.code }}</strong> · {{ l.name }}
+                    <p class="text-xs text-zinc-500">
+                        {{ activeTiers.filter((t) => l.prices.some((r) => r.tier_id === t.id)).length }}/{{
+                            activeTiers.length
+                        }}
+                        scaglioni attivi
+                    </p>
+                </div>
+                <span>{{ l.links.length }} combinazioni</span>
+                <Button size="sm" variant="secondary" @click="editList(l)">Apri</Button>
+                <Button v-if="can('products.write')" size="sm" variant="secondary" @click="editList(l, true)"
+                    >Duplica</Button
+                >
+            </div>
+        </section>
+        <header
+            v-if="!library && editing === null"
+            class="flex flex-wrap items-end gap-4 rounded-xl border border-zinc-200 bg-white px-5 py-4 shadow-xs"
+        >
             <span class="grid size-10 shrink-0 place-items-center self-center rounded-lg bg-mare-500/10 text-mare-800">
                 <Icon name="card" />
             </span>
@@ -214,7 +333,7 @@ async function save() {
         </Alert>
 
         <section
-            v-if="editing === null && selected"
+            v-if="!library && editing === null && selected"
             class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs"
         >
             <header class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
@@ -229,6 +348,7 @@ async function save() {
                         Importi in {{ currency }}, {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}.
                     </p>
                 </div>
+                <Link :href="base + '/lists'" class="text-sm underline">Listini di stampa</Link>
                 <Button v-if="can('products.write')" icon="plus" size="sm" @click="edit()">Aggiungi lavorazione</Button>
             </header>
             <div v-if="!combinations.length" class="grid justify-items-center gap-3 px-6 py-14 text-center">
@@ -308,6 +428,9 @@ async function save() {
                                 {{ startingPrice(c) || '—' }}
                             </td>
                             <td class="px-4 py-2.5">
+                                <span v-if="c.list_id" class="mr-2 font-medium">{{
+                                    lists.find((l) => l.id === c.list_id)?.code
+                                }}</span>
                                 <Badge dot :variant="!c.active ? 'secondary' : complete(c) ? 'primary' : 'sabbia'">{{
                                     !c.active ? 'Inattivo' : complete(c) ? 'Completo' : 'Da completare'
                                 }}</Badge>
@@ -325,13 +448,15 @@ async function save() {
             <header class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
                 <div>
                     <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase">
-                        {{ editing ? 'Prezzi della lavorazione' : 'Nuova lavorazione' }}
+                        {{ library ? 'Listino condiviso' : editing ? 'Prezzi della lavorazione' : 'Nuova lavorazione' }}
                     </p>
                     <h2 class="text-sm font-semibold text-zinc-900">
                         {{
-                            editingCombination
-                                ? editingCombination.technique + ' · ' + editingCombination.position
-                                : selected?.code + ' · ' + selected?.name
+                            library
+                                ? currentList?.code || 'Nuovo listino'
+                                : editingCombination
+                                  ? editingCombination.technique + ' · ' + editingCombination.position
+                                  : selected?.code + ' · ' + selected?.name
                         }}
                     </h2>
                 </div>
@@ -345,7 +470,57 @@ async function save() {
             </header>
             <form class="space-y-6 p-5" @submit.prevent="save">
                 <fieldset class="space-y-6" :disabled="!can('products.write')">
-                    <div v-if="!editing" class="grid gap-4 sm:grid-cols-2">
+                    <div v-if="library" class="grid gap-4 sm:grid-cols-2">
+                        <ModelInput id="list-code" v-model="form.code" label="Codice listino" maxlength="64" required />
+                        <ModelInput id="list-name" v-model="form.name" label="Descrizione" maxlength="120" required />
+                        <details
+                            v-if="currentList?.links.length"
+                            class="col-span-full rounded-lg bg-sabbia-200/40 p-3 text-sm"
+                        >
+                            <summary class="cursor-pointer">
+                                La modifica aggiornerà {{ currentList.links.length }} combinazioni. Visualizza elenco
+                            </summary>
+                            <p v-for="link in currentList.links" :key="link.id">{{ link.label }}</p>
+                        </details>
+                    </div>
+                    <div v-else-if="editing && lists.length" class="space-y-3 rounded-lg bg-zinc-50 p-4 text-sm">
+                        <p v-if="currentList">
+                            Collegato a <strong>{{ currentList.code }} · {{ currentList.name }}</strong>. Per modificare
+                            solo questa lavorazione scollega il listino.
+                        </p>
+                        <div class="flex flex-wrap items-end gap-2">
+                            <FormSelect
+                                id="list-source"
+                                label="Listino condiviso"
+                                :model-value="String(target)"
+                                :options="[
+                                    { value: '0', label: 'Scegli listino' },
+                                    ...lists.map((l) => ({ value: String(l.id), label: l.code + ' · ' + l.name })),
+                                ]"
+                                @update:model-value="target = Number($event)"
+                            />
+                            <Button :disabled="!source || assignment.processing" @click="assign('link')"
+                                >Collega</Button
+                            >
+                            <Button
+                                variant="secondary"
+                                :disabled="!source || assignment.processing"
+                                @click="assign('copy')"
+                                >Copia prezzi</Button
+                            >
+                            <Button
+                                v-if="currentList"
+                                variant="secondary"
+                                :disabled="assignment.processing"
+                                @click="assign('detach')"
+                                >Scollega mantenendo i prezzi</Button
+                            >
+                        </div>
+                        <Alert v-if="Object.keys(assignment.errors).length" tone="error">{{
+                            Object.values(assignment.errors).join(' ')
+                        }}</Alert>
+                    </div>
+                    <div v-else-if="!editing" class="grid gap-4 sm:grid-cols-2">
                         <FormSelect
                             id="print-technique"
                             label="Tecnica"
@@ -368,102 +543,110 @@ async function save() {
                         />
                     </div>
 
-                    <div>
-                        <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                            <h3 class="text-sm font-semibold text-zinc-900">Prezzi per scaglione</h3>
-                            <p class="text-xs text-zinc-500">
-                                Importi in {{ currency }},
-                                {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}. L’impianto si applica
-                                una volta per lavorazione.
+                    <fieldset :disabled="!!editingCombination?.list_id" class="space-y-6">
+                        <div>
+                            <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                                <h3 class="text-sm font-semibold text-zinc-900">Prezzi per scaglione</h3>
+                                <p class="text-xs text-zinc-500">
+                                    Importi in {{ currency }},
+                                    {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}. L’impianto si
+                                    applica una volta per lavorazione.
+                                </p>
+                            </div>
+                            <div class="overflow-x-auto rounded-lg border border-zinc-200">
+                                <table class="w-full text-sm">
+                                    <thead class="bg-zinc-50 text-left text-xs text-zinc-500">
+                                        <tr>
+                                            <th scope="col" class="px-4 py-2.5 font-medium">Quantità (pezzi)</th>
+                                            <th scope="col" class="px-4 py-2.5 font-medium">Prezzo per pezzo</th>
+                                            <th scope="col" class="px-4 py-2.5 font-medium">Impianto</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-zinc-100">
+                                        <tr
+                                            v-for="(rate, i) in form.rates"
+                                            :key="rate.tier_id"
+                                            :class="{ 'bg-zinc-50/60 text-zinc-500': !tiers[i]?.active }"
+                                        >
+                                            <th scope="row" class="px-4 py-2 text-left font-medium whitespace-nowrap">
+                                                <span class="tabular-nums">{{ ranges.get(rate.tier_id) }}</span>
+                                                <Badge v-if="!tiers[i]?.active" variant="secondary" class="ml-2"
+                                                    >Inattivo</Badge
+                                                >
+                                            </th>
+                                            <td class="px-4 py-2">
+                                                <label class="relative block max-w-40">
+                                                    <span class="sr-only">Prezzo da {{ tiers[i]?.minimum }} pezzi</span>
+                                                    <input
+                                                        :id="'print-unit-' + rate.tier_id"
+                                                        v-model="rate.unit"
+                                                        inputmode="decimal"
+                                                        placeholder="0,00"
+                                                        :aria-invalid="
+                                                            form.errors[`rates.${i}.unit`] ? true : undefined
+                                                        "
+                                                        class="form-field h-9 pr-12 text-right tabular-nums"
+                                                    />
+                                                    <span
+                                                        class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-xs text-zinc-400"
+                                                        >{{ currency }}</span
+                                                    >
+                                                </label>
+                                            </td>
+                                            <td class="px-4 py-2">
+                                                <label class="relative block max-w-40">
+                                                    <span class="sr-only"
+                                                        >Impianto da {{ tiers[i]?.minimum }} pezzi</span
+                                                    >
+                                                    <input
+                                                        :id="'print-setup-' + rate.tier_id"
+                                                        v-model="rate.setup"
+                                                        inputmode="decimal"
+                                                        placeholder="0,00"
+                                                        :aria-invalid="
+                                                            form.errors[`rates.${i}.setup`] ? true : undefined
+                                                        "
+                                                        class="form-field h-9 pr-12 text-right tabular-nums"
+                                                    />
+                                                    <span
+                                                        class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-xs text-zinc-400"
+                                                        >{{ currency }}</span
+                                                    >
+                                                </label>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200">
+                            <h3 class="text-sm font-semibold text-zinc-900">Minimo garantito</h3>
+                            <p class="mb-3 text-xs text-zinc-500">
+                                Sotto questa quantità il cliente paga almeno l’importo indicato.
                             </p>
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <ModelInput
+                                    id="print-guaranteed-quantity"
+                                    label="Sotto i pezzi"
+                                    v-model="form.guaranteed_quantity"
+                                    type="number"
+                                    min="0"
+                                    max="999999"
+                                    required
+                                />
+                                <ModelInput
+                                    id="print-guaranteed"
+                                    :label="'Importo minimo (' + currency + ')'"
+                                    v-model="form.guaranteed"
+                                    inputmode="decimal"
+                                    placeholder="0,00"
+                                />
+                            </div>
                         </div>
-                        <div class="overflow-x-auto rounded-lg border border-zinc-200">
-                            <table class="w-full text-sm">
-                                <thead class="bg-zinc-50 text-left text-xs text-zinc-500">
-                                    <tr>
-                                        <th scope="col" class="px-4 py-2.5 font-medium">Quantità (pezzi)</th>
-                                        <th scope="col" class="px-4 py-2.5 font-medium">Prezzo per pezzo</th>
-                                        <th scope="col" class="px-4 py-2.5 font-medium">Impianto</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-zinc-100">
-                                    <tr
-                                        v-for="(rate, i) in form.rates"
-                                        :key="rate.tier_id"
-                                        :class="{ 'bg-zinc-50/60 text-zinc-500': !tiers[i]?.active }"
-                                    >
-                                        <th scope="row" class="px-4 py-2 text-left font-medium whitespace-nowrap">
-                                            <span class="tabular-nums">{{ ranges.get(rate.tier_id) }}</span>
-                                            <Badge v-if="!tiers[i]?.active" variant="secondary" class="ml-2"
-                                                >Inattivo</Badge
-                                            >
-                                        </th>
-                                        <td class="px-4 py-2">
-                                            <label class="relative block max-w-40">
-                                                <span class="sr-only">Prezzo da {{ tiers[i]?.minimum }} pezzi</span>
-                                                <input
-                                                    :id="'print-unit-' + rate.tier_id"
-                                                    v-model="rate.unit"
-                                                    inputmode="decimal"
-                                                    placeholder="0,00"
-                                                    :aria-invalid="form.errors[`rates.${i}.unit`] ? true : undefined"
-                                                    class="form-field h-9 pr-12 text-right tabular-nums"
-                                                />
-                                                <span
-                                                    class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-xs text-zinc-400"
-                                                    >{{ currency }}</span
-                                                >
-                                            </label>
-                                        </td>
-                                        <td class="px-4 py-2">
-                                            <label class="relative block max-w-40">
-                                                <span class="sr-only">Impianto da {{ tiers[i]?.minimum }} pezzi</span>
-                                                <input
-                                                    :id="'print-setup-' + rate.tier_id"
-                                                    v-model="rate.setup"
-                                                    inputmode="decimal"
-                                                    placeholder="0,00"
-                                                    :aria-invalid="form.errors[`rates.${i}.setup`] ? true : undefined"
-                                                    class="form-field h-9 pr-12 text-right tabular-nums"
-                                                />
-                                                <span
-                                                    class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-xs text-zinc-400"
-                                                    >{{ currency }}</span
-                                                >
-                                            </label>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div class="rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200">
-                        <h3 class="text-sm font-semibold text-zinc-900">Minimo garantito</h3>
-                        <p class="mb-3 text-xs text-zinc-500">
-                            Sotto questa quantità il cliente paga almeno l’importo indicato.
-                        </p>
-                        <div class="grid gap-4 sm:grid-cols-2">
-                            <ModelInput
-                                id="print-guaranteed-quantity"
-                                label="Sotto i pezzi"
-                                v-model="form.guaranteed_quantity"
-                                type="number"
-                                min="0"
-                                max="999999"
-                                required
-                            />
-                            <ModelInput
-                                id="print-guaranteed"
-                                :label="'Importo minimo (' + currency + ')'"
-                                v-model="form.guaranteed"
-                                inputmode="decimal"
-                                placeholder="0,00"
-                            />
-                        </div>
-                    </div>
-
+                    </fieldset>
                     <label
+                        v-if="!library && !editingCombination?.list_id"
                         class="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 hover:bg-zinc-50"
                     >
                         <FormCheckbox v-model="form.active" class="mt-0.5" />
@@ -479,7 +662,11 @@ async function save() {
                     <p v-for="(message, key) in form.errors" :key="key">{{ message }}</p>
                 </Alert>
                 <div class="flex gap-2 border-t border-zinc-100 pt-4">
-                    <Button v-if="can('products.write')" type="submit" icon="check" :disabled="form.processing"
+                    <Button
+                        v-if="can('products.write') && !editingCombination?.list_id"
+                        type="submit"
+                        icon="check"
+                        :disabled="form.processing"
                         >Salva listino</Button
                     ><Button variant="secondary" @click="editing = null">Chiudi</Button>
                 </div>

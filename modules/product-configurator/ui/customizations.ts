@@ -12,7 +12,18 @@ export type PrintEntry = {
     allows_upload: boolean;
     supports_format: boolean;
 };
+export type PrintList = {
+    id: number;
+    code: string;
+    name: string;
+    revision: number;
+    guaranteed_quantity: number;
+    guaranteed_cents: number;
+    prices: Omit<PrintPrice, 'combination_id'>[];
+    links: { id: number; label: string }[];
+};
 export type PrintCombination = {
+    list_id: number | null;
     id: number;
     code_id: number;
     position_id: number;

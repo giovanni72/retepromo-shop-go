@@ -92,6 +92,10 @@ func (d Directory) Index(r *web.Request) *web.Response {
 }
 
 func Index(r *web.Request) *web.Response {
+	return matrixPage(r, "matrix")
+}
+func Lists(r *web.Request) *web.Response { return matrixPage(r, "lists") }
+func matrixPage(r *web.Request, section string) *web.Response {
 	filter, err := r.Query[struct {
 		Code int64 `json:"code"`
 	}]()
@@ -99,7 +103,10 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	ctx := db.Writer(r)
-	props := inertia.Props{"section": "matrix"}
+	props := inertia.Props{"section": section}
+	if err := listProps(ctx, props); err != nil {
+		return web.Fail(err)
+	}
 	for _, d := range []Directory{Types, Positions, Codes, Tiers} {
 		rows, err := d.entries(ctx)
 		if err != nil {
