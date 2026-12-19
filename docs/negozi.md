@@ -559,3 +559,19 @@ rilegge solo il dato del negozio corrente, usando il contatore se valido.
 Per i negozi senza limite il conteggio parte alla prima consultazione e le
 scritture successive lo aggiornano finché resta valido. Il collegamento alla
 libreria è visibile solo a chi ha accesso ai media.
+
+### Consumi nel pannello centrale
+
+In **Gestione negozi → Spazio media dei negozi** il proprietario del centrale
+vede i negozi della rete, anche con vetrina sospesa o in manutenzione. Le righe
+mostrano occupazione, residuo, quota e stato. A lettura completata compaiono
+prima le quote superate, poi quelle esaurite e quelle in esaurimento (dal 90%).
+Il filtro **Dal 90% in su** comprende tutti e tre i casi. Cerca per nome o dominio
+e seleziona il negozio per raggiungere la sua scheda di gestione.
+
+La pagina legge i contatori a gruppi di 20, con al massimo quattro letture
+contemporanee per richiesta e cinque secondi per singolo negozio. Se la lettura
+fallisce o il negozio è in eliminazione, la riga indica **Non disponibile**.
+Usa **Aggiorna consumi** per rileggere i contatori della lista. Per forzare
+una scansione di un singolo archivio usa **Calcola spazio media** nella sua
+scheda **Cliente e piano**, poi aggiorna i consumi.

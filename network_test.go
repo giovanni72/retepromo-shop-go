@@ -533,7 +533,7 @@ func TestShopNetwork(t *testing.T) {
 			request("central.test", "/admin/shops/catalog", access, 200)
 			request(host, "/admin/catalog/central", nil, 404)
 		}
-		for _, path := range []string{"/admin/shops", "/admin/modules", "/admin/updates"} {
+		for _, path := range []string{"/admin/shops", "/admin/shops/media-space?references=" + refs[host], "/admin/modules", "/admin/updates"} {
 			request(host, path, nil, 404)
 		}
 		koalaStatus := 404
@@ -1300,6 +1300,14 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	root := env.String("SHOPS_ROOT")
 	private := filepath.Join(root, firstStore.ID, "media", "fixture")
 	check(os.WriteFile(private, make([]byte, 1<<20), 0600))
+	const spacesPath = "/admin/shops/media-space?references="
+	request("central.test", spacesPath+"invalid", nil, 422)
+	request("central.test", spacesPath+firstStore.Reference+","+firstStore.Reference, nil, 422)
+	var spaces map[string]*struct{ Used, Limit int64 }
+	check(json.Unmarshal([]byte(request("central.test", spacesPath+firstStore.Reference+","+stores[1].Reference, nil, 200)), &spaces))
+	if len(spaces) != 2 || spaces[firstStore.Reference] == nil || spaces[firstStore.Reference].Used < 1<<20 || spaces[firstStore.Reference].Limit != 1<<20 || spaces[stores[1].Reference] == nil || spaces[stores[1].Reference].Limit != 0 {
+		t.Fatal("spazio negozi non coerente", spaces)
+	}
 	login(chosen, 302)
 	var photo int64
 	check(tenant.QueryRow(ctx, "SELECT id FROM media_files WHERE name LIKE '%.png' LIMIT 1").Scan(&photo))

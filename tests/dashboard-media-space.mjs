@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const manifest = JSON.parse(await readFile('public/build/manifest.json', 'utf8'));
 const app = manifest['resources/js/app.ts'];
+const html = (dashboard) =>
+    `<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/build/${app.css[0]}"></head><body><script data-page="app" type="application/json">${JSON.stringify(dashboard)}</script><div id="app"></div><script type="module" src="/build/${app.file}"></script></body></html>`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
     for (const width of [375, 1440]) {
@@ -32,7 +34,7 @@ try {
             if (route.request().isNavigationRequest())
                 return route.fulfill({
                     contentType: 'text/html',
-                    body: `<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/build/${app.css[0]}"></head><body><script data-page="app" type="application/json">${JSON.stringify(dashboard)}</script><div id="app"></div><script type="module" src="/build/${app.file}"></script></body></html>`,
+                    body: html(dashboard),
                 });
             assert.equal(route.request().headers()['x-inertia-partial-data'], 'mediaSpace');
             return route.fulfill({
@@ -60,7 +62,95 @@ try {
         assert.deepEqual(errors, []);
         console.log('Dashboard media OK', width);
         await page.close();
+        await checkNetwork(width);
     }
 } finally {
     await browser.close();
+}
+
+async function checkNetwork(width) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    const stores = Array.from({ length: 22 }, (_, i) => ({
+        reference: i.toString(16).padStart(32, '0'),
+        name: 'Negozio ' + i,
+        domain: 'shop' + i + '.test',
+        url: 'https://shop' + i + '.test',
+        status: 'active',
+        createdAt: '2026-01-01',
+        modules: [],
+        contract: { quotaMiB: 10, included: [] },
+        database: { added: 0, applied: 1 },
+        storefront: '',
+    }));
+    const shops = {
+        component: 'Admin/Shops',
+        url: '/admin/shops',
+        version: 'test',
+        props: {
+            admin: { name: 'Gestore', owner: true },
+            shopNetwork: true,
+            adminPermissions: [],
+            stores,
+            errors: {},
+            creations: [],
+            available: [],
+            labels: {},
+            release: 'test',
+            target: 1,
+            centralReady: true,
+        },
+    };
+    const batches = [];
+    await page.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== 'https://shop.test') return route.abort();
+        if (url.pathname.startsWith('/build/assets/')) return route.fulfill({ path: 'public' + url.pathname });
+        if (url.pathname === '/admin/shops') return route.fulfill({ contentType: 'text/html', body: html(shops) });
+        if (url.pathname !== '/admin/shops/media-space') return route.abort();
+        const refs = url.searchParams.get('references').split(',');
+        batches.push(refs.length);
+        const data = {};
+        for (const ref of refs) {
+            const i = parseInt(ref, 16);
+            data[ref] =
+                i === 3
+                    ? null
+                    : {
+                          used: (i === 21 ? 11 : i === 1 ? 10 : i === 2 ? 9 : 1) * 1048576,
+                          limit: i === 0 ? 0 : 10 * 1048576,
+                      };
+        }
+        return route.fulfill({ json: data });
+    });
+    await page.goto('https://shop.test/admin/shops');
+    const panel = page.getByRole('region', { name: 'Spazio media dei negozi' });
+    await panel.getByText('Quota superata', { exact: true }).waitFor();
+    assert.deepEqual(batches, [20, 2]);
+    assert.ok(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth));
+    const rows = panel.getByRole('listitem');
+    assert.match(await rows.first().innerText(), /Negozio 21/);
+    const filter = panel.getByLabel('Filtra per consumo');
+    await filter.selectOption('alerts');
+    assert.equal(await rows.count(), 3);
+    await panel.getByText('In esaurimento', { exact: true }).waitFor();
+    await panel.getByText('Spazio esaurito', { exact: true }).waitFor();
+    await filter.selectOption('missing');
+    assert.match(await rows.first().innerText(), /shop3.test/);
+    await filter.selectOption('unlimited');
+    assert.match(await rows.first().innerText(), /Senza limite/);
+    await filter.selectOption('all');
+    await panel.getByLabel('Cerca per nome o dominio').fill('shop21.test');
+    assert.equal(await rows.count(), 1);
+    await panel.getByRole('button', { name: 'Aggiorna consumi' }).click();
+    await panel.getByText('Quota superata', { exact: true }).waitFor();
+    assert.deepEqual(batches, [20, 2, 20, 2]);
+    await panel.getByRole('button', { name: /Negozio 21/ }).click();
+    await page.locator('article:focus').waitFor();
+    assert.equal(await page.locator('article:focus').getAttribute('id'), 'shop-' + stores[21].reference);
+    assert.deepEqual(errors, []);
+    console.log('Network media OK', width);
+    await page.close();
 }

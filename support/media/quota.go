@@ -47,10 +47,7 @@ func lockMedia(ctx context.Context) (string, *os.File, error) {
 	return disk.Root, lock, err
 }
 
-type Space struct {
-	Used  int64 `json:"used"`
-	Limit int64 `json:"limit"`
-}
+type Space = mediaquota.Space
 
 func MediaSpace(ctx context.Context) (*Space, error) {
 	root, lock, err := lockMedia(ctx)
@@ -58,15 +55,7 @@ func MediaSpace(ctx context.Context) (*Space, error) {
 		return nil, err
 	}
 	defer lock.Close()
-	limit, err := mediaquota.Limit(lock)
-	if err != nil {
-		return nil, err
-	}
-	used, err := mediaquota.Current(ctx, root)
-	if err != nil {
-		return nil, err
-	}
-	return &Space{Used: used, Limit: limit}, nil
+	return mediaquota.Read(ctx, root, lock)
 }
 
 func invalidateUsage(ctx context.Context) error {

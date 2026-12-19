@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -151,4 +152,60 @@ func (n *Network) MediaUsage(ctx context.Context, domain, ref string) (int64, er
 	}
 	defer lock.Close()
 	return mediaquota.Recount(ctx, root)
+}
+
+// Snapshot registry identities before doing any filesystem work. A busy or
+// unavailable shop must not prevent results for the rest of the batch.
+func (n *Network) MediaSpaces(ctx context.Context, refs map[string]bool) map[string]*mediaquota.Space {
+	result := make(map[string]*mediaquota.Space, len(refs))
+	for ref := range refs {
+		result[ref] = nil
+	}
+	type target struct{ ref, id string }
+	targets := make([]target, 0, len(refs))
+	n.mu.RLock()
+	for _, s := range n.stores {
+		if refs[s.Reference] && s.Removal == "" && identifier.MatchString(s.ID) {
+			targets = append(targets, target{s.Reference, s.ID})
+		}
+	}
+	n.mu.RUnlock()
+	jobs := make(chan target, len(targets))
+	for _, t := range targets {
+		jobs <- t
+	}
+	close(jobs)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	for range min(4, len(refs)) {
+		wg.Go(func() {
+			for job := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				space := n.shopMediaSpace(ctx, job.id)
+				mu.Lock()
+				result[job.ref] = space
+				mu.Unlock()
+			}
+		})
+	}
+	wg.Wait()
+	return result
+}
+
+func (n *Network) shopMediaSpace(ctx context.Context, id string) *mediaquota.Space {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	root := filepath.Join(n.root, id, "media")
+	lock, err := mediaquota.Lock(ctx, root)
+	if err != nil {
+		return nil
+	}
+	defer lock.Close()
+	space, err := mediaquota.Read(ctx, root, lock)
+	if err != nil {
+		return nil
+	}
+	return space
 }

@@ -1,7 +1,10 @@
 package shops
 
 import (
+	"encoding/hex"
 	"errors"
+	"strings"
+
 	"go.laravel.com/web"
 
 	"app/internal/mediaquota"
@@ -45,6 +48,29 @@ func (Contracts) Store(r *web.Request) *web.Response {
 }
 
 type MediaUsage struct{}
+
+func (MediaUsage) Index(r *web.Request) *web.Response {
+	q, err := r.Query[struct {
+		References string `json:"references"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(q.References) > 20*33-1 {
+		return web.Abort(422)
+	}
+	refs := make(map[string]bool)
+	for ref := range strings.SplitSeq(q.References, ",") {
+		if len(ref) != 32 || refs[ref] {
+			return web.Abort(422)
+		}
+		if _, err := hex.DecodeString(ref); err != nil {
+			return web.Abort(422)
+		}
+		refs[ref] = true
+	}
+	return web.JSON(services.From(r).Network.MediaSpaces(r, refs)).WithHeader("Cache-Control", "no-store")
+}
 
 func (MediaUsage) Show(r *web.Request) *web.Response {
 	q, err := r.Query[struct {

@@ -4,6 +4,7 @@ import { type Store, creationLabels, useShopProvisioning } from '../../composabl
 import { Head } from '@inertiajs/vue3';
 import PageHeader from '../../components/PageHeader.vue';
 import { computed, nextTick, ref, watch } from 'vue';
+import NetworkMediaSpace from '../../components/admin/NetworkMediaSpace.vue';
 import NetworkBackup from '../../components/admin/NetworkBackup.vue';
 import ShopContract from '../../components/admin/ShopContract.vue';
 import StorefrontState from '../../components/admin/StorefrontState.vue';
@@ -103,6 +104,19 @@ watch(pages, (count) => {
     page.value = Math.min(count, page.value);
 });
 const currentStores = computed(() => visible.value.slice((page.value - 1) * 20, page.value * 20));
+async function manageStore(reference: string) {
+    historyDomain.value = undefined;
+    dueOnly.value = false;
+    filter.value = 'all';
+    await nextTick();
+    const index = visible.value.findIndex((store) => store.reference === reference);
+    if (index < 0) return;
+    page.value = Math.floor(index / 20) + 1;
+    await nextTick();
+    const article = document.getElementById('shop-' + reference);
+    article?.focus({ preventScroll: true });
+    article?.scrollIntoView({ block: 'start' });
+}
 const checking = ref('');
 const checkError = ref('');
 async function refresh(store: Store) {
@@ -415,6 +429,7 @@ async function submit() {
         </section>
     </div>
 
+    <NetworkMediaSpace v-if="stores.length" :stores="stores" @manage="manageStore" />
     <Alert v-if="failed" tone="error">
         I negozi con errori restano sospesi. Dopo la correzione, riavvia il servizio per riprovare.
     </Alert>
@@ -675,7 +690,13 @@ async function submit() {
             <Button size="sm" :disabled="page === 1" @click="page--">Precedente</Button> {{ page }} / {{ pages }}
             <Button size="sm" :disabled="page === pages" @click="page++">Successiva</Button>
         </nav>
-        <article v-for="store in currentStores" :key="store.reference" class="surface-frame overflow-hidden">
+        <article
+            v-for="store in currentStores"
+            :key="store.reference"
+            :id="'shop-' + store.reference"
+            tabindex="-1"
+            class="surface-frame scroll-mt-24 overflow-hidden"
+        >
             <header class="flex flex-wrap items-center gap-x-4 gap-y-3 p-5">
                 <span
                     aria-hidden="true"

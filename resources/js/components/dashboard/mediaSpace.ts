@@ -5,7 +5,7 @@ export function spaceSummary({ used, limit }: Space) {
     const available = Math.max(0, limit - used);
     const percent = Math.min(100, Math.floor((used * 100) / limit));
     const state = used > limit ? 'over' : used === limit ? 'full' : percent >= 90 ? 'warning' : 'normal';
-    return { available, percent, state };
+    return { available, percent, state } as const;
 }
 
 const format = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });

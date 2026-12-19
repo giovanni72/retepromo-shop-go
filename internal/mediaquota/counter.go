@@ -88,6 +88,24 @@ func (c count) store(root string) {
 	_, _ = f.Write(raw[:])
 }
 
+type Space struct {
+	Used  int64 `json:"used"`
+	Limit int64 `json:"limit"`
+}
+
+// Read takes both values under the caller's shop lock.
+func Read(ctx context.Context, root string, lock *os.File) (*Space, error) {
+	limit, err := Limit(lock)
+	if err != nil {
+		return nil, err
+	}
+	used, err := Current(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	return &Space{Used: used, Limit: limit}, nil
+}
+
 // Current returns the last reconciled total plus subsequent changes under the shop lock.
 func Current(ctx context.Context, root string) (int64, error) {
 	if c, ok := cached(root); ok {
