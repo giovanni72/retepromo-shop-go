@@ -142,6 +142,10 @@ func TestSupportRoleHistory(t *testing.T) {
 		t.Fatal("identificatore di assistenza non valido")
 	}
 	result.AssertProp("events.data.1.support.session", session)
+	if err := adminaccess.RevokeSupport(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client.GetJSON(operationLogPath).AssertUnauthorized()
 	other := client.NewBrowser().ActingAs(&owner)
 	other.PostJSON(roles, map[string]any{"name": "Locale", "permissions": []string{"roles.read"}}).AssertRedirect(roles)
 	other.Get(operationLogPath + "?area=access").AssertPropMissing("events.data.0.support")

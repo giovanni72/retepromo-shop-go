@@ -31,6 +31,13 @@ func supportKey(token string) string {
 	return fmt.Sprintf("admin-support:%x", sha256.Sum256([]byte(token)))
 }
 
+const activeSupport = "admin-support:active-session"
+
+func RevokeSupport(ctx context.Context) error { return cache.Forget(ctx, activeSupport) }
+func validSupport(ctx context.Context, grant Support) bool {
+	id, ok, err := cache.Get[string](ctx, activeSupport)
+	return err == nil && ok && id != "" && grant.Session == id
+}
 func IssueSupport(ctx context.Context, actor int64, returnURL string) (string, error) {
 	owner, err := model.Query[models.User]().
 		Where("is_admin", "=", true).
@@ -45,13 +52,16 @@ func IssueSupport(ctx context.Context, actor int64, returnURL string) (string, e
 	if err := cache.Put(ctx, supportKey(token), grant, supportTTL); err != nil {
 		return "", err
 	}
+	if err := cache.Put(ctx, activeSupport, grant.Session, 45*time.Minute); err != nil {
+		return "", err
+	}
 	return token, nil
 }
 
 func RedeemSupport(ctx context.Context, token string) (Support, *models.User, error) {
 	key := supportKey(token)
 	grant, ok, err := cache.Get[Support](ctx, key)
-	if err != nil || !ok {
+	if err != nil || !ok || !validSupport(ctx, grant) {
 		return Support{}, nil, err
 	}
 	// Pull reads and deletes separately. Only the atomic Add winner may sign in.
@@ -77,6 +87,10 @@ func RestoreSupport(r *web.Request, next web.Next) *web.Response {
 	grant, ok := CurrentSupport(r)
 	if !ok {
 		return next(r)
+	}
+	if !validSupport(r, grant) {
+		r.Session().Invalidate()
+		return web.Abort(401)
 	}
 	return next(r.WithContext(context.WithValue(r.Context(), supportContextKey{}, grant)))
 }

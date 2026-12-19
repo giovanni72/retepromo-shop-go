@@ -1,7 +1,9 @@
 package shops
 
 import (
+	"app/support/adminaccess"
 	"log/slog"
+	"strings"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -14,12 +16,15 @@ import (
 type Support struct{}
 
 type supportInput struct {
+	Password  string `json:"password"`
+	Reason    string `json:"reason"`
+	Revoke    bool   `json:"revoke"`
 	Domain    string `json:"domain"`
 	Reference string `json:"reference"`
 }
 
 func (f *supportInput) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Domain, rule.Required, rule.Max(253)), rule.Field(&f.Reference, rule.Required, rule.Max(32)))
+	return validation.For(f, rule.Field(&f.Password, rule.Required, rule.Max(1024)), rule.Field(&f.Reason, rule.Max(240)), rule.Field(&f.Domain, rule.Required, rule.Max(253)), rule.Field(&f.Reference, rule.Required, rule.Max(32)))
 }
 
 func (Support) Store(r *web.Request) *web.Response {
@@ -27,12 +32,25 @@ func (Support) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
+		return web.Fail(err)
+	}
 	actor := models.CurrentUser(r).ID
+	if input.Revoke {
+		if err = services.From(r).Network.RevokeSupport(r, input.Domain, input.Reference); err != nil {
+			return web.Invalid("domain", "Revoca non riuscita.")
+		}
+		slog.InfoContext(r, "assistenza revocata", "central_admin", actor, "shop", input.Domain)
+		return web.JSON(map[string]bool{"revoked": true}).WithHeader("Cache-Control", "no-store")
+	}
+	if strings.TrimSpace(input.Reason) == "" {
+		return web.Invalid("reason", "Indica il motivo dell’intervento.")
+	}
 	target, err := services.From(r).Network.Support(r, input.Domain, input.Reference, actor)
 	if err != nil {
 		return web.Invalid("domain", "Assistenza non disponibile. Aggiorna la lista e verifica che il proprietario sia attivo.")
 	}
-	slog.InfoContext(r, "assistenza richiesta", "central_admin", actor, "shop", input.Domain)
+	slog.InfoContext(r, "assistenza richiesta", "central_admin", actor, "shop", input.Domain, "reason", input.Reason)
 	return web.JSON(map[string]string{"target": target}).
 		WithHeader("Cache-Control", "no-store")
 }

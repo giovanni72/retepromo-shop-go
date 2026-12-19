@@ -429,13 +429,13 @@ func TestShopNetwork(t *testing.T) {
 			created.Code = next.Code
 		}
 		request(host, "/admin/setup", map[string]any{"token": created.Code, "name": "Attore", "email": "wrong@example.test", "password": password, "password_confirmation": password, "store_name": host, "primary": "it", "italian": true}, 422)
-		support := map[string]any{"domain": host, "reference": refs[host]}
+		support := map[string]any{"password": password, "reason": "Verifica", "domain": host, "reference": refs[host]}
 		request("central.test", "/admin/shops/support", support, 422)
 		setup(host, created.Code, "owner@uno.test")
 		if host == "secondo.test" {
 			request(host, "/admin/logout", map[string]any{}, 302)
 			request(host, "/admin/shops/support", support, 401)
-			request("central.test", "/admin/shops/support", map[string]any{"domain": host, "reference": refs["uno.central.test"]}, 422)
+			request("central.test", "/admin/shops/support", map[string]any{"password": password, "reason": "Verifica", "domain": host, "reference": refs["uno.central.test"]}, 422)
 			var result struct{ Target string }
 			check(json.Unmarshal([]byte(request("central.test", "/admin/shops/support", support, 200)), &result))
 			token, ok := strings.CutPrefix(result.Target, "http://"+host+"/admin/support#")
@@ -700,7 +700,7 @@ func TestShopNetwork(t *testing.T) {
 	request(assisted, "/admin", nil, 302)
 	login(start.InitialPassword, 422)
 	var supportLink struct{ Target string }
-	check(json.Unmarshal([]byte(request("central.test", "/admin/shops/support", map[string]any{"domain": assisted, "reference": start.Store.Reference}, 200)), &supportLink))
+	check(json.Unmarshal([]byte(request("central.test", "/admin/shops/support", map[string]any{"password": password, "reason": "Verifica", "domain": assisted, "reference": start.Store.Reference}, 200)), &supportLink))
 	_, token, _ := strings.Cut(supportLink.Target, "#")
 	request(assisted, "/admin/support", map[string]any{"token": token}, 200)
 	request(assisted, "/admin", nil, 200)
@@ -749,6 +749,16 @@ func TestShopNetwork(t *testing.T) {
 	request("secondo.test", "/admin", nil, 200)
 	request("secondo.test", "/admin/catalog/import/koala", nil, 200)
 	request("uno.central.test", "/admin/catalog/import/koala", nil, 404)
+	for deadline := time.Now().Add(40 * time.Second); ; time.Sleep(250 * time.Millisecond) {
+		var cleared bool
+		check(db.QueryRow(ctx, "SELECT assisted_secret IS NULL AND delivered_at IS NOT NULL FROM managed_shops WHERE domain=$1", assisted).Scan(&cleared))
+		if cleared {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("credenziali residue dopo consegna")
+		}
+	}
 	n.Close()
 	// Simulate the previous release on one shop, and a newer unknown schema on another.
 	pendingMigrations := []string{

@@ -196,6 +196,10 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 			svc.SetupComplete.Store(true)
 			return id, nil
 		},
+		Revoke: func(ctx context.Context) error { return adminaccess.RevokeSupport(admin.Context(ctx)) },
+		Delivered: func(ctx context.Context, id int64) (bool, error) {
+			return db.Table("users").WhereEq("id", id).Where("admin_access_version", ">", 0).Exists(db.Writer(admin.Context(ctx)))
+		},
 		Support: func(ctx context.Context, actor int64, back string) (string, error) {
 			return adminaccess.IssueSupport(admin.Context(ctx), actor, back)
 		},

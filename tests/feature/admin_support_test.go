@@ -23,13 +23,14 @@ func TestShopSupportCodeExpiresAfterFiveMinutes(t *testing.T) {
 		}
 		return token
 	}
-	first, second := issue(), issue()
+	first := issue()
 	client.Travel(4*time.Minute + 59*time.Second)
 	grant, user, err := adminaccess.RedeemSupport(client.Context(), first)
 	if err != nil || user == nil || user.ID != owner.ID || grant.Actor != 42 {
 		t.Fatalf("codice valido rifiutato: %v", err)
 	}
-	client.Travel(2 * time.Second)
+	second := issue()
+	client.Travel(5*time.Minute + time.Second)
 	if _, user, err = adminaccess.RedeemSupport(client.Context(), second); err != nil || user != nil {
 		t.Fatalf("scadenza codice non rispettata: %v", err)
 	}

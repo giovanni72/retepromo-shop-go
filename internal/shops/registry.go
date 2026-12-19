@@ -25,6 +25,7 @@ var registryMigrations = []string{
 	`ALTER TABLE public.managed_shops ADD COLUMN previous_keys bytea;
  CREATE TABLE public.managed_key_state(singleton boolean PRIMARY KEY CHECK(singleton), fingerprint bytea NOT NULL, generation bigint NOT NULL);`,
 	`ALTER TABLE public.managed_provisioning ADD COLUMN shop_id text, ADD COLUMN step text NOT NULL DEFAULT 'queued';`,
+	`ALTER TABLE public.managed_shops ADD COLUMN delivered_at timestamptz;`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

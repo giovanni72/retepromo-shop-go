@@ -87,6 +87,8 @@ type Instance struct {
 	Completed    func() bool
 	http.Handler
 	Configure   func(context.Context, string, Store, Assistance, string) (int64, error)
+	Revoke      func(context.Context) error
+	Delivered   func(context.Context, int64) (bool, error)
 	Support     func(context.Context, int64, string) (string, error)
 	CheckAccess func(context.Context, Store, string, bool) (bool, error)
 	Pending     func(context.Context, Store) (bool, error)
@@ -295,6 +297,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	started = true
 	n.tasks.Go(n.monitor)
 	n.tasks.Go(n.retryFailed)
+	n.tasks.Go(n.trackDeliveries)
 	if async {
 		n.tasks.Go(boot)
 	} else {

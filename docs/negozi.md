@@ -66,8 +66,12 @@ scheda con i permessi del primo proprietario attivo in ordine di ID. L’ingress
 sostituisce l’eventuale sessione amministrativa di quel negozio nello stesso
 browser, anche nelle altre schede. Salva prima le modifiche in corso.
 
-Il codice di ingresso è automatico, monouso e valido cinque minuti. Dopo
-l’ingresso vale la normale scadenza per inattività del pannello. Puoi entrare
+Conferma la password centrale e indica una motivazione senza dati sensibili.
+Il codice è monouso e valido cinque minuti. La sessione dura al massimo 45 minuti
+dall’emissione. Un nuovo codice o **Revoca assistenza** invalida il precedente
+e la relativa sessione alla richiesta successiva. Dopo il cambio definitivo
+delle credenziali il centrale rimuove il segreto iniziale alla verifica periodica
+(ogni 30 secondi con negozio disponibile). Puoi entrare
 anche se la password iniziale è scaduta. L’assistenza non la rinnova. La fascia
 **Assistenza attiva** indica il negozio e il proprietario. Le modifiche sono
 effettive e risultano a nome del proprietario. I log di servizio registrano

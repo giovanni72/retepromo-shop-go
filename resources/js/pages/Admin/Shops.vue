@@ -104,6 +104,7 @@ const renew = ref<Store>();
 const creating = ref(!props.stores.length);
 const formTitle = computed(() => {
     if (!renew.value) return 'Nuovo negozio';
+    if (assistance.value) return assistance.value === 'open' ? 'Entra in assistenza' : 'Revoca assistenza';
     if (restarting.value) return 'Riavvia negozio';
     if (accessMode.value) return 'Accesso al pannello';
     return renew.value.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice';
@@ -111,39 +112,44 @@ const formTitle = computed(() => {
 const accessMode = ref(false);
 const replace = ref(false);
 const actionLabel = computed(() => {
+    if (assistance.value) return formTitle.value;
     if (restarting.value) return 'Riavvia negozio';
     if (accessMode.value) return replace.value ? 'Sostituisci e mostra credenziali' : 'Mostra credenziali';
     if (renew.value) return renew.value.status === 'assisted' ? 'Genera codice di consegna' : 'Rigenera codice';
     return form.value.assisted ? 'Crea e configura' : 'Crea negozio';
 });
 const busy = ref(false);
-const supportError = ref<{ reference: string; message: string }>();
+const assistance = ref<'open' | 'revoke'>();
+const reason = ref('');
+const supportNotice = ref('');
 async function enterShop(store: Store) {
-    if (busy.value) return;
-    const tab = window.open('about:blank', '_blank');
-    if (!tab) {
-        supportError.value = {
-            reference: store.reference,
-            message: 'Consenti l’apertura di nuove schede per entrare in assistenza.',
-        };
+    const revoke = assistance.value === 'revoke';
+    const tab = revoke ? null : window.open('about:blank', '_blank');
+    if (!revoke && !tab) {
+        error.value = 'Consenti le nuove schede per entrare in assistenza.';
         return;
     }
-    tab.opener = null;
+    if (tab) tab.opener = null;
     busy.value = true;
-    supportError.value = undefined;
+    error.value = '';
     try {
-        const { target } = await jsonRequest<{ target: string }>('/admin/shops/support', 'post', {
+        const result = await jsonRequest<{ target: string }>('/admin/shops/support', 'post', {
             domain: store.domain,
             reference: store.reference,
+            password: password.value,
+            reason: reason.value,
+            revoke,
         });
-        if (!tab.closed) tab.location.replace(target);
+        if (tab && !tab.closed) tab.location.replace(result.target);
+        choose();
+        supportNotice.value = revoke
+            ? 'Assistenza revocata su ' + store.domain
+            : 'Assistenza autorizzata su ' + store.domain;
     } catch (e) {
-        tab.close();
-        supportError.value = {
-            reference: store.reference,
-            message: e instanceof Error ? e.message : 'Accesso non riuscito.',
-        };
+        tab?.close();
+        error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
     } finally {
+        password.value = '';
         busy.value = false;
     }
 }
@@ -185,6 +191,9 @@ function removed(store: Store, backup: string) {
         (backup ? 'Backup salvato sul server in SHOPS_ROOT/' + backup : 'Nessun backup creato.');
 }
 function choose(shop?: Store, access = false, restart = false) {
+    assistance.value = undefined;
+    reason.value = '';
+    supportNotice.value = '';
     restarting.value = restart;
     accessMode.value = access;
     replace.value = false;
@@ -208,6 +217,7 @@ function reveal() {
 }
 async function submit() {
     if (busy.value) return;
+    if (assistance.value && renew.value) return enterShop(renew.value);
     busy.value = true;
     error.value = '';
     setup.value = undefined;
@@ -308,6 +318,7 @@ async function submit() {
             <Button v-if="!creating" icon="plus" :disabled="busy" @click="create">Nuovo negozio</Button>
         </template>
     </PageHeader>
+    <p v-if="supportNotice" role="status">{{ supportNotice }}</p>
     <Alert v-if="inspectionError" tone="error">Verifica non completata. Riprova tra poco.</Alert>
     <Card v-if="findings" title="Integrità rete" icon="list" class="text-sm">
         <p v-if="!findings.length">Nessuna anomalia rilevata.</p>
@@ -480,6 +491,18 @@ async function submit() {
                         </div>
                     </div>
                 </div>
+                <div v-else-if="assistance" class="grid gap-3">
+                    <strong>{{ renew.domain }}</strong>
+                    <label v-if="assistance === 'open'" class="grid gap-2"
+                        >Motivo dell’intervento (senza dati riservati)
+                        <input v-model.trim="reason" maxlength="240" required class="form-field" />
+                        La sessione dura al massimo 45 minuti. Un nuovo accesso sostituisce il precedente.
+                    </label>
+                    <p v-else>
+                        Alla prossima richiesta verranno bloccati il codice e la sessione di assistenza di questo
+                        negozio.
+                    </p>
+                </div>
                 <p v-else-if="restarting">
                     Conferma il riavvio di <strong>{{ renew.domain }}</strong>. Solo questo negozio sarà brevemente
                     indisponibile.
@@ -628,12 +651,23 @@ async function submit() {
                     size="sm"
                     :disabled="busy"
                     :aria-label="'Entra in assistenza in ' + store.name + ' (nuova scheda)'"
-                    @click="enterShop(store)"
+                    @click="
+                        choose(store);
+                        assistance = 'open';
+                    "
                     >Entra in assistenza</Button
                 >
-                <Alert v-if="supportError?.reference === store.reference" tone="error" class="order-last w-full">{{
-                    supportError.message
-                }}</Alert>
+                <Button
+                    v-if="!store.removal && (store.status === 'active' || store.status === 'assisted')"
+                    size="sm"
+                    variant="secondary"
+                    :disabled="busy"
+                    @click="
+                        choose(store);
+                        assistance = 'revoke';
+                    "
+                    >Revoca assistenza</Button
+                >
                 <Badge
                     dot
                     :variant="
