@@ -162,9 +162,9 @@ func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 	admin.Get(newDraft(orderID)).AssertProp("draft.details.locale", "en")
 	shop.ActingAs(&customer).Get(docPath).AssertNotFound()
 	admin.WithHeader("Accept", "application/json").Upload(order+"/documents", docForm, docFile).AssertUnprocessable()
-	admin.Get(order + "/documents/pdf").AssertDownload("order.pdf")
-	admin.Get(order + "/history/0/pdf").AssertDownload("order.pdf")
-	admin.Get(order + "/history/1/pdf").AssertDownload("order.pdf")
+	checkDocument(t, "current", admin.Get(order+"/documents/pdf").AssertDownload("order.pdf").Body)
+	checkDocument(t, "rev0", admin.Get(order+"/history/0/pdf").AssertDownload("order.pdf").Body)
+	checkDocument(t, "rev1", admin.Get(order+"/history/1/pdf").AssertDownload("order.pdf").Body)
 	admin.Get(order + "/history/99/pdf").AssertNotFound()
 	revisedLine := admin.Get(order+"/history/1").AssertInertia("Admin/Orders/Revision").AssertProp("record.previous.totals.gross", "2376").
 		AssertProp("record.snapshot.totals.gross", "4752").AssertProp("record.stock_changes.0.delta", -2).

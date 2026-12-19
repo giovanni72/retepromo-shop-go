@@ -585,7 +585,7 @@ func TestConfiguratorPrintRuns(t *testing.T) {
 			}
 			input := map[string]any{"product_id": id, "country": "IT", "currency": "EUR", "request_key": fmt.Sprintf("%032x", 1), "lines": lines, "prints": []map[string]any{{"combination_id": combo, "format": "A4"}}, "total_gross": "62000"}
 			request := map[string]any{"lines": lines, "country": "IT", "document": map[string]any{"revision": quoteRevision(t, shop, lines), "prints": input["prints"], "currency": "EUR", "total_gross": "62000"}}
-			shop.PostJSON(product+"/quote", request).AssertDownload("quote.pdf")
+			checkDocument(t, "configured", shop.PostJSON(product+"/quote", request).AssertDownload("quote.pdf").Body)
 			add := func() {
 				t.Helper()
 				input["revision"] = quoteRevision(t, shop, input["lines"])

@@ -29,6 +29,14 @@ func Lines(ctx context.Context, title, currency string, lines []cart.Line, total
 			parts = append(parts, value)
 		}
 		parts = append(parts, fmt.Sprintf("%s %g%%", shoplocale.Text(ctx, "IVA", "VAT"), float64(l.BasisPoints)/100))
+		unitLabel := shoplocale.Text(ctx, "Unitario IVA inclusa", "Unit incl. VAT")
+		if l.PriceMode == fiscal.Exclusive {
+			unitLabel = shoplocale.Text(ctx, "Unitario IVA esclusa", "Unit excl. VAT")
+		}
+		parts = append(parts, unitLabel+" "+d.Amount(l.UnitCents))
+		if l.Discount > 0 {
+			parts = append(parts, "Coupon -"+d.Amount(l.Discount))
+		}
 		gross := l.Gross
 		for _, p := range l.Prints {
 			gross -= p.Gross

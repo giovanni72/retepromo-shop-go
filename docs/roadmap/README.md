@@ -1,6 +1,6 @@
 # Roadmap funzionale di RetePromo Shop Go
 
-19 dicembre 2026 · **F0 completata** · F1–F7 pianificate · **Macrofase E congelata**
+19 dicembre 2026 · **F0 e F1 completate** · F2–F7 pianificate · **Macrofase E congelata**
 
 Dopo la [macrofase D](../audit/macrofase-d.md) la priorità è lo sviluppo funzionale. La ripresa delle attività verso la produzione richiede una decisione esplicita. F0 riguarda esclusivamente la progettazione.
 
@@ -31,4 +31,6 @@ Delle [46 voci originali](selezione.md), 18 entrano nel piano e 28 restano esclu
 | F0.7 · Piano operativo | [Metodo di lavoro](piano-sviluppo.md) e sette schede F1–F7 |
 | F0.8 · Audit | [Controlli e limiti](audit-f0.md) |
 
-**Prima attività proposta** · F1.1, preparare tre esempi con gli stessi articoli per preventivo, carrello e ordine. Verificare le differenze di prezzo legittime prima di scegliere il motore PDF. I criteri nelle schede sono prove future. Per chiudere una voce registrare revisione, ambiente, risultato e limiti mantenendo l'ID originale.
+## Avanzamento
+
+[F1 · Audit e benchmark](F1-sistema-documentale/F1.8.md) documenta le prime 4 funzioni implementate e verificate in test. Restano pianificate 14 funzioni. F2 non è avviata. La distribuzione nei negozi è separata dal completamento nel repository.

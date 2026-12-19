@@ -30,6 +30,11 @@ func TestPDF(t *testing.T) {
 		}
 	}
 	d := sample(1)
+	d.Rows[0].Gross++
+	if _, err := d.PDF(); err == nil {
+		t.Fatal("inconsistent row sum")
+	}
+	d.Rows[0].Gross--
 	d.Gross++
 	if _, e := d.PDF(); e == nil {
 		t.Fatal("unbalanced")

@@ -4,7 +4,7 @@
 
 Il 19 dicembre 2026 sono state escluse **28 voci** dal trasferimento in Shop Go. Le altre **18 sono incluse nel piano F0**. Gli ID originali sono conservati per le prossime selezioni. Le esclusioni lasciano intatte le funzioni esistenti in Go.
 
-La colonna finale identifica il punto di partenza in Shop 2. I percorsi sono relativi a `app/` salvo quelli che iniziano per `routes/` o `resources/`. I criteri descrivono cosa controllare durante lo sviluppo delle voci pianificate. Per le escluse sono conservati come riferimento storico.
+La colonna finale identifica il punto di partenza in Shop 2. I percorsi sono relativi a `app/` salvo quelli che iniziano per `routes/` o `resources/`. I criteri descrivono cosa controllare durante lo sviluppo delle voci selezionate. Per le escluse sono conservati come riferimento storico.
 
 ## Clienti e vendite B2B
 
@@ -23,8 +23,8 @@ La colonna finale identifica il punto di partenza in Shop 2. I percorsi sono rel
 | ID | Stato | Funzione candidata | Prova di accettazione | Evidenza Shop 2 |
 |---|---|---|---|---|
 | 08 | Pianificata | Gruppi di stampa salvati dal cliente | Riutilizzare un gruppo e impedire la cancellazione se ha righe collegate | `Services/PrintingGroupService.php` |
-| 09 | Pianificata | Preventivo PDF dalla scheda prodotto | Quantità, stampa, impianto e IVA coincidono con il calcolo visualizzato | `Livewire/Frontend/ProductConfigurator.php` |
-| 10 | Pianificata | Riepilogo PDF del carrello | Stampare il carrello corrente con quantità e totali aggiornati | `Livewire/Frontend/Pages/CartPage.php` |
+| 09 | Implementata in F1 | Preventivo PDF dalla scheda prodotto | Quantità, stampa, impianto e IVA coincidono con il calcolo visualizzato | `Livewire/Frontend/ProductConfigurator.php` |
+| 10 | Implementata in F1 | Riepilogo PDF del carrello | Stampare il carrello corrente con quantità e totali aggiornati | `Livewire/Frontend/Pages/CartPage.php` |
 | 11 | Pianificata | Invito a richiedere un preventivo personalizzato | Raggiungere il canale commerciale da ogni configuratore abilitato | `resources/views/components/frontend/configurator-quote-banner.blade.php` |
 | 12 | Pianificata | Posizionamento grafico del logo prima dell’ordine | Spostare la grafica su più posizioni e cambiare colore conservando l’anteprima | `Livewire/Frontend/PositionerMockup.php` |
 | 13 | Esclusa | Variante della procedura guidata a passi | Verificare che i passi desiderati manchino davvero in Go e che il totale resti identico | `Livewire/Frontend/StepProductConfigurator.php` |
@@ -34,8 +34,8 @@ La colonna finale identifica il punto di partenza in Shop 2. I percorsi sono rel
 
 | ID | Stato | Funzione candidata | Prova di accettazione | Evidenza Shop 2 |
 |---|---|---|---|---|
-| 15 | Pianificata | Ordine scaricabile in PDF | Solo i soggetti autorizzati scaricano i dati della revisione corretta | `routes/admin.php`, `routes/web.php` |
-| 16 | Pianificata | Documenti commerciali allegati all’ordine | Caricare, classificare e scaricare il file corretto con permessi verificati | `Services/OrderDocumentService.php` |
+| 15 | Implementata in F1 | Ordine scaricabile in PDF | Solo i soggetti autorizzati scaricano i dati della revisione corretta | `routes/admin.php`, `routes/web.php` |
+| 16 | Implementata in F1 | Documenti commerciali allegati all’ordine | Caricare, classificare e scaricare il file corretto con permessi verificati | `Services/OrderDocumentService.php` |
 | 17 | Pianificata | PayPal | Una sola acquisizione anche al ritorno ripetuto e gestione dell’annullamento | `Services/PayPalService.php` |
 | 18 | Esclusa | Zone e supplementi di spedizione a peso | Verificare destinazione, soglia gratuita e costo sotto e sopra 1 kg | `Models/ShippingMethod.php`, `Livewire/Admin/ShippingZoneManager.php` |
 | 19 | Esclusa | Aggiornamenti automatici dai corrieri BRT e Poste | Un evento ripetuto non genera una seconda consegna o notifica | `Services/Shipping/Tracking/` |

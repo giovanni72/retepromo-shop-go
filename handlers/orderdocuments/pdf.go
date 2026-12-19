@@ -74,7 +74,15 @@ func (a access) PDF(r *web.Request) *web.Response {
 	d := documents.Lines(r, shoplocale.Text(r, "Ordine", "Order"), snapshot.Currency, snapshot.Lines, snapshot.Totals)
 	d.Reference = fmt.Sprintf("%s  ·  Rev. %d  ·  %s", order.Reference, rev, order.CreatedAt.Format("02/01/2006"))
 	address := snapshot.Address
-	d.Recipient = strings.Join([]string{snapshot.Name, snapshot.Email, address["shipping_company"], address["recipient_first_name"], address["recipient_last_name"], address["shipping_street"], address["shipping_number"], address["shipping_extra"], address["shipping_postal"], address["shipping_city"], address["shipping_region"], address["shipping_country"]}, " ")
+	recipient := strings.TrimSpace(address["recipient_first_name"] + " " + address["recipient_last_name"])
+	if strings.EqualFold(recipient, snapshot.Name) {
+		recipient = ""
+	}
+	delivery := strings.Join(strings.Fields(strings.Join([]string{address["shipping_company"], recipient, address["shipping_street"], address["shipping_number"], address["shipping_extra"], address["shipping_postal"], address["shipping_city"], address["shipping_region"], address["shipping_country"]}, " ")), " ")
+	d.Recipient = snapshot.Name + " · " + snapshot.Email
+	if delivery != "" {
+		d.Recipient += " · " + delivery
+	}
 	for i, o := range []checkout.Option{snapshot.Shipping, snapshot.Payment} {
 		label := shoplocale.Text(r, "Spedizione", "Shipping")
 		if i == 1 {

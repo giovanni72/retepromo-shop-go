@@ -50,7 +50,11 @@ func clean(s string) string {
 }
 
 func (d Document) PDF() ([]byte, error) {
-	if len(d.Rows) == 0 || d.Net+d.Tax != d.Gross {
+	var sum int64
+	for _, row := range d.Rows {
+		sum += row.Gross
+	}
+	if len(d.Rows) == 0 || d.Net+d.Tax != d.Gross || sum != d.Gross {
 		return nil, errors.New("invalid document totals")
 	}
 	p := fpdf.New("P", "mm", "A4", "")
@@ -141,7 +145,11 @@ func (d Document) PDF() ([]byte, error) {
 		names := p.SplitText(clean(row.Name), 122-x)
 		p.SetFont("Go", "", 9)
 		details := p.SplitText(clean(row.Detail), 122-x)
-		if y+max(17, 5*float64(len(names)+len(details))) > 268 {
+		limit := 268.0
+		if i == len(d.Rows)-1 {
+			limit = 229
+		}
+		if y+max(17, 5*float64(len(names)+len(details))) > limit {
 			page()
 			header()
 		}

@@ -76,6 +76,9 @@ func Document(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	_, existing, err := owner.ConfigurationCapacity(r, id)
+	if errors.Is(err, cart.ErrMergeLimit) {
+		return web.Abort(409)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

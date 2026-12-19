@@ -789,6 +789,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_19_000129_variant_permissions",
 		"2026_12_19_000130_store_popups",
 		"2026_12_19_000131_public_product_order",
+		"2026_12_19_000132_order_documents",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -806,6 +807,7 @@ CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plp
 				nullif(current_setting('retepromo.administrator_id', true), '')::bigint);
 			RETURN NULL;
 		END; $$;
+DROP TABLE shop_order_documents;
 DROP INDEX catalog_products_public_order;
 DROP TABLE store_popup_views, store_popups;
 ALTER TABLE operation_events DROP COLUMN support, DROP COLUMN role_change;
@@ -859,6 +861,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	updated := reports[0].Database
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
+	}
+	var hasDocuments bool
+	check(tenant.QueryRow(ctx, "SELECT to_regclass('public.shop_order_documents') IS NOT NULL AND to_regclass('public.order_documents_revision') IS NOT NULL").Scan(&hasDocuments))
+	if !hasDocuments {
+		t.Fatal("tabella o indice dei documenti ordine assente dopo la migrazione")
 	}
 	var hasPublicOrder bool
 	check(tenant.QueryRow(ctx, "SELECT to_regclass('public.catalog_products_public_order') IS NOT NULL").Scan(&hasPublicOrder))

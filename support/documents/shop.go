@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/config"
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
@@ -20,6 +21,9 @@ import (
 	"app/support/storecontent"
 )
 
+// Limit concurrent font subsetting and page buffers per shop process.
+var renders = make(chan struct{}, 1)
+
 // A document uses the issuing store's identity. Never fetch arbitrary product URLs.
 func Download(r *web.Request, doc shopdoc.Document, filename string) *web.Response {
 	store, err := storecontent.LoadIdentity(r)
@@ -27,11 +31,20 @@ func Download(r *web.Request, doc shopdoc.Document, filename string) *web.Respon
 		return web.Fail(err)
 	}
 	identify(&doc, store)
+	if doc.Store == "" {
+		doc.Store = config.From(r).App.Name
+	}
 	if store.LogoMediaID != nil {
 		doc.Logo = thumbnail(r, *store.LogoMediaID)
 	}
 	if doc.Reference == "" {
 		doc.Reference = time.Now().Format("02/01/2006")
+	}
+	select {
+	case renders <- struct{}{}:
+		defer func() { <-renders }()
+	case <-r.Done():
+		return web.Abort(503)
 	}
 	data, err := doc.PDF()
 	if err != nil {

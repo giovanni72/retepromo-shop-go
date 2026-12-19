@@ -2,7 +2,7 @@
 
 [Indice](../README.md) · [Dipendenze](../piano-sviluppo.md) · [Prove per ID](../accettazione.md)
 
-In corso · ID 09, 10, 15, 16
+Completata nel repository · ID 09, 10, 15, 16
 
 **Decisione iniziale** · Definire quali dati fotografare e quali rigenerare. Scegliere il motore dopo una prova comparativa su impaginazione, font, consumo di memoria e compatibilità Ubuntu.
 
@@ -15,7 +15,7 @@ In corso · ID 09, 10, 15, 16
 | F1.5 ✓ | 10 · Generare il riepilogo del carrello corrente. Riesaminare quantità e sconti dopo la modifica di una riga. |
 | F1.6 ✓ | 15 · Scaricare il PDF da account e pannello per la revisione autorizzata. Verificare la stabilità dopo un cambio del catalogo. |
 | F1.7 ✓ | 16 · Gestire allegati per tipo e destinatario, con traccia dell'operatore e rimozione verificabile. |
-| F1.8 | Collaudare i tre PDF e gli allegati, controllare resa visiva e accessi, misurare generazioni simultanee e chiudere l'audit. |
+| [F1.8](F1.8.md) ✓ | Collaudare i tre PDF e gli allegati, controllare resa visiva e accessi, misurare generazioni simultanee e chiudere l'audit. |
 
 **Controllo finale** · Usare il campione monetario di F0.6 e confrontare testo estratto e resa visiva. Misurare pagine, byte, tempo e memoria per documento. Verificare anche carrello e ordini senza configuratore.
 
@@ -44,3 +44,7 @@ PDF della revisione corrente dal pannello, dall'account e dalla sessione ospite 
 ### F1.7
 
 Allegati PDF fino a 10 MB per file, nel database del negozio (migrazione 132). Tipi fattura, trasporto e altro. Autore, ordine e revisione registrati. Il pannello richiede lettura ordini per consultare e scrittura per aggiungere o eliminare. Condivisione facoltativa solo sulla revisione corrente. Verifiche di estensione, intestazione e terminatore PDF, senza scansione antivirus. Test HTTP superati su file non valido, privato, condiviso, altro cliente, revisione superata e rimozione. Verificati tipi e lint.
+
+### F1.8
+
+[Audit, prove monetarie, misure su Ubuntu, limiti e prerequisiti per la distribuzione](F1.8.md).

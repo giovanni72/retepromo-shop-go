@@ -32,7 +32,7 @@ func TestShopCartAcceptsNativeForms(t *testing.T) {
 	}).AssertRedirect("/admin/catalog/coupons")
 
 	doc := map[string]any{"country": "IT", "quantity": 2, "unit_gross": "1220", "currency": "EUR"}
-	shop.PostJSON("/en/products/merce-carrello-html/quote.pdf", doc).AssertDownload("quote.pdf").AssertHeader("Content-Type", "application/pdf")
+	checkDocument(t, "simple", shop.PostJSON("/en/products/merce-carrello-html/quote.pdf", doc).AssertDownload("quote.pdf").AssertHeader("Content-Type", "application/pdf").Body)
 	doc["unit_gross"] = "1"
 	shop.PostJSON("/en/products/merce-carrello-html/quote.pdf", doc).AssertStatus(409)
 	shop.Get("/cart").AssertProp("quote.lines", []any{})
@@ -54,7 +54,7 @@ func TestShopCartAcceptsNativeForms(t *testing.T) {
 	}).AssertRedirect(cartPath)
 	version := shop.Get(cartPath).AssertProp("quote.coupon.code", "CARRELLO").Prop[string]("documentVersion")
 	cartPDF := map[string]any{"country": "IT", "version": version, "currency": "EUR"}
-	shop.PostJSON("/en/cart/document", cartPDF).AssertDownload("cart.pdf")
+	checkDocument(t, "cart", shop.PostJSON("/en/cart/document", cartPDF).AssertDownload("cart.pdf").Body)
 	shop.NewBrowser().PostJSON("/en/cart/document", cartPDF).AssertStatus(409)
 	shop.Post("/en/cart/coupon", url.Values{
 		"_method": {"PUT"}, "revision": {"3"}, "country": {"IT"},
