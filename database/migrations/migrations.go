@@ -136,4 +136,5 @@ var All = []db.Migration{
 	{Name: "2026_12_19_000126_settings_permissions", Run: settingsPermissions},
 	{Name: "2026_12_19_000127_catalog_permissions", Run: catalogPermissions},
 	{Name: "2026_12_19_000128_access_history", Run: accessHistory},
+	{Name: "2026_12_19_000129_variant_permissions", Run: variantPermissions},
 }

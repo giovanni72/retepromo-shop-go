@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
+	"go.laravel.com/laraveltest"
 
 	"app/database/factories"
 	"app/models"
@@ -204,9 +205,139 @@ func TestRoleTemplatesAreEditableAndLimited(t *testing.T) {
 		if template.Name == "Proprietario" || slices.Contains(template.Permissions, adminaccess.RolesWrite) || slices.Contains(template.Permissions, adminaccess.UsersWrite) {
 			t.Fatal(template.Name)
 		}
+		if template.Name == "Operatore catalogo" && (!slices.Contains(template.Permissions, adminaccess.VariantsCreate) || slices.Contains(template.Permissions, adminaccess.VariantsDelete) || slices.Contains(template.Permissions, adminaccess.ProductsPromotions)) {
+			t.Fatal(template.Name)
+		}
 		if template.Name == "Magazziniere" && (!slices.Contains(template.Permissions, adminaccess.OrdersStatus) || slices.Contains(template.Permissions, adminaccess.PaymentsRefund)) {
 			t.Fatal(template.Name)
 		}
 		admin.PostJSON(path, map[string]any{"name": "Test " + template.Name, "permissions": template.Permissions}).AssertRedirect(path)
 	}
+}
+
+func TestRolePermissionOrderDoesNotRevokeSession(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	id, err := adminaccess.Roles.InsertGetID(admin.Context(), db.Values{"name": "Migrato", "permissions": db.NewJSON([]string{"products.read", "orders.read", "products.read"})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := admin.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.IsAdmin, u.AdminActive, u.AdminRoleID = true, true, &id }))
+	reader := admin.NewBrowser()
+	reader.Post("/admin/login", credentials(user.Email, "password")).AssertRedirect("/admin")
+	reader.Get("/admin/orders").AssertOK()
+	path := fmt.Sprintf("/admin/settings/roles/%d", id)
+	admin.PutJSON(path, map[string]any{"name": "Rinominato", "revision": 0, "permissions": []string{"orders.read", "products.read"}}).AssertRedirect("/admin/settings/roles")
+	reader.Get("/admin/orders").AssertOK()
+	admin.PutJSON(path, map[string]any{"name": "Rinominato", "revision": 1, "permissions": []string{"orders.read"}}).AssertRedirect("/admin/settings/roles")
+	reader.Get("/admin/orders").AssertRedirect("/admin/login")
+}
+
+func TestAdminActionHTTPMatrix(t *testing.T) {
+	for _, spec := range []struct {
+		key, base, method, path string
+		status                  int
+	}{
+		{"products.create", "products.write", "GET", "catalog/products/new", 200},
+		{"products.import", "products.write", "GET", "catalog/products/import", 200},
+		{"products.bulk", "products.write", "POST", "catalog/products/bulk", 422},
+		{"products.delete", "products.write", "DELETE", "catalog/products/1", 422},
+		{"customers.create", "customers.write", "GET", "catalog/customers/new", 200},
+		{"customers.recovery", "customers.write", "GET", "catalog/customers/1/recovery", 404},
+		{"media.purge", "media.write", "GET", "media/maintenance", 200},
+		{"orders.status", "orders.write", "PUT", "orders/1/status/current", 422},
+		{"payments.manage", "payments.read", "POST", "orders/1/attempts/1/session", 422},
+		{"payments.refund", "payments.manage", "POST", "orders/1/payment/refund", 422},
+		{"payments.collect", "orders.write", "POST", "orders/1/events", 422},
+	} {
+		t.Run(spec.key, func(t *testing.T) {
+			admin := tests.NewAdmin(t)
+			admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+			for _, permission := range []string{spec.base, spec.key} {
+				const roles = "/admin/settings/roles"
+				admin.PostJSON(roles, map[string]any{"name": permission, "permissions": []string{permission}}).AssertRedirect(roles)
+				id := catalogID(t, admin, "admin_roles", "name", permission)
+				user := admin.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.IsAdmin, u.AdminActive, u.AdminRoleID = true, true, &id }))
+				client := admin.NewBrowser().ActingAs(&user)
+				status := spec.status
+				if permission == spec.base {
+					status = 403
+				}
+				path := "/admin/" + spec.path
+				// Invalid submissions reach validation only for the authorized profile.
+				switch spec.method {
+				case "GET":
+					client.Get(path).AssertStatus(status)
+				case "PUT":
+					client.PutJSON(path, map[string]any{}).AssertStatus(status)
+				case "DELETE":
+					client.DeleteJSON(path, map[string]any{}).AssertStatus(status)
+				case "POST":
+					data := map[string]any{}
+					if spec.key == "payments.collect" {
+						data["action"] = "payment"
+					}
+					client.PostJSON(path, data).AssertStatus(status)
+				}
+			}
+		})
+	}
+}
+
+func TestCatalogPromotionAndVariantPermissions(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	operator := func(key string) *laraveltest.Client {
+		t.Helper()
+		const roles = "/admin/settings/roles"
+		admin.PostJSON(roles, map[string]any{"name": key, "permissions": []string{"products.write", key}}).AssertRedirect(roles)
+		id := catalogID(t, admin, "admin_roles", "name", key)
+		user := admin.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.IsAdmin, u.AdminActive, u.AdminRoleID = true, true, &id }))
+		return admin.NewBrowser().ActingAs(&user)
+	}
+	editor, creator, remover, promoter := operator("promotions.write"), operator("variants.create"), operator("variants.delete"), operator("products.promotions")
+	admin.PostJSON("/admin/catalog/options", map[string]any{"name": "Taglia", "values": []string{"S", "M"}}).AssertRedirect("/admin/catalog/options")
+	axis := catalogID(t, admin, "catalog_options", "name", "Taglia")
+	small := catalogID(t, admin, "catalog_option_values", "name", "S")
+	input := catalogProductData("felpa", "FELPA")
+	input["option_ids"] = []int64{axis}
+	input["currency"], input["price_mode"] = "EUR", "inclusive"
+	admin.WithoutRedirects().PostJSON(productsPath, input).AssertStatus(302)
+	id := catalogID(t, admin, "catalog_products", "slug", "felpa")
+	path := fmt.Sprintf("%s/%d", productsPath, id)
+	variants := path + "/variants"
+	input["revision"] = 0
+	input["promotion"] = map[string]any{"mode": "variant", "enabled": true}
+	editor.PutJSON(path, input).AssertForbidden()
+	promoter.PutJSON(path, input).AssertRedirect(path)
+	delete(input, "promotion")
+	input["revision"] = 1
+	row := map[string]any{"sku": "FELPA-S", "price": "14,50", "active": true, "stock": 10, "value_ids": []int64{small}}
+	input["variants"] = []any{row}
+	editor.PostJSON(variants, row).AssertForbidden()
+	editor.PutJSON(path, input).AssertForbidden()
+	creator.PutJSON(path, input).AssertRedirect(path)
+	variant := catalogID(t, admin, "catalog_variants", "sku", "FELPA-S")
+	url := fmt.Sprintf("%s/%d", variants, variant)
+	input["revision"] = 2
+	row["id"], row["revision"], row["special_price"] = variant, 0, "9,00"
+	editor.PutJSON(path, input).AssertForbidden()
+	editor.PutJSON(url, row).AssertForbidden()
+	promoter.PutJSON(url, row).AssertRedirect(variants)
+	delete(row, "special_price")
+	input["revision"], row["revision"] = 3, 1
+	editor.PutJSON(path, input).AssertRedirect(path)
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"id": variant, "special_cents": 900})
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "promotion_enabled": true})
+	input["revision"] = 4
+	input["variants"] = []any{map[string]any{"id": variant, "revision": 2, "remove": true}}
+	editor.PutJSON(path, input).AssertForbidden()
+	creator.DeleteJSON(url, map[string]any{"revision": 2, "confirm": true}).AssertForbidden()
+	remover.PutJSON(path, input).AssertRedirect(path)
+	admin.AssertDatabaseMissing("catalog_variants", db.Values{"id": variant})
+	delete(row, "id")
+	delete(row, "revision")
+	creator.PostJSON(variants, row).AssertRedirect(variants)
+	variant = catalogID(t, admin, "catalog_variants", "sku", "FELPA-S")
+	remover.DeleteJSON(fmt.Sprintf("%s/%d", variants, variant), map[string]any{"revision": 0, "confirm": true}).AssertRedirect(variants)
 }

@@ -187,7 +187,7 @@ func TestCatalogEditorNeedsLibraryAccessToAttachNewImages(t *testing.T) {
 	main, gallery, extra := upload("principale.png"), upload("galleria.png"), upload("aggiuntiva.png")
 	ref := func(file media.File) string { return fmt.Sprintf("media:%d", file.ID) }
 	const roles = "/admin/settings/roles"
-	admin.PostJSON(roles, map[string]any{"name": "Editor senza libreria", "permissions": []string{"products.write", "products.create"}}).AssertRedirect(roles)
+	admin.PostJSON(roles, map[string]any{"name": "Editor senza libreria", "permissions": []string{"products.write", "products.create", "variants.create"}}).AssertRedirect(roles)
 	role := catalogID(t, admin, "admin_roles", "name", "Editor senza libreria")
 	user := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
 		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role

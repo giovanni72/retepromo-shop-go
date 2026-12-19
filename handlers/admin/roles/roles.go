@@ -102,7 +102,9 @@ func save(r *web.Request, id int64) *web.Response {
 		if _, err := adminaccess.Roles.WhereEq("id", id).Update(ctx, values); err != nil {
 			return err
 		}
-		if !slices.Equal(current.Permissions.V, permissions) {
+		// Older migrations appended keys without sorting them.
+		slices.Sort(current.Permissions.V)
+		if !slices.Equal(slices.Compact(current.Permissions.V), permissions) {
 			_, err = adminaccess.Users.WhereEq("admin_role_id", id).Update(ctx, db.Values{"admin_access_version": db.Raw("admin_access_version + 1")})
 		}
 		return err

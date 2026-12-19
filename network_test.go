@@ -36,6 +36,7 @@ import (
 	"app/mails"
 	"app/models"
 	"app/services"
+	"app/support/adminaccess"
 	"app/support/adminsetup"
 	"app/support/appsecrets"
 	"app/support/checkout"
@@ -449,6 +450,7 @@ func TestShopNetwork(t *testing.T) {
 			request(host, "/admin/login", map[string]any{"email": "owner@uno.test", "password": password}, 302)
 		}
 
+		assertInitialShopRoles(t, ctx, tenant)
 		assertInitialShopCheckout(t, ctx, tenant)
 		var emptyCatalog bool
 		check(tenant.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM catalog_products)`).Scan(&emptyCatalog))
@@ -564,6 +566,7 @@ func TestShopNetwork(t *testing.T) {
 	if !configured {
 		t.Fatal("lingue, proprietario o catalogo demo mancanti")
 	}
+	assertInitialShopRoles(t, ctx, tenant)
 	assertInitialShopCheckout(t, ctx, tenant)
 	login := func(pw string, status int) {
 		request(assisted, "/admin/login", map[string]any{"email": data["email"], "password": pw}, status)
@@ -755,6 +758,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_19_000126_settings_permissions",
 		"2026_12_19_000127_catalog_permissions",
 		"2026_12_19_000128_access_history",
+		"2026_12_19_000129_variant_permissions",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -774,7 +778,8 @@ CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plp
 		END; $$;
 ALTER TABLE operation_events DROP COLUMN support, DROP COLUMN role_change;
 UPDATE admin_roles SET permissions='["overview.read","settings.read","media.read"]' WHERE name='Lettore';
-DELETE FROM admin_roles WHERE name='Operatore precedente';
+DELETE FROM admin_roles WHERE name NOT IN ('Proprietario','Lettore');
+INSERT INTO admin_roles(name,permissions) VALUES('Solo creazione','["products.read","products.create"]');
 INSERT INTO admin_roles(name,permissions) VALUES('Operatore precedente','["products.read","products.write","orders.read","orders.write","customers.read","customers.write","media.read","media.write"]');
 ALTER TABLE shop_checkout_settings DROP COLUMN mockup_enabled;
 DROP TRIGGER create_order_mockup ON shop_orders;
@@ -825,7 +830,13 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	}
 	var preservedPermissions bool
 	check(tenant.QueryRow(ctx, `SELECT
- EXISTS(SELECT FROM admin_roles WHERE name='Operatore precedente' AND permissions @> '["products.create","products.import","products.bulk","products.delete","orders.status","payments.manage","payments.collect","payments.refund","payments.read","customers.create","customers.recovery","groups.write","groups.read","media.purge"]')
+ (SELECT count(*) FROM admin_roles)=4
+ AND EXISTS(SELECT FROM admin_roles WHERE name='Solo creazione'
+   AND permissions @> '["variants.create","products.promotions"]'
+   AND NOT permissions @> '["variants.delete"]'
+   AND NOT permissions @> '["products.write"]'
+   AND NOT permissions @> '["promotions.write"]')
+ AND EXISTS(SELECT FROM admin_roles WHERE name='Operatore precedente' AND permissions @> '["variants.create","variants.delete","products.promotions","products.create","products.import","products.bulk","products.delete","orders.status","payments.manage","payments.collect","payments.refund","payments.read","customers.create","customers.recovery","groups.write","groups.read","media.purge"]')
  AND EXISTS(SELECT FROM admin_roles WHERE name='Lettore' AND permissions @> '["promotions.read","integrations.read","payment_methods.read","registration.read","shipping.read","statuses.read"]' AND NOT permissions @> '["promotions.write"]')`).Scan(&preservedPermissions))
 	if !preservedPermissions {
 		t.Fatal("permessi precedenti non conservati")
@@ -1328,6 +1339,33 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatal("numero tentativi", opens.Load())
 	}
 	request("retry.test", "/", nil, 404)
+}
+
+func assertInitialShopRoles(t *testing.T, ctx context.Context, tenant *pgx.Conn) {
+	t.Helper()
+	owner := adminaccess.Role{ID: models.OwnerRoleID}
+	templates, err := owner.Templates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var roles, admins, owners int
+	err = tenant.QueryRow(ctx, `SELECT (SELECT count(*) FROM admin_roles), count(*),
+		count(*) FILTER (WHERE admin_role_id=$1 AND admin_active) FROM users WHERE is_admin`, owner.ID).Scan(&roles, &admins, &owners)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if roles != len(templates)+1 || admins != 1 || owners != 1 {
+		t.Fatalf("ruoli %d, amministratori %d, proprietari attivi %d", roles, admins, owners)
+	}
+	for _, template := range templates {
+		var keys []adminaccess.Permission
+		if err := tenant.QueryRow(ctx, "SELECT permissions FROM admin_roles WHERE name=$1 AND id<>$2", template.Name, owner.ID).Scan(&keys); err != nil {
+			t.Fatalf("%s: %v", template.Name, err)
+		}
+		if !slices.Equal(keys, template.Permissions) {
+			t.Fatalf("%s: permessi %v, attesi %v", template.Name, keys, template.Permissions)
+		}
+	}
 }
 
 func assertInitialShopCheckout(t *testing.T, ctx context.Context, tenant *pgx.Conn) {

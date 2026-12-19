@@ -110,7 +110,11 @@ function variantData(variant?: Variant | null): VariantInputs {
 const initial = props.draft
     ? { ...props.draft, value_ids: props.axes.map((_, index) => props.draft?.value_ids?.[index] ?? 0) }
     : variantData(props.variant);
-const form = useForm({ ...initial, image_key: initial.image_key ?? '' });
+const allowed = useAdminPermissions();
+const form = useForm({ ...initial, image_key: initial.image_key ?? '' }).transform(({ special_price, ...data }) => ({
+    ...data,
+    ...(allowed('products.promotions') && props.product.promotion_mode === 'variant' ? { special_price } : {}),
+}));
 const deletion = useForm({ confirm: false, revision: props.variant?.revision ?? 0 });
 const errors = computed(() => ({
     ...Object.fromEntries(Object.entries(props.editorIssues ?? {}).map(([field, messages]) => [field, messages[0]])),
@@ -167,7 +171,7 @@ function remove() {
         onSuccess: () => (showEditor.value = false),
     });
 }
-const allowed = useAdminPermissions();
+
 const canWrite = () => allowed('products.write');
 </script>
 
@@ -184,7 +188,7 @@ const canWrite = () => allowed('products.write');
                 {{ product.status === 'published' ? 'Pubblicato' : 'Bozza' }}
             </Badge>
         </template>
-        <template v-if="!editor && canWrite() && canAdd" #actions>
+        <template v-if="!editor && canWrite() && allowed('variants.create') && canAdd" #actions>
             <Button v-if="enhanced" icon="plus" @click="open()">Nuova variante</Button>
             <ButtonLink v-else :href="withFilters(path + '/new')" icon="plus">Nuova variante</ButtonLink>
         </template>
@@ -264,7 +268,7 @@ const canWrite = () => allowed('products.write');
                         required
                     />
                     <ModelInput
-                        v-if="product.promotion_mode === 'variant'"
+                        v-if="allowed('products.promotions') && product.promotion_mode === 'variant'"
                         v-model="form.special_price"
                         name="special_price"
                         id="special_price"
@@ -326,7 +330,7 @@ const canWrite = () => allowed('products.write');
             </div>
         </form>
         <form
-            v-if="editing && canWrite()"
+            v-if="editing && canWrite() && allowed('variants.delete')"
             :action="withFilters(variantURL)"
             method="post"
             class="mt-3 flex flex-wrap items-center gap-4 border-t border-zinc-200 pt-4"

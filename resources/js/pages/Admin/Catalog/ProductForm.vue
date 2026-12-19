@@ -246,11 +246,13 @@ function productData() {
         revision: draft.revision,
     };
 }
-const form = useForm(productData()).transform(({ copy, related, price, stock, printing, ...data }) => {
+const allowed = useAdminPermissions();
+const form = useForm(productData()).transform(({ copy, related, price, stock, printing, promotion, ...data }) => {
     const optionIds = data.option_ids.filter(Boolean);
     const usesParentPrice = !props.optionIds.length && !optionIds.length;
     return {
         ...data,
+        ...(allowed('products.promotions') ? { promotion } : {}),
         ...(optionIds.length
             ? printing && {
                   printing: { ...printing, minimum: Number.isInteger(printing.minimum) ? printing.minimum : 0 },
@@ -331,7 +333,6 @@ const optionChoices = computed(() => [
     ...props.options.map((option) => ({ value: String(option.id), label: option.name })),
 ]);
 
-const allowed = useAdminPermissions();
 const tabs = computed<TabItem[]>(() =>
     sections
         .filter(({ id }) => id !== 'delete' || (allowed('products.delete') && editing))
@@ -565,6 +566,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     <template #panel-commerce>
                         <Card title="Prezzo e disponibilità" icon="tag">
                             <details
+                                v-if="allowed('products.promotions')"
                                 class="rounded-xl border border-zinc-200 p-4"
                                 :open="
                                     form.promotion.enabled ||
@@ -1151,7 +1153,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                             :submitted="submittedVariants"
                             :currency="currency"
                             :price-mode="priceMode"
-                            :special-prices="form.promotion.mode === 'variant'"
+                            :special-prices="allowed('products.promotions') && form.promotion.mode === 'variant'"
+                            :can-create="allowed('variants.create')"
+                            :can-delete="allowed('variants.delete')"
                             :manage-stock="form.manage_stock"
                             :can-write="canWrite() && !form.processing"
                             :can-choose-media="canChooseMedia() && !form.processing"

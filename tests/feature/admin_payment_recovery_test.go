@@ -90,7 +90,14 @@ func TestAdminRecoversOnlyTheProviderSessionVerifiedForTheOrder(t *testing.T) {
 	reader := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
 		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
 	}))
-	admin.NewBrowser().ActingAs(&reader).PostJSON(path, post(session.ID, 0)).AssertForbidden()
+	limited := admin.NewBrowser().ActingAs(&reader)
+	limited.Get(orderPath).AssertProp("paymentAttempt", nil)
+	limited.PostJSON(path, post(session.ID, 0)).AssertForbidden()
+	admin.PutJSON(fmt.Sprintf("/admin/settings/roles/%d", role), map[string]any{"revision": 0, "name": "Lettura pagamenti", "permissions": []string{"payments.read"}}).AssertRedirect("/admin/settings/roles")
+	limited = admin.NewBrowser()
+	limited.Post("/admin/login", credentials(reader.Email, "password")).AssertRedirect("/admin")
+	limited.Get(orderPath).AssertProp("paymentAttempt.id", attemptID)
+	limited.PostJSON(path, post(session.ID, 0)).AssertForbidden()
 
 	attempt := checkout.PaymentAttempts.WhereEq("id", attemptID)
 	if _, err := attempt.Update(admin.Context(), db.Values{"lease_token": "fixture-live", "lease_until": date.Now(admin.Context()).Add(time.Minute)}); err != nil {

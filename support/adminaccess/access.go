@@ -16,6 +16,9 @@ import (
 type Permission string
 
 const (
+	ProductsPromotions  Permission = "products.promotions"
+	VariantsCreate      Permission = "variants.create"
+	VariantsDelete      Permission = "variants.delete"
 	MediaPurge          Permission = "media.purge"
 	CustomersRecovery   Permission = "customers.recovery"
 	CustomersCreate     Permission = "customers.create"
@@ -85,7 +88,7 @@ var Areas = []Area{
 	{"Integrazioni Koala", IntegrationsRead, IntegrationsWrite},
 	{"Metodi di pagamento", PaymentMethodsRead, PaymentMethodsWrite},
 	{"Metodi di spedizione", ShippingRead, ShippingWrite},
-	{"Coupon e promozioni", PromotionsRead, PromotionsWrite},
+	{"Coupon", PromotionsRead, PromotionsWrite},
 	{"Dashboard", OverviewRead, ""},
 	{"Strumenti amministrativi", OperationsRead, ""},
 	{"Impostazioni generali", SettingsRead, SettingsWrite},
@@ -109,6 +112,9 @@ type Action struct {
 }
 
 var Actions = []Action{
+	{"Promozioni e prezzi speciali di prodotti e varianti", ProductsPromotions, ProductsRead},
+	{"Creazione varianti", VariantsCreate, ProductsRead},
+	{"Eliminazione varianti", VariantsDelete, ProductsWrite},
 	{"Manutenzione e cancellazione definitiva media", MediaPurge, MediaWrite},
 	{"Recupero e revoca accesso clienti", CustomersRecovery, CustomersRead},
 	{"Creazione clienti", CustomersCreate, CustomersRead},

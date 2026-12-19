@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -59,6 +60,10 @@ func save(r *web.Request, variantID int64) *web.Response {
 		role, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite)
 		if err != nil {
 			return err
+		}
+		if (variantID == 0 && !role.Has(adminaccess.VariantsCreate)) ||
+			(form.SpecialPrice.Present && !role.Has(adminaccess.ProductsPromotions)) {
+			return auth.Allow(false)
 		}
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
@@ -121,7 +126,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Invalid("confirm", "Conferma l’eliminazione della variante.")
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
-		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
+		if _, err := adminaccess.CheckActor(ctx, adminaccess.VariantsDelete); err != nil {
 			return err
 		}
 		product, err := catalog.ProductForUpdate(ctx, productID)

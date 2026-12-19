@@ -111,6 +111,12 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 	}
 	err = upgradeShop(ctx, shop, env, first, report)
 	if err == nil && first {
+		err = adminaccess.InitializeShopRoles(shop.Context(ctx))
+		if err != nil {
+			report.Failure = "Configurazione iniziale dei ruoli amministrativi non riuscita."
+		}
+	}
+	if err == nil && first {
 		err = checkout.InitializeDefaults(shop.Context(ctx))
 		if err != nil {
 			report.Failure = "Configurazione iniziale del checkout non riuscita."

@@ -40,8 +40,8 @@ const path = '/admin/settings/roles';
 const templateName = ref('');
 const selectedRole = computed(() => props.roles.find((role) => role.id === current.value));
 const changed = computed(() => {
-    const previous = selectedRole.value?.permissions ?? [];
-    return previous.length !== form.permissions.length || previous.some((key) => !form.permissions.includes(key));
+    const previous = new Set(selectedRole.value?.permissions);
+    return previous.size !== form.permissions.length || form.permissions.some((key) => !previous.has(key));
 });
 function applyTemplate(name: string) {
     const previous = templateName.value;
@@ -58,7 +58,7 @@ function select(role?: Role) {
     templateName.value = '';
     current.value = role?.id;
     form.name = role?.name ?? '';
-    form.permissions = [...(role?.permissions ?? [])];
+    form.permissions = [...new Set(role?.permissions)];
     form.revision = role?.revision ?? 0;
     form.clearErrors();
     removal.clearErrors();
@@ -234,6 +234,11 @@ function remove(role: Role) {
                 </fieldset>
                 <fieldset class="grid gap-2">
                     <legend class="text-sm font-semibold">Operazioni specifiche</legend>
+                    <p class="text-sm text-zinc-600">
+                        Per applicare promozioni o aggiungere varianti nella scheda prodotto serve anche il permesso di
+                        creare o modificare il prodotto. L’editor separato delle varianti richiede la modifica del
+                        prodotto.
+                    </p>
                     <label v-for="action in actions" :key="action.key" class="flex items-center gap-2 text-sm"
                         ><FormCheckbox
                             :checked="form.permissions.includes(action.key)"

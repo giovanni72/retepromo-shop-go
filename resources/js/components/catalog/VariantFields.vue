@@ -17,6 +17,8 @@ const props = defineProps<{
     specialPrices: boolean;
     manageStock: boolean;
     canWrite: boolean;
+    canCreate: boolean;
+    canDelete: boolean;
     canChooseMedia: boolean;
     errors: Record<string, string | undefined>;
     submitted: number[];
@@ -97,7 +99,7 @@ function assign(files: string[]) {
 <template>
     <Card title="Varianti">
         <template #actions>
-            <Button v-if="canWrite && ready" icon="plus" size="sm" @click="add">Aggiungi variante</Button>
+            <Button v-if="canWrite && canCreate && ready" icon="plus" size="sm" @click="add">Aggiungi variante</Button>
         </template>
         <p v-if="errors.variants" tabindex="-1" data-panel-error role="alert" class="text-sm text-red-700">
             {{ errors.variants }}
@@ -232,7 +234,7 @@ function assign(files: string[]) {
                             ><span class="sr-only"> variante {{ row.sku }}</span></FormSwitch
                         >
                         <button
-                            v-if="canWrite"
+                            v-if="canWrite && (!row.id || canDelete)"
                             type="button"
                             class="grid size-9 place-items-center justify-self-end rounded-lg text-red-700 hover:bg-red-100"
                             :title="row.remove ? 'Ripristina' : 'Elimina variante'"

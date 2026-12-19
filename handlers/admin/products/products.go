@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -306,6 +307,16 @@ func save(r *web.Request, id int64) *web.Response {
 		role, err := adminaccess.CheckActor(ctx, required)
 		if err != nil {
 			return err
+		}
+		if form.Promotion != nil && !role.Has(adminaccess.ProductsPromotions) {
+			return auth.Allow(false)
+		}
+		for _, row := range form.Variants {
+			if (row.ID == 0 && !role.Has(adminaccess.VariantsCreate)) ||
+				(row.Remove && !role.Has(adminaccess.VariantsDelete)) ||
+				(row.SpecialPrice.Present && !role.Has(adminaccess.ProductsPromotions)) {
+				return auth.Allow(false)
+			}
 		}
 		settings, err := fiscal.Lock(ctx)
 		if err != nil {
