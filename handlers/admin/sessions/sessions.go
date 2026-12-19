@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"errors"
+	"log/slog"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -18,7 +19,7 @@ func Create(r *web.Request) *web.Response {
 		if adminaccess.CurrentSession(r, user) {
 			return web.RedirectRoute("dashboard")
 		}
-		if err := auth.Logout(r); err != nil {
+		if err := adminaccess.LogoutInvalidSession(r); err != nil {
 			return web.Fail(err)
 		}
 		inertia.ClearHistory(r)
@@ -54,6 +55,7 @@ func Store(r *web.Request) *web.Response {
 	if err := auth.Login(r, user, false); err != nil {
 		return web.Fail(err)
 	}
+	r.Session().Forget(adminaccess.SupportKey)
 	form.ClearAttempts(r)
 	r.Session().Put(adminaccess.SessionVersionKey, user.AdminAccessVersion)
 
@@ -61,6 +63,14 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
+	if grant, ok := adminaccess.CurrentSupport(r); ok {
+		if err := auth.LogoutCurrentDevice(r); err != nil {
+			return web.Fail(err)
+		}
+		inertia.ClearHistory(r)
+		slog.InfoContext(r, "assistenza terminata", "central_admin", grant.Actor, "owner", grant.Owner)
+		return web.Redirect("/admin/support").With("support_return", grant.ReturnURL)
+	}
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
 	}

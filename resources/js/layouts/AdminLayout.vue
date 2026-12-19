@@ -428,6 +428,20 @@ watch(
                     <span class="truncate">{{ page.props.admin.name }}</span>
                 </Link>
             </header>
+            <div
+                v-if="page.props.supportShop"
+                class="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-100 admin-gutter py-2 text-sm text-amber-950"
+            >
+                <span
+                    ><strong>{{ t('Assistenza attiva', 'Support mode') }} · {{ page.props.supportShop }}</strong> —
+                    {{ t('Stai agendo come', 'Acting as') }} {{ page.props.admin?.name }}</span
+                >
+                <AuthForm action="/admin/logout" :csrf-token="page.props.adminCsrfToken ?? ''" v-slot="{ processing }">
+                    <button type="submit" class="font-semibold underline underline-offset-2" :disabled="processing">
+                        {{ t('Termina assistenza', 'End support') }}
+                    </button>
+                </AuthForm>
+            </div>
 
             <main class="admin-content admin-gutter flex w-full min-w-0 grow flex-col gap-6 py-4 sm:py-6 lg:py-8">
                 <Toaster />

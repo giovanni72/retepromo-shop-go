@@ -58,6 +58,27 @@ indicata dal centrale e resta nascosta nella pagina pubblica. Puoi rigenerare il
 Lo stato **Non disponibile** indica un problema di inizializzazione. Verifica
 servizio, credenziali, database e media del negozio prima di riavviare.
 
+## Entrare in assistenza
+
+In **Negozi**, il proprietario del centrale può scegliere **Entra in assistenza**
+per un negozio configurato o da consegnare. Il pannello si apre in una nuova
+scheda con i permessi del primo proprietario attivo in ordine di ID. L’ingresso
+sostituisce l’eventuale sessione amministrativa di quel negozio nello stesso
+browser, anche nelle altre schede. Salva prima le modifiche in corso.
+
+Il codice di ingresso è automatico, monouso e valido cinque minuti. Dopo
+l’ingresso vale la normale scadenza per inattività del pannello. Puoi entrare
+anche se la password iniziale è scaduta. L’assistenza non la rinnova. La fascia
+**Assistenza attiva** indica il negozio e il proprietario. Le modifiche sono
+effettive e risultano a nome del proprietario. I log di servizio registrano
+separatamente l’ID dell’amministratore centrale all’ingresso e all’uscita esplicita.
+
+Usa **Termina assistenza** per disconnetterti dal negozio e chiudere la sua
+scheda. La scheda del centrale resta aperta sulla pagina in cui stavi lavorando.
+Se il browser impedisce la chiusura automatica, puoi chiudere la scheda dopo
+la conferma di disconnessione. Chiudere la scheda con la X non disconnette
+la sessione del negozio.
+
 ## Attivare il centrale su un singolo server
 
 Prerequisiti verificati nel collaudo con PostgreSQL 17 e build frontend già

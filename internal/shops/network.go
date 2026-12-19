@@ -87,6 +87,7 @@ type Instance struct {
 	Completed    func() bool
 	http.Handler
 	Configure   func(context.Context, string, Store, Assistance, string) (int64, error)
+	Support     func(context.Context, int64, string) (string, error)
 	CheckAccess func(context.Context, Store, string, bool) (bool, error)
 	Pending     func(context.Context, Store) (bool, error)
 	Handover    func(context.Context, Store) (string, error)
@@ -732,4 +733,21 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance) (
 	n.sites[domain] = site
 	n.mu.Unlock()
 	return s, code, nil
+}
+
+func (n *Network) Support(ctx context.Context, domain, reference string, actor int64) (string, error) {
+	n.management.RLock()
+	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
+	n.mu.RLock()
+	site, s := n.sites[domain], n.stores[domain]
+	n.mu.RUnlock()
+	if site == nil || s.Reference != reference || s.Removal != "" || !site.Completed() || (site.Available != nil && !site.Available()) {
+		return "", ErrDomain
+	}
+	token, err := site.Support(ctx, actor, n.origin(n.central.Hostname())+"/admin/shops")
+	if err != nil {
+		return "", err
+	}
+	return s.URL + "/admin/support#" + token, nil
 }

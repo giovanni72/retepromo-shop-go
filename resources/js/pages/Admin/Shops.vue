@@ -101,6 +101,36 @@ const actionLabel = computed(() => {
     return form.value.assisted ? 'Crea e configura' : 'Crea negozio';
 });
 const busy = ref(false);
+const supportError = ref<{ reference: string; message: string }>();
+async function enterShop(store: Store) {
+    if (busy.value) return;
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) {
+        supportError.value = {
+            reference: store.reference,
+            message: 'Consenti l’apertura di nuove schede per entrare in assistenza.',
+        };
+        return;
+    }
+    tab.opener = null;
+    busy.value = true;
+    supportError.value = undefined;
+    try {
+        const { target } = await jsonRequest<{ target: string }>('/admin/shops/support', 'post', {
+            domain: store.domain,
+            reference: store.reference,
+        });
+        if (!tab.closed) tab.location.replace(target);
+    } catch (e) {
+        tab.close();
+        supportError.value = {
+            reference: store.reference,
+            message: e instanceof Error ? e.message : 'Accesso non riuscito.',
+        };
+    } finally {
+        busy.value = false;
+    }
+}
 const error = ref('');
 const setup = ref<{ store: Store; url: string; code: string; kind: 'setup' | 'login' | 'handover' }>();
 const editor = ref<HTMLFormElement>();
@@ -563,6 +593,18 @@ async function submit() {
                         >{{ store.domain }} <Icon name="external" size="sm"
                     /></a>
                 </div>
+                <Button
+                    v-if="!store.removal && (store.status === 'active' || store.status === 'assisted')"
+                    icon="external"
+                    size="sm"
+                    :disabled="busy"
+                    :aria-label="'Entra in assistenza in ' + store.name + ' (nuova scheda)'"
+                    @click="enterShop(store)"
+                    >Entra in assistenza</Button
+                >
+                <Alert v-if="supportError?.reference === store.reference" tone="error" class="order-last w-full">{{
+                    supportError.message
+                }}</Alert>
                 <Badge
                     dot
                     :variant="

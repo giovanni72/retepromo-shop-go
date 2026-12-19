@@ -51,6 +51,7 @@ func TestAdminModuleInventoryRequiresOperationsAccess(t *testing.T) {
 	catalog.Get("/admin/shops").AssertForbidden()
 	catalog.Get("/admin/shops/database-history").AssertForbidden()
 	catalog.PostJSON("/admin/shops/handovers", nil).AssertForbidden()
+	catalog.PostJSON("/admin/shops/support", nil).AssertForbidden()
 	catalog.PostJSON("/admin/shops/setup-access", nil).AssertForbidden()
 	catalog.Get("/admin/shops/modules").AssertForbidden()
 	catalog.PostJSON("/admin/shops/modules", nil).AssertForbidden()

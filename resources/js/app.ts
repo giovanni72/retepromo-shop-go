@@ -7,6 +7,7 @@ import PublicLayout from './layouts/PublicLayout.vue';
 const standalonePages = [
     'Error',
     'Admin/Login',
+    'Admin/Support',
     'Admin/ForgotPassword',
     'Admin/ResetPassword',
     'Admin/AssistedReset',

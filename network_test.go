@@ -207,6 +207,7 @@ func TestShopNetwork(t *testing.T) {
 	svc.Network = n
 	handler := n.Handler(app)
 	jar, _ := cookiejar.New(nil)
+	var redirect string
 	request := func(host, path string, data map[string]any, status int) string {
 		t.Helper()
 		method := "GET"
@@ -227,6 +228,7 @@ func TestShopNetwork(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
+		redirect = w.Header().Get("Location")
 		jar.SetCookies(r.URL, w.Result().Cookies())
 		if w.Header().Get(adminsetup.CompletedHeader) != "" {
 			t.Fatal("header interno del setup esposto")
@@ -412,7 +414,41 @@ func TestShopNetwork(t *testing.T) {
 			created.Code = next.Code
 		}
 		request(host, "/admin/setup", map[string]any{"token": created.Code, "name": "Attore", "email": "wrong@example.test", "password": password, "password_confirmation": password, "store_name": host, "primary": "it", "italian": true}, 422)
+		support := map[string]any{"domain": host, "reference": refs[host]}
+		request("central.test", "/admin/shops/support", support, 422)
 		setup(host, created.Code, "owner@uno.test")
+		if host == "secondo.test" {
+			request(host, "/admin/logout", map[string]any{}, 302)
+			request(host, "/admin/shops/support", support, 401)
+			request("central.test", "/admin/shops/support", map[string]any{"domain": host, "reference": refs["uno.central.test"]}, 422)
+			var result struct{ Target string }
+			check(json.Unmarshal([]byte(request("central.test", "/admin/shops/support", support, 200)), &result))
+			token, ok := strings.CutPrefix(result.Target, "http://"+host+"/admin/support#")
+			if !ok || token == "" {
+				t.Fatal("destinazione assistenza non valida")
+			}
+			redeem := map[string]any{"token": token}
+			request("uno.central.test", "/admin/support", redeem, 403)
+			request(host, "/admin/support", nil, 200)
+			request(host, "/admin/support", redeem, 200)
+			if !strings.Contains(request(host, "/admin", nil, 200), "supportShop") {
+				t.Fatal("assistenza non segnalata")
+			}
+			request(host, "/admin/shops/support", support, 404)
+			request(host, "/admin/logout", map[string]any{}, 302)
+			if redirect != "/admin/support" {
+				t.Fatal("destinazione di fine assistenza non valida", redirect)
+			}
+			ended := request(host, redirect, nil, 200)
+			if !strings.Contains(ended, "http://central.test/admin/shops") || strings.Contains(ended, "supportShop") {
+				t.Fatal("chiusura assistenza non confermata")
+			}
+			request(host, "/admin", nil, 302)
+			request(host, "/admin/support", redeem, 403)
+			request("central.test", "/admin/shops", nil, 200)
+			request(host, "/admin/login", map[string]any{"email": "owner@uno.test", "password": password}, 302)
+		}
+
 		assertInitialShopCheckout(t, ctx, tenant)
 		var emptyCatalog bool
 		check(tenant.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM catalog_products)`).Scan(&emptyCatalog))
@@ -621,13 +657,33 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatal("un ruolo può accedere al database di un altro negozio")
 	}
 	n.Close()
-	n, err = shops.New(ctx, env, openShop)
+	n, err = shops.New(ctx, env, func(ctx context.Context, cfg *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
+		site, err := openShop(ctx, cfg, first, report)
+		if err == nil && cfg.String("MANAGED_SHOP") == database {
+			set := site.SetInitial
+			site.SetInitial = func(id int64, _ time.Time) {
+				set(id, time.Now().Add(-time.Minute))
+				site.SetInitial = set
+			}
+		}
+		return site, err
+	})
 	check(err)
 	svc.Network = n
 	handler = n.Handler(app)
 	if n.List(ctx)[0].Status != "assisted" {
 		t.Fatal("consegna persa al riavvio")
 	}
+	request(assisted, "/admin", nil, 302)
+	login(start.InitialPassword, 422)
+	var supportLink struct{ Target string }
+	check(json.Unmarshal([]byte(request("central.test", "/admin/shops/support", map[string]any{"domain": assisted, "reference": start.Store.Reference}, 200)), &supportLink))
+	_, token, _ := strings.Cut(supportLink.Target, "#")
+	request(assisted, "/admin/support", map[string]any{"token": token}, 200)
+	request(assisted, "/admin", nil, 200)
+	login(start.InitialPassword, 422)
+	request(assisted, "/admin/logout", map[string]any{}, 302)
+	request(assisted, "/admin", nil, 302)
 	reveal(false)
 	second := issue(assisted, password, 200)
 	// Simulate an existing assisted store created before repeatable access.

@@ -232,6 +232,9 @@ func AdminOptions() laravel.Options {
 				props["name"] = shops.Name
 			}
 			props["shopNetwork"] = svc.Network != nil && *user.AdminRoleID == models.OwnerRoleID
+			if _, ok := adminaccess.CurrentSupport(r); ok {
+				props["supportShop"] = svc.StoreName
+			}
 			props["adminCsrfToken"] = r.Session().Token()
 			state := services.From(r).ConfiguratorState(r)
 			props["configuratorState"] = state
@@ -254,6 +257,7 @@ func AdminOptions() laravel.Options {
 		return props, nil
 	}, web.MiddlewareFunc(adminaccess.LocaleMiddleware))
 	app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
+		m.Web.Append(web.MiddlewareFunc(adminaccess.RestoreSupport))
 		configureMiddleware(m, cfg)
 		m.Web.Append(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 			inertia.ViewData(r, "locale", adminaccess.Locale(r))

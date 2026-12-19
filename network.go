@@ -190,6 +190,9 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 			svc.SetupComplete.Store(true)
 			return id, nil
 		},
+		Support: func(ctx context.Context, actor int64, back string) (string, error) {
+			return adminaccess.IssueSupport(admin.Context(ctx), actor, back)
+		},
 		CheckAccess: func(ctx context.Context, s shops.Store, password string, replace bool) (bool, error) {
 			return adminaccess.CheckSetupAccess(admin.Context(ctx), s.Email, s.AssistedOwnerID, password, replace)
 		},
@@ -243,7 +246,7 @@ func (l *initialAccessLimit) FindByEmail(ctx context.Context, email string) (*mo
 }
 func (l *initialAccessLimit) Find(ctx context.Context, id string) (*models.User, error) {
 	u, e := l.AdminUsers.Find(ctx, id)
-	if !l.allowed(u) {
+	if !l.allowed(u) && !adminaccess.SupportsOwner(ctx, u) {
 		return nil, e
 	}
 	return u, e

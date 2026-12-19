@@ -79,6 +79,8 @@ func Admin(route *routing.Router, _ *config.Config) {
 
 func AdminEndpoints(route *routing.Router) {
 	route.Prefix("/admin").Group(func(route *routing.Router) {
+		route.Get("/support", sessions.Support{}.Create)
+		route.Post("/support", sessions.Support{}.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-support"))
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-login"))
@@ -111,6 +113,7 @@ func AdminEndpoints(route *routing.Router) {
 				route.Post("/shops", shops.Store).Middleware(createLimit)
 				route.Post("/shops/progress", shops.Provisions{}.Show)
 				route.Post("/shops/restarts", shops.Restarts{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-restart"))
+				route.Post("/shops/support", shops.Support{}.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-support"))
 				route.Post("/shops/setup-access", shops.SetupAccess{}.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-setup-access"))
 				route.Post("/shops/handovers", shops.Handovers{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-handover"))
 				route.Post("/shops/setup-codes", shops.SetupCodes{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-setup-code"))
@@ -282,7 +285,7 @@ func requireAdmin(r *web.Request, next web.Next) *web.Response {
 	}
 	user := models.CurrentUser(r)
 	if !adminaccess.CurrentSession(r, user) {
-		if err := auth.Logout(r); err != nil {
+		if err := adminaccess.LogoutInvalidSession(r); err != nil {
 			return web.Fail(err)
 		}
 		inertia.ClearHistory(r)
