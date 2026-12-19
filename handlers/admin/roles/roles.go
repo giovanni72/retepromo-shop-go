@@ -36,8 +36,13 @@ func Index(r *web.Request) *web.Response {
 		row.Protected = row.Owner()
 		row.Editable = actor.Has(adminaccess.RolesWrite) && !row.Owner() && actor.MayGrant(row.Role)
 	}
+	templates, err := actor.Templates()
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("Admin/Access/Roles", inertia.Props{
-		"roles": roles, "areas": adminaccess.Areas, "actions": adminaccess.Actions, "grantable": actor.Keys(),
+		"templates": templates,
+		"roles":     roles, "areas": adminaccess.Areas, "actions": adminaccess.Actions, "grantable": actor.Keys(),
 	})
 }
 

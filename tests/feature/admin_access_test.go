@@ -106,6 +106,7 @@ func TestDelegatedAdministratorCannotGrantOrChangeHigherPermissions(t *testing.T
 	operator := admin.NewBrowser().ActingAs(&delegate)
 	operator.Get("/admin").AssertInertia("Admin/Dashboard").
 		AssertProp("adminPermissions", []string{"brands.read", "roles.read", "roles.write", "users.read", "users.write"})
+	operator.Get(roles).AssertProp("templates", []any{})
 	operator.Get("/admin/catalog/references").AssertOK().AssertProp("entries.categories", []any{})
 	operator.PostJSON("/admin/catalog/references/brands", map[string]any{"name": "Prova"}).AssertForbidden()
 	operator.PostJSON("/admin/catalog/references/categories", map[string]any{"name": "Prova"}).AssertForbidden()
@@ -186,5 +187,26 @@ func TestSpecificAdminActionsAreIndependent(t *testing.T) {
 		if err != nil || !slices.Contains(keys, action.Requires) || !slices.Contains(keys, action.Key) {
 			t.Fatalf("%s: %v %v", action.Key, keys, err)
 		}
+	}
+}
+
+func TestRoleTemplatesAreEditableAndLimited(t *testing.T) {
+	client := tests.NewAdmin(t)
+	owner := client.Create(factories.User.State(factories.Admin))
+	admin := client.ActingAs(&owner)
+	const path = "/admin/settings/roles"
+	result := admin.Get(path).AssertOK()
+	templates := result.Prop[[]adminaccess.RoleTemplate]("templates")
+	if len(templates) != 9 {
+		t.Fatalf("modelli disponibili: %d", len(templates))
+	}
+	for _, template := range templates {
+		if template.Name == "Proprietario" || slices.Contains(template.Permissions, adminaccess.RolesWrite) || slices.Contains(template.Permissions, adminaccess.UsersWrite) {
+			t.Fatal(template.Name)
+		}
+		if template.Name == "Magazziniere" && (!slices.Contains(template.Permissions, adminaccess.OrdersStatus) || slices.Contains(template.Permissions, adminaccess.PaymentsRefund)) {
+			t.Fatal(template.Name)
+		}
+		admin.PostJSON(path, map[string]any{"name": "Test " + template.Name, "permissions": template.Permissions}).AssertRedirect(path)
 	}
 }

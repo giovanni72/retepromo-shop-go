@@ -4,7 +4,8 @@ import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import PageNav from '../../../components/PageNav.vue';
 import PageHeader from '../../../components/PageHeader.vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import FormSelect from '../../../components/FormSelect.vue';
 
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
@@ -25,6 +26,7 @@ type Role = {
 type Area = { label: string; read: string; write?: string };
 const props = defineProps<{
     roles: Role[];
+    templates: { name: string; permissions: string[] }[];
     areas: Area[];
     actions: { key: string; label: string; requires: string }[];
     grantable: string[];
@@ -35,7 +37,25 @@ const form = useForm({ name: '', permissions: [] as string[], revision: 0 });
 const removal = useForm({ revision: 0 });
 const path = '/admin/settings/roles';
 
+const templateName = ref('');
+const selectedRole = computed(() => props.roles.find((role) => role.id === current.value));
+const changed = computed(() => {
+    const previous = selectedRole.value?.permissions ?? [];
+    return previous.length !== form.permissions.length || previous.some((key) => !form.permissions.includes(key));
+});
+function applyTemplate(name: string) {
+    const previous = templateName.value;
+    templateName.value = name;
+    const template = props.templates.find((item) => item.name === name);
+    if (!form.name || form.name === previous) {
+        const taken = props.roles.some((role) => role.name.toLowerCase() === name.toLowerCase());
+        form.name = taken ? '' : name;
+    }
+    form.permissions = [...(template?.permissions ?? [])];
+    form.clearErrors();
+}
 function select(role?: Role) {
+    templateName.value = '';
     current.value = role?.id;
     form.name = role?.name ?? '';
     form.permissions = [...(role?.permissions ?? [])];
@@ -152,6 +172,18 @@ function remove(role: Role) {
         </Card>
         <Card v-if="can('roles.write')" :title="current ? 'Modifica ruolo' : 'Nuovo ruolo'" icon="users">
             <form class="grid gap-4" @submit.prevent="save">
+                <FormSelect
+                    v-if="!current && templates.length"
+                    id="role-template"
+                    label="Modello di partenza"
+                    :model-value="templateName"
+                    :options="[
+                        { value: '', label: 'Nessun permesso' },
+                        ...templates.map((item) => ({ value: item.name, label: item.name })),
+                    ]"
+                    hint="Cambiando modello sostituisci i permessi selezionati. Puoi personalizzarli prima di salvare."
+                    @update:model-value="applyTemplate($event ?? '')"
+                />
                 <ModelInput
                     id="role-name"
                     v-model="form.name"
@@ -161,7 +193,12 @@ function remove(role: Role) {
                     required
                 />
                 <fieldset class="grid min-w-0 gap-2">
-                    <legend class="mb-1 text-sm font-semibold">Permessi</legend>
+                    <legend class="mb-1 text-sm font-semibold" aria-live="polite">
+                        Permessi selezionati · {{ form.permissions.length }}
+                    </legend>
+                    <p class="text-sm text-zinc-600">
+                        La modifica include la lettura. Le operazioni specifiche attivano anche i permessi necessari.
+                    </p>
                     <DataTable
                         caption="Permessi del ruolo"
                         row-key="read"
@@ -208,6 +245,11 @@ function remove(role: Role) {
                 <Alert v-if="form.errors.permissions || form.errors.revision" tone="error">
                     {{ form.errors.permissions || form.errors.revision }}
                 </Alert>
+                <Alert v-if="selectedRole?.assigned && changed"
+                    >Il salvataggio richiederà un nuovo accesso agli account assegnati ({{
+                        selectedRole.assigned
+                    }}).</Alert
+                >
                 <div class="flex gap-2">
                     <Button type="submit" :disabled="form.processing">Salva ruolo</Button>
                     <Button v-if="current" variant="secondary" @click="select()">Annulla</Button>

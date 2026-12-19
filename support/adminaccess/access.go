@@ -120,7 +120,8 @@ var Actions = []Action{
 	{"Rimborsi", PaymentsRefund, PaymentsRead},
 	{"Gestione pagamenti online", PaymentsManage, PaymentsRead},
 	{"Dettagli dei pagamenti", PaymentsRead, OrdersRead},
-	{"Stato e spedizione ordini", OrdersStatus, OrdersRead}}
+	{"Stato e spedizione ordini", OrdersStatus, OrdersRead},
+}
 
 var Roles = db.Table("admin_roles")
 var Users = db.Table("users")

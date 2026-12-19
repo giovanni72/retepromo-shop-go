@@ -751,9 +751,31 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_19_000122_print_lists",
 		"2026_12_19_000123_order_mockups",
 		"2026_12_19_000124_mockup_setting",
+		"2026_12_19_000125_order_permissions",
+		"2026_12_19_000126_settings_permissions",
+		"2026_12_19_000127_catalog_permissions",
+		"2026_12_19_000128_access_history",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plpgsql AS $$
+		DECLARE row_key text;
+		BEGIN
+			IF TG_OP = 'UPDATE' AND NEW IS NOT DISTINCT FROM OLD THEN RETURN NULL; END IF;
+			IF TG_OP = 'DELETE' THEN
+				row_key := to_jsonb(OLD)->>TG_ARGV[1];
+			ELSE
+				row_key := to_jsonb(NEW)->>TG_ARGV[1];
+			END IF;
+			INSERT INTO operation_events (created_at, area, resource, resource_key, action, administrator_id)
+			VALUES (clock_timestamp(), TG_ARGV[0], TG_TABLE_NAME, row_key, TG_OP,
+				nullif(current_setting('retepromo.administrator_id', true), '')::bigint);
+			RETURN NULL;
+		END; $$;
+ALTER TABLE operation_events DROP COLUMN support, DROP COLUMN role_change;
+UPDATE admin_roles SET permissions='["overview.read","settings.read","media.read"]' WHERE name='Lettore';
+DELETE FROM admin_roles WHERE name='Operatore precedente';
+INSERT INTO admin_roles(name,permissions) VALUES('Operatore precedente','["products.read","products.write","orders.read","orders.write","customers.read","customers.write","media.read","media.write"]');
 ALTER TABLE shop_checkout_settings DROP COLUMN mockup_enabled;
 DROP TRIGGER create_order_mockup ON shop_orders;
 DROP FUNCTION create_order_mockup(), initial_mockup_state(jsonb);
@@ -800,6 +822,13 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	updated := reports[0].Database
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
+	}
+	var preservedPermissions bool
+	check(tenant.QueryRow(ctx, `SELECT
+ EXISTS(SELECT FROM admin_roles WHERE name='Operatore precedente' AND permissions @> '["products.create","products.import","products.bulk","products.delete","orders.status","payments.manage","payments.collect","payments.refund","payments.read","customers.create","customers.recovery","groups.write","groups.read","media.purge"]')
+ AND EXISTS(SELECT FROM admin_roles WHERE name='Lettore' AND permissions @> '["promotions.read","integrations.read","payment_methods.read","registration.read","shipping.read","statuses.read"]' AND NOT permissions @> '["promotions.write"]')`).Scan(&preservedPermissions))
+	if !preservedPermissions {
+		t.Fatal("permessi precedenti non conservati")
 	}
 	var priceDisplay string
 	check(tenant.QueryRow(ctx, "SELECT price_display FROM catalog_tax_settings WHERE id=1").Scan(&priceDisplay))
