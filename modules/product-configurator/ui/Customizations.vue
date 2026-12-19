@@ -516,7 +516,6 @@ async function save() {
                         Importi in {{ currency }}, {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}.
                     </p>
                 </div>
-                <Link :href="base + '/lists'" class="text-sm underline">Listini di stampa</Link>
                 <ButtonLink
                     v-if="can('products.write')"
                     icon="pencil"
