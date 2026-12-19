@@ -10,8 +10,10 @@ import (
 
 	"app/handlers/authforms"
 	"app/models"
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/adminsetup"
+	"app/support/operationlog"
 )
 
 func Create(r *web.Request) *web.Response {
@@ -64,6 +66,7 @@ func Store(r *web.Request) *web.Response {
 
 func Destroy(r *web.Request) *web.Response {
 	if grant, ok := adminaccess.CurrentSupport(r); ok {
+		r = r.WithContext(operationlog.WithSupport(r.Context(), grant.Actor, services.From(r).ManagedShopID, grant.Session))
 		if err := auth.LogoutCurrentDevice(r); err != nil {
 			return web.Fail(err)
 		}

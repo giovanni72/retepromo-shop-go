@@ -11,6 +11,17 @@ import { useRegionalDate } from '../../composables/regionalDate';
 import type { Page } from '../../types/catalog';
 
 type Operation = {
+    support?: { central_id: number; shop: string; session: string };
+    role_change?: {
+        name?: string;
+        previous_name?: string;
+        added?: string[];
+        removed?: string[];
+        assigned?: number;
+        before?: number;
+        after?: number;
+        active?: boolean;
+    };
     id: number;
     created_at: string;
     area: string;
@@ -118,6 +129,33 @@ const resources: Record<string, string> = {
                             event.administrator_id ? 'Amministratore #' + event.administrator_id : 'Sistema'
                         }}</template>
                     </p>
+                    <p v-if="event.support" class="text-sm">
+                        Assistenza centrale #{{ event.support.central_id }} · Negozio {{ event.support.shop }} ·
+                        Sessione {{ event.support.session }}
+                    </p>
+                    <div v-if="event.role_change" class="mt-1 text-sm">
+                        <template v-if="event.resource === 'admin_roles'">
+                            <p>
+                                <span
+                                    v-if="
+                                        event.role_change.previous_name &&
+                                        event.role_change.previous_name !== event.role_change.name
+                                    "
+                                    >{{ event.role_change.previous_name }} → </span
+                                >{{ event.role_change.name }} · {{ event.role_change.assigned }} account
+                            </p>
+                            <p v-if="event.role_change.added?.length">
+                                Aggiunti · {{ event.role_change.added.join(', ') }}
+                            </p>
+                            <p v-if="event.role_change.removed?.length">
+                                Rimossi · {{ event.role_change.removed.join(', ') }}
+                            </p>
+                        </template>
+                        <p v-else>
+                            Ruolo {{ event.role_change.before ?? '—' }} → {{ event.role_change.after ?? '—' }} ·
+                            {{ event.role_change.active ? 'Attivo' : 'Disattivato' }}
+                        </p>
+                    </div>
                 </div>
                 <p class="tabular-nums text-zinc-600">
                     #{{ event.id }} · <time :datetime="event.created_at">{{ date(event.created_at) }}</time>

@@ -13,6 +13,8 @@ import (
 
 	"app/database/factories"
 	"app/models"
+	"app/services"
+	"app/support/adminaccess"
 	"app/support/operationlog"
 	"app/tests"
 )
@@ -22,6 +24,10 @@ const operationLogPath = "/admin/operations"
 func TestAdminOperationLogRecordsChangesAndRestrictsAccess(t *testing.T) {
 	client := tests.NewAdmin(t)
 	client.Get(operationLogPath).AssertRedirect("/admin/login")
+	initial, err := db.Table("operation_events").WhereEq("area", "access").Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	owner := client.Create(factories.User.State(factories.Admin))
 	admin := client.ActingAs(&owner)
 	const roles = "/admin/settings/roles"
@@ -59,7 +65,7 @@ func TestAdminOperationLogRecordsChangesAndRestrictsAccess(t *testing.T) {
 		t.Fatal("operation history contains a catalog field value")
 	}
 	logReader.Get(operationLogPath+"?area=pages").AssertProp("events.total", 0)
-	logReader.Get(operationLogPath+"?area=access").AssertProp("events.total", 5)
+	logReader.Get(operationLogPath+"?area=access").AssertProp("events.total", initial+5).AssertPropMissing("events.data.1.role_change")
 
 	// A background write on the same connection must not inherit the web actor.
 	if err := db.Table("catalog_categories").Insert(client.Context(), db.Values{"name": "Automatico", "slug": "automatico"}); err != nil {
@@ -113,4 +119,30 @@ func TestAdminOperationLogIsAtomicAppendOnlyAndPaginated(t *testing.T) {
 	admin.Get(operationLogPath+"?area=catalog&page=2").
 		AssertProp("events.total", 21).AssertProp("events.current_page", 2).
 		AssertProp("events.data.0.administrator_id", nil).AssertPropMissing("events.data.1")
+}
+
+func TestSupportRoleHistory(t *testing.T) {
+	client := tests.NewAdmin(t)
+	owner := client.Create(factories.User.State(factories.Admin))
+	svc := services.From(client.Context())
+	svc.Managed = true
+	svc.ManagedShopID = "test-shop"
+	token, err := adminaccess.IssueSupport(client.Context(), 42, "https://central.test/admin/shops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.PostJSON("/admin/support", map[string]string{"token": token}).AssertOK()
+	const roles = "/admin/settings/roles"
+	client.PostJSON(roles, map[string]any{"name": "Staff", "permissions": []string{"orders.read"}}).AssertRedirect(roles)
+	id := catalogID(t, client, "admin_roles", "name", "Staff")
+	client.PutJSON(fmt.Sprintf("%s/%d", roles, id), map[string]any{"revision": 0, "name": "Staff", "permissions": []string{"products.read"}}).AssertRedirect(roles)
+	result := client.Get(operationLogPath+"?area=access").AssertOK().AssertProp("events.data.0.administrator_id", owner.ID).AssertProp("events.data.0.support.central_id", 42).AssertProp("events.data.0.support.shop", "test-shop").AssertProp("events.data.0.role_change.added.0", "products.read").AssertProp("events.data.0.role_change.removed.0", "orders.read").AssertProp("events.data.0.role_change.assigned", 0)
+	session := result.Prop[string]("events.data.0.support.session")
+	if session == "" || strings.Contains(result.Body, token) {
+		t.Fatal("identificatore di assistenza non valido")
+	}
+	result.AssertProp("events.data.1.support.session", session)
+	other := client.NewBrowser().ActingAs(&owner)
+	other.PostJSON(roles, map[string]any{"name": "Locale", "permissions": []string{"roles.read"}}).AssertRedirect(roles)
+	other.Get(operationLogPath + "?area=access").AssertPropMissing("events.data.0.support")
 }

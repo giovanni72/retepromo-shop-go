@@ -17,5 +17,8 @@ func AdminAccess(ctx context.Context, resource string, accountID int64) error {
 	if resource == "admin_login" || resource == "admin_logout" {
 		values["administrator_id"] = accountID
 	}
+	if support, ok := ctx.Value(supportKey{}).(Support); ok {
+		values["support"] = db.NewJSON(support)
+	}
 	return db.Transaction(ctx, func(tx context.Context) error { return db.Table("operation_events").Insert(tx, values) })
 }

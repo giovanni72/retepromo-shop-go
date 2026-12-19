@@ -308,6 +308,9 @@ func requireAdmin(r *web.Request, next web.Next) *web.Response {
 	inertia.EncryptHistory(r)
 	ctx := adminaccess.WithRole(r.Context(), role)
 	ctx = operationlog.WithActor(ctx, user.ID)
+	if grant, ok := adminaccess.CurrentSupport(r); ok && grant.Owner == user.ID && grant.Version == user.AdminAccessVersion && role.Owner() {
+		ctx = operationlog.WithSupport(ctx, grant.Actor, services.From(r).ManagedShopID, grant.Session)
+	}
 	return next(r.WithContext(ctx)).WithHeader("Cache-Control", "no-store")
 }
 

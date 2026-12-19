@@ -7,16 +7,21 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
+
+	"app/support/adminaccess"
+	"app/support/operationlog"
 )
 
 type operation struct {
-	ID              int64     `json:"id"`
-	CreatedAt       time.Time `json:"created_at"`
-	Area            string    `json:"area"`
-	Resource        string    `json:"resource"`
-	ResourceKey     string    `json:"resource_key"`
-	Action          string    `json:"action"`
-	AdministratorID *int64    `json:"administrator_id"`
+	Support         *db.JSON[operationlog.Support] `json:"support,omitempty"`
+	RoleChange      *db.JSON[map[string]any]       `json:"role_change,omitempty"`
+	ID              int64                          `json:"id"`
+	CreatedAt       time.Time                      `json:"created_at"`
+	Area            string                         `json:"area"`
+	Resource        string                         `json:"resource"`
+	ResourceKey     string                         `json:"resource_key"`
+	Action          string                         `json:"action"`
+	AdministratorID *int64                         `json:"administrator_id"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -30,7 +35,11 @@ func Index(r *web.Request) *web.Response {
 	if filters.Page != nil && (*filters.Page < 1 || *filters.Page > 1_000_000) {
 		return web.Abort(http.StatusBadRequest)
 	}
-	query := db.Table("operation_events")
+	query := db.Table("operation_events").Select("id", "area", "resource", "resource_key", "action", "administrator_id", "created_at", "support")
+	role := adminaccess.Current(r)
+	if role.Has(adminaccess.RolesRead) {
+		query = query.SelectRaw("CASE WHEN resource='admin_roles' OR ? THEN role_change END AS role_change", role.Has(adminaccess.UsersRead))
+	}
 	switch filters.Area {
 	case "":
 	case "orders", "catalog", "pages", "settings", "access":

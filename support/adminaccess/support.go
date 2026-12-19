@@ -20,6 +20,7 @@ const SupportKey = "central_support"
 const supportTTL = 5 * time.Minute
 
 type Support struct {
+	Session   string `json:"audit_session"`
 	Actor     int64  `json:"actor"`
 	ReturnURL string `json:"returnUrl"`
 	Owner     int64  `json:"owner"`
@@ -40,7 +41,7 @@ func IssueSupport(ctx context.Context, actor int64, returnURL string) (string, e
 		return "", err
 	}
 	token := rand.Text()
-	grant := Support{Actor: actor, ReturnURL: returnURL, Owner: owner.ID, Version: owner.AdminAccessVersion}
+	grant := Support{Session: rand.Text(), Actor: actor, ReturnURL: returnURL, Owner: owner.ID, Version: owner.AdminAccessVersion}
 	if err := cache.Put(ctx, supportKey(token), grant, supportTTL); err != nil {
 		return "", err
 	}

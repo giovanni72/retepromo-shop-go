@@ -12,6 +12,7 @@ import (
 
 	"app/services"
 	"app/support/adminaccess"
+	"app/support/operationlog"
 )
 
 type Support struct{}
@@ -55,6 +56,7 @@ func (Support) Store(r *web.Request) *web.Response {
 	if err := auth.LogoutCurrentDevice(r); err != nil {
 		return web.Fail(err)
 	}
+	r = r.WithContext(operationlog.WithSupport(r.Context(), grant.Actor, services.From(r).ManagedShopID, grant.Session))
 	if err := auth.Login(r, owner, false); err != nil {
 		return web.Fail(err)
 	}
