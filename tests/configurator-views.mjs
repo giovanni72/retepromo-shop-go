@@ -104,6 +104,10 @@ if (label) {
         await go(catalog + '/matrix?code=' + code);
         const manage = page.getByRole('link', { name: 'Gestisci combinazioni' });
         await manage.waitFor();
+        assert.equal(
+            await page.locator('button[aria-controls="matrix-guide"] + a').getAttribute('href'),
+            catalog + '/codes?edit=' + code,
+        );
         assert.equal(await page.locator('header a[href="' + catalog + '/lists"]').count(), 0);
         assert.equal(await button('Aggiungi lavorazione').count(), 0);
         assert.equal(await button('Aggiungi combinazioni').count(), 0);

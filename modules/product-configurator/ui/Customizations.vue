@@ -431,7 +431,15 @@ async function save() {
                     </dd>
                 </div>
             </dl>
-            <GuideButton v-model="guideOpen" controls="matrix-guide" class="self-center" />
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-3 self-center">
+                <GuideButton v-model="guideOpen" controls="matrix-guide" />
+                <ButtonLink
+                    v-if="selected && can('products.write')"
+                    icon="pencil"
+                    :href="base + '/codes?edit=' + selected.id"
+                    >Gestisci combinazioni</ButtonLink
+                >
+            </div>
             <section
                 id="matrix-guide"
                 v-show="guideOpen"
@@ -516,13 +524,6 @@ async function save() {
                         Importi in {{ currency }}, {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}.
                     </p>
                 </div>
-                <ButtonLink
-                    v-if="can('products.write')"
-                    icon="pencil"
-                    size="sm"
-                    :href="base + '/codes?edit=' + selected.id"
-                    >Gestisci combinazioni</ButtonLink
-                >
             </header>
             <PrintBatch
                 v-if="can('products.write') && combinations.length"
