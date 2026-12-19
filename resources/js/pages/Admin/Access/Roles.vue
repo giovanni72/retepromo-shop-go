@@ -75,8 +75,8 @@ function remove(role: Role) {
             <PageNav
                 label="Utenti"
                 :items="[
-                    { label: 'Amministratori', href: '/admin/settings/administrators' },
-                    { label: 'Ruoli', href: '/admin/settings/roles' },
+                    ...(can('users.read') ? [{ label: 'Amministratori', href: '/admin/settings/administrators' }] : []),
+                    ...(can('roles.read') ? [{ label: 'Ruoli', href: '/admin/settings/roles' }] : []),
                 ]"
             />
         </template>

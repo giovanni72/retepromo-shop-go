@@ -24,7 +24,10 @@ type Administrator = {
     active: boolean;
     revision: number;
 };
-const props = defineProps<{ administrators: Page<Administrator>; roles: { id: number; name: string }[] }>();
+const props = defineProps<{
+    administrators: Page<Administrator>;
+    roles: { id: number; name: string }[];
+}>();
 const can = useAdminPermissions();
 const current = ref<Administrator>();
 const creation = useForm({ name: '', email: '', password: '', role_id: 0 });
@@ -66,8 +69,8 @@ function save() {
             <PageNav
                 label="Utenti"
                 :items="[
-                    { label: 'Amministratori', href: '/admin/settings/administrators' },
-                    { label: 'Ruoli', href: '/admin/settings/roles' },
+                    ...(can('users.read') ? [{ label: 'Amministratori', href: '/admin/settings/administrators' }] : []),
+                    ...(can('roles.read') ? [{ label: 'Ruoli', href: '/admin/settings/roles' }] : []),
                 ]"
             />
         </template>

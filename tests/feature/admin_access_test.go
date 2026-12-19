@@ -3,6 +3,7 @@ package feature_test
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"testing"
 
 	"go.laravel.com/db"
@@ -10,6 +11,7 @@ import (
 
 	"app/database/factories"
 	"app/models"
+	"app/support/adminaccess"
 	"app/tests"
 )
 
@@ -114,4 +116,44 @@ func TestDelegatedAdministratorCannotGrantOrChangeHigherPermissions(t *testing.T
 		"name": "Lettore marchi", "email": "lettore-marchi@example.test",
 		"password": "Una-password-di-prova-2026", "role_id": subordinate,
 	}).AssertRedirect(staff)
+}
+
+func TestAdminPermissionMatrix(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	routes := map[string]string{
+		"users.read": "/settings/administrators", "roles.read": "/settings/roles", "orders.read": "/orders",
+		"products.read": "/catalog/products", "customers.read": "/catalog/customers", "media.read": "/media",
+		"pages.read": "/content/pages", "settings.read": "/settings/regional", "operations.read": "/operations",
+		"email.read": "/settings/email", "taxes.read": "/settings/taxes",
+	}
+	for _, area := range adminaccess.Areas {
+		permissions, err := adminaccess.NormalizePermissions([]adminaccess.Permission{area.Read})
+		if err != nil || len(permissions) != 1 || permissions[0] != area.Read {
+			t.Fatalf("lettura %s: %v", area.Read, err)
+		}
+		if area.Write != "" {
+			both, err := adminaccess.NormalizePermissions([]adminaccess.Permission{area.Write})
+			if err != nil || !slices.Equal(both, []adminaccess.Permission{area.Read, area.Write}) {
+				t.Fatalf("modifica %s: %v", area.Write, both)
+			}
+		}
+		name := "Test " + string(area.Read)
+		admin.PostJSON("/admin/settings/roles", map[string]any{"name": name, "permissions": permissions}).AssertRedirect("/admin/settings/roles")
+		id := catalogID(t, admin, "admin_roles", "name", name)
+		user := admin.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.IsAdmin, u.AdminActive, u.AdminRoleID = true, true, &id }))
+		browser := admin.NewBrowser().ActingAs(&user)
+		for key, path := range routes {
+			response := browser.Get("/admin" + path)
+			if string(area.Read) == key {
+				response.AssertOK()
+			} else {
+				response.AssertForbidden()
+			}
+		}
+		browser.PostJSON("/admin/settings/roles", nil).AssertForbidden()
+		browser.PostJSON("/admin/orders/1/payment/refund", nil).AssertForbidden()
+		browser.DeleteJSON("/admin/catalog/products/1", nil).AssertForbidden()
+	}
 }
