@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DocumentDownload from '../../../components/DocumentDownload.vue';
 import CartRemoveButton from '../../../components/cart/CartRemoveButton.vue';
 import ConfigurationDetails from '../../../components/cart/ConfigurationDetails.vue';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
@@ -27,10 +28,11 @@ import {
 
 const { path, text, locale } = useStoreLanguage();
 
-const { money, priceText } = useStoreMoney();
+const { money, priceText, currency } = useStoreMoney();
 
 const props = defineProps<{
     quote: CartQuote;
+    documentVersion: string;
     revision: number;
     mergePending: boolean;
     pendingGuest: GuestCart | null;
@@ -404,6 +406,20 @@ function save(line: CartLine, remove = false, group = false) {
                                 )
                     }}
                 </p>
+                <DocumentDownload
+                    v-if="ready && quote.lines.length"
+                    :endpoint="path('/cart/document')"
+                    :token="csrfToken"
+                    :payload="{ version: documentVersion, country: quote.country, currency }"
+                    filename="cart.pdf"
+                    :disabled="
+                        form.processing ||
+                        couponForm.processing ||
+                        quote.lines.some((l) => draftQuantities.quantities[l.id] !== l.quantity)
+                    "
+                >
+                    {{ text('Scarica carrello PDF', 'Download cart PDF') }}
+                </DocumentDownload>
                 <p v-if="ready" class="text-center text-xs text-zinc-600">
                     {{ text('Consegna calcolata nel prossimo passaggio.', 'Shipping is calculated in the next step.') }}
                 </p>

@@ -31,7 +31,7 @@ func (d Document) text(it, en string) string {
 	}
 	return it
 }
-func (d Document) money(cents int64) string {
+func (d Document) Amount(cents int64) string {
 	sign := ""
 	if cents < 0 {
 		sign = "-"
@@ -150,7 +150,7 @@ func (d Document) PDF() ([]byte, error) {
 		p.SetTextColor(19, 43, 60)
 		p.SetFont("Go", "B", 10)
 		cell(124, y, 19, row.Quantity, true)
-		cell(144, y, 47, d.money(row.Gross), true)
+		cell(144, y, 47, d.Amount(row.Gross), true)
 		for _, lines := range [][]string{names, details} {
 			for _, line := range lines {
 				if y > 268 {
@@ -180,7 +180,7 @@ func (d Document) PDF() ([]byte, error) {
 		amount int64
 	}{{d.text("Imponibile", "Net"), d.Net}, {d.text("IVA", "VAT"), d.Tax}} {
 		cell(101, y, 40, v.label, false)
-		cell(143, y, 48, d.money(v.amount), true)
+		cell(143, y, 48, d.Amount(v.amount), true)
 		y += 7
 	}
 	p.SetFillColor(12, 104, 97)
@@ -188,7 +188,7 @@ func (d Document) PDF() ([]byte, error) {
 	p.SetFont("Go", "B", 11)
 	p.SetTextColor(255, 255, 255)
 	cell(101, y+3, 40, d.text("Totale ", "Total ")+d.Currency, false)
-	cell(142, y+3, 49, d.money(d.Gross), true)
+	cell(142, y+3, 49, d.Amount(d.Gross), true)
 	y += 18
 	p.SetFont("Go", "", 9)
 	p.SetTextColor(72, 87, 100)

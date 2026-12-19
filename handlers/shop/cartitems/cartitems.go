@@ -44,7 +44,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	props := inertia.Props{"quote": quote, "revision": current.Revision, "mergePending": pending, "pendingGuest": nil,
+	props := inertia.Props{"documentVersion": documentVersion(current, quote), "quote": quote, "revision": current.Revision, "mergePending": pending, "pendingGuest": nil,
 		"csrfToken": r.Session().Token()}
 	if pending {
 		guest, err := (cart.Owner{GuestToken: cart.GuestToken(r)}).Find(db.Writer(r), false)

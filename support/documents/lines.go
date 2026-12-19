@@ -3,6 +3,8 @@ package documents
 import (
 	"app/internal/shopdoc"
 	"app/support/cart"
+	"app/support/coupons"
+	"app/support/fiscal"
 	"app/support/shoplocale"
 	"context"
 	"fmt"
@@ -48,4 +50,23 @@ func Lines(ctx context.Context, title, currency string, lines []cart.Line, total
 		}
 	}
 	return d
+}
+
+func AddCoupon(d *shopdoc.Document, c *coupons.Applied, mode string) {
+	if c == nil {
+		return
+	}
+	tax := "IVA inclusa"
+	if mode == fiscal.Exclusive {
+		tax = "IVA esclusa"
+	}
+	title := "Sconto già applicato"
+	if d.English {
+		title = "Discount already applied"
+		tax = "VAT included"
+		if mode == fiscal.Exclusive {
+			tax = "VAT excluded"
+		}
+	}
+	d.Notes = append(d.Notes, fmt.Sprintf("Coupon %s · %s %s %s (%s)", c.Code, title, d.Currency, d.Amount(c.Discount), tax))
 }

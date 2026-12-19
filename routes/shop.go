@@ -94,6 +94,7 @@ func shopPublicRoutes(route *routing.Router) {
 }
 
 func shopCustomerRoutes(route *routing.Router) {
+	route.Post("/cart/document", cartitems.Document).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(30).WithBucket("cart-document"))
 	route.Get("/cart", cartitems.Index).Name("cart")
 	route.Get("/checkout", cartitems.Checkout).Name("checkout").Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/checkout", cartitems.SubmitDetailsForm).Middleware(web.MiddlewareFunc(privateCustomerPage))

@@ -52,11 +52,15 @@ func TestShopCartAcceptsNativeForms(t *testing.T) {
 	shop.Post("/en/cart/coupon", url.Values{
 		"_method": {"PUT"}, "revision": {"2"}, "country": {"IT"}, "code": {"CARRELLO"},
 	}).AssertRedirect(cartPath)
-	shop.Get(cartPath).AssertProp("quote.coupon.code", "CARRELLO")
+	version := shop.Get(cartPath).AssertProp("quote.coupon.code", "CARRELLO").Prop[string]("documentVersion")
+	cartPDF := map[string]any{"country": "IT", "version": version, "currency": "EUR"}
+	shop.PostJSON("/en/cart/document", cartPDF).AssertDownload("cart.pdf")
+	shop.NewBrowser().PostJSON("/en/cart/document", cartPDF).AssertStatus(409)
 	shop.Post("/en/cart/coupon", url.Values{
 		"_method": {"PUT"}, "revision": {"3"}, "country": {"IT"},
 	}).AssertRedirect(cartPath)
 	shop.Get(cartPath).AssertProp("quote.coupon", nil)
+	shop.PostJSON("/en/cart/document", cartPDF).AssertStatus(409)
 	shop.Post(itemPath, url.Values{
 		"_method": {"DELETE"}, "revision": {"4"}, "country": {"IT"},
 	}).AssertRedirect(cartPath)

@@ -12,7 +12,7 @@ In corso · ID 09, 10, 15, 16
 | F1.2 ✓ | Separare raccolta dati e impaginazione. Provare una pagina semplice e un documento lungo con immagini mancanti, accenti e righe su più pagine. Registrare la scelta del motore. |
 | F1.3 ✓ | Gestire logo, intestazione, riferimenti aziendali e lingua dal negozio. Verificare due identità grafiche e il comportamento senza logo. |
 | F1.4 ✓ | 09 · Generare il preventivo dalla scheda con e senza stampa. Confrontare i totali con la configurazione validata. |
-| F1.5 | 10 · Generare il riepilogo del carrello corrente. Riesaminare quantità e sconti dopo la modifica di una riga. |
+| F1.5 ✓ | 10 · Generare il riepilogo del carrello corrente. Riesaminare quantità e sconti dopo la modifica di una riga. |
 | F1.6 | 15 · Scaricare il PDF da account e pannello per la revisione autorizzata. Verificare la stabilità dopo un cambio del catalogo. |
 | F1.7 | 16 · Gestire allegati per tipo e destinatario, con traccia dell'operatore e rimozione verificabile. |
 | F1.8 | Collaudare i tre PDF e gli allegati, controllare resa visiva e accessi, misurare generazioni simultanee e chiudere l'audit. |
@@ -32,3 +32,7 @@ Intestazione dal profilo negozio esistente, contatti e logo locale su fondo bian
 ### F1.4
 
 Preventivo scaricabile dalla scheda semplice e dai riepiloghi Vue del configuratore. Il server valida quantità, disponibilità e prezzi e non salva il carrello. Il configuratore controlla anche revisione e totale. Ripartizione dell'impianto sui lordi delle lavorazioni per SKU, senza modificare il totale. Prima dell'uso occorre distribuire anche il modulo aggiornato. Test HTTP su prodotto semplice, prezzo superato, stampa, IVA e varianti superati, insieme a controllo tipi e lint.
+
+### F1.5
+
+Riepilogo del carrello corrente con coupon già applicato e spese del checkout escluse. Verifica sull'intera quotazione riletta per il proprietario, compresi paese e revisione. Download disabilitato durante modifiche di quantità non salvate. Test HTTP in inglese con coupon, sessione diversa, rimozione coupon, ricalcolo e fusione superati. Controllo tipi superato.
