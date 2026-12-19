@@ -23,7 +23,12 @@ type Role = {
     protected: boolean;
 };
 type Area = { label: string; read: string; write?: string };
-const props = defineProps<{ roles: Role[]; areas: Area[]; grantable: string[] }>();
+const props = defineProps<{
+    roles: Role[];
+    areas: Area[];
+    actions: { key: string; label: string; requires: string }[];
+    grantable: string[];
+}>();
 const can = useAdminPermissions();
 const current = ref<number>();
 const form = useForm({ name: '', permissions: [] as string[], revision: 0 });
@@ -44,8 +49,19 @@ function toggle(area: Area, permission: string, event: Event) {
     if ((event.target as HTMLInputElement).checked) {
         updated.add(permission);
         updated.add(area.read);
+        let key = permission;
+        while (true) {
+            const action = props.actions.find((item) => item.key === key);
+            if (!action) break;
+            key = action.requires;
+            updated.add(key);
+        }
     } else {
-        updated.delete(permission);
+        function removePermission(key: string) {
+            updated.delete(key);
+            for (const action of props.actions) if (action.requires === key) removePermission(action.key);
+        }
+        removePermission(permission);
     }
     form.permissions = [...updated];
 }
@@ -107,6 +123,12 @@ function remove(role: Role) {
                                             ? 'Lettura e modifica'
                                             : 'Lettura'
                                     }}
+                                </li>
+                                <li
+                                    v-for="action in actions.filter((item) => role.permissions.includes(item.key))"
+                                    :key="action.key"
+                                >
+                                    {{ action.label }}
                                 </li>
                             </ul>
                         </details>
@@ -171,6 +193,16 @@ function remove(role: Role) {
                             <span v-else aria-hidden="true">—</span>
                         </template>
                     </DataTable>
+                </fieldset>
+                <fieldset class="grid gap-2">
+                    <legend class="text-sm font-semibold">Operazioni specifiche</legend>
+                    <label v-for="action in actions" :key="action.key" class="flex items-center gap-2 text-sm"
+                        ><FormCheckbox
+                            :checked="form.permissions.includes(action.key)"
+                            :disabled="!grantable.includes(action.key)"
+                            @change="toggle({ label: action.label, read: action.requires }, action.key, $event)"
+                        />{{ action.label }}</label
+                    >
                 </fieldset>
                 <Alert v-if="form.errors.permissions || form.errors.revision" tone="error">
                     {{ form.errors.permissions || form.errors.revision }}

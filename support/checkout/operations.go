@@ -85,7 +85,11 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 		operation.RequestKey = ""
 	}
 	return retryOrderWrite(ctx, func(ctx context.Context) error {
-		actor, err := lockOrderActor(ctx, administrator)
+		required := adminaccess.OrdersWrite
+		if fulfillment {
+			required = adminaccess.OrdersStatus
+		}
+		actor, err := lockOrderActor(ctx, administrator, required)
 		if err != nil {
 			return err
 		}
@@ -214,8 +218,8 @@ func (operation OrderOperation) matches(previous Event) bool {
 	return previous.Tracking != nil && previous.Tracking.V == tracking
 }
 
-func lockOrderActor(ctx context.Context, administrator *models.User) (EventActor, error) {
-	if _, err := adminaccess.LockActor(ctx, administrator, adminaccess.OrdersWrite); err != nil {
+func lockOrderActor(ctx context.Context, administrator *models.User, required adminaccess.Permission) (EventActor, error) {
+	if _, err := adminaccess.LockActor(ctx, administrator, required); err != nil {
 		return EventActor{}, err
 	}
 	name, err := db.Table("users").WhereEq("id", administrator.ID).Value[string](ctx, "name")

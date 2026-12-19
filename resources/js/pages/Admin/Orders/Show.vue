@@ -228,6 +228,7 @@ const extraErrors = computed(() =>
         (error): error is string => typeof error === 'string',
     ),
 );
+const allowed = useAdminPermissions();
 const actions = computed(() => {
     const order = props.order;
     if (order.status === 'cancelled') return [];
@@ -254,7 +255,9 @@ const actions = computed(() => {
         result.push({ value: 'tracking', label: 'Aggiorna tracciamento' });
     if (!online && order.payment_status === 'pending' && unshipped)
         result.push({ value: 'cancel', label: 'Annulla ordine' });
-    return result;
+    return result.filter((a) =>
+        allowed(a.value === 'payment' ? 'payments.collect' : a.value === 'cancel' ? 'orders.write' : 'orders.status'),
+    );
 });
 const selectedAction = computed(() => actions.value.find((action) => action.value === form.action));
 const selectedAvailable = computed(() => !!selectedAction.value);
@@ -334,7 +337,7 @@ const stepDates = computed(() => {
     const date = (action: Event['action']) => props.events.data.find((event) => event.action === action)?.created_at;
     return { preparation: date('preparation'), shipment: date('shipment'), delivery: date('delivery') };
 });
-const allowed = useAdminPermissions();
+
 const canWrite = () => allowed('orders.write');
 </script>
 <template>
@@ -361,7 +364,7 @@ const canWrite = () => allowed('orders.write');
                     receiptEnabled &&
                     order.status === 'placed' &&
                     !receiptStatus &&
-                    (!onlinePayment || order.payment_status === 'paid')
+                    (order.snapshot.payment.kind !== 'online_checkout' || order.payment_status === 'paid')
                 "
                 :action="path + '/receipt'"
                 method="post"
@@ -552,7 +555,7 @@ const canWrite = () => allowed('orders.write');
                 </p>
                 <form
                     v-if="
-                        canWrite() &&
+                        allowed('payments.manage') &&
                         ((order.payment_status === 'pending' && order.status === 'placed') ||
                             order.payment_status === 'paid')
                     "
@@ -570,7 +573,7 @@ const canWrite = () => allowed('orders.write');
                     {{ reconcileErrors.payment }}
                 </Alert>
                 <details
-                    v-if="canWrite() && paymentAttempt?.recoverable"
+                    v-if="allowed('payments.manage') && paymentAttempt?.recoverable"
                     :open="orderForms?.failed === 'recovery'"
                     class="rounded-lg border border-zinc-200 p-3 text-sm"
                 >
@@ -607,7 +610,11 @@ const canWrite = () => allowed('orders.write');
                     {{ recoveryError }}
                 </Alert>
                 <form
-                    v-if="canWrite() && actionKind && !paymentActionChanged"
+                    v-if="
+                        allowed(actionKind === 'refund' ? 'payments.refund' : 'payments.manage') &&
+                        actionKind &&
+                        !paymentActionChanged
+                    "
                     :action="path + '/payment/' + actionKind"
                     method="post"
                     class="grid gap-3 border-t border-zinc-200 pt-4"
@@ -817,7 +824,7 @@ const canWrite = () => allowed('orders.write');
             </div>
         </details>
         <template #aside>
-            <Card v-if="canWrite() && actions.length" title="Prossima operazione" icon="sliders">
+            <Card v-if="actions.length" title="Prossima operazione" icon="sliders">
                 <div v-if="!selectedAvailable" class="grid gap-2">
                     <Alert v-if="eventErrors.action" tone="error">{{ eventErrors.action }}</Alert>
                     <!-- Real links, so an operation can still be opened without JavaScript. -->
@@ -943,7 +950,7 @@ const canWrite = () => allowed('orders.write');
             </Card>
             <Card title="Stato visibile al cliente" description="Visibile anche nell’area cliente." icon="users">
                 <form
-                    v-if="canWrite() && statuses.length"
+                    v-if="allowed('orders.status') && statuses.length"
                     :action="path + '/status/current'"
                     method="post"
                     class="grid gap-3"

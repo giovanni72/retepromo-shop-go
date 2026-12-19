@@ -11,6 +11,7 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/operationlog"
 )
@@ -41,7 +42,7 @@ func LoadManualPayment(ctx context.Context, id int64) (*ManualPayment, error) {
 func RecordManualPayment(ctx context.Context, id int64, administrator *models.User, reference, note string, commercialRevision, statusRevision *int64) error {
 	return retryOrderWrite(ctx, func(ctx context.Context) error {
 		operationlog.Observe(ctx, "payments.manual", id)
-		actor, err := lockOrderActor(ctx, administrator)
+		actor, err := lockOrderActor(ctx, administrator, adminaccess.PaymentsCollect)
 		if err != nil {
 			return err
 		}

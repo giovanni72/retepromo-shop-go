@@ -30,7 +30,7 @@ func (item PaymentAttempt) CanRecoverSession(order Order) bool {
 }
 
 func (recovery OnlineSessionRecovery) Apply(ctx context.Context, administrator *models.User) error {
-	if administrator == nil || !adminaccess.Current(ctx).Has(adminaccess.OrdersWrite) {
+	if administrator == nil || !adminaccess.Current(ctx).Has(adminaccess.PaymentsManage) {
 		return auth.Allow(false)
 	}
 	if !validRecoveryIdentifier(recovery.SessionID) {
@@ -62,7 +62,7 @@ func (recovery OnlineSessionRecovery) Apply(ctx context.Context, administrator *
 	}
 
 	err = operationlog.Transaction(operationlog.WithActor(ctx, administrator.ID), func(ctx context.Context) error {
-		if _, err := adminaccess.LockActor(ctx, administrator, adminaccess.OrdersWrite); err != nil {
+		if _, err := adminaccess.LockActor(ctx, administrator, adminaccess.PaymentsManage); err != nil {
 			return err
 		}
 		order, err := Orders.LockForUpdate().Find[Order](ctx, recovery.OrderID)

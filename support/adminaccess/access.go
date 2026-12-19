@@ -16,6 +16,11 @@ import (
 type Permission string
 
 const (
+	PaymentsCollect Permission = "payments.collect"
+	PaymentsRefund  Permission = "payments.refund"
+	PaymentsManage  Permission = "payments.manage"
+	PaymentsRead    Permission = "payments.read"
+	OrdersStatus    Permission = "orders.status"
 	OverviewRead    Permission = "overview.read"
 	OperationsRead  Permission = "operations.read"
 	SettingsRead    Permission = "settings.read"
@@ -65,9 +70,22 @@ var Areas = []Area{
 	{"Libreria media", MediaRead, MediaWrite},
 	{"Pagine e banner", PagesRead, PagesWrite},
 	{"Clienti e gruppi", CustomersRead, CustomersWrite},
-	{"Ordini e pagamenti", OrdersRead, OrdersWrite},
+	{"Ordini", OrdersRead, OrdersWrite},
 	{"Email e registro invii", EmailRead, EmailWrite},
 }
+
+type Action struct {
+	Label    string     `json:"label"`
+	Key      Permission `json:"key"`
+	Requires Permission `json:"requires"`
+}
+
+var Actions = []Action{
+	{"Registrazione incassi", PaymentsCollect, PaymentsRead},
+	{"Rimborsi", PaymentsRefund, PaymentsRead},
+	{"Gestione pagamenti online", PaymentsManage, PaymentsRead},
+	{"Dettagli dei pagamenti", PaymentsRead, OrdersRead},
+	{"Stato e spedizione ordini", OrdersStatus, OrdersRead}}
 
 var Roles = db.Table("admin_roles")
 var Users = db.Table("users")
@@ -111,12 +129,23 @@ func (role Role) Keys() []Permission {
 			keys = append(keys, area.Write)
 		}
 	}
+	for _, action := range Actions {
+		keys = append(keys, action.Key)
+	}
 	return keys
 }
 
 func NormalizePermissions(input []Permission) ([]Permission, error) {
 	selected := make(map[Permission]bool, len(Areas)*2)
 	for _, permission := range input {
+		for {
+			i := slices.IndexFunc(Actions, func(a Action) bool { return a.Key == permission })
+			if i < 0 {
+				break
+			}
+			selected[permission] = true
+			permission = Actions[i].Requires
+		}
 		if !slices.ContainsFunc(Areas, func(area Area) bool {
 			return area.Read == permission || (area.Write != "" && area.Write == permission)
 		}) {

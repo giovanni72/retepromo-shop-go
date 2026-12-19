@@ -16,6 +16,7 @@ import (
 	"app/models"
 	"app/modules/product-configurator/mockups"
 	"app/services"
+	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/checkout"
 )
@@ -93,6 +94,11 @@ func Show(r *web.Request) *web.Response {
 	refund, err := checkout.LoadOnlineRefund(r, payment)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if !adminaccess.Current(r).Has(adminaccess.PaymentsRead) {
+		payment = nil
+		refund = nil
+		manualPayment = nil
 	}
 	var paymentReference, paymentIssue string
 	var refundIssue string
@@ -189,6 +195,15 @@ func StoreEvent(r *web.Request) *web.Response {
 		PaymentReference string `json:"payment_reference"`
 	}
 	if err := r.BindInto(&input); err != nil {
+		return web.Fail(err)
+	}
+	required := adminaccess.OrdersWrite
+	if input.Action == checkout.RecordPayment {
+		required = adminaccess.PaymentsCollect
+	} else if input.Fulfillment() {
+		required = adminaccess.OrdersStatus
+	}
+	if err := adminaccess.Require(r, required); err != nil {
 		return web.Fail(err)
 	}
 	var invalid validation.Errors

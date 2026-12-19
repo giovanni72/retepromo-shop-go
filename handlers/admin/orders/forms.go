@@ -23,7 +23,7 @@ type orderForms struct {
 }
 
 func formsForOrder(r *web.Request, order checkout.Order) *orderForms {
-	if !adminaccess.Current(r).Has(adminaccess.OrdersWrite) {
+	if adminaccess.Require(r, adminaccess.OrdersWrite, adminaccess.OrdersStatus, adminaccess.PaymentsManage, adminaccess.PaymentsRefund, adminaccess.PaymentsCollect) != nil {
 		return nil
 	}
 	forms := &orderForms{
