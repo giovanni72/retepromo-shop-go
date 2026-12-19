@@ -35,7 +35,14 @@ onMounted(() => {
 <template>
     <Head :title="title" />
     <PageHeader :title="title" :back-href="'/admin/orders/' + orderID" :back-label="'Ordine #' + orderID">
-        <template #description>
+        <template #actions
+            ><a
+                class="font-medium text-mare-800 underline"
+                :href="`/admin/orders/${orderID}/history/${record.revision}/pdf`"
+                download
+                >Scarica revisione PDF</a
+            ></template
+        ><template #description>
             {{ regionalDate(record.created_at) }} <span v-if="record.admin_id">· Operatore #{{ record.admin_id }}</span>
             <span class="block font-medium text-zinc-900">{{ record.reason }}</span>
         </template>

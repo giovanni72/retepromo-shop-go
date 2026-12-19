@@ -348,6 +348,12 @@ const canWrite = () => allowed('orders.write');
         </template>
         <template #description> Ricevuto il {{ regionalDate(order.created_at) }} · {{ order.snapshot.name }} </template>
         <template #actions>
+            <a
+                class="font-medium text-mare-800 underline"
+                :href="`/admin/orders/${order.id}/documents/pdf?version=${order.commercial_revision}`"
+                download
+                >Scarica ordine PDF</a
+            >
             <form
                 v-if="canWrite() && revisable"
                 action="/admin/orders/drafts"

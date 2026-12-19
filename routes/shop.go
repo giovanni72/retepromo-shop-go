@@ -3,6 +3,7 @@ package routes
 import (
 	"app/handlers/configurator/mockups"
 	"app/handlers/moduleassets"
+	"app/handlers/orderdocuments"
 	"net/http"
 
 	"go.laravel.com/config"
@@ -101,6 +102,7 @@ func shopCustomerRoutes(route *routing.Router) {
 	route.Post("/checkout/methods", cartitems.SaveMethods).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/checkout/guest-details", cartitems.SaveGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/checkout/guest-orders", cartitems.PlaceGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Get("/checkout/receipt/{order}/pdf", orderdocuments.Guest.PDF).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Get("/checkout/receipt/{order}", cartitems.GuestReceipt).Name("checkout.receipt").Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/checkout/receipt/{order}/payment", orderpayments.Guest.Store).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Get("/checkout/receipt/{order}/payment", orderpayments.Guest.Create).Name("checkout.receipt.payment").Middleware(web.MiddlewareFunc(privateNoReferrerPage))
@@ -170,6 +172,7 @@ func shopCustomerRoutes(route *routing.Router) {
 		route.Prefix("/account").Middleware(web.MiddlewareFunc(customerrecords.RequireAccountAccess), web.MiddlewareFunc(privateCustomerPage)).Group(func(route *routing.Router) {
 			route.Get("/", customers.Show).Name("dashboard")
 			route.Get("/orders", orders.Index).Name("customer.orders")
+			route.Get("/orders/{order}/pdf", orderdocuments.Account.PDF).Middleware(web.MiddlewareFunc(privateCustomerPage))
 			route.Get("/orders/{order}", orders.Show).Name("customer.orders.show")
 			route.Post("/orders/{order}/payment", orderpayments.Account.Store)
 			route.Get("/orders/{order}/payment", orderpayments.Account.Create).Name("customer.orders.show.payment").Middleware(web.MiddlewareFunc(privateNoReferrerPage))

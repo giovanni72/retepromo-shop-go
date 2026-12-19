@@ -152,6 +152,10 @@ func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 	admin.PostJSON(concurrent+"/publication", map[string]any{"token": concurrentToken, "reason": "Contemporanea", "confirm": true}).AssertUnprocessable()
 	admin.Get(order).AssertProp("order.commercial_revision", 1).AssertProp("order.snapshot.locale", "en").AssertProp("history.total", 2)
 	admin.Get(newDraft(orderID)).AssertProp("draft.details.locale", "en")
+	admin.Get(order + "/documents/pdf").AssertDownload("order.pdf")
+	admin.Get(order + "/history/0/pdf").AssertDownload("order.pdf")
+	admin.Get(order + "/history/1/pdf").AssertDownload("order.pdf")
+	admin.Get(order + "/history/99/pdf").AssertNotFound()
 	revisedLine := admin.Get(order+"/history/1").AssertInertia("Admin/Orders/Revision").AssertProp("record.previous.totals.gross", "2376").
 		AssertProp("record.snapshot.totals.gross", "4752").AssertProp("record.stock_changes.0.delta", -2).
 		AssertProp("record.snapshot.payment.bank.bic", "BCITITMM").AssertProp("beforeLineIds", []int64{originalLine}).

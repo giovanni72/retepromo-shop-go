@@ -137,6 +137,12 @@ function printReceipt() {
                     <time :datetime="order.created_at">{{ regionalDate(order.created_at) }}</time>
                 </p>
             </div>
+            <a
+                class="font-medium text-mare-800 underline print:hidden"
+                :href="receiptPath + '/pdf?version=' + order.commercial_revision"
+                download
+                >{{ text('Scarica ordine PDF', 'Download order PDF') }}</a
+            >
             <Button class="print:hidden" variant="secondary" icon="document" @click="printReceipt">{{
                 text('Stampa riepilogo', 'Print order summary')
             }}</Button>

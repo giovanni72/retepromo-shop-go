@@ -13,7 +13,7 @@ In corso · ID 09, 10, 15, 16
 | F1.3 ✓ | Gestire logo, intestazione, riferimenti aziendali e lingua dal negozio. Verificare due identità grafiche e il comportamento senza logo. |
 | F1.4 ✓ | 09 · Generare il preventivo dalla scheda con e senza stampa. Confrontare i totali con la configurazione validata. |
 | F1.5 ✓ | 10 · Generare il riepilogo del carrello corrente. Riesaminare quantità e sconti dopo la modifica di una riga. |
-| F1.6 | 15 · Scaricare il PDF da account e pannello per la revisione autorizzata. Verificare la stabilità dopo un cambio del catalogo. |
+| F1.6 ✓ | 15 · Scaricare il PDF da account e pannello per la revisione autorizzata. Verificare la stabilità dopo un cambio del catalogo. |
 | F1.7 | 16 · Gestire allegati per tipo e destinatario, con traccia dell'operatore e rimozione verificabile. |
 | F1.8 | Collaudare i tre PDF e gli allegati, controllare resa visiva e accessi, misurare generazioni simultanee e chiudere l'audit. |
 
@@ -36,3 +36,7 @@ Preventivo scaricabile dalla scheda semplice e dai riepiloghi Vue del configurat
 ### F1.5
 
 Riepilogo del carrello corrente con coupon già applicato e spese del checkout escluse. Verifica sull'intera quotazione riletta per il proprietario, compresi paese e revisione. Download disabilitato durante modifiche di quantità non salvate. Test HTTP in inglese con coupon, sessione diversa, rimozione coupon, ricalcolo e fusione superati. Controllo tipi superato.
+
+### F1.6
+
+PDF della revisione corrente dal pannello, dall'account e dalla sessione ospite autorizzata. Le revisioni amministrative archiviate usano la loro copia, senza interrogare i prezzi correnti. Audit e correzioni del conflitto con la rotta delle bozze e del codice di risposta per sessione ospite assente. Superati i test HTTP su revisioni 0 e 1, revisione inesistente, ordine di altro cliente, versione cambiata e browser ospite diverso. Tipi e lint delle tre pagine superati.

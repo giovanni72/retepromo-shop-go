@@ -154,6 +154,9 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 	stranger := createVerifiedCustomer(t, shop, "stranger@example.test", models.PrivateCustomer)
 	shop.NewBrowser().ActingAs(&stranger).Get(orderURL).AssertNotFound()
 	admin.Get("/admin/orders").AssertInertia("Admin/Orders/Index").AssertProp("orders.data.0.customer_name", "Ada Rossi")
+	browser.Get(orderURL + "/pdf").AssertDownload("order.pdf")
+	shop.NewBrowser().ActingAs(&stranger).Get(orderURL + "/pdf").AssertNotFound()
+	browser.Get(orderURL + "/pdf?version=999").AssertStatus(409)
 	adminOrder := fmt.Sprintf("/admin/orders/%d", id)
 	lineID := admin.Get(adminOrder).AssertInertia("Admin/Orders/Show").AssertProp("order.status_revision", 0).
 		AssertProp("stockMovements.total", 1).AssertProp("stockMovements.data.0.kind", "debit").
@@ -322,6 +325,8 @@ func TestGuestCheckoutIsOptionalAndReceiptsBelongToTheirBrowser(t *testing.T) {
 	admin.PutJSON(methods+"/settings", withFiscalRevision(t, admin, map[string]any{"countries": []string{"IT"}, "guest_enabled": false})).AssertRedirect(methods)
 	shop.PostJSON("/checkout/guest-orders", payload).AssertRedirect(receipt)
 	shop.AssertDatabaseCount("shop_orders", 1)
+	shop.Get(receipt + "/pdf").AssertDownload("order.pdf")
+	shop.NewBrowser().Get(receipt + "/pdf").AssertNotFound()
 	shop.NewBrowser().Get(receipt).AssertNotFound()
 	shop.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 0})
 	admin.Get("/admin/catalog/coupons").AssertInertia("Admin/Coupons/Index").AssertProp("coupons.data.0.uses", 1)

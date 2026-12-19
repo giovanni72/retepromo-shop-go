@@ -4,6 +4,7 @@ import (
 	"app/handlers/admin/shops"
 	"app/handlers/configurator/mockups"
 	"app/handlers/moduleassets"
+	"app/handlers/orderdocuments"
 	"app/services"
 	"net/http"
 
@@ -251,10 +252,12 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/orders/{order}/mockup/{file}", mockups.Download).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead), web.MiddlewareFunc(requireConfigurator))
 			route.Post("/orders/{order}/mockup", mockups.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), web.MiddlewareFunc(requireConfigurator), middleware.ThrottlePerMinute(30).WithBucket("admin-mockup")).Limits(web.Limits{Uploads: media.MaxDocumentBytes + 64<<10, Files: 1})
 			route.Get("/orders/{order}/artwork/{file}", orders.DownloadArtwork).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
+			route.Get("/orders/{order}/documents/pdf", orderdocuments.Admin.PDF).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
 			route.Get("/orders/{order}", orders.Show).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead)).Name("orders.show")
 			route.Post("/orders/{order}/events", orders.StoreEvent).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite, adminaccess.OrdersStatus, adminaccess.PaymentsCollect))
 			route.Post("/orders/{order}/notes", ordernotes.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Post("/orders/{order}/receipt", orders.StoreReceipt).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Get("/orders/{order}/history/{revision}/pdf", orderdocuments.Admin.PDF).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
 			route.Get("/orders/{order}/history/{revision}", orders.ShowRevision).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
 			route.Get("/orders/{order}/status/history", orderprogress.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
 			route.Post("/orders/{order}/attempts/{attempt}/session", orderpayments.RecoverSession).Middleware(adminaccess.RequireAny(adminaccess.PaymentsManage))
