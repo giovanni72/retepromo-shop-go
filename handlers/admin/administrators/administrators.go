@@ -40,6 +40,10 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	active, err := adminaccess.Users.WhereEq("is_admin", true).WhereEq("admin_active", true).Count(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	roles, err := adminaccess.Roles.OrderBy("name").OrderBy("id").Get[adminaccess.Role](r)
 	if err != nil {
 		return web.Fail(err)
@@ -56,7 +60,7 @@ func Index(r *web.Request) *web.Response {
 			}
 		}
 	}
-	return inertia.Render("Admin/Access/Administrators", inertia.Props{"administrators": rows.WithQueryString(), "roles": assignable})
+	return inertia.Render("Admin/Access/Administrators", inertia.Props{"administrators": rows.WithQueryString(), "active": active, "roles": assignable})
 }
 
 type createInput struct {

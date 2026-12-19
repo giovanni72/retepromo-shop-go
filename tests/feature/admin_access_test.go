@@ -25,7 +25,7 @@ func TestAdministratorRolesProtectRoutesAndRevokeSessions(t *testing.T) {
 	admin = admin.ActingAs(&owner)
 	admin.AssertDatabaseHas("users", db.Values{"id": owner.ID, "admin_role_id": models.OwnerRoleID, "admin_active": true})
 	admin.Get(roles).AssertInertia("Admin/Access/Roles").AssertProp("roles.0.protected", true)
-	admin.Get(staff).AssertInertia("Admin/Access/Administrators").AssertProp("administrators.total", 1)
+	admin.Get(staff).AssertInertia("Admin/Access/Administrators").AssertProp("administrators.total", 1).AssertProp("active", 1)
 
 	ordersRole := map[string]any{"name": "Lettura ordini", "permissions": []string{"overview.read", "orders.read"}}
 	admin.PostJSON(roles, ordersRole).AssertRedirect(roles)
@@ -87,6 +87,7 @@ func TestAdministratorRolesProtectRoutesAndRevokeSessions(t *testing.T) {
 	}
 
 	admin.PutJSON(staffURL, map[string]any{"role_id": orderRoleID, "active": false, "revision": 1}).AssertRedirect(staff)
+	admin.Get(staff).AssertProp("administrators.total", 2).AssertProp("active", 1)
 	admin.PutJSON(staffURL, map[string]any{"role_id": orderRoleID, "active": true, "revision": 2}).AssertRedirect(staff)
 	reader.Get("/admin/orders").AssertRedirect("/admin/login")
 	admin.PutJSON(staffURL, map[string]any{"role_id": orderRoleID, "active": false, "revision": 3}).AssertRedirect(staff)
