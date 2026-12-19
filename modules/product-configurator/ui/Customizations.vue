@@ -440,6 +440,74 @@ async function save() {
                     </dd>
                 </div>
             </dl>
+            <Button
+                variant="secondary"
+                size="sm"
+                icon="info"
+                class="self-center"
+                aria-controls="matrix-guide"
+                :aria-expanded="guideOpen"
+                @click="guideOpen = !guideOpen"
+                >{{ guideOpen ? 'Chiudi la guida' : 'Leggi la guida' }}</Button
+            >
+            <section
+                id="matrix-guide"
+                v-show="guideOpen"
+                aria-labelledby="matrix-guide-title"
+                class="w-full space-y-4 rounded-lg border border-mare-600/20 bg-mare-500/5 p-4 text-sm leading-6 text-zinc-700 sm:p-5"
+            >
+                <div class="max-w-3xl">
+                    <h3 id="matrix-guide-title" class="text-base font-semibold text-zinc-900">
+                        Come usare i listini nella Matrice
+                    </h3>
+                    <p class="mt-1">
+                        Scegli un <strong>Codice stampa</strong>. Ogni riga abbina una tecnica a una posizione, per
+                        esempio serigrafia sul fronte. Se manca una combinazione, usa
+                        <strong>Gestisci combinazioni</strong>.
+                    </p>
+                    <p class="mt-2">
+                        Per una sola riga premi <strong>Apri</strong>. Per più righe spunta le caselle oppure usa
+                        <strong>Seleziona per tecnica</strong>. Controlla il numero di combinazioni selezionate prima di
+                        procedere.
+                    </p>
+                </div>
+                <div class="grid gap-4 border-t border-mare-600/15 pt-4 lg:grid-cols-3">
+                    <div>
+                        <h4 class="font-semibold text-zinc-900">Assegnare un listino</h4>
+                        <p>
+                            Scegli il listino e premi <strong>Collega</strong> per una singola riga oppure
+                            <strong>Assegna listino</strong> per la selezione. Le modifiche future al listino
+                            aggiorneranno tutte le righe collegate.
+                        </p>
+                        <p class="mt-2">
+                            Se il listino non esiste ancora, spunta le righe e premi
+                            <strong>Crea e assegna nuovo listino</strong>.
+                        </p>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold text-zinc-900">Copiare i prezzi</h4>
+                        <p>
+                            Scegli il listino di partenza e premi <strong>Copia prezzi</strong>. Ogni riga riceve una
+                            copia indipendente e perde l’eventuale collegamento precedente. Puoi poi modificarla con
+                            <strong>Apri</strong>.
+                        </p>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold text-zinc-900">Scollegare un listino</h4>
+                        <p>
+                            Per conservare gli importi attuali, apri la riga e premi
+                            <strong>Scollega mantenendo i prezzi</strong>. Per più righe usa
+                            <strong>Scollega listino</strong>. Il comando compare solo se tutte le righe selezionate
+                            sono collegate.
+                        </p>
+                    </div>
+                </div>
+                <p class="rounded-md bg-white p-3">
+                    <strong>Prima di confermare.</strong> Assegnare un listino o copiarne i prezzi sostituisce prezzi
+                    per pezzo, impianti e minimo garantito delle righe scelte. Se vuoi cambiare solo il prezzo del
+                    retro, scollega prima quella riga e poi riaprila. Il fronte resterà collegato.
+                </p>
+            </section>
         </header>
 
         <Alert v-if="!activeTiers.length" tone="warning">

@@ -93,6 +93,20 @@ if (label) {
         assert.ok([302, 303].includes((await update).status()));
         await button('Apri').waitFor();
         await page.locator('#select-type').selectOption('0');
+        const matrixGuide = page.getByRole('region', { name: 'Come usare i listini nella Matrice' });
+        const readGuide = button('Leggi la guida');
+        assert.equal(await readGuide.getAttribute('aria-expanded'), 'false');
+        assert.equal(await matrixGuide.isVisible(), false);
+        await readGuide.press('Enter');
+        await matrixGuide.waitFor();
+        for (const name of ['Assegnare un listino', 'Copiare i prezzi', 'Scollegare un listino']) {
+            await matrixGuide.getByRole('heading', { name }).waitFor();
+        }
+        await button('Chiudi la guida').click();
+        await matrixGuide.waitFor({ state: 'hidden' });
+        assert.equal(await readGuide.getAttribute('aria-expanded'), 'false');
+        assert.equal(await page.locator('#select-type').inputValue(), '0');
+        console.log('Matrix guide and selection OK');
         await button('Crea e assegna nuovo listino').click();
         await page.locator('#list-code').fill('P4-STD');
         await page.locator('#list-name').fill('Standard');
