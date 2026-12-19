@@ -138,3 +138,17 @@ func TestShopCatalogPageSizeAndFilteredPageLinks(t *testing.T) {
 	shop.Get(listing + "&per_page=abc").AssertStatus(400)
 	shop.NewBrowser().WithCookie(preference, "500").Get(listing).AssertProp("products.per_page", 21)
 }
+
+func TestShopCatalogFirstPageKeepsOrderAndVisibleTotal(t *testing.T) {
+	shop := tests.New(t)
+	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	_, err := db.Exec(shop.Context(), `INSERT INTO catalog_products (name,model,slug,sort_order,tax_class_id,price_cents,stock,status,created_at,updated_at)
+ SELECT CASE WHEN n=23 THEN 'Zeta' ELSE 'Alpha' END, 'SORT-'||n,'sort-'||n,
+ CASE WHEN n>=23 THEN 0 ELSE 1 END,?,1000,5,
+ CASE WHEN n=24 THEN 'draft' ELSE 'published' END,now(),now() FROM generate_series(1,24)n ORDER BY n`, tax)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/products").AssertProp("products.total", 23).AssertProp("products.data.0.slug", "sort-23").AssertProp("products.data.20.slug", "sort-20")
+	shop.Get("/products?page=999").AssertProp("products.current_page", 2).AssertProp("products.data.0.slug", "sort-21").AssertProp("products.data.1.slug", "sort-22")
+}

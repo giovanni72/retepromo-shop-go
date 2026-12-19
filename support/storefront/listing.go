@@ -138,7 +138,7 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	if filters.Available {
 		query = query.WhereRaw(catalog.AvailabilityExpression)
 	}
-	selection, err := listingPage(ctx, query, filters.Color, locale, page)
+	selection, err := listingPage(ctx, query, filters, locale, page)
 	if err != nil {
 		return result, err
 	}
@@ -206,16 +206,31 @@ type pageSelection struct {
 
 // Keep one snapshot of matching IDs for the total, color choices and ordered page.
 // The color facet includes other colors even when the customer has selected one.
-func listingPage(ctx context.Context, query *db.Query, color, locale string, page pagination.Page) (pageSelection, error) {
+func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, locale string, page pagination.Page) (pageSelection, error) {
 	query = query.Select("id", "sort_order").SelectRaw("lower(" + ProductName(locale) + ") AS title")
-	if color == "" {
+	if filters.Color == "" {
 		query = query.SelectRaw("true AS selected")
 	} else {
-		query = query.SelectRaw(colorFilter+" AS selected", color)
+		query = query.SelectRaw(colorFilter+" AS selected", filters.Color)
 	}
 	sql, args, err := query.ToSQL(ctx)
 	if err != nil {
 		return pageSelection{}, err
+	}
+	// Without facets PostgreSQL can count separately and stop the ordered index scan early.
+	if page.Number <= 1 && locale != "en" && filters.Color == "" && filters.Category == "" &&
+		filters.Brand == "" && filters.Search == "" && !filters.Available {
+		colors, err := db.Table("catalog_product_colors").Exists(ctx)
+		if err != nil {
+			return pageSelection{}, err
+		}
+		if !colors {
+			return db.SelectOne[pageSelection](ctx, fmt.Sprintf(`
+ WITH candidates AS NOT MATERIALIZED (%s)
+ SELECT count(*) AS total, '[]'::json AS colors,
+   to_json(ARRAY(SELECT id FROM candidates ORDER BY sort_order,title,id LIMIT %d)) AS ids
+ FROM candidates`, sql, page.Size), args...)
+		}
 	}
 	return db.SelectOne[pageSelection](ctx, fmt.Sprintf(`
  WITH candidates AS MATERIALIZED (%s),
