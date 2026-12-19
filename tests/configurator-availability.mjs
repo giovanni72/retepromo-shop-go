@@ -182,7 +182,7 @@ try {
                 assert.deepEqual(
                     await group.locator('a').evaluateAll((links) => links.map((link) => link.pathname)),
                     ready
-                        ? ['types', 'positions', 'codes', 'tiers', 'matrix'].map(
+                        ? ['types', 'positions', 'codes', 'tiers', 'lists', 'matrix'].map(
                               (key) => '/admin/catalog/customizations/' + key,
                           )
                         : [],

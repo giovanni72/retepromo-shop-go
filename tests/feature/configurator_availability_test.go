@@ -8,11 +8,13 @@ import (
 	"testing"
 
 	"app/database/factories"
-
+	"app/models"
 	"app/services"
 	"app/support/customization"
+	"app/tests"
 
 	"go.laravel.com/db"
+	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 )
@@ -58,7 +60,7 @@ func TestConfiguratorUnavailableProtectsShopAndAdmin(t *testing.T) {
 				shop.PostJSON(prefix+"/cart/configurations", neutral).AssertStatus(tc.status)
 			}
 			shop.Upload("/cart/configurations", url.Values{"configuration": {"{}"}}, webtest.FakeImage("files[0]", "logo.png", 2, 2)).AssertStatus(tc.status)
-			for _, suffix := range []string{"", "/types", "/positions", "/codes", "/tiers", "/matrix"} {
+			for _, suffix := range []string{"", "/types", "/positions", "/codes", "/tiers", "/lists", "/matrix"} {
 				admin.Get(catalog + suffix).AssertStatus(tc.status)
 			}
 			editor := fmt.Sprintf("%s/%d", productsPath, id)
@@ -67,6 +69,7 @@ func TestConfiguratorUnavailableProtectsShopAndAdmin(t *testing.T) {
 			admin.Get(assignment).AssertStatus(tc.status)
 			admin.PutJSON(assignment, map[string]any{"revision": revision + 1, "code_id": 0}).AssertStatus(tc.status)
 			admin.PostJSON(catalog+"/types", map[string]any{"name": "Stampa sospesa", "active": true}).AssertStatus(tc.status)
+			admin.PostJSON(catalog+"/lists", map[string]any{}).AssertStatus(tc.status)
 			admin.PutJSON(catalog+"/combinations/1", map[string]any{}).AssertStatus(tc.status)
 			admin.Get("/admin/settings").AssertProp("configuratorState", tc.mode).AssertPropMissing("current.mockup_enabled").AssertPropMissing("current.artwork_required").AssertPropMissing("current.quantity_layout")
 			admin.PutJSON("/admin/settings/artwork", map[string]any{"artwork_required": false}).AssertStatus(tc.status)
@@ -127,5 +130,28 @@ func captureConfiguratorPages(t *testing.T, shop, admin *laraveltest.Client, sta
 		if err := os.WriteFile(filepath.Join(dir, state+"-"+name+".html"), []byte(response.AssertOK().Body), 0600); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestPrintListPermissions(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	useRulesSocket(t, admin)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	const roles = "/admin/settings/roles"
+	const lists = printBase + "/lists"
+	for _, permission := range []string{"orders.read", "products.read"} {
+		admin.PostJSON(roles, map[string]any{"name": permission, "permissions": []string{permission}}).AssertRedirect(roles)
+		role := catalogID(t, admin, "admin_roles", "name", permission)
+		user := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+			user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
+		}))
+		reader := withRulesVersion(admin.NewBrowser()).ActingAs(&user)
+		if permission == "products.read" {
+			reader.Get(lists).AssertOK()
+		} else {
+			reader.Get(lists).AssertForbidden()
+		}
+		reader.PostJSON(lists, map[string]any{}).AssertForbidden()
+		reader.PutJSON(lists+"/1", map[string]any{}).AssertForbidden()
 	}
 }
