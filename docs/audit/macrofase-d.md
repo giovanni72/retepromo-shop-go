@@ -36,3 +36,17 @@ Un processo HTTP con GOMAXPROCS=2 e DB_MAX_CONNECTIONS variabile sulla VM. Datab
 | 4 ripetuto | 6.861 | 856 | 13,49 | 22,36 | 27,30 |
 
 **Audit.** Zero errori. Sei test Ubuntu superati su limiti, coda e isolamento, incluso TestPilotPoolBudget. La prova isola il pool web e non misura contesa tra 50 processi né il lavoro dei pool amministrativi. Mantenere 4 per i domini ordinari, provare 8 su un solo dominio caldo e confrontare P95, saturazione e attesa anche sugli altri domini. [Profilo del pilota](../negozi.md#profilo-del-pilota). Nessun cambiamento globale ai negozi esistenti.
+
+## D4 · Configuratore prodotto e mockup
+
+Binario Linux di tests/feature con -test.v e -test.count=101, selezionando con -test.run i cinque casi esatti della tabella. Esecuzione sequenziale su Ubuntu, database PostgreSQL del laboratorio, motore delle regole tramite socket locale, posta simulata. Scartata la prima esecuzione per caso. Il tempo Go copre preparazione, più richieste e asserzioni e ha risoluzione di 10 ms. I percentili si riferiscono a scenari completi, non al tempo di una singola chiamata o del browser.
+
+| Scenario | Casi | P50 ms | P95 ms | P99 ms | Max ms |
+|---|---:|---:|---:|---:|---:|
+| TestConfiguratorModuleMatchesCatalog | 100 | 390 | 420 | 540 | 590 |
+| TestConfiguratorNative | 100 | 100 | 110 | 150 | 180 |
+| TestOrderMockupReview | 100 | 180 | 190 | 200 | 320 |
+| TestConfiguratorPrintRuns | 100 | 170 | 190 | 230 | 260 |
+| TestConfiguredQuoteAppliesDestinationTaxToNetPrintAndGoods | 100 | 50 | 60 | 70 | 80 |
+
+**Audit.** Tutte le 505 esecuzioni di primo livello sono passate. La prova [mockup](../../tests/feature/order_mockups_test.go) copre invio, nuove versioni, conferma, link superati, riapertura, rimozione e cambio della revisione commerciale. La parità col catalogo è lo scenario più lungo ma comprende anche le condizioni di indisponibilità simulate. Nessuna deduzione sui tempi percepiti da questi test.
