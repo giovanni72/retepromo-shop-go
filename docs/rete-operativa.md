@@ -363,3 +363,23 @@ il permesso per la foto condivisa e il digest del file sui due nodi.
 Il riavvio simulato durante il guasto riporta due negozi bloccati, come
 previsto. Per il flusso di importazione dal feed eseguire anche
 `bash scripts/test-shop-network.sh`. Le prove non installano moduli sulla 8000.
+
+### Pulizia delle copie sigillate
+
+Compila con `go build -o shop-retention ./cmd/shop-retention`. Sul singolo
+nodo usa l'ambiente privato del servizio con SHOPS_ROOT e SHOPS_PROVISION_URL
+dello stesso registro. Verifica prima la destinazione nel centrale e il
+backup indipendente. Pianifica una revisione settimanale su ogni VPS.
+
+- `shop-retention` elenca le risorse candidate dopo 30 giorni.
+  `--days` accetta da 7 a 3650 giorni, da scegliere secondo la propria politica.
+- `shop-retention --days 30 --purge NOME_ESATTO` elimina irreversibilmente
+  una sola copia scaduta. Sostituisci NOME_ESATTO con la risorsa retained_
+  dell'elenco. Il comando controlla sigillo, operazione conclusa, trasferimenti
+  locali pendenti, ruolo disabilitato e directory privata.
+- Se il comando si interrompe, ripetilo sullo stesso nodo con la stessa
+  radice. PostgreSQL richiede la cancellazione del database fuori transazione.
+  Rimangono il dominio riservato e la traccia dell'operazione. I dati privati
+  del record vengono rimossi. Archivio condiviso e backup restano separati.
+
+La pulizia è manuale e non si attiva con l'aggiornamento dell'applicazione.

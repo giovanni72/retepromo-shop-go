@@ -300,6 +300,44 @@ func TestTransferNodes(t *testing.T) {
 	if string(after) != "aggiornato" {
 		t.Fatal("dati persi al rientro")
 	}
+	dsn := configs[0].String("SHOPS_PROVISION_URL")
+	db, err := pgx.Connect(ctx, dsn)
+	check(err)
+	defer db.Close(ctx)
+	var saved string
+	check(db.QueryRow(ctx, "SELECT resource FROM managed_retained WHERE record->>'domain'='other.test'").Scan(&saved))
+	prune := func(resource string) ([]string, error) { return shops.Retention(ctx, dsn, roots[0], 30, resource) }
+	if _, err = prune(saved); err == nil {
+		t.Fatal("copia recente eliminata")
+	}
+	_, err = db.Exec(ctx, "UPDATE managed_retained SET retained_at=now()-interval '31 days' WHERE resource=$1", saved)
+	check(err)
+	candidates, err := prune("")
+	check(err)
+	if !slices.Equal(candidates, []string{saved}) {
+		t.Fatal("anteprima errata")
+	}
+	if _, err = os.Stat(filepath.Join(roots[0], saved)); err != nil {
+		t.Fatal("anteprima distruttiva")
+	}
+	if _, err = prune(tenantID); err == nil {
+		t.Fatal("accettato negozio attivo")
+	}
+	if _, err = shops.Retention(ctx, dsn, roots[1], 30, saved); err == nil {
+		t.Fatal("radice errata accettata")
+	}
+	_, err = prune(saved)
+	check(err)
+	if _, err = os.Stat(filepath.Join(roots[0], saved)); !os.IsNotExist(err) {
+		t.Fatal("archivio ancora presente")
+	}
+	var clean bool
+	check(db.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM pg_database WHERE datname=$1)
+ AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname=$1)
+ AND EXISTS(SELECT FROM managed_retained WHERE resource=$1 AND record->>'domain'='other.test' AND record ? 'purged_at' AND jsonb_typeof(record->'email') IS NULL)`, saved).Scan(&clean))
+	if !clean || fixture("SOURCE", false, false) != updated {
+		t.Fatal("pulizia non isolata")
+	}
 }
 
 type testRouter struct{ fail atomic.Bool }
