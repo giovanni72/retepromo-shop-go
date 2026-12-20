@@ -14,6 +14,9 @@ import (
 )
 
 func BackupDatabase(ctx context.Context, dsn, dir string) (string, error) {
+	return databaseCopy(ctx, dsn, dir, false)
+}
+func databaseCopy(ctx context.Context, dsn, dir string, registry bool) (string, error) {
 	address, err := deploymentdb.Address(dsn, "shop-upgrade")
 	if err != nil {
 		return "", err
@@ -31,7 +34,11 @@ func BackupDatabase(ctx context.Context, dsn, dir string) (string, error) {
 	}
 	defer os.Remove(file.Name())
 	defer file.Close()
-	if err = deploymentdb.PostgresCommand(ctx, address, nil, file, "pg_dump", "--format=custom", "--quote-all-identifiers", "--no-password"); err != nil {
+	args := []string{"--format=custom", "--quote-all-identifiers", "--no-password"}
+	if registry {
+		args = append(args, "--table=public.managed_*")
+	}
+	if err = deploymentdb.PostgresCommand(ctx, address, nil, file, "pg_dump", args...); err != nil {
 		return "", err
 	}
 	if err = file.Sync(); err != nil {

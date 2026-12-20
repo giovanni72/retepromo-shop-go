@@ -9,6 +9,15 @@ import Card from '../Card.vue';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
 export type NodeInfo = {
+    backups: {
+        domain: string;
+        kind: string;
+        started: string;
+        finished: string | null;
+        verified: string | null;
+        bytes: number;
+        snapshot: string;
+    }[];
     id: string;
     name: string;
     status: string;
@@ -249,6 +258,35 @@ async function submit() {
                 </div>
             </div>
             <p v-else class="mt-2 text-xs">Misure non aggiornate</p>
+            <details class="mt-2">
+                <summary class="cursor-pointer">Backup programmati</summary>
+                <p v-if="!node.backups?.length">Nessun rapporto disponibile.</p>
+                <div v-for="b in node.backups" :key="b.domain + b.kind" class="mt-2 border-t pt-2">
+                    <strong
+                        >{{ b.domain === '@registry' ? 'Registro' : b.domain }} ·
+                        {{
+                            b.kind === 'repository'
+                                ? 'Deposito non raggiungibile'
+                                : b.kind === 'full'
+                                  ? 'Completo'
+                                  : b.kind === 'database'
+                                    ? 'Database'
+                                    : 'Registro SaaS'
+                        }}</strong
+                    >
+                    <span>
+                        ·
+                        {{
+                            !b.finished ? 'In corso o interrotto' : b.verified === b.finished ? 'Verificato' : 'Errore'
+                        }}
+                        · {{ new Date(b.started).toLocaleString('it-IT') }}</span
+                    >
+                    <p v-if="b.verified" class="break-all">
+                        Ultimo ripristino di prova dei file {{ new Date(b.verified).toLocaleString('it-IT') }} ·
+                        {{ decimal.format(b.bytes / 1048576) }} MiB · {{ b.snapshot }}
+                    </p>
+                </div>
+            </details>
             <NodeHistory :node="node.id" />
             <NodeArchives v-if="node.online" :node="node.id" :fleet="fleet" :moves="moves" />
             <details v-if="fleet && node.shops" class="mt-2">

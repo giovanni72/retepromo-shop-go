@@ -1,0 +1,199 @@
+package shops
+
+import (
+	"context"
+	"encoding/json"
+	"io/fs"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+type vault struct{ repo, passwordFile, node string }
+type BackupReport struct {
+	Domain   string     `json:"domain"`
+	Kind     string     `json:"kind"`
+	Started  time.Time  `json:"started"`
+	Finished *time.Time `json:"finished"`
+	Verified *time.Time `json:"verified"`
+	Bytes    int64      `json:"bytes"`
+	Snapshot string     `json:"snapshot"`
+}
+
+func (n *Network) backupReports(ctx context.Context) ([]BackupReport, error) {
+	rows, err := n.registry.Query(ctx, "SELECT domain,kind,started_at,finished_at,verified_at,bytes,snapshot FROM managed_backups ORDER BY domain,kind")
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[BackupReport])
+}
+
+func (v vault) command(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache"}, args...)...)
+	cmd.Dir = dir
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "RESTIC_REPOSITORY=" + v.repo, "RESTIC_PASSWORD_FILE=" + v.passwordFile}
+	return cmd
+}
+func (v vault) valid() bool {
+	info, err := os.Stat(v.passwordFile)
+	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && filepath.IsAbs(v.passwordFile) && nodeAlias.MatchString(v.node) && (filepath.IsAbs(v.repo) || strings.HasPrefix(v.repo, "sftp:"))
+}
+
+func (v vault) store(ctx context.Context, dir, domain, kind string) (string, int64, error) {
+	if !v.valid() {
+		return "", 0, ErrBackup
+	}
+	digest, err := archiveDigest(ctx, dir)
+	if err != nil {
+		return "", 0, err
+	}
+	var size int64
+	if err = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, e error) error {
+		if e != nil {
+			return e
+		}
+		if !d.IsDir() {
+			i, e := d.Info()
+			if e != nil {
+				return e
+			}
+			size += i.Size()
+		}
+		return ctx.Err()
+	}); err != nil {
+		return "", 0, err
+	}
+	raw, err := v.command(ctx, dir, "backup", "--json", "--quiet", "--host", v.node, "--tag", domain, "--tag", kind, ".").Output()
+	if err != nil {
+		return "", 0, ErrBackup
+	}
+	var id string
+	for _, line := range strings.Split(string(raw), "\n") {
+		var summary struct {
+			Snapshot string `json:"snapshot_id"`
+		}
+		if json.Unmarshal([]byte(line), &summary) == nil && digestPattern.MatchString(summary.Snapshot) {
+			id = summary.Snapshot
+		}
+	}
+	if id == "" {
+		return "", 0, ErrBackup
+	}
+	target, err := os.MkdirTemp(filepath.Dir(dir), ".verify-")
+	if err != nil {
+		return id, size, err
+	}
+	defer os.RemoveAll(target)
+	if v.command(ctx, dir, "restore", id, "--target", target, "--verify").Run() != nil {
+		return id, size, ErrBackup
+	}
+	restored, err := archiveDigest(ctx, target)
+	if err != nil || restored != digest {
+		return id, size, ErrBackup
+	}
+	return id, size, nil
+}
+
+func (n *Network) prepareCopy(ctx context.Context, s Store, kind, dir string) error {
+	if kind == "registry" {
+		_, err := databaseCopy(ctx, n.provision.String(), dir, true)
+		return err
+	}
+	n.management.RLock()
+	defer n.management.RUnlock()
+	defer n.lockDomain(s.Domain)()
+	live, conn, err := n.managed(ctx, s.Domain, s.Reference)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(context.Background())
+	if live.Generation != s.Generation || live.Removal != "" || !n.diskReady() {
+		return ErrDomain
+	}
+	if kind == "database" {
+		_, err = BackupDatabase(ctx, n.environment(live).String("DATABASE_URL"), dir)
+		return err
+	}
+	if kind != "full" || !n.stopStore(s.Domain) {
+		return ErrDomain
+	}
+	defer n.resume(live)
+	_, err = n.writeArchiveAt(ctx, live, "full", nil, dir)
+	return err
+}
+func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration) error {
+	ctx, cancel := context.WithTimeout(n.life, 2*time.Hour)
+	defer cancel()
+	tag, err := n.registry.Exec(ctx, `INSERT INTO managed_backups(domain,kind,started_at) VALUES($1,$2,now())
+ ON CONFLICT(domain,kind) DO UPDATE SET started_at=now(),finished_at=NULL
+ WHERE managed_backups.started_at<now()-$3*interval '1 second'`, s.Domain, kind, interval.Seconds())
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	dir, err := os.MkdirTemp(n.root, ".vault-")
+	var id string
+	var size int64
+	if err == nil {
+		defer os.RemoveAll(dir)
+		if err = n.prepareCopy(ctx, s, kind, dir); err == nil {
+			id, size, err = v.store(ctx, dir, s.Domain, kind)
+		}
+	}
+	action := "Backup verificato"
+	if err != nil {
+		action = "Backup non verificato"
+	}
+	n.Record(s.Domain, 0, action, kind+" · "+id)
+	_, e := n.registry.Exec(ctx, `UPDATE managed_backups SET finished_at=now(),verified_at=CASE WHEN $3 THEN now() ELSE verified_at END,bytes=CASE WHEN $3 THEN $4 ELSE bytes END,snapshot=CASE WHEN $3 THEN $5 ELSE snapshot END WHERE domain=$1 AND kind=$2`, s.Domain, kind, err == nil, size, id)
+	if err != nil {
+		return err
+	}
+	return e
+}
+func (n *Network) monitorVault(v vault) {
+	if !v.valid() {
+		slog.Error("Configurazione backup di rete non valida")
+		return
+	}
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-n.life.Done():
+			return
+		case now := <-ticker.C:
+			ctx, cancel := context.WithTimeout(n.life, 30*time.Second)
+			err := v.command(ctx, n.root, "cat", "config").Run()
+			cancel()
+			if err != nil {
+				if n.life.Err() != nil {
+					return
+				}
+				_, _ = n.registry.Exec(n.life, `INSERT INTO managed_backups(domain,kind,started_at,finished_at) VALUES('@repository','repository',now(),now()) ON CONFLICT(domain,kind) DO UPDATE SET finished_at=now()`)
+				slog.Error("Archivio Restic non disponibile")
+				continue
+			}
+			_, _ = n.registry.Exec(n.life, "DELETE FROM managed_backups WHERE domain='@repository' AND kind='repository'")
+			run := func(s Store, kind string, d time.Duration) {
+				if n.vaultJob(v, s, kind, d) != nil {
+					slog.Error("Backup automatico fallito", "domain", s.Domain, "kind", kind)
+				}
+			}
+			run(Store{Domain: "@registry"}, "registry", time.Hour)
+			for _, s := range n.Panel() {
+				if s.Status == "unavailable" || s.Removal != "" {
+					continue
+				}
+				run(s, "database", 6*time.Hour)
+				if now.UTC().Hour() == 2 && time.Now().UTC().Hour() == 2 {
+					run(s, "full", 23*time.Hour)
+				}
+			}
+		}
+	}
+}

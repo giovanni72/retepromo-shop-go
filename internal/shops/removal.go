@@ -132,7 +132,9 @@ func (n *Network) writeArchive(ctx context.Context, s Store, mode string, transp
 	if !n.diskReady() {
 		return "", ErrCapacity
 	}
-	root := filepath.Join(n.root, "deleted-backups")
+	return n.writeArchiveAt(ctx, s, mode, transport, filepath.Join(n.root, "deleted-backups"))
+}
+func (n *Network) writeArchiveAt(ctx context.Context, s Store, mode string, transport *Network, root string) (string, error) {
 	if err := os.Mkdir(root, 0700); err != nil && !os.IsExist(err) {
 		return "", err
 	}
