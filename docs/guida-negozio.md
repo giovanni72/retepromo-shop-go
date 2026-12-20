@@ -96,6 +96,39 @@ form HTML di autenticazione e acquisto. Il modulo integrato Stripe Elements
 usa JavaScript. La [guida Stripe](../README.md#moduli-nativi-installabili)
 descrive anche il pagamento su pagina ospitata.
 
+## Documenti PDF e allegati
+
+| Dove | Azione | Contenuto |
+|---|---|---|
+| Scheda prodotto | Seleziona variante e quantità, poi **Preventivo PDF** | Prezzo e IVA per la selezione corrente. Il carrello resta invariato. |
+| [Configuratore](configuratore.md#uso-nel-negozio) | Scegli la fornitura e scarica **Preventivo PDF** | Varianti, quantità ed eventuali lavorazioni di stampa. |
+| Carrello | Salva le quantità, poi scegli **Scarica carrello PDF** | Totale con eventuale coupon già applicato. Spedizione e costi di pagamento sono esclusi. |
+| Area cliente → Ordini | Apri l’ordine e scegli **Scarica ordine PDF** | Revisione corrente con spedizione e pagamento. Per gli ospiti il download è disponibile dalla ricevuta nella sessione di acquisto. |
+| Vendite → Ordini | Scegli **Scarica ordine PDF** oppure apri una voce dello **Storico commerciale** e scegli **Scarica revisione PDF** | Il pannello permette di consultare anche gli importi delle revisioni archiviate. |
+
+Se hai modificato una quantità nel carrello, il download resta disabilitato
+fino al salvataggio. Se nel frattempo prezzi o quantità sono cambiati in
+un’altra scheda, ricarica la pagina e ricontrolla il totale prima di scaricare.
+Il riepilogo dell’ordine è distinto dalla fattura, che va allegata separatamente.
+
+### Condividere un documento con il cliente
+
+1. In **Vendite → Ordini**, apri l’ordine e trova **Documenti commerciali**.
+2. Scegli **Fattura**, **Documento di trasporto** o **Altro documento**.
+   Seleziona un PDF di massimo 10 MB.
+3. Il file è inizialmente riservato al personale. Per condividerlo, seleziona
+   **Mostra al cliente per la revisione corrente** prima di premere **Allega documento**.
+4. Verifica nell’elenco il nome del file, la revisione, la visibilità e l’operatore.
+   Per cancellare il file, scegli **Rimuovi** e conferma con **Elimina**.
+
+Quando cambia la revisione commerciale, gli allegati precedenti rimangono
+nel pannello. Il cliente perde l’accesso attraverso il negozio. Se un file
+vale anche per la nuova revisione, controllalo e allegalo di nuovo.
+La rimozione non revoca eventuali copie già scaricate.
+
+Per consultare i documenti nel pannello serve il permesso di lettura degli
+ordini. Per caricarli o eliminarli serve quello di scrittura.
+
 ## Ordini, dashboard e strumenti
 
 - In **Vendite → Ordini**, la scheda ordine mostra avanzamento, riepilogo e

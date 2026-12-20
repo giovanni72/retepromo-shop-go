@@ -66,6 +66,22 @@ gestiti. Per lo scheduler dei negozi usare il contesto dell’applicazione,
 come per `media:prune` in `commands/schedule.go`. Un sottoprocesso CLI che
 eredita l’ambiente del centrale può operare sul database sbagliato.
 
+## Documenti commerciali
+
+La base genera i PDF in Go. [support/documents](../support/documents) prepara
+righe e intestazione, [internal/shopdoc](../internal/shopdoc) cura l’impaginazione
+in italiano o inglese. Il configuratore aggiunge i dati delle lavorazioni.
+Per preventivo e carrello il server verifica la quotazione al momento della
+richiesta. Per gli ordini usa i dati salvati nella revisione richiesta.
+Logo, recapiti e miniature locali disponibili possono cambiare tra ristampe.
+
+[handlers/orderdocuments](../handlers/orderdocuments) distingue pannello,
+account e sessione ospite. Il cliente può accedere solo agli allegati condivisi
+della revisione corrente del proprio ordine. La [migrazione 132](../database/migrations/2026_12_19_000132_order_documents.go)
+crea `shop_order_documents` in ogni database del negozio. I PDF caricati
+occupano spazio in PostgreSQL e nei relativi backup. I controlli su nome,
+dimensione, estensione e delimitatori del PDF non includono una scansione antivirus.
+
 ## Estendere i moduli
 
 Il registro in `internal/shopmodules/bundle.go` alimenta l’inventario iniziale,

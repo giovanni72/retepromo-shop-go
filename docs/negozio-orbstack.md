@@ -10,6 +10,26 @@ processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac)
 Lo stato può cambiare dopo ogni attivazione. Confronta il binario in
 esecuzione con il manifesto della release.
 
+## Collaudo dei documenti sulla preview 204
+
+Il 19 dicembre 2026 la preview `0.4.0-dev.204` sulla porta 8000, con
+configuratore `4.7.0`, aveva 137 migrazioni applicate sul centrale e su
+`negozio1.localhost`. Il collaudo con Chromium sul centrale ha verificato
+i [documenti del negozio](guida-negozio.md#documenti-pdf-e-allegati).
+
+| Prova | Risultato osservato |
+|---|---|
+| Scheda standard e configuratore neutro | 100 pezzi, 148,00 € in entrambi i PDF |
+| Configurazione con stampa | 61,50 € di merce e 14,00 € di stampa, totale 75,50 € |
+| Carrello | 200 pezzi, 296,00 €. Con coupon del 10%, 266,40 €. La scheda con il totale precedente ha ricevuto HTTP 409 |
+| Ordine sintetico | I testi dei PDF di cliente, amministratore e storico coincidevano per ciascuna revisione, rispettivamente 24,40 € e 36,60 € |
+| Allegati | Verificati file interno, fattura condivisa, revoca al cambio di revisione, rimozione del documento di trasporto e rifiuto di un PDF invalido |
+
+Il secondo cliente non ha potuto scaricare i documenti del primo.
+Le revisioni erano predisposte nel database. La prova non ha esercitato
+l’editor completo, un acquisto reale o il download da una sessione ospite
+autorizzata. I dati sintetici sono stati rimossi al termine del collaudo.
+
 ## Storico della preview 121
 
 Il 15 dicembre 2026 la VM `ubuntu` serviva la preview Linux ARM64

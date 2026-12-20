@@ -21,6 +21,13 @@ singole varianti è disponibile nel negozio base.
   disponibili per variante. Per una fornitura stampata scegli posizioni,
   tecniche e formati proposti dal listino e carica gli allegati richiesti
   prima dell’aggiunta al carrello.
+- Per ottenere il preventivo senza aggiungere articoli al carrello, scegli
+  **Preventivo PDF** nel riepilogo. Per una fornitura personalizzata puoi
+  scaricarlo dopo aver scelto la stampa, prima di caricare la grafica.
+  Se la quotazione cambia, ricalcola e verifica il nuovo totale.
+  Il pulsante richiede il pacchetto aggiornato del configuratore, verificato
+  con la versione 4.7.0. I [documenti dell’ordine](guida-negozio.md#documenti-pdf-e-allegati)
+  sono disponibili anche nei negozi senza il modulo.
 - Con Inertia SSR attivo e un pacchetto che supporta il rendering HTML,
   preventivo neutro, scelta della stampa, caricamento degli allegati e
   aggiunta al carrello funzionano anche senza JavaScript. Verifica la funzione

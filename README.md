@@ -10,7 +10,10 @@ Da **Negozi → Gestisci moduli** puoi modificare le assegnazioni prima e dopo
 la consegna. Ogni negozio può vendere senza moduli aggiuntivi.
 
 La [guida del negozio](docs/guida-negozio.md) copre catalogo, prezzi, checkout,
-clienti e ordini. La [guida all’architettura](docs/architettura.md) indica dove
+clienti e ordini. La sezione [Documenti PDF e allegati](docs/guida-negozio.md#documenti-pdf-e-allegati)
+spiega come scaricare preventivi, riepiloghi e revisioni e come condividere
+una fattura o un documento di trasporto con il cliente.
+La [guida all’architettura](docs/architettura.md) indica dove
 aggiungere funzioni di base, moduli opzionali e operazioni della rete SaaS.
 La [guida operativa di rete](docs/rete-operativa.md) descrive il dimensionamento
 dei pool, la distribuzione dei domini e il backup e ripristino di un nodo.
