@@ -59,6 +59,9 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 	if err = network.ConfigureAgents(env.String("SHOPS_NODE_ALIASES")); err != nil {
 		return err
 	}
+	if err = network.ConfigureGateway(env.String("SHOPS_GATEWAY_MAP"), env.String("SHOPS_GATEWAY_RELOAD"), env.String("SHOPS_GATEWAY_ADDRESSES")); err != nil {
+		return err
+	}
 	network.CentralRenderer(renderer)
 	services.From(admin.Context(ctx)).Network = network
 	pools := shops.Pools{"web": db.From(central.Context(ctx)).Pool(), "admin": db.From(admin.Context(ctx)).Pool()}

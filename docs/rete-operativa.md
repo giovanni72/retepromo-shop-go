@@ -248,3 +248,20 @@ risposta il dato è scaduto. Il nodo prosegue autonomamente. Disabilita gli
 accessi pubblici al pannello del registro tecnico remoto. Il socket accetta
 solo comandi applicativi. I trasferimenti passano in streaming con ticket
 riservato. Il test locale usa lo stesso protocollo attraverso socket Unix.
+
+## Gateway condiviso
+
+Configura sul coordinatore SHOPS_GATEWAY_MAP con il percorso assoluto
+del frammento di network-plan e SHOPS_GATEWAY_ADDRESSES con una mappa
+come `{"local":"10.10.0.11:8443","vps-02":"10.10.0.12:8443"}`.
+Usa indirizzi privati univoci e certificati validi già presenti sui nodi.
+La sonda invia PROXY UNKNOWN, imposta SNI e verifica la catena e il nome TLS.
+Predisponi separatamente emissione e rinnovo dei certificati.
+SHOPS_GATEWAY_RELOAD indica un eseguibile assoluto senza argomenti, gestito
+dall'operatore, che valida con nginx -t e richiede il reload solo se valido.
+Deve restituire un errore in caso di mancata applicazione. Esegui senza
+privilegi superflui, con un solo coordinatore autorizzato alla scrittura.
+Mantieni la directory privata separata dai file pubblici e includi il singolo
+file nel gateway. La copia .previous conserva la mappa precedente. La
+sostituzione controlla la destinazione attesa e ripristina la mappa al
+fallimento del comando. I commenti di capacità restano quelli del piano iniziale.

@@ -1,0 +1,153 @@
+package shops
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"app/internal/diskatomic"
+)
+
+type Gateway struct {
+	Path, Reload string
+	Addresses    map[string]string
+	mu           sync.Mutex
+}
+
+var errRoute = errors.New("mappa dei domini non confermata")
+
+func (g *Gateway) Check(ctx context.Context, domain, target string) error {
+	if d, e := Domain(domain); e != nil || d != domain {
+		return ErrDomain
+	}
+	addr, e := netip.ParseAddrPort(g.Addresses[target])
+	if e != nil || !addr.Addr().IsPrivate() || addr.Addr().Zone() != "" || addr.Port() == 0 {
+		return errRoute
+	}
+	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	c, e := (&net.Dialer{}).DialContext(ctx, "tcp", addr.String())
+	if e != nil {
+		return e
+	}
+	defer c.Close()
+	deadline, _ := ctx.Deadline()
+	_ = c.SetDeadline(deadline)
+	if _, e = c.Write([]byte("PROXY UNKNOWN\r\n")); e != nil {
+		return e
+	}
+	return tls.Client(c, &tls.Config{ServerName: domain, MinVersion: tls.VersionTLS12}).HandshakeContext(ctx)
+}
+
+func (g *Gateway) Switch(ctx context.Context, domain, source, target string) error {
+	if !filepath.IsAbs(g.Path) || !filepath.IsAbs(g.Reload) || source == target || source != "" && g.Addresses[source] == "" {
+		return errRoute
+	}
+	if e := g.Check(ctx, domain, target); e != nil {
+		return e
+	}
+	return g.update(domain, g.Addresses[source], g.Addresses[target])
+}
+
+func (g *Gateway) update(domain, old, next string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	raw, e := os.ReadFile(g.Path)
+	if e != nil {
+		return e
+	}
+	conf := string(raw)
+	key := "    " + domain + " "
+	if strings.Count(conf, "\n"+key) > 1 {
+		return errRoute
+	}
+	current := key + old + ";\n"
+	replacement := key + next + ";\n"
+	switch {
+	case strings.Contains(conf, "\n"+replacement):
+		return g.reload()
+	case old == "" && !strings.Contains(conf, "\n"+key) && strings.Count(conf, "\n}\nserver {") == 1:
+		conf = strings.Replace(conf, "\n}\nserver {", "\n"+replacement+"}\nserver {", 1)
+	case old != "" && strings.Contains(conf, "\n"+current):
+		conf = strings.Replace(conf, "\n"+current, "\n"+replacement, 1)
+	default:
+		return errRoute
+	}
+	if e = saveMap(g.Path+".previous", raw); e != nil {
+		return e
+	}
+	if e = saveMap(g.Path, []byte(conf)); e != nil {
+		return e
+	}
+	if e = g.reload(); e != nil {
+		if re := saveMap(g.Path, raw); re != nil {
+			return errors.Join(e, re)
+		}
+		return errors.Join(e, g.reload())
+	}
+	return nil
+}
+func (g *Gateway) reload() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := exec.CommandContext(ctx, g.Reload).Run(); err != nil {
+		return fmt.Errorf("%w: %v", errRoute, err)
+	}
+	return nil
+}
+func saveMap(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	f, e := os.CreateTemp(dir, ".gateway-")
+	if e != nil {
+		return e
+	}
+	defer os.Remove(f.Name())
+	_, e = f.Write(data)
+	if e == nil {
+		e = f.Sync()
+	}
+	ce := f.Close()
+	if e != nil {
+		return e
+	}
+	if ce != nil {
+		return ce
+	}
+	if e = os.Rename(f.Name(), path); e != nil {
+		return e
+	}
+	return diskatomic.SyncDir(dir)
+}
+
+func (n *Network) ConfigureGateway(path, reload, addresses string) error {
+	if path == "" && reload == "" && addresses == "" {
+		return nil
+	}
+	g := &Gateway{Path: path, Reload: reload}
+	if !filepath.IsAbs(path) || !filepath.IsAbs(reload) || json.Unmarshal([]byte(addresses), &g.Addresses) != nil || len(g.Addresses) < 2 {
+		return errRoute
+	}
+	seen := map[netip.AddrPort]bool{}
+	for name, value := range g.Addresses {
+		addr, e := netip.ParseAddrPort(value)
+		if e != nil || !nodeAlias.MatchString(name) || addr.String() != value || !addr.Addr().IsPrivate() || addr.Addr().Zone() != "" || addr.Addr().Is4In6() || addr.Port() == 0 || seen[addr] {
+			return errRoute
+		}
+		if name != "local" && n.peers[name].Alias == "" {
+			return errRoute
+		}
+		seen[addr] = true
+	}
+	n.gateway = g
+	return nil
+}

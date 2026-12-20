@@ -23,12 +23,20 @@ http {
 }
 CONF
 docker run --rm --network none -v "$work:/fixture:ro" nginx:stable-alpine sh -ec '
- nginx -c /fixture/nginx.conf
+ cp /fixture/nodes.conf /tmp/transfer.conf
+ sed "s|/fixture/nodes.conf|/tmp/transfer.conf|" /fixture/nginx.conf >/tmp/nginx.conf
+ nginx -c /tmp/nginx.conf
  get() { curl --noproxy "*" -kfsS --max-time 4 --resolve "$1:443:127.0.0.1" "https://$1/"; }
  test "$(get hub.test)" = "one|hub.test|127.0.0.1"
  test "$(get a.test)" = "one|a.test|127.0.0.1"
  test "$(get b.test)" = "two|b.test|127.0.0.1"
  if get unknown.test 2>/dev/null; then exit 1; fi
  test "$(curl --noproxy "*" -ksS --max-time 4 --resolve a.test:443:127.0.0.1 -H "Host: b.test" -o /dev/null -w "%{http_code}" https://a.test/)" = 421
+ sed "s/a.test 127.0.0.1:8443;/a.test 127.0.0.1:9443;/" /fixture/nodes.conf > /tmp/transfer.conf
+ sed "s|/fixture/nodes.conf|/tmp/transfer.conf|" /fixture/nginx.conf >/tmp/nginx.conf
+ nginx -t -c /tmp/nginx.conf
+ nginx -s reload -c /tmp/nginx.conf
+ sleep 1
+ test "$(get a.test)" = "two|a.test|127.0.0.1"
  echo "Domini e instradamento TLS verificati"
 '

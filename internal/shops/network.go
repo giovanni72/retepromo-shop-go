@@ -113,6 +113,7 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	gateway      *Gateway
 	peers        map[string]Remote
 	life         context.Context
 	cancel       context.CancelFunc
