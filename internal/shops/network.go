@@ -615,6 +615,13 @@ func (n *Network) Handover(ctx context.Context, domain, reference string) (strin
 }
 
 func (n *Network) Support(ctx context.Context, domain, reference string, actor int64) (string, error) {
+	token, err := n.supportToken(ctx, domain, reference, actor, n.origin(n.central.Hostname())+"/admin/shops")
+	if err != nil {
+		return "", err
+	}
+	return n.origin(domain) + "/admin/support#" + token, nil
+}
+func (n *Network) supportToken(ctx context.Context, domain, reference string, actor int64, back string) (string, error) {
 	n.management.RLock()
 	defer n.management.RUnlock()
 	defer n.lockDomain(domain)()
@@ -624,9 +631,9 @@ func (n *Network) Support(ctx context.Context, domain, reference string, actor i
 	if site == nil || s.Reference != reference || s.Removal != "" || !site.Completed() || (site.Available != nil && !site.Available()) {
 		return "", ErrDomain
 	}
-	token, err := site.Support(ctx, actor, n.origin(n.central.Hostname())+"/admin/shops")
+	token, err := site.Support(ctx, actor, back)
 	if err != nil {
 		return "", err
 	}
-	return s.URL + "/admin/support#" + token, nil
+	return token, nil
 }

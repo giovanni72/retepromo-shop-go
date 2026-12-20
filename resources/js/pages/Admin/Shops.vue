@@ -382,7 +382,7 @@ async function submit() {
             <Button v-if="!creating" icon="plus" :disabled="busy" @click="create">Nuovo negozio</Button>
         </template>
     </PageHeader>
-    <FleetDirectory v-if="fleet" :nodes="nodes" :labels="labels" />
+    <FleetDirectory v-if="fleet" :available="available" :nodes="nodes" :labels="labels" />
     <NetworkNodes :nodes="nodes" :moves="moves" :fleet="fleet" :local="stores.map((s) => s.domain)" />
     <NetworkActivity />
     <NetworkBackup :stores="stores" />

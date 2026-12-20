@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RemoteShop from './RemoteShop.vue';
+import type { Contract } from '../../composables/shopProvisioning';
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import type { NodeInfo } from './NetworkNodes.vue';
 import { jsonRequest } from '../../types/requests';
@@ -16,7 +18,8 @@ type Row = {
     status: string;
     storefront: string;
     modules: string[] | null;
-    contract: { plan: string; ends: string; version: number };
+    contract: Contract;
+    revision: number;
     commercial: string;
     space: { used: number; limit: number } | null;
     backup: string | null;
@@ -24,7 +27,7 @@ type Row = {
     stale: boolean;
     moving: boolean;
 };
-const props = defineProps<{ nodes: NodeInfo[]; labels: Record<string, string> }>();
+const props = defineProps<{ nodes: NodeInfo[]; available: string[]; labels: Record<string, string> }>();
 const rows = ref<Row[]>([]),
     error = ref(''),
     search = ref(''),
@@ -122,6 +125,14 @@ const date = (v: string | null) => (v && !v.startsWith('0001') ? new Date(v).toL
                 </p>
                 <p>Ultimo backup locale {{ date(r.backup) }}<br />Lettura {{ date(r.seen) }}</p>
             </div>
+            <RemoteShop
+                v-if="!error && !r.stale && !r.moving && r.node !== 'local' && r.reference"
+                :key="r.node + r.reference + r.generation"
+                :shop="r"
+                :labels="labels"
+                :available="available"
+                @changed="load"
+            />
         </article>
     </Card>
 </template>

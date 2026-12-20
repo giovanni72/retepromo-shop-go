@@ -10,6 +10,7 @@ import (
 )
 
 type Listing struct {
+	Revision   int64             `json:"revision"`
 	Domain     string            `json:"domain"`
 	Name       string            `json:"name"`
 	Email      string            `json:"email"`
@@ -51,7 +52,7 @@ func (n *Network) listings(ctx context.Context, stores []Store) []Listing {
 	spaces := n.MediaSpaces(ctx, refs)
 	list := make([]Listing, 0, len(stores))
 	for _, s := range stores {
-		l := Listing{Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
+		l := Listing{Revision: s.Revision, Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
 		if b, ok := last[s.Domain]; ok {
 			l.Backup = &b
 		}

@@ -1,0 +1,190 @@
+<script setup lang="ts">
+import { ref, watch } from 'vue';
+import type { Contract } from '../../composables/shopProvisioning';
+import { jsonRequest } from '../../types/requests';
+import Button from '../Button.vue';
+import Alert from '../Alert.vue';
+type Shop = {
+    domain: string;
+    node: string;
+    reference: string;
+    generation: number;
+    revision: number;
+    contract: Contract;
+    modules: string[] | null;
+    storefront: string;
+    status: string;
+};
+const props = defineProps<{ shop: Shop; labels: Record<string, string>; available: string[] }>();
+const emit = defineEmits<{ changed: [] }>();
+const actions = {
+    check: 'Verifica servizi',
+    history: 'Storico e migrazioni',
+    support: 'Assistenza in nuova scheda',
+    revoke: 'Revoca assistenza',
+    storefront: 'Stato vetrina',
+    contract: 'Contratto, rinnovo e quota',
+    modules: 'Gestisci moduli',
+    restart: 'Riavvia negozio',
+    backup: 'Backup locale con fermo',
+    setup: 'Rigenera codice iniziale',
+    handover: 'Consegna al cliente',
+};
+const action = ref<keyof typeof actions>('check'),
+    password = ref(''),
+    reason = ref(''),
+    busy = ref(false),
+    error = ref(''),
+    next = ref(props.shop.storefront),
+    renew = ref(false),
+    contract = ref({ ...props.shop.contract }),
+    modules = ref([...(props.shop.modules ?? [])]);
+type Result = {
+    message: string;
+    target?: string;
+    code?: string;
+    activity?: { id: number; at: string; action: string; detail: string }[];
+    history?: { entries: { id: number; startedAt: string; outcome: string; release: string }[] };
+};
+const result = ref<Result>();
+function clear() {
+    password.value = '';
+    reason.value = '';
+    error.value = '';
+    result.value = undefined;
+}
+watch(action, clear);
+watch(
+    () => props.shop.contract.version,
+    () => {
+        contract.value = { ...props.shop.contract };
+        renew.value = false;
+    },
+);
+watch(
+    () => props.shop.revision,
+    () => {
+        modules.value = [...(props.shop.modules ?? [])];
+    },
+);
+watch(
+    () => props.shop.storefront,
+    (value) => {
+        next.value = value;
+    },
+);
+async function submit() {
+    if (busy.value) return;
+    const s = props.shop;
+    const old = s.modules ?? [];
+    const tab = action.value === 'support' ? window.open('about:blank', '_blank') : null;
+    if (action.value === 'support' && !tab) {
+        error.value = 'Consenti le nuove schede per aprire l’assistenza.';
+        return;
+    }
+    if (tab) tab.opener = null;
+    busy.value = true;
+    error.value = '';
+    result.value = undefined;
+    try {
+        const reply = await jsonRequest<Result>('/admin/shops/remote', 'post', {
+            Password: password.value,
+            Command: {
+                Domain: s.domain,
+                Reference: s.reference,
+                Node: s.node,
+                Generation: s.generation,
+                Revision: s.revision,
+                Action: action.value,
+                Reason: reason.value,
+                Previous: s.storefront,
+                Next: next.value,
+                Contract: contract.value,
+                Renew: renew.value,
+                Add: modules.value.filter((m) => !old.includes(m)),
+                Remove: old.filter((m) => !modules.value.includes(m)),
+            },
+        });
+        if (tab && reply.target) tab.location.replace(reply.target);
+        result.value = reply;
+        emit('changed');
+    } catch (e) {
+        tab?.close();
+        error.value = e instanceof Error ? e.message : 'Operazione non confermata.';
+    } finally {
+        password.value = '';
+        busy.value = false;
+    }
+}
+</script>
+<template>
+    <details class="mt-2" @toggle="!($event.target as HTMLDetailsElement).open && clear()">
+        <summary class="cursor-pointer font-medium">Gestione remota</summary>
+        <form class="mt-2 grid gap-2 rounded bg-zinc-50 p-3" @submit.prevent="submit">
+            <fieldset :disabled="busy" class="grid gap-2 sm:grid-cols-2">
+                <label
+                    >Operazione<select v-model="action" class="form-field">
+                        <option v-for="(label, id) in actions" :key="id" :value="id">{{ label }}</option>
+                    </select></label
+                >
+                <label v-if="action === 'support'"
+                    >Motivo<input v-model.trim="reason" required maxlength="240" class="form-field"
+                /></label>
+                <label v-if="action === 'storefront'"
+                    >Vetrina<select v-model="next" class="form-field">
+                        <option value="">Aperta</option>
+                        <option value="maintenance">Manutenzione</option>
+                        <option value="suspended">Sospesa</option>
+                    </select></label
+                >
+                <template v-if="action === 'contract'">
+                    <label>Cliente<input v-model.trim="contract.customer" required class="form-field" /></label>
+                    <label
+                        >Email<input v-model.trim="contract.contact" type="email" required class="form-field"
+                    /></label>
+                    <label>Codice<input v-model.trim="contract.code" class="form-field" /></label>
+                    <label>Piano<input v-model.trim="contract.plan" required class="form-field" /></label>
+                    <label>Inizio<input v-model="contract.starts" type="date" required class="form-field" /></label>
+                    <label>Scadenza<input v-model="contract.ends" type="date" class="form-field" /></label>
+                    <label
+                        >Quota MiB (0 illimitata)<input
+                            v-model.number="contract.quotaMiB"
+                            required
+                            min="0"
+                            type="number"
+                            class="form-field"
+                    /></label>
+                    <label><input v-model="contract.trial" type="checkbox" /> Prova</label>
+                    <label><input v-model="renew" type="checkbox" /> Rinnovo</label>
+                </template>
+                <template v-if="action === 'modules'">
+                    <label v-for="id in new Set([...available, ...(shop.modules ?? [])])" :key="id"
+                        ><input type="checkbox" v-model="modules" :value="id" /> {{ labels[id] || id }}</label
+                    >
+                </template>
+                <p v-if="['backup', 'restart', 'modules'].includes(action)">
+                    Possibile fermo del negozio. Verifica prima ordini, pagamenti e importazioni.
+                </p>
+                <label
+                    >Password del proprietario<input
+                        type="password"
+                        v-model="password"
+                        autocomplete="current-password"
+                        required
+                        class="form-field"
+                /></label>
+                <Button size="sm" type="submit" :disabled="busy">{{ busy ? 'Attendi…' : actions[action] }}</Button>
+            </fieldset>
+            <Alert v-if="error" tone="error">{{ error }}</Alert>
+            <div v-if="result" class="break-all" role="status">
+                {{ result.message }} <code>{{ result.code }}</code>
+                <p v-for="item in result.activity" :key="item.id">
+                    {{ new Date(item.at).toLocaleString('it-IT') }} · {{ item.action }} {{ item.detail }}
+                </p>
+                <p v-for="item in result.history?.entries" :key="item.id">
+                    {{ new Date(item.startedAt).toLocaleString('it-IT') }} · {{ item.release }} {{ item.outcome }}
+                </p>
+            </div>
+        </form>
+    </details>
+</template>

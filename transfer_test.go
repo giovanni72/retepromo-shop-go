@@ -291,6 +291,37 @@ func TestTransferNodes(t *testing.T) {
 	for _, row := range list {
 		if row.Domain == "other.test" {
 			found++
+			op := shops.Administration{Action: "check", Domain: row.Domain, Node: row.Node, Generation: row.Generation, Reference: row.Reference}
+			_, err = a.Administer(ctx, op, 1)
+			check(err)
+			op.Action = "history"
+			_, err = a.Administer(ctx, op, 1)
+			check(err)
+			op.Action = "storefront"
+			op.Next = "maintenance"
+			_, err = a.Administer(ctx, op, 1)
+			check(err)
+			op.Previous, op.Next = "maintenance", ""
+			_, err = a.Administer(ctx, op, 1)
+			check(err)
+			op.Action = "restart"
+			_, err = a.Administer(ctx, op, 1)
+			check(err)
+			op.Action = "backup"
+			backup, err := a.Administer(ctx, op, 1)
+			check(err)
+			if backup.Code == "" {
+				t.Fatal("backup mancante")
+			}
+			op.Action = "check"
+			op.Generation--
+			if _, err = a.Administer(ctx, op, 1); err == nil {
+				t.Fatal("generazione superata")
+			}
+			op.Node = "local"
+			if _, err = a.Administer(ctx, op, 1); err == nil {
+				t.Fatal("nodo errato")
+			}
 			if row.Node != "second" || row.Stale || row.Generation != 2 || row.Reference == "" {
 				t.Fatalf("inventario %+v", row)
 			}

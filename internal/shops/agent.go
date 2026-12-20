@@ -24,6 +24,7 @@ import (
 )
 
 type Command struct {
+	Admin                                *Administration
 	Approval                             *releaseagent.Proposal
 	Assistance                           *Assistance
 	Action, Domain, Reference, Operation string
@@ -32,6 +33,7 @@ type Command struct {
 	Store                                Store
 }
 type Reply struct {
+	Admin            *AdminResult
 	Inventory        []Listing
 	Archives         []ArchiveInfo
 	Resources        NodeResources
@@ -118,6 +120,8 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 	var result Reply
 	var err error
 	switch q.Action {
+	case "admin":
+		result.Admin, err = n.applyAdmin(ctx, q.Admin, q.Actor, q.Operation)
 	case "archives":
 		result.Archives, err = n.archives(ctx)
 	case "purge":

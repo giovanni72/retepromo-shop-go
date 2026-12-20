@@ -2,6 +2,7 @@ package shops
 
 import (
 	"app/internal/releaseagent"
+	"app/internal/shopmodules"
 	"app/internal/shops"
 	"app/models"
 	"app/services"
@@ -146,4 +147,40 @@ func (Directory) Index(r *web.Request) *web.Response {
 		return web.Abort(503)
 	}
 	return web.JSON(list).WithHeader("Cache-Control", "no-store")
+}
+
+type RemoteOperations struct{}
+
+func (RemoteOperations) Store(r *web.Request) *web.Response {
+	input, e := r.Bind[struct {
+		Password string
+		Command  shops.Administration
+	}]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	if len(input.Password) > 1024 {
+		return web.Abort(422)
+	}
+	user := models.CurrentUser(r)
+	if e = adminaccess.ConfirmOwner(r, user, input.Password); e != nil {
+		return web.Fail(e)
+	}
+	svc := services.From(r)
+	a := input.Command
+	if a.Action == "modules" {
+		if !shopmodules.ValidSelection(a.Add, a.Remove) {
+			return web.Abort(422)
+		}
+		for _, id := range a.Add {
+			if !(id == shopmodules.Stripe && svc.Network.StripeAvailable()) && !svc.CanShare(r, id) {
+				return web.Abort(422)
+			}
+		}
+	}
+	result, e := svc.Network.Administer(r, a, user.ID)
+	if e != nil {
+		return web.Invalid("domain", "Operazione non confermata. Controlla assegnazione, stato, parametri e storico prima di riprovare.")
+	}
+	return web.JSON(result).WithHeader("Cache-Control", "no-store")
 }
