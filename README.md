@@ -278,7 +278,19 @@ privata esterna. Il file `.env` passato al comando deve includere le stesse
 impostazioni dei servizi e il percorso assoluto `CATALOG_MEDIA_ROOT`.
 
 Usa `adopt` per registrare la prima release già migrata e verificata. Prepara
-il candidato in `releases/` con `stage --feed`. Ferma i servizi, le loro
+il candidato in `releases/` con `stage --feed`. Prima di fermare i servizi esegui, con lo stesso utente
+e PATH dell’attivazione, il controllo seguente. Se fallisce lascia il sito online.
+
+```sh
+"$RETEPROMO_RELEASE_WORK/shop-release" check-backup --env /percorso/config/negozio.env
+```
+
+Il supervisore lo esegue prima di chiudere il proxy. Controlla i privilegi
+di lettura, prova a esportare lo schema e verifica la disponibilità di
+pg_restore. Restano necessari il backup completo a servizi fermi e la sua
+verifica, perché il controllo online non prova la copia dei dati e dei media.
+
+Dopo il controllo ferma i servizi, le loro
 ripartenze e gli altri client che scrivono in PostgreSQL o nello storage durante
 l’operazione. Per selezionare la release, usa l’impronta `sha256` restituita da
 `verify-feed`. L’attivazione controlla che versione e sequenza siano successive

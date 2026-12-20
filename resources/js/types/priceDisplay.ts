@@ -5,7 +5,7 @@ export const priceDisplayOptions = [
 ];
 
 export function displayPrice(mode: string, english: boolean, net: string, gross: string) {
-    const excluded = net + (english ? ' + VAT' : ' + IVA');
+    const excluded = net + (english ? ' +\u00a0VAT' : ' +\u00a0IVA');
     const included = gross + (english ? ' incl. VAT' : ' IVA inclusa');
     if (mode === 'exclusive') return excluded;
     if (mode === 'both') return excluded + ' (' + included + ')';

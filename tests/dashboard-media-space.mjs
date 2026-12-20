@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const manifest = JSON.parse(await readFile('public/build/manifest.json', 'utf8'));
 const app = manifest['resources/js/app.ts'];
 const html = (dashboard) =>
-    `<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/build/${app.css[0]}"></head><body><script data-page="app" type="application/json">${JSON.stringify(dashboard)}</script><div id="app"></div><script type="module" src="/build/${app.file}"></script></body></html>`;
+    `<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width">${app.css.map((file) => `<link rel="stylesheet" href="/build/${file}">`).join('')}</head><body><script data-page="app" type="application/json">${JSON.stringify(dashboard)}</script><div id="app"></div><script type="module" src="/build/${app.file}"></script></body></html>`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
     for (const width of [375, 1440]) {
@@ -87,7 +87,7 @@ async function checkNetwork(width) {
     }));
     const shops = {
         component: 'Admin/Shops',
-        url: '/admin/shops',
+        url: '/admin/shops?tab=spazio',
         version: 'test',
         props: {
             admin: { name: 'Gestore', owner: true },
@@ -125,7 +125,7 @@ async function checkNetwork(width) {
         }
         return route.fulfill({ json: data });
     });
-    await page.goto('https://shop.test/admin/shops');
+    await page.goto('https://shop.test/admin/shops?tab=spazio');
     const panel = page.getByRole('region', { name: 'Spazio media dei negozi' });
     await panel.getByText('Quota superata', { exact: true }).waitFor();
     assert.deepEqual(batches, [20, 2]);
@@ -150,6 +150,7 @@ async function checkNetwork(width) {
     await panel.getByRole('button', { name: /Negozio 21/ }).click();
     await page.locator('article:focus').waitFor();
     assert.equal(await page.locator('article:focus').getAttribute('id'), 'shop-' + stores[21].reference);
+    assert.equal(new URL(page.url()).searchParams.get('negozio'), 'shop21.test');
     assert.deepEqual(errors, []);
     console.log('Network media OK', width);
     await page.close();

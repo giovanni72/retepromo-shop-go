@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import type { Store } from '../../composables/shopProvisioning';
 import Button from '../Button.vue';
+import Card from '../Card.vue';
 import { router } from '@inertiajs/vue3';
 defineProps<{ stores: Store[] }>();
 const store = ref<Store>();
@@ -27,7 +28,7 @@ async function save() {
         notice.value = restore.value
             ? 'Negozio ripristinato.'
             : 'Copia completata in deleted-backups/' + result.archive;
-        if (restore.value) router.visit('/admin/shops');
+        if (restore.value) router.visit(window.location.pathname + window.location.search);
     } catch (e) {
         notice.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
     } finally {
@@ -37,10 +38,14 @@ async function save() {
 }
 </script>
 <template>
-    <details class="rounded-xl border border-zinc-200 bg-white p-4 text-sm">
-        <summary class="cursor-pointer font-semibold">Backup e ripristino</summary>
+    <Card
+        title="Backup e ripristino manuale"
+        description="Copia completa di un negozio o ripristino da un archivio eliminato."
+        icon="layers"
+        class="text-sm"
+    >
         <form @submit.prevent="save">
-            <fieldset :disabled="busy" class="mt-4 grid max-w-xl gap-3">
+            <fieldset :disabled="busy" class="grid max-w-xl gap-3">
                 <label
                     >Operazione<select
                         v-model="restore"
@@ -92,11 +97,11 @@ async function save() {
                         required
                         class="form-field"
                 /></label>
-                <Button type="submit" :disabled="!restore && !store">{{
+                <Button type="submit" class="justify-self-start" :disabled="!restore && !store">{{
                     busy ? 'Operazione in corso…' : restore ? 'Ripristina negozio' : 'Crea backup'
                 }}</Button>
             </fieldset>
         </form>
-        <p class="mt-2 break-all" role="status">{{ notice }}</p>
-    </details>
+        <p v-if="notice" class="break-all" role="status">{{ notice }}</p>
+    </Card>
 </template>

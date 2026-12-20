@@ -20,7 +20,7 @@ const startingPrices = computed(() => {
     <div v-if="startingPrices.neutral" class="grid gap-3 sm:grid-cols-2">
         <div class="grid gap-1 rounded-2xl border border-zinc-200 bg-white p-4">
             <span class="text-xs text-zinc-600">{{ text('Neutro, a partire da', 'Plain, from') }}</span>
-            <strong class="text-2xl text-zinc-950 tabular-nums">{{
+            <strong class="text-xl text-zinc-950 tabular-nums">{{
                 priceText(startingPrices.neutral.net, startingPrices.neutral.amount)
             }}</strong>
             <span class="text-xs text-zinc-500"
@@ -29,7 +29,7 @@ const startingPrices = computed(() => {
         </div>
         <div v-if="startingPrices.printed" class="grid gap-1 rounded-2xl bg-zinc-900 p-4 text-white">
             <span class="text-xs text-zinc-300">{{ text('Con stampa, a partire da', 'Printed, from') }}</span>
-            <strong class="text-2xl tabular-nums">{{
+            <strong class="text-xl tabular-nums">{{
                 priceText(startingPrices.printed.net, startingPrices.printed.amount)
             }}</strong>
             <span class="text-xs text-zinc-400"

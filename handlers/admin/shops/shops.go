@@ -99,6 +99,12 @@ func (Activity) Index(r *web.Request) *web.Response {
 	return web.JSON(rows).WithHeader("Cache-Control", "no-store")
 }
 
+type Guide struct{}
+
+func (Guide) Show(*web.Request) *web.Response {
+	return inertia.Render("Admin/ShopGuide", inertia.Props{})
+}
+
 type Integrity struct{}
 
 func (Integrity) Index(r *web.Request) *web.Response {

@@ -118,9 +118,8 @@ async function submit() {
 }
 </script>
 <template>
-    <details class="mt-2" @toggle="!($event.target as HTMLDetailsElement).open && clear()">
-        <summary class="cursor-pointer font-medium">Gestione remota</summary>
-        <form class="mt-2 grid gap-2 rounded bg-zinc-50 p-3" @submit.prevent="submit">
+    <div>
+        <form class="grid gap-3" @submit.prevent="submit">
             <fieldset :disabled="busy" class="grid gap-2 sm:grid-cols-2">
                 <label
                     >Operazione<select v-model="action" class="form-field">
@@ -173,7 +172,9 @@ async function submit() {
                         required
                         class="form-field"
                 /></label>
-                <Button size="sm" type="submit" :disabled="busy">{{ busy ? 'Attendi…' : actions[action] }}</Button>
+                <Button size="sm" type="submit" class="justify-self-start" :disabled="busy">{{
+                    busy ? 'Attendi…' : actions[action]
+                }}</Button>
             </fieldset>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div v-if="result" class="break-all" role="status">
@@ -186,5 +187,5 @@ async function submit() {
                 </p>
             </div>
         </form>
-    </details>
+    </div>
 </template>

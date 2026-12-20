@@ -100,3 +100,25 @@ func CheckEmpty(ctx context.Context, conn *pgx.Conn) error {
 	}
 	return nil
 }
+
+// CheckBackupAccess checks the dump role while the application is still online.
+func CheckBackupAccess(ctx context.Context, address *url.URL) error {
+	conn, err := pgx.Connect(ctx, address.String())
+	if err != nil {
+		return errors.New("connessione al database del backup non riuscita")
+	}
+	defer conn.Close(ctx)
+	var missing string
+	err = conn.QueryRow(ctx, `SELECT coalesce(string_agg(format('%I.%I',n.nspname,c.relname),', ' ORDER BY n.nspname,c.relname),'')
+ FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+ WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+ AND c.relkind IN ('r','p','S') AND
+ (NOT has_schema_privilege(n.oid,'USAGE') OR NOT has_table_privilege(c.oid,'SELECT'))`).Scan(&missing)
+	if err != nil {
+		return errors.New("verifica dei permessi di backup non riuscita")
+	}
+	if missing != "" {
+		return errors.New("backup impossibile, manca l’accesso in lettura a " + missing)
+	}
+	return nil
+}

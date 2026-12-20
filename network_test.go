@@ -172,7 +172,15 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatal("perdita del lock non rilevata")
 	}
 	failed.Close()
-	check(deploymentdb.PostgresCommand(ctx, &reader, nil, io.Discard, "pg_dump", "--no-password", "--format=custom", "--table=public.managed_shops", "--table=public.managed_shop_history", "--table=public.managed_shop_history_id_seq"))
+	check(deploymentdb.CheckBackupAccess(ctx, u))
+	_, err = db.Exec(ctx, "REVOKE SELECT ON public.managed_operations FROM network_reader")
+	check(err)
+	if err := deploymentdb.CheckBackupAccess(ctx, &reader); err == nil || !strings.Contains(err.Error(), "public.managed_operations") {
+		t.Fatal("preflight senza permessi", err)
+	}
+	_, err = db.Exec(ctx, "GRANT SELECT ON public.managed_operations TO network_reader")
+	check(err)
+	check(deploymentdb.PostgresCommand(ctx, &reader, nil, io.Discard, "pg_dump", "--no-password", "--format=custom", "--table=public.managed_*"))
 	var writable bool
 	check(db.QueryRow(ctx, `SELECT has_table_privilege('network_reader','managed_shops','INSERT,UPDATE,DELETE') OR has_table_privilege('network_reader','managed_shop_history','INSERT,UPDATE,DELETE')`).Scan(&writable))
 	if writable {
@@ -674,6 +682,10 @@ func TestShopNetwork(t *testing.T) {
 	createdEntries := history("?outcome=created").Entries
 	if len(createdEntries) != 3 || createdEntries[0].Domain != assisted || createdEntries[0].Report.Applied != len(migrations.All) || createdEntries[0].Release == "" {
 		t.Fatal("creazione nello storico", createdEntries)
+	}
+	request("secondo.test", "/admin/shops/guide", nil, 404)
+	if !strings.Contains(request("central.test", "/admin/shops/guide", nil, 200), "Admin/ShopGuide") {
+		t.Fatal("guida SaaS assente")
 	}
 	page := request("central.test", "/admin/shops", nil, 200)
 	if strings.Contains(page, first) || strings.Contains(page, start.InitialPassword) {

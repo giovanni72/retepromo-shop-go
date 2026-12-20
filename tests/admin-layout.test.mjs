@@ -6,8 +6,16 @@ import { join, relative } from 'node:path';
 const root = new URL('../resources/js/', import.meta.url).pathname;
 const pagesDir = join(root, 'pages/Admin');
 
-// Standalone authentication pages do not mount AdminLayout.
-const outsideAdminLayout = ['Login', 'Support', 'ForgotPassword', 'ResetPassword', 'AssistedReset', 'Setup'];
+// Standalone pages do not mount AdminLayout.
+const outsideAdminLayout = [
+    'Login',
+    'Support',
+    'ForgotPassword',
+    'ResetPassword',
+    'AssistedReset',
+    'Setup',
+    'ShopGuide',
+];
 const moduleViews = ['Catalog/Customizations', 'Catalog/ProductCustomizations'];
 // Partials rendered inside another admin page.
 const partials = ['Taxes/TaxNav', 'Taxes/Zones', 'Taxes/Coverage'];

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
+import Card from '../Card.vue';
 type Event = { id: number; at: string; domain: string; actor: number; action: string; detail: string };
 const rows = ref<Event[]>([]);
 const domain = ref('');
@@ -34,14 +35,16 @@ async function load(append = false) {
         busy.value = false;
     }
 }
+onMounted(() => load());
 </script>
 <template>
-    <details
-        class="rounded-xl border border-zinc-200 bg-white p-4 text-sm"
-        @toggle="!loaded && ($event.target as HTMLDetailsElement).open && load()"
+    <Card
+        title="Storico operazioni SaaS"
+        description="Creazioni, assistenze, moduli, trasferimenti ed eliminazioni registrate dal centrale."
+        icon="list"
+        class="text-sm"
     >
-        <summary class="cursor-pointer font-semibold">Storico operazioni SaaS</summary>
-        <form class="my-4 flex flex-wrap gap-2" @submit.prevent="load()">
+        <form class="flex flex-wrap gap-2" @submit.prevent="load()">
             <input
                 v-model="domain"
                 class="form-field sm:max-w-sm"
@@ -63,6 +66,6 @@ async function load(append = false) {
             <span v-if="row.detail" class="text-zinc-600 md:col-span-4">{{ row.detail }}</span>
         </div>
         <p v-if="busy" role="status">Caricamento…</p>
-        <Button v-else-if="more" @click="load(true)">Operazioni precedenti</Button>
-    </details>
+        <Button v-else-if="more" class="w-fit" @click="load(true)">Operazioni precedenti</Button>
+    </Card>
 </template>

@@ -33,11 +33,11 @@ async function save() {
 }
 </script>
 <template>
-    <details class="border-t border-zinc-100 px-5 py-3" @toggle="password = ''">
-        <summary class="cursor-pointer font-medium" :class="store.storefront ? 'text-amber-800' : 'text-zinc-800'">
+    <div class="grid gap-3">
+        <p class="font-medium" :class="store.storefront ? 'text-amber-800' : 'text-zinc-900'">
             Vetrina · {{ labels[store.storefront] }}
-        </summary>
-        <form class="mt-3 grid gap-3" @submit.prevent="save">
+        </p>
+        <form class="grid gap-3" @submit.prevent="save">
             <p>
                 Durante la sospensione o la manutenzione la vetrina blocca le nuove richieste. Pannello, code e
                 notifiche Stripe restano operativi.
@@ -63,5 +63,5 @@ async function save() {
             </fieldset>
             <p v-if="error" role="alert">{{ error }}</p>
         </form>
-    </details>
+    </div>
 </template>

@@ -533,14 +533,13 @@ function choosePhoto(event: MouseEvent, url: string) {
             </form>
             <div class="grid gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 sm:p-5">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" aria-live="polite">
-                    <p v-if="price !== undefined" class="text-2xl font-semibold text-zinc-950 tabular-nums">
+                    <p v-if="price !== undefined" class="text-xl font-semibold text-zinc-950 tabular-nums">
                         <span v-if="axes.length && !variant" class="text-sm font-normal">{{
                             text('Da ', 'From ')
                         }}</span
-                        ><del
-                            v-if="original > price && !quantityUnit"
-                            class="mr-2 text-base font-normal text-zinc-500"
-                            >{{ priceText(variant?.original_net ?? product.original_net, original) }}</del
+                        ><del v-if="original > price && !quantityUnit" class="mr-2 text-sm font-normal text-zinc-500">{{
+                            priceText(variant?.original_net ?? product.original_net, original)
+                        }}</del
                         >{{ priceText(details.net, price) }}
                         <span v-if="!variant && product.from_quantity" class="text-sm font-normal">
                             {{ text('per', 'for') }} {{ product.from_quantity }} {{ text('pz', 'pcs') }}

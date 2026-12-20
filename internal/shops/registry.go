@@ -97,14 +97,23 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 		if _, err := tx.Exec(ctx, "UPDATE public.managed_transfers SET paused=true,updated_at=now() WHERE step<>'done' AND NOT paused"); err != nil {
 			return err
 		}
-		reader := pgx.Identifier{user}.Sanitize()
-		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_transfers,public.managed_nodes,public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning, public.managed_key_state,public.managed_activity TO "+reader); err != nil {
+		// Grant only registry objects owned by the provisioning role.
+		rows, err := tx.Query(ctx, `SELECT relname FROM pg_class
+            WHERE relnamespace='public'::regnamespace AND relowner=current_user::regrole
+            AND starts_with(relname,'managed_') AND relkind IN ('r','p','S') ORDER BY relname`)
+		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq,public.managed_activity_id_seq TO "+reader); err != nil {
+		names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `UPDATE public.managed_provisioning p SET state=CASE WHEN EXISTS(SELECT FROM public.managed_shops s WHERE s.domain=p.domain AND (p.shop_id IS NULL OR p.shop_id=s.id)) THEN 'completed' ELSE 'interrupted' END,finished_at=now() WHERE finished_at IS NULL`)
+		for _, name := range names {
+			if _, err := tx.Exec(ctx, "GRANT SELECT ON "+pgx.Identifier{"public", name}.Sanitize()+" TO "+pgx.Identifier{user}.Sanitize()); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, `UPDATE public.managed_provisioning p SET state=CASE WHEN EXISTS(SELECT FROM public.managed_shops s WHERE s.domain=p.domain AND (p.shop_id IS NULL OR p.shop_id=s.id)) THEN 'completed' ELSE 'interrupted' END,finished_at=now() WHERE finished_at IS NULL`)
 		return err
 	})
 }

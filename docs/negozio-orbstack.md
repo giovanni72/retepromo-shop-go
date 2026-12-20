@@ -269,9 +269,19 @@ di prova sacrificabili puoi usare `bin/shop-release-dev activate --skip-local-ba
 con gli stessi argomenti di attivazione. L’opzione è limitata al canale `preview`
 con `APP_URL=http://localhost:8000`. Restano attivi i controlli di firma, schema
 e disponibilità. Il comando standard e il supervisore continuano a richiedere
-il backup. Prima di usarli, verifica che il ruolo del backup possa leggere
-`public.managed_shops`, `public.managed_shop_history`, `public.managed_module_history`,
-`public.managed_registry_migrations`, `public.managed_provisioning`, `public.managed_activity`, `public.managed_activity_id_seq`, `public.managed_key_state` e le sequenze dei due storici.
+il backup. Prima di ogni fermo manuale, dalla directory
+`~/.local/share/rp-shop` verifica il nodo con i servizi ancora attivi.
+
+```sh
+export PATH="$PWD/pg-client/bin:/usr/lib/postgresql/17/bin:$PATH"
+bin/shop-release check-backup --env "$PWD/store.env" || exit 1
+```
+
+Anche il supervisore deve trovare gli stessi client PostgreSQL nel PATH.
+Il registro assegna SELECT al ruolo di lettura sulle tabelle e sequenze
+`public.managed_*` del ruolo di provisioning a ogni avvio, dopo le migrazioni.
+Per aggiornare da una versione precedente, concedi prima SELECT sugli oggetti
+mancanti segnalati dal controllo e ripetilo.
 
 Per i negozi gestiti la nuova versione richiede il backup prima delle migrazioni
 anche su localhost. L’eventuale eccezione locale `SHOPS_SKIP_LOCAL_BACKUP=true`

@@ -193,9 +193,9 @@ function cardPrice(product: CatalogCard) {
                                 class="block text-sm"
                                 >{{ priceText(product.original_net, product.original) }}</del
                             >
-                            <strong class="text-2xl font-bold text-zinc-900">{{ cardPrice(product) }}</strong>
-                            <template v-if="bestTier(product)">
-                                · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</template
+                            <strong class="text-lg font-bold text-zinc-900">{{ cardPrice(product) }}</strong>
+                            <span v-if="bestTier(product)" class="ml-1 inline-block text-sm whitespace-nowrap">
+                                · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</span
                             >
                         </span>
                         <span v-if="!product.available" class="text-xs text-zinc-600">{{
@@ -223,9 +223,9 @@ function cardPrice(product: CatalogCard) {
                             class="block text-sm"
                             >{{ priceText(product.original_net, product.original) }}</del
                         >
-                        <strong class="text-2xl font-bold text-zinc-900">{{ cardPrice(product) }}</strong>
-                        <template v-if="bestTier(product)">
-                            · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</template
+                        <strong class="text-lg font-bold text-zinc-900">{{ cardPrice(product) }}</strong>
+                        <span v-if="bestTier(product)" class="ml-1 inline-block text-sm whitespace-nowrap">
+                            · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</span
                         >
                     </span>
                     <span v-if="!product.available" class="text-xs text-zinc-600">{{
@@ -244,7 +244,7 @@ function cardPrice(product: CatalogCard) {
                         "
                     >
                         <dt class="text-xs text-zinc-600">{{ tier.quantity }} {{ text('pz', 'pcs') }}</dt>
-                        <dd class="font-bold">{{ priceText(tier.net_cents, tier.price_cents) }}</dd>
+                        <dd class="text-sm font-bold">{{ priceText(tier.net_cents, tier.price_cents) }}</dd>
                     </div>
                 </dl>
                 <span

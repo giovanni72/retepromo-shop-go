@@ -39,7 +39,7 @@ async function save() {
             contract: form.value,
             renew: renew.value,
         });
-        router.visit('/admin/shops', { preserveScroll: true });
+        router.visit(window.location.pathname + window.location.search, { preserveScroll: true });
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'Salvataggio non riuscito.';
     } finally {
@@ -49,12 +49,12 @@ async function save() {
 }
 </script>
 <template>
-    <details class="border-t border-zinc-100 px-5 py-3" @toggle="password = ''">
-        <summary class="cursor-pointer font-medium">
-            Cliente e piano · {{ store.contract.plan || 'Nessun piano' }} · {{ store.commercial || 'Da assegnare' }}
+    <div class="grid gap-3">
+        <p class="font-medium text-zinc-900">
+            {{ store.contract.plan || 'Nessun piano' }} · {{ store.commercial || 'Da assegnare' }}
             {{ store.contract.ends }}
-        </summary>
-        <p class="my-3 text-xs">
+        </p>
+        <p class="text-xs text-zinc-600">
             Creato il {{ new Date(store.createdAt).toLocaleDateString('it-IT') }}
             <span v-if="store.deliveredAt"
                 >· Fine allestimento rilevata il {{ new Date(store.deliveredAt).toLocaleDateString('it-IT') }}</span
@@ -154,5 +154,5 @@ async function save() {
             </fieldset>
             <p v-if="error" role="alert">{{ error }}</p>
         </form>
-    </details>
+    </div>
 </template>

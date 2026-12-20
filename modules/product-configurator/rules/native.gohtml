@@ -201,10 +201,10 @@
 {{define "examples"}}
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem;font-size:.75rem">
 {{with .Starting false}}<div style="border:1px solid #e4e4e7;border-radius:1rem;padding:1rem">
-{{$.Text "Neutro, a partire da" "Plain, from"}}<strong style="display:block;font-size:1.5rem">{{$.Price .NeutralNet .Neutral}}</strong>
+{{$.Text "Neutro, a partire da" "Plain, from"}}<strong style="display:block;font-size:1.25rem">{{$.Price .NeutralNet .Neutral}}</strong>
 {{$.Text "per" "for"}} {{.Quantity}} {{$.Text "pz" "pcs"}}</div>{{end}}
 {{with .Starting true}}<div style="background:#18181b;color:white;border-radius:1rem;padding:1rem">
-{{$.Text "Con stampa, a partire da" "Printed, from"}}<strong style="display:block;font-size:1.5rem">{{$.Price .PrintedNet .Printed}}</strong>
+{{$.Text "Con stampa, a partire da" "Printed, from"}}<strong style="display:block;font-size:1.25rem">{{$.Price .PrintedNet .Printed}}</strong>
 {{$.Text "per" "for"}} {{.Quantity}} {{$.Text "pz" "pcs"}}</div>{{end}}
 </div>
 {{end}}

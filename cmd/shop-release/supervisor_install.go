@@ -123,6 +123,9 @@ func (s *updateSupervisor) prepare(ctx context.Context, files string, proposal r
 	if err := request.checkActive(previous, selected, spec, public); err != nil {
 		return activation{}, err
 	}
+	if err := spec.checkBackup(ctx); err != nil {
+		return activation{}, err
+	}
 	if err := s.units.ready(ctx, previous.Active); err != nil {
 		return activation{}, err
 	}

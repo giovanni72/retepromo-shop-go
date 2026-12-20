@@ -13,6 +13,7 @@ const standalonePages = [
     'Admin/ResetPassword',
     'Admin/AssistedReset',
     'Admin/Setup',
+    'Admin/ShopGuide',
 ];
 
 if (typeof window !== 'undefined') installRecovery();

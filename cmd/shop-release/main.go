@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -21,6 +22,7 @@ const usage = `Uso:
   shop-release feed --sequence N --bundle FILE [--bundle FILE] --key PRIVATE.pem --output FILE [--channel stable]
   shop-release verify-feed --feed FILE --key PUBLIC.pem [--channel stable]
   shop-release adopt|activate|confirm-activation --root DIR --candidate DIR --env FILE --key PUBLIC.pem --feed FILE --expect SHA256 [--channel stable] [--timeout 1h]
+  shop-release check-backup --env FILE
   shop-release deployment-status|cancel-activation --root DIR
   shop-release first-install --root DIR --supervisor-root DIR --env FILE --archive FILE --feed FILE --expect SHA256 --key PUBLIC.pem --engine FILE --engine-expect SHA256 --engine-key PUBLIC.pem --launcher FILE [--apply]
   shop-release proxy-config --root DIR --env FILE --output DIR
@@ -54,6 +56,16 @@ func run(args []string) error {
 	flags.Usage = func() { fmt.Fprintln(flags.Output(), usage) }
 	keyPath := flags.String("key", "", "Chiave Ed25519 PEM")
 	switch args[0] {
+	case "check-backup":
+		env := flags.String("env", "", "Configurazione privata del servizio")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		spec, err := readDeploymentEnv(*env)
+		if err != nil {
+			return err
+		}
+		return spec.checkBackup(context.Background())
 	case "first-install":
 		return firstInstallCommand(args[1:], flags, keyPath)
 	case "install-guard":
