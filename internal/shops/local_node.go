@@ -73,6 +73,15 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	if !locked {
 		return Store{}, "", ErrTaken
 	}
+	if restore == nil || restore.Hold == "" {
+		var retained bool
+		if err = conn.QueryRow(ctx, `SELECT EXISTS(SELECT FROM public.managed_retained WHERE record->>'domain'=$1)`, domain).Scan(&retained); err != nil {
+			return Store{}, "", err
+		}
+		if retained {
+			return Store{}, "", ErrTaken
+		}
+	}
 	var taken bool
 	if err = conn.QueryRow(ctx, "SELECT EXISTS(SELECT FROM public.managed_shops WHERE domain=$1)", domain).Scan(&taken); err != nil {
 		return Store{}, "", err

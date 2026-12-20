@@ -20,6 +20,7 @@ import (
 
 type DomainRouter interface {
 	Has(string) bool
+	Assigned(string, string) bool
 	Check(context.Context, string, string) error
 	Switch(context.Context, string, string, string) error
 }
@@ -161,3 +162,19 @@ func (n *Network) ConfigureGateway(path, reload, addresses string) error {
 }
 
 func (n *Network) UseRouter(g DomainRouter) { n.gateway = g }
+
+// A move must not stop a shop if the gateway disagrees with the registry.
+func (g *Gateway) Assigned(domain, source string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	raw, e := os.ReadFile(g.Path)
+	if e != nil {
+		return false
+	}
+	key := "\n    " + domain + " "
+	count := strings.Count(string(raw), key)
+	if source == "" {
+		return count == 0
+	}
+	return count == 1 && g.Has(source) && strings.Contains(string(raw), key+g.Addresses[source]+";\n")
+}

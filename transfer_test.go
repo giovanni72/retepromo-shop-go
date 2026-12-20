@@ -4,6 +4,7 @@ import (
 	"app/internal/shops"
 	"bytes"
 	"context"
+	"errors"
 	"github.com/jackc/pgx/v5"
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -27,6 +29,7 @@ func TestTransferNodes(t *testing.T) {
 		}
 	}
 	var roots []string
+	var configs []*config.Env
 	start := func(dsn string) *shops.Network {
 		u, e := url.Parse(dsn)
 		check(e)
@@ -45,10 +48,16 @@ func TestTransferNodes(t *testing.T) {
 		env := config.NewEnv(map[string]string{"APP_ENV": "production", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC), "DATABASE_URL": dsn, "SHOPS_PROVISION_URL": u.String(), "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC), "SHOPS_ROOT": root, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"), "SHOPS_ISOLATION": os.Getenv("NETWORK_TEST_ISOLATION"), "RELEASE_PROXY_CONFIG": "test"})
 		n, e := shops.New(ctx, env, openShop)
 		check(e)
-		t.Cleanup(n.Close)
+		configs = append(configs, env)
 		return n
 	}
 	a, b := start(os.Getenv("NETWORK_SOURCE_URL")), start(os.Getenv("NETWORK_TARGET_URL"))
+	defer func() {
+		if a != nil {
+			a.Close()
+		}
+		b.Close()
+	}()
 	s, _, e := a.Create(ctx, shops.Store{Domain: "transfer.test", Name: "Prova", Email: "info@transfer.test"}, nil)
 	check(e)
 	const op = "transfer-test-001"
@@ -59,7 +68,11 @@ func TestTransferNodes(t *testing.T) {
 	}
 	closeA, e := a.Local().ListenAgent(ctx)
 	check(e)
-	defer closeA()
+	defer func() {
+		if closeA != nil {
+			closeA()
+		}
+	}()
 	closeB, e := b.Local().ListenAgent(ctx)
 	check(e)
 	defer closeB()
@@ -95,9 +108,11 @@ func TestTransferNodes(t *testing.T) {
 		t.Fatal("media")
 	}
 
-	target.Alias = "second"
+	transferSSH(t, target.Socket)
+	target = shops.Remote{Alias: "second"}
 	check(a.MonitorAgents(map[string]shops.Remote{"second": target}))
-	a.UseRouter(testRouter{})
+	router := &testRouter{}
+	a.UseRouter(router)
 	until := time.Now().Add(10 * time.Second)
 	for {
 		nodes, e := a.Nodes(ctx)
@@ -120,11 +135,33 @@ func TestTransferNodes(t *testing.T) {
 	if result.Code == "" || result.Store.NodeID != "local" {
 		t.Fatal("creazione")
 	}
+	router.fail.Store(true)
 	check(a.ScheduleMove(ctx, shops.Move{Source: "local", Target: "second", Actor: 1, Domain: "other.test"}))
 	until = time.Now().Add(35 * time.Second)
 	for {
 		rows, e := a.Moves(ctx)
 		check(e)
+		if len(rows) == 1 && rows[0].Paused && rows[0].Step == "route" && router.fail.CompareAndSwap(true, false) {
+			closeA()
+			closeA = nil
+			a.Close()
+			a, e = shops.New(ctx, configs[0], openShop)
+			check(e)
+			a.UseRouter(router)
+			check(a.MonitorAgents(map[string]shops.Remote{"second": target}))
+			closeA, e = a.Local().ListenAgent(ctx)
+			check(e)
+			for _, store := range a.Panel() {
+				if store.Domain == rows[0].Domain && store.Status != "unavailable" {
+					t.Fatal("riavvio origine")
+				}
+			}
+			if a.Local().Release(ctx, rows[0].Domain, rows[0].ID) == nil {
+				t.Fatal("origine riattivata dopo guasto")
+			}
+			check(a.ScheduleMove(ctx, shops.Move{ID: rows[0].ID, Actor: 1}))
+			continue
+		}
 		if len(rows) != 1 || rows[0].Paused || time.Now().After(until) {
 			t.Fatalf("trasferimento %v", rows)
 		}
@@ -133,10 +170,50 @@ func TestTransferNodes(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	if router.fail.Load() {
+		t.Fatal("guasto non simulato")
+	}
+	if _, _, err := a.Create(ctx, shops.Store{Domain: "other.test", Name: "Duplicato", Email: "info@other.test"}, nil); err == nil {
+		t.Fatal("dominio migrato riutilizzato")
+	}
+	var moved shops.Store
+	for _, store := range b.Panel() {
+		if store.Domain == "other.test" {
+			moved = store
+		}
+	}
+	if moved.ID == "" {
+		t.Fatal("destinazione assente")
+	}
+	check(os.WriteFile(filepath.Join(roots[1], moved.ID, "media", "after"), []byte("aggiornato"), 0600))
+	check(a.ScheduleMove(ctx, shops.Move{Source: "second", Target: "local", Actor: 1, Domain: moved.Domain}))
+	for {
+		rows, e := a.Moves(ctx)
+		check(e)
+		if len(rows) != 2 || rows[0].Paused || time.Now().After(until) {
+			t.Fatalf("rientro %v", rows)
+		}
+		if rows[0].Step == "done" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	after, e := os.ReadFile(filepath.Join(roots[0], moved.ID, "media", "after"))
+	check(e)
+	if string(after) != "aggiornato" {
+		t.Fatal("dati persi al rientro")
+	}
 }
 
-type testRouter struct{}
+type testRouter struct{ fail atomic.Bool }
 
-func (testRouter) Has(string) bool                                      { return true }
-func (testRouter) Check(context.Context, string, string) error          { return nil }
-func (testRouter) Switch(context.Context, string, string, string) error { return nil }
+func (*testRouter) Has(string) bool                             { return true }
+func (*testRouter) Check(context.Context, string, string) error { return nil }
+func (r *testRouter) Switch(context.Context, string, string, string) error {
+	if r.fail.Load() {
+		return errors.New("reload simulato")
+	}
+	return nil
+}
+
+func (*testRouter) Assigned(string, string) bool { return true }

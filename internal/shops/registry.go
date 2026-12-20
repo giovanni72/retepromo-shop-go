@@ -52,6 +52,8 @@ var registryMigrations = []string{
  INSERT INTO public.managed_placements SELECT domain,node_id FROM public.managed_shops;
  CREATE TABLE public.managed_transfers(id text PRIMARY KEY, domain text NOT NULL,source text NOT NULL REFERENCES public.managed_nodes(id),target text NOT NULL REFERENCES public.managed_nodes(id),actor bigint NOT NULL,step text NOT NULL,paused boolean NOT NULL DEFAULT false,started_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),CHECK(source<>target));
  CREATE UNIQUE INDEX managed_transfer_pending ON public.managed_transfers(domain) WHERE step<>'done';`,
+	`CREATE TABLE public.managed_retained(operation text PRIMARY KEY REFERENCES public.managed_operations(operation),resource text UNIQUE NOT NULL,record jsonb NOT NULL,retained_at timestamptz NOT NULL DEFAULT now());
+ CREATE INDEX managed_retained_domain ON public.managed_retained((record->>'domain'));`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

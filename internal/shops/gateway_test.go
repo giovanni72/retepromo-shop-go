@@ -13,7 +13,10 @@ func TestGatewaySwitch(t *testing.T) {
 	if e := os.WriteFile(path, []byte(start), 0600); e != nil {
 		t.Fatal(e)
 	}
-	g := Gateway{Path: path, Reload: "/usr/bin/false"}
+	g := Gateway{Addresses: map[string]string{"local": "10.1.1.1:443", "second": "10.1.1.2:443"}, Path: path, Reload: "/usr/bin/false"}
+	if !g.Assigned("a.test", "local") || g.Assigned("a.test", "second") || g.Assigned("a.test", "") || !g.Assigned("b.test", "") {
+		t.Fatal("preflight")
+	}
 	if g.update("a.test", "10.1.1.1:443", "10.1.1.2:443") == nil {
 		t.Fatal("reload")
 	}

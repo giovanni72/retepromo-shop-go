@@ -1,5 +1,11 @@
 # Gestire più reti e ripristinare un nodo
 
+Per il coordinamento da un unico pannello parti dal
+[registro VPS](#registro-dei-vps-nel-pannello-negozi), poi configura
+[agenti SSH](#agente-su-ssh-opzionale), [gateway](#gateway-condiviso) e
+[operazioni](#operazioni-dal-centrale). Il seguente piano statico resta
+disponibile per reti indipendenti e per inizializzare la mappa del gateway.
+
 I due strumenti si eseguono dalla radice del progetto. Per distribuirli
 compilare con `go build -o /percorso/bin/ ./cmd/network-plan ./cmd/network-recovery`.
 Non avviano servizi e non modificano la configurazione in uso.
@@ -221,12 +227,14 @@ Prima del blocco sospendere import, riconciliare gli ordini e verificare
 le code e i pagamenti. Dopo il cambio controllare le notifiche esterne
 prima di riprendere le attività. La copia è completa durante il fermo.
 Non è una replica continua. In caso di esito incerto non attivare altre copie.
-La copia sigillata rimane sul disco e impedisce il riuso del dominio su quel
-registro finché non viene archiviata separatamente.
+Dopo la verifica il coordinatore archivia automaticamente la copia sigillata.
+Il rientro richiede un nuovo trasferimento dal nodo che ha i dati aggiornati.
 
 Verifica con `bash scripts/test-transfer.sh` (Docker, PostgreSQL 17 e
 client PostgreSQL locali). Due cluster effimeri, radici e chiavi distinte,
-trasporto simulato sul filesystem locale. Il test esclude i VPS reali.
+client OpenSSH e binario shop-node su loopback con chiavi di prova.
+Il test esclude i VPS reali e simula il gateway. La prova del reload Nginx
+con backend distinti è in scripts/test-network-plan.sh.
 
 ## Agente su SSH (opzionale)
 
@@ -302,3 +310,37 @@ lo stato dei due nodi e correggi la causa prima di scegliere Riprendi. Dopo un
 riavvio del coordinatore le operazioni incomplete restano sospese. La modifica
 del gateway precede l'apertura della destinazione. Le funzioni di amministrazione
 locale di dettaglio restano nel registro tecnico che ospita il processo.
+
+## Conservazione e rientro
+
+La migrazione 15 aggiunge managed_retained. Dopo la conferma di attivazione
+il coordinatore salva i metadati originali, disabilita il login del ruolo,
+rinomina ruolo, database e directory con un nome retained_ derivato
+dall'operazione e libera l'assegnazione fisica. Il vecchio registro rifiuta
+la ricreazione ordinaria di quel dominio. La copia precedente rimane privata.
+Non riutilizzare i dati retained_ per riprendere la vendita. Per rientrare
+trasferisci dal nodo attualmente attivo, includendo così le modifiche successive.
+Le copie e gli archivi non scadono automaticamente. Controlla lo spazio,
+includi registro, chiavi e media nei backup e definisci una politica di
+conservazione prima dell'uso su dati reali.
+
+## Collaudo prima dell'attivazione
+
+| Prova | Verifica |
+| --- | --- |
+| scripts/test-transfer.sh | Cluster PostgreSQL 17 separati, firma errata, blocco riavvio, esclusione del nodo in svuotamento, arresto al guasto del gateway, riavvio del coordinatore, ripresa SSH, ritorno con media aggiornati |
+| scripts/test-shop-network.sh | Registro SaaS, accesso proprietario, moduli, catalogo tramite feed locale, backup e ripristino |
+| scripts/test-network-plan.sh | SNI e Host, rifiuto domini estranei, reload della mappa su Nginx isolato |
+| scripts/test-network-recovery.sh | Backup a freddo e ripristino PostgreSQL e media |
+
+Per la prova su VPS predisponi due ambienti di collaudo con registri e chiavi
+indipendenti, isolamento Linux attivo, identità SSH dedicate e gateway
+separato. Misura il fermo con un catalogo rappresentativo e verifica lo spazio
+di archiviazione prima e dopo il rientro. Con Stripe in modalità di prova,
+esegui un pagamento a cavallo del fermo, controlla il reinvio del webhook,
+un solo ordine e un solo addebito. Ferma il coordinatore e verifica dal
+gateway che un negozio remoto già attivo venda ancora. Interrompi una copia
+e verifica la ripresa. Prova separatamente l'aggiornamento firmato di un nodo
+pilota e il comportamento al rifiuto della release. Il test locale non
+certifica questi scenari di produzione. Non eseguire un cambio di release
+del coordinatore durante una migrazione in corso.

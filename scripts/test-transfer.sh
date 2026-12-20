@@ -5,9 +5,12 @@ if [[ -d /opt/homebrew/opt/libpq/bin ]]; then export PATH="/opt/homebrew/opt/lib
 export NETWORK_TEST_ISOLATION="${NETWORK_TEST_ISOLATION:-development}"
 export POSTGRES_PASSWORD
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
+work=$(mktemp -d)
 containers=()
-cleanup(){ for id in "${containers[@]}"; do docker stop -t 2 "$id" >/dev/null; done; }
+cleanup(){ rm -rf -- "$work"; for id in "${containers[@]}"; do docker stop -t 2 "$id" >/dev/null; done; }
 trap cleanup EXIT
+export NETWORK_TEST_AGENT="$work/shop-node"
+go build -o "$NETWORK_TEST_AGENT" ./cmd/shop-node
 for side in SOURCE TARGET; do
  id=$(docker run --rm -d -e POSTGRES_PASSWORD -e POSTGRES_DB=shop_network_test -p 127.0.0.1::5432 postgres:17-alpine)
  containers+=("$id")

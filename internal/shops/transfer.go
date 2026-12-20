@@ -1,9 +1,11 @@
 package shops
 
 import (
+	"app/internal/diskatomic"
 	"context"
 	"crypto/rand"
 	"github.com/jackc/pgx/v5"
+	"os"
 	"path/filepath"
 	"regexp"
 )
@@ -73,4 +75,75 @@ func (n LocalNode) Seal(ctx context.Context, domain, op string) error {
 		return ErrDomain
 	}
 	return nil
+}
+
+// Retain the old physical copy under a non-routable name. Only a sealed source
+// may be detached. A retry can finish after a rename or a lost commit response.
+func (n LocalNode) retain(ctx context.Context, domain, op string) error {
+	if !operationID.MatchString(op) {
+		return ErrDomain
+	}
+	n.management.RLock()
+	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
+	n.mu.RLock()
+	s, known := n.stores[domain]
+	active := n.sites[domain] != nil
+	n.mu.RUnlock()
+	if active || known && (s.hold != op || !identifier.MatchString(s.ID)) {
+		return ErrDomain
+	}
+	saved := "retained_" + provisionKey(op)[:32]
+	conn, e := pgx.Connect(ctx, n.provision.String())
+	if e != nil {
+		return e
+	}
+	defer conn.Close(context.Background())
+	e = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		var done bool
+		if err := tx.QueryRow(ctx, `SELECT finished_at IS NOT NULL FROM public.managed_operations WHERE operation=$1 AND sealed FOR UPDATE`, op).Scan(&done); err != nil {
+			return err
+		}
+		if done {
+			return nil
+		}
+		if !known {
+			return ErrDomain
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO public.managed_retained(operation,resource,record) SELECT $1,$2,to_jsonb(s) FROM public.managed_shops s WHERE hold=$1 AND id=$3 AND domain=$4`, op, saved, s.ID, domain)
+		if err != nil || tag.RowsAffected() != 1 {
+			return ErrDomain
+		}
+		id := pgx.Identifier{s.ID}.Sanitize()
+		name := pgx.Identifier{saved}.Sanitize()
+		for _, sql := range []string{"ALTER ROLE " + id + " NOLOGIN", "ALTER DATABASE " + id + " RENAME TO " + name, "ALTER ROLE " + id + " RENAME TO " + name} {
+			if _, err = tx.Exec(ctx, sql); err != nil {
+				return err
+			}
+		}
+		old, dst := filepath.Join(n.root, s.ID), filepath.Join(n.root, saved)
+		if privateDir(old) {
+			if err = diskatomic.RenameNew(old, dst); err != nil {
+				return err
+			}
+		} else if _, err = os.Lstat(old); !os.IsNotExist(err) || !privateDir(dst) {
+			return ErrDomain
+		}
+		if err = diskatomic.SyncDir(n.root); err != nil {
+			return err
+		}
+		tag, err = tx.Exec(ctx, `DELETE FROM public.managed_shops WHERE id=$1 AND hold=$2`, s.ID, op)
+		if err != nil || tag.RowsAffected() != 1 {
+			return ErrDomain
+		}
+		_, err = tx.Exec(ctx, `UPDATE public.managed_operations SET finished_at=now() WHERE operation=$1 AND sealed`, op)
+		return err
+	})
+	if e == nil && known {
+		n.mu.Lock()
+		delete(n.stores, domain)
+		delete(n.retries, domain)
+		n.mu.Unlock()
+	}
+	return e
 }

@@ -38,6 +38,7 @@ const labels: Record<string, string> = {
     route: 'Cambio dominio',
     activate: 'Attivazione',
     verify: 'Verifica finale',
+    retain: 'Archiviazione origine',
     done: 'Completato',
 };
 function edit(n: NodeInfo, domain = '') {
@@ -137,9 +138,7 @@ async function submit() {
                         variant="secondary"
                         size="sm"
                         :disabled="
-                            saving ||
-                            !node.online ||
-                            moves.some((m) => m.domain === domain && (m.step !== 'done' || m.source === node.id))
+                            saving || !node.online || moves.some((m) => m.domain === domain && m.step !== 'done')
                         "
                         @click="edit(node, domain)"
                         >Trasferisci</Button

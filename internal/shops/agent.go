@@ -202,6 +202,8 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 		err = n.receive(ctx, q.Ticket, q.Actor, r)
 	case "seal":
 		err = n.Seal(ctx, q.Domain, q.Operation)
+	case "retain":
+		err = n.retain(ctx, q.Domain, q.Operation)
 	case "release":
 		err = n.Release(ctx, q.Domain, q.Operation)
 	case "restart":

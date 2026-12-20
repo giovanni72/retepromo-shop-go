@@ -69,6 +69,9 @@ func (n *Network) ScheduleMove(ctx context.Context, m Move) error {
 		if d, e := Domain(m.Domain); e != nil || d != m.Domain || m.Source == m.Target || !n.gateway.Has(m.Source) || !n.gateway.Has(m.Target) {
 			return ErrDomain
 		}
+		if !n.gateway.Assigned(m.Domain, m.Source) {
+			return ErrDomain
+		}
 		if e = n.gateway.Check(ctx, m.Domain, m.Target); e != nil {
 			return e
 		}
@@ -139,6 +142,9 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 			if err != nil || dest.Release != src.Release || !maps.Equal(dest.Packages, src.Packages) || dest.FreeMiB < 3*src.SizeMiB {
 				return ErrCapacity
 			}
+			if !n.gateway.Assigned(m.Domain, m.Source) {
+				return ErrDomain
+			}
 			if e = n.gateway.Check(ctx, m.Domain, m.Target); e != nil {
 				return e
 			}
@@ -194,6 +200,13 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 			if e != nil {
 				return e
 			}
+			next = "retain"
+		case "retain":
+			state, err := call(b, "state")
+			if err != nil || !state.Active {
+				return ErrNode
+			}
+			_, e = call(a, "retain")
 			next = "done"
 		default:
 			return ErrNode
@@ -320,6 +333,9 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	id, e := n.Choose(ctx, d, want, s.Modules)
 	if e != nil {
 		return result, e
+	}
+	if !n.gateway.Assigned(d, "") {
+		return result, ErrTaken
 	}
 	if e = n.gateway.Check(ctx, d, id); e != nil {
 		return result, e
