@@ -33,25 +33,26 @@ type Command struct {
 	Store                                Store
 }
 type Reply struct {
-	Backups          []BackupReport
-	Admin            *AdminResult
-	Inventory        []Listing
-	Archives         []ArchiveInfo
-	Resources        NodeResources
-	Approval         *releaseagent.Proposal
-	Packages         map[string]string
-	SizeMiB          uint64
-	Created          Store
-	Known            bool
-	Hold             string
-	Active           bool
-	Budget, MaxShops int
-	OK               bool
-	Ticket           Ticket
-	Stores           []Store
-	Release          string
-	FreeMiB          uint64
-	Code             string
+	Connections, ConnectionLimit int
+	Backups                      []BackupReport
+	Admin                        *AdminResult
+	Inventory                    []Listing
+	Archives                     []ArchiveInfo
+	Resources                    NodeResources
+	Approval                     *releaseagent.Proposal
+	Packages                     map[string]string
+	SizeMiB                      uint64
+	Created                      Store
+	Known                        bool
+	Hold                         string
+	Active                       bool
+	Budget, MaxShops             int
+	OK                           bool
+	Ticket                       Ticket
+	Stores                       []Store
+	Release                      string
+	FreeMiB                      uint64
+	Code                         string
 }
 
 var ErrNode = errors.New("operazione nodo non confermata")
@@ -205,6 +206,9 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 		result.Release = n.release
 		result.Stores = n.Panel()
 		if q.Action == "status" {
+			probe, cancel := context.WithTimeout(ctx, time.Second)
+			_ = n.registry.QueryRow(probe, "SELECT count(*), current_setting('max_connections')::int FROM pg_stat_activity WHERE backend_type='client backend'").Scan(&result.Connections, &result.ConnectionLimit)
+			cancel()
 			result.Inventory = n.listings(ctx, result.Stores)
 			result.Backups, _ = n.backupReports(ctx)
 		}

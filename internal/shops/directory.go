@@ -10,6 +10,7 @@ import (
 )
 
 type Listing struct {
+	Load       *ShopLoad         `json:"load"`
 	Revision   int64             `json:"revision"`
 	Domain     string            `json:"domain"`
 	Name       string            `json:"name"`
@@ -56,6 +57,11 @@ func (n *Network) listings(ctx context.Context, stores []Store) []Listing {
 		if b, ok := last[s.Domain]; ok {
 			l.Backup = &b
 		}
+		n.mu.RLock()
+		if site := n.sites[s.Domain]; site != nil && n.stores[s.Domain].Reference == s.Reference {
+			l.Load = site.load
+		}
+		n.mu.RUnlock()
 		list = append(list, l)
 	}
 	return list

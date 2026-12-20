@@ -85,6 +85,7 @@ type Store struct {
 }
 
 type Instance struct {
+	load         *ShopLoad
 	health       healthSample
 	BindActivity func(func(int64, string))
 	Prepare      func(context.Context) error
@@ -332,6 +333,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	n.tasks.Go(n.monitorHealth)
 	if async {
 		n.tasks.Go(boot)
+		n.tasks.Go(n.monitorQueues)
 	} else {
 		boot()
 	}

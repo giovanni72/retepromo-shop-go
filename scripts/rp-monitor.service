@@ -1,0 +1,11 @@
+[Unit]
+Description=Controllo periodico del nodo RetePromo
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/rp-shop
+EnvironmentFile=-%h/.local/share/rp-shop/monitor.env
+ExecStart=/usr/bin/python3 -I bin/monitor_fleet.py
+TimeoutStartSec=55
+UMask=0077
+NoNewPrivileges=true

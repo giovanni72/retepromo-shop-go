@@ -1,0 +1,10 @@
+[Unit]
+Description=Monitor RetePromo ogni minuto
+
+[Timer]
+OnStartupSec=10
+OnUnitInactiveSec=60
+AccuracySec=3
+
+[Install]
+WantedBy=timers.target

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/crypt"
 	"image"
 	"image/png"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -92,7 +93,11 @@ func TestTransferNodes(t *testing.T) {
 	}()
 	closeB, e := b.Local().ListenAgent(ctx)
 	check(e)
-	defer closeB()
+	defer func() {
+		if closeB != nil {
+			closeB()
+		}
+	}()
 	source := shops.Remote{Socket: filepath.Join(roots[0], "control.sock")}
 	target := shops.Remote{Socket: filepath.Join(roots[1], "control.sock")}
 	var data bytes.Buffer
@@ -242,6 +247,18 @@ func TestTransferNodes(t *testing.T) {
 			closeA()
 			closeA = nil
 			a.Close()
+			a = nil
+			closeB()
+			if _, err := target.Call(ctx, shops.Command{Action: "status"}, nil, nil); err == nil {
+				t.Fatal("agente ancora disponibile")
+			}
+			response := httptest.NewRecorder()
+			b.Handler(nil).ServeHTTP(response, httptest.NewRequest("GET", "http://transfer.test/health/ready", nil))
+			if response.Code != 200 {
+				t.Fatal("negozio senza centrale e agente", response.Code)
+			}
+			closeB, e = b.Local().ListenAgent(ctx)
+			check(e)
 			a, e = shops.New(ctx, configs[0], openShop)
 			check(e)
 			a.UseRouter(router)

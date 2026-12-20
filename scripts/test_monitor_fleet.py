@@ -1,0 +1,39 @@
+import unittest
+from unittest.mock import patch
+import monitor_fleet as m
+
+
+class Monitor(unittest.TestCase):
+    @patch.object(m, "send")
+    @patch.object(m, "agent")
+    @patch.object(m, "probe")
+    def test_outages(self, probe, agent, send):
+        cfg = {"node":"n", "http":{x:[x] for x in ("central","gateway","remote")}}
+        state = {}
+        agent.return_value = dict(ConnectionLimit=20, Connections=3, FreeMiB=3000, Inventory=[])
+        probe.side_effect = lambda name: (1, 50) if name != "central" else self.fail_http()
+        for _ in range(2):
+            alarms = m.inspect(cfg, state, 10)
+            self.assertEqual(alarms, {"http/central"})
+            m.update(state, "n", alarms)
+        send.assert_called_once()
+        probe.side_effect = None
+        probe.return_value = (2, None)
+        send.side_effect = OSError()
+        m.update(state, "n", m.inspect(cfg, state, 20))
+        self.assertTrue(state["pending"])
+        send.side_effect = None
+        m.update(state, "n", set())
+        self.assertFalse(state["pending"])
+        agent.side_effect = OSError()
+        self.assertEqual(m.inspect(cfg, state, 30), {"agente"})
+        agent.side_effect = None
+        agent.return_value.update(Connections=18, FreeMiB=2500, Backups=[],
+                                  Inventory=[dict(domain="shop", load=None)])
+        cfg["vault"] = True
+        probe.return_value = (2000, 7)
+        self.assertTrue({"latenza/gateway","certificato/remote","disco","postgres","campione/shop",
+                         "backup/shop/full"} <= m.inspect(cfg, state, 4010))
+
+    def fail_http(self):
+        raise OSError()

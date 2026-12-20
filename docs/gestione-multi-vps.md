@@ -104,3 +104,40 @@ registro PostgreSQL temporaneo con controllo di doppia esecuzione.
 scripts/test-network-recovery.sh ha avviato il cluster ricostruito e
 verificato ordine e media in un container isolato. Non è stato eseguito
 un ripristino completo dei dati della preview o un invio SFTP reale.
+
+## 4. Monitoraggio e continuità
+
+Su ogni nodo installare scripts/monitor_fleet.py in ~/.local/share/rp-shop/bin
+e le due unità scripts/rp-monitor.* in ~/.config/systemd/user. Nella radice
+rp-shop creare monitor.json privato, ad esempio
+
+```json
+{"node":"ubuntu","http":{"gateway":["http://127.0.0.1:8000/health/ready","localhost:8000"]},"vault":false}
+```
+
+Eseguire `systemctl --user daemon-reload` e `systemctl --user enable --now rp-monitor.timer`.
+Includere gli host pubblici tramite gateway e un accesso diretto per nodo.
+Aggiornare i test diretti dopo ogni trasferimento. Per TLS usare URL HTTPS
+con hostname reale e CA attendibile. Soglie predefinite ms 1500, tls_days 15,
+jobs 100, min_mib 2048. Segnalati anche errori job nelle ultime 24 ore,
+campioni mancanti da oltre 180 s, connessioni PostgreSQL dall'85% e
+proiezione lineare di esaurimento entro 7 giorni su 1–24 ore di storico.
+La coda comprende anche lavori differiti. Con vault attivo verifiche attese
+entro 2, 7 e 26 ore per registro, database e completo.
+
+Transizioni su journal, stato e latenze in monitor-state.json. In caso di
+errore di invio si ritenta al ciclo successivo con lo stato corrente.
+Un solo canale in monitor.env (0600), in ordine di precedenza SMTP_HOST
+con SMTP_USER, SMTP_PASSWORD, MAIL_FROM, MAIL_TO via TLS implicito,
+WEBHOOK HTTPS JSON con campo text oppure TELEGRAM_TOKEN e TELEGRAM_CHAT.
+Senza configurazione resta locale. Verificare anche la freschezza di at
+da un sistema indipendente per rilevare la perdita dell'intera VM.
+
+Audit. Test Python con guasti simulati, deduplicazione, retry e rientro,
+test Go e vet mirati, scripts/test-transfer.sh con cluster temporanei.
+Durante un guasto di instradamento abbiamo chiuso centrale e socket agente
+del secondo nodo. Il negozio già assegnato ha risposto 200 direttamente,
+poi il trasferimento sospeso è ripreso dopo il riavvio. Questo test non
+garantisce la raggiungibilità pubblica se cade il gateway. Nessun arresto
+del DB della preview, nessun invio esterno. TLS e saturazione PostgreSQL
+sono stati simulati nel test Python.
