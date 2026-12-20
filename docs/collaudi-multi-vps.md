@@ -471,3 +471,31 @@ un risultato verificabile prima di passare alla successiva.
    Simulare ordini e webhook di pagamento in modalità test durante la copia.
    Verificare un solo ordine, un solo addebito di prova e nessuna scrittura
    simultanea. L'eventuale acquisto di VPS resta una decisione separata.
+
+## Preview 219 e 220 su OrbStack, 20 dicembre 2026
+
+Le prime cinque priorità della 218 sono descritte nella
+[guida di gestione](gestione-multi-vps.md). Audit e push separati su main
+senza tag, nell'ordine ec7f29c, 1d4914c, 29729bd, 08e1451 e 9aa30be.
+Attivazione coordinata della 219 firmata dopo le cinque verifiche.
+Il controllo automatico ha rifiutato il trasferimento dei dump del
+container alla VM. I sei dump del centrale restano nel container
+global_postgres in /tmp/rp-shop-pre219. Cinque dump su rp-node2, in
+snapshots/pre219. Verificati gli indici con pg_restore -l. Snapshot locali
+dei file e media sui due nodi. Sono copie temporanee sullo stesso Mac.
+
+- Entrambi i processi 219 con impronta SHA-256
+  f9469bbea62e8461bd5d567166f3abc7c0844f5aa4edd8769aaae79c91abec51.
+  Migrazioni registro 20 e 21 applicate in avvio, nessun trasferimento pendente.
+- Home e readiness 200 sul centrale e sulle due vetrine. Host remoto
+  sulla porta privata del centrale 421 e sul secondo nodo 200.
+- Timer rp-monitor attivi sulle due VM con notifiche solo locali.
+  Primo giro senza allarmi. Inizialmente il dato remoto di carico è nullo
+  fino alla prima raccolta e alla sincronizzazione dell'agente.
+- In Chrome sulla 8000, due nodi operativi, nessun trasferimento proposto.
+  Ricerca collaudo-vps da 2 di 2 a 1 di 2, poi ripristino 2 di 2.
+  Gestione remota visibile, letture DB 14,11 e 21,87 MiB, nessun lavoro
+  fallito. Operazioni che modificano i negozi provate solo in isolamento.
+- Riscontrata la dicitura “1 richieste”. Per la 220 etichette prima del
+  numero su tutti i contatori di carico. Ripetuti check, types:check,
+  36 test JS e compilazione SSR. Nessuna modifica allo schema nella 220.

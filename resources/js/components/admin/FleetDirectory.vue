@@ -140,13 +140,13 @@ const date = (v: string | null) => (v && !v.startsWith('0001') ? new Date(v).toL
             </div>
             <div v-if="r.load" class="mt-2 text-sm text-zinc-600">
                 <p v-if="!r.load.end.startsWith('0001')">
-                    Traffico in 30 s · {{ r.load.requests }} richieste · {{ r.load.rejected }} rifiutate · P95
+                    Traffico in 30 s · Richieste {{ r.load.requests }} · Rifiutate {{ r.load.rejected }} · P95
                     {{ r.load.requests ? (r.load.p95 / 1000).toFixed(1) + ' ms' : '—' }} · {{ date(r.load.end) }}
                 </p>
                 <p>
-                    Database {{ mib(r.load.database) }} · {{ r.load.connections }} connessioni ·
-                    {{ r.load.jobs }} lavori in coda · {{ r.load.imports }} importazioni · Ultime 24 ore ·
-                    {{ r.load.orders }} ordini e {{ r.load.failed }} lavori falliti · {{ date(r.load.at) }}
+                    Database {{ mib(r.load.database) }} · Connessioni {{ r.load.connections }} · Lavori in coda
+                    {{ r.load.jobs }} · Importazioni {{ r.load.imports }} · Ultime 24 ore · Ordini {{ r.load.orders }} ·
+                    Lavori falliti {{ r.load.failed }} · {{ date(r.load.at) }}
                 </p>
             </div>
             <RemoteShop
