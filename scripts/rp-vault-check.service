@@ -1,0 +1,9 @@
+[Unit]
+Description=Verifica periodica delle copie RetePromo
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/share/rp-shop/bin/check-vault.sh
+TimeoutStartSec=4h
+UMask=0077
+NoNewPrivileges=true

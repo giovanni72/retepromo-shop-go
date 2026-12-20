@@ -77,6 +77,14 @@ func TestRegistryVault(t *testing.T) {
 	if len(rows) != 1 || rows[0].Verified == nil || rows[0].Bytes <= 0 {
 		t.Fatal(rows)
 	}
+	if !n.missingFull("solo.test") {
+		t.Fatal("primo completo assente")
+	}
+	_, err = pool.Exec(ctx, "INSERT INTO managed_backups(domain,kind,started_at) VALUES('solo.test','full',now())")
+	check(err)
+	if n.missingFull("solo.test") {
+		t.Fatal("secondo completo non richiesto")
+	}
 	var count int
 	check(pool.QueryRow(ctx, "SELECT count(*) FROM managed_activity WHERE action='Backup verificato' AND domain='@registry'").Scan(&count))
 	if count != 1 {

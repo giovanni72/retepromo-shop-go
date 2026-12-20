@@ -131,7 +131,9 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	defer cancel()
 	tag, err := n.registry.Exec(ctx, `INSERT INTO managed_backups(domain,kind,started_at) VALUES($1,$2,now())
  ON CONFLICT(domain,kind) DO UPDATE SET started_at=now(),finished_at=NULL
- WHERE managed_backups.started_at<now()-$3*interval '1 second'`, s.Domain, kind, interval.Seconds())
+ WHERE managed_backups.started_at<now()-$3*interval '1 second'
+ OR (managed_backups.finished_at IS NOT NULL AND managed_backups.finished_at<now()-interval '15 minutes'
+ AND (managed_backups.verified_at IS NULL OR managed_backups.verified_at<managed_backups.started_at))`, s.Domain, kind, interval.Seconds())
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}
@@ -155,7 +157,15 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	}
 	return e
 }
-func (n *Network) monitorVault(v vault) {
+func (n *Network) missingFull(domain string) bool {
+	ctx, cancel := context.WithTimeout(n.life, time.Second)
+	defer cancel()
+	var missing bool
+	err := n.registry.QueryRow(ctx, "SELECT NOT EXISTS(SELECT FROM managed_backups WHERE domain=$1 AND kind='full')", domain).Scan(&missing)
+	return err == nil && missing
+}
+
+func (n *Network) monitorVault(v vault, initial bool) {
 	if !v.valid() {
 		slog.Error("Configurazione backup di rete non valida")
 		return
@@ -190,7 +200,7 @@ func (n *Network) monitorVault(v vault) {
 					continue
 				}
 				run(s, "database", 6*time.Hour)
-				if now.UTC().Hour() == 2 && time.Now().UTC().Hour() == 2 {
+				if initial && n.missingFull(s.Domain) || now.UTC().Hour() == 2 && time.Now().UTC().Hour() == 2 {
 					run(s, "full", 23*time.Hour)
 				}
 			}

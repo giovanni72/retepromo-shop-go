@@ -172,3 +172,5 @@ Verificati campioni scaduti o mancanti, dominio in movimento, passaggio
 JSON e assenza di suggerimento per il solo carico con un negozio per nodo.
 Superati test di piazzamento, 36 test JS, check, types:check e build SSR.
 Superati anche go test ./..., go vet ./... e scripts/test-transfer.sh con cluster isolati.
+
+Per il [profilo a una VPS e la continuità su OrbStack](orbstack-continuita.md) consultare la guida del laboratorio.
