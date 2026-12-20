@@ -71,7 +71,7 @@ func TestStripeRefundUsesKnownIntentAmountAndIdempotencyKey(t *testing.T) {
 	if err != nil || list.More || len(list.Items) != 0 {
 		t.Fatalf("unexpected discovery result %+v, %v", list, err)
 	}
-	pending, err := gateway.CreateRefund(t.Context(), "pi_fixture", 2440, "refund-fixture")
+	pending, err := gateway.CreateRefund(t.Context(), "pi_fixture", 2440, "EUR", "refund-fixture")
 	if err != nil || pending.State != paymentgateways.RefundPending {
 		t.Fatalf("unexpected refund result %+v, %v", pending, err)
 	}

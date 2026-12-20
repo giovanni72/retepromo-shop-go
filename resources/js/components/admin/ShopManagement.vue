@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PayPalSettings from './PayPalSettings.vue';
 import Alert from '../Alert.vue';
 import { computed, ref, watch } from 'vue';
 import Button from '../Button.vue';
@@ -8,6 +9,9 @@ type State = {
     modules: string[];
     revision: number;
     stripeConfigured: boolean;
+    paypalConfigured?: boolean;
+    paypalUnavailable?: boolean;
+    paypalPackageBlocked?: boolean;
     stripeUnavailable?: boolean;
     stripePackageBlocked?: boolean;
 };
@@ -37,11 +41,37 @@ function moduleStatus(id: string) {
     if (!props.available.includes(id)) return assigned ? 'Assegnato · non disponibile' : 'Non disponibile';
     if (!assigned) return 'Inattivo';
     if (props.store.status === 'unavailable') return 'Assegnato';
+    if (id === 'payment-paypal' && (props.store.paypalUnavailable || props.store.paypalPackageBlocked))
+        return 'Non operativo';
     if (id === 'stripe' && props.store.stripeUnavailable) return 'Non operativo';
     return 'Attivo';
 }
 const names = (ids: string[]) => ids.map((id) => props.labels[id] ?? id).join(', ');
 const rotate = ref(false);
+const paypalSettings = ref<InstanceType<typeof PayPalSettings>>();
+const paypalReady = computed(() => paypalSettings.value?.ready ?? true);
+const needsPaypal = computed(() => !!paypalSettings.value?.credentials);
+async function verifyPaypal() {
+    if (busy.value || !paypalReady.value || !password.value) return;
+    busy.value = true;
+    error.value = '';
+    const { domain, reference, revision } = props.store;
+    try {
+        await jsonRequest('/admin/shops/modules', 'post', {
+            domain,
+            reference,
+            revision,
+            password: password.value,
+            verifyPaypal: true,
+            paypal: paypalSettings.value?.credentials,
+        });
+        paypalSettings.value?.verified();
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Verifica non riuscita.';
+    } finally {
+        busy.value = false;
+    }
+}
 const needsKeys = computed(() => selected.value.includes('stripe') && (!props.store.stripeConfigured || rotate.value));
 const emptyKeys = () => ({ account: '', secret: '', webhook: '', publishable: '' });
 const keys = ref(emptyKeys());
@@ -106,7 +136,7 @@ function close() {
     error.value = '';
 }
 async function submit() {
-    if (!action.value || busy.value || (action.value === 'modules' && !keysReady.value)) return;
+    if (!action.value || busy.value || (action.value === 'modules' && (!keysReady.value || !paypalReady.value))) return;
     busy.value = true;
     error.value = '';
     notice.value = '';
@@ -120,6 +150,7 @@ async function submit() {
                 remove: remove.value,
                 revision: props.store.revision,
                 stripe: needsKeys.value ? keys.value : undefined,
+                paypal: paypalSettings.value?.credentials,
             });
             emit('assigned', response);
             notice.value =
@@ -195,6 +226,14 @@ async function submit() {
                         {{ moduleStatus(id) }}
                     </span></label
                 >
+                <PayPalSettings
+                    v-if="selected.includes('payment-paypal')"
+                    ref="paypalSettings"
+                    :store="store"
+                    :busy="busy"
+                    :can-verify="!!password"
+                    @verify="verifyPaypal"
+                />
                 <div v-if="selected.includes('stripe')" class="grid min-w-0 gap-2 rounded-lg bg-zinc-50 p-3">
                     <p class="text-xs">
                         Usa un account dedicato a questo negozio. Configura il webhook su
@@ -281,7 +320,7 @@ async function submit() {
                         </p>
                         <p v-if="row.added.length">Attivati · {{ names(row.added) }}</p>
                         <p v-if="row.removed.length">Disattivati · {{ names(row.removed) }}</p>
-                        <p v-if="row.credentialsChanged">Credenziali Stripe salvate</p>
+                        <p v-if="row.credentialsChanged">Credenziali di pagamento salvate</p>
                     </div>
                     <Button v-if="more" size="sm" variant="text" @click="loadHistory(history[history.length - 1].id)"
                         >Precedenti</Button
@@ -341,7 +380,13 @@ async function submit() {
                     v-if="action === 'modules'"
                     size="sm"
                     type="submit"
-                    :disabled="busy || !keysReady || (!add.length && !remove.length && !needsKeys) || !password"
+                    :disabled="
+                        busy ||
+                        !keysReady ||
+                        !paypalReady ||
+                        (!add.length && !remove.length && !needsKeys && !needsPaypal) ||
+                        !password
+                    "
                     >{{ busy ? 'Salvataggio…' : 'Salva modifiche' }}</Button
                 >
                 <Button

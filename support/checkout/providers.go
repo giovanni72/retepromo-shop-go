@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/internal/shopmodules"
 	"app/services"
 	"app/support/fiscal"
 )
@@ -31,6 +32,9 @@ func RegisterPaymentMethods(ctx context.Context) error {
 			names := Methods.WhereEq("kind", OnlineCheckout)
 			name := "Pagamento online (" + provider + ")"
 			nameEN := "Online payment (" + provider + ")"
+			if provider == shopmodules.PayPal {
+				name, nameEN = "PayPal", "PayPal"
+			}
 			for suffix := 2; ; suffix++ {
 				exists, err := names.WhereEq("name", name).Exists(ctx)
 				if err != nil {

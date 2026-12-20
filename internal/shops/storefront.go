@@ -16,7 +16,7 @@ func serviceRequest(r *http.Request) bool {
 		return true
 	}
 	if r.Method == http.MethodPost {
-		return p == "/api/payments/stripe/webhook"
+		return p == "/api/payments/stripe/webhook" || p == "/api/payments/payment-paypal/webhook"
 	}
 	return (r.Method == http.MethodGet || r.Method == http.MethodHead) && (strings.HasPrefix(p, "/build/") || p == "/health/live")
 }

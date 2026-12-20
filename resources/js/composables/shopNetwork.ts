@@ -94,6 +94,8 @@ export function storeIssues(store: Store): Issue[] {
     const issues: Issue[] = [];
     if (store.status === 'unavailable') issues.push({ tone: 'error', text: 'Negozio non disponibile' });
     if (store.database.failure) issues.push({ tone: 'error', text: 'Aggiornamento database non riuscito' });
+    if (store.paypalPackageBlocked || store.paypalUnavailable)
+        issues.push({ tone: 'error', text: 'PayPal non operativo' });
     if (store.stripePackageBlocked || store.stripeUnavailable)
         issues.push({ tone: 'error', text: 'Stripe non operativo' });
     issues.push(...contractIssue(store.commercial));

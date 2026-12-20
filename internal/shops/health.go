@@ -7,8 +7,8 @@ import (
 )
 
 type healthSample struct {
-	at                    string
-	smtp, stripe, blocked bool
+	at                                           string
+	smtp, stripe, blocked, paypal, paypalBlocked bool
 }
 
 func (n *Network) Refresh(ctx context.Context, s Store) (Store, error) {
@@ -26,6 +26,10 @@ func (n *Network) Refresh(ctx context.Context, s Store) (Store, error) {
 	defer cancel()
 	if site.SMTPReady != nil {
 		s.SMTPReady = site.SMTPReady(ctx)
+	}
+	if site.paypalClient != nil {
+		s.PayPalUnavailable = site.paypalClient.Ready(ctx) != nil
+		s.PayPalPackageBlocked = site.paypalClient.PackageBlocked()
 	}
 	if site.stripeClient != nil {
 		s.StripeUnavailable = site.stripeClient.Ready(ctx) != nil
@@ -52,7 +56,7 @@ func (n *Network) Refresh(ctx context.Context, s Store) (Store, error) {
 	if n.sites[s.Domain] != site || s.Revision != live.Revision {
 		return Store{}, ErrDomain
 	}
-	site.health = healthSample{s.HealthAt, s.SMTPReady, s.StripeUnavailable, s.StripePackageBlocked}
+	site.health = healthSample{s.HealthAt, s.SMTPReady, s.StripeUnavailable, s.StripePackageBlocked, s.PayPalUnavailable, s.PayPalPackageBlocked}
 	return s, nil
 }
 

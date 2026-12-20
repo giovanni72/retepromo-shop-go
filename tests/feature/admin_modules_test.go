@@ -37,7 +37,8 @@ func TestAdminModuleInventoryRequiresOperationsAccess(t *testing.T) {
 		AssertProp("inventory.modules.0.id", shopmodules.Stripe).
 		AssertProp("inventory.modules.0.state", "not_installed").
 		AssertProp("inventory.modules.1.id", shopmodules.Koala).
-		AssertProp("inventory.modules.1.state", "not_installed")
+		AssertProp("inventory.modules.1.state", "not_installed").
+		AssertProp("inventory.modules.4.id", shopmodules.PayPal)
 
 	admin.PostJSON("/admin/settings/roles", map[string]any{
 		"name": "Solo catalogo", "permissions": []string{"products.write"},

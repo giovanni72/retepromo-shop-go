@@ -15,13 +15,15 @@ import (
 type Modules struct{}
 type Deletions struct{}
 type moduleAssignment struct {
-	Remove    []string                  `json:"remove"`
-	Revision  *int64                    `json:"revision"`
-	Stripe    *shopmodules.TenantStripe `json:"stripe"`
-	Domain    string                    `json:"domain"`
-	Reference string                    `json:"reference"`
-	Password  string                    `json:"password"`
-	Modules   []string                  `json:"modules"`
+	PayPal       *shopmodules.TenantPayPal `json:"paypal"`
+	VerifyPayPal bool                      `json:"verifyPaypal"`
+	Remove       []string                  `json:"remove"`
+	Revision     *int64                    `json:"revision"`
+	Stripe       *shopmodules.TenantStripe `json:"stripe"`
+	Domain       string                    `json:"domain"`
+	Reference    string                    `json:"reference"`
+	Password     string                    `json:"password"`
+	Modules      []string                  `json:"modules"`
 }
 type deletion struct {
 	Domain       string `json:"domain"`
@@ -46,7 +48,16 @@ func (Modules) Store(r *web.Request) *web.Response {
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
 		return web.Fail(err)
 	}
+	if f.VerifyPayPal {
+		if err = svc.Network.VerifyPayPal(r, f.Domain, f.Reference, f.PayPal); err != nil {
+			return web.Invalid("modules", shops.ErrPayPal.Error())
+		}
+		return web.JSON(map[string]bool{"verified": true}).WithHeader("Cache-Control", "no-store")
+	}
 	for _, id := range f.Modules {
+		if id == shopmodules.PayPal && svc.Network.PayPalAvailable() {
+			continue
+		}
 		if id == shopmodules.Stripe && svc.Network.StripeAvailable() {
 			continue
 		}
@@ -54,8 +65,8 @@ func (Modules) Store(r *web.Request) *web.Response {
 			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
 		}
 	}
-	shop, err := svc.Network.ChangeModules(r, f.Domain, f.Reference, shops.ModuleChange{Add: f.Modules, Remove: f.Remove, Revision: f.Revision, Stripe: f.Stripe, Actor: models.CurrentUser(r).ID})
-	for _, known := range []error{shops.ErrRevision, shops.ErrStripe, shops.ErrPayments, shops.ErrCarts, shops.ErrImports} {
+	shop, err := svc.Network.ChangeModules(r, f.Domain, f.Reference, shops.ModuleChange{Add: f.Modules, Remove: f.Remove, Revision: f.Revision, Stripe: f.Stripe, PayPal: f.PayPal, Actor: models.CurrentUser(r).ID})
+	for _, known := range []error{shops.ErrRevision, shops.ErrStripe, shops.ErrPayPal, shops.ErrPayments, shops.ErrCarts, shops.ErrImports} {
 		if errors.Is(err, known) {
 			return web.Invalid("modules", known.Error())
 		}
@@ -63,7 +74,7 @@ func (Modules) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Invalid("modules", "Assegnazione non riuscita. Ricarica l’elenco dei negozi.")
 	}
-	return web.JSON(map[string]any{"modules": shop.Modules, "revision": shop.Revision, "stripeConfigured": shop.StripeConfigured, "stripeUnavailable": shop.StripeUnavailable, "stripePackageBlocked": shop.StripePackageBlocked}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"modules": shop.Modules, "revision": shop.Revision, "paypalConfigured": shop.PayPalConfigured, "paypalUnavailable": shop.PayPalUnavailable, "paypalPackageBlocked": shop.PayPalPackageBlocked, "stripeConfigured": shop.StripeConfigured, "stripeUnavailable": shop.StripeUnavailable, "stripePackageBlocked": shop.StripePackageBlocked}).WithHeader("Cache-Control", "no-store")
 }
 
 func (Deletions) Store(r *web.Request) *web.Response {

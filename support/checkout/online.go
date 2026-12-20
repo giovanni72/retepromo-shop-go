@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 
+	"app/internal/shopmodules"
 	"app/services"
 	"app/support/catalog"
 	"app/support/coupons"
@@ -25,31 +26,33 @@ var PaymentAttempts = db.Table("shop_payment_attempts")
 var PaymentEvents = db.Table("shop_payment_events")
 
 type PaymentAttempt struct {
-	StartedAt         *time.Time `json:"-"`
-	CancelRequestedAt *time.Time `json:"cancel_requested_at"`
-	CancelAdminID     *int64     `json:"-"`
-	CancelReason      string     `json:"-"`
-	SessionID         *string    `json:"-"`
-	IntentID          *string    `json:"-"`
-	LeaseToken        *string    `json:"-"`
-	LeaseUntil        *time.Time `json:"-"`
-	NextCheckAt       *time.Time `json:"-"`
-	Reference         string     `json:"-"`
-	HostedURL         string     `json:"-"`
-	ReturnURL         string     `json:"-"`
-	Label             string     `json:"-"`
-	Currency          string     `json:"-"`
-	CheckoutLocale    string     `json:"-"`
-	ProviderID        string     `json:"provider_id"`
-	ProviderScope     string     `json:"-"`
-	Presentation      string     `json:"-"`
-	State             string     `json:"state"`
-	Issue             string     `json:"-"`
-	ID                int64      `json:"-"`
-	OrderID           int64      `json:"-"`
-	AmountCents       int64      `json:"-"`
-	Failures          int        `json:"-"`
-	ExpiresAt         time.Time  `json:"expires_at"`
+	CaptureRequestedAt *time.Time `json:"-"`
+	PendingCaptureID   *string    `json:"-"`
+	StartedAt          *time.Time `json:"-"`
+	CancelRequestedAt  *time.Time `json:"cancel_requested_at"`
+	CancelAdminID      *int64     `json:"-"`
+	CancelReason       string     `json:"-"`
+	SessionID          *string    `json:"-"`
+	IntentID           *string    `json:"-"`
+	LeaseToken         *string    `json:"-"`
+	LeaseUntil         *time.Time `json:"-"`
+	NextCheckAt        *time.Time `json:"-"`
+	Reference          string     `json:"-"`
+	HostedURL          string     `json:"-"`
+	ReturnURL          string     `json:"-"`
+	Label              string     `json:"-"`
+	Currency           string     `json:"-"`
+	CheckoutLocale     string     `json:"-"`
+	ProviderID         string     `json:"provider_id"`
+	ProviderScope      string     `json:"-"`
+	Presentation       string     `json:"-"`
+	State              string     `json:"state"`
+	Issue              string     `json:"-"`
+	ID                 int64      `json:"-"`
+	OrderID            int64      `json:"-"`
+	AmountCents        int64      `json:"-"`
+	Failures           int        `json:"-"`
+	ExpiresAt          time.Time  `json:"expires_at"`
 }
 
 func OnlineAttempt(ctx context.Context, orderID int64) (*PaymentAttempt, error) {
@@ -160,6 +163,9 @@ func RecheckOnlinePayment(ctx context.Context, orderID int64) error {
 			refund, err := query.LockForUpdate().First[OnlineRefund](ctx)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
+			}
+			if refund.Issue == "capture-reversed" {
+				return catalog.Invalid("payment", "Incasso stornato da PayPal. Verifica la transazione sul conto del negozio.")
 			}
 			if refund.State == paymentgateways.RefundSucceeded {
 				return nil
@@ -329,6 +335,16 @@ func reconcilePayment(ctx context.Context, item PaymentAttempt) error {
 		}
 		charge := paymentgateways.Charge{Reference: item.Reference, ReturnURL: item.ReturnURL, Label: item.Label,
 			Currency: item.Currency, Cents: item.AmountCents, ExpiresAt: item.ExpiresAt, Locale: item.CheckoutLocale}
+		if item.ProviderID == shopmodules.PayPal {
+			order, e := Orders.Find[Order](db.Writer(ctx), item.OrderID)
+			if e != nil {
+				return errors.Join(e, deferPayment(ctx, item, "order-unavailable", false))
+			}
+			if requiresShippingAddress(order.Snapshot.V.Shipping.Kind) {
+				a := order.Snapshot.V.Address
+				charge.Shipping = &paymentgateways.ShippingAddress{Street: a["shipping_street"], Number: a["shipping_number"], City: a["shipping_city"], Region: a["shipping_region"], Country: a["shipping_country"], Postal: a["shipping_postal"], FirstName: a["recipient_first_name"], LastName: a["recipient_last_name"]}
+			}
+		}
 		if item.Presentation == paymentgateways.ElementsPresentation {
 			order, loadErr := Orders.Find[Order](db.Writer(ctx), item.OrderID)
 			if loadErr != nil {
@@ -342,6 +358,9 @@ func reconcilePayment(ctx context.Context, item PaymentAttempt) error {
 	}
 	if err != nil {
 		return errors.Join(err, deferPayment(ctx, item, "gateway-unavailable", false))
+	}
+	if item.ProviderID == shopmodules.PayPal {
+		return reconcileCapture(ctx, item, gateway, result)
 	}
 	if item.CancelRequestedAt != nil && result.State == paymentgateways.Open && matchesPayment(item, result) {
 		claim := PaymentAttempts.WhereEq("id", item.ID).WhereEq("lease_token", *item.LeaseToken).
@@ -430,6 +449,9 @@ func savePaymentResult(ctx context.Context, order Order, item PaymentAttempt, re
 	now := date.Now(ctx)
 	values := db.Values{"session_id": result.ID, "state": result.State, "hosted_url": "", "issue": "",
 		"lease_token": nil, "lease_until": nil, "failures": 0, "next_check_at": nil}
+	if item.ProviderID == shopmodules.PayPal && result.Intent != "" {
+		values["pending_capture_id"] = result.Intent
+	}
 	switch result.State {
 	case paymentgateways.Open, paymentgateways.Processing:
 		values["next_check_at"] = now.Add(time.Minute)
@@ -519,6 +541,8 @@ func expireOnlineOrder(ctx context.Context, order Order, attempt PaymentAttempt)
 	return Events.Insert(ctx, db.Values{"order_id": order.ID, "action": CancelOrder, "note": note, "created_at": now, "admin_id": attempt.CancelAdminID})
 }
 
+var ErrPaymentNotReady = errors.New("payment not yet available")
+
 func RememberPaymentEvent(ctx context.Context, provider, scope string, event paymentgateways.Event) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		query := PaymentAttempts.WhereEq("provider_id", provider).WhereEq("provider_scope", scope)
@@ -530,6 +554,9 @@ func RememberPaymentEvent(ctx context.Context, provider, scope string, event pay
 			query = query.WhereEq("session_id", event.SessionID)
 		}
 		item, err := query.LockForUpdate().First[PaymentAttempt](ctx)
+		if errors.Is(err, sql.ErrNoRows) && provider == shopmodules.PayPal {
+			return ErrPaymentNotReady
+		}
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -552,7 +579,24 @@ func RememberPaymentEvent(ctx context.Context, provider, scope string, event pay
 			if item.State == paymentgateways.Expired {
 				return nil
 			}
-			return rememberRefundEvent(ctx, item, event.IntentID)
+			if event.Reversal {
+				if err := observePaidRefund(ctx, Order{}, item, paymentgateways.Refund{}, "capture-reversed"); err != nil {
+					return err
+				}
+				_, err = PaymentRefunds.WhereEq("attempt_id", item.ID).Where("state", "<>", paymentgateways.RefundSucceeded).Update(ctx, db.Values{"state": "review", "issue": "capture-reversed", "lease_token": nil, "lease_until": nil, "next_check_at": nil})
+				return err
+			}
+			if err := rememberRefundEvent(ctx, item, event.IntentID); err != nil {
+				return err
+			}
+			if event.RefundID != "" {
+				_, err = PaymentRefunds.WhereEq("attempt_id", item.ID).WhereNull("provider_refund_id").WhereEq("state", "queued").Update(ctx, db.Values{"provider_refund_id": event.RefundID})
+			}
+			return err
+		}
+		// A later approval must not authorize capture after manual review was requested.
+		if provider == shopmodules.PayPal && item.State == "review" {
+			return nil
 		}
 		if item.State == paymentgateways.Paid || item.State == paymentgateways.Expired {
 			return nil

@@ -399,7 +399,9 @@ function changeCountry(value: string | undefined) {
                         >{{
                             confirmation.processing
                                 ? text('Invio in corso…', 'Placing order…')
-                                : text('Effettua ordine', 'Place order')
+                                : quotedPayment?.provider_id === 'payment-paypal'
+                                  ? text('Conferma e paga con PayPal', 'Confirm and pay with PayPal')
+                                  : text('Effettua ordine', 'Place order')
                         }}</Button
                     >
                 </form>

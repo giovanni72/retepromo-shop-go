@@ -210,6 +210,10 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 		SetInitial:   access.set,
 		SMTPReady:    func(ctx context.Context) bool { _, err := svc.SMTP.TestRevision(admin.Context(ctx)); return err == nil },
 		Pools:        shops.Pools{"management": management},
+		SetPayPal: func(client *shopmodules.PaymentClient) {
+			svc.SetShopPayPal(client)
+			proc.spec.PayPal = client.TenantConnection()
+		},
 		SetStripe: func(client *shopmodules.PaymentClient) {
 			svc.SetShopStripe(client)
 			proc.spec.Stripe = client.TenantConnection()

@@ -138,6 +138,7 @@ func Index(r *web.Request) *web.Response {
 	plan, planErr := operations.PlanUpgrade(r)
 	return inertia.Render("Admin/Shops", inertia.Props{
 		"stripeAvailable": svc.Network.StripeAvailable(),
+		"paypalAvailable": svc.Network.PayPalAvailable(),
 		"moves":           moves, "fleet": svc.Network.FleetEnabled(),
 		"nodes":     nodes,
 		"stores":    svc.Network.Panel(),

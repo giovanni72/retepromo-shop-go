@@ -64,6 +64,7 @@ var registryMigrations = []string{
 	`ALTER TABLE public.managed_nodes ADD COLUMN inventory jsonb NOT NULL DEFAULT '[]';`,
 	`CREATE TABLE public.managed_backups(domain text NOT NULL,kind text NOT NULL,started_at timestamptz NOT NULL,finished_at timestamptz,verified_at timestamptz,bytes bigint NOT NULL DEFAULT 0,snapshot text NOT NULL DEFAULT '', PRIMARY KEY(domain,kind));
  ALTER TABLE public.managed_nodes ADD COLUMN backups jsonb NOT NULL DEFAULT '[]';`,
+	`ALTER TABLE public.managed_shops ADD COLUMN paypal_credentials bytea;`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

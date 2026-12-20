@@ -121,11 +121,19 @@ func (s *Services) loadModules(root string, allowed []string) error {
 
 // Managed shops receive their own client after startup, never the central gateway.
 func (s *Services) SetShopStripe(client *shopmodules.PaymentClient) {
+	s.setShopPayment(shopmodules.Stripe, client)
+}
+func (s *Services) SetShopPayPal(client *shopmodules.PaymentClient) {
+	s.setShopPayment(shopmodules.PayPal, client)
+}
+func (s *Services) setShopPayment(id string, client *shopmodules.PaymentClient) {
 	if !s.Managed || client == nil {
 		return
 	}
-	s.PaymentGateways[shopmodules.Stripe] = client
-	s.paymentModules = []string{shopmodules.Stripe}
+	if s.PaymentGateways[id] == nil {
+		s.paymentModules = append(s.paymentModules, id)
+	}
+	s.PaymentGateways[id] = client
 }
 
 func (s *Services) PaymentModules() []string {

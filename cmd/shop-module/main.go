@@ -16,16 +16,16 @@ import (
 	"app/internal/shopmodules"
 )
 
-const usage = `shop-module pack --id stripe|koala-import|central-catalog|product-configurator --version VERSION --executable FILE --output FILE [--key PRIVATE.pem]
+const usage = `shop-module pack --id stripe|payment-paypal|koala-import|central-catalog|product-configurator --version VERSION --executable FILE --output FILE [--key PRIVATE.pem]
 shop-module verify --artifact FILE [--key PUBLIC.pem]
 shop-module install --root DIR --artifact FILE --expect SHA256 [--key PUBLIC.pem]
 shop-module init --root DIR
-shop-module enable --root DIR --id stripe --env FILE
+shop-module enable --root DIR --id stripe|payment-paypal --env FILE
 shop-module enable --root DIR --id koala-import|central-catalog|product-configurator
-shop-module disable --root DIR --id stripe|koala-import|central-catalog|product-configurator
+shop-module disable --root DIR --id stripe|payment-paypal|koala-import|central-catalog|product-configurator
 shop-module status --root DIR
-shop-module check-enabled --root DIR --id stripe|koala-import|central-catalog|product-configurator
-shop-module run --root DIR --id stripe|koala-import|central-catalog|product-configurator [--release-root DIR]`
+shop-module check-enabled --root DIR --id stripe|payment-paypal|koala-import|central-catalog|product-configurator
+shop-module run --root DIR --id stripe|payment-paypal|koala-import|central-catalog|product-configurator [--release-root DIR]`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {

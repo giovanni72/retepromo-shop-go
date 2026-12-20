@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"app/internal/shopmodules"
 	"app/services"
 	"app/support/catalog"
 	"app/support/operationlog"
@@ -203,10 +204,14 @@ func fetchRefund(ctx context.Context, gateway paymentgateways.Gateway, item Onli
 	if !renewed {
 		return paymentgateways.Refund{}, "", errRefundLeaseLost
 	}
-	if !date.Now(ctx).Before(item.RequestedAt.Add(23 * time.Hour)) {
+	window := 23 * time.Hour
+	if attempt.ProviderID == shopmodules.PayPal {
+		window = 2 * time.Hour
+	}
+	if !date.Now(ctx).Before(item.RequestedAt.Add(window)) {
 		return paymentgateways.Refund{}, "refund-retry-window", nil
 	}
-	result, err = gateway.CreateRefund(ctx, item.IntentID, attempt.AmountCents, item.Reference)
+	result, err = gateway.CreateRefund(ctx, item.IntentID, attempt.AmountCents, attempt.Currency, item.Reference)
 	return result, "", err
 }
 
@@ -342,7 +347,7 @@ func rememberRefundEvent(ctx context.Context, attempt PaymentAttempt, intent str
 	if errors.Is(err, sql.ErrNoRows) {
 		return PaymentRefunds.Insert(ctx, db.Values{"attempt_id": attempt.ID, "intent_id": intent, "reference": "retepromo-refund-" + rand.Text(), "next_check_at": now})
 	}
-	if err != nil || current.State == paymentgateways.RefundSucceeded {
+	if err != nil || current.State == paymentgateways.RefundSucceeded || current.Issue == "capture-reversed" {
 		return err
 	}
 	values := db.Values{"next_check_at": now}

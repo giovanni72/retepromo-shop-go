@@ -182,6 +182,14 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 			if (current.ProviderID != nil || input.Kind == checkout.OnlineCheckout) && input.Kind != current.Kind {
 				return catalog.Invalid("kind", "Il tipo del metodo online è associato al provider.")
 			}
+			if current.ProviderID != nil && *current.ProviderID == "payment-paypal" {
+				if input.FeeValue != 0 {
+					return catalog.Invalid("fee", "Per PayPal la commissione deve essere zero.")
+				}
+				if input.Active && settings.Currency == "RON" {
+					return catalog.Invalid("active", "PayPal non supporta la valuta RON.")
+				}
+			}
 			if input.Active && current.ProviderID != nil && checkout.OnlineGateway(ctx, *current.ProviderID) == nil {
 				return catalog.Invalid("active", "Configura il provider prima di attivare il metodo.")
 			}

@@ -40,7 +40,7 @@ async function save() {
         <form class="grid gap-3" @submit.prevent="save">
             <p>
                 Durante la sospensione o la manutenzione la vetrina blocca le nuove richieste. Pannello, code e
-                notifiche Stripe restano operativi.
+                notifiche Stripe e PayPal restano operativi.
             </p>
             <fieldset class="flex flex-wrap items-end gap-3" :disabled="busy">
                 <label

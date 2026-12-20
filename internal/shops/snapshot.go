@@ -36,6 +36,7 @@ type snapshot struct {
 	Release                   string            `json:"release"`
 	Schema                    int               `json:"schema"`
 	Database                  string            `json:"database"`
+	PayPal                    []byte            `json:",omitempty"`
 	Stripe, Initial, Previous []byte
 	dir                       string
 }
@@ -111,10 +112,11 @@ func (n *Network) restoreFrom(ctx context.Context, domain, name string, actor in
 		if m.Generation < 1 || m.Release != n.release || actor < 1 {
 			return ErrBackup
 		}
-		s := Store{ID: m.ID, stripe: m.Stripe, assistedSecret: m.Initial, previousKeys: m.Previous}
+		s := Store{ID: m.ID, stripe: m.Stripe, paypal: m.PayPal, assistedSecret: m.Initial, previousKeys: m.Previous}
 		if err = signer.rewrap(&s, n, false); err != nil {
 			return err
 		}
+		m.PayPal = s.paypal
 		m.Stripe, m.Initial, m.Previous = s.stripe, s.assistedSecret, s.previousKeys
 	}
 	m.dir = dir

@@ -87,12 +87,13 @@ type ModuleChange struct {
 	Revision    *int64
 	Actor       int64
 	Stripe      *shopmodules.TenantStripe
+	PayPal      *shopmodules.TenantPayPal
 }
 
 var ErrRevision = errors.New("I moduli sono cambiati. Ricarica l’elenco dei negozi prima di salvare.")
 var ErrImports = errors.New("Completa o metti in pausa le importazioni Koala prima di disattivare il modulo.")
 var ErrCarts = errors.New("Ci sono carrelli attivi con configurazioni di stampa. Attendi che vengano completati o svuotati.")
-var ErrPayments = errors.New("Verifica e completa i pagamenti e i rimborsi Stripe prima di procedere.")
+var ErrPayments = errors.New("Verifica e completa i pagamenti e i rimborsi online prima di procedere.")
 
 func (n *Network) checkWork(ctx context.Context, s Store, ids []string) error {
 	dsn := n.environment(s).String("DATABASE_URL")
@@ -100,7 +101,7 @@ func (n *Network) checkWork(ctx context.Context, s Store, ids []string) error {
 		var query string
 		var blocked error
 		switch id {
-		case shopmodules.Stripe:
+		case shopmodules.Stripe, shopmodules.PayPal:
 			if deploymentdb.CheckPaymentWork(ctx, dsn, id) != nil {
 				return ErrPayments
 			}
@@ -141,14 +142,14 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		return Store{}, err
 	}
 	defer conn.Close(context.Background())
-	if change.Stripe != nil {
-		n.stripeMu.Lock()
-		defer n.stripeMu.Unlock()
+	if change.Stripe != nil || change.PayPal != nil {
+		n.paymentMu.Lock()
+		defer n.paymentMu.Unlock()
 	}
 	if change.Revision == nil || *change.Revision != s.Revision {
 		return Store{}, ErrRevision
 	}
-	if s.Removal != "" || len(change.Add)+len(change.Remove) == 0 && change.Stripe == nil {
+	if s.Removal != "" || len(change.Add)+len(change.Remove) == 0 && change.Stripe == nil && change.PayPal == nil {
 		return Store{}, ErrDomain
 	}
 	updated := s
@@ -174,6 +175,17 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 			return Store{}, err
 		}
 	}
+	if err = n.checkPayPal(updated, change.PayPal); err != nil {
+		return Store{}, err
+	}
+	if change.PayPal != nil {
+		if err = n.checkPayPalPeers(ctx, domain, "local", *change.PayPal); err != nil {
+			return Store{}, err
+		}
+		if n.verifyPayPal(ctx, updated, change.PayPal) != nil || n.savePayPal(&updated, *change.PayPal) != nil {
+			return Store{}, ErrPayPal
+		}
+	}
 	live := n.stopStore(domain)
 	var next *Instance
 	committed := false
@@ -192,10 +204,14 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	if change.Stripe != nil && s.StripeConfigured {
 		checks = append(checks, shopmodules.Stripe)
 	}
+	if change.PayPal != nil && s.PayPalConfigured {
+		checks = append(checks, shopmodules.PayPal)
+	}
 	if err = n.checkWork(ctx, s, checks); err != nil {
 		return Store{}, err
 	}
 	updated.StripeUnavailable = false
+	updated.PayPalUnavailable = false
 	if live {
 		next, err = n.initialize(ctx, &updated, false)
 		if err != nil {
@@ -206,21 +222,35 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		if e != nil {
 			return Store{}, ErrStripe
 		}
-		_, stop, e := shopmodules.StartTenantStripe(ctx, n.moduleRoot, keys, n.stripeLimits())
+		_, stop, e := shopmodules.StartTenantStripe(ctx, n.moduleRoot, keys, n.paymentLimits())
 		if e != nil {
 			return Store{}, ErrStripe
 		}
 		stop()
 	}
+	if !live && slices.Contains(updated.Modules, shopmodules.PayPal) {
+		keys, e := n.runtimePayPalKeys(updated)
+		if e != nil {
+			return Store{}, ErrPayPal
+		}
+		_, stop, e := shopmodules.StartTenantPayPal(ctx, n.moduleRoot, keys, n.paymentLimits())
+		if e != nil {
+			return Store{}, ErrPayPal
+		}
+		stop()
+	}
+	if updated.PayPalUnavailable && (!s.PayPalUnavailable || change.PayPal != nil) {
+		return Store{}, ErrPayPal
+	}
 	if updated.StripeUnavailable && (!s.StripeUnavailable || change.Stripe != nil) {
 		return Store{}, ErrStripe
 	}
 	tag, err := conn.Exec(ctx, `WITH changed AS (
- UPDATE public.managed_shops SET modules=$1,stripe_credentials=$2,module_revision=module_revision+1
+ UPDATE public.managed_shops SET modules=$1,stripe_credentials=$2,paypal_credentials=$9,module_revision=module_revision+1
  WHERE id=$3 AND module_revision=$4 AND removal='' RETURNING id)
  INSERT INTO public.managed_module_history(shop_id,actor,added,removed,credentials_changed)
  SELECT id,$5,COALESCE($6::text[],'{}'),COALESCE($7::text[],'{}'),$8 FROM changed`,
-		updated.Modules, updated.stripe, s.ID, s.Revision, change.Actor, change.Add, change.Remove, change.Stripe != nil)
+		updated.Modules, updated.stripe, s.ID, s.Revision, change.Actor, change.Add, change.Remove, change.Stripe != nil || change.PayPal != nil, updated.paypal)
 	if err != nil || tag.RowsAffected() != 1 {
 		return Store{}, ErrDomain
 	}

@@ -37,7 +37,7 @@ func (g *Gateway) Expire(ctx context.Context, id, reference string) (paymentgate
 	return g.normalize(response)
 }
 
-func (g *Gateway) CreateRefund(ctx context.Context, intent string, cents int64, reference string) (paymentgateways.Refund, error) {
+func (g *Gateway) CreateRefund(ctx context.Context, intent string, cents int64, _, reference string) (paymentgateways.Refund, error) {
 	if !intentID.MatchString(intent) || cents <= 0 || reference == "" {
 		return paymentgateways.Refund{}, errors.New("invalid Stripe refund request")
 	}

@@ -9,6 +9,13 @@ type ModuleInfo = {
 };
 
 const modules: Record<string, ModuleInfo> = {
+    'payment-paypal': {
+        description: 'Incassi tramite PayPal, verifica dei pagamenti e rimborsi totali.',
+        href: '/admin/settings/payments',
+        action: 'Pagamenti',
+        icon: 'card',
+        tone: 'from-sky-50 to-sky-100 text-sky-800 ring-sky-600/15',
+    },
     stripe: {
         description: 'Pagamenti con carta, verifica degli incassi e rimborsi.',
         href: '/admin/settings/payments',

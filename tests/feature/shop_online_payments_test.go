@@ -504,7 +504,7 @@ func (g *onlineGateway) Expire(ctx context.Context, id, _ string) (paymentgatewa
 	return item, err
 }
 
-func (g *onlineGateway) CreateRefund(_ context.Context, intent string, cents int64, _ string) (paymentgateways.Refund, error) {
+func (g *onlineGateway) CreateRefund(_ context.Context, intent string, cents int64, _, _ string) (paymentgateways.Refund, error) {
 	for _, session := range g.sessions {
 		if session.Intent == intent {
 			g.refundCreates++

@@ -24,6 +24,9 @@ export type Store = {
     smtpReady: boolean;
     revision: number;
     stripeConfigured: boolean;
+    paypalConfigured?: boolean;
+    paypalUnavailable?: boolean;
+    paypalPackageBlocked?: boolean;
     stripeUnavailable?: boolean;
     stripePackageBlocked?: boolean;
     reference: string;

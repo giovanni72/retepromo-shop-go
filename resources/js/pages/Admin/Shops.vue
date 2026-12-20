@@ -40,6 +40,7 @@ const props = defineProps<{
     available: string[];
     labels: Record<string, string>;
     stripeAvailable: boolean;
+    paypalAvailable: boolean;
     release: string;
     target: number;
     centralReady: boolean;
@@ -515,7 +516,13 @@ async function submit() {
                                             <p v-if="stripeAvailable" class="text-xs text-zinc-600">
                                                 Puoi attivare Stripe dopo la creazione in Gestisci moduli.
                                             </p>
-                                            <p v-if="!available.length && !stripeAvailable" class="text-zinc-600">
+                                            <p v-if="paypalAvailable" class="text-xs text-zinc-600">
+                                                Puoi attivare PayPal dopo la creazione in Gestisci moduli.
+                                            </p>
+                                            <p
+                                                v-if="!available.length && !stripeAvailable && !paypalAvailable"
+                                                class="text-zinc-600"
+                                            >
                                                 Nessun modulo assegnabile attivo nel centrale.
                                             </p>
                                         </fieldset>
@@ -704,7 +711,11 @@ async function submit() {
                         :store="current.local"
                         :node-name="nodeName(current.node)"
                         :labels="labels"
-                        :available="stripeAvailable ? [...available, 'stripe'] : available"
+                        :available="[
+                            ...available,
+                            ...(stripeAvailable ? ['stripe'] : []),
+                            ...(paypalAvailable ? ['payment-paypal'] : []),
+                        ]"
                         :plans="stores.map((s) => s.contract.plan).filter(Boolean)"
                         :target="target"
                         :busy="busy"
@@ -722,7 +733,7 @@ async function submit() {
                         :row="current.remote"
                         :node-name="nodeName(current.node)"
                         :labels="labels"
-                        :available="available"
+                        :available="paypalAvailable ? [...available, 'payment-paypal'] : available"
                         @back="back"
                         @changed="loadDirectory"
                     />

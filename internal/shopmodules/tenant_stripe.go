@@ -14,7 +14,7 @@ import (
 	"app/internal/tenantbox"
 )
 
-var errStripePackage = errors.New("pacchetto Stripe del negozio modificato o non verificabile")
+var errPaymentPackage = errors.New("pacchetto di pagamento del negozio modificato o non verificabile")
 
 // TenantStripe contains only the credentials supplied for one managed shop.
 type TenantStripe struct {
@@ -24,7 +24,17 @@ type TenantStripe struct {
 	Publishable string `json:"publishable"`
 }
 
-func InstalledStripe(root string) (Entry, error) {
+type TenantPayPal struct {
+	Mode     string `json:"mode"`
+	Merchant string `json:"merchant"`
+	Client   string `json:"client"`
+	Secret   string `json:"secret"`
+	Webhook  string `json:"webhook"`
+}
+
+func InstalledPayPal(root string) (Entry, error) { return installedPayment(root, PayPal) }
+func InstalledStripe(root string) (Entry, error) { return installedPayment(root, Stripe) }
+func installedPayment(root, id string) (Entry, error) {
 	if root == "" {
 		return Entry{}, ErrUnavailable
 	}
@@ -33,7 +43,7 @@ func InstalledStripe(root string) (Entry, error) {
 		return Entry{}, err
 	}
 	for _, e := range entries {
-		if e.ID == Stripe {
+		if e.ID == id {
 			if _, err = VerifyEntry(root, e); err != nil {
 				return Entry{}, err
 			}
@@ -45,12 +55,19 @@ func InstalledStripe(root string) (Entry, error) {
 
 // Use the verified executable only. Never reuse the central binding, token or socket.
 func StartTenantStripe(ctx context.Context, root string, keys TenantStripe, limits tenantbox.Limits) (*PaymentClient, func(), error) {
-	entry, err := InstalledStripe(root)
+	env := []string{"LANG=C", "STRIPE_ACCOUNT_ID=" + keys.Account, "STRIPE_SECRET_KEY=" + keys.Secret, "STRIPE_WEBHOOK_SECRET=" + keys.Webhook, "STRIPE_PUBLISHABLE_KEY=" + keys.Publishable}
+	return startTenantPayment(ctx, root, Stripe, env, keys.Account+":", keys.Publishable, limits)
+}
+func StartTenantPayPal(ctx context.Context, root string, k TenantPayPal, limits tenantbox.Limits) (*PaymentClient, func(), error) {
+	env := []string{"LANG=C", "PAYMENT_MODE=" + k.Mode, "PAYMENT_MERCHANT_ID=" + k.Merchant, "PAYMENT_CLIENT_ID=" + k.Client, "PAYMENT_CLIENT_SECRET=" + k.Secret, "PAYMENT_WEBHOOK_ID=" + k.Webhook}
+	return startTenantPayment(ctx, root, PayPal, env, k.Merchant+":"+k.Mode, "", limits)
+}
+func startTenantPayment(ctx context.Context, root, id string, env []string, scope, publishable string, limits tenantbox.Limits) (*PaymentClient, func(), error) {
+	entry, err := installedPayment(root, id)
 	if err != nil {
 		return nil, nil, err
 	}
 	dir := Directory(root, entry)
-	env := []string{"LANG=C", "STRIPE_ACCOUNT_ID=" + keys.Account, "STRIPE_SECRET_KEY=" + keys.Secret, "STRIPE_WEBHOOK_SECRET=" + keys.Webhook, "STRIPE_PUBLISHABLE_KEY=" + keys.Publishable}
 	for _, v := range env {
 		if len(v) > 1024 || strings.ContainsAny(v, "\r\n\x00 ") {
 			return nil, nil, ErrUnavailable
@@ -58,10 +75,10 @@ func StartTenantStripe(ctx context.Context, root string, keys TenantStripe, limi
 	}
 	var policy Policy
 	err = describeInBox(dir, "--describe-config", env, &policy, limits)
-	if err != nil || !policy.Valid() || !strings.HasPrefix(policy.Scope, keys.Account+":") {
+	if err != nil || !policy.Valid() || !strings.HasPrefix(policy.Scope, scope) || id == PayPal && (policy.Scope != scope || policy.ElementsKey != "" || policy.AllowHTTP != strings.HasSuffix(scope, ":sandbox")) {
 		return nil, nil, ErrUnavailable
 	}
-	if entry.Settings != nil && (strings.HasPrefix(entry.Settings.Policy.Scope, keys.Account+":") || keys.Publishable != "" && entry.Settings.Policy.ElementsKey == keys.Publishable) {
+	if entry.Settings != nil && (strings.HasPrefix(entry.Settings.Policy.Scope, scope) || publishable != "" && entry.Settings.Policy.ElementsKey == publishable) {
 		return nil, nil, ErrUnavailable
 	}
 	run, err := os.MkdirTemp("", "rp-pay-")
@@ -69,20 +86,20 @@ func StartTenantStripe(ctx context.Context, root string, keys TenantStripe, limi
 		return nil, nil, err
 	}
 	cleanup := func() { os.RemoveAll(run) }
-	socket := Socket(run, Stripe)
+	socket := Socket(run, id)
 	token, err := NewInstallationID()
 	if err != nil || len(socket) > 103 {
 		cleanup()
 		return nil, nil, ErrUnavailable
 	}
 	client := &PaymentClient{tenantSocket: socket, token: token, client: unixClient(socket, 45*time.Second), expect: Health{
-		Descriptor: Descriptor{ID: Stripe, Version: entry.Version, Protocol: Protocol, Capability: PaymentGateway}, Policy: policy}}
+		Descriptor: Descriptor{ID: id, Version: entry.Version, Protocol: Protocol, Capability: PaymentGateway}, Policy: policy}}
 	launch := func() (*exec.Cmd, error) {
-		current, err := InstalledStripe(root)
+		current, err := installedPayment(root, id)
 		if !client.acceptPackage(entry, current, err) {
-			return nil, errStripePackage
+			return nil, errPaymentPackage
 		}
-		return launchStripe(dir, socket, token, env, limits)
+		return launchPayment(dir, socket, token, env, limits)
 	}
 	proc, err := launch()
 	if err != nil {
@@ -96,7 +113,7 @@ func StartTenantStripe(ctx context.Context, root string, keys TenantStripe, limi
 		defer close(done)
 		defer cleanup()
 		defer client.client.CloseIdleConnections()
-		superviseStripe(life, proc, launch, client.Ready, ready)
+		supervisePayment(life, proc, launch, client.Ready, ready)
 	}()
 	stop := sync.OnceFunc(func() { cancel(); <-done })
 	timer := time.NewTimer(5 * time.Second)
@@ -117,13 +134,13 @@ func (c *PaymentClient) acceptPackage(expected, current Entry, err error) bool {
 	return ok
 }
 
-func superviseStripe(ctx context.Context, proc *exec.Cmd, launch func() (*exec.Cmd, error), check func(context.Context) error, ready chan<- struct{}) {
+func supervisePayment(ctx context.Context, proc *exec.Cmd, launch func() (*exec.Cmd, error), check func(context.Context) error, ready chan<- struct{}) {
 	blocked := false
 	delay := time.Second
 	for ctx.Err() == nil || proc != nil {
 		if proc != nil {
 			started := time.Now()
-			runStripeChild(ctx, proc, check, ready)
+			runPaymentChild(ctx, proc, check, ready)
 			proc = nil
 			if ctx.Err() != nil {
 				return
@@ -133,7 +150,7 @@ func superviseStripe(ctx context.Context, proc *exec.Cmd, launch func() (*exec.C
 			}
 		}
 		if !blocked {
-			slog.Warn("Riavvio del processo Stripe del negozio", "attesa", delay)
+			slog.Warn("Riavvio del processo di pagamento del negozio", "attesa", delay)
 		}
 		select {
 		case <-ctx.Done():
@@ -144,9 +161,9 @@ func superviseStripe(ctx context.Context, proc *exec.Cmd, launch func() (*exec.C
 		if ctx.Err() == nil {
 			var err error
 			proc, err = launch()
-			if errors.Is(err, errStripePackage) {
+			if errors.Is(err, errPaymentPackage) {
 				if !blocked {
-					slog.Error("Pacchetto Stripe modificato o non verificabile. Ripristinare il pacchetto approvato o completare l’aggiornamento dal pannello")
+					slog.Error("Pacchetto di pagamento modificato o non verificabile. Ripristinare il pacchetto approvato o completare l’aggiornamento dal pannello")
 				}
 				blocked = true
 				delay = 30 * time.Second
@@ -154,7 +171,7 @@ func superviseStripe(ctx context.Context, proc *exec.Cmd, launch func() (*exec.C
 				blocked = false
 				delay = time.Second
 				if err == nil {
-					slog.Info("Pacchetto Stripe ripristinato")
+					slog.Info("Pacchetto di pagamento ripristinato")
 				}
 			}
 			if err != nil {
@@ -164,7 +181,7 @@ func superviseStripe(ctx context.Context, proc *exec.Cmd, launch func() (*exec.C
 	}
 }
 
-func runStripeChild(ctx context.Context, proc *exec.Cmd, check func(context.Context) error, ready chan<- struct{}) {
+func runPaymentChild(ctx context.Context, proc *exec.Cmd, check func(context.Context) error, ready chan<- struct{}) {
 	exited := make(chan struct{})
 	go func() { _ = proc.Wait(); close(exited) }()
 	tick := time.NewTicker(25 * time.Millisecond)
@@ -228,7 +245,7 @@ func (s *TenantConnection) Client() *PaymentClient {
 	return c
 }
 
-func launchStripe(dir, socket, token string, env []string, limits tenantbox.Limits) (*exec.Cmd, error) {
+func launchPayment(dir, socket, token string, env []string, limits tenantbox.Limits) (*exec.Cmd, error) {
 	// Only the supervisor owns this private socket. A killed child can leave it behind.
 	if err := os.Remove(socket); err != nil && !os.IsNotExist(err) {
 		return nil, err

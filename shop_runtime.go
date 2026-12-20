@@ -38,6 +38,7 @@ const expiryHeader = "X-Retepromo-Internal-Expiry"
 type runtimeConfig struct {
 	Catalog string
 	Env     map[string]string
+	PayPal  *shopmodules.TenantConnection
 	Stripe  *shopmodules.TenantConnection
 	Socket  string
 }
@@ -93,6 +94,12 @@ func runShopRuntime() error {
 	if idle := env.Int("SHOPS_DB_IDLE_SECONDS"); idle > 0 {
 		for _, p := range pools {
 			p.SetConnMaxIdleTime(time.Duration(idle) * time.Second)
+		}
+	}
+	if spec.PayPal != nil {
+		client := spec.PayPal.Client()
+		for _, app := range []*laravel.App{shop, worker, admin} {
+			services.From(app.Context(life)).SetShopPayPal(client)
 		}
 	}
 	if spec.Stripe != nil {

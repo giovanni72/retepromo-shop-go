@@ -127,6 +127,18 @@ func performPayment(ctx context.Context, gateway paymentgateways.Gateway, input 
 	switch input.Action {
 	case "create":
 		response.Session, err = gateway.Create(ctx, input.Charge)
+	case "capture":
+		capture, ok := gateway.(paymentgateways.CaptureGateway)
+		if !ok {
+			return response, ErrUnavailable
+		}
+		response.Session, err = capture.Capture(ctx, input.ID, input.Reference)
+	case "verify":
+		verifier, ok := gateway.(paymentgateways.ConnectionVerifier)
+		if !ok {
+			return response, ErrUnavailable
+		}
+		err = verifier.Verify(ctx, input.Reference)
 	case "inspect":
 		response.Session, err = gateway.Inspect(ctx, input.ID)
 	case "inspect-elements":
@@ -138,7 +150,7 @@ func performPayment(ctx context.Context, gateway paymentgateways.Gateway, input 
 	case "expire":
 		response.Session, err = gateway.Expire(ctx, input.ID, input.Reference)
 	case "refund":
-		response.Refund, err = gateway.CreateRefund(ctx, input.Intent, input.Cents, input.Reference)
+		response.Refund, err = gateway.CreateRefund(ctx, input.Intent, input.Cents, input.Charge.Currency, input.Reference)
 	case "inspect-refund":
 		response.Refund, err = gateway.InspectRefund(ctx, input.ID)
 	case "list-refunds":

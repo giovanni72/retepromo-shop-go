@@ -57,6 +57,9 @@ func (recovery OnlineSessionRecovery) Apply(ctx context.Context, administrator *
 	if err != nil {
 		return catalog.Invalid("session_id", "Il provider non ha confermato la sessione. Controlla l’identificativo e riprova.")
 	}
+	if result.State == paymentgateways.Approved {
+		result.State = paymentgateways.Processing
+	}
 	if result.ID != recovery.SessionID {
 		return invalidRecoveredSession()
 	}

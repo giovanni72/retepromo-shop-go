@@ -197,6 +197,14 @@ func (c *PaymentClient) Create(ctx context.Context, charge paymentgateways.Charg
 	return response.Session, err
 }
 
+func (c *PaymentClient) Capture(ctx context.Context, id, reference string) (paymentgateways.Session, error) {
+	response, err := c.payment(ctx, paymentRequest{Action: "capture", ID: id, Reference: reference})
+	return response.Session, err
+}
+func (c *PaymentClient) Verify(ctx context.Context, address string) error {
+	_, err := c.payment(ctx, paymentRequest{Action: "verify", Reference: address})
+	return err
+}
 func (c *PaymentClient) Inspect(ctx context.Context, id string) (paymentgateways.Session, error) {
 	response, err := c.payment(ctx, paymentRequest{Action: "inspect", ID: id})
 	return response.Session, err
@@ -217,8 +225,8 @@ func (c *PaymentClient) Expire(ctx context.Context, id, reference string) (payme
 	return response.Session, err
 }
 
-func (c *PaymentClient) CreateRefund(ctx context.Context, intent string, cents int64, reference string) (paymentgateways.Refund, error) {
-	response, err := c.payment(ctx, paymentRequest{Action: "refund", Intent: intent, Cents: cents, Reference: reference})
+func (c *PaymentClient) CreateRefund(ctx context.Context, intent string, cents int64, currency, reference string) (paymentgateways.Refund, error) {
+	response, err := c.payment(ctx, paymentRequest{Action: "refund", Charge: paymentgateways.Charge{Currency: currency}, Intent: intent, Cents: cents, Reference: reference})
 	return response.Refund, err
 }
 
@@ -233,7 +241,11 @@ func (c *PaymentClient) ListRefunds(ctx context.Context, intent string) (payment
 }
 
 func (c *PaymentClient) Event(body []byte, signature string, now time.Time) (paymentgateways.Event, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	timeout := 3 * time.Second
+	if c.expect.Descriptor.ID == PayPal {
+		timeout = 35 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	response, err := c.payment(ctx, paymentRequest{Action: "event", Body: body, Signature: signature, Now: now})
 	return response.Event, err

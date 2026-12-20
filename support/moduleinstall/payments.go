@@ -14,7 +14,7 @@ import (
 
 func CheckModuleWork(ctx context.Context, proposal releaseagent.ModuleProposal, field string) error {
 	network := services.From(ctx).Network
-	if network != nil && (proposal.Action == releaseagent.ModuleRemove || proposal.Action == releaseagent.ModuleDisable && proposal.ID != shopmodules.Stripe) && network.ModuleAssigned(proposal.ID) {
+	if network != nil && (proposal.Action == releaseagent.ModuleRemove || proposal.Action == releaseagent.ModuleDisable && proposal.ID != shopmodules.Stripe && proposal.ID != shopmodules.PayPal) && network.ModuleAssigned(proposal.ID) {
 		return catalog.Invalid(field, "Disattiva prima il modulo nei negozi che lo utilizzano.")
 	}
 	if shopmodules.Capability(proposal.ID) != shopmodules.PaymentGateway ||

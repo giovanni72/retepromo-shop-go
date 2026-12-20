@@ -2,6 +2,7 @@ package orders
 
 import (
 	"app/handlers/orderdocuments"
+	"app/handlers/shop/orderpayments"
 	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -34,7 +35,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return shoplocale.Redirect(r, "customer.orders.show", "order", reference)
+	return orderpayments.Account.AfterPlacement(r, reference)
 }
 
 func Index(r *web.Request) *web.Response {

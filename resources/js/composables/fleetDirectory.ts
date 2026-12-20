@@ -3,6 +3,10 @@ import type { Contract } from './shopProvisioning';
 import { jsonRequest } from '../types/requests';
 
 export type FleetRow = {
+    url?: string;
+    paypalConfigured?: boolean;
+    paypalUnavailable?: boolean;
+    paypalPackageBlocked?: boolean;
     domain: string;
     node: string;
     name: string;

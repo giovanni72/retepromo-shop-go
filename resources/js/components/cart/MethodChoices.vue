@@ -7,6 +7,7 @@ import { useStoreMoney } from '../../composables/storeMoney';
 
 export type MethodOption = {
     id: number;
+    provider_id?: string;
     name: string;
     name_en?: string;
     instructions: string;
@@ -64,6 +65,12 @@ const instructions = (method: MethodOption) => text(method.instructions, method.
                     {{ method.delivery_days === 1 ? text('giorno', 'day') : text('giorni', 'days') }}
                 </span>
                 <template v-if="model === method.id">
+                    <span v-if="method.provider_id === 'payment-paypal'" class="text-zinc-600">{{
+                        text(
+                            'Completa il pagamento su PayPal e ritorna al negozio.',
+                            'Complete payment on PayPal and return to the store.',
+                        )
+                    }}</span>
                     <span v-if="instructions(method)" class="whitespace-pre-line text-zinc-600">{{
                         instructions(method)
                     }}</span>

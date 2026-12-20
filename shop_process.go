@@ -303,6 +303,9 @@ func (p *shopProcess) mounts(run string) error {
 	if p.spec.Catalog != "" {
 		files.Read = append(files.Read, p.spec.Catalog)
 	}
+	if p.spec.PayPal != nil {
+		files.Read = append(files.Read, filepath.Dir(p.spec.PayPal.Socket))
+	}
 	if p.spec.Stripe != nil {
 		files.Read = append(files.Read, filepath.Dir(p.spec.Stripe.Socket))
 	}

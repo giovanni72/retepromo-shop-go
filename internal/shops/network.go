@@ -66,6 +66,10 @@ type Store struct {
 	HealthAt       string `json:"healthAt,omitempty"`
 	SMTPReady      bool   `json:"smtpReady"`
 
+	paypal               []byte
+	PayPalConfigured     bool `json:"paypalConfigured"`
+	PayPalPackageBlocked bool `json:"paypalPackageBlocked,omitempty"`
+	PayPalUnavailable    bool `json:"paypalUnavailable,omitempty"`
 	stripe               []byte
 	StripeConfigured     bool           `json:"stripeConfigured"`
 	StripePackageBlocked bool           `json:"stripePackageBlocked,omitempty"`
@@ -96,6 +100,8 @@ type Instance struct {
 	requests     sync.WaitGroup
 	Pools        Pools
 	traffic      *traffic
+	SetPayPal    func(*shopmodules.PaymentClient)
+	paypalClient *shopmodules.PaymentClient
 	SetStripe    func(*shopmodules.PaymentClient)
 	stripeClient *shopmodules.PaymentClient
 	Completed    func() bool
@@ -129,7 +135,7 @@ type Network struct {
 	openings     chan struct{}
 	locks        map[string]*domainLock
 	retries      map[string]time.Time
-	stripeMu     sync.Mutex
+	paymentMu    sync.Mutex
 
 	isolate                                                bool
 	trustedProxy, secureCookie, skipBackup, disableJournal bool
@@ -291,20 +297,21 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if maintenance != nil {
 		return nil, maintenance(ctx, n)
 	}
-	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret,previous_keys,storefront,contract,created_at,delivered_at,node_id,assignment_generation,hold FROM public.managed_shops WHERE node_id='local'")
+	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,paypal_credentials,module_revision,assisted_secret,previous_keys,storefront,contract,created_at,delivered_at,node_id,assignment_generation,hold FROM public.managed_shops WHERE node_id='local'")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s Store
-		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret, &s.previousKeys, &s.Storefront, &s.Contract, &s.CreatedAt, &s.DeliveredAt, &s.NodeID, &s.Generation, &s.hold); err != nil {
+		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.paypal, &s.Revision, &s.assistedSecret, &s.previousKeys, &s.Storefront, &s.Contract, &s.CreatedAt, &s.DeliveredAt, &s.NodeID, &s.Generation, &s.hold); err != nil {
 			return nil, err
 		}
 		if domain, e := Domain(s.Domain); s.Modules == nil || e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
 			slog.Error("Riga registro isolata", "domain", s.Domain)
 			continue
 		}
+		s.PayPalConfigured = len(s.paypal) > 0
 		s.StripeConfigured = len(s.stripe) > 0
 		s.Reference = n.reference(s.ID)
 		s.URL = n.origin(s.Domain)
@@ -391,6 +398,10 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 		site.traffic = newTraffic(n.options(s.Domain).Concurrency)
 		site.traffic.renderer = renderer
 	}
+	s.PayPalUnavailable = false
+	if err == nil && slices.Contains(s.Modules, shopmodules.PayPal) {
+		s.PayPalUnavailable = n.connectPayPal(ctx, *s, site) != nil
+	}
 	s.StripeUnavailable = false
 	if err == nil && slices.Contains(s.Modules, shopmodules.Stripe) {
 		s.StripeUnavailable = n.connectStripe(ctx, *s, site) != nil
@@ -436,6 +447,10 @@ func (n *Network) Panel() []Store {
 			}
 			s.HealthAt = site.health.at
 			s.SMTPReady = site.health.smtp
+			if site.health.at != "" && site.paypalClient != nil {
+				s.PayPalUnavailable = site.health.paypal
+				s.PayPalPackageBlocked = site.health.paypalBlocked
+			}
 			if site.health.at != "" && site.stripeClient != nil {
 				s.StripeUnavailable = site.health.stripe
 				s.StripePackageBlocked = site.health.blocked

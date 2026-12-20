@@ -104,13 +104,13 @@ func (n *Network) rotate(ctx context.Context, next string) error {
 		if _, err := tx.Exec(ctx, "LOCK TABLE public.managed_shops IN EXCLUSIVE MODE"); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, "SELECT id,removal,stripe_credentials,assisted_secret,previous_keys FROM public.managed_shops ORDER BY id")
+		rows, err := tx.Query(ctx, "SELECT id,removal,stripe_credentials,paypal_credentials,assisted_secret,previous_keys FROM public.managed_shops ORDER BY id")
 		if err != nil {
 			return err
 		}
 		shops, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Store, error) {
 			var s Store
-			if err := row.Scan(&s.ID, &s.Removal, &s.stripe, &s.assistedSecret, &s.previousKeys); err != nil {
+			if err := row.Scan(&s.ID, &s.Removal, &s.stripe, &s.paypal, &s.assistedSecret, &s.previousKeys); err != nil {
 				return s, err
 			}
 			if !identifier.MatchString(s.ID) || s.Removal != "" {
@@ -148,7 +148,7 @@ func (n *Network) rotateShop(ctx context.Context, tx pgx.Tx, target *Network, s 
 	if _, err = tx.Exec(ctx, "ALTER ROLE "+pgx.Identifier{s.ID}.Sanitize()+" PASSWORD '"+roleVerifier(target.secret(s.ID, "postgres"))+"'"); err != nil {
 		return errors.New("aggiornamento ruolo del negozio fallito")
 	}
-	tag, err := tx.Exec(ctx, "UPDATE public.managed_shops SET stripe_credentials=$1,assisted_secret=$2,previous_keys=$3 WHERE id=$4", s.stripe, s.assistedSecret, previous, s.ID)
+	tag, err := tx.Exec(ctx, "UPDATE public.managed_shops SET stripe_credentials=$1,assisted_secret=$2,previous_keys=$3,paypal_credentials=$5 WHERE id=$4", s.stripe, s.assistedSecret, previous, s.ID, s.paypal)
 	if err != nil || tag.RowsAffected() != 1 {
 		return errKey
 	}
@@ -176,6 +176,12 @@ func roleVerifier(secret []byte) string {
 }
 
 func (n *Network) rewrap(s *Store, target *Network, includeCurrent bool) error {
+	if len(s.paypal) > 0 {
+		keys, err := n.paypalKeys(*s)
+		if err != nil || target.savePayPal(s, keys) != nil {
+			return ErrPayPal
+		}
+	}
 	if len(s.stripe) > 0 {
 		keys, err := n.stripeKeys(*s)
 		if err != nil || target.saveKeys(s, keys) != nil {

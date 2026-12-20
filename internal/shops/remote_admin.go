@@ -10,6 +10,8 @@ import (
 )
 
 type Administration struct {
+	PayPal                                                  *shopmodules.TenantPayPal `json:"paypal,omitempty"`
+	VerifyPayPal                                            bool                      `json:"verifyPaypal,omitempty"`
 	Node, Domain, Reference, Action, Reason, Previous, Next string
 	Generation, Revision                                    int64
 	Contract                                                Contract
@@ -54,6 +56,13 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Minute)
 	defer cancel()
+	if a.Action == "modules" && a.PayPal != nil {
+		n.paymentMu.Lock()
+		defer n.paymentMu.Unlock()
+		if err := n.checkPayPalPeers(ctx, d, a.Node, *a.PayPal); err != nil {
+			return empty, err
+		}
+	}
 	reply, e := peer.Call(ctx, Command{Action: "admin", Admin: &a, Actor: actor, Operation: n.origin(n.central.Hostname()) + "/admin/shops"}, nil, nil)
 	detail := a.Node
 	if a.Action == "support" {
@@ -103,6 +112,9 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 		} else {
 			out.Message += " · SMTP da verificare"
 		}
+		if checked.PayPalUnavailable || checked.PayPalPackageBlocked {
+			out.Message += " · PayPal da verificare"
+		}
 		if checked.StripeUnavailable || checked.StripePackageBlocked {
 			out.Message += " · Stripe da verificare"
 		}
@@ -116,7 +128,13 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 		if !shopmodules.ValidSelection(a.Add, a.Remove) {
 			return nil, ErrDomain
 		}
-		_, err = n.ChangeModules(ctx, d, ref, ModuleChange{Add: a.Add, Remove: a.Remove, Revision: &a.Revision, Actor: actor})
+		if a.VerifyPayPal {
+			if err = n.VerifyPayPal(ctx, d, ref, a.PayPal); err != nil {
+				return nil, err
+			}
+			return &AdminResult{Message: "Credenziali e webhook PayPal verificati."}, nil
+		}
+		_, err = n.ChangeModules(ctx, d, ref, ModuleChange{Add: a.Add, Remove: a.Remove, Revision: &a.Revision, Actor: actor, PayPal: a.PayPal})
 	case "backup":
 		out.Code, err = n.Snapshot(ctx, d, ref, actor)
 	case "setup":

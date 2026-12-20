@@ -19,6 +19,7 @@ import (
 
 const (
 	Protocol       = 1
+	PayPal         = "payment-paypal"
 	Stripe         = "stripe"
 	Koala          = "koala-import"
 	PaymentGateway = "payment-gateway"
@@ -68,6 +69,7 @@ var definitions = [...]Definition{
 	{Koala, "Importazione Koala", CatalogSource, true},
 	{Configurator, "Configuratore prodotti", ProductExtension, true},
 	{CentralCatalog, "Catalogo centrale", CatalogImport, true},
+	{PayPal, "PayPal", PaymentGateway, false},
 }
 
 func Builtins() []Definition { return slices.Clone(definitions[:]) }

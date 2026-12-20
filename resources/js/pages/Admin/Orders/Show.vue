@@ -518,16 +518,20 @@ const canWrite = () => allowed('orders.write');
                 </dl>
             </section>
             <section v-if="onlinePayment" class="grid gap-3 border-t border-zinc-200 pt-4">
-                <h3 class="text-sm font-semibold">Pagamento online</h3>
+                <h3 class="text-sm font-semibold">
+                    {{ onlinePayment.provider_id === 'payment-paypal' ? 'Pagamento PayPal' : 'Pagamento online' }}
+                </h3>
                 <p v-if="onlineRefund?.state !== 'succeeded'" class="text-sm">
                     {{ onlinePaymentStatus[onlinePayment.state] }}
                 </p>
                 <p v-if="onlineRefund" class="text-sm">{{ onlineRefundStatus[onlineRefund.state] }}</p>
                 <p v-if="refundIssue && onlineRefund?.state === 'review'" class="text-sm text-zinc-600">
                     {{
-                        refundIssue === 'partial-or-ambiguous-refund'
-                            ? 'Il provider segnala un rimborso parziale o più rimborsi. Controlla il pagamento.'
-                            : 'Controlla il rimborso nel pannello del provider.'
+                        refundIssue === 'capture-reversed'
+                            ? 'PayPal ha stornato l’incasso. Verifica la transazione prima di procedere.'
+                            : refundIssue === 'partial-or-ambiguous-refund'
+                              ? 'Il provider segnala un rimborso parziale o più rimborsi. Controlla il pagamento.'
+                              : 'Controlla il rimborso nel pannello del provider.'
                     }}
                 </p>
                 <p

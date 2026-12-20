@@ -153,6 +153,8 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 				err = n.Hold(ctx, q.Domain, s.Reference, q.Operation, q.Actor)
 			}
 		}
+	case "paypal-available":
+		err = n.checkPayPalScope(q.Domain, q.Reference)
 	case "inspect":
 		n.mu.RLock()
 		s, ok := n.stores[q.Domain]

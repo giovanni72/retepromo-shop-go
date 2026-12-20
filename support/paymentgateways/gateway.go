@@ -22,7 +22,7 @@ type Gateway interface {
 	Create(context.Context, Charge) (Session, error)
 	Inspect(context.Context, string) (Session, error)
 	Expire(context.Context, string, string) (Session, error)
-	CreateRefund(ctx context.Context, intent string, cents int64, reference string) (Refund, error)
+	CreateRefund(ctx context.Context, intent string, cents int64, currency, reference string) (Refund, error)
 	InspectRefund(context.Context, string) (Refund, error)
 	ListRefunds(context.Context, string) (RefundList, error)
 	Event(body []byte, signature string, now time.Time) (Event, error)
@@ -41,7 +41,16 @@ type CheckoutLocaleSupport interface {
 	SupportsCheckoutLocale() bool
 }
 
+type CaptureGateway interface {
+	Capture(context.Context, string, string) (Session, error)
+}
+type ConnectionVerifier interface {
+	Verify(context.Context, string) error
+}
+
+type ShippingAddress struct{ Street, Number, City, Region, Postal, Country, FirstName, LastName string }
 type Charge struct {
+	Shipping     *ShippingAddress `json:",omitempty"`
 	Reference    string
 	ReturnURL    string
 	Label        string
@@ -94,6 +103,8 @@ func ValidElementsKey(key string) bool {
 }
 
 type Event struct {
+	RefundID  string `json:",omitempty"`
+	Reversal  bool   `json:",omitempty"`
 	ID        string
 	SessionID string
 	Reference string
@@ -114,6 +125,8 @@ type RefundList struct {
 }
 
 const (
+	Approved        = "approved"
+	Review          = "review"
 	Open            = "open"
 	Processing      = "processing"
 	Paid            = "paid"

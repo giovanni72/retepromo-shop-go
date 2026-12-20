@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import OrderDocuments, { type OrderDocument } from '../../../components/orders/OrderDocuments.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
@@ -96,6 +96,13 @@ const summary = computed(() => {
 });
 const pieces = computed(() => props.order.snapshot.lines.reduce((sum, line) => sum + line.quantity, 0));
 
+onMounted(() => {
+    if (props.onlinePayment?.provider_id !== 'payment-paypal' || !unpaid.value) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('token') || !params.has('PayerID')) return;
+    payment.refresh = true;
+    payment.post(paymentPath.value, { preserveScroll: true, replace: true });
+});
 function proceed(event: SubmitEvent) {
     payment.refresh = (event.submitter as HTMLButtonElement | null)?.value === 'true';
     payment.post(paymentPath.value, { preserveScroll: true });
@@ -291,7 +298,11 @@ function printReceipt() {
                                 name="refresh"
                                 value="false"
                                 :disabled="payment.processing"
-                                >{{ text('Paga online', 'Pay online') }}</Button
+                                >{{
+                                    onlinePayment.provider_id === 'payment-paypal'
+                                        ? text('Paga con PayPal', 'Pay with PayPal')
+                                        : text('Paga online', 'Pay online')
+                                }}</Button
                             >
                             <Button
                                 v-if="onlinePayment.state !== 'review'"

@@ -42,17 +42,27 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 		s.DeliveredAt = restore.DeliveredAt
 		s.AssistedOwnerID = restore.Owner
 		s.stripe = restore.Stripe
+		s.paypal = restore.PayPal
 		s.previousKeys = restore.Previous
 		s.assistedSecret = restore.Initial
+		if len(s.stripe)+len(s.paypal) > 0 {
+			n.paymentMu.Lock()
+			defer n.paymentMu.Unlock()
+		}
+		if len(s.paypal) > 0 {
+			keys, e := n.paypalKeys(s)
+			if e != nil || n.uniquePayPal(s, &keys) != nil || n.checkPayPalPeers(ctx, domain, "local", keys) != nil {
+				return Store{}, "", ErrPayPal
+			}
+		}
 		if len(s.stripe) > 0 {
-			n.stripeMu.Lock()
-			defer n.stripeMu.Unlock()
 			keys, e := n.stripeKeys(s)
 			if e != nil || n.uniqueStripe(s, &keys) != nil {
 				return Store{}, "", ErrStripe
 			}
 		}
 	}
+	s.PayPalConfigured = len(s.paypal) > 0
 	s.StripeConfigured = len(s.stripe) > 0
 	s.Reference = n.reference(s.ID)
 	if s.Modules == nil {
@@ -193,6 +203,9 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	}
 	var code string
 	if restore != nil {
+		if s.PayPalUnavailable {
+			return Store{}, "", ErrPayPal
+		}
 		if s.StripeUnavailable {
 			return Store{}, "", ErrStripe
 		}

@@ -3,8 +3,14 @@ import { ref, watch } from 'vue';
 import type { Contract } from '../../composables/shopProvisioning';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
+import PayPalSettings from './PayPalSettings.vue';
 import Alert from '../Alert.vue';
+const paypalSettings = ref<InstanceType<typeof PayPalSettings>>();
 type Shop = {
+    url?: string;
+    paypalConfigured?: boolean;
+    paypalUnavailable?: boolean;
+    paypalPackageBlocked?: boolean;
     domain: string;
     node: string;
     reference: string;
@@ -73,7 +79,7 @@ watch(
         next.value = value;
     },
 );
-async function submit() {
+async function submit(verify = false) {
     if (busy.value) return;
     const s = props.shop;
     const old = s.modules ?? [];
@@ -91,6 +97,8 @@ async function submit() {
             Password: password.value,
             Command: {
                 Domain: s.domain,
+                paypal: action.value === 'modules' ? paypalSettings.value?.credentials : undefined,
+                verifyPaypal: verify,
                 Reference: s.reference,
                 Node: s.node,
                 Generation: s.generation,
@@ -105,7 +113,12 @@ async function submit() {
                 Remove: old.filter((m) => !modules.value.includes(m)),
             },
         });
+        if (verify) {
+            paypalSettings.value?.verified();
+            return;
+        }
         if (tab && reply.target) tab.location.replace(reply.target);
+        if (action.value === 'modules') paypalSettings.value?.reset();
         result.value = reply;
         emit('changed');
     } catch (e) {
@@ -119,7 +132,7 @@ async function submit() {
 </script>
 <template>
     <div>
-        <form class="grid gap-3" @submit.prevent="submit">
+        <form class="grid gap-3" @submit.prevent="submit()">
             <fieldset :disabled="busy" class="grid gap-2 sm:grid-cols-2">
                 <label
                     >Operazione<select v-model="action" class="form-field">
@@ -161,6 +174,14 @@ async function submit() {
                         ><input type="checkbox" v-model="modules" :value="id" /> {{ labels[id] || id }}</label
                     >
                 </template>
+                <PayPalSettings
+                    v-if="action === 'modules' && modules.includes('payment-paypal') && shop.url"
+                    ref="paypalSettings"
+                    :store="{ ...shop, url: shop.url }"
+                    :busy="busy"
+                    :can-verify="!!password"
+                    @verify="submit(true)"
+                />
                 <p v-if="['backup', 'restart', 'modules'].includes(action)">
                     Possibile fermo del negozio. Verifica prima ordini, pagamenti e importazioni.
                 </p>
@@ -172,9 +193,13 @@ async function submit() {
                         required
                         class="form-field"
                 /></label>
-                <Button size="sm" type="submit" class="justify-self-start" :disabled="busy">{{
-                    busy ? 'Attendi…' : actions[action]
-                }}</Button>
+                <Button
+                    size="sm"
+                    type="submit"
+                    class="justify-self-start"
+                    :disabled="busy || paypalSettings?.ready === false"
+                    >{{ busy ? 'Attendi…' : actions[action] }}</Button
+                >
             </fieldset>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div v-if="result" class="break-all" role="status">

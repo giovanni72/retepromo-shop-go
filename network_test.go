@@ -811,6 +811,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_19_000130_store_popups",
 		"2026_12_19_000131_public_product_order",
 		"2026_12_19_000132_order_documents",
+		"2026_12_20_000133_payment_captures",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -828,6 +829,7 @@ CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plp
 				nullif(current_setting('retepromo.administrator_id', true), '')::bigint);
 			RETURN NULL;
 		END; $$;
+ALTER TABLE shop_payment_attempts DROP COLUMN capture_requested_at, DROP COLUMN pending_capture_id;
 DROP TABLE shop_order_documents;
 DROP INDEX catalog_products_public_order;
 DROP TABLE store_popup_views, store_popups;

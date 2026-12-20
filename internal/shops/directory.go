@@ -10,25 +10,29 @@ import (
 )
 
 type Listing struct {
-	Load       *ShopLoad         `json:"load"`
-	Revision   int64             `json:"revision"`
-	Domain     string            `json:"domain"`
-	Name       string            `json:"name"`
-	Email      string            `json:"email"`
-	Node       string            `json:"node"`
-	Generation int64             `json:"generation"`
-	Reference  string            `json:"reference"`
-	Release    string            `json:"release"`
-	Status     string            `json:"status"`
-	Storefront string            `json:"storefront"`
-	Modules    []string          `json:"modules"`
-	Contract   Contract          `json:"contract"`
-	Commercial string            `json:"commercial"`
-	Space      *mediaquota.Space `json:"space"`
-	Backup     *time.Time        `json:"backup"`
-	Seen       time.Time         `json:"seen"`
-	Stale      bool              `json:"stale"`
-	Moving     bool              `json:"moving"`
+	PayPalConfigured     bool              `json:"paypalConfigured,omitempty"`
+	PayPalUnavailable    bool              `json:"paypalUnavailable,omitempty"`
+	PayPalPackageBlocked bool              `json:"paypalPackageBlocked,omitempty"`
+	URL                  string            `json:"url,omitempty"`
+	Load                 *ShopLoad         `json:"load"`
+	Revision             int64             `json:"revision"`
+	Domain               string            `json:"domain"`
+	Name                 string            `json:"name"`
+	Email                string            `json:"email"`
+	Node                 string            `json:"node"`
+	Generation           int64             `json:"generation"`
+	Reference            string            `json:"reference"`
+	Release              string            `json:"release"`
+	Status               string            `json:"status"`
+	Storefront           string            `json:"storefront"`
+	Modules              []string          `json:"modules"`
+	Contract             Contract          `json:"contract"`
+	Commercial           string            `json:"commercial"`
+	Space                *mediaquota.Space `json:"space"`
+	Backup               *time.Time        `json:"backup"`
+	Seen                 time.Time         `json:"seen"`
+	Stale                bool              `json:"stale"`
+	Moving               bool              `json:"moving"`
 }
 
 func (n *Network) listings(ctx context.Context, stores []Store) []Listing {
@@ -53,7 +57,7 @@ func (n *Network) listings(ctx context.Context, stores []Store) []Listing {
 	spaces := n.MediaSpaces(ctx, refs)
 	list := make([]Listing, 0, len(stores))
 	for _, s := range stores {
-		l := Listing{Revision: s.Revision, Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
+		l := Listing{URL: s.URL, PayPalConfigured: s.PayPalConfigured, PayPalUnavailable: s.PayPalUnavailable, PayPalPackageBlocked: s.PayPalPackageBlocked, Revision: s.Revision, Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
 		if b, ok := last[s.Domain]; ok {
 			l.Backup = &b
 		}

@@ -142,7 +142,7 @@ Anche `SESSION_SECURE_COOKIE=true` sul centrale viene propagata.
 4. Dopo il successo sostituisci `SHOPS_KEY` nella configurazione privata e rimuovi `SHOPS_NEXT_KEY`. Riavvia e verifica tutti i domini e i moduli. Aggiorna i riferimenti di gestione aprendo nuovamente il pannello.
 
 Il comando esige l’esclusiva e aggiorna in una transazione password PostgreSQL,
-credenziali assistite, segreti Stripe e impronta. Se la conferma del commit va
+credenziali assistite, segreti Stripe e PayPal e impronta. Se la conferma del commit va
 persa, controlla la generazione in `managed_key_state` prima di procedere.
 Una rotazione completata richiede la nuova chiave. Il negozio accetta subito
 solo firme e cookie generati con la chiave corrente. Avvisa i clienti che
@@ -220,7 +220,7 @@ Ogni processo ha namespace utente, PID e filesystem separati. L'UID interno
 65534 è mappato sull'utente del servizio. Non vengono creati account Unix
 permanenti. Il figlio vede i propri media e log, i file pubblici, il catalogo
 condiviso in lettura e i moduli assegnati. La rete resta condivisa con l'host.
-Stripe ha una sandbox dedicata con 128 MiB e una CPU. Il servizio non ripiega
+Stripe e PayPal hanno ciascuno una sandbox dedicata con 128 MiB e una CPU. Il servizio non ripiega
 automaticamente sulla modalità di sviluppo se manca un prerequisito.
 
 Solo per test e sviluppo HTTP su loopback, localhost o domini .test puoi
@@ -228,7 +228,7 @@ scegliere `SHOPS_ISOLATION=development`. Questa opzione disabilita sandbox e
 quote del kernel. La suite portabile la seleziona esplicitamente.
 
 Alla creazione puoi lasciare vuota la selezione o scegliere fra Configuratore
-prodotti, Importazione Koala e Catalogo centrale, se disponibili. Per Stripe
+prodotti, Importazione Koala e Catalogo centrale, se disponibili. Per Stripe e PayPal
 usa **Gestisci moduli** dopo la creazione e configura le credenziali dedicate.
 Il pannello verifica nuovamente la disponibilità dei moduli condivisi al salvataggio.
 I negozi condividono i binari dei moduli abilitati sul server. L’accesso a Moduli, Aggiornamenti
@@ -238,7 +238,7 @@ modulo, menu e collegamenti di importazione sono nascosti e le pagine e
 azioni dedicate restituiscono 404 agli amministratori autenticati.
 L’inventario moduli centrale resta accessibile per l’attivazione.
 
-Ogni negozio utilizza credenziali Stripe proprie.
+Ogni negozio utilizza credenziali Stripe e PayPal proprie.
 Senza un profilo SSR i nuovi negozi usano il rendering nel browser. Su [Ubuntu OrbStack](negozio-orbstack.md) il profilo `*` abilita SSR fin dal primo avvio. Il trasporto mail iniziale scrive sul log.
 La scheda del negozio verifica la configurazione SMTP. Per provare l’invio
 apri le impostazioni email del negozio dal link e avvia il test manuale.
@@ -271,10 +271,15 @@ Puoi anche tornare alle sole funzioni di base.
 | Configuratore prodotti | Attendi che i carrelli attivi con configurazioni siano completati o svuotati |
 | Importazione Koala | Completa o metti in pausa le importazioni in coda o in esecuzione |
 | Catalogo centrale | Le immagini e i prodotti importati restano disponibili. Il modulo è indipendente dal configuratore |
-| Stripe | Completa pagamenti e rimborsi aperti, inclusi quelli in revisione |
+| Stripe e PayPal | Completa pagamenti e rimborsi aperti, inclusi quelli in revisione |
 
 Il pannello centrale blocca la rimozione dei pacchetti assegnati. Per i moduli
 condivisi blocca anche la disattivazione globale finché sono assegnati.
+
+### PayPal per negozio
+
+In **Gestisci moduli** seleziona PayPal e segui la [guida a credenziali, webhook e rimborsi](paypal.md).
+Puoi usare Stripe e PayPal insieme. I processi, i socket e le credenziali sono separati.
 
 ### Stripe per negozio
 
@@ -490,7 +495,7 @@ password centrale. Il cambio è persistente e controlla lo stato precedente.
 I due stati di chiusura rispondono con 503 alle nuove richieste pubbliche.
 In manutenzione viene indicato un nuovo tentativo dopo 600 secondi.
 Le richieste già ammesse possono terminare. Rimangono attivi amministrazione,
-asset compilati, health/live, webhook Stripe, scheduler e worker.
+asset compilati, health/live, webhook Stripe e PayPal, scheduler e worker.
 Il backup conserva anche la modalità della vetrina.
 
 ### Scheda commerciale

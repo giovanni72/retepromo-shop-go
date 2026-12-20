@@ -53,7 +53,7 @@ export const chapters: Chapter[] = [
                 steps: [
                     'Prepara un dominio libero, DNS e certificato HTTPS. In una rete distribuita verifica la raggiungibilità di tutti gli agenti, anche se hai già scelto la destinazione.',
                     'Premi Nuovo negozio. Se compare Server di destinazione scegli un nodo operativo o Automatico. Il centrale valuta compatibilità, moduli e capacità e privilegia il rapporto più basso fra negozi previsti e limite.',
-                    'Inserisci nome, dominio senza protocollo né percorso ed email del proprietario. Seleziona i moduli aggiuntivi. La vendita ordinaria funziona anche senza moduli. Stripe si configura dopo.',
+                    'Inserisci nome, dominio senza protocollo né percorso ed email del proprietario. Seleziona i moduli aggiuntivi. La vendita ordinaria funziona anche senza moduli. Stripe e PayPal si configurano dopo.',
                     'Scegli chi configura il negozio e conferma con la tua password centrale. Segui l’avanzamento in Negozi. Sul singolo nodo la preparazione prosegue in background.',
                     'Controlla stato, vetrina e pannello sul dominio assegnato. In caso di interruzione verifica registro e gateway prima di ripetere la creazione.',
                 ],
@@ -100,7 +100,7 @@ export const chapters: Chapter[] = [
                 title: 'Sospendere la vetrina o attivare la manutenzione',
                 steps: [
                     'Apri Vetrina. Scegli Sospesa per bloccare il pubblico oppure In manutenzione per invitare a riprovare dopo 10 minuti. Conferma con la password centrale.',
-                    'Verifica da una finestra privata la risposta HTTP 503. Le richieste già accolte possono terminare. Amministrazione, webhook Stripe, scheduler e worker restano attivi.',
+                    'Verifica da una finestra privata la risposta HTTP 503. Le richieste già accolte possono terminare. Amministrazione, webhook Stripe e PayPal, scheduler e worker restano attivi.',
                     'Per riaprire scegli Aperta e verifica navigazione e carrello. Se un salvataggio segnala una modifica concorrente, ricarica prima di riprovare.',
                 ],
             },
@@ -116,10 +116,11 @@ export const chapters: Chapter[] = [
             },
             {
                 id: 'moduli',
-                title: 'Attivare o rimuovere moduli e configurare Stripe',
+                title: 'Attivare o rimuovere moduli e configurare Stripe e PayPal',
                 steps: [
                     'Apri Moduli e azioni → Gestisci moduli. Confronta assegnazioni e disponibilità del pacchetto sul nodo. Se manca un modulo, verifica prima l’installazione nel centrale che ospita il negozio.',
                     'Seleziona o deseleziona le funzioni. Rileggi Da attivare e Da disattivare, conferma e verifica lo storico delle variazioni. Usa Precedenti per le modifiche più vecchie.',
+                    'Per PayPal installa il pacchetto sul nodo del negozio, scegli Sandbox o Produzione e inserisci Merchant ID, Client ID, Client Secret e Webhook ID. Copia l’indirizzo nella stessa app PayPal, verifica la connessione e salva. Abilita il metodo in Pagamenti.',
                     'Per Stripe opera sul nodo locale. Inserisci ID account, chiave segreta, segreto webhook ed eventualmente chiave pubblicabile per Elements. Per la rotazione usa Aggiorna credenziali dello stesso account.',
                     'Controlla lo stato operativo e prova il pagamento e la ricezione del webhook in ambiente di test. Non inserire segreti nei motivi di assistenza o nelle segnalazioni.',
                 ],

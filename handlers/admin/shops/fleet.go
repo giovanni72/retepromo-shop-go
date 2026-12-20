@@ -168,12 +168,15 @@ func (RemoteOperations) Store(r *web.Request) *web.Response {
 	}
 	svc := services.From(r)
 	a := input.Command
+	if a.Action != "modules" && (a.PayPal != nil || a.VerifyPayPal) {
+		return web.Abort(422)
+	}
 	if a.Action == "modules" {
 		if !shopmodules.ValidSelection(a.Add, a.Remove) {
 			return web.Abort(422)
 		}
 		for _, id := range a.Add {
-			if !(id == shopmodules.Stripe && svc.Network.StripeAvailable()) && !svc.CanShare(r, id) {
+			if !(id == shopmodules.PayPal && svc.Network.PayPalAvailable()) && !(id == shopmodules.Stripe && svc.Network.StripeAvailable()) && !svc.CanShare(r, id) {
 				return web.Abort(422)
 			}
 		}

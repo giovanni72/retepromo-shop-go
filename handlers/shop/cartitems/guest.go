@@ -2,6 +2,7 @@ package cartitems
 
 import (
 	"app/handlers/orderdocuments"
+	"app/handlers/shop/orderpayments"
 	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -59,7 +60,7 @@ func PlaceGuest(r *web.Request) *web.Response {
 	}
 	r.Session().Put("shop_guest_receipt", token)
 	customerrecords.ForgetDestination(r)
-	return shoplocale.Redirect(r, "checkout.receipt", "order", reference)
+	return orderpayments.Guest.AfterPlacement(r, reference)
 }
 
 func GuestReceipt(r *web.Request) *web.Response {

@@ -48,8 +48,13 @@ const classes = computed(() => [
         :disabled="fixedKind || !!provider"
         :error="errors.kind"
     />
-    <p v-if="provider && !paymentProviders[provider]" class="text-sm text-zinc-600">
-        Configura le credenziali di {{ provider === 'stripe' ? 'Stripe' : provider }} sul server per attivare il metodo.
+    <p v-if="provider === 'payment-paypal' && form.currency === 'RON'" class="text-sm text-red-700">
+        PayPal non è disponibile per la valuta RON.
+    </p>
+    <p v-else-if="provider && !paymentProviders[provider]" class="text-sm text-zinc-600">
+        Configura le credenziali di
+        {{ provider === 'stripe' ? 'Stripe' : provider === 'payment-paypal' ? 'PayPal' : provider }} sul server per
+        attivare il metodo.
     </p>
     <ModelInput
         id="method-name"
@@ -137,7 +142,15 @@ const classes = computed(() => [
         maxlength="2000"
     />
     <div class="grid gap-3 sm:grid-cols-2">
-        <template v-if="freeShipping">
+        <template v-if="provider === 'payment-paypal'">
+            <input type="hidden" name="fee_kind" value="fixed" /><input type="hidden" name="fee" value="0" /><input
+                type="hidden"
+                name="threshold"
+                value="0"
+            />
+            <p class="text-sm sm:col-span-2">PayPal non applica maggiorazioni al cliente in questo negozio.</p>
+        </template>
+        <template v-else-if="freeShipping">
             <input type="hidden" name="fee_kind" value="fixed" />
             <input type="hidden" name="fee" value="0" />
             <input type="hidden" name="threshold" value="0" />

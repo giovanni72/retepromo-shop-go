@@ -21,7 +21,7 @@ dei pool, la distribuzione dei domini e il backup e ripristino di un nodo.
 Il [Catalogo centrale](docs/catalogo-condiviso.md) importa i dati nel database
 del negozio e condivide le immagini identiche. Funziona anche senza configuratore
 prodotti o Koala. [Stripe per negozio](docs/negozi.md#stripe-per-negozio)
-usa credenziali dedicate e può restare inattivo nel centrale.
+e [PayPal per negozio](docs/paypal.md) usano credenziali dedicate e possono restare inattivi nel centrale.
 
 ## RetePromo Shop Go · Installazione locale
 
@@ -643,8 +643,11 @@ lo stesso flusso di verifica e installazione. Il file privato usa chiavi
 `PAYMENT_*`. Il modulo espone il contratto di pagamento sul proprio socket
 e può dichiarare `webhook_header` in `--describe-config`. La firma predefinita
 usa `X-Payment-Signature` su `/api/payments/{provider}/webhook`.
-I negozi gestiti escludono i gateway del centrale. Al momento l’unico
-gateway assegnabile da **Gestisci moduli** è [Stripe con credenziali proprie](docs/negozi.md#stripe-per-negozio).
+I negozi gestiti escludono i gateway del centrale. Da **Gestisci moduli**
+puoi assegnare [Stripe](docs/negozi.md#stripe-per-negozio) e
+[PayPal](docs/paypal.md) con credenziali proprie, anche contemporaneamente.
+PayPal usa il modulo `payment-paypal` e verifica le cinque intestazioni
+del webhook tramite le API del provider.
 
 Lo scheduler registra un metodo inizialmente disattivato per ogni modulo
 verificato. Per registrarlo subito usa `laravel payments:register-methods`.

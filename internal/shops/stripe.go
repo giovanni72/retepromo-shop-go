@@ -16,7 +16,10 @@ import (
 var ErrStripe = errors.New("Verifica il pacchetto Stripe e le credenziali dedicate del negozio. Usa un account diverso dal centrale e dagli altri negozi.")
 
 func (n *Network) stripeCipher(id string) (cipher.AEAD, error) {
-	block, err := aes.NewCipher(n.secret(id, "stripe-credentials-v1"))
+	return n.paymentCipher(id, "stripe-credentials-v1")
+}
+func (n *Network) paymentCipher(id, purpose string) (cipher.AEAD, error) {
+	block, err := aes.NewCipher(n.secret(id, purpose))
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +62,7 @@ func (n *Network) runtimeStripeKeys(s Store) (shopmodules.TenantStripe, error) {
 	return keys, nil
 }
 
-func (n *Network) stripeLimits() tenantbox.Limits {
+func (n *Network) paymentLimits() tenantbox.Limits {
 	if n.isolate {
 		return tenantbox.Limits{MemoryMiB: 128, CPUs: 1}
 	}
@@ -70,7 +73,7 @@ func (n *Network) connectStripe(ctx context.Context, s Store, site *Instance) er
 	if err != nil || site.SetStripe == nil {
 		return ErrStripe
 	}
-	client, stop, err := shopmodules.StartTenantStripe(ctx, n.moduleRoot, keys, n.stripeLimits())
+	client, stop, err := shopmodules.StartTenantStripe(ctx, n.moduleRoot, keys, n.paymentLimits())
 	if err != nil {
 		return ErrStripe
 	}
