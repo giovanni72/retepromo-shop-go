@@ -551,3 +551,5 @@ Una proposta non riserva risorse. Ogni richiesta esamina fino a cinque
 combinazioni negozio-destinazione, con rotazione dei domini ogni minuto e
 timeout di dieci secondi. L'assenza di suggerimenti non esclude altri
 trasferimenti manuali compatibili.
+
+Per le cinque fasi successive alla preview 218 consulta la [gestione multi-VPS](gestione-multi-vps.md).

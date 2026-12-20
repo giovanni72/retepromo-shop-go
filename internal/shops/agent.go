@@ -32,6 +32,7 @@ type Command struct {
 	Store                                Store
 }
 type Reply struct {
+	Inventory        []Listing
 	Archives         []ArchiveInfo
 	Resources        NodeResources
 	Approval         *releaseagent.Proposal
@@ -198,6 +199,9 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 		result.Budget, result.MaxShops = n.limits.budget, n.limits.stores
 		result.Release = n.release
 		result.Stores = n.Panel()
+		if q.Action == "status" {
+			result.Inventory = n.listings(ctx, result.Stores)
+		}
 	case "create":
 		s := q.Store
 		result.Created, result.Code, err = n.Create(ctx, Store{Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules}, q.Assistance)
@@ -428,7 +432,7 @@ func (n *Network) probe(ctx context.Context, peer Remote) error {
 		return e
 	}
 	defer conn.Close(context.Background())
-	_, e = conn.Exec(ctx, `INSERT INTO public.managed_nodes(id,name,release,last_seen,free_mib,domains,db_budget,max_shops,resources) VALUES($1,$1,$2,now(),$3,$4,$5,$6,$7)
- ON CONFLICT(id) DO UPDATE SET resources=excluded.resources,release=excluded.release,last_seen=now(),free_mib=excluded.free_mib,domains=excluded.domains,db_budget=excluded.db_budget,max_shops=excluded.max_shops`, peer.Alias, r.Release, r.FreeMiB, domains, r.Budget, r.MaxShops, r.Resources)
+	_, e = conn.Exec(ctx, `INSERT INTO public.managed_nodes(id,name,release,last_seen,free_mib,domains,db_budget,max_shops,resources,inventory) VALUES($1,$1,$2,now(),$3,$4,$5,$6,$7,$8)
+ ON CONFLICT(id) DO UPDATE SET inventory=excluded.inventory,resources=excluded.resources,release=excluded.release,last_seen=now(),free_mib=excluded.free_mib,domains=excluded.domains,db_budget=excluded.db_budget,max_shops=excluded.max_shops`, peer.Alias, r.Release, r.FreeMiB, domains, r.Budget, r.MaxShops, r.Resources, r.Inventory)
 	return e
 }

@@ -92,7 +92,7 @@ watch(pages, (count) => {
         <header class="flex flex-wrap items-center justify-between gap-3 p-5">
             <div>
                 <h2 id="network-media-title" class="flex items-center gap-2 text-base font-semibold text-zinc-900">
-                    <Icon name="folder" class="text-mare-700" />Spazio media dei negozi
+                    <Icon name="folder" class="text-mare-700" />Spazio media dei negozi locali
                 </h2>
                 <p class="mt-1 text-xs text-zinc-600">
                     Inclusi cestino e formati generati. Escluse le foto condivise del catalogo centrale.

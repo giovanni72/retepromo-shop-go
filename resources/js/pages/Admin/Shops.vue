@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FleetDirectory from '../../components/admin/FleetDirectory.vue';
 import NetworkNodes, { type NodeInfo, type Move } from '../../components/admin/NetworkNodes.vue';
 import Alert from '../../components/Alert.vue';
 import { type Store, creationLabels, useShopProvisioning } from '../../composables/shopProvisioning';
@@ -162,7 +163,7 @@ const password = ref('');
 const restarting = ref(false);
 const { progress, waitForStore } = useShopProvisioning();
 const renew = ref<Store>();
-const creating = ref(!props.stores.length);
+const creating = ref(!props.fleet && !props.stores.length);
 const formTitle = computed(() => {
     if (!renew.value) return 'Nuovo negozio';
     if (assistance.value) return assistance.value === 'open' ? 'Entra in assistenza' : 'Revoca assistenza';
@@ -381,6 +382,7 @@ async function submit() {
             <Button v-if="!creating" icon="plus" :disabled="busy" @click="create">Nuovo negozio</Button>
         </template>
     </PageHeader>
+    <FleetDirectory v-if="fleet" :nodes="nodes" :labels="labels" />
     <NetworkNodes :nodes="nodes" :moves="moves" :fleet="fleet" :local="stores.map((s) => s.domain)" />
     <NetworkActivity />
     <NetworkBackup :stores="stores" />
@@ -617,7 +619,9 @@ async function submit() {
                                 class="form-field font-normal"
                         /></label>
                         <Button type="submit">{{ busy ? 'Attendi…' : actionLabel }}</Button>
-                        <Button v-if="renew || stores.length" variant="secondary" @click="choose()">Annulla</Button>
+                        <Button v-if="fleet || renew || stores.length" variant="secondary" @click="choose()"
+                            >Annulla</Button
+                        >
                     </div>
                 </div>
             </fieldset>
@@ -704,7 +708,8 @@ async function submit() {
             }})</label
         >
         <h2 id="shops-title" class="text-base font-semibold text-zinc-900">
-            Negozi creati <span class="font-normal text-zinc-600">({{ visible.length }})</span>
+            {{ fleet ? 'Negozi sul nodo locale' : 'Negozi creati' }}
+            <span class="font-normal text-zinc-600">({{ visible.length }})</span>
         </h2>
         <p v-if="stores.length && !visible.length" class="surface-frame p-6 text-center text-zinc-600">
             Nessun negozio con questo filtro.

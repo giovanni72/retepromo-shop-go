@@ -285,6 +285,20 @@ func TestTransferNodes(t *testing.T) {
 		t.Fatal("inventario remoto non aggiornato al completamento")
 	}
 	inventory(true)
+	list, err := a.Directory(ctx)
+	check(err)
+	found := 0
+	for _, row := range list {
+		if row.Domain == "other.test" {
+			found++
+			if row.Node != "second" || row.Stale || row.Generation != 2 || row.Reference == "" {
+				t.Fatalf("inventario %+v", row)
+			}
+		}
+	}
+	if found != 1 {
+		t.Fatal("dominio assente o duplicato")
+	}
 	if router.fail.Load() {
 		t.Fatal("guasto non simulato")
 	}

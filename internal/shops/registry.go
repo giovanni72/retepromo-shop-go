@@ -61,6 +61,7 @@ var registryMigrations = []string{
  PRIMARY KEY(node_id,measured_at));
  CREATE INDEX managed_samples_time ON public.managed_samples(measured_at);`,
 	`ALTER TABLE public.managed_nodes ADD COLUMN alerts text[] NOT NULL DEFAULT '{}';`,
+	`ALTER TABLE public.managed_nodes ADD COLUMN inventory jsonb NOT NULL DEFAULT '[]';`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

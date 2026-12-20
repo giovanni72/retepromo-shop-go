@@ -137,3 +137,13 @@ func (Recommendations) Index(r *web.Request) *web.Response {
 	}
 	return web.JSON(map[string]any{"proposal": proposal})
 }
+
+type Directory struct{}
+
+func (Directory) Index(r *web.Request) *web.Response {
+	list, err := services.From(r).Network.Directory(r)
+	if err != nil {
+		return web.Abort(503)
+	}
+	return web.JSON(list).WithHeader("Cache-Control", "no-store")
+}
