@@ -123,3 +123,196 @@ il blocco della riattivazione prima della ripresa e il rientro successivo.
 Nessuna nuova attivazione sulla preview 216. Restano da verificare a video
 gli archivi, i grafici, gli avvisi e la precompilazione dopo l'aggiornamento
 coordinato dei due nodi e dei registri SaaS fino alla migrazione 19.
+
+## Preview 217 · 20 dicembre 2026 · orari italiani
+
+### Attivazione e stato di partenza
+
+- Build SSR e pacchetto Linux arm64 firmato dal commit pulito 4059587.
+  Feed preview 217 verificato nelle due VM. Il primo inventario OrbStack
+  in sandbox è scaduto. Con accesso locale autorizzato entrambe le VM
+  risultavano già accese. Nessun trasferimento pendente, quattro completati.
+- A servizi applicativi fermi, salvati configurazione, riferimenti alla
+  release 216, archivi media e negozi in snapshots/pre217 di ciascuna VM.
+  La revisione automatica ha impedito di inviare dump potenzialmente
+  sensibili da Docker alla VM. I cinque dump del centrale sono quindi
+  rimasti nel container global_postgres in /tmp/rp-shop-pre217 (temporanei,
+  a rischio di perdita alla ricreazione del container). Tre dump locali
+  su rp-node2 in snapshots/pre217. Controllato l'indice con pg_restore -l
+  per tutti e otto. Nessuna prova di ripristino. Usati il ruolo locale
+  root del container e il cluster 17 sulla porta 15437 del secondo nodo.
+- Aggiornati collegamento e agente del secondo nodo, attivato il centrale
+  con shop-release-dev e --skip-local-backup dopo i salvataggi separati.
+  Stato fenced=false. Nove servizi rp-shop attivi, SSR nella nuova directory.
+  SHA-256 dei due eseguibili in memoria uguale al manifesto
+  f2c2c62a739cb729864b2962d6eb3e37b04bf45d439a9fb50ce8647919902c82.
+- All'avvio entrambi i registri sono passati da 17 a 19. Il pannello
+  riporta 137/137 migrazioni applicative su entrambi i negozi, zero errori.
+  Readiness HTTP 200 sulla 8000 per centrale, collaudo-vps e negozio1.
+  Nelle verifiche SQL usati assignment_generation, shop_orders e measured_at
+  dopo aver corretto i nomi delle colonne e della tabella nelle query di lettura.
+
+### Riscontri nel pannello centrale
+
+- Quattro copie di collaudo-vps.localhost, generazioni 1 e 3 sul centrale
+  (28,17 MiB) e 2 e 4 su rp-node2 (28,25 MiB). Scadenza 19 gennaio 2027,
+  conservazione 30 giorni. Nessuna azione di eliminazione disponibile.
+- Viste 24 ore e 7 giorni su entrambi i nodi, rispettivamente 96 e 168
+  righe dati oltre all'intestazione. Il primo campione CPU locale era
+  assente, come previsto dopo un riavvio. RAM e disco presenti.
+- Impostata SHOPS_ALERT_DISK=10 con configurazione systemd temporanea
+  sul solo servizio web centrale. Con circa il 17% occupato sono comparsi
+  due avvisi alle 12:38:12. Nessuna destinazione proposta. Rimossa la
+  configurazione di prova e riavviato il servizio. Due rientri alle
+  12:38:45, confermati nello storico SaaS e nel registro. Entrambi i nodi
+  operativi senza avvisi, soglia predefinita ripristinata all'85%.
+- Il centrale ha proposto collaudo-vps.localhost da local a rp-node2
+  (circa 14 MiB). Verificata la precompilazione e annullata la prima
+  apertura del modulo senza invio. Generazione 5, zero prodotti, zero
+  ordini, nessun modulo. Negozio1 resta locale in generazione 1.
+  Preparata impronta di confronto delle tabelle pubbliche in UTC tramite
+  conteggio e aggregazione ordinata delle impronte delle righe JSONB,
+  escluse sessions, cache e cache_locks. SHA-256 del rapporto iniziale
+  2a6ac3c7c3a3eeb7076e89e51b435d87c13b6fd2a3e666cd668f7a20d2117432.
+- Prova di svuotamento pianificata su rp-node2 dopo l'andata, quando
+  ospiterà il solo negozio di collaudo. Il pannello richiede la password
+  del proprietario a ogni conferma di trasferimento o cambio di stato.
+- Alle 12:39 registrato il terzo campione per nodo. Dopo i riavvii
+  anche la tabella locale mostra CPU 0,4%, RAM 21,5% e disco 17,1%.
+  Proposta di andata nuovamente disponibile. La conferma è ancora pendente.
+
+### Andata 217 · verifica dopo la conferma del proprietario
+
+- 20 dicembre, 12:41:15,681–12:41:17,661 CET. Una nuova operazione
+  local → rp-node2, completata senza pausa in 1,98 s. Archivio di
+  trasferimento 993792 byte (0,95 MiB). La durata misura l'operazione
+  registrata, non il fermo percepito dal cliente.
+- Prima di qualsiasi ricarica la scheda Chrome mostrava 8/8, un negozio
+  per nodo e nessuna nuova proposta. Nel journal POST 202, GET 200
+  immediato e successive letture alle 12:41:16,445 e 12:41:18,458
+  (2,013 s). L'ultima segue il completamento ed è accompagnata dalla
+  richiesta di suggerimenti. Il journal ripete le righe con identico
+  timestamp. Il registro contiene un solo nuovo trasferimento.
+  Non osservate singolarmente le otto fasi. Il pannello scrive
+  «1 negozi» per ciascun nodo, difetto di plurale da correggere.
+- Il registro e la mappa del gateway assegnano collaudo-vps.localhost
+  a rp-node2, generazione 6 senza blocco. Negozio1 è rimasto sul centrale
+  in generazione 1 con entrambi i moduli. HTTP 200 su home e readiness
+  dei tre domini via 8000. Per il dominio di prova, interrogando direttamente
+  le applicazioni, HTTP 421 su ubuntu e 200 su rp-node2. Prima prova HTTP
+  non partita per uso della variabile speciale path di zsh, ripetuta
+  con endpoint. Nessuna modifica persistente all'ambiente.
+- Nel pannello tre copie locali (42,15 MiB) e due remote (28,25 MiB).
+  La nuova copia della generazione 5 occupa 13,98 MiB e scade il
+  19 gennaio 2027 alle 12:41:17. Login PostgreSQL disabilitato su tutti
+  e cinque i ruoli archiviati. Nessuna copia eliminata.
+- Rapporto di arrivo in UTC, prima delle sonde HTTP, SHA-256
+  963d846d95e4d8eca51da48ac11e16c77adb2afc5fd7ef9f24d61d2f2f9bc06a.
+  Su 116 tabelle confrontate cambia solo shop_sessions (da 1 a 0).
+  L'invalidazione è prevista in internal/shops/snapshot.go. Escludendo
+  questa riga dai due rapporti l'impronta di entrambi è
+  ee4774536101fd77caec0c81d0a2c26f82e51f2b6692790f2bd96762caec86fd.
+  Confermate 137 migrazioni, zero ordini, prodotti e file media.
+  Questa prova riguarda il negozio vuoto. Il catalogo da 5000 prodotti
+  è stato verificato separatamente in ambiente isolato.
+- Per la prova di svuotamento il secondo nodo ospita soltanto il dominio
+  di collaudo. Il cambio di stato richiede Salva con la password del
+  proprietario. Verificare poi suggerimento verso local, conferma separata
+  del rientro e ripristino dello stato Operativo di rp-node2.
+
+### Preview 217 · Svuotamento di rp-node2 e preparazione del ritorno
+
+- Il 20 dicembre 2026 alle 12:44:00,791 CET il registro ha annotato il
+  cambio di stato di rp-node2. Il centrale ha confermato il salvataggio
+  con PUT 200 alle 12:44:00,794. La richiesta automatica della proposta
+  si è conclusa con GET 200 alle 12:44:01,005, circa 211 ms dopo.
+  Questo intervallo misura le risposte del server, non il rendering.
+- Senza ricaricare la scheda, il pannello mostrava «In svuotamento» e
+  «Redistribuzione suggerita · Nodo in svuotamento» per il solo
+  collaudo-vps.localhost, da rp-node2 a local, circa 15 MiB stimati.
+  La distribuzione era ancora di un negozio per nodo. Il registro conferma
+  draining, canone zero e nessun avviso. Il nodo locale resta operativo.
+- Il pulsante Prepara trasferimento ha selezionato «Nodo locale» per
+  il dominio corretto. Dopo la precompilazione risultavano ancora cinque
+  trasferimenti storici, tutti conclusi. Nessuno spostamento automatico.
+- Il gateway continuava a servire la generazione 6 su rp-node2. HTTP 200
+  su home e readiness dei tre domini via 8000, HTTP 200 contattando
+  direttamente il secondo nodo e 421 sul centrale per il dominio di prova.
+  Negozio1 è rimasto locale. Le copie archiviate erano ancora tre sul
+  centrale e due sul secondo nodo.
+- Nuovo confronto prima del ritorno, dopo le sonde HTTP. Rispetto
+  all'arrivo cambiano solo le sessioni del negozio (da zero a quattro).
+  Le altre 115 tabelle mantengono l'impronta aggregata iniziale
+  ee4774536101fd77caec0c81d0a2c26f82e51f2b6692790f2bd96762caec86fd.
+  Confermate 137 migrazioni e zero prodotti, ordini, tentativi di pagamento
+  e job nella tabella jobs.
+- Il modulo attende la conferma del proprietario. Restano da verificare
+  il completamento 8/8, la generazione 7, il cambio di instradamento,
+  le impronte dopo il ritorno, la sesta copia e l'assenza di negozi sul
+  secondo nodo prima di ripristinarlo come operativo.
+
+### Preview 217 · Ritorno e verifica dello svuotamento
+
+- Il 20 dicembre 2026 dalle 12:45:25,006 alle 12:45:26,927 CET il
+  trasferimento di collaudo-vps.localhost da rp-node2 a local si è
+  concluso senza pause in 1,921 s. Archivio trasmesso di 988160 byte.
+  Sei operazioni registrate, nessuna pendente.
+- La scheda già aperta mostrava 8/8, due negozi locali e zero sul
+  secondo nodo, senza suggerimenti. Il journal conferma POST 202 e
+  letture HTTP 200 alle 12:45:26,454 e 12:45:28,463, distanti circa
+  2,01 s. La seconda è successiva al completamento.
+- Prima delle sonde HTTP, il rapporto di rientro sulle 116 tabelle ha
+  la stessa impronta del rapporto di arrivo su rp-node2
+  (963d846d95e4d8eca51da48ac11e16c77adb2afc5fd7ef9f24d61d2f2f9bc06a).
+  Le sessioni shop_sessions nei quattro rapporti sono 1, 0, 4 e 0.
+  Escludendo tale tabella, le altre 115 coincidono in tutti i passaggi.
+  Confermate 137 migrazioni, nessun prodotto, ordine, tentativo di
+  pagamento, job in jobs o file media. La prova riguarda il negozio vuoto.
+- Registro e gateway confermano generazione 7 locale senza blocco.
+  Negozio1 invariato in generazione 1 con i due moduli. HTTP 200 per
+  home e readiness dei tre domini via porta 8000. Per il dominio di
+  collaudo la prova diretta restituisce 200 su ubuntu e 421 su rp-node2.
+- Anomalia nella 217. La sezione Copie archiviate già aperta su rp-node2
+  continuava a mostrare due copie (28,25 MiB). Chiudendola e riaprendola
+  sono apparse tre copie (42,34 MiB). NodeArchives.vue rilegge l'inventario
+  all'apertura e dopo una cancellazione, senza rileggere al completamento
+  del trasferimento. Correzione ancora da implementare. Sul centrale
+  rimangono tre copie (42,15 MiB). Nessuna eliminazione.
+- La nuova copia della generazione 6 occupa 14,09 MiB e scade il
+  19 gennaio 2027 alle 12:45:26. Confermati directory archiviata e
+  database da 14775987 byte. Tutti e sei i ruoli archiviati hanno il
+  login disabilitato. Nessuna prova di ripristino degli archivi.
+- Su rp-node2 il servizio è attivo ma il registro centrale indica ancora
+  draining, senza domini né avvisi. Verificati zero negozi nel registro
+  remoto, nessun database shop_* e assenza della directory attiva del
+  negozio. Il ritorno a Operativo richiede il salvataggio del proprietario
+  nel pannello. Dopo la conferma verificare stato active, zero negozi e
+  canone invariato. Una nuova proposta per riequilibrare 2 e 0 è possibile.
+
+### Verifica del ripristino e correzioni successive alla 217
+
+- Alle 12:50 CET il servizio rp-node2 rispondeva alle sonde con zero
+  domini, zero avvisi e canone invariato. Il registro del centrale
+  indicava ancora draining. Il modulo mostrava Operativo selezionato,
+  ma Salva riportava il cursore sulla password obbligatoria. Nessun
+  PUT /admin/shops/nodes dopo il ritorno nei log consultati fino alle
+  12:50:47. Nessuna nuova proposta in questa condizione, sei trasferimenti
+  totali. La verifica del suggerimento dopo il ripristino resta aperta.
+- Il test Go TestPlacementPairs include ora il passaggio da draining
+  ad active con due negozi sulla sorgente e zero sulla destinazione.
+  La destinazione viene esclusa e poi riammessa. Per la verifica reale
+  controllare dopo Salva lo stato registrato, il canone, il numero di
+  domini e l'eventuale proposta senza confermare un altro trasferimento.
+- Corretti nel codice il conteggio «1 negozio» in Infrastruttura e
+  Spazio media e il singolare «1 copia». Quando il pannello riceve
+  un trasferimento concluso, rilegge l'inventario già aperto sul nodo
+  di origine. Le richieste superate vengono annullate. Durante una
+  cancellazione la lettura viene rinviata alla fine dell'operazione.
+- Audit locale. Il primo lint ha rilevato un tipo importato da un file
+  Vue non risolto dal controllo TypeScript e un ordinamento senza
+  comparatore. Corretti entrambi. Superati 36 test JavaScript, inclusi
+  due nuovi test di regressione, npm run check, npm run types:check e
+  build client e SSR. La sandbox ha impedito al server HTTP di test di
+  aprire una porta locale. Superati go test ./internal/shops -count=1
+  con accesso locale e go vet ./internal/shops. Nessuna nuova migrazione.
+  Le correzioni richiedono una nuova attivazione per la prova sulla 8000.

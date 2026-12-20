@@ -10,6 +10,13 @@ processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac)
 Lo stato può cambiare dopo ogni attivazione. Confronta il binario in
 esecuzione con il manifesto della release.
 
+## Collaudo multi-VPS sulla preview 217
+
+Il 20 dicembre 2026 la 217 è stata attivata su ubuntu e rp-node2.
+Entrambi i registri SaaS hanno raggiunto la migrazione 19. Per i risultati,
+la posizione dei backup e le prove ancora aperte consulta il
+[registro dei collaudi multi-VPS](collaudi-multi-vps.md#preview-217--20-dicembre-2026--orari-italiani).
+
 ## Collaudo dei documenti sulla preview 204
 
 Il 19 dicembre 2026 la preview `0.4.0-dev.204` sulla porta 8000, con

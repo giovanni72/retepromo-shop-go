@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { shopCount } from '../../composables/networkNodes';
 import { jsonRequest } from '../../types/requests';
 import NodeHistory from './NodeHistory.vue';
 import NodeArchives from './NodeArchives.vue';
@@ -201,7 +202,7 @@ async function submit() {
                 <span :class="node.online ? 'text-emerald-700' : 'text-red-700'">{{
                     !node.online ? 'Irraggiungibile' : node.status === 'active' ? 'Operativo' : 'In svuotamento'
                 }}</span>
-                <span>{{ node.shops }} negozi {{ node.maxShops ? 'su ' + node.maxShops : '' }}</span>
+                <span>{{ shopCount(node.shops) }} {{ node.maxShops ? 'su ' + node.maxShops : '' }}</span>
                 <span>Budget PostgreSQL {{ node.budget || 'disattivato' }}</span>
                 <span>{{ node.release }}</span><span>{{ euro(node.monthlyCents) }}/mese</span>
                 <Button v-if="fleet" size="sm" variant="secondary" :disabled="saving" @click="edit(node)"
@@ -249,7 +250,7 @@ async function submit() {
             </div>
             <p v-else class="mt-2 text-xs">Misure non aggiornate</p>
             <NodeHistory :node="node.id" />
-            <NodeArchives v-if="node.online" :node="node.id" :fleet="fleet" />
+            <NodeArchives v-if="node.online" :node="node.id" :fleet="fleet" :moves="moves" />
             <details v-if="fleet && node.shops" class="mt-2">
                 <summary class="cursor-pointer">Domini sul nodo</summary>
                 <div

@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { effectScope, nextTick, reactive } from 'vue';
+import { shopCount, useArchiveRefresh } from '../resources/js/composables/networkNodes.ts';
+
+test('Il conteggio usa il singolare solo per un negozio', () => {
+    assert.deepEqual([0, 1, 2].map(shopCount), ['0 negozi', '1 negozio', '2 negozi']);
+});
+
+test('Il ritorno aggiorna solo gli archivi aperti della sorgente, anche se il primo aggiornamento vede già done', async (t) => {
+    const scope = effectScope();
+    t.after(() => scope.stop());
+    const props = reactive({ node: 'second', moves: [] });
+    const requests = [];
+    const { opened, purging } = scope.run(() => useArchiveRefresh(props, (signal) => requests.push(signal)));
+    props.moves.push({ id: 'old', source: 'second', step: 'done' });
+    await nextTick();
+    assert.equal(requests.length, 0);
+    opened.value = true;
+    await nextTick();
+    assert.equal(requests.length, 1);
+    props.moves.unshift({ id: 'out', source: 'local', step: 'done' }, { id: 'back', source: 'second', step: 'retain' });
+    await nextTick();
+    assert.equal(requests.length, 1);
+    props.moves[1].step = 'done';
+    await nextTick();
+    assert.equal(requests.length, 2);
+    assert.ok(requests[0].aborted);
+    props.moves = [...props.moves].reverse();
+    await nextTick();
+    assert.equal(requests.length, 2);
+    props.moves.unshift({ id: 'fast', source: 'second', step: 'done' });
+    await nextTick();
+    assert.equal(requests.length, 3);
+    purging.value = true;
+    await nextTick();
+    props.moves.unshift({ id: 'later', source: 'second', step: 'done' });
+    await nextTick();
+    assert.equal(requests.length, 3);
+    purging.value = false;
+    await nextTick();
+    assert.equal(requests.length, 4);
+    opened.value = false;
+    await nextTick();
+    assert.ok(requests[3].aborted);
+    opened.value = true;
+    await nextTick();
+    assert.equal(requests.length, 5);
+    scope.stop();
+    assert.ok(requests[4].aborted);
+});

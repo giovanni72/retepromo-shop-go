@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { Store } from '../../composables/shopProvisioning';
+import { shopCount } from '../../composables/networkNodes';
 import { jsonRequest } from '../../types/requests';
 import { mediaSize, spaceSummary, type Space } from '../dashboard/mediaSpace';
 import Button from '../Button.vue';
@@ -102,7 +103,7 @@ watch(pages, (count) => {
             >
         </header>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-4 font-medium tabular-nums" role="status">
-            <span>{{ stores.length }} negozi</span>
+            <span>{{ shopCount(stores.length) }}</span>
             <span :class="warning ? 'text-amber-800' : 'text-zinc-600'">{{ warning }} in esaurimento (dal 90%)</span>
             <span :class="blocked ? 'text-red-700' : 'text-zinc-600'">{{ blocked }} con quota esaurita o superata</span>
             <span v-if="missing">{{ missing }} non disponibili</span>

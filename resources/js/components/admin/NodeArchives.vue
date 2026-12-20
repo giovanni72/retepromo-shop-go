@@ -1,38 +1,57 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import type { Move } from './NetworkNodes.vue';
+import { useArchiveRefresh } from '../../composables/networkNodes';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
-const props = defineProps<{ node: string; fleet: boolean }>();
+const props = defineProps<{ node: string; fleet: boolean; moves: Move[] }>();
 type Copy = { resource: string; domain: string; generation: number; expires: string; eligible: boolean; bytes: number };
 const copies = ref<Copy[]>(),
     selected = ref<Copy>(),
-    busy = ref(false),
+    loading = ref(false),
+    loadError = ref(''),
     error = ref(''),
     confirmation = ref(''),
     password = ref('');
+const { opened, purging } = useArchiveRefresh(props, load);
+const busy = computed(() => loading.value || purging.value);
+function toggle(event: Event) {
+    opened.value = (event.target as HTMLDetailsElement).open;
+    if (!opened.value) select();
+}
 function select(item?: Copy) {
     selected.value = item;
     confirmation.value = '';
     password.value = '';
     error.value = '';
 }
-async function load() {
-    busy.value = true;
-    select();
-    copies.value = undefined;
+async function load(signal: AbortSignal) {
+    loading.value = true;
+    loadError.value = '';
     try {
-        copies.value = await jsonRequest<Copy[]>('/admin/shops/archives?node=' + encodeURIComponent(props.node));
+        const rows = await jsonRequest<Copy[]>(
+            '/admin/shops/archives?node=' + encodeURIComponent(props.node),
+            'get',
+            undefined,
+            signal,
+        );
+        if (signal.aborted) return;
+        copies.value = rows;
+        if (selected.value && !rows.some((row) => row.resource === selected.value?.resource && row.eligible)) select();
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Inventario non disponibile';
+        if (signal.aborted) return;
+        select();
+        copies.value = undefined;
+        loadError.value = e instanceof Error ? e.message : 'Inventario non disponibile';
     } finally {
-        busy.value = false;
+        if (!signal.aborted) loading.value = false;
     }
 }
 async function purge() {
     const item = selected.value;
     if (!item || busy.value || confirmation.value !== item.domain) return;
-    busy.value = true;
+    purging.value = true;
     error.value = '';
     try {
         await jsonRequest('/admin/shops/archives/purge', 'post', {
@@ -42,24 +61,24 @@ async function purge() {
             confirmation: confirmation.value,
             password: password.value,
         });
-        await load();
+        select();
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'Verifica lo stato della copia';
     } finally {
         password.value = '';
-        busy.value = false;
+        purging.value = false;
     }
 }
 </script>
 <template>
-    <details class="mt-2" @toggle="($event.target as HTMLDetailsElement).open ? load() : select()">
+    <details class="mt-2" @toggle="toggle">
         <summary class="cursor-pointer">Copie archiviate</summary>
         <p v-if="busy" role="status">Operazione in corso…</p>
-        <Alert v-if="error" tone="error">{{ error }}</Alert>
+        <Alert v-if="loadError || error" tone="error">{{ loadError || error }}</Alert>
         <template v-if="copies">
             <p class="my-2">
-                {{ copies.length }} copie · {{ (copies.reduce((sum, c) => sum + c.bytes, 0) / 1048576).toFixed(2) }} MiB
-                · Conservazione 30 giorni
+                {{ copies.length }} {{ copies.length === 1 ? 'copia' : 'copie' }} ·
+                {{ (copies.reduce((sum, c) => sum + c.bytes, 0) / 1048576).toFixed(2) }} MiB · Conservazione 30 giorni
             </p>
             <div v-for="copy in copies" :key="copy.resource" class="flex flex-wrap gap-3 border-t py-2">
                 <strong>{{ copy.domain }}</strong> Generazione {{ copy.generation }} ·
@@ -85,6 +104,7 @@ async function purge() {
                     >Password del proprietario<input
                         type="password"
                         v-model="password"
+                        :disabled="busy"
                         class="form-field"
                         autocomplete="current-password"
                         required

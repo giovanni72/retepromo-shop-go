@@ -431,9 +431,12 @@ rifiuta un registro più recente.
 ### Copie archiviate nel centrale
 
 In Negozi → Infrastruttura apri **Copie archiviate** sul nodo interessato.
-La lettura avviene su richiesta. Riapri la sezione dopo un trasferimento
-per aggiornare generazioni, totale e dettaglio in MiB (database e dimensione
-logica dei file privati, esclusi archivio condiviso e backup).
+L'apertura carica le generazioni, il totale e il dettaglio in MiB (database
+e dimensione logica dei file privati, esclusi archivio condiviso e backup).
+Con la correzione successiva alla preview 217, quando il pannello rileva
+il completamento di un trasferimento, aggiorna anche l'elenco già aperto
+sul nodo di origine. Se la sezione è chiusa, la lettura avviene alla
+prossima apertura. Sulla 217 chiudi e riapri la sezione per aggiornarla.
 La scadenza del pannello è di 30 giorni. Non avvia cancellazioni automatiche.
 
 Per una singola copia scaduta verifica prima il backup, scegli Elimina copia,

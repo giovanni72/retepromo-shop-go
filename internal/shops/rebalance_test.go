@@ -15,6 +15,9 @@ func TestPlacementPairs(t *testing.T) {
 	}
 	check("", a, b)
 	a.Shops = 2
+	b.Status = "draining"
+	check("", a, b)
+	b.Status = "active"
 	check("ab", a, b)
 	b.Online = false
 	check("", a, b)
