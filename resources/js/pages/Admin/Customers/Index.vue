@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import Alert from '../../../components/Alert.vue';
 import Badge from '../../../components/Badge.vue';
-import Button from '../../../components/Button.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import CustomerAccess from '../../../components/customer/CustomerAccess.vue';
 import PageHeader from '../../../components/PageHeader.vue';
+import ModelInput from '../../../components/catalog/ModelInput.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -47,8 +48,10 @@ const states = computed(() => [
     { value: 'inactive', label: t('Disattivati', 'Inactive') },
 ]);
 const pageSizes = computed(() => props.pageSizes.map((size) => ({ value: String(size), label: String(size) })));
-const hasFilters = computed(() =>
-    ['q', 'name', 'email', 'group', 'kind', 'state'].some((key) => props.filters[key as keyof Filters]),
+const advanced = ref({ name: props.filters.name, email: props.filters.email, kind: props.filters.kind });
+const advancedCount = computed(() => Object.values(advanced.value).filter(Boolean).length);
+const advancedOpen = ref(
+    advancedCount.value > 0 || Object.keys(advanced.value).some((key) => props.filterIssues[key]?.length),
 );
 const resetPath = computed(() => path + '?per_page=' + encodeURIComponent(props.filters.per_page));
 const error = (key: string) => props.filterIssues[key]?.[0];
@@ -98,27 +101,23 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
         :aria-label="t('Filtra clienti', 'Filter customers')"
         class="admin-filters"
     >
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <input type="hidden" name="sort" :value="filters.sort" />
-            <input type="hidden" name="dir" :value="filters.dir" />
-            <FormInput
-                id="customer-name"
-                name="name"
-                :label="t('Nome', 'Name')"
-                type="search"
-                maxlength="120"
-                :value="filters.name"
-                :error="error('name')"
-            />
-            <FormInput
-                id="customer-email"
-                name="email"
-                label="Email"
-                type="search"
-                maxlength="120"
-                :value="filters.email"
-                :error="error('email')"
-            />
+        <input type="hidden" name="sort" :value="filters.sort" />
+        <input type="hidden" name="dir" :value="filters.dir" />
+        <div
+            class="grid grid-cols-2 items-end gap-3 @md:grid-cols-3 @min-[54rem]:grid-cols-[2fr_1.4fr_1fr_6rem_auto] [&>*]:min-w-0"
+        >
+            <div class="col-span-full @min-[54rem]:col-span-1">
+                <FormInput
+                    id="customer-search"
+                    name="q"
+                    :label="t('Cerca', 'Search')"
+                    :placeholder="t('Nome o email', 'Name or email')"
+                    type="search"
+                    maxlength="254"
+                    :value="filters.q"
+                    :error="error('q')"
+                />
+            </div>
             <FormSelect
                 id="customer-group"
                 name="group"
@@ -126,14 +125,6 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
                 :options="groups"
                 :model-value="filters.group"
                 :error="error('group')"
-            />
-            <FormSelect
-                id="customer-kind"
-                name="kind"
-                :label="t('Tipo', 'Type')"
-                :options="kinds"
-                :model-value="filters.kind"
-                :error="error('kind')"
             />
             <FormSelect
                 id="customer-state"
@@ -146,36 +137,50 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <FormSelect
                 id="customer-page-size"
                 name="per_page"
-                :label="t('Clienti per pagina', 'Customers per page')"
+                :label="t('Per pagina', 'Per page')"
                 :options="pageSizes"
                 :model-value="filters.per_page"
                 :error="error('per_page')"
             />
-            <FormInput
-                v-if="filters.q || error('q')"
-                id="customer-search"
-                name="q"
-                :label="t('Nome o email', 'Name or email')"
-                type="search"
-                maxlength="254"
-                :value="filters.q"
-                :error="error('q')"
+            <FilterActions
+                class="@md:@max-[54rem]:col-span-full"
+                v-model="advancedOpen"
+                :count="advancedCount"
+                :reset-href="resetPath"
             />
-            <div class="flex flex-wrap items-center gap-3 sm:col-span-2 xl:col-span-3">
-                <Button type="submit">{{ t('Filtra', 'Apply filters') }}</Button>
-                <Link
-                    v-if="
-                        hasFilters ||
-                        Object.keys(filterIssues).length ||
-                        filters.sort !== 'name' ||
-                        filters.dir !== 'asc'
-                    "
-                    :href="resetPath"
-                    class="text-sm font-medium text-mare-800 hover:underline"
-                >
-                    {{ t('Azzera filtri', 'Clear filters') }}
-                </Link>
-            </div>
+        </div>
+        <div
+            v-show="advancedOpen"
+            id="advanced-filters"
+            class="grid gap-3 border-t border-zinc-200 pt-2.5 @md:grid-cols-3 [@media(scripting:none)]:grid! [&>*]:min-w-0"
+            @invalid.capture="advancedOpen = true"
+        >
+            <ModelInput
+                id="customer-name"
+                name="name"
+                :label="t('Nome', 'Name')"
+                type="search"
+                maxlength="120"
+                v-model="advanced.name"
+                :error="error('name')"
+            />
+            <ModelInput
+                id="customer-email"
+                name="email"
+                label="Email"
+                type="search"
+                maxlength="120"
+                v-model="advanced.email"
+                :error="error('email')"
+            />
+            <FormSelect
+                id="customer-kind"
+                name="kind"
+                :label="t('Tipo', 'Type')"
+                :options="kinds"
+                v-model="advanced.kind"
+                :error="error('kind')"
+            />
         </div>
     </form>
     <Alert v-if="error('sort') || error('dir')" tone="error">{{ error('sort') || error('dir') }}</Alert>
@@ -184,7 +189,6 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <Link :href="path + '/' + row.id" class="font-semibold whitespace-nowrap text-mare-800 hover:underline">
                 {{ row.name }}
             </Link>
-            <CustomerAccess v-if="row.active" :id="row.id" />
         </template>
         <template #cell-kind="{ row }">
             {{ row.kind === 'business' ? t('Azienda', 'Business') : t('Privato', 'Individual') }}
@@ -193,6 +197,9 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <Badge :variant="row.active ? 'cielo' : 'sabbia'">
                 {{ row.active ? t('Attivo', 'Active') : t('Disattivato', 'Inactive') }}
             </Badge>
+        </template>
+        <template v-if="allowed('customers.impersonate')" #actions="{ row }">
+            <CustomerAccess v-if="row.active" :id="row.id" icon-only />
         </template>
         <template #empty>
             {{

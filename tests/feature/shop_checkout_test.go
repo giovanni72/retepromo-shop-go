@@ -291,6 +291,7 @@ func TestGuestCheckoutIsOptionalAndReceiptsBelongToTheirBrowser(t *testing.T) {
 	shop.PostJSON("/checkout/guest-details", map[string]any{}).AssertForbidden()
 	admin.PutJSON(methods+"/settings", withFiscalRevision(t, admin, map[string]any{"countries": []string{"IT"}, "guest_enabled": true})).AssertRedirect(methods)
 	shop.PostJSON("/checkout/guest-details", map[string]any{"kind": "private"}).AssertUnprocessable()
+	registered := createVerifiedCustomer(t, shop, "guest-order@example.test", models.PrivateCustomer)
 	details := map[string]any{
 		"kind":     "private",
 		"contact":  map[string]string{"email": "guest-order@example.test", "first_name": "Ada", "last_name": "Rossi"},
@@ -346,6 +347,11 @@ func TestGuestCheckoutIsOptionalAndReceiptsBelongToTheirBrowser(t *testing.T) {
 	shop.AssertDatabaseCount("shop_orders", 1)
 	checkDocument(t, "guest", shop.Get(receipt+"/pdf").AssertDownload("order.pdf").Body)
 	shop.NewBrowser().Get(receipt + "/pdf").AssertNotFound()
+	shop.AssertDatabaseHas("shop_orders", db.Values{"id": order, "customer_id": nil})
+	admin.Get(fmt.Sprintf("/admin/catalog/customers/%d?tab=orders", registered.ID)).AssertProp("orders.total", 0)
+	account := shop.NewBrowser().ActingAs(&registered)
+	account.Get("/account/orders").AssertProp("orders.total", 0)
+	account.Get("/account/orders/" + orderReference(t, shop, order)).AssertNotFound()
 	shop.NewBrowser().Get(receipt).AssertNotFound()
 	shop.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 0})
 	admin.Get("/admin/catalog/coupons").AssertInertia("Admin/Coupons/Index").AssertProp("coupons.data.0.uses", 1)

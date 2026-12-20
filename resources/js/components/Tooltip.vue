@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue';
 
-withDefaults(defineProps<{ text: string; placement?: 'top' | 'bottom' }>(), { placement: 'top' });
+withDefaults(defineProps<{ text: string; placement?: 'top' | 'bottom'; align?: 'center' | 'end' }>(), {
+    placement: 'top',
+});
 defineSlots<{ default(props: { describedBy: string }): unknown }>();
 
 const id = useId();
@@ -26,8 +28,14 @@ const placements = {
         <span
             :id="id"
             role="tooltip"
-            class="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-md transition duration-150 after:absolute after:left-1/2 after:-translate-x-1/2 after:border-4 after:border-transparent"
-            :class="[placements[placement], open ? 'visible opacity-100' : 'invisible opacity-0']"
+            class="pointer-events-none absolute z-20 rounded-md bg-zinc-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-md transition duration-150 after:absolute after:border-4 after:border-transparent"
+            :class="[
+                placements[placement],
+                align === 'end'
+                    ? 'right-0 after:right-3'
+                    : 'left-1/2 -translate-x-1/2 after:left-1/2 after:-translate-x-1/2',
+                open ? 'visible opacity-100' : 'invisible opacity-0',
+            ]"
         >
             {{ text }}
         </span>

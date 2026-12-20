@@ -3,8 +3,10 @@ import { usePage } from '@inertiajs/vue3';
 
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import { useAdminPermissions } from '../../composables/adminPermissions';
+import Button from '../Button.vue';
+import Tooltip from '../Tooltip.vue';
 
-defineProps<{ id: number }>();
+defineProps<{ id: number; iconOnly?: boolean }>();
 const page = usePage();
 const allowed = useAdminPermissions();
 const { t } = useAdminLanguage();
@@ -19,9 +21,26 @@ const { t } = useAdminLanguage();
         rel="noopener"
     >
         <input type="hidden" name="_token" :value="page.props.adminCsrfToken" />
-        <button
+        <Tooltip
+            v-if="iconOnly"
+            v-slot="{ describedBy }"
+            :text="t('Accedi come cliente', 'Sign in as customer')"
+            align="end"
+        >
+            <Button
+                type="submit"
+                variant="secondary"
+                size="sm"
+                icon="login"
+                :aria-label="t('Accedi come cliente', 'Sign in as customer')"
+                :aria-describedby="describedBy"
+            />
+        </Tooltip>
+        <Button
+            v-else
             type="submit"
-            class="cursor-pointer text-sm font-medium whitespace-nowrap text-mare-800 hover:underline"
+            icon="login"
+            class="whitespace-nowrap"
             :title="
                 t(
                     'Apre il negozio in una nuova scheda e sostituisce la sessione cliente di questo browser.',
@@ -29,7 +48,7 @@ const { t } = useAdminLanguage();
                 )
             "
         >
-            {{ t('Accedi come cliente', 'Sign in as customer') }} ↗
-        </button>
+            {{ t('Accedi come cliente', 'Sign in as customer') }}
+        </Button>
     </form>
 </template>
