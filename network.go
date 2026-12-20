@@ -62,6 +62,17 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 	if err = network.ConfigureGateway(env.String("SHOPS_GATEWAY_MAP"), env.String("SHOPS_GATEWAY_RELOAD"), env.String("SHOPS_GATEWAY_ADDRESSES")); err != nil {
 		return err
 	}
+	if env.Bool("SHOPS_CATALOG_FEED", false) {
+		c := centralSource(ctx, env, admin)
+		if c.Upstream != nil {
+			return errors.New("origine catalogo circolare")
+		}
+		closeFeed, e := c.ListenFeed(filepath.Join(env.String("SHOPS_ROOT"), "feed.sock"))
+		if e != nil {
+			return e
+		}
+		defer closeFeed()
+	}
 	network.CentralRenderer(renderer)
 	services.From(admin.Context(ctx)).Network = network
 	pools := shops.Pools{"web": db.From(central.Context(ctx)).Pool(), "admin": db.From(admin.Context(ctx)).Pool()}
@@ -231,10 +242,7 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 }
 
 func newShopNetwork(ctx context.Context, env *config.Env, admin *laravel.App) (*shops.Network, error) {
-	catalogue := &services.CentralCatalog{Client: services.From(admin.Context(ctx)).ModuleCentral, Context: admin.Context, Source: catalogimport.CentralSource{
-		MediaRoot: env.String("CATALOG_MEDIA_ROOT", "storage/app/private/catalog-media"),
-		Archive:   media.SharedArchive{Root: filepath.Join(env.String("SHOPS_ROOT"), "shared-catalog")},
-	}}
+	catalogue := centralSource(ctx, env, admin)
 	return shops.NewServing(ctx, env, func(ctx context.Context, shopEnv *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
 		return openShopWithCatalog(ctx, shopEnv, first, report, catalogue)
 	})
@@ -274,4 +282,15 @@ func (l *initialAccessLimit) Find(ctx context.Context, id string) (*models.User,
 		return nil, e
 	}
 	return u, e
+}
+
+func centralSource(ctx context.Context, env *config.Env, admin *laravel.App) *services.CentralCatalog {
+	catalogue := &services.CentralCatalog{Client: services.From(admin.Context(ctx)).ModuleCentral, Context: admin.Context, Source: catalogimport.CentralSource{
+		MediaRoot: env.String("CATALOG_MEDIA_ROOT", "storage/app/private/catalog-media"),
+		Archive:   media.SharedArchive{Root: filepath.Join(env.String("SHOPS_ROOT"), "shared-catalog")},
+	}}
+	if socket := env.String("SHOPS_CATALOG_UPSTREAM"); socket != "" {
+		catalogue.Upstream = services.RemoteCatalog(socket)
+	}
+	return catalogue
 }

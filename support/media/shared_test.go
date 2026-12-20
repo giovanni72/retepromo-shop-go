@@ -1,6 +1,9 @@
 package media
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http/httptest"
@@ -98,5 +101,28 @@ func TestConcurrentPublication(t *testing.T) {
 	entries, err := filepath.Glob(filepath.Join(a.Root, "v1", "*", "*"))
 	if err != nil || len(entries) != 1 {
 		t.Fatal(entries, err)
+	}
+}
+
+func TestNodeReceivesSharedOriginal(t *testing.T) {
+	a := SharedArchive{Root: t.TempDir()}
+	var body bytes.Buffer
+	if err := png.Encode(&body, image.NewRGBA(image.Rect(0, 0, 20, 20))); err != nil {
+		t.Fatal(err)
+	}
+	hash := fmt.Sprintf("%x", sha256.Sum256(body.Bytes()))
+	if a.Receive(t.Context(), hash, []byte("corrupt")) == nil || a.HasOriginal(hash) {
+		t.Fatal("corrupt")
+	}
+	for range 2 {
+		if err := a.Receive(t.Context(), hash, body.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !a.HasOriginal(hash) {
+		t.Fatal("missing")
+	}
+	if _, err := os.Stat(filepath.Join(a.bundle(hash), "thumbnail")); err != nil {
+		t.Fatal(err)
 	}
 }

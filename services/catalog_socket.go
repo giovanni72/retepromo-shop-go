@@ -18,6 +18,8 @@ var ErrCatalogBusy = errors.New("catalogo centrale occupato")
 // Each socket belongs to one shop. The parent fixes both database contexts;
 // requests only select public catalog operations, never paths or credentials.
 type catalogRequest struct {
+	Linked                 []int64
+	Digest                 string
 	Action, Search, Status string
 	ID, Brand, After       int64
 	PerPage, Markup        int

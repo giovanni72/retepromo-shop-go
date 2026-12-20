@@ -18,10 +18,11 @@ import (
 )
 
 type CentralCatalog struct {
-	remote  *http.Client
-	Client  *shopmodules.CentralClient
-	Source  catalogimport.CentralSource
-	Context func(context.Context) context.Context
+	Upstream *CentralCatalog
+	remote   *http.Client
+	Client   *shopmodules.CentralClient
+	Source   catalogimport.CentralSource
+	Context  func(context.Context) context.Context
 }
 
 func (s *Services) CentralEnabled() bool {
@@ -42,6 +43,9 @@ type CentralRow struct {
 }
 
 func (c *CentralCatalog) Thumbnail(ctx context.Context, id int64) ([]byte, error) {
+	if c.Upstream != nil {
+		return c.Upstream.Thumbnail(ctx, id)
+	}
 	if c.remote != nil {
 		var image []byte
 		err := c.call(ctx, catalogRequest{Action: "thumbnail", ID: id}, &image)
@@ -88,7 +92,41 @@ func (s *Services) Offers(ctx context.Context, search, status string, brand, aft
 		err := s.Central.call(ctx, catalogRequest{Action: "offers", Search: search, Status: status, Brand: brand, After: after, PerPage: perPage}, &page)
 		return page, err
 	}
-	central, done := s.Central.read(ctx)
+	// The shop and the central catalog use separate database connections.
+	linkedIDs, err := db.Table("catalog_central_links").Where("central_id", ">", after).Pluck[int64](ctx, "central_id")
+	if err != nil {
+		return page, err
+	}
+	q := catalogRequest{Action: "offers", Linked: linkedIDs, Search: search, Status: status, Brand: brand, After: after, PerPage: perPage}
+	if s.Central.Upstream != nil {
+		err = s.Central.Upstream.call(ctx, q, &page)
+	} else {
+		page, err = s.Central.publicPage(ctx, q)
+	}
+	if err != nil || status == "pending" || len(page.Items) == 0 {
+		return page, err
+	}
+	rows := page.Items
+	ids := make([]int64, len(rows))
+	byID := make(map[int64]*CentralRow, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+		byID[r.ID] = &rows[i]
+	}
+	links, err := db.Table("catalog_central_links").WhereIn("central_id", ids).SelectRaw("central_id AS id, product_id AS local_id").Get[CentralRow](ctx)
+	if err != nil {
+		return page, err
+	}
+	for _, link := range links {
+		byID[link.ID].LocalID = link.LocalID
+	}
+	return page, nil
+}
+
+func (c *CentralCatalog) publicPage(ctx context.Context, req catalogRequest) (CentralOffers, error) {
+	var page CentralOffers
+	after, perPage, brand, search, status, linkedIDs := req.After, req.PerPage, req.Brand, req.Search, req.Status, req.Linked
+	central, done := c.read(ctx)
 	defer done()
 	settings, err := fiscal.Load(central)
 	if err != nil {
@@ -102,11 +140,6 @@ func (s *Services) Offers(ctx context.Context, search, status string, brand, aft
 		return page, err
 	}
 	q := catalog.PublicProducts.Where("id", ">", after)
-	// The shop and the central catalog use separate database connections.
-	linkedIDs, err := db.Table("catalog_central_links").Where("central_id", ">", after).Pluck[int64](ctx, "central_id")
-	if err != nil {
-		return page, err
-	}
 	if status == "imported" {
 		q = q.WhereRaw("id = ANY(?::bigint[])", linkedIDs)
 	} else {
@@ -150,22 +183,6 @@ func (s *Services) Offers(ctx context.Context, search, status string, brand, aft
 			rows[i].Thumbnail = ""
 		}
 	}
-	if status == "pending" {
-		return page, nil
-	}
-	ids := make([]int64, len(rows))
-	byID := make(map[int64]*CentralRow, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
-		byID[r.ID] = &rows[i]
-	}
-	links, err := db.Table("catalog_central_links").WhereIn("central_id", ids).SelectRaw("central_id AS id, product_id AS local_id").Get[CentralRow](ctx)
-	if err != nil {
-		return page, err
-	}
-	for _, link := range links {
-		byID[link.ID].LocalID = link.LocalID
-	}
 	return page, nil
 }
 
@@ -178,12 +195,16 @@ func (s *Services) Offer(ctx context.Context, id int64, markup int, sync *catalo
 		err := s.Central.call(ctx, catalogRequest{Action: "offer", ID: id, Markup: markup, Sync: sync}, &p)
 		return p, err
 	}
-	central, done := s.Central.read(ctx)
-	defer done()
 	var err error
-	if sync != nil {
+	if s.Central.Upstream != nil {
+		err = s.Central.fetch(ctx, id, sync, &p)
+	} else if sync != nil {
+		central, done := s.Central.read(ctx)
+		defer done()
 		p, err = s.Central.Source.ExportForSync(central, id, *sync)
 	} else {
+		central, done := s.Central.read(ctx)
+		defer done()
 		p, err = s.Central.Source.Export(central, id)
 	}
 	if err != nil || (sync != nil && !sync.Prices) {

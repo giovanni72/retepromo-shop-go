@@ -137,3 +137,39 @@ func (a SharedArchive) Serve(w http.ResponseWriter, r *http.Request, allowed fun
 	w.Header().Set("ETag", fmt.Sprintf(`"v1-%s-%s"`, hash, profile))
 	http.ServeContent(w, r, profile, stat.ModTime(), f)
 }
+
+func (a SharedArchive) HasOriginal(hash string) bool {
+	if !sharedDigest.MatchString(hash) {
+		return false
+	}
+	raw, e := os.ReadFile(filepath.Join(a.bundle(hash), "original"))
+	return e == nil && fmt.Sprintf("%x", sha256.Sum256(raw)) == hash
+}
+func (a SharedArchive) Receive(ctx context.Context, hash string, raw []byte) error {
+	if a.Root == "" || len(raw) > MaxBytes || fmt.Sprintf("%x", sha256.Sum256(raw)) != hash {
+		return os.ErrInvalid
+	}
+	if e := os.MkdirAll(a.Root, 0700); e != nil {
+		return e
+	}
+	dir, e := os.MkdirTemp(a.Root, ".receive-")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(dir)
+	info, _, e := InspectImage(ctx, bytes.NewReader(raw), int64(len(raw)))
+	if e != nil {
+		return e
+	}
+	info.StorageKey = filepath.Base(dir)
+	if e = os.WriteFile(filepath.Join(dir, "original"), raw, 0600); e != nil {
+		return e
+	}
+	if _, e = a.Publish(ctx, a.Root, info); e != nil {
+		return e
+	}
+	if !a.HasOriginal(hash) {
+		return os.ErrInvalid
+	}
+	return nil
+}

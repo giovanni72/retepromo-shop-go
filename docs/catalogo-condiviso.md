@@ -187,3 +187,23 @@ registro separato. Tutti e quattro i test TestCentralImport sono passati.
 La verifica del pannello copre risposte HTTP, proprietà Inertia e permessi.
 Non comprende una revisione visiva nel browser né il rilascio del pacchetto
 firmato. Nessuna modifica alle installazioni in uso.
+
+## Catalogo su più VPS
+
+Sul centrale abilita SHOPS_CATALOG_FEED=true. Il processo apre
+`SHOPS_ROOT/feed.sock` con permessi 0600. Collega ogni supervisore remoto
+con un tunnel SSH dedicato verso quel socket, in una directory privata del
+nodo. Imposta SHOPS_CATALOG_UPSTREAM sul percorso assoluto del socket locale
+inoltrato, separato da control.sock. Usa un'identità limitata al solo feed,
+mai la chiave di gestione dei negozi. Le due modalità si escludono.
+
+Il feed è riservato ai supervisori fidati. Espone articoli pubblici, marchi,
+miniature e originali associati all'articolo pubblico richiesto. Il filtro
+di elenco invia gli ID centrali già importati, con limite di 4 MiB per richiesta.
+Il nodo mantiene locali i riferimenti al prodotto del negozio, i ricarichi,
+le autorizzazioni e l'archivio. Prima di importare controlla le impronte
+degli originali necessari e rigenera i profili mancanti sui nuovi download.
+File corrotti bloccano l'operazione. Senza tunnel si interrompono nuove
+importazioni e sincronizzazioni. Le foto già importate restano sul VPS e
+continuano a richiedere la concessione locale. L'assegnazione del modulo
+resta verificata dal supervisore locale. Non esporre il feed su Internet.

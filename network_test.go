@@ -187,7 +187,11 @@ func TestShopNetwork(t *testing.T) {
 	_, err = db.Exec(ctx, `INSERT INTO managed_shops(domain,id,name,email,modules) VALUES('bad','invalid','x','x','{}');
  INSERT INTO managed_provisioning(token_hash,domain,actor,state) VALUES('interrupted','lost.test',1,'running')`)
 	check(err)
-	n, err := newShopNetwork(ctx, env, admin)
+	feedSocket := filepath.Join(env.String("SHOPS_ROOT"), "feed.sock")
+	closeFeed, err := centralSource(ctx, env, admin).ListenFeed(feedSocket)
+	check(err)
+	defer closeFeed()
+	n, err := newShopNetwork(ctx, env.With(map[string]string{"SHOPS_CATALOG_UPSTREAM": feedSocket}), admin)
 	check(err)
 	defer func() {
 		if n != nil {
