@@ -46,6 +46,7 @@ var registryMigrations = []string{
  operation text PRIMARY KEY, shop_id text NOT NULL, generation bigint NOT NULL, actor bigint NOT NULL,
  started_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz);
  CREATE UNIQUE INDEX managed_operations_pending ON public.managed_operations(shop_id) WHERE finished_at IS NULL;`,
+	`ALTER TABLE public.managed_operations ADD COLUMN sealed boolean NOT NULL DEFAULT false;`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

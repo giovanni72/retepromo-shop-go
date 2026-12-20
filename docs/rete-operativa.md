@@ -203,3 +203,27 @@ e la generazione corrente. L'esito incerto di un commit richiede la rilettura
 del registro al riavvio. Non sbloccare un'origine se la destinazione ha
 iniziato ad accettare scritture. Le operazioni di provisioning interrotte
 continuano a usare managed_provisioning e il controllo di integrità.
+
+## Trasferimento a freddo tra registri
+
+La migrazione 12 rende definitiva l'esclusione dell'origine tramite Seal.
+La sequenza interna è Hold, Export, copia privata della directory, Stage,
+Seal sull'origine e solo dopo la conferma Release sulla destinazione.
+Stage verifica la firma, il dominio, l'operazione, la release, i moduli e i
+file, importa con pg_restore e prepara il processo senza dare il segnale di
+avvio. La scheda rimane bloccata. La password PostgreSQL viene generata sul
+nuovo nodo. Le credenziali del negozio sono ricifrate per il passaggio, poi
+con la chiave del destinatario. Il ticket è riservato e va separato dal dump.
+Il dump contiene dati personali in chiaro e richiede un canale protetto e
+directory private. Come nel ripristino, sessioni e cache vengono invalidate.
+
+Prima del blocco sospendere import, riconciliare gli ordini e verificare
+le code e i pagamenti. Dopo il cambio controllare le notifiche esterne
+prima di riprendere le attività. La copia è completa durante il fermo.
+Non è una replica continua. In caso di esito incerto non attivare altre copie.
+La copia sigillata rimane sul disco e impedisce il riuso del dominio su quel
+registro finché non viene archiviata separatamente.
+
+Verifica con `bash scripts/test-transfer.sh` (Docker, PostgreSQL 17 e
+client PostgreSQL locali). Due cluster effimeri, radici e chiavi distinte,
+trasporto simulato sul filesystem locale. Il test esclude i VPS reali.

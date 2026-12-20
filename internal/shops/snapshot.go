@@ -20,6 +20,8 @@ import (
 )
 
 type snapshot struct {
+	Hold                      string
+	Generation                int64
 	Contract                  Contract
 	CreatedAt                 time.Time
 	DeliveredAt               *time.Time
@@ -81,8 +83,11 @@ func (n *Network) Snapshot(ctx context.Context, domain, ref string, actor int64)
 	return name, err
 }
 func (n *Network) Restore(ctx context.Context, domain, name string, actor int64) error {
+	return n.restoreFrom(ctx, domain, name, actor, n, "")
+}
+func (n *Network) restoreFrom(ctx context.Context, domain, name string, actor int64, signer *Network, op string) error {
 	parts := strings.Split(name, "-")
-	if len(parts) != 4 || !identifier.MatchString(parts[0]) || parts[1] != "full" || !digestPattern.MatchString(parts[3]) || !hmac.Equal([]byte(parts[2]), []byte(n.signature(parts[0], parts[3]))) {
+	if len(parts) != 4 || !identifier.MatchString(parts[0]) || parts[1] != "full" || !digestPattern.MatchString(parts[3]) || !hmac.Equal([]byte(parts[2]), []byte(signer.signature(parts[0], parts[3]))) {
 		return ErrDamagedArchive
 	}
 	dir := filepath.Join(n.root, "deleted-backups", name)
@@ -98,6 +103,19 @@ func (n *Network) Restore(ctx context.Context, domain, name string, actor int64)
 	versions, err := n.packages(m.Modules)
 	if err != nil || len(versions) != len(m.Modules) || !maps.Equal(m.Packages, versions) {
 		return ErrBackup
+	}
+	if m.Hold != op {
+		return ErrDamagedArchive
+	}
+	if op != "" {
+		if m.Generation < 1 || m.Release != n.release || actor < 1 {
+			return ErrBackup
+		}
+		s := Store{ID: m.ID, stripe: m.Stripe, assistedSecret: m.Initial, previousKeys: m.Previous}
+		if err = signer.rewrap(&s, n, false); err != nil {
+			return err
+		}
+		m.Stripe, m.Initial, m.Previous = s.stripe, s.assistedSecret, s.previousKeys
 	}
 	m.dir = dir
 	key := rand.Text()

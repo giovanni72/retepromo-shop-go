@@ -94,6 +94,10 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 		return nil
 	}
 	s.NodeID, s.Generation = "local", 1
+	if restore != nil && restore.Hold != "" {
+		s.hold = restore.Hold
+		s.Generation = restore.Generation
+	}
 	if err = step("preparing"); err != nil {
 		return Store{}, "", err
 	}
@@ -222,6 +226,11 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 		}
 	}
 	published = true
+	if s.hold != "" {
+		site.Close()
+		n.publish(s, nil)
+		return s, "", nil
+	}
 	site.Start()
 	n.mu.Lock()
 	n.stores[domain] = s
@@ -282,7 +291,7 @@ func (n LocalNode) Release(ctx context.Context, domain, op string) error {
 	}
 	defer conn.Close(context.Background())
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		tag, e := tx.Exec(ctx, `UPDATE public.managed_operations SET finished_at=now() WHERE operation=$1 AND shop_id=$2 AND generation=$3 AND finished_at IS NULL`, op, s.ID, s.Generation)
+		tag, e := tx.Exec(ctx, `UPDATE public.managed_operations SET finished_at=now() WHERE operation=$1 AND shop_id=$2 AND generation=$3 AND finished_at IS NULL AND NOT sealed`, op, s.ID, s.Generation)
 		if e != nil {
 			return e
 		}

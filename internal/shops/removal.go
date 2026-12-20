@@ -126,6 +126,9 @@ func finishRemoval(ctx context.Context, conn *pgx.Conn, s Store, dir string) err
 }
 
 func (n *Network) archive(ctx context.Context, s Store, mode string) (string, error) {
+	return n.writeArchive(ctx, s, mode, nil)
+}
+func (n *Network) writeArchive(ctx context.Context, s Store, mode string, transport *Network) (string, error) {
 	if !n.diskReady() {
 		return "", ErrCapacity
 	}
@@ -154,7 +157,12 @@ func (n *Network) archive(ctx context.Context, s Store, mode string) (string, er
 		if err != nil {
 			return "", err
 		}
-		data, err := json.MarshalIndent(snapshot{Contract: s.Contract, CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, Storefront: s.Storefront, ID: s.ID, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules, Owner: s.AssistedOwnerID, Release: n.release, Database: dump, Stripe: s.stripe, Previous: s.previousKeys, Initial: s.assistedSecret, Packages: versions, Schema: s.Database.Applied}, "", "  ")
+		if transport != nil {
+			if err := n.rewrap(&s, transport, true); err != nil {
+				return "", err
+			}
+		}
+		data, err := json.MarshalIndent(snapshot{Hold: s.hold, Generation: s.Generation, Contract: s.Contract, CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, Storefront: s.Storefront, ID: s.ID, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules, Owner: s.AssistedOwnerID, Release: n.release, Database: dump, Stripe: s.stripe, Previous: s.previousKeys, Initial: s.assistedSecret, Packages: versions, Schema: s.Database.Applied}, "", "  ")
 		if err != nil {
 			return "", err
 		}
@@ -179,7 +187,10 @@ func (n *Network) archive(ctx context.Context, s Store, mode string) (string, er
 	}
 	name := s.ID + "-" + mode + "-" + filepath.Base(tmp)[len(".partial-"):] + "-" + digest
 	if mode == "full" {
-		name = s.ID + "-full-" + n.signature(s.ID, digest) + "-" + digest
+		if transport == nil {
+			transport = n
+		}
+		name = s.ID + "-full-" + transport.signature(s.ID, digest) + "-" + digest
 	}
 	if err = diskatomic.RenameNew(tmp, filepath.Join(root, name)); err != nil {
 		return "", err

@@ -1,0 +1,85 @@
+package main
+
+import (
+	"app/internal/shops"
+	"context"
+	"github.com/jackc/pgx/v5"
+	"go.laravel.com/config"
+	"go.laravel.com/crypt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTransferNodes(t *testing.T) {
+	if os.Getenv("NETWORK_TARGET_URL") == "" {
+		t.Skip("scripts/test-shop-network.sh")
+	}
+	ctx := context.Background()
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	var roots []string
+	start := func(dsn string) *shops.Network {
+		u, e := url.Parse(dsn)
+		check(e)
+		pw, _ := u.User.Password()
+		if u.Hostname() != "127.0.0.1" || u.Path != "/shop_network_test" || len(pw) != 48 || strings.Trim(pw, "abcdef0123456789") != "" {
+			t.Fatal("cluster temporaneo richiesto")
+		}
+		db, e := pgx.Connect(ctx, dsn)
+		check(e)
+		defer db.Close(ctx)
+		_, e = db.Exec(ctx, "CREATE ROLE move_provision LOGIN CREATEDB CREATEROLE PASSWORD '"+pw+"'; GRANT CREATE ON SCHEMA public TO move_provision")
+		check(e)
+		u.User = url.UserPassword("move_provision", pw)
+		root := t.TempDir() + "/private"
+		roots = append(roots, root)
+		env := config.NewEnv(map[string]string{"APP_ENV": "production", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC), "DATABASE_URL": dsn, "SHOPS_PROVISION_URL": u.String(), "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC), "SHOPS_ROOT": root, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"), "SHOPS_ISOLATION": os.Getenv("NETWORK_TEST_ISOLATION"), "RELEASE_PROXY_CONFIG": "test"})
+		n, e := shops.New(ctx, env, openShop)
+		check(e)
+		t.Cleanup(n.Close)
+		return n
+	}
+	a, b := start(os.Getenv("NETWORK_SOURCE_URL")), start(os.Getenv("NETWORK_TARGET_URL"))
+	s, _, e := a.Create(ctx, shops.Store{Domain: "transfer.test", Name: "Prova", Email: "info@transfer.test"}, nil)
+	check(e)
+	const op = "transfer-test-001"
+	check(os.WriteFile(filepath.Join(roots[0], s.ID, "media", "fixture"), []byte("test"), 0600))
+	check(a.Local().Hold(ctx, s.Domain, s.Reference, op, 1))
+	ticket, e := a.Local().Export(ctx, s.Domain, op)
+	check(e)
+	src, e := a.Local().ArchiveDir(ticket.Archive)
+	check(e)
+	dst, e := b.Local().ArchiveDir(ticket.Archive)
+	check(e)
+	check(os.MkdirAll(filepath.Dir(dst), 0700))
+	check(os.CopyFS(dst, os.DirFS(src)))
+	bad := ticket
+	bad.Transport = strings.Repeat("a", 32)
+	if b.Local().Stage(ctx, bad, 1) == nil {
+		t.Fatal("ticket errato")
+	}
+	check(b.Local().Stage(ctx, ticket, 1))
+	if b.Panel()[0].Status != "unavailable" || b.Restart(ctx, s.Domain, b.Panel()[0].Reference) == nil {
+		t.Fatal("avvio anticipato")
+	}
+	check(a.Local().Seal(ctx, s.Domain, op))
+	if a.Local().Release(ctx, s.Domain, op) == nil {
+		t.Fatal("origine riattivata")
+	}
+	check(b.Local().Release(ctx, s.Domain, op))
+	if b.Panel()[0].Generation != 2 || b.Panel()[0].Status == "unavailable" || a.Panel()[0].Status != "unavailable" {
+		t.Fatal("assegnazione errata")
+	}
+	raw, e := os.ReadFile(filepath.Join(roots[1], s.ID, "media", "fixture"))
+	check(e)
+	if string(raw) != "test" {
+		t.Fatal("media")
+	}
+}

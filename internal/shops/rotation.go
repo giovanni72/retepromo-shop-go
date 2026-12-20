@@ -140,40 +140,11 @@ func (n *Network) rotateShop(ctx context.Context, tx pgx.Tx, target *Network, s 
  WHERE r.rolname=$1 AND d.datname=$1 AND r.rolcanlogin AND NOT r.rolsuper AND NOT r.rolcreatedb AND NOT r.rolcreaterole)`, s.ID).Scan(&valid); err != nil || !valid || !n.canConnect(ctx, s) {
 		return errors.New("verifica database del negozio fallita")
 	}
-	if len(s.stripe) > 0 {
-		keys, err := n.stripeKeys(s)
-		if err != nil || target.saveKeys(&s, keys) != nil {
-			return ErrStripe
-		}
-	}
-	if len(s.assistedSecret) > 0 {
-		old, err := n.accessCipher(s.ID)
-		if err != nil {
-			return err
-		}
-		raw, err := old.Open(nil, nil, s.assistedSecret, []byte(s.ID))
-		if err != nil {
-			return errKey
-		}
-		updated, err := target.accessCipher(s.ID)
-		if err != nil {
-			return err
-		}
-		s.assistedSecret = updated.Seal(nil, nil, raw, []byte(s.ID))
-	}
-	history := n.environment(s).String("APP_KEY")
-	older, err := n.previous(s.ID, s.previousKeys)
+	err := n.rewrap(&s, target, true)
 	if err != nil {
 		return err
 	}
-	if older != "" {
-		history += "," + older
-	}
-	a, err := target.historyCipher(s.ID)
-	if err != nil {
-		return err
-	}
-	previous := a.Seal(nil, nil, []byte(history), []byte(s.ID))
+	previous := s.previousKeys
 	if _, err = tx.Exec(ctx, "ALTER ROLE "+pgx.Identifier{s.ID}.Sanitize()+" PASSWORD '"+roleVerifier(target.secret(s.ID, "postgres"))+"'"); err != nil {
 		return errors.New("aggiornamento ruolo del negozio fallito")
 	}
@@ -202,4 +173,48 @@ func roleVerifier(secret []byte) string {
 	stored := sha256.Sum256(key("Client Key"))
 	encode := base64.StdEncoding.EncodeToString
 	return "SCRAM-SHA-256$4096:" + encode(salt[:]) + "$" + encode(stored[:]) + ":" + encode(key("Server Key"))
+}
+
+func (n *Network) rewrap(s *Store, target *Network, includeCurrent bool) error {
+	if len(s.stripe) > 0 {
+		keys, err := n.stripeKeys(*s)
+		if err != nil || target.saveKeys(s, keys) != nil {
+			return ErrStripe
+		}
+	}
+	if len(s.assistedSecret) > 0 {
+		old, err := n.accessCipher(s.ID)
+		if err != nil {
+			return err
+		}
+		raw, err := old.Open(nil, nil, s.assistedSecret, []byte(s.ID))
+		if err != nil {
+			return errKey
+		}
+		updated, err := target.accessCipher(s.ID)
+		if err != nil {
+			return err
+		}
+		s.assistedSecret = updated.Seal(nil, nil, raw, []byte(s.ID))
+	}
+	history := ""
+	if includeCurrent {
+		history = "base64:" + base64.StdEncoding.EncodeToString(n.secret(s.ID, "app"))
+	}
+	older, err := n.previous(s.ID, s.previousKeys)
+	if err != nil {
+		return err
+	}
+	if older != "" {
+		if history != "" {
+			history += ","
+		}
+		history += older
+	}
+	a, err := target.historyCipher(s.ID)
+	if err != nil {
+		return err
+	}
+	s.previousKeys = a.Seal(nil, nil, []byte(history), []byte(s.ID))
+	return nil
 }
