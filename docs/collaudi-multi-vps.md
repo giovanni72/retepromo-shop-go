@@ -499,3 +499,26 @@ dei file e media sui due nodi. Sono copie temporanee sullo stesso Mac.
 - Riscontrata la dicitura “1 richieste”. Per la 220 etichette prima del
   numero su tutti i contatori di carico. Ripetuti check, types:check,
   36 test JS e compilazione SSR. Nessuna modifica allo schema nella 220.
+
+### Verifica conclusiva della 220
+
+- Build firmata pulita 6f3dde9, SHA-256 dei due eseguibili attivi
+  014ee35aa656651c669730136fd46c0370f281e4c29b049ddfb9886f8d285aad.
+  SSR nella directory della 220, fenced=false. Per la sola correzione
+  di testo si sono mantenute le copie pre219, senza nuovi dump.
+- Il timer su ubuntu ha registrato alle 13:27:00 italiane l'indisponibilità
+  di agente, backend diretto, centrale e negozio1 durante il riavvio.
+  Nello stesso ciclo collaudo-vps tramite gateway ha risposto in 3 ms.
+  Alle 13:28:02 rientro automatico delle quattro segnalazioni e nessuna
+  notifica pendente. I 62 secondi separano i campioni e non misurano il
+  fermo. Nessun acquisto simulato durante il riavvio. La perdita completa
+  della VM con il gateway resta da provare su infrastruttura separata.
+- Ripetuti i controlli HTTP della 219 con gli stessi esiti. In Chrome
+  entrambi operativi, 2 di 2, “Richieste 1” e “Richieste 2”, nessuna
+  redistribuzione suggerita. Registro alla 21 su entrambi, zero trasferimenti
+  pendenti. negozio1 generazione 1 con configuratore e catalogo centrale,
+  collaudo-vps generazione 8 senza moduli. Nessuna sospensione di trasferimento.
+  Quattro copie sul centrale e tre sul secondo, sette ruoli senza login.
+- Timer attivi, destinazione Restic indipendente e canali di notifica
+  esterni da configurare. Le prove locali non dimostrano continuità
+  degli ordini durante un guasto né protezione dalla perdita del Mac.

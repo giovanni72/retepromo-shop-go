@@ -10,6 +10,24 @@ processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac)
 Lo stato può cambiare dopo ogni attivazione. Confronta il binario in
 esecuzione con il manifesto della release.
 
+## Preview 220 sui due nodi OrbStack
+
+Il 20 dicembre 2026 la 219 ha portato il registro SaaS alla migrazione 21.
+La 220 (6f3dde9) aggiorna le etichette delle metriche. Il centrale sulla
+8000 mostra negozio1.localhost su ubuntu e collaudo-vps.localhost su
+rp-node2. Controllare i processi prima di assumere che la stessa versione
+sia ancora attiva. Su ciascuna VM verificare anche
+
+```sh
+systemctl --user status rp-monitor.timer
+journalctl --user -u rp-monitor.service -n 20
+cat ~/.local/share/rp-shop/monitor-state.json
+```
+
+Per soglie, attivazione dei canali esterni e backup consultare la
+[guida di gestione](gestione-multi-vps.md) e il
+[registro dei collaudi](collaudi-multi-vps.md#preview-219-e-220-su-orbstack-20-dicembre-2026).
+
 ## Collaudo multi-VPS sulla preview 218
 
 Il 20 dicembre 2026 la 218 (1881acf) ha sostituito la 217 su ubuntu
