@@ -150,6 +150,7 @@ func ShopOptions() laravel.Options {
 	}, web.MiddlewareFunc(customerrecords.CheckAccess))
 	app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
 		configureMiddleware(m, cfg)
+		m.Web.Append(errorContext("shop"))
 		m.Web.Append(web.MiddlewareFunc(cart.GuestCookies))
 		m.Web.Append(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 			inertia.ViewData(r, "locale", storefront.Locale(r))
@@ -272,6 +273,7 @@ func AdminOptions() laravel.Options {
 	app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
 		m.Web.Append(web.MiddlewareFunc(adminaccess.RestoreSupport))
 		configureMiddleware(m, cfg)
+		m.Web.Append(errorContext("admin"))
 		m.Web.Append(web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 			inertia.ViewData(r, "locale", adminaccess.Locale(r))
 			return next(r)
