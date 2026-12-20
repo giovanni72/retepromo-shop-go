@@ -275,7 +275,7 @@
                     try {
                         const response = await fetch('/maintenance/status', {
                             cache: 'no-store',
-                            credentials: 'omit',
+                            credentials: 'same-origin',
                             referrerPolicy: 'no-referrer',
                             redirect: 'error',
                             signal: controller.signal,

@@ -1,17 +1,22 @@
 package feature_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"testing"
 	"time"
 
+	"go.laravel.com/cookie"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
+	"app/bootstrap"
 	"app/database/factories"
 	"app/internal/maintenance"
+	"app/models"
+	"app/support/adminaccess"
 	"app/support/media"
 	"app/tests"
 )
@@ -147,4 +152,61 @@ func TestMaintenanceStatusStaysClosedIfSettingsCannotBeRead(t *testing.T) {
 	if res.Body != "" {
 		t.Fatal("unavailable status included a response body")
 	}
+}
+
+func TestStorefrontMaintenancePreviewRequiresLivePanelSession(t *testing.T) {
+	for _, encrypted := range []string{"false", "true"} {
+		t.Run("encrypted="+encrypted, func(t *testing.T) {
+			checkMaintenancePreview(t, encrypted)
+		})
+	}
+}
+
+func checkMaintenancePreview(t *testing.T, encrypted string) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop, laraveltest.Env(map[string]string{"SESSION_DRIVER": "database", "SESSION_ENCRYPT": encrypted, "SESSION_LIFETIME": "10"}))
+	panel := admin.Context()
+	bootstrap.BindPreview(func(context.Context) context.Context { return panel }, shop.Context())
+	owner := admin.Create(factories.User.State(factories.Admin))
+	if _, err := db.Table("store_identity").WhereEq("id", 1).Update(shop.Context(), db.Values{"maintenance_enabled": true, "indexing_enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	login := admin.Post("/admin/login", credentials(owner.Email, "password")).AssertRedirect("/admin")
+	const name = adminaccess.PreviewCookie
+	raw := func(h http.Header) string {
+		for _, c := range (&http.Response{Header: h}).Cookies() {
+			if c.Name == name && c.HttpOnly && c.Path == "/" && c.Domain == "" {
+				return cookie.Unescape(c.Value)
+			}
+		}
+		t.Fatal("missing host-only preview cookie")
+		return ""
+	}
+	token := raw(login.Header)
+	admin.NewBrowser().WithCookie("retepromo_admin_session", token).Get("/admin").AssertRedirect("/admin/login")
+	shop.Get("/").AssertStatus(503)
+	shop.NewBrowser().ActingAs(&models.Customer{ID: owner.ID}).Get("/products").AssertStatus(503)
+	shop.WithCookie(name, token+"x").Get("/").AssertStatus(503)
+	preview := shop.NewBrowser().WithCookie(name, token)
+	preview.Get("/").AssertOK().AssertGuest().AssertHeader("Cache-Control", "no-store").AssertHeader("X-Robots-Tag", "noindex, nofollow")
+	preview.Head("/products").AssertOK().AssertHeader("Cache-Control", "no-store")
+	preview.Get(maintenance.StatusPath).AssertNoContent().AssertHeaderMissing("Set-Cookie")
+	spa := preview.WithHeader("X-Inertia", "true")
+	stale := spa.WithHeader("X-Inertia-Version", "stale").Get("/products").AssertStatus(409)
+	spa.WithHeader("X-Inertia-Version", stale.Header.Get("X-Inertia-Version")).Get("/products").AssertOK()
+	preview.PostJSON("/cart/items", map[string]any{"product_id": 1}).AssertStatus(503)
+	admin.Post("/admin/logout", nil).AssertGuest().AssertCookieExpired(name)
+	preview.Get("/").AssertStatus(503)
+	preview.Get(maintenance.StatusPath).AssertStatus(503)
+	admin.Post("/admin/login", credentials(owner.Email, "password")).AssertRedirect("/admin")
+	renewed := shop.NewBrowser().WithCookie(name, raw(admin.Get("/admin").AssertOK().Header))
+	renewed.Get("/products").AssertOK()
+	admin.Travel(11 * time.Minute)
+	renewed.Get("/products").AssertStatus(503)
+	admin.TravelBack()
+	renewed.Get("/products").AssertOK()
+	if _, err := db.Table("users").WhereEq("id", owner.ID).Update(shop.Context(), db.Values{"admin_access_version": owner.AdminAccessVersion + 1}); err != nil {
+		t.Fatal(err)
+	}
+	renewed.Get("/products").AssertStatus(503)
 }

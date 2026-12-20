@@ -30,6 +30,12 @@ import (
 	"app/support/storefront"
 )
 
+func BindPreview(adminContext func(context.Context) context.Context, shop context.Context) {
+	services.From(shop).CanPreview = func(ctx context.Context, token string) bool {
+		return adminaccess.CanPreview(adminContext(ctx), token)
+	}
+}
+
 // Admin has its own cache. Koala dispatches must use the same unique locks as the scheduler and workers.
 func BindKoalaQueue(admin, shop context.Context) {
 	services.From(admin).KoalaQueue = queue.From(shop)
@@ -262,7 +268,7 @@ func AdminOptions() laravel.Options {
 			})
 		}
 		return props, nil
-	}, web.MiddlewareFunc(adminaccess.LocaleMiddleware))
+	}, web.MiddlewareFunc(adminaccess.LocaleMiddleware), web.MiddlewareFunc(adminaccess.PreviewCookieMiddleware))
 	app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
 		m.Web.Append(web.MiddlewareFunc(adminaccess.RestoreSupport))
 		configureMiddleware(m, cfg)

@@ -272,9 +272,16 @@ quando trova un problema. Entrambi rispondono anche durante la manutenzione.
 Le risposte pubbliche contengono solo l’esito.
 
 Durante la manutenzione la pagina 503 verifica `/maintenance/status` ogni
-15 secondi senza inviare cookie. Alla riapertura ricarica l’indirizzo visitato,
-compresi i parametri della ricerca. Il controllo attende la riapertura sia
-del gate Nginx sia della manutenzione manuale, quando sono entrambi attivi.
+15 secondi con i cookie della stessa origine. Alla riapertura ricarica
+l’indirizzo visitato, compresi i parametri della ricerca.
+
+Con le sessioni su database, un amministratore autenticato può consultare
+la vetrina in manutenzione manuale dallo stesso browser. Se il pannello era
+già aperto prima dell’aggiornamento, basta ricaricarlo una volta. Il cookie
+di anteprima è separato dalla sessione del pannello e consente solo richieste
+`GET` e `HEAD`. La consultazione non prolunga la sessione amministrativa.
+Alla scadenza, alla revoca o dopo il logout torna la pagina di manutenzione.
+Restano validi i blocchi di Nginx e quelli imposti dal centrale SaaS.
 Riferimento in `base/crates/web/src/maintenance.rs`.
 
 Con SSR attivo, la scheda prodotto supporta creazione e modifica senza

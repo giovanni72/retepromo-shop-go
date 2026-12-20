@@ -15,6 +15,8 @@ import (
 	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
 
+	"app/services"
+	"app/support/adminaccess"
 	"app/support/media"
 	"app/support/shoplocale"
 	"app/support/storecontent"
@@ -80,6 +82,9 @@ func Policy(r *web.Request, next web.Next) *web.Response {
 	r = r.WithContext(context.WithValue(shoplocale.With(r.Context(), identity.Languages, path), identityKey{}, identity))
 	controls := Current(r)
 	if controls.MaintenanceEnabled && path != "/robots.txt" {
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && CanPreview(r) {
+			return AdminPolicy(r, next)
+		}
 		return maintenanceResponse(r)
 	}
 	res := next(r)
@@ -89,6 +94,12 @@ func Policy(r *web.Request, next web.Next) *web.Response {
 		return res.WithHeader(robotsTag, index)
 	}
 	return res.WithHeader(robotsTag, NoIndex)
+}
+
+func CanPreview(r *web.Request) bool {
+	token := r.CookieValue(adminaccess.PreviewCookie)
+	check := services.From(r).CanPreview
+	return token != "" && check != nil && check(r.Context(), token)
 }
 
 func paymentWebhook(path string) bool {

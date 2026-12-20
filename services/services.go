@@ -21,6 +21,7 @@ import (
 )
 
 type Services struct {
+	CanPreview         func(context.Context, string) bool
 	CatalogAssigned    func() bool
 	SetupComplete      *atomic.Bool
 	Network            *shops.Network
