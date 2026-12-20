@@ -265,6 +265,9 @@ func TestTransferNodes(t *testing.T) {
 		nodes, err := a.Nodes(ctx)
 		check(err)
 		for _, node := range nodes {
+			if node.Resources.DiskMiB == 0 || node.FreeMiB <= 0 || uint64(node.FreeMiB) > node.Resources.DiskMiB {
+				t.Fatal("spazio disco", node.ID)
+			}
 			if node.ID == "second" && slices.Contains(node.Domains, "other.test") == expected {
 				return
 			}

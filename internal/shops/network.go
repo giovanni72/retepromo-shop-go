@@ -114,6 +114,7 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	cpu          cpuMonitor
 	UpdateNode   func(context.Context, *releaseagent.Proposal) (*releaseagent.Proposal, error)
 	gateway      DomainRouter
 	peers        map[string]Remote
@@ -311,6 +312,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	}
 	boot := func() { n.startStores(snapshot) }
 	started = true
+	n.tasks.Go(n.monitorCPU)
 	n.tasks.Go(n.monitor)
 	n.tasks.Go(n.retryFailed)
 	n.tasks.Go(n.trackDeliveries)

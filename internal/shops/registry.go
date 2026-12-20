@@ -55,6 +55,7 @@ var registryMigrations = []string{
 	`CREATE TABLE public.managed_retained(operation text PRIMARY KEY REFERENCES public.managed_operations(operation),resource text UNIQUE NOT NULL,record jsonb NOT NULL,retained_at timestamptz NOT NULL DEFAULT now());
  CREATE INDEX managed_retained_domain ON public.managed_retained((record->>'domain'));`,
 	`ALTER TABLE public.managed_transfers ADD COLUMN estimate_mib bigint NOT NULL DEFAULT 0, ADD COLUMN archive_bytes bigint NOT NULL DEFAULT 0;`,
+	`ALTER TABLE public.managed_nodes ADD COLUMN resources jsonb NOT NULL DEFAULT '{}';`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {
@@ -101,23 +102,32 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 }
 
 type Node struct {
-	Online       bool     `json:"online"`
-	FreeMiB      int64    `json:"freeMiB"`
-	Domains      []string `json:"domains"`
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Status       string   `json:"status"`
-	MonthlyCents int      `json:"monthlyCents"`
-	Shops        int      `json:"shops"`
-	MaxShops     int      `json:"maxShops"`
-	Budget       int      `json:"budget"`
-	Release      string   `json:"release"`
+	Resources    NodeResources `json:"resources"`
+	Online       bool          `json:"online"`
+	FreeMiB      int64         `json:"freeMiB"`
+	Domains      []string      `json:"domains"`
+	ID           string        `json:"id"`
+	Name         string        `json:"name"`
+	Status       string        `json:"status"`
+	MonthlyCents int           `json:"monthlyCents"`
+	Shops        int           `json:"shops"`
+	MaxShops     int           `json:"maxShops"`
+	Budget       int           `json:"budget"`
+	Release      string        `json:"release"`
 }
 
 func (n *Network) Nodes(ctx context.Context) ([]Node, error) {
-	rows, err := n.registry.Query(ctx, `SELECT (n.id='local' OR coalesce(n.last_seen>now()-interval '90 seconds',false)),n.free_mib,n.domains,n.id,n.name,n.status,n.monthly_cents,CASE WHEN n.id='local' THEN count(s.id) ELSE cardinality(n.domains) END,n.max_shops,n.db_budget,n.release FROM public.managed_nodes n LEFT JOIN public.managed_shops s ON s.node_id=n.id GROUP BY n.id ORDER BY n.id`)
+	rows, err := n.registry.Query(ctx, `SELECT n.resources,(n.id='local' OR coalesce(n.last_seen>now()-interval '90 seconds',false)),n.free_mib,n.domains,n.id,n.name,n.status,n.monthly_cents,CASE WHEN n.id='local' THEN count(s.id) ELSE cardinality(n.domains) END,n.max_shops,n.db_budget,n.release FROM public.managed_nodes n LEFT JOIN public.managed_shops s ON s.node_id=n.id GROUP BY n.id ORDER BY n.id`)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Node])
+	nodes, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Node])
+	for i := range nodes {
+		if nodes[i].ID == "local" {
+			r, free, _ := n.resources()
+			nodes[i].Resources = r
+			nodes[i].FreeMiB = int64(free)
+		}
+	}
+	return nodes, err
 }

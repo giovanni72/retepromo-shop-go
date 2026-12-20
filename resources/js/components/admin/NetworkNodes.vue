@@ -17,6 +17,7 @@ export type NodeInfo = {
     release: string;
     domains: string[];
     freeMiB: number;
+    resources: { cpu: number | null; totalRAM: number; availableRAM: number; diskMiB: number };
 };
 export type Move = {
     id: string;
@@ -52,7 +53,7 @@ const labels: Record<string, string> = {
     done: 'Completato',
 };
 const steps = Object.keys(labels);
-const seconds = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
+const decimal = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
 function edit(n: NodeInfo, domain = '') {
     password.value = '';
     error.value = '';
@@ -62,19 +63,27 @@ function edit(n: NodeInfo, domain = '') {
 const refreshing = ref(false);
 const pending = ref(false);
 const tracking = computed(() => pending.value || props.moves.some((m) => !m.paused && m.step !== 'done'));
+const gib = (mib: number) => new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 }).format(mib / 1024);
 let timer: number | undefined;
+let monitoring: number | undefined;
 onMounted(() => {
+    monitoring = window.setInterval(() => {
+        if (!tracking.value && !document.hidden && !saving.value && !action.value) refresh(true);
+    }, 30000);
     timer = window.setInterval(() => {
         if (tracking.value && !document.hidden && !saving.value) refresh();
     }, 2000);
 });
-onUnmounted(() => window.clearInterval(timer));
-function refresh() {
+onUnmounted(() => {
+    window.clearInterval(timer);
+    window.clearInterval(monitoring);
+});
+function refresh(metricsOnly = false) {
     if (refreshing.value) return;
     refreshing.value = true;
     const submitted = pending.value;
     router.reload({
-        only: ['nodes', 'moves', 'stores'],
+        only: metricsOnly ? ['nodes'] : ['nodes', 'moves', 'stores'],
         onSuccess: () => {
             if (submitted) pending.value = false;
         },
@@ -132,7 +141,7 @@ async function submit() {
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p>{{ nodes.length }} nodi · Canoni registrati {{ euro(total) }}/mese</p>
             <span v-if="tracking" role="status">Aggiornamento automatico ogni 2 secondi</span>
-            <Button variant="secondary" size="sm" :disabled="refreshing" @click="refresh">Aggiorna</Button>
+            <Button variant="secondary" size="sm" :disabled="refreshing" @click="refresh()">Aggiorna</Button>
         </div>
         <p role="status" v-if="notice">{{ notice }}</p>
         <div v-for="node in nodes" :key="node.id" class="border-t border-zinc-200 py-3">
@@ -142,8 +151,7 @@ async function submit() {
                     !node.online ? 'Irraggiungibile' : node.status === 'active' ? 'Operativo' : 'In svuotamento'
                 }}</span>
                 <span>{{ node.shops }} negozi {{ node.maxShops ? 'su ' + node.maxShops : '' }}</span>
-                <span>Budget PostgreSQL {{ node.budget || 'disattivato' }}</span
-                ><span v-if="node.freeMiB">{{ (node.freeMiB / 1024).toFixed(1) }} GiB liberi</span>
+                <span>Budget PostgreSQL {{ node.budget || 'disattivato' }}</span>
                 <span>{{ node.release }}</span><span>{{ euro(node.monthlyCents) }}/mese</span>
                 <Button v-if="fleet" size="sm" variant="secondary" :disabled="saving" @click="edit(node)"
                     >Impostazioni</Button
@@ -161,6 +169,31 @@ async function submit() {
                     >Aggiornamenti</Button
                 >
             </div>
+            <div v-if="node.online" class="mt-2 grid gap-2 text-xs tabular-nums sm:grid-cols-3">
+                <div class="rounded bg-zinc-50 px-3 py-2">
+                    <strong>CPU</strong>
+                    <span v-if="node.resources.cpu != null"> {{ decimal.format(node.resources.cpu) }}%</span>
+                    <span v-else> · dato in attesa</span>
+                </div>
+                <div class="rounded bg-zinc-50 px-3 py-2">
+                    <strong>RAM</strong>
+                    <span v-if="node.resources.totalRAM">
+                        {{ gib(node.resources.totalRAM - node.resources.availableRAM) }} /
+                        {{ gib(node.resources.totalRAM) }} GiB in uso</span
+                    >
+                    <span v-else> · non disponibile</span>
+                </div>
+                <div class="rounded bg-zinc-50 px-3 py-2">
+                    <strong>Disco</strong>
+                    <span v-if="node.resources.diskMiB || node.freeMiB">
+                        {{ gib(node.freeMiB) }} GiB liberi<span v-if="node.resources.diskMiB">
+                            su {{ gib(node.resources.diskMiB) }} GiB</span
+                        ></span
+                    >
+                    <span v-else> · non disponibile</span>
+                </div>
+            </div>
+            <p v-else class="mt-2 text-xs">Misure non aggiornate</p>
             <details v-if="fleet && node.shops" class="mt-2">
                 <summary class="cursor-pointer">Domini sul nodo</summary>
                 <div
@@ -194,9 +227,9 @@ async function submit() {
                     />
                     <span>{{ steps.indexOf(move.step) }}/{{ steps.length - 1 }} fasi concluse</span>
                 </template>
-                <span>Durata {{ seconds.format(move.elapsedMs / 1000) }} s</span>
+                <span>Durata {{ decimal.format(move.elapsedMs / 1000) }} s</span>
                 <span v-if="move.archiveBytes" :title="move.archiveBytes + ' byte'"
-                    >Archivio {{ seconds.format(move.archiveBytes / 1048576) }} MiB</span
+                    >Archivio {{ decimal.format(move.archiveBytes / 1048576) }} MiB</span
                 >
                 <span v-else-if="move.estimateMiB">Stima origine {{ move.estimateMiB }} MiB</span>
                 <span v-else>Dimensione non disponibile</span>

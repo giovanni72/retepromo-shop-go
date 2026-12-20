@@ -403,3 +403,27 @@ concluse su otto, senza stimare il tempo residuo o la percentuale di byte
 in transito. La durata è calcolata dall'orologio PostgreSQL del centrale
 dall'avvio fino all'ultimo arresto o al completamento. Dopo la ripresa
 comprende le pause. Il fermo effettivo della vetrina può essere più breve.
+
+### Risorse dei VPS
+
+La migrazione 17 salva l'ultima misura remota. Aggiorna centrale e agenti
+per vedere tutte le misure. Il pannello visibile aggiorna i nodi ogni
+30 secondi a riposo e nasconde i valori scaduti dei VPS irraggiungibili.
+Non conserva serie storiche.
+
+- CPU indica la percentuale aggregata fra due campioni di /proc/stat.
+  Il monitor campiona ogni 10 secondi e anche alla lettura, con almeno un
+  secondo fra campioni. Esclude idle e iowait. Il primo valore può mancare.
+- RAM in uso equivale a MemTotal meno MemAvailable di /proc/meminfo.
+- Disco indica lo spazio disponibile all'utente del servizio e la capacità
+  del filesystem di SHOPS_ROOT. Un database su un volume separato richiede
+  monitoraggio proprio.
+
+Le misure sono quelle esposte da Linux al nodo e non sono quote per negozio.
+In ambienti con risorse condivise, come le VM OrbStack del collaudo, evita
+di sommare capacità che possono riferirsi allo stesso volume o alla stessa RAM.
+Su sistemi senza procfs CPU e RAM possono risultare indisponibili.
+
+Prima di aggiornare salva registro, chiavi, database e filesystem in modo
+coordinato. Le migrazioni 16 e 17 sono in avanti e il binario precedente
+rifiuta un registro più recente.
