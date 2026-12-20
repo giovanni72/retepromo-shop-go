@@ -173,7 +173,7 @@ func (n *Network) restart(ctx context.Context, domain, reference string, manual 
 	s, ok := n.stores[domain]
 	running := n.sites[domain] != nil
 	n.mu.RUnlock()
-	if !ok || s.Reference != reference || s.Removal != "" {
+	if !ok || s.Reference != reference || s.hold != "" || s.Removal != "" {
 		return ErrDomain
 	}
 	if running && !manual {

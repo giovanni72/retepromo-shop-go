@@ -111,7 +111,7 @@ func (n *Network) Create(ctx context.Context, s Store, a *Assistance) (Store, st
 		return Store{}, "", err
 	}
 	defer func() { n.mu.Lock(); delete(n.provisions, key); n.mu.Unlock() }()
-	return n.create(ctx, s, a, "", nil)
+	return n.Local().provisionShop(ctx, s, a, "", nil)
 }
 
 // Only the process owning the live registry can publish a tenant to the router.
@@ -172,7 +172,7 @@ func (n *Network) runProvision(key string, s Store, a *Assistance) {
 	n.mu.Lock()
 	n.provisions[key].result.State = "running"
 	n.mu.Unlock()
-	created, code, err := n.create(ctx, s, a, key, nil)
+	created, code, err := n.Local().provisionShop(ctx, s, a, key, nil)
 	if err != nil {
 		slog.Error("Creazione negozio fallita", "domain", s.Domain)
 		return

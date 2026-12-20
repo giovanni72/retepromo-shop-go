@@ -41,6 +41,11 @@ var registryMigrations = []string{
  INSERT INTO public.managed_nodes(id,name) VALUES ('local','Nodo locale');
  ALTER TABLE public.managed_shops ADD COLUMN node_id text NOT NULL DEFAULT 'local' REFERENCES public.managed_nodes(id),
  ADD COLUMN assignment_generation bigint NOT NULL DEFAULT 1 CHECK(assignment_generation>0);`,
+	`ALTER TABLE public.managed_shops ADD COLUMN hold text NOT NULL DEFAULT '';
+ CREATE TABLE public.managed_operations (
+ operation text PRIMARY KEY, shop_id text NOT NULL, generation bigint NOT NULL, actor bigint NOT NULL,
+ started_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz);
+ CREATE UNIQUE INDEX managed_operations_pending ON public.managed_operations(shop_id) WHERE finished_at IS NULL;`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

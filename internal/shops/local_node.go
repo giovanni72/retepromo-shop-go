@@ -1,0 +1,302 @@
+package shops
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"github.com/jackc/pgx/v5"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type LocalNode struct{ *Network }
+
+func (n *Network) Local() LocalNode { return LocalNode{n} }
+func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assistance, task string, restore *snapshot) (Store, string, error) {
+	n.management.RLock()
+	defer n.management.RUnlock()
+	domain, err := Domain(s.Domain)
+	if err != nil || strings.EqualFold(domain, n.central.Hostname()) {
+		return Store{}, "", ErrDomain
+	}
+	defer n.lockDomain(domain)()
+	s.CreatedAt = time.Now().UTC()
+	s.AssistedOwnerID = 0
+	s.Removal = ""
+	s.Status = "setup"
+	s.Domain = domain
+	s.URL = n.origin(domain)
+	var id [12]byte
+	rand.Read(id[:])
+	s.ID = "shop_" + hex.EncodeToString(id[:])
+	if restore != nil {
+		s.ID = restore.ID
+		s.Contract = restore.Contract
+		if !restore.CreatedAt.IsZero() {
+			s.CreatedAt = restore.CreatedAt
+		}
+		s.DeliveredAt = restore.DeliveredAt
+		s.AssistedOwnerID = restore.Owner
+		s.stripe = restore.Stripe
+		s.previousKeys = restore.Previous
+		s.assistedSecret = restore.Initial
+		if len(s.stripe) > 0 {
+			n.stripeMu.Lock()
+			defer n.stripeMu.Unlock()
+			keys, e := n.stripeKeys(s)
+			if e != nil || n.uniqueStripe(s, &keys) != nil {
+				return Store{}, "", ErrStripe
+			}
+		}
+	}
+	s.StripeConfigured = len(s.stripe) > 0
+	s.Reference = n.reference(s.ID)
+	if s.Modules == nil {
+		s.Modules = []string{}
+	}
+	conn, err := pgx.Connect(ctx, n.provision.String())
+	if err != nil {
+		return Store{}, "", errors.New("registro non disponibile")
+	}
+	defer conn.Close(context.Background())
+	if _, err = conn.Exec(ctx, "SET idle_session_timeout=0"); err != nil {
+		return Store{}, "", err
+	}
+	var locked bool
+	if err = conn.QueryRow(ctx, "SELECT pg_try_advisory_lock(hashtextextended($1, 0))", "shop:"+domain).Scan(&locked); err != nil {
+		return Store{}, "", err
+	}
+	if !locked {
+		return Store{}, "", ErrTaken
+	}
+	var taken bool
+	if err = conn.QueryRow(ctx, "SELECT EXISTS(SELECT FROM public.managed_shops WHERE domain=$1)", domain).Scan(&taken); err != nil {
+		return Store{}, "", err
+	}
+	if taken {
+		return Store{}, "", ErrTaken
+	}
+	step := func(name string) error {
+		if task == "" {
+			return nil
+		}
+		tag, e := conn.Exec(ctx, "UPDATE public.managed_provisioning SET shop_id=$1,step=$2 WHERE token_hash=$3 AND finished_at IS NULL", s.ID, name, task)
+		if e != nil {
+			return e
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrDomain
+		}
+		return nil
+	}
+	s.NodeID, s.Generation = "local", 1
+	if err = step("preparing"); err != nil {
+		return Store{}, "", err
+	}
+	dir := filepath.Join(n.root, s.ID)
+	dirErr := os.Mkdir(dir, 0700)
+	if dirErr != nil && !(restore != nil && os.IsExist(dirErr) && privateDir(dir)) {
+		return Store{}, "", dirErr
+	}
+	if err = os.Mkdir(filepath.Join(dir, "media"), 0700); err != nil {
+		if dirErr == nil {
+			_ = os.Remove(dir)
+		}
+		return Store{}, "", err
+	}
+	// CREATE DATABASE cannot run inside a transaction. Compensate only for resources created by this request.
+	role, created, published := false, false, false
+	var uncertain bool
+	var site *Instance
+	defer func() {
+		if published {
+			return
+		}
+		if site != nil {
+			site.Close()
+		}
+		cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if uncertain {
+			slog.Error("Verificare registrazione prima della pulizia", "shop", s.ID, "domain", domain)
+			return
+		}
+		if created {
+			if _, e := conn.Exec(cleanup, "DROP DATABASE "+s.ID); e != nil {
+				slog.Error("Verificare database non pubblicato", "shop", s.ID)
+				return
+			}
+		}
+		if role {
+			if _, e := conn.Exec(cleanup, "DROP ROLE "+s.ID); e != nil {
+				slog.Error("Verificare ruolo del negozio non pubblicato", "shop", s.ID)
+			}
+		}
+		_ = os.RemoveAll(filepath.Join(dir, "media"))
+		_ = os.RemoveAll(filepath.Join(dir, "media-quota"))
+		_ = os.Remove(filepath.Join(dir, "media-usage"))
+		if dirErr == nil {
+			_ = os.Remove(dir)
+		}
+	}()
+	if _, err = conn.Exec(ctx, "CREATE ROLE "+s.ID+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"+roleVerifier(n.secret(s.ID, "postgres"))+"'"); err != nil {
+		return Store{}, "", errors.New("creazione ruolo fallita")
+	}
+	role = true
+	if err = step("role_created"); err != nil {
+		return Store{}, "", err
+	}
+	if _, err = conn.Exec(ctx, "GRANT "+s.ID+" TO CURRENT_USER"); err != nil {
+		return Store{}, "", err
+	}
+	if _, err = conn.Exec(ctx, "CREATE DATABASE "+s.ID+" OWNER "+s.ID+" TEMPLATE template0 ENCODING 'UTF8'"); err != nil {
+		return Store{}, "", err
+	}
+	created = true
+	if err = step("database_created"); err != nil {
+		return Store{}, "", err
+	}
+	if _, err = conn.Exec(ctx, "REVOKE ALL ON DATABASE "+s.ID+" FROM PUBLIC"); err != nil {
+		return Store{}, "", err
+	}
+	if err = step("migrating"); err != nil {
+		return Store{}, "", err
+	}
+	if restore != nil {
+		if err = n.loadSnapshot(ctx, s, restore); err != nil {
+			return Store{}, "", err
+		}
+	}
+	site, err = n.initialize(ctx, &s, restore == nil)
+	if err != nil {
+		return Store{}, "", err
+	}
+	if err = step("configuring"); err != nil {
+		return Store{}, "", err
+	}
+	var code string
+	if restore != nil {
+		if s.StripeUnavailable {
+			return Store{}, "", ErrStripe
+		}
+	} else {
+		code, err = site.Issue(ctx)
+	}
+	if err != nil {
+		return Store{}, "", err
+	}
+	if assistance != nil {
+		a, e := n.newAccess(&s)
+		if e != nil {
+			return Store{}, "", e
+		}
+		password := a.Password
+		s.AssistedOwnerID, err = site.Configure(ctx, code, s, *assistance, password)
+		code = password
+		if err != nil {
+			return Store{}, "", err
+		}
+		if site.SetInitial != nil {
+			site.SetInitial(s.AssistedOwnerID, a.Expires)
+		}
+		s.Status = "assisted"
+	}
+	if err = step("registering"); err != nil {
+		return Store{}, "", err
+	}
+	if err = n.register(ctx, conn, s, task); err != nil {
+		// A timeout can hide a successful commit. Never compensate an unknown outcome.
+		verify, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		var recorded bool
+		if e := n.registry.QueryRow(verify, "SELECT EXISTS(SELECT FROM public.managed_shops WHERE id=$1 AND domain=$2)", s.ID, domain).Scan(&recorded); e != nil || (!recorded && conn.IsClosed()) {
+			uncertain = true
+			return Store{}, "", err
+		}
+		if !recorded {
+			return Store{}, "", err
+		}
+	}
+	published = true
+	site.Start()
+	n.mu.Lock()
+	n.stores[domain] = s
+	n.sites[domain] = site
+	n.mu.Unlock()
+	return s, code, nil
+}
+
+func (n LocalNode) Hold(ctx context.Context, domain, ref, op string, actor int64) error {
+	if len(op) < 16 || len(op) > 128 || actor < 1 {
+		return ErrDomain
+	}
+	n.management.RLock()
+	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
+	s, conn, err := n.managed(ctx, domain, ref)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(context.Background())
+	if s.Removal != "" {
+		return ErrDomain
+	}
+	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		if _, e := tx.Exec(ctx, `INSERT INTO public.managed_operations(operation,shop_id,generation,actor) VALUES($1,$2,$3,$4)`, op, s.ID, s.Generation, actor); e != nil {
+			return e
+		}
+		tag, e := tx.Exec(ctx, `UPDATE public.managed_shops SET hold=$1 WHERE id=$2 AND assignment_generation=$3 AND node_id='local' AND hold=''`, op, s.ID, s.Generation)
+		if e != nil {
+			return e
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrDomain
+		}
+		if !n.stopStore(domain) {
+			return ErrDomain
+		}
+		// A lost commit response must leave the runtime stopped until the registry is reread.
+		s.hold = op
+		n.publish(s, nil)
+		return nil
+	})
+}
+
+func (n LocalNode) Release(ctx context.Context, domain, op string) error {
+	n.management.RLock()
+	defer n.management.RUnlock()
+	defer n.lockDomain(domain)()
+	n.mu.RLock()
+	s := n.stores[domain]
+	n.mu.RUnlock()
+	if op == "" || s.hold != op {
+		return ErrDomain
+	}
+	conn, err := pgx.Connect(ctx, n.provision.String())
+	if err != nil {
+		return err
+	}
+	defer conn.Close(context.Background())
+	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		tag, e := tx.Exec(ctx, `UPDATE public.managed_operations SET finished_at=now() WHERE operation=$1 AND shop_id=$2 AND generation=$3 AND finished_at IS NULL`, op, s.ID, s.Generation)
+		if e != nil {
+			return e
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrDomain
+		}
+		e = tx.QueryRow(ctx, `UPDATE public.managed_shops SET hold='',assignment_generation=assignment_generation+1 WHERE id=$1 AND node_id='local' AND hold=$2 AND assignment_generation=$3 RETURNING assignment_generation`, s.ID, op, s.Generation).Scan(&s.Generation)
+		return e
+	})
+	if err != nil {
+		return err
+	}
+	s.hold = ""
+	site, err := n.initialize(ctx, &s, false)
+	n.publish(s, site)
+	return err
+}

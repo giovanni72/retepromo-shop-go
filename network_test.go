@@ -1409,6 +1409,18 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	if restored := n.Panel()[0]; restored.Contract.Version != 4 || restored.Contract.QuotaMiB != 1 || restored.Contract.Ends != "2027-12-31" {
 		t.Fatal("contratto perso")
 	}
+	const transfer = "integration-hold-01"
+	check(n.Local().Hold(ctx, assisted, firstStore.Reference, transfer, 1))
+	if n.Restart(ctx, assisted, firstStore.Reference) == nil || n.Local().Release(ctx, assisted, "wrong") == nil {
+		t.Fatal("blocco ignorato")
+	}
+	request(assisted, "/", nil, 503)
+	check(n.Local().Release(ctx, assisted, transfer))
+	request(assisted, "/", nil, 200)
+	if n.Local().Hold(ctx, assisted, firstStore.Reference, transfer, 1) == nil {
+		t.Fatal("operazione duplicata accettata")
+	}
+	request(assisted, "/", nil, 200)
 	rawMedia, err := os.ReadFile(private)
 	check(err)
 	if string(rawMedia) != "private" {

@@ -191,3 +191,15 @@ Il budget riguarda i pool, non le connessioni aperte. La capacità zero
 non impone un limite al numero di negozi. Lo stato amministrativo del nodo
 non costituisce una sonda di disponibilità. Non cambiare node_id a mano.
 Il processo locale carica solo le righe assegnate a local.
+
+## Esecuzione locale e blocco persistente
+
+Il coordinatore riserva la capacità e affida creazione e ripristino a
+`LocalNode`. La migrazione 11 registra le operazioni in `managed_operations`.
+Hold esclude il dominio dal router, attende le richieste ammesse e ferma il
+processo prima di confermare la transazione. Una volta confermato il blocco
+sopravvive ai riavvii, anche manuali. Release richiede lo stesso identificativo
+e la generazione corrente. L'esito incerto di un commit richiede la rilettura
+del registro al riavvio. Non sbloccare un'origine se la destinazione ha
+iniziato ad accettare scritture. Le operazioni di provisioning interrotte
+continuano a usare managed_provisioning e il controllo di integrità.

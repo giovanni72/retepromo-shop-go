@@ -16,7 +16,7 @@ func (n *Network) managed(ctx context.Context, domain, reference string) (Store,
 	n.mu.RLock()
 	s, ok := n.stores[domain]
 	n.mu.RUnlock()
-	if !ok || reference == "" || s.Reference != reference || !identifier.MatchString(s.ID) || s.Domain != domain {
+	if !ok || s.hold != "" || reference == "" || s.Reference != reference || !identifier.MatchString(s.ID) || s.Domain != domain {
 		return Store{}, nil, ErrDomain
 	}
 	conn, err := pgx.Connect(ctx, n.provision.String())
@@ -28,7 +28,7 @@ func (n *Network) managed(ctx context.Context, domain, reference string) (Store,
 		return Store{}, nil, err
 	}
 	var matched bool
-	err = conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('shop:'||domain,0)) FROM public.managed_shops WHERE domain=$1 AND id=$2 AND modules=$3 AND removal=$4 AND module_revision=$5`, domain, s.ID, s.Modules, s.Removal, s.Revision).Scan(&matched)
+	err = conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('shop:'||domain,0)) FROM public.managed_shops WHERE domain=$1 AND id=$2 AND modules=$3 AND removal=$4 AND module_revision=$5 AND node_id='local' AND hold='' AND assignment_generation=$6`, domain, s.ID, s.Modules, s.Removal, s.Revision, s.Generation).Scan(&matched)
 	if err != nil || !matched {
 		conn.Close(context.Background())
 		return Store{}, nil, ErrDomain

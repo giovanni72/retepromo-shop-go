@@ -111,7 +111,7 @@ func (n *Network) Restore(ctx context.Context, domain, name string, actor int64)
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	_, _, err = n.create(ctx, Store{Storefront: m.Storefront, Domain: domain, Name: m.Name, Email: m.Email, Modules: m.Modules}, nil, "", &m)
+	_, _, err = n.Local().provisionShop(ctx, Store{Storefront: m.Storefront, Domain: domain, Name: m.Name, Email: m.Email, Modules: m.Modules}, nil, "", &m)
 	if err == nil {
 		n.Record(domain, actor, "Negozio ripristinato", name)
 	}
