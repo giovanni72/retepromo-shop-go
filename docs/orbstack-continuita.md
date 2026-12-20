@@ -56,3 +56,36 @@ per un dump 17. Corretto PATH, ripetuta l'estrazione con successo per
 tutti e tre i gruppi per nodo. Disabilitata l'opzione di primo completo
 nel file di ambiente dopo la prima copia. Non applicata alcuna cancellazione
 automatica degli snapshot.
+
+## 2. Ingresso alternativo facoltativo
+
+Con una VPS si conserva la 8000 e si omette completamente rp-edge-test.
+In laboratorio il gateway Ubuntu espone anche 127.0.0.1:18081 duplicando
+le due direttive listen 8000, rispettivamente con e senza default_server.
+Configurazione iniziale salvata in fleet/nginx.pre-edge. Validazione e
+ricarica tramite fleet/reload. La configurazione duale è in fleet/nginx.dual.
+
+Su Mac avviare una sola volta `bash scripts/orbstack-edge.sh`. Il container
+OrbStack rp-edge-test è limitato a 127.0.0.1:18080 senza riavvio automatico.
+Per mantenere l'origine applicativa usare per esempio
+
+```sh
+curl --connect-to collaudo-vps.localhost:8000:127.0.0.1:18080 http://collaudo-vps.localhost:8000/health/ready
+bash scripts/test-orbstack-edge.sh dual
+```
+
+Il proxy usa prima 18081. Se fallisce la connessione per una vetrina,
+prova il backend secondario 18102 che valida il dominio. localhost resta
+sul primario, rp-node2.localhost è escluso. Nessun replay esplicito di
+richieste non idempotenti già inviate. Il passaggio diretto a 18102 in
+HTTP è limitato al laboratorio. Non si promuovono copie archiviate.
+
+Audit. Disabilitata temporaneamente la sola 18081 e ricaricato Nginx.
+Confermati 502 per il centrale, 421 per negozio1 e 200 per collaudo-vps
+sulla 18080. Ripristinata la configurazione duale, entrambi i negozi e il
+centrale tornano 200. Un dominio inesistente riceve 502 dal gateway
+primario senza contenuto applicativo. Verificati nginx -t e script dual.
+La revisione automatica ha rifiutato il cambio persistente sulla 8000
+per rischio di interruzione. Il percorso di prova è separato e non
+protegge automaticamente le visite normali sulla 8000. Il gateway aggiuntivo
+non risolve un guasto di Docker, del Mac o dei dati del negozio locale.
