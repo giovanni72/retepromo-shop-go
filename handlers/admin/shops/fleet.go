@@ -74,3 +74,39 @@ func (NodeUpdates) Store(r *web.Request) *web.Response {
 	}
 	return web.JSON(map[string]any{"approval": p})
 }
+
+type Archives struct{}
+
+func (Archives) Index(r *web.Request) *web.Response {
+	input, e := r.Query[struct {
+		Node string `json:"node"`
+	}]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	rows, e := services.From(r).Network.Archives(r, input.Node)
+	if e != nil {
+		return web.Invalid("node", "Inventario delle copie non disponibile.")
+	}
+	return web.JSON(rows)
+}
+func (Archives) Destroy(r *web.Request) *web.Response {
+	input, e := r.Bind[struct {
+		Node         string `json:"node"`
+		Resource     string `json:"resource"`
+		Domain       string `json:"domain"`
+		Confirmation string `json:"confirmation"`
+		Password     string `json:"password"`
+	}]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	user := models.CurrentUser(r)
+	if e = adminaccess.ConfirmOwner(r, user, input.Password); e != nil {
+		return web.Fail(e)
+	}
+	if input.Domain == "" || input.Domain != input.Confirmation || services.From(r).Network.PurgeArchive(r, input.Node, input.Domain, input.Resource, user.ID) != nil {
+		return web.Invalid("confirmation", "Verifica dominio, scadenza, copia attiva e stato dei trasferimenti.")
+	}
+	return web.JSON(true)
+}

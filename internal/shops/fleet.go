@@ -73,6 +73,9 @@ func (n *Network) ScheduleMove(ctx context.Context, m Move) error {
 		if d, e := Domain(m.Domain); e != nil || d != m.Domain || m.Source == m.Target || !n.gateway.Has(m.Source) || !n.gateway.Has(m.Target) {
 			return ErrDomain
 		}
+		if !lockArchiveDomain(ctx, c, m.Domain) {
+			return ErrNode
+		}
 		if !n.gateway.Assigned(m.Domain, m.Source) {
 			return ErrDomain
 		}

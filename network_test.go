@@ -293,6 +293,8 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatalf("renderer contattato %d volte", attempts.Load())
 	}
 	request("unknown.test", "/", nil, 421)
+	request("central.test", "/admin/shops/archives?node=local", nil, 200)
+	request("central.test", "/admin/shops/archives/purge", map[string]any{"password": "wrong"}, 422)
 	request("central.test", "/admin/shops/transfers", map[string]any{"Password": "errata", "Domain": "uno.central.test", "Source": "local", "Target": "second"}, 422)
 	request("central.test", "/admin/shops/transfers", map[string]any{"Password": password, "Domain": "uno.central.test", "Source": "local", "Target": "second"}, 422)
 	request("central.test", "/admin/shops/node-updates", map[string]any{"password": password, "id": "second"}, 422)

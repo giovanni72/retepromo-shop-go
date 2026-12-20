@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { jsonRequest } from '../../types/requests';
+import NodeArchives from './NodeArchives.vue';
 import Card from '../Card.vue';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
@@ -194,6 +195,7 @@ async function submit() {
                 </div>
             </div>
             <p v-else class="mt-2 text-xs">Misure non aggiornate</p>
+            <NodeArchives v-if="node.online" :node="node.id" :fleet="fleet" />
             <details v-if="fleet && node.shops" class="mt-2">
                 <summary class="cursor-pointer">Domini sul nodo</summary>
                 <div

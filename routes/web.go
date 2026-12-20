@@ -108,6 +108,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Middleware(owner, web.MiddlewareFunc(requireNetwork)).Group(func(route *routing.Router) {
 				createLimit := middleware.ThrottlePerMinute(5).WithBucket("central-store")
 				route.Get("/shops", shops.Index)
+				route.Get("/shops/archives", shops.Archives{}.Index)
+				route.Post("/shops/archives/purge", shops.Archives{}.Destroy).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-purge"))
 				route.Post("/shops/node-updates", shops.NodeUpdates{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-node-updates"))
 				route.Post("/shops/transfers", shops.Transfers{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-transfers"))
 				route.Put("/shops/nodes", shops.Nodes{}.Update).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-nodes"))

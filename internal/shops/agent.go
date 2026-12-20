@@ -32,6 +32,7 @@ type Command struct {
 	Store                                Store
 }
 type Reply struct {
+	Archives         []ArchiveInfo
 	Resources        NodeResources
 	Approval         *releaseagent.Proposal
 	Packages         map[string]string
@@ -116,6 +117,14 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 	var result Reply
 	var err error
 	switch q.Action {
+	case "archives":
+		result.Archives, err = n.archives(ctx)
+	case "purge":
+		if q.Actor < 1 || q.Domain == "" || !archiveName.MatchString(q.Reference) {
+			err = ErrNode
+			break
+		}
+		_, err = retention(ctx, n.provision.String(), n.root, 30, q.Reference, q.Domain)
 	case "update":
 		if n.UpdateNode == nil {
 			err = ErrNode

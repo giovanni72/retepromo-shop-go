@@ -427,3 +427,19 @@ Su sistemi senza procfs CPU e RAM possono risultare indisponibili.
 Prima di aggiornare salva registro, chiavi, database e filesystem in modo
 coordinato. Le migrazioni 16 e 17 sono in avanti e il binario precedente
 rifiuta un registro più recente.
+
+### Copie archiviate nel centrale
+
+In Negozi → Infrastruttura apri **Copie archiviate** sul nodo interessato.
+La lettura avviene su richiesta. Riapri la sezione dopo un trasferimento
+per aggiornare generazioni, totale e dettaglio in MiB (database e dimensione
+logica dei file privati, esclusi archivio condiviso e backup).
+La scadenza del pannello è di 30 giorni. Non avvia cancellazioni automatiche.
+
+Per una singola copia scaduta verifica prima il backup, scegli Elimina copia,
+ripeti il dominio e conferma con la password del proprietario. Il centrale
+richiede un'assegnazione attiva e coerente col gateway, senza trasferimenti
+pendenti. L'agente ricontrolla dominio, risorsa e scadenza prima di eliminare.
+Il registro conserva la riserva del dominio e lo storico del centrale annota
+il completamento. In caso di timeout rileggi l'inventario sul nodo.
+Usa agenti aggiornati su entrambi i lati. La procedura CLI rimane disponibile.

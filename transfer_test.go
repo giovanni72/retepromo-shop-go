@@ -348,8 +348,27 @@ func TestTransferNodes(t *testing.T) {
 	if _, err = shops.Retention(ctx, dsn, roots[1], 30, saved); err == nil {
 		t.Fatal("radice errata accettata")
 	}
-	_, err = prune(saved)
+	items, err := a.Archives(ctx, "local")
 	check(err)
+	if len(items) != 1 || !items[0].Eligible || items[0].Bytes <= 0 {
+		t.Fatal("inventario locale", items)
+	}
+	remote, err := a.Archives(ctx, "second")
+	check(err)
+	if len(remote) != 1 || remote[0].Eligible || a.PurgeArchive(ctx, "second", "other.test", remote[0].Resource, 1) == nil {
+		t.Fatal("protezione remota")
+	}
+	if a.PurgeArchive(ctx, "local", "other.test", remote[0].Resource, 1) == nil {
+		t.Fatal("risorsa estranea")
+	}
+	_, err = db.Exec(ctx, "SELECT pg_advisory_lock(hashtextextended('archive:other.test',0))")
+	check(err)
+	if a.PurgeArchive(ctx, "local", "other.test", saved, 1) == nil {
+		t.Fatal("pulizia concorrente")
+	}
+	_, err = db.Exec(ctx, "SELECT pg_advisory_unlock_all()")
+	check(err)
+	check(a.PurgeArchive(ctx, "local", "other.test", saved, 1))
 	if _, err = os.Stat(filepath.Join(roots[0], saved)); !os.IsNotExist(err) {
 		t.Fatal("archivio ancora presente")
 	}
