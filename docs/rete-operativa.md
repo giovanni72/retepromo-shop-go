@@ -353,3 +353,13 @@ Confronta le righe complete ordinate e i byte del PNG dopo ogni passaggio.
 Modifica la giacenza sul secondo nodo prima del ritorno per escludere
 il riuso della copia vecchia. Sono dati inseriti via SQL. Il test esclude
 checkout, pagamenti esterni e misure dei tempi di fermo in produzione.
+
+### Trasferimento con moduli
+
+Il test richiede anche le dipendenze npm installate. Compila e avvia
+Configuratore prodotti 4.0.0 e Catalogo centrale 1.1.0 su due installazioni
+separate. Verifica le assegnazioni del negozio, il collegamento al prodotto,
+il permesso per la foto condivisa e il digest del file sui due nodi.
+Il riavvio simulato durante il guasto riporta due negozi bloccati, come
+previsto. Per il flusso di importazione dal feed eseguire anche
+`bash scripts/test-shop-network.sh`. Le prove non installano moduli sulla 8000.

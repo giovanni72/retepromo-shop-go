@@ -5,12 +5,31 @@ if [[ -d /opt/homebrew/opt/libpq/bin ]]; then export PATH="/opt/homebrew/opt/lib
 export NETWORK_TEST_ISOLATION="${NETWORK_TEST_ISOLATION:-development}"
 export POSTGRES_PASSWORD
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
-work=$(mktemp -d)
+work=$(mktemp -d /tmp/move.XXXXXXXX)
+workers=()
 containers=()
-cleanup(){ rm -rf -- "$work"; for id in "${containers[@]}"; do docker stop -t 2 "$id" >/dev/null; done; }
+cleanup(){
+ for pid in "${workers[@]}"; do kill "$pid" 2>/dev/null || true; wait "$pid" || true; done
+ rm -rf -- "$work"; for id in "${containers[@]}"; do docker stop -t 2 "$id" >/dev/null; done; }
 trap cleanup EXIT
 export NETWORK_TEST_AGENT="$work/shop-node"
 go build -o "$NETWORK_TEST_AGENT" ./cmd/shop-node
+go build -o "$work/tool" ./cmd/shop-module
+PILOT_VERSION=4.0.0 npm run build:configurator >"$work/config-build.log"
+for module in product-configurator central-catalog; do
+ version=4.0.0
+ if [[ "$module" == central-catalog ]]; then version=1.1.0; fi
+ go build -o "$work/$module" "./modules/$module"
+ digest=$("$work/tool" pack --id "$module" --version "$version" --executable "$work/$module" --output "$work/$module.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+ for side in SOURCE TARGET; do
+  root="$work/$side"
+  export "NETWORK_${side}_MODULES=$root"
+  "$work/tool" install --root "$root" --artifact "$work/$module.rpmodule" --expect "$digest" >/dev/null
+  "$work/tool" enable --root "$root" --id "$module" >/dev/null
+  "$work/tool" run --root "$root" --id "$module" &
+  workers+=("$!")
+ done
+done
 for side in SOURCE TARGET; do
  id=$(docker run --rm -d -e POSTGRES_PASSWORD -e POSTGRES_DB=shop_network_test -p 127.0.0.1::5432 postgres:17-alpine)
  containers+=("$id")

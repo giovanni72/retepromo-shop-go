@@ -2,9 +2,12 @@ package main
 
 import (
 	"app/internal/shops"
+	"app/support/media"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"github.com/jackc/pgx/v5"
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
@@ -13,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -32,7 +36,8 @@ func TestTransferNodes(t *testing.T) {
 	}
 	var roots []string
 	var configs []*config.Env
-	start := func(dsn string) *shops.Network {
+	start := func(side string) *shops.Network {
+		dsn := os.Getenv("NETWORK_" + side + "_URL")
 		u, e := url.Parse(dsn)
 		check(e)
 		pw, _ := u.User.Password()
@@ -47,13 +52,13 @@ func TestTransferNodes(t *testing.T) {
 		u.User = url.UserPassword("move_provision", pw)
 		root := t.TempDir() + "/private"
 		roots = append(roots, root)
-		env := config.NewEnv(map[string]string{"APP_ENV": "production", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC), "DATABASE_URL": dsn, "SHOPS_PROVISION_URL": u.String(), "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC), "SHOPS_ROOT": root, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"), "SHOPS_ISOLATION": os.Getenv("NETWORK_TEST_ISOLATION"), "RELEASE_PROXY_CONFIG": "test"})
+		env := config.NewEnv(map[string]string{"APP_ENV": "production", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC), "DATABASE_URL": dsn, "SHOPS_PROVISION_URL": u.String(), "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC), "SHOPS_ROOT": root, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_" + side + "_MODULES"), "SHOPS_ISOLATION": os.Getenv("NETWORK_TEST_ISOLATION"), "RELEASE_PROXY_CONFIG": "test"})
 		n, e := shops.New(ctx, env, openShop)
 		check(e)
 		configs = append(configs, env)
 		return n
 	}
-	a, b := start(os.Getenv("NETWORK_SOURCE_URL")), start(os.Getenv("NETWORK_TARGET_URL"))
+	a, b := start("SOURCE"), start("TARGET")
 	defer func() {
 		if a != nil {
 			a.Close()
@@ -132,7 +137,8 @@ func TestTransferNodes(t *testing.T) {
 		t.Fatal("nodo in svuotamento scelto")
 	}
 	check(a.SetNode(ctx, "second", "active", 1899))
-	result, e := a.Place(ctx, shops.Store{Domain: "other.test", Name: "Altro", Email: "info@other.test"}, "local", nil, 1)
+	modules := []string{"product-configurator", "central-catalog"}
+	result, e := a.Place(ctx, shops.Store{Domain: "other.test", Name: "Altro", Modules: modules, Email: "info@other.test"}, "local", nil, 1)
 	check(e)
 	if result.Code == "" || result.Store.NodeID != "local" {
 		t.Fatal("creazione")
@@ -161,7 +167,10 @@ func TestTransferNodes(t *testing.T) {
 		path := filepath.Join(root, tenantID, "media", "prova.png")
 		var img bytes.Buffer
 		check(png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 32, 32))))
+		digest := fmt.Sprintf("%x", sha256.Sum256(img.Bytes()))
+		archive := media.SharedArchive{Root: filepath.Join(root, "shared-catalog")}
 		if seed {
+			check(archive.Receive(ctx, digest, img.Bytes()))
 			check(os.WriteFile(path, img.Bytes(), 0600))
 			_, err = db.Exec(ctx, `INSERT INTO catalog_products(name,model,slug,status,tax_class_id,image_key,price_cents,stock)
  SELECT 'Penna '||i,'P'||i,'penna-'||i,'published',(SELECT min(id) FROM catalog_tax_classes),'/prova.png',100+i,100 FROM generate_series(1,100) i;
@@ -170,6 +179,30 @@ func TestTransferNodes(t *testing.T) {
  INSERT INTO shop_orders(cart_id,cart_revision,created_at,gross_cents,snapshot)
  SELECT id,1,now(),1220,jsonb_build_object('email',email,'model','P1') FROM customers;`)
 			check(err)
+		}
+		net := a
+		if side == "TARGET" {
+			net = b
+		}
+		found := false
+		for _, store := range net.Panel() {
+			if store.ID == tenantID && store.Status != "unavailable" && slices.Contains(store.Modules, "central-catalog") && slices.Contains(store.Modules, "product-configurator") {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("moduli assenti", side)
+		}
+		if seed {
+			_, err = db.Exec(ctx, "INSERT INTO catalog_central_links SELECT 1,id,'{}',now() FROM catalog_products WHERE model='P1'")
+			check(err)
+			_, err = db.Exec(ctx, "INSERT INTO catalog_image_grants SELECT $1,product_id FROM catalog_central_links", digest)
+			check(err)
+		}
+		var granted bool
+		check(db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM catalog_image_grants JOIN catalog_central_links USING(product_id) JOIN catalog_products p ON p.id=product_id WHERE digest=$1 AND p.model='P1')", digest).Scan(&granted))
+		if !granted || !archive.HasOriginal(digest) {
+			t.Fatal("catalogo condiviso", side)
 		}
 		raw, err := os.ReadFile(path)
 		check(err)
