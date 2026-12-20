@@ -2,6 +2,7 @@
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
+import Badge from '../../../components/Badge.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 
@@ -50,7 +51,12 @@ type Entry = Pick<
     | 'fulfillment_status'
     | 'gross_cents'
     | 'currency'
-> & { customer_name: string; customer_email: string; mockup_state?: Mockup['state'] };
+> & {
+    account_type: 'guest' | 'registered' | 'unlinked';
+    customer_name: string;
+    customer_email: string;
+    mockup_state?: Mockup['state'];
+};
 
 const props = defineProps<{
     mockupEnabled: boolean;
@@ -295,7 +301,12 @@ function sortDirection(column: Sort) {
         </template>
         <template #cell-created_at="{ row: order }">{{ regionalDate(order.created_at) }}</template>
         <template #cell-customer_name="{ row: order }">
-            <p>{{ order.customer_name }}</p>
+            <div class="flex flex-wrap items-center gap-2">
+                <span>{{ order.customer_name }}</span>
+                <Badge v-if="order.account_type === 'guest'" variant="sabbia">Ospite</Badge>
+                <Badge v-else-if="order.account_type === 'registered'" variant="cielo">Registrato</Badge>
+                <Badge v-else variant="secondary">Non associato</Badge>
+            </div>
             <p v-if="order.customer_email" class="text-xs text-zinc-600">{{ order.customer_email }}</p>
         </template>
         <template #cell-status="{ row: order }">

@@ -155,7 +155,8 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 	browser.Get("/cart").AssertProp("quote.lines", []any{})
 	stranger := createVerifiedCustomer(t, shop, "stranger@example.test", models.PrivateCustomer)
 	shop.NewBrowser().ActingAs(&stranger).Get(orderURL).AssertNotFound()
-	admin.Get("/admin/orders").AssertInertia("Admin/Orders/Index").AssertProp("orders.data.0.customer_name", "Ada Rossi")
+	admin.Get("/admin/orders").AssertInertia("Admin/Orders/Index").AssertProp("orders.data.0.customer_name", "Ada Rossi").
+		AssertProp("orders.data.0.account_type", "registered")
 	checkDocument(t, "account", browser.Get(orderURL+"/pdf").AssertDownload("order.pdf").Body)
 	shop.NewBrowser().ActingAs(&stranger).Get(orderURL + "/pdf").AssertNotFound()
 	browser.Get(orderURL + "/pdf?version=999").AssertStatus(409)
@@ -348,6 +349,7 @@ func TestGuestCheckoutIsOptionalAndReceiptsBelongToTheirBrowser(t *testing.T) {
 	checkDocument(t, "guest", shop.Get(receipt+"/pdf").AssertDownload("order.pdf").Body)
 	shop.NewBrowser().Get(receipt + "/pdf").AssertNotFound()
 	shop.AssertDatabaseHas("shop_orders", db.Values{"id": order, "customer_id": nil})
+	admin.Get("/admin/orders").AssertProp("orders.data.0.account_type", "guest").AssertPropMissing("orders.data.0.guest_token")
 	admin.Get(fmt.Sprintf("/admin/catalog/customers/%d?tab=orders", registered.ID)).AssertProp("orders.total", 0)
 	account := shop.NewBrowser().ActingAs(&registered)
 	account.Get("/account/orders").AssertProp("orders.total", 0)
