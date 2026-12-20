@@ -31,6 +31,16 @@ var registryMigrations = []string{
  CREATE INDEX managed_activity_domain ON public.managed_activity(domain,id DESC);`,
 	`ALTER TABLE public.managed_shops ADD COLUMN storefront text NOT NULL DEFAULT '' CHECK (storefront IN ('','suspended','maintenance'));`,
 	`ALTER TABLE public.managed_shops ADD COLUMN contract jsonb NOT NULL DEFAULT '{}';`,
+	`CREATE TABLE public.managed_nodes (
+ id text PRIMARY KEY CHECK(id ~ '^[a-z][a-z0-9-]{0,47}$'), name text NOT NULL,
+ status text NOT NULL DEFAULT 'active' CHECK(status IN ('active','draining','maintenance','disabled')),
+ monthly_cents integer NOT NULL DEFAULT 0 CHECK(monthly_cents>=0),
+ max_shops integer NOT NULL DEFAULT 0 CHECK(max_shops>=0),
+ db_budget integer NOT NULL DEFAULT 0 CHECK(db_budget>=0),
+ release text NOT NULL DEFAULT '', last_seen timestamptz);
+ INSERT INTO public.managed_nodes(id,name) VALUES ('local','Nodo locale');
+ ALTER TABLE public.managed_shops ADD COLUMN node_id text NOT NULL DEFAULT 'local' REFERENCES public.managed_nodes(id),
+ ADD COLUMN assignment_generation bigint NOT NULL DEFAULT 1 CHECK(assignment_generation>0);`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {
@@ -58,8 +68,11 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 				return err
 			}
 		}
+		if _, err := tx.Exec(ctx, `UPDATE public.managed_nodes SET release=$1,db_budget=$2,last_seen=now() WHERE id='local'`, n.release, n.limits.budget); err != nil {
+			return err
+		}
 		reader := pgx.Identifier{user}.Sanitize()
-		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning, public.managed_key_state,public.managed_activity TO "+reader); err != nil {
+		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_nodes,public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning, public.managed_key_state,public.managed_activity TO "+reader); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq,public.managed_activity_id_seq TO "+reader); err != nil {
@@ -68,4 +81,23 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 		_, err := tx.Exec(ctx, `UPDATE public.managed_provisioning p SET state=CASE WHEN EXISTS(SELECT FROM public.managed_shops s WHERE s.domain=p.domain AND (p.shop_id IS NULL OR p.shop_id=s.id)) THEN 'completed' ELSE 'interrupted' END,finished_at=now() WHERE finished_at IS NULL`)
 		return err
 	})
+}
+
+type Node struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Status       string `json:"status"`
+	MonthlyCents int    `json:"monthlyCents"`
+	Shops        int    `json:"shops"`
+	MaxShops     int    `json:"maxShops"`
+	Budget       int    `json:"budget"`
+	Release      string `json:"release"`
+}
+
+func (n *Network) Nodes(ctx context.Context) ([]Node, error) {
+	rows, err := n.registry.Query(ctx, `SELECT n.id,n.name,n.status,n.monthly_cents,count(s.id),n.max_shops,n.db_budget,n.release FROM public.managed_nodes n LEFT JOIN public.managed_shops s ON s.node_id=n.id GROUP BY n.id ORDER BY n.id`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Node])
 }

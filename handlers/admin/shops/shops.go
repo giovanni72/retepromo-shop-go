@@ -120,9 +120,14 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	nodes, err := svc.Network.Nodes(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	plan, planErr := operations.PlanUpgrade(r)
 	return inertia.Render("Admin/Shops", inertia.Props{
 		"stripeAvailable": svc.Network.StripeAvailable(),
+		"nodes":           nodes,
 		"stores":          svc.Network.Panel(),
 		"available":       svc.AvailableModules(r),
 		"labels":          shopmodules.Labels(),

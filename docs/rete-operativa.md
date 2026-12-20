@@ -179,3 +179,15 @@ rete, SQL, rendering e processi ecommerce reali. Con 1000 righe la preparazione
 esegue tre allocazioni per circa 598 kB. Questi dati non stimano quanti negozi
 attivi possa sostenere un server. Il test di routing TLS su due nodi simulati
 è separato e si esegue con `bash scripts/test-network-plan.sh`.
+
+## Registro dei VPS nel pannello Negozi
+
+La migrazione 10 del registro crea `managed_nodes` e associa ogni negozio
+esistente a `local` con generazione 1. Conserva database, media e domini.
+Prima dell'aggiornamento salva una copia coordinata. Una versione precedente
+non può aprire il nuovo registro. Il pannello mostra numero di negozi,
+release, budget PostgreSQL ed eventuale canone mensile in centesimi.
+Il budget riguarda i pool, non le connessioni aperte. La capacità zero
+non impone un limite al numero di negozi. Lo stato amministrativo del nodo
+non costituisce una sonda di disponibilità. Non cambiare node_id a mano.
+Il processo locale carica solo le righe assegnate a local.

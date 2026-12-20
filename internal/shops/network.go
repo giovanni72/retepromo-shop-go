@@ -52,6 +52,8 @@ type DatabaseReport struct {
 }
 
 type Store struct {
+	NodeID         string     `json:"nodeId"`
+	Generation     int64      `json:"generation"`
 	Contract       Contract   `json:"contract"`
 	Commercial     string     `json:"commercial"`
 	CreatedAt      time.Time  `json:"createdAt"`
@@ -274,14 +276,14 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if maintenance != nil {
 		return nil, maintenance(ctx, n)
 	}
-	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret,previous_keys,storefront,contract,created_at,delivered_at FROM public.managed_shops")
+	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,module_revision,assisted_secret,previous_keys,storefront,contract,created_at,delivered_at,node_id,assignment_generation FROM public.managed_shops WHERE node_id='local'")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s Store
-		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret, &s.previousKeys, &s.Storefront, &s.Contract, &s.CreatedAt, &s.DeliveredAt); err != nil {
+		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.Revision, &s.assistedSecret, &s.previousKeys, &s.Storefront, &s.Contract, &s.CreatedAt, &s.DeliveredAt, &s.NodeID, &s.Generation); err != nil {
 			return nil, err
 		}
 		if domain, e := Domain(s.Domain); s.Modules == nil || e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
@@ -673,6 +675,7 @@ func (n *Network) create(ctx context.Context, s Store, assistance *Assistance, t
 		}
 		return nil
 	}
+	s.NodeID, s.Generation = "local", 1
 	if err = step("preparing"); err != nil {
 		return Store{}, "", err
 	}

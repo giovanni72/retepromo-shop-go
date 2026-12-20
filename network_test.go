@@ -1403,6 +1403,9 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatal("sovrascrittura accettata")
 	}
 	request(assisted, "/", nil, 200)
+	if nodes, e := n.Nodes(ctx); e != nil || len(nodes) != 1 || nodes[0].ID != "local" || nodes[0].Shops < 1 || n.Panel()[0].Generation != 1 {
+		t.Fatalf("registro nodi %v %v", nodes, e)
+	}
 	if restored := n.Panel()[0]; restored.Contract.Version != 4 || restored.Contract.QuotaMiB != 1 || restored.Contract.Ends != "2027-12-31" {
 		t.Fatal("contratto perso")
 	}

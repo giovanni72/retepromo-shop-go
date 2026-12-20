@@ -20,6 +20,16 @@ import Icon from '../../components/Icon.vue';
 import { jsonRequest } from '../../types/requests';
 
 const props = defineProps<{
+    nodes: {
+        id: string;
+        name: string;
+        status: string;
+        monthlyCents: number;
+        shops: number;
+        maxShops: number;
+        budget: number;
+        release: string;
+    }[];
     stores: Store[];
     creations: { domain: string; state: 'failed' | 'queued' | 'running' | 'interrupted' }[];
     available: string[];
@@ -368,6 +378,16 @@ async function submit() {
             <Button v-if="!creating" icon="plus" :disabled="busy" @click="create">Nuovo negozio</Button>
         </template>
     </PageHeader>
+    <Card title="Infrastruttura" icon="list" class="text-sm">
+        <div v-for="node in nodes" :key="node.id" class="flex flex-wrap gap-x-5 gap-y-1 py-2">
+            <strong>{{ node.name }}</strong>
+            <span>{{ node.status }}</span>
+            <span>{{ node.shops }} negozi {{ node.maxShops ? 'su ' + node.maxShops : '' }}</span>
+            <span>Budget PostgreSQL {{ node.budget || 'disattivato' }}</span>
+            <span>{{ node.release }}</span>
+            <span v-if="node.monthlyCents">{{ (node.monthlyCents / 100).toFixed(2) }} €/mese</span>
+        </div>
+    </Card>
     <NetworkActivity />
     <NetworkBackup :stores="stores" />
     <p v-if="supportNotice" role="status">{{ supportNotice }}</p>
@@ -712,6 +732,9 @@ async function submit() {
                         class="inline-flex items-center gap-1 break-all text-mare-800 hover:underline"
                         >{{ store.domain }} <Icon name="external" size="sm"
                     /></a>
+                    <p class="text-xs text-zinc-600">
+                        {{ nodes.find((n) => n.id === store.nodeId)?.name ?? store.nodeId }}
+                    </p>
                 </div>
                 <Button
                     v-if="!store.removal && (store.status === 'active' || store.status === 'assisted')"

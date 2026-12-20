@@ -13,6 +13,8 @@ export type Contract = {
     trial: boolean;
 };
 export type Store = {
+    nodeId: string;
+    generation: number;
     contract: Contract;
     commercial: string;
     createdAt: string;
