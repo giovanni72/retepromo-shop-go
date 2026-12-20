@@ -11,6 +11,9 @@ func errorContext(area string) web.Middleware {
 		if res.Status >= 400 && res.Cause() != nil && !r.ExpectsJSON() {
 			inertia.Share(r, "errorArea", area)
 			inertia.Share(r, "errorMethod", r.Method)
+			if res.Status >= 500 {
+				inertia.Share(r, "errorReference", r.ID())
+			}
 			res.WithHeader("Cache-Control", "no-store")
 		}
 		return res

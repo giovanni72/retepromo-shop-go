@@ -5,7 +5,12 @@ import AppLogo from '../AppLogo.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 import type { errorText } from '../../pages/errorText';
 import ErrorHeading from './ErrorHeading.vue';
-const props = defineProps<{ status: number; copy: ReturnType<typeof errorText>; method?: string }>();
+const props = defineProps<{
+    reference?: string;
+    status: number;
+    copy: ReturnType<typeof errorText>;
+    method?: string;
+}>();
 const page = usePage();
 const { path, text } = useStoreLanguage();
 const missing = computed(() => [404, 410].includes(props.status));
@@ -22,6 +27,9 @@ const style = computed(() => page.props.storeStyle);
         <AppLogo class="max-w-full" :href="path('/')" />
         <main class="my-auto w-full max-w-xl py-10 text-center">
             <ErrorHeading :status :copy :method />
+            <p v-if="reference" class="mt-4 break-all text-sm text-zinc-600">
+                {{ text('Riferimento errore', 'Error reference') }} <code class="select-all">{{ reference }}</code>
+            </p>
             <Form
                 v-if="missing"
                 role="search"

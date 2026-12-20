@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import ErrorAdmin from '../components/errors/ErrorAdmin.vue';
 import ErrorShop from '../components/errors/ErrorShop.vue';
 import { computed } from 'vue';
 import { errorText } from './errorText';
 const props = defineProps<{
+    errorReference?: string;
     errorArea?: string;
     errorMethod?: string;
     adminLocale?: string;
@@ -18,13 +20,12 @@ const copy = computed(() =>
 </script>
 
 <template>
-    <ErrorShop v-if="errorArea !== 'admin'" :status="error.status" :copy :method="errorMethod" />
-    <div v-else class="flex min-h-screen items-center justify-center bg-white px-6 text-[#1b1b18]">
-        <main class="flex items-center gap-4 text-[#706f6c]">
-            <span class="border-r border-[#1b1b18]/10 pr-4 text-lg font-medium text-[#1b1b18]">
-                {{ error.status }}
-            </span>
-            <p class="text-sm">{{ copy.title }}</p>
-        </main>
-    </div>
+    <ErrorShop
+        :reference="errorReference"
+        v-if="errorArea !== 'admin'"
+        :status="error.status"
+        :copy
+        :method="errorMethod"
+    />
+    <ErrorAdmin v-else :status="error.status" :copy :method="errorMethod" :reference="errorReference" />
 </template>
