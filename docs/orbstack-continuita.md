@@ -44,3 +44,15 @@ Audit della fase 1. Restic 0.16.4 Ubuntu verificato su entrambi i nodi.
 Superati test e vet mirati, test con due cluster temporanei, controllo
 del primo completo, recupero isolato dell'ordine e dei media e rifiuto
 di destinazione occupata o impronta errata. Nessun dato inviato fuori dal Mac.
+
+### Attivazione del 20 dicembre
+
+Preview 221 firmata b9a1090 su entrambi i nodi, senza nuove migrazioni.
+Primo ciclo con registro, DB e completo verificati per ciascuna VM.
+Dimensioni logiche dei completi 63.223.783 e 985.555 byte. Attivati
+rp-vault-check.timer e controllo delle scadenze in monitor.json. Il
+controllo settimanale ha intercettato pg_restore 16 sul secondo nodo
+per un dump 17. Corretto PATH, ripetuta l'estrazione con successo per
+tutti e tre i gruppi per nodo. Disabilitata l'opzione di primo completo
+nel file di ambiente dopo la prima copia. Non applicata alcuna cancellazione
+automatica degli snapshot.

@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 cd "$HOME/.local/share/rp-shop"
-export PATH="$PWD/pg-client/bin:$PATH"
+export PATH="$PWD/pg-client/bin:/usr/lib/postgresql/17/bin:$PATH"
 source vault/settings
 export RESTIC_REPOSITORY=$SHOPS_RESTIC_REPOSITORY RESTIC_PASSWORD_FILE=$SHOPS_RESTIC_PASSWORD_FILE
 work=$(mktemp -d)
