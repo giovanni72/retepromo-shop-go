@@ -264,7 +264,7 @@ func (request activation) upgrade(ctx context.Context, state releasecontrol.Stat
 	if err := releasecontrol.Save(request.root, state); err != nil {
 		return err
 	}
-	if err := request.run(ctx, target, spec, log, appFile, "migrate"); err != nil {
+	if err := request.run(ctx, target, spec, log, appFile, "migrate", "--force"); err != nil {
 		return fmt.Errorf("migrazione interrotta o fallita: %w", err)
 	}
 	if err := request.run(ctx, target, spec, log, appFile, "doctor"); err != nil {
