@@ -97,3 +97,29 @@ Il test PostgreSQL, in transazione annullata, ha rilevato due eventi
 per quattro letture del disco (90%, 90%, 84%, 75%). Verificati anche dati
 assenti, soglie esatte, limite disabilitato, disco pieno e nodo offline.
 Superati test di trasferimento, controllo tipi, lint mirato e build SSR.
+
+## Fase 6 · Suggerimento di rientro e audit finale
+
+Dopo lo storico (77174a7) e gli avvisi (df7cd68), aggiunta la proposta
+riservata al proprietario. In due prove isolate su OrbStack nessuna proposta
+durante le pause copy e route. Dopo l'andata, impostando second in svuotamento,
+il centrale ha indicato fault.test da second a local, 14 MiB stimati.
+In archivio operazioni c'era ancora un solo trasferimento. Il test ha poi
+richiesto esplicitamente il ritorno. Ultima prova 1,195 s e 0,671 s.
+
+L'audit ha unificato i controlli di compatibilità con l'avvio effettivo,
+limitato le ispezioni e introdotto la rotazione dei domini per evitare
+di provare sempre i primi cinque. Corretto il caso di test che si aspettava
+la scelta di un nodo che sarebbe passato da due a tre negozi su tre.
+Verificati limite assente, percentuali, nodo offline, avvisi, capacità,
+release e pacchetti incompatibili. Le richieste superate vengono annullate.
+
+Superati go test ./..., go vet ./..., scripts/test-transfer.sh, 34 test
+JavaScript, npm run check, types:check e build:ssr. Nel test Docker il log
+al riavvio controllato riporta totale=2 errori=2. Il contatore comprende
+tutti i negozi inattivi, incluse le origini sigillate. Il test verifica
+il blocco della riattivazione prima della ripresa e il rientro successivo.
+
+Nessuna nuova attivazione sulla preview 216. Restano da verificare a video
+gli archivi, i grafici, gli avvisi e la precompilazione dopo l'aggiornamento
+coordinato dei due nodi e dei registri SaaS fino alla migrazione 19.

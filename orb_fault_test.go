@@ -139,6 +139,11 @@ func TestOrbFault(t *testing.T) {
 						t.Fatal("scritture consentite durante sospensione")
 					}
 				}
+				proposal, e := n.Suggest(ctx)
+				must(e)
+				if proposal != nil {
+					t.Fatal("proposta durante la pausa")
+				}
 				t.Log("sospensione verificata", m.Step)
 				failures = failures[1:]
 				must(n.ScheduleMove(ctx, shops.Move{ID: m.ID, Actor: 1}))
@@ -180,6 +185,20 @@ func TestOrbFault(t *testing.T) {
 	} else {
 		move("local", "second", "copy", "route")
 	}
+	must(n.SetNode(ctx, "second", "draining", 0))
+	proposal, e := n.Suggest(ctx)
+	must(e)
+	if proposal == nil || proposal.Source != "second" || proposal.Target != "local" || proposal.Domain != domain || proposal.SizeMiB == 0 {
+		nodes, _ := n.Nodes(ctx)
+		t.Fatalf("proposta inattesa %+v, nodi %+v", proposal, nodes)
+	}
+	moves, e := n.Moves(ctx)
+	must(e)
+	if len(moves) != 1 {
+		t.Fatal("trasferimento avviato senza conferma")
+	}
+	t.Log("proposta verificata", proposal)
+	must(n.SetNode(ctx, "second", "active", 0))
 	move("second", "local")
 	if large && !bytes.Equal(before, largeCatalog(t, ctx, root, s.ID, false)) {
 		t.Fatal("catalogo diverso al rientro")

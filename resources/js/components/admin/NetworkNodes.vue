@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { jsonRequest } from '../../types/requests';
 import NodeHistory from './NodeHistory.vue';
@@ -66,10 +66,46 @@ function edit(n: NodeInfo, domain = '') {
 const refreshing = ref(false);
 const pending = ref(false);
 const tracking = computed(() => pending.value || props.moves.some((m) => !m.paused && m.step !== 'done'));
+type Proposal = { domain: string; source: string; target: string; reason: string; sizeMiB: number };
+const proposal = ref<Proposal | null>(null);
+const recommendation = ref('');
+const blocked = computed(() => tracking.value || props.moves.some((m) => m.paused && m.step !== 'done'));
+let request: AbortController | undefined;
+async function recommend() {
+    request?.abort();
+    proposal.value = null;
+    recommendation.value = '';
+    if (!props.fleet || blocked.value || document.hidden) return;
+    const controller = new AbortController();
+    request = controller;
+    try {
+        const result = await jsonRequest<{ proposal: Proposal | null }>(
+            '/admin/shops/recommendation',
+            'get',
+            undefined,
+            controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        proposal.value = result.proposal;
+        if (!result.proposal) recommendation.value = 'Nessun trasferimento suggerito tra i candidati verificati.';
+    } catch {
+        if (!controller.signal.aborted) recommendation.value = 'Verifica della redistribuzione non disponibile.';
+    }
+}
+function prepare() {
+    const p = proposal.value;
+    if (!p || blocked.value) return;
+    const source = props.nodes.find((n) => n.id === p.source);
+    if (!source) return;
+    edit(source, p.domain);
+    draft.value.target = p.target;
+}
+watch([() => props.nodes, blocked], recommend);
 const gib = (mib: number) => new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 }).format(mib / 1024);
 let timer: number | undefined;
 let monitoring: number | undefined;
 onMounted(() => {
+    void recommend();
     monitoring = window.setInterval(() => {
         if (!tracking.value && !document.hidden && !saving.value && !action.value) refresh(true);
     }, 30000);
@@ -78,6 +114,7 @@ onMounted(() => {
     }, 2000);
 });
 onUnmounted(() => {
+    request?.abort();
     window.clearInterval(timer);
     window.clearInterval(monitoring);
 });
@@ -146,6 +183,17 @@ async function submit() {
             <span v-if="tracking" role="status">Aggiornamento automatico ogni 2 secondi</span>
             <Button variant="secondary" size="sm" :disabled="refreshing" @click="refresh()">Aggiorna</Button>
         </div>
+        <div v-if="proposal && !blocked" class="my-3 rounded bg-sky-50 p-3">
+            <strong>Redistribuzione suggerita · {{ proposal.reason }}</strong>
+            <p class="my-2">
+                {{ proposal.domain }} · {{ proposal.source }} → {{ proposal.target }} · circa {{ proposal.sizeMiB }} MiB
+            </p>
+            <Button size="sm" variant="secondary" :disabled="saving || !!action" @click="prepare"
+                >Prepara trasferimento</Button
+            >
+            <p class="mt-1 text-xs">L’avvio richiede la conferma del proprietario.</p>
+        </div>
+        <p v-else-if="recommendation" class="my-2 text-xs">{{ recommendation }}</p>
         <p role="status" v-if="notice">{{ notice }}</p>
         <div v-for="node in nodes" :key="node.id" class="border-t border-zinc-200 py-3">
             <div class="flex flex-wrap items-center gap-x-5 gap-y-2">

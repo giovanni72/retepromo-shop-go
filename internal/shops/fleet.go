@@ -146,7 +146,7 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 			}
 			q.Store.Modules = src.Created.Modules
 			dest, err := call(b, "capacity")
-			if err != nil || dest.Release != src.Release || !maps.Equal(dest.Packages, src.Packages) || dest.FreeMiB < 3*src.SizeMiB {
+			if err != nil || !compatibleMove(src, dest) {
 				return ErrCapacity
 			}
 			if !n.gateway.Assigned(m.Domain, m.Source) {

@@ -127,3 +127,13 @@ func (Samples) Index(r *web.Request) *web.Response {
 	}
 	return web.JSON(rows)
 }
+
+type Recommendations struct{}
+
+func (Recommendations) Index(r *web.Request) *web.Response {
+	proposal, err := services.From(r).Network.Suggest(r)
+	if err != nil {
+		return web.Invalid("node", "Proposta di trasferimento non disponibile.")
+	}
+	return web.JSON(map[string]any{"proposal": proposal})
+}

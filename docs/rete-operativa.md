@@ -510,3 +510,31 @@ richiede cinque punti percentuali in meno. Una misura assente non chiude
 un avviso attivo sul nodo online. Una sonda scaduta sostituisce le misure
 con l'avviso di nodo irraggiungibile fino al prossimo campione valido.
 Controlla lo storico e i carichi prima di intervenire.
+
+### Redistribuzione assistita
+
+Con il pannello Infrastruttura aperto il proprietario riceve al massimo
+una proposta all'apertura e a ogni aggiornamento dei nodi (normalmente
+ogni 30 secondi con scheda visibile). Le operazioni in corso o sospese
+bloccano il calcolo. Chiudi o riprendi prima i trasferimenti pendenti.
+
+1. Il centrale privilegia i nodi in svuotamento, poi le soglie raggiunte
+   e infine le coppie per cui lo spostamento riduce il divario di occupazione.
+   Con due limiti positivi confronta negozi in percentuale sul limite di
+   ciascun nodo. Negli altri casi usa il numero di negozi.
+2. La destinazione deve essere attiva, raggiungibile e senza avvisi.
+   Il controllo include il negozio aggiuntivo e lo spazio stimato a regime.
+   Sono verificati assegnazione del dominio, disponibilità della sorgente,
+   capacità, release, pacchetti, spazio libero di almeno tre volte la stima
+   e connessione TLS verso la destinazione tramite gateway.
+3. Controlla dominio, direzione e MiB stimati. **Prepara trasferimento**
+   compila il modulo. Verifica cron, ordini e pagamenti prima di confermare
+   con la password. Il normale trasferimento riesegue i controlli tecnici.
+
+La proposta è indicativa. Il calcolo usa misure aggregate e non attribuisce
+il consumo di CPU e memoria al singolo negozio. Ad esempio, lo spostamento
+può lasciare sul nodo di origine la causa del carico e una copia archiviata.
+Una proposta non riserva risorse. Ogni richiesta esamina fino a cinque
+combinazioni negozio-destinazione, con rotazione dei domini ogni minuto e
+timeout di dieci secondi. L'assenza di suggerimenti non esclude altri
+trasferimenti manuali compatibili.
