@@ -10,6 +10,14 @@ processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac)
 Lo stato può cambiare dopo ogni attivazione. Confronta il binario in
 esecuzione con il manifesto della release.
 
+## Preview 221 e partenza da una VPS
+
+La 221 (b9a1090) è stata attivata sui due nodi il 20 dicembre.
+Le copie cifrate sono sul Mac, le notifiche locali sono consultabili
+in [Mailpit](http://localhost:18025). La 8000 resta l'ingresso ordinario.
+La 18080 è un test separato di continuità, facoltativo con due nodi.
+Consultare [profili, servizi e prove](orbstack-continuita.md).
+
 ## Preview 220 sui due nodi OrbStack
 
 Il 20 dicembre 2026 la 219 ha portato il registro SaaS alla migrazione 21.

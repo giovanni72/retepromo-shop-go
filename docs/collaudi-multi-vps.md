@@ -522,3 +522,28 @@ dei file e media sui due nodi. Sono copie temporanee sullo stesso Mac.
 - Timer attivi, destinazione Restic indipendente e canali di notifica
   esterni da configurare. Le prove locali non dimostrano continuità
   degli ordini durante un guasto né protezione dalla perdita del Mac.
+
+## Preview 221, 20 dicembre 2026
+
+Vedere la [guida per il nodo singolo e le prove di continuità](orbstack-continuita.md).
+I due processi attivi corrispondono al manifesto firmato b9a1090,
+SHA-256 40da4e389a3d8eb894f0db90143521708614134acc6339f387c2387da79e6d7e.
+Dopo il primo completo sono stati riavviati i processi web in sequenza
+senza l'opzione di avvio anticipato. Avvio di un negozio per nodo,
+zero errori nei controlli database. Home e readiness dei tre host 200.
+Confermato 421 per il dominio remoto sul backend locale e 200 sul remoto.
+
+In Chrome il centrale mostra 2 di 2, sei rapporti verificati, nodi
+operativi e nessun trasferimento suggerito. Generazioni 1 e 8 invariate,
+nessun trasferimento pendente, quattro copie archiviate sul centrale e tre
+sul secondo nodo, tutte con login disabilitato. Nessun movimento reale.
+Il percorso alternativo è attivo solo sulla 18080. La casella di laboratorio
+contiene quattro messaggi di prova. Timer di monitoraggio e controllo
+settimanale attivi su entrambi i nodi.
+
+Audit finale. Superati go test ./... (31 pacchetti con test), go vet ./...,
+test Python del monitor, scripts/test-orbstack-load.sh, ripristino isolato
+e sonde single e dual. Il carico concorrente è sintetico e il guasto della
+porta di prova non equivale alla perdita fisica del Mac. La verifica
+settimanale decodifica i dump. La ricostruzione applicativa è stata
+collaudata su dati sintetici. Nessun VPS acquistato.

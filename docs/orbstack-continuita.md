@@ -8,6 +8,17 @@ Non registrare un secondo nodo fittizio. Lasciare assenti i peer, le regole
 di emergenza remote e le loro sonde. Un guasto totale dell'unica macchina
 richiede un ripristino. La continuità fra macchine è un'estensione opzionale.
 
+Con il SaaS già configurato, lasciare vuote SHOPS_NODE_ALIASES,
+SHOPS_GATEWAY_MAP, SHOPS_GATEWAY_RELOAD e SHOPS_GATEWAY_ADDRESSES.
+Per monitorare la macchina con scripts/monitor_fleet.py impostare
+SHOPS_NODE_AGENT=true nel processo web. Il socket privato in SHOPS_ROOT
+è sufficiente, senza SSH verso altri server. Configurare in monitor.json
+solo le sonde locali e abilitare vault dopo la prima copia. Nel profilo
+singolo il pannello usa l'elenco dei negozi locali. Aggiungere i peer e
+il routing di rete soltanto all'ingresso del secondo VPS. Il comando
+`bash scripts/test-orbstack-edge.sh single` controlla la preview base con
+negozio1.localhost e non contatta il secondo nodo.
+
 ## 1. Copie indipendenti dalla VM
 
 Sul Mac il deposito dedicato è ~/.local/share/rp-orbstack-vault/NODO.
@@ -121,3 +132,32 @@ con 403. Simulata una sonda su porta chiusa due volte per VM, poi
 ripristinate le sonde corrette usando stato di prova separato. Ricevuti
 esattamente quattro messaggi, un allarme e un rientro per nodo. Superati
 i test Python di deduplicazione e rientro dopo errore di invio.
+
+## 4. Carico durante il trasferimento
+
+Eseguire `bash scripts/test-orbstack-load.sh`. Il comando esegue cinque
+test applicativi di checkout, pagamenti online, eventi e importazione,
+poi avvia i cluster PostgreSQL 17 temporanei e il collaudo del trasporto SSH.
+
+Il primo nodo applicativo viene avviato senza gateway di rete e peer.
+Si verificano creazione, elenco, disponibilità HTTP, statistiche, assenza
+di proposte e risposta dell'agente locale prima di aprire il secondo nodo.
+Seguono andata con interruzione e ripresa, poi ritorno sotto carico.
+
+Durante il ritorno si trattengono dodici richieste concorrenti ammesse
+dal dispatcher reale sul negozio di origine. Un handler esclusivo dei
+test esegue transazioni SQL sintetiche su ordini, tentativi e eventi di
+pagamento e prodotti. Le operazioni usano il pool di gestione del negozio
+con una connessione. Il test non misura dodici scritture SQL parallele.
+Il blocco del negozio respinge una nuova POST con 503, attende il termine
+delle richieste già accettate e solo allora esporta il negozio.
+La prova verifica i dati prima e dopo aver ripetuto le stesse richieste
+sulla destinazione. Il carico concorrente simula la persistenza e i
+vincoli del database. I percorsi di checkout e pagamento del prodotto
+sono esercitati separatamente con provider di test.
+
+Risultato del 20 dicembre. Dodici ordini, dodici eventi e dodici prodotti
+aggiuntivi senza duplicati. Il ritorno ha impiegato circa 1,18 secondi
+incluso il polling. Tutti gli 11 controlli del negozio vicino hanno dato
+200. La durata riguarda il dataset sintetico locale, senza stime di
+capacità Aruba o transazioni reali.

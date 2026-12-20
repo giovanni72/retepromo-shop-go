@@ -35,6 +35,7 @@ func TestTransferNodes(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
+	load := moveLoad{make(chan struct{}, loadCount), make(chan struct{})}
 	var roots []string
 	var configs []*config.Env
 	start := func(side string) *shops.Network {
@@ -54,17 +55,20 @@ func TestTransferNodes(t *testing.T) {
 		root := t.TempDir() + "/private"
 		roots = append(roots, root)
 		env := config.NewEnv(map[string]string{"APP_ENV": "production", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC), "DATABASE_URL": dsn, "SHOPS_PROVISION_URL": u.String(), "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC), "SHOPS_ROOT": root, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_" + side + "_MODULES"), "SHOPS_ISOLATION": os.Getenv("NETWORK_TEST_ISOLATION"), "RELEASE_PROXY_CONFIG": "test"})
-		n, e := shops.New(ctx, env, openShop)
+		n, e := shops.New(ctx, env, load.open)
 		check(e)
 		configs = append(configs, env)
 		return n
 	}
-	a, b := start("SOURCE"), start("TARGET")
+	a := start("SOURCE")
+	var b *shops.Network
 	defer func() {
 		if a != nil {
 			a.Close()
 		}
-		b.Close()
+		if b != nil {
+			b.Close()
+		}
 	}()
 	s, _, e := a.Create(ctx, shops.Store{Domain: "transfer.test", Name: "Prova", Email: "info@transfer.test"}, nil)
 	check(e)
@@ -78,11 +82,15 @@ func TestTransferNodes(t *testing.T) {
 	if _, e := a.Samples(ctx, "local", 36); e == nil {
 		t.Fatal("intervallo non ammesso")
 	}
-	const op = "transfer-test-001"
-	check(os.WriteFile(filepath.Join(roots[0], s.ID, "media", "fixture"), []byte("test"), 0600))
-	check(a.Local().Hold(ctx, s.Domain, s.Reference, op, 1))
-	if nodes, e := a.Nodes(ctx); e != nil || len(nodes) != 1 || !nodes[0].Online {
-		t.Fatal("nodo locale", e)
+	check(a.ConfigureAgents(""))
+	check(a.ConfigureGateway("", "", ""))
+	solo, err := a.Directory(ctx)
+	check(err)
+	if a.FleetEnabled() || len(solo) != 1 || solo[0].Stale || solo[0].Node != "local" || readiness(a, s.Domain) != 200 {
+		t.Fatal("avvio su una sola VPS")
+	}
+	if suggestion, err := a.Suggest(ctx); err != nil || suggestion != nil {
+		t.Fatal("proposta con nodo unico")
 	}
 	closeA, e := a.Local().ListenAgent(ctx)
 	check(e)
@@ -91,6 +99,20 @@ func TestTransferNodes(t *testing.T) {
 			closeA()
 		}
 	}()
+	source := shops.Remote{Socket: filepath.Join(roots[0], "control.sock")}
+	probe, err := source.Call(ctx, shops.Command{Action: "status"}, nil, nil)
+	check(err)
+	if len(probe.Inventory) != 1 || probe.Inventory[0].Domain != s.Domain || probe.ConnectionLimit < 1 {
+		t.Fatal("sonda locale senza peer")
+	}
+	t.Log("avvio autonomo, inventario locale e readiness verificati prima di aprire il secondo nodo")
+	b = start("TARGET")
+	const op = "transfer-test-001"
+	check(os.WriteFile(filepath.Join(roots[0], s.ID, "media", "fixture"), []byte("test"), 0600))
+	check(a.Local().Hold(ctx, s.Domain, s.Reference, op, 1))
+	if nodes, e := a.Nodes(ctx); e != nil || len(nodes) != 1 || !nodes[0].Online {
+		t.Fatal("nodo locale", e)
+	}
 	closeB, e := b.Local().ListenAgent(ctx)
 	check(e)
 	defer func() {
@@ -98,7 +120,6 @@ func TestTransferNodes(t *testing.T) {
 			closeB()
 		}
 	}()
-	source := shops.Remote{Socket: filepath.Join(roots[0], "control.sock")}
 	target := shops.Remote{Socket: filepath.Join(roots[1], "control.sock")}
 	var data bytes.Buffer
 	res, e := source.Call(ctx, shops.Command{Action: "export", Domain: s.Domain, Operation: op}, nil, &data)
@@ -230,10 +251,10 @@ func TestTransferNodes(t *testing.T) {
 		}
 		var snapshot string
 		check(db.QueryRow(ctx, `select jsonb_build_array(
- (select jsonb_agg(p order by id) from catalog_products p),
+ (select jsonb_agg(p order by id) from catalog_products p where model not like 'load-%'),
  (select jsonb_agg(c order by id) from customers c),
- (select jsonb_agg(o order by id) from shop_orders o))::text
- where (select count(*) from catalog_products)=100 and (select count(*) from customers)=10 and (select count(*) from shop_orders)=10`).Scan(&snapshot))
+ (select jsonb_agg(o order by id) from shop_orders o where cart_id<=9000))::text
+ where (select count(*) from catalog_products where model not like 'load-%')=100 and (select count(*) from customers)=10 and (select count(*) from shop_orders where cart_id<=9000)=10`).Scan(&snapshot))
 		return snapshot
 	}
 	before := fixture("SOURCE", true, false)
@@ -259,7 +280,7 @@ func TestTransferNodes(t *testing.T) {
 			}
 			closeB, e = b.Local().ListenAgent(ctx)
 			check(e)
-			a, e = shops.New(ctx, configs[0], openShop)
+			a, e = shops.New(ctx, configs[0], load.open)
 			check(e)
 			a.UseRouter(router)
 			check(a.MonitorAgents(map[string]shops.Remote{"second": target}))
@@ -370,10 +391,41 @@ func TestTransferNodes(t *testing.T) {
 		t.Fatal("variazione stock assente")
 	}
 	check(os.WriteFile(filepath.Join(roots[1], moved.ID, "media", "after"), []byte("aggiornato"), 0600))
+	finish := loadRequests(b)
+	for range loadCount {
+		select {
+		case <-load.entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("carico assente")
+		}
+	}
+	startMove := time.Now()
+	until = startMove.Add(35 * time.Second)
 	check(a.ScheduleMove(ctx, shops.Move{Source: "second", Target: "local", Actor: 1, Domain: moved.Domain}))
+	for readiness(b, moved.Domain) == 200 {
+		if time.Since(startMove) > 5*time.Second {
+			t.Fatal("origine ancora attiva")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if readiness(a, moved.Domain) == 200 {
+		t.Fatal("destinazione attiva con richieste in corso")
+	}
+	blocked := httptest.NewRecorder()
+	b.Handler(nil).ServeHTTP(blocked, httptest.NewRequest("POST", "http://other.test/test-load?id=99", nil))
+	if blocked.Code != 503 {
+		t.Fatalf("scrittura durante il fermo %d", blocked.Code)
+	}
+	close(load.release)
+	finish(t)
+	probes := 0
 	for {
 		rows, e := a.Moves(ctx)
 		check(e)
+		if readiness(b, moved.Domain) == 200 || readiness(b, "transfer.test") != 200 {
+			t.Fatal("origine riattivata o vicino fermo")
+		}
+		probes++
 		if len(rows) != 2 || rows[0].Paused || time.Now().After(until) {
 			t.Fatalf("rientro %v", rows)
 		}
@@ -386,6 +438,35 @@ func TestTransferNodes(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	inventory(false)
+	if readiness(a, moved.Domain) != 200 {
+		t.Fatal("destinazione non pronta")
+	}
+	t.Logf("ritorno sotto carico %v, %d controlli del vicino", time.Since(startMove), probes)
+	u, err := url.Parse(os.Getenv("NETWORK_SOURCE_URL"))
+	check(err)
+	u.Path = "/" + tenantID
+	verify, err := pgx.Connect(ctx, u.String())
+	check(err)
+	for i := 0; i < 2; i++ {
+		if i == 1 {
+			loadRequests(a)(t)
+		}
+		var valid bool
+		check(verify.QueryRow(ctx, `SELECT
+ (SELECT count(*) FROM shop_orders WHERE cart_id>9000)=$1 AND
+ (SELECT count(*) FROM catalog_products WHERE model LIKE 'load-%')=$1 AND
+ (SELECT count(*) FROM shop_payment_events WHERE event_id LIKE 'load-%')=$1 AND
+ (SELECT count(*) FROM shop_orders o JOIN shop_payment_attempts p ON p.order_id=o.id
+ JOIN shop_payment_events e ON e.attempt_id=p.id AND e.event_id=p.reference
+ JOIN catalog_products c ON c.model=p.reference
+ WHERE o.cart_id>9000 AND p.reference='load-'||(o.cart_id-9000)::text AND
+ o.payment_status='paid' AND p.state='paid' AND p.amount_cents=o.gross_cents)=$1`, loadCount).Scan(&valid))
+		if !valid {
+			t.Fatal("ordine, evento o prodotto perso o duplicato", i)
+		}
+	}
+	check(verify.Close(ctx))
+	t.Logf("%d ordini, eventi e prodotti confermati prima e dopo il replay", loadCount)
 	if fixture("SOURCE", false, false) != updated {
 		t.Fatal("dati diversi al ritorno")
 	}
