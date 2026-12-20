@@ -489,3 +489,24 @@ Tre grafici e una tabella riportano le percentuali medie disponibili.
 Disco indica la frazione non disponibile all'utente del servizio.
 Le lacune non valgono zero. Le etichette orarie usano il fuso del browser.
 Lo storico aperto si aggiorna ogni minuto con la scheda visibile.
+
+### Avvisi di capacità
+
+La migrazione 19 conserva gli avvisi attivi per nodo. Il monitor li valuta
+ogni minuto, anche senza browser. Il pannello li mostra alla lettura dei
+nodi e lo storico operazioni SaaS registra apertura, variazione e rientro
+con attore di sistema 0. Nessun invio esterno.
+
+| Impostazione sul centrale | Percentuale iniziale | Misura |
+| --- | ---: | --- |
+| SHOPS_ALERT_CPU | 85 | CPU aggregata |
+| SHOPS_ALERT_RAM | 85 | memoria in uso |
+| SHOPS_ALERT_DISK | 85 | spazio non disponibile al servizio |
+| SHOPS_ALERT_STORES | 90 | negozi rispetto a SHOPS_MAX_STORES se positivo |
+
+Sono ammessi interi da 5 a 100. Riavvia il servizio per applicare le
+modifiche. Al raggiungimento della soglia si apre un avviso. Il rientro
+richiede cinque punti percentuali in meno. Una misura assente non chiude
+un avviso attivo sul nodo online. Una sonda scaduta sostituisce le misure
+con l'avviso di nodo irraggiungibile fino al prossimo campione valido.
+Controlla lo storico e i carichi prima di intervenire.

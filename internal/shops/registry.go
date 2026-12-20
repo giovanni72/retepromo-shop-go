@@ -60,6 +60,7 @@ var registryMigrations = []string{
  measured_at timestamptz NOT NULL,cpu double precision,ram double precision,disk double precision,
  PRIMARY KEY(node_id,measured_at));
  CREATE INDEX managed_samples_time ON public.managed_samples(measured_at);`,
+	`ALTER TABLE public.managed_nodes ADD COLUMN alerts text[] NOT NULL DEFAULT '{}';`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {
@@ -106,6 +107,7 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 }
 
 type Node struct {
+	Alerts       []string      `json:"alerts"`
 	Resources    NodeResources `json:"resources"`
 	Online       bool          `json:"online"`
 	FreeMiB      int64         `json:"freeMiB"`
@@ -121,7 +123,7 @@ type Node struct {
 }
 
 func (n *Network) Nodes(ctx context.Context) ([]Node, error) {
-	rows, err := n.registry.Query(ctx, `SELECT n.resources,(n.id='local' OR coalesce(n.last_seen>now()-interval '90 seconds',false)),n.free_mib,n.domains,n.id,n.name,n.status,n.monthly_cents,CASE WHEN n.id='local' THEN count(s.id) ELSE cardinality(n.domains) END,n.max_shops,n.db_budget,n.release FROM public.managed_nodes n LEFT JOIN public.managed_shops s ON s.node_id=n.id GROUP BY n.id ORDER BY n.id`)
+	rows, err := n.registry.Query(ctx, `SELECT n.alerts,n.resources,(n.id='local' OR coalesce(n.last_seen>now()-interval '90 seconds',false)),n.free_mib,n.domains,n.id,n.name,n.status,n.monthly_cents,CASE WHEN n.id='local' THEN count(s.id) ELSE cardinality(n.domains) END,n.max_shops,n.db_budget,n.release FROM public.managed_nodes n LEFT JOIN public.managed_shops s ON s.node_id=n.id GROUP BY n.id ORDER BY n.id`)
 	if err != nil {
 		return nil, err
 	}

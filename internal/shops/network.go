@@ -114,6 +114,7 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	thresholds   thresholds
 	cpu          cpuMonitor
 	UpdateNode   func(context.Context, *releaseagent.Proposal) (*releaseagent.Proposal, error)
 	gateway      DomainRouter
@@ -226,7 +227,14 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if isolation != "linux" && !(isolation == "development" && origin.Scheme == "http" && (origin.Hostname() == "localhost" || net.ParseIP(origin.Hostname()).IsLoopback() || strings.HasSuffix(origin.Hostname(), ".test"))) {
 		return nil, errors.New("SHOPS_ISOLATION richiede linux oppure development su HTTP locale")
 	}
+	threshold := thresholds{env.Int("SHOPS_ALERT_CPU", 85), env.Int("SHOPS_ALERT_RAM", 85), env.Int("SHOPS_ALERT_DISK", 85), env.Int("SHOPS_ALERT_STORES", 90)}
+	for _, value := range []int{threshold.cpu, threshold.ram, threshold.disk, threshold.shops} {
+		if value < 5 || value > 100 {
+			return nil, errors.New("soglie VPS richieste tra 5 e 100")
+		}
+	}
 	n := &Network{
+		thresholds:     threshold,
 		isolate:        isolation == "linux",
 		trustedProxy:   env.String(releaseproxy.ConfigEnv) != "",
 		secureCookie:   origin.Scheme == "https" || env.Bool("SESSION_SECURE_COOKIE"),

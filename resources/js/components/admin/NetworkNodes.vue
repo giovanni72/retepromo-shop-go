@@ -12,6 +12,7 @@ export type NodeInfo = {
     name: string;
     status: string;
     online: boolean;
+    alerts: string[];
     monthlyCents: number;
     shops: number;
     maxShops: number;
@@ -171,6 +172,9 @@ async function submit() {
                     >Aggiornamenti</Button
                 >
             </div>
+            <Alert v-if="node.alerts.length" tone="warning" class="mt-2">
+                <strong>Avvisi attivi · {{ node.name }}</strong> · {{ node.alerts.join(' · ') }}
+            </Alert>
             <div v-if="node.online" class="mt-2 grid gap-2 text-xs tabular-nums sm:grid-cols-3">
                 <div class="rounded bg-zinc-50 px-3 py-2">
                     <strong>CPU</strong>

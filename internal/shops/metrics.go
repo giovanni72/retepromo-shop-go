@@ -54,6 +54,9 @@ func (n *Network) saveSamples(ctx context.Context) error {
 			return e
 		}
 		for _, node := range nodes {
+			if e := n.thresholds.record(ctx, tx, node); e != nil {
+				return e
+			}
 			if !node.Online {
 				continue
 			}

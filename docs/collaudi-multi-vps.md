@@ -87,3 +87,13 @@ la presenza della lettura disco recente, le lacune e il rifiuto di
 un periodo non supportato. Test negozi, trasferimento SSH, lint mirato,
 TypeScript e build SSR superati. Non esiste uno storico retroattivo per
 le ore precedenti all'attivazione.
+
+## Fase 5 · Avvisi nel centrale
+
+Scelte soglie configurabili 85% per CPU, memoria e disco e 90% per negozi.
+L'audit ha corretto il testo per distinguere la soglia dal valore corrente
+durante il rientro e ha reso esplicite le transizioni fra avvisi.
+Il test PostgreSQL, in transazione annullata, ha rilevato due eventi
+per quattro letture del disco (90%, 90%, 84%, 75%). Verificati anche dati
+assenti, soglie esatte, limite disabilitato, disco pieno e nodo offline.
+Superati test di trasferimento, controllo tipi, lint mirato e build SSR.
