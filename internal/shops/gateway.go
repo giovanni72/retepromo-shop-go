@@ -18,6 +18,14 @@ import (
 	"app/internal/diskatomic"
 )
 
+type DomainRouter interface {
+	Has(string) bool
+	Check(context.Context, string, string) error
+	Switch(context.Context, string, string, string) error
+}
+
+func (g *Gateway) Has(id string) bool { return g.Addresses[id] != "" }
+
 type Gateway struct {
 	Path, Reload string
 	Addresses    map[string]string
@@ -148,6 +156,8 @@ func (n *Network) ConfigureGateway(path, reload, addresses string) error {
 		}
 		seen[addr] = true
 	}
-	n.gateway = g
+	n.UseRouter(g)
 	return nil
 }
+
+func (n *Network) UseRouter(g DomainRouter) { n.gateway = g }

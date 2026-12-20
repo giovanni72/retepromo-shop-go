@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NetworkNodes, { type NodeInfo, type Move } from '../../components/admin/NetworkNodes.vue';
 import Alert from '../../components/Alert.vue';
 import { type Store, creationLabels, useShopProvisioning } from '../../composables/shopProvisioning';
 import { Head } from '@inertiajs/vue3';
@@ -20,16 +21,9 @@ import Icon from '../../components/Icon.vue';
 import { jsonRequest } from '../../types/requests';
 
 const props = defineProps<{
-    nodes: {
-        id: string;
-        name: string;
-        status: string;
-        monthlyCents: number;
-        shops: number;
-        maxShops: number;
-        budget: number;
-        release: string;
-    }[];
+    nodes: NodeInfo[];
+    moves: Move[];
+    fleet: boolean;
     stores: Store[];
     creations: { domain: string; state: 'failed' | 'queued' | 'running' | 'interrupted' }[];
     available: string[];
@@ -56,6 +50,12 @@ async function inspectNetwork() {
     }
 }
 const stores = ref([...props.stores]);
+watch(
+    () => props.stores,
+    (value) => {
+        stores.value = [...value];
+    },
+);
 const historyDomain = ref<string>();
 const failed = computed(() => stores.value.filter((store) => store.database.failure).length);
 const upgraded = computed(
@@ -146,6 +146,7 @@ function checkedAt(value: string) {
     return new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' });
 }
 const blank = () => ({
+    node: 'auto',
     name: '',
     domain: '',
     email: '',
@@ -335,21 +336,23 @@ async function submit() {
             };
             renew.value = undefined;
         } else {
-            const ticket = await jsonRequest<{ token: string }>('/admin/shops', 'post', {
+            const ticket = await jsonRequest<
+                { token: string } | { store: Store; code?: string; initialPassword?: string }
+            >('/admin/shops', 'post', {
                 ...form.value,
                 password: password.value,
             });
             password.value = '';
             progress.value = 'Preparazione del negozio…';
-            const result = await waitForStore(ticket.token);
-            stores.value.unshift(result.store);
+            const result = 'token' in ticket ? await waitForStore(ticket.token) : ticket;
+            if (result.store.nodeId === 'local') stores.value.unshift(result.store);
             filter.value = 'all';
             historyDomain.value = undefined;
             setup.value = {
                 store: result.store,
                 kind: result.initialPassword ? 'login' : 'setup',
                 url: result.store.url + (result.initialPassword ? '/admin/login' : '/setup'),
-                code: result.initialPassword ?? result.code,
+                code: result.initialPassword || result.code || '',
             };
             form.value = blank();
             creating.value = false;
@@ -378,16 +381,7 @@ async function submit() {
             <Button v-if="!creating" icon="plus" :disabled="busy" @click="create">Nuovo negozio</Button>
         </template>
     </PageHeader>
-    <Card title="Infrastruttura" icon="list" class="text-sm">
-        <div v-for="node in nodes" :key="node.id" class="flex flex-wrap gap-x-5 gap-y-1 py-2">
-            <strong>{{ node.name }}</strong>
-            <span>{{ node.status }}</span>
-            <span>{{ node.shops }} negozi {{ node.maxShops ? 'su ' + node.maxShops : '' }}</span>
-            <span>Budget PostgreSQL {{ node.budget || 'disattivato' }}</span>
-            <span>{{ node.release }}</span>
-            <span v-if="node.monthlyCents">{{ (node.monthlyCents / 100).toFixed(2) }} €/mese</span>
-        </div>
-    </Card>
+    <NetworkNodes :nodes="nodes" :moves="moves" :fleet="fleet" :local="stores.map((s) => s.domain)" />
     <NetworkActivity />
     <NetworkBackup :stores="stores" />
     <p v-if="supportNotice" role="status">{{ supportNotice }}</p>
@@ -460,6 +454,18 @@ async function submit() {
             <fieldset :disabled="busy" class="grid min-w-0 gap-6">
                 <div v-if="!renew" class="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
                     <div class="grid gap-4">
+                        <label class="grid gap-1.5 font-medium text-zinc-900" v-if="fleet"
+                            >Server di destinazione<select v-model="form.node" class="form-field">
+                                <option value="auto">Automatico</option>
+                                <option
+                                    v-for="n in nodes.filter((n) => n.online && n.status === 'active')"
+                                    :key="n.id"
+                                    :value="n.id"
+                                >
+                                    {{ n.name }}
+                                </option>
+                            </select></label
+                        >
                         <label class="grid gap-1.5 font-medium text-zinc-900"
                             >Nome del negozio<input
                                 v-model.trim="form.name"

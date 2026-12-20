@@ -27,6 +27,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/internal/mediaquota"
+	"app/internal/releaseagent"
 	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
 )
@@ -113,7 +114,8 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
-	gateway      *Gateway
+	UpdateNode   func(context.Context, *releaseagent.Proposal) (*releaseagent.Proposal, error)
+	gateway      DomainRouter
 	peers        map[string]Remote
 	life         context.Context
 	cancel       context.CancelFunc

@@ -1,0 +1,243 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { router } from '@inertiajs/vue3';
+import { jsonRequest } from '../../types/requests';
+import Card from '../Card.vue';
+import Button from '../Button.vue';
+import Alert from '../Alert.vue';
+export type NodeInfo = {
+    id: string;
+    name: string;
+    status: string;
+    online: boolean;
+    monthlyCents: number;
+    shops: number;
+    maxShops: number;
+    budget: number;
+    release: string;
+    domains: string[];
+    freeMiB: number;
+};
+export type Move = { id: string; domain: string; source: string; target: string; step: string; paused: boolean };
+const props = defineProps<{ nodes: NodeInfo[]; moves: Move[]; fleet: boolean; local: string[] }>();
+const approval = ref<{ version: string; sequence: number; digest: string }>();
+const notice = ref('');
+const action = ref<'update' | 'node' | 'move' | 'resume'>();
+const draft = ref({ source: '', target: '', domain: '', id: '', status: 'active', cents: 0 });
+const password = ref(''),
+    error = ref(''),
+    saving = ref(false);
+const total = computed(() => props.nodes.reduce((v, n) => v + n.monthlyCents, 0));
+const euro = (amount: number) =>
+    new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(amount / 100);
+const labels: Record<string, string> = {
+    check: 'Controlli preliminari',
+    freeze: 'Arresto',
+    copy: 'Copia e verifica',
+    seal: 'Esclusione origine',
+    route: 'Cambio dominio',
+    activate: 'Attivazione',
+    verify: 'Verifica finale',
+    done: 'Completato',
+};
+function edit(n: NodeInfo, domain = '') {
+    password.value = '';
+    error.value = '';
+    draft.value = { source: n.id, target: '', domain, id: '', status: n.status, cents: n.monthlyCents };
+    action.value = domain ? 'move' : 'node';
+}
+function refresh() {
+    router.reload({ only: ['nodes', 'moves', 'stores'] });
+}
+async function submit() {
+    saving.value = true;
+    error.value = '';
+    const d = draft.value;
+    try {
+        if (action.value === 'update') {
+            const result = await jsonRequest<{ approval?: { version: string; sequence: number; digest: string } }>(
+                '/admin/shops/node-updates',
+                'post',
+                { id: d.source, password: password.value, approval: approval.value },
+            );
+            if (result.approval) {
+                approval.value = result.approval;
+                return;
+            }
+            notice.value = approval.value
+                ? 'Richiesta inviata. Verifica la nuova versione prima di proseguire.'
+                : 'Nessuna versione approvabile.';
+        } else if (action.value === 'node')
+            await jsonRequest('/admin/shops/nodes', 'put', {
+                ID: d.source,
+                Status: d.status,
+                Cents: d.cents,
+                Password: password.value,
+            });
+        else
+            await jsonRequest('/admin/shops/transfers', 'post', {
+                ID: d.id,
+                Source: d.source,
+                Target: d.target,
+                Domain: d.domain,
+                Password: password.value,
+            });
+        action.value = undefined;
+        refresh();
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Operazione non confermata.';
+    } finally {
+        saving.value = false;
+        password.value = '';
+    }
+}
+</script>
+<template>
+    <Card title="Infrastruttura" icon="list" class="text-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <p>{{ nodes.length }} nodi · Canoni registrati {{ euro(total) }}/mese</p>
+            <Button variant="secondary" size="sm" @click="refresh">Aggiorna</Button>
+        </div>
+        <p role="status" v-if="notice">{{ notice }}</p>
+        <div v-for="node in nodes" :key="node.id" class="border-t border-zinc-200 py-3">
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <strong>{{ node.name }}</strong>
+                <span :class="node.online ? 'text-emerald-700' : 'text-red-700'">{{
+                    !node.online ? 'Irraggiungibile' : node.status === 'active' ? 'Operativo' : 'In svuotamento'
+                }}</span>
+                <span>{{ node.shops }} negozi {{ node.maxShops ? 'su ' + node.maxShops : '' }}</span>
+                <span>Budget PostgreSQL {{ node.budget || 'disattivato' }}</span
+                ><span v-if="node.freeMiB">{{ (node.freeMiB / 1024).toFixed(1) }} GiB liberi</span>
+                <span>{{ node.release }}</span><span>{{ euro(node.monthlyCents) }}/mese</span>
+                <Button v-if="fleet" size="sm" variant="secondary" :disabled="saving" @click="edit(node)"
+                    >Impostazioni</Button
+                ><Button
+                    v-if="fleet && node.id !== 'local'"
+                    size="sm"
+                    variant="secondary"
+                    :disabled="saving || !node.online"
+                    @click="
+                        edit(node);
+                        action = 'update';
+                        approval = undefined;
+                        notice = '';
+                    "
+                    >Aggiornamenti</Button
+                >
+            </div>
+            <details v-if="fleet && node.shops" class="mt-2">
+                <summary class="cursor-pointer">Domini sul nodo</summary>
+                <div
+                    v-for="domain in node.id === 'local' ? local : node.domains"
+                    :key="domain"
+                    class="flex flex-wrap items-center justify-between gap-2 py-1"
+                >
+                    <span>{{ domain }}</span>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        :disabled="
+                            saving ||
+                            !node.online ||
+                            moves.some((m) => m.domain === domain && (m.step !== 'done' || m.source === node.id))
+                        "
+                        @click="edit(node, domain)"
+                        >Trasferisci</Button
+                    >
+                </div>
+            </details>
+        </div>
+        <div v-for="move in moves" :key="move.id" class="flex flex-wrap items-center gap-3 border-t py-2">
+            <strong>{{ move.domain }}</strong>{{ move.source }} → {{ move.target }} · {{ labels[move.step] }}
+            {{ move.paused ? '· Sospeso' : '' }}
+            <Button
+                v-if="move.paused"
+                size="sm"
+                :disabled="saving"
+                @click="
+                    action = 'resume';
+                    password = '';
+                    draft.id = move.id;
+                    draft.domain = move.domain;
+                    error = '';
+                "
+                >Riprendi</Button
+            >
+        </div>
+        <form v-if="action" class="grid gap-3 rounded-lg bg-zinc-50 p-4" @submit.prevent="submit">
+            <strong>{{
+                action === 'update'
+                    ? (approval ? 'Approva ' + approval.version + ' su ' : 'Controlla aggiornamenti su ') + draft.source
+                    : action === 'node'
+                      ? 'Impostazioni di ' + draft.source
+                      : (action === 'resume' ? 'Riprendi il trasferimento di ' : 'Trasferisci ') + draft.domain
+            }}</strong>
+            <p v-if="action === 'update'" class="break-all">{{ approval?.digest }}</p>
+            <template v-else-if="action === 'node'">
+                <label
+                    >Stato<select v-model="draft.status" class="form-field">
+                        <option value="active">Operativo</option>
+                        <option value="draining">In svuotamento</option>
+                    </select></label
+                >
+                <label
+                    >Canone mensile in centesimi<input
+                        v-model.number="draft.cents"
+                        class="form-field"
+                        type="number"
+                        min="0"
+                        max="100000000"
+                        required
+                /></label>
+            </template>
+            <template v-else>
+                <p>
+                    Il negozio resterà fermo durante la copia. Verifica prima pagamenti, importazioni e code. Dopo la
+                    conferma della copia, l’origine resterà disattivata.
+                </p>
+                <label v-if="action === 'move'"
+                    >Destinazione<select v-model="draft.target" required class="form-field">
+                        <option value="">Scegli un VPS</option>
+                        <option
+                            v-for="n in nodes.filter((n) => n.id !== draft.source && n.online && n.status === 'active')"
+                            :key="n.id"
+                            :value="n.id"
+                        >
+                            {{ n.name }}
+                        </option>
+                    </select></label
+                >
+            </template>
+            <label
+                >Password del proprietario<input
+                    v-model="password"
+                    class="form-field"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+            /></label>
+            <Alert v-if="error" tone="error">{{ error }}</Alert>
+            <div class="flex gap-2">
+                <button type="submit" class="rounded bg-mare-800 px-3 py-2 text-white" :disabled="saving">
+                    {{
+                        action === 'update'
+                            ? approval
+                                ? 'Approva aggiornamento'
+                                : 'Controlla'
+                            : action === 'node'
+                              ? 'Salva'
+                              : 'Conferma trasferimento'
+                    }}</button
+                ><Button
+                    variant="secondary"
+                    :disabled="saving"
+                    @click="
+                        action = undefined;
+                        password = '';
+                    "
+                    >Annulla</Button
+                >
+            </div>
+        </form>
+    </Card>
+</template>

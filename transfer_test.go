@@ -12,11 +12,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTransferNodes(t *testing.T) {
 	if os.Getenv("NETWORK_TARGET_URL") == "" {
-		t.Skip("scripts/test-shop-network.sh")
+		t.Skip("scripts/test-transfer.sh")
 	}
 	ctx := context.Background()
 	check := func(e error) {
@@ -93,4 +94,49 @@ func TestTransferNodes(t *testing.T) {
 	if string(raw) != "test" {
 		t.Fatal("media")
 	}
+
+	target.Alias = "second"
+	check(a.MonitorAgents(map[string]shops.Remote{"second": target}))
+	a.UseRouter(testRouter{})
+	until := time.Now().Add(10 * time.Second)
+	for {
+		nodes, e := a.Nodes(ctx)
+		check(e)
+		if len(nodes) == 2 {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatal("sonda")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	check(a.SetNode(ctx, "second", "draining", 1899))
+	if _, e = a.Choose(ctx, "other.test", "second", nil); e == nil {
+		t.Fatal("nodo in svuotamento scelto")
+	}
+	check(a.SetNode(ctx, "second", "active", 1899))
+	result, e := a.Place(ctx, shops.Store{Domain: "other.test", Name: "Altro", Email: "info@other.test"}, "local", nil, 1)
+	check(e)
+	if result.Code == "" || result.Store.NodeID != "local" {
+		t.Fatal("creazione")
+	}
+	check(a.ScheduleMove(ctx, shops.Move{Source: "local", Target: "second", Actor: 1, Domain: "other.test"}))
+	until = time.Now().Add(35 * time.Second)
+	for {
+		rows, e := a.Moves(ctx)
+		check(e)
+		if len(rows) != 1 || rows[0].Paused || time.Now().After(until) {
+			t.Fatalf("trasferimento %v", rows)
+		}
+		if rows[0].Step == "done" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
+
+type testRouter struct{}
+
+func (testRouter) Has(string) bool                                      { return true }
+func (testRouter) Check(context.Context, string, string) error          { return nil }
+func (testRouter) Switch(context.Context, string, string, string) error { return nil }

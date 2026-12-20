@@ -585,3 +585,8 @@ SHOPS_RUNTIME='{"*":{"pool":4,"background_pool":1,"concurrency":16},"promozioni.
 ```
 
 Con 49 domini ordinari, un dominio di punta e 12 connessioni centrali si riservano 49 × 7 + 11 + 12 = 366 connessioni. Su 410 ne rimangono 44. Con 8 su tutti servirebbero 562 connessioni. Verificare sempre il budget reale e misurare anche le code dei worker prima di ridurre i pool in background. Per annullare la prova ripristinare il profilo precedente e ricontrollare le metriche dei processi riavviati.
+
+Per aggiungere nodi e distribuire i negozi, consulta le
+[operazioni dal centrale](rete-operativa.md#operazioni-dal-centrale).
+Il trasferimento impone un fermo completo anche a pannello, worker e webhook.
+La manutenzione ordinaria della sola vetrina non offre questo blocco.

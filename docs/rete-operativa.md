@@ -265,3 +265,40 @@ Mantieni la directory privata separata dai file pubblici e includi il singolo
 file nel gateway. La copia .previous conserva la mappa precedente. La
 sostituzione controlla la destinazione attesa e ripristina la mappa al
 fallimento del comando. I commenti di capacità restano quelli del piano iniziale.
+
+## Operazioni dal centrale
+
+La migrazione 14 aggiunge managed_placements e managed_transfers. Per abilitare
+la gestione distribuita configura gli alias e il gateway sul solo coordinatore.
+Il gateway abilita anche il suo agente locale. Associa ogni dominio a un unico
+nodo e predisponi prima DNS, listener, certificati e spazio di lavoro. Conserva
+il registro tecnico dei nodi separato dal pannello accessibile ai clienti.
+
+In **Negozi → Infrastruttura** usa Aggiorna per leggere lo stato e le ultime
+50 operazioni, con priorità alle incomplete. Impostazioni permette di indicare
+il canone in centesimi e sospendere le nuove assegnazioni. L'inventario fisico
+include copie inattive. Il numero di copie non è il numero di abbonamenti.
+Per gli aggiornamenti opt-in imposta SHOPS_NODE_UPDATES=true sul nodo già
+configurato per il feed firmato e il supervisore. Controlla la proposta e
+conferma versione e impronta nodo per nodo. Attendi la versione attiva e
+verifica le vetrine prima di approvare il nodo successivo. Non aggiornare
+durante un trasferimento. L'approvazione inoltra la richiesta al supervisore.
+
+La creazione distribuita controlla la presenza del dominio su tutti gli agenti
+e richiede che siano raggiungibili. La modalità automatica considera solo
+nodi operativi compatibili con release, moduli e limiti locali, privilegiando
+il minore rapporto tra negozi previsti e limite configurato. Imposta limiti
+positivi e confrontabili. La creazione distribuita è sincrona. Se si interrompe,
+controlla sul nodo la registrazione e sul gateway l'instradamento prima di
+rimuovere eventuali prenotazioni residue. Il flusso a nodo singolo resta asincrono.
+
+Da **Domini sul nodo** seleziona Trasferisci, destinazione e password del
+proprietario. La procedura registra ogni passaggio e continua a browser chiuso.
+Stima lo spazio con database e media privati, esclusi archivio condiviso,
+crescita durante la copia e file temporanei del coordinatore. Prevedi spazio
+sufficiente su tutti e tre i sistemi. Il coordinatore usa un file temporaneo
+privato scollegato dalla directory appena aperto. In caso di errore verifica
+lo stato dei due nodi e correggi la causa prima di scegliere Riprendi. Dopo un
+riavvio del coordinatore le operazioni incomplete restano sospese. La modifica
+del gateway precede l'apertura della destinazione. Le funzioni di amministrazione
+locale di dettaglio restano nel registro tecnico che ospita il processo.

@@ -20,16 +20,26 @@ import (
 	"time"
 
 	"app/internal/diskatomic"
+	"app/internal/releaseagent"
 	"golang.org/x/sys/unix"
 )
 
 type Command struct {
+	Approval                             *releaseagent.Proposal
+	Assistance                           *Assistance
 	Action, Domain, Reference, Operation string
 	Actor                                int64
 	Ticket                               Ticket
 	Store                                Store
 }
 type Reply struct {
+	Approval         *releaseagent.Proposal
+	Packages         map[string]string
+	SizeMiB          uint64
+	Created          Store
+	Known            bool
+	Hold             string
+	Active           bool
 	Budget, MaxShops int
 	OK               bool
 	Ticket           Ticket
@@ -106,6 +116,74 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 	var result Reply
 	var err error
 	switch q.Action {
+	case "update":
+		if n.UpdateNode == nil {
+			err = ErrNode
+			break
+		}
+		result.Approval, err = n.UpdateNode(ctx, q.Approval)
+	case "state", "freeze":
+		n.mu.RLock()
+		s, known := n.stores[q.Domain]
+		site := n.sites[q.Domain]
+		result.Active = site != nil && (site.Available == nil || site.Available())
+		result.Known = known
+		result.Hold = s.hold
+		n.mu.RUnlock()
+		if q.Action == "freeze" {
+			if !known || !operationID.MatchString(q.Operation) {
+				err = ErrDomain
+			} else if s.hold != q.Operation {
+				err = n.Hold(ctx, q.Domain, s.Reference, q.Operation, q.Actor)
+			}
+		}
+	case "inspect":
+		n.mu.RLock()
+		s, ok := n.stores[q.Domain]
+		active := n.sites[q.Domain] != nil
+		n.mu.RUnlock()
+		if !ok || !active || s.hold != "" || s.Removal != "" {
+			err = ErrNode
+			break
+		}
+		result.Created = s
+		result.Packages, err = n.packages(s.Modules)
+		if err != nil || len(result.Packages) != len(s.Modules) {
+			err = ErrNode
+			break
+		}
+		var size int64
+		if err = n.registry.QueryRow(ctx, "SELECT pg_database_size($1::name)", s.ID).Scan(&size); err != nil {
+			break
+		}
+		err = filepath.WalkDir(filepath.Join(n.root, s.ID, "media"), func(_ string, d fs.DirEntry, e error) error {
+			if e != nil {
+				return e
+			}
+			if d.IsDir() {
+				return nil
+			}
+			info, e := d.Info()
+			if e != nil {
+				return e
+			}
+			size += info.Size()
+			return ctx.Err()
+		})
+		result.SizeMiB = uint64(size>>20) + 1
+		result.Release = n.release
+	case "capacity":
+		err = n.checkCapacity(ctx, q.Domain)
+		if err == nil {
+			result.Packages, err = n.packages(q.Store.Modules)
+			if len(result.Packages) != len(q.Store.Modules) {
+				err = ErrNode
+			}
+		}
+		if err != nil {
+			break
+		}
+		fallthrough
 	case "status":
 		var disk unix.Statfs_t
 		err = unix.Statfs(n.root, &disk)
@@ -115,7 +193,7 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 		result.Stores = n.Panel()
 	case "create":
 		s := q.Store
-		_, result.Code, err = n.Create(ctx, Store{Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules}, nil)
+		result.Created, result.Code, err = n.Create(ctx, Store{Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules}, q.Assistance)
 	case "hold":
 		err = n.Hold(ctx, q.Domain, q.Reference, q.Operation, q.Actor)
 	case "export":
@@ -291,6 +369,17 @@ func (n *Network) ConfigureAgents(raw string) error {
 			return ErrNode
 		}
 		peers[alias] = Remote{Alias: alias}
+	}
+	return n.MonitorAgents(peers)
+}
+func (n *Network) MonitorAgents(peers map[string]Remote) error {
+	if n.peers != nil {
+		return ErrNode
+	}
+	for id, p := range peers {
+		if !nodeAlias.MatchString(id) || id == "local" || id != p.Alias {
+			return ErrNode
+		}
 	}
 	n.peers = peers
 	for _, peer := range peers {

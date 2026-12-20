@@ -48,6 +48,10 @@ var registryMigrations = []string{
  CREATE UNIQUE INDEX managed_operations_pending ON public.managed_operations(shop_id) WHERE finished_at IS NULL;`,
 	`ALTER TABLE public.managed_operations ADD COLUMN sealed boolean NOT NULL DEFAULT false;`,
 	`ALTER TABLE public.managed_nodes ADD COLUMN free_mib bigint NOT NULL DEFAULT 0, ADD COLUMN domains text[] NOT NULL DEFAULT '{}';`,
+	`CREATE TABLE public.managed_placements(domain text PRIMARY KEY,node_id text NOT NULL REFERENCES public.managed_nodes(id));
+ INSERT INTO public.managed_placements SELECT domain,node_id FROM public.managed_shops;
+ CREATE TABLE public.managed_transfers(id text PRIMARY KEY, domain text NOT NULL,source text NOT NULL REFERENCES public.managed_nodes(id),target text NOT NULL REFERENCES public.managed_nodes(id),actor bigint NOT NULL,step text NOT NULL,paused boolean NOT NULL DEFAULT false,started_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),CHECK(source<>target));
+ CREATE UNIQUE INDEX managed_transfer_pending ON public.managed_transfers(domain) WHERE step<>'done';`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {
@@ -78,8 +82,11 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 		if _, err := tx.Exec(ctx, `UPDATE public.managed_nodes SET release=$1,db_budget=$2,max_shops=$3,last_seen=now() WHERE id='local'`, n.release, n.limits.budget, n.limits.stores); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, "UPDATE public.managed_transfers SET paused=true WHERE step<>'done' AND NOT paused"); err != nil {
+			return err
+		}
 		reader := pgx.Identifier{user}.Sanitize()
-		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_nodes,public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning, public.managed_key_state,public.managed_activity TO "+reader); err != nil {
+		if _, err := tx.Exec(ctx, "GRANT SELECT ON TABLE public.managed_transfers,public.managed_nodes,public.managed_shops, public.managed_shop_history, public.managed_module_history, public.managed_registry_migrations, public.managed_provisioning, public.managed_key_state,public.managed_activity TO "+reader); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "GRANT SELECT ON SEQUENCE public.managed_shop_history_id_seq, public.managed_module_history_id_seq,public.managed_activity_id_seq TO "+reader); err != nil {

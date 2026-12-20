@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/bootstrap"
+	"app/internal/releaseagent"
 	"app/internal/shopmodules"
 	"app/internal/shops"
 	"app/models"
@@ -49,7 +50,21 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 		return err
 	}
 	defer network.Close()
-	if env.Bool("SHOPS_NODE_AGENT", false) {
+	if env.Bool("SHOPS_NODE_UPDATES", false) {
+		network.UpdateNode = func(ctx context.Context, p *releaseagent.Proposal) (*releaseagent.Proposal, error) {
+			scope := admin.Context(ctx)
+			updates := services.From(scope).Updates
+			if p != nil {
+				return nil, updates.Approve(scope, *p)
+			}
+			if err := updates.Refresh(scope); err != nil {
+				return nil, err
+			}
+			v, e := updates.Status(scope)
+			return v.Approval, e
+		}
+	}
+	if env.Bool("SHOPS_NODE_AGENT", false) || env.String("SHOPS_GATEWAY_MAP") != "" {
 		closeAgent, e := network.Local().ListenAgent(ctx)
 		if e != nil {
 			return e

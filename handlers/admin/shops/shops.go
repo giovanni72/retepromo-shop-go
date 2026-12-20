@@ -29,6 +29,7 @@ type credentials struct {
 }
 
 type form struct {
+	Node      string   `json:"node"`
 	Assisted  bool     `json:"assisted"`
 	OwnerName string   `json:"owner_name"`
 	Primary   string   `json:"primary"`
@@ -124,14 +125,19 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	moves, err := svc.Network.Moves(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	plan, planErr := operations.PlanUpgrade(r)
 	return inertia.Render("Admin/Shops", inertia.Props{
 		"stripeAvailable": svc.Network.StripeAvailable(),
-		"nodes":           nodes,
-		"stores":          svc.Network.Panel(),
-		"available":       svc.AvailableModules(r),
-		"labels":          shopmodules.Labels(),
-		"release":         build.DisplayVersion(), "target": len(migrations.All),
+		"moves":           moves, "fleet": svc.Network.FleetEnabled(),
+		"nodes":     nodes,
+		"stores":    svc.Network.Panel(),
+		"available": svc.AvailableModules(r),
+		"labels":    shopmodules.Labels(),
+		"release":   build.DisplayVersion(), "target": len(migrations.All),
 		"creations": creations, "centralReady": planErr == nil && plan.Next == "",
 	})
 }
@@ -165,6 +171,13 @@ func Store(r *web.Request) *web.Response {
 			return web.Invalid("primary", "Scegli italiano o inglese.")
 		}
 		assistance = &shops.Assistance{OwnerName: strings.TrimSpace(input.OwnerName), Primary: input.Primary, Bilingual: input.Bilingual, Demo: input.Demo}
+	}
+	if svc.Network.FleetEnabled() {
+		result, e := svc.Network.Place(r, shops.Store{Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}, input.Node, assistance, models.CurrentUser(r).ID)
+		if e != nil {
+			return web.Invalid("domain", "Assegnazione non confermata. Verifica dominio, certificato, capacità e registro prima di riprovare.")
+		}
+		return web.JSON(result).WithHeader("Cache-Control", "no-store")
 	}
 	token, err := svc.Network.Enqueue(r, shops.Store{Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}, assistance, models.CurrentUser(r).ID)
 	switch {

@@ -1,0 +1,76 @@
+package shops
+
+import (
+	"app/internal/releaseagent"
+	"app/internal/shops"
+	"app/models"
+	"app/services"
+	"app/support/adminaccess"
+	"go.laravel.com/web"
+)
+
+type Transfers struct{}
+type Nodes struct{}
+
+func (Transfers) Store(r *web.Request) *web.Response {
+	input, e := r.Bind[struct{ Password, Domain, Source, Target, ID string }]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	user := models.CurrentUser(r)
+	if e = adminaccess.ConfirmOwner(r, user, input.Password); e != nil {
+		return web.Fail(e)
+	}
+	n := services.From(r).Network
+	if n == nil || n.ScheduleMove(r, shops.Move{Domain: input.Domain, Source: input.Source, Target: input.Target, ID: input.ID, Actor: user.ID}) != nil {
+		return web.Invalid("domain", "Verifica nodo, certificato, dominio e operazioni in corso.")
+	}
+	return web.JSON(true).WithStatus(202)
+}
+func (Nodes) Update(r *web.Request) *web.Response {
+	input, e := r.Bind[struct {
+		Password, ID, Status string
+		Cents                int
+	}]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	if e = adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); e != nil {
+		return web.Fail(e)
+	}
+	n := services.From(r).Network
+	if n == nil || n.SetNode(r, input.ID, input.Status, input.Cents) != nil {
+		return web.Invalid("id", "Verifica stato, nodo e canone.")
+	}
+	n.Record(input.ID, models.CurrentUser(r).ID, "Impostazioni nodo", input.Status)
+	return web.JSON(true)
+}
+
+type NodeUpdates struct{}
+
+func (NodeUpdates) Store(r *web.Request) *web.Response {
+	input, e := r.Bind[struct {
+		ID       string                 `json:"id"`
+		Password string                 `json:"password"`
+		Approval *releaseagent.Proposal `json:"approval"`
+	}]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	user := models.CurrentUser(r)
+	if e = adminaccess.ConfirmOwner(r, user, input.Password); e != nil {
+		return web.Fail(e)
+	}
+	n := services.From(r).Network
+	if n == nil {
+		return web.Abort(404)
+	}
+	p, e := n.NodeUpdate(r, input.ID, input.Approval)
+	if e != nil {
+		return web.Invalid("id", "Verifica configurazione aggiornamenti del VPS e trasferimenti in corso.")
+	}
+	if input.Approval != nil {
+		n.Record(input.ID, user.ID, "Aggiornamento richiesto", input.Approval.Version)
+	}
+	return web.JSON(map[string]any{"approval": p})
+}
