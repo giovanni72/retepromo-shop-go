@@ -344,3 +344,12 @@ e verifica la ripresa. Prova separatamente l'aggiornamento firmato di un nodo
 pilota e il comportamento al rifiuto della release. Il test locale non
 certifica questi scenari di produzione. Non eseguire un cambio di release
 del coordinatore durante una migrazione in corso.
+
+### Trasferimento con dati di prova
+
+`bash scripts/test-transfer.sh` usa due cluster PostgreSQL 17 effimeri.
+Carica 100 prodotti, un PNG condiviso, 10 clienti e 10 ordini sintetici.
+Confronta le righe complete ordinate e i byte del PNG dopo ogni passaggio.
+Modifica la giacenza sul secondo nodo prima del ritorno per escludere
+il riuso della copia vecchia. Sono dati inseriti via SQL. Il test esclude
+checkout, pagamenti esterni e misure dei tempi di fermo in produzione.

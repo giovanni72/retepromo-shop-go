@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
+	"image"
+	"image/png"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -135,6 +137,58 @@ func TestTransferNodes(t *testing.T) {
 	if result.Code == "" || result.Store.NodeID != "local" {
 		t.Fatal("creazione")
 	}
+	var tenantID string
+	for _, store := range a.Panel() {
+		if store.Domain == "other.test" {
+			tenantID = store.ID
+		}
+	}
+	if tenantID == "" {
+		t.Fatal("negozio da popolare assente")
+	}
+	fixture := func(side string, seed, change bool) string {
+		t.Helper()
+		u, err := url.Parse(os.Getenv("NETWORK_" + side + "_URL"))
+		check(err)
+		u.Path = "/" + tenantID
+		db, err := pgx.Connect(ctx, u.String())
+		check(err)
+		defer db.Close(ctx)
+		root := roots[0]
+		if side == "TARGET" {
+			root = roots[1]
+		}
+		path := filepath.Join(root, tenantID, "media", "prova.png")
+		var img bytes.Buffer
+		check(png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 32, 32))))
+		if seed {
+			check(os.WriteFile(path, img.Bytes(), 0600))
+			_, err = db.Exec(ctx, `INSERT INTO catalog_products(name,model,slug,status,tax_class_id,image_key,price_cents,stock)
+ SELECT 'Penna '||i,'P'||i,'penna-'||i,'published',(SELECT min(id) FROM catalog_tax_classes),'/prova.png',100+i,100 FROM generate_series(1,100) i;
+ INSERT INTO customers(first_name,last_name,email,password,active,created_at,updated_at)
+ SELECT 'Prova','Cliente','cliente'||i||'@example.test','unused',false,now(),now() FROM generate_series(1,10) i;
+ INSERT INTO shop_orders(cart_id,cart_revision,created_at,gross_cents,snapshot)
+ SELECT id,1,now(),1220,jsonb_build_object('email',email,'model','P1') FROM customers;`)
+			check(err)
+		}
+		raw, err := os.ReadFile(path)
+		check(err)
+		if !bytes.Equal(raw, img.Bytes()) {
+			t.Fatal("immagine alterata", side)
+		}
+		if change {
+			_, err = db.Exec(ctx, "UPDATE catalog_products SET stock=77 WHERE model='P1'")
+			check(err)
+		}
+		var snapshot string
+		check(db.QueryRow(ctx, `select jsonb_build_array(
+ (select jsonb_agg(p order by id) from catalog_products p),
+ (select jsonb_agg(c order by id) from customers c),
+ (select jsonb_agg(o order by id) from shop_orders o))::text
+ where (select count(*) from catalog_products)=100 and (select count(*) from customers)=10 and (select count(*) from shop_orders)=10`).Scan(&snapshot))
+		return snapshot
+	}
+	before := fixture("SOURCE", true, false)
 	router.fail.Store(true)
 	check(a.ScheduleMove(ctx, shops.Move{Source: "local", Target: "second", Actor: 1, Domain: "other.test"}))
 	until = time.Now().Add(35 * time.Second)
@@ -185,6 +239,13 @@ func TestTransferNodes(t *testing.T) {
 	if moved.ID == "" {
 		t.Fatal("destinazione assente")
 	}
+	if fixture("TARGET", false, false) != before {
+		t.Fatal("dati diversi dopo andata")
+	}
+	updated := fixture("TARGET", false, true)
+	if updated == before {
+		t.Fatal("variazione stock assente")
+	}
 	check(os.WriteFile(filepath.Join(roots[1], moved.ID, "media", "after"), []byte("aggiornato"), 0600))
 	check(a.ScheduleMove(ctx, shops.Move{Source: "second", Target: "local", Actor: 1, Domain: moved.Domain}))
 	for {
@@ -197,6 +258,9 @@ func TestTransferNodes(t *testing.T) {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+	if fixture("SOURCE", false, false) != updated {
+		t.Fatal("dati diversi al ritorno")
 	}
 	after, e := os.ReadFile(filepath.Join(roots[0], moved.ID, "media", "after"))
 	check(e)
