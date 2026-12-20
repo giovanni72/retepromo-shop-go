@@ -44,3 +44,16 @@ func TestAdminErrorReference(t *testing.T) {
 		AssertInertia("Error").AssertProp("errorReference", "admin-test-42").AssertProp("errorArea", "admin")
 	client.Get("/admin/denied").AssertStatus(403).AssertInertia("Error").AssertPropMissing("errorReference")
 }
+
+type beforeInertia struct{}
+
+func (beforeInertia) Install(t testing.TB, options *laravel.Options) {
+	failureRoutes{}.Install(t, options)
+	options.Middleware = nil
+}
+
+func TestStandaloneErrorPages(t *testing.T) {
+	client := tests.NewAdmin(t, beforeInertia{}, laraveltest.Env(map[string]string{"APP_DEBUG": "false"}))
+	client.Get("/admin/failure").AssertStatus(500).AssertSee("Servizio temporaneamente non disponibile").AssertDontSee("private database detail").AssertDontSee("data-page")
+	client.Get("/admin/denied").AssertStatus(403).AssertSee("Richiesta non completata").AssertDontSee("data-page")
+}

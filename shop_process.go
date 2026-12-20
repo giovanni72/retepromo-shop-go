@@ -77,13 +77,26 @@ func (p *shopProcess) stats() map[string]sql.DBStats {
 
 func (p *shopProcess) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !p.online.Load() {
-		unavailable(w)
+		unavailable(w, r)
 		return
 	}
 	p.proxy.ServeHTTP(w, r)
 }
-func unavailable(w http.ResponseWriter) {
+func unavailable(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Retry-After", "2")
+	w.Header().Set("Cache-Control", "no-store")
+	if strings.HasPrefix(r.URL.Path, "/api/") || strings.Contains(r.Header.Get("Accept"), "application/json") {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		io.WriteString(w, `{"status":503,"message":"Service Unavailable"}`)
+		return
+	}
+	if strings.Contains(r.Header.Get("Accept"), "text/html") {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		io.WriteString(w, `<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>503</title><main style="font:1rem system-ui;text-align:center;margin:15vh auto"><h1>503</h1><p>Negozio temporaneamente non disponibile</p><p lang="en">Store temporarily unavailable</p><a href="/">Home</a> · <a href="/admin">Admin</a></main></html>`)
+		return
+	}
 	http.Error(w, "Negozio temporaneamente non disponibile", http.StatusServiceUnavailable)
 }
 
@@ -149,7 +162,7 @@ func (p *shopProcess) prepare(ctx context.Context) error {
 			p.setupDone()
 		}
 		return nil
-	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) { unavailable(w) }}
+	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) { unavailable(w, r) }}
 	ready := make(chan struct{}, 1)
 	p.done = make(chan struct{})
 	go func() {

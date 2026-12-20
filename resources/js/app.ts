@@ -1,4 +1,5 @@
 import '../css/app.css';
+import { installRecovery, pageFailure } from './recovery';
 import { createInertiaApp } from '@inertiajs/vue3';
 
 import AdminLayout from './layouts/AdminLayout.vue';
@@ -14,8 +15,16 @@ const standalonePages = [
     'Admin/Setup',
 ];
 
+if (typeof window !== 'undefined') installRecovery();
 void createInertiaApp({
     serverHead: true,
+    withApp(app, { ssr }) {
+        if (!ssr)
+            app.config.errorHandler = (error) => {
+                console.error(error);
+                pageFailure();
+            };
+    },
     progress: {
         color: 'var(--color-brand-600)',
     },

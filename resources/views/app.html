@@ -11,5 +11,11 @@
     </head>
     <body class="antialiased">
         {{.Body}}
+        <style>#app:not(:empty) ~ #load-help {display:none} #load-help{text-align:center;font:1rem system-ui;padding:10vh 1rem;animation:wait-for-app 2s step-end} @keyframes wait-for-app {from{visibility:hidden}to{visibility:visible}}</style>
+        <section id="load-help" role="alert">
+            <h1>Pagina non disponibile</h1>
+            <p lang="en">Page unavailable</p>
+            <a href="/">Home</a> · <a href="/admin">Admin</a>
+        </section>
     </body>
 </html>
