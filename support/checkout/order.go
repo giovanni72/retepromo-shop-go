@@ -2,6 +2,7 @@ package checkout
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -15,6 +16,7 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/support/adminaccess"
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/coupons"
@@ -209,7 +211,7 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 	if err != nil {
 		return "", err
 	}
-	return retryCommercialTransaction(ctx, db.TransactionValue, func(ctx context.Context) (string, error) {
+	return retryCommercialTransaction(ctx, operationlog.TransactionValue, func(ctx context.Context) (string, error) {
 		operationlog.Observe(ctx, "checkout.place", review.CartID)
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
@@ -367,7 +369,12 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 		} else {
 			values["customer_id"] = customer.ID
 		}
-		id, err := insertOrder(ctx, values, snapshot.Payment, nil)
+		var adminID *int64
+		access, assisted := adminaccess.AssistedCustomer(ctx)
+		if assisted && !guestOrder && access.CustomerID == customer.ID {
+			adminID = &access.AdminID
+		}
+		id, err := insertOrder(ctx, values, snapshot.Payment, adminID)
 		if err != nil {
 			return "", err
 		}
@@ -380,6 +387,12 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 		order, err := Orders.Find[Order](ctx, id)
 		if err != nil {
 			return "", err
+		}
+		if adminID != nil {
+			actor := EventActor{ID: *adminID, Name: access.AdminName}
+			if err := recordOrderEvent(ctx, order, actor, RecordNote, "Ordine inserito in vetrina per conto del cliente.", 1, NewRequestKey()); err != nil {
+				return "", err
+			}
 		}
 		notices := []string{mails.StaffOrder}
 		if snapshot.Payment.Kind == OnlineCheckout {
@@ -414,4 +427,10 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 
 func staleReview(ctx context.Context) error {
 	return catalog.Invalid("review", shoplocale.Text(ctx, "Il preventivo è cambiato o è scaduto. Ricalcola il totale prima di confermare.", "Your quote has changed or expired. Update the total before confirming."))
+}
+
+func NewRequestKey() string {
+	var bytes [16]byte
+	rand.Read(bytes[:])
+	return hex.EncodeToString(bytes[:])
 }

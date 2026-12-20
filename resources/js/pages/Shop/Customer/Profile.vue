@@ -78,9 +78,12 @@ function save(event: SubmitEvent) {
                     <p class="min-w-0 wrap-anywhere">
                         Email <strong class="font-semibold text-zinc-900">{{ profile.email }}</strong>
                     </p>
-                    <Link :href="path('/account/email')" class="font-medium text-brand-800 hover:underline">{{
-                        text('Cambia email', 'Change email')
-                    }}</Link>
+                    <Link
+                        v-if="!$page.props.assistance"
+                        :href="path('/account/email')"
+                        class="font-medium text-brand-800 hover:underline"
+                        >{{ text('Cambia email', 'Change email') }}</Link
+                    >
                 </div>
                 <Button type="submit" class="self-start" :disabled="form.processing">{{
                     text('Salva profilo', 'Save profile')

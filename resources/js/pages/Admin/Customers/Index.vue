@@ -9,6 +9,7 @@ import ButtonLink from '../../../components/ButtonLink.vue';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
+import CustomerAccess from '../../../components/customer/CustomerAccess.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
@@ -183,6 +184,7 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <Link :href="path + '/' + row.id" class="font-semibold whitespace-nowrap text-mare-800 hover:underline">
                 {{ row.name }}
             </Link>
+            <CustomerAccess v-if="row.active" :id="row.id" />
         </template>
         <template #cell-kind="{ row }">
             {{ row.kind === 'business' ? t('Azienda', 'Business') : t('Privato', 'Individual') }}

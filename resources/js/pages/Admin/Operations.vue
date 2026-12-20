@@ -48,6 +48,8 @@ const areas = [
     { value: 'access', label: 'Accessi' },
 ];
 const accessEvents: Record<string, string> = {
+    customer_assistance_start: 'Assistenza cliente avviata',
+    customer_assistance_end: 'Assistenza cliente terminata',
     admin_login: 'Accesso effettuato',
     admin_logout: 'Sessione terminata',
     admin_reset_link: 'Email di recupero accodata',
@@ -122,7 +124,10 @@ const resources: Record<string, string> = {
                         </template>
                     </p>
                     <p class="mt-1 text-zinc-600">
-                        <template v-if="accessEvents[event.resource]"
+                        <template v-if="event.resource.startsWith('customer_assistance_')">
+                            Cliente #{{ event.resource_key }} · Amministratore #{{ event.administrator_id }}
+                        </template>
+                        <template v-else-if="accessEvents[event.resource]"
                             >Account amministratore #{{ event.resource_key }}</template
                         >
                         <template v-else>{{

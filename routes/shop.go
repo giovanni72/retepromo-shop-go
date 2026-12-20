@@ -18,6 +18,7 @@ import (
 	"app/handlers/shop/cartitems"
 	"app/handlers/shop/cartmerges"
 	"app/handlers/shop/checkoutaddresses"
+	"app/handlers/shop/customeraccess"
 	"app/handlers/shop/customeractivation"
 	"app/handlers/shop/customeraddresses"
 	"app/handlers/shop/customerbilling"
@@ -58,6 +59,7 @@ func ShopBare(route *routing.Router, _ *config.Config) {
 }
 
 func Shop(route *routing.Router, _ *config.Config) {
+	route.Get("/customer-access/{grant}", customeraccess.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage))
 	route.Post("/popup-views", popupviews.Store).Middleware(middleware.ThrottlePerMinute(60).WithBucket("popup-views"))
 	route.Get("/mockup", mockups.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Get("/mockup/files/{file}", mockups.Download).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))

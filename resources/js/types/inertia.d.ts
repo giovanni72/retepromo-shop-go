@@ -28,6 +28,7 @@ declare module '@inertiajs/core' {
             errorJournalEnabled?: boolean;
             adminPermissions?: string[];
             customer?: boolean;
+            assistance?: { name: string; email: string; admin: string; csrf: string };
             popups?: import('./popups').Popup[];
             cartQuantity?: number;
             cartLineCount?: number;

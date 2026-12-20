@@ -113,6 +113,24 @@ watch(
     >
         <StorePopups />
         <header class="store-header sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur">
+            <div v-if="page.props.assistance" class="bg-amber-100 text-amber-950 print:hidden">
+                <div class="mx-auto flex max-w-storefront items-center justify-between gap-3 px-4 py-2 text-sm sm:px-6">
+                    <p class="min-w-0 wrap-anywhere">
+                        {{ text('Stai operando per conto di', 'You are acting on behalf of') }}
+                        <strong>{{ page.props.assistance.name }} · {{ page.props.assistance.email }}</strong>
+                        <span class="hidden md:inline"> (Admin · {{ page.props.assistance.admin }})</span>
+                    </p>
+                    <form :action="path('/logout')" method="post" class="shrink-0">
+                        <input type="hidden" name="_token" :value="page.props.assistance.csrf" />
+                        <button
+                            class="cursor-pointer rounded-md bg-amber-950 px-3 py-2 font-semibold text-white hover:bg-amber-800"
+                            type="submit"
+                        >
+                            {{ text('Termina assistenza', 'End assistance') }}
+                        </button>
+                    </form>
+                </div>
+            </div>
             <div class="mx-auto flex h-16 max-w-storefront items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6">
                 <AppLogo :href="path('/')" />
 

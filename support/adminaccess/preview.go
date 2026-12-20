@@ -45,6 +45,10 @@ func PreviewCookieMiddleware(r *web.Request, next web.Next) *web.Response {
 // Read the panel session without extending it, saving changes or importing
 // the panel's identity into the customer's request.
 func CanPreview(ctx context.Context, token string) bool {
+	return checkPanel(ctx, token, nil)
+}
+
+func checkPanel(ctx context.Context, token string, authorize func(*web.Request, *models.User) bool) bool {
 	cfg := config.From(ctx).Session
 	if cfg.Driver != "database" || token == "" {
 		return false
@@ -79,7 +83,7 @@ func CanPreview(ctx context.Context, token string) bool {
 	RestoreSupport(check, func(r *web.Request) *web.Response {
 		return auth.Session[models.User]{}.Handle(r, func(r *web.Request) *web.Response {
 			user := models.CurrentUser(r)
-			allowed = user.CanAccessAdmin() && CurrentSession(r, user)
+			allowed = user.CanAccessAdmin() && CurrentSession(r, user) && (authorize == nil || authorize(r, user))
 			return web.NoContent()
 		})
 	})

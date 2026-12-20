@@ -43,7 +43,9 @@ onMounted(() => {
             :aria-label="text('Il mio account', 'My account')"
         >
             <Link
-                v-for="link in links"
+                v-for="link in links.filter(
+                    (item) => !$page.props.assistance || !['email', 'password'].includes(item.section),
+                )"
                 :key="link.section"
                 :href="path(link.href)"
                 :aria-current="link.section === props.section ? 'page' : undefined"

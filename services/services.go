@@ -13,6 +13,7 @@ import (
 	"app/internal/shopmodules"
 	"app/internal/shops"
 	"app/mails"
+	"app/support/adminaccess"
 	"app/support/appupdates"
 	"app/support/customization"
 	"app/support/errorjournal"
@@ -21,6 +22,7 @@ import (
 )
 
 type Services struct {
+	CustomerAccess     func(context.Context, string, string, bool) (adminaccess.CustomerAccess, bool)
 	CanPreview         func(context.Context, string) bool
 	CatalogAssigned    func() bool
 	SetupComplete      *atomic.Bool

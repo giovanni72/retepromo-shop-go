@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/support/adminaccess"
 )
 
 const guestSessionKey = "shop_cart_token"
@@ -43,6 +44,9 @@ func ResolveRequestOwner(r *web.Request) (Owner, bool, error) {
 }
 
 func GuestToken(r *web.Request) string {
+	if _, ok := adminaccess.AssistedCustomer(r); ok {
+		return ""
+	}
 	if saved, err := r.Cookie(GuestCookieName); err == nil && saved.Value != "" {
 		return saved.Value
 	}

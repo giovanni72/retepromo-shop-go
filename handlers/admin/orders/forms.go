@@ -1,8 +1,6 @@
 package orders
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"strconv"
 	"strings"
 
@@ -28,7 +26,7 @@ func formsForOrder(r *web.Request, order checkout.Order) *orderForms {
 	}
 	forms := &orderForms{
 		Operation: orderOperation(r.URL.Query().Get("operation")),
-		EventKey:  orderRequestKey(), NoteKey: orderRequestKey(),
+		EventKey:  checkout.NewRequestKey(), NoteKey: checkout.NewRequestKey(),
 		Input: map[string]string{}, Errors: map[string]string{},
 	}
 	session := r.Session()
@@ -96,10 +94,4 @@ func orderOperation(action string) string {
 	default:
 		return ""
 	}
-}
-
-func orderRequestKey() string {
-	var bytes [16]byte
-	rand.Read(bytes[:])
-	return hex.EncodeToString(bytes[:])
 }

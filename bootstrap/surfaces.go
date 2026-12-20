@@ -31,6 +31,9 @@ import (
 )
 
 func BindPreview(adminContext func(context.Context) context.Context, shop context.Context) {
+	services.From(shop).CustomerAccess = func(ctx context.Context, token, grant string, start bool) (adminaccess.CustomerAccess, bool) {
+		return adminaccess.CheckCustomerAccess(adminContext(ctx), token, grant, start)
+	}
 	services.From(shop).CanPreview = func(ctx context.Context, token string) bool {
 		return adminaccess.CanPreview(adminContext(ctx), token)
 	}
@@ -104,6 +107,10 @@ func ShopOptions() laravel.Options {
 		})
 		if models.CurrentCustomer(r) != nil {
 			props["customer"] = true
+			if access, ok := adminaccess.AssistedCustomer(r); ok {
+				customer := models.CurrentCustomer(r)
+				props["assistance"] = inertia.Props{"name": customer.MailAddress().Name, "email": customer.Email, "admin": access.AdminName, "csrf": r.Session().Token()}
+			}
 		}
 		counts := sync.OnceValues(func() (cart.Counts, error) { return cart.RequestCounts(r) })
 		props["cartQuantity"] = inertia.Lazy(func(context.Context) (int64, error) {

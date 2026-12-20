@@ -33,7 +33,7 @@ defineProps<{ email: string; csrfToken: string }>();
             </Button>
         </AuthForm>
         <template #links>
-            <Link :href="path('/account/email')" class="hover:underline">
+            <Link v-if="!$page.props.assistance" :href="path('/account/email')" class="hover:underline">
                 {{ text('Cambia email', 'Change email') }}
             </Link>
             <AuthForm :action="path('/logout')" :csrf-token="csrfToken" v-slot="{ processing }">

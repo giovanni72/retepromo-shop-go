@@ -14,6 +14,7 @@ import (
 	"app/handlers/admin/centralimports"
 	"app/handlers/admin/checkoutmethods"
 	"app/handlers/admin/coupons"
+	"app/handlers/admin/customeraccess"
 	"app/handlers/admin/customerdirectory"
 	"app/handlers/admin/customergroups"
 	"app/handlers/admin/customizations"
@@ -179,6 +180,7 @@ func adminCatalog(route *routing.Router) {
 		route.Delete("/customers/{customer}/addresses/{address}", customerdirectory.DeleteAddress).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
 		route.Put("/customers/{customer}/billing", customerdirectory.UpdateBilling).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
 		route.Delete("/customers/{customer}/billing", customerdirectory.DeleteBilling).Middleware(adminaccess.RequireAny(adminaccess.CustomersWrite))
+		route.Post("/customers/{customer}/impersonate", customeraccess.Store).Middleware(adminaccess.RequireAny(adminaccess.CustomersActAs))
 		route.Post("/customers/{customer}/access", customerdirectory.Revoke).Middleware(adminaccess.RequireAny(adminaccess.CustomersRecovery))
 		route.Get("/customers/{customer}/recovery", customerdirectory.CreateRecovery).
 			Middleware(adminaccess.RequireAny(adminaccess.CustomersRecovery))

@@ -10,6 +10,7 @@ import Button from '../../../components/Button.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
+import CustomerAccess from '../../../components/customer/CustomerAccess.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import Tabs from '../../../components/Tabs.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
@@ -181,8 +182,13 @@ function deleteBilling() {
                 }}
             </Badge>
         </template>
-        <template v-if="editing && allowed('customers.recovery') && active" #actions>
-            <ButtonLink :href="customerPath + '/recovery'" variant="secondary" icon="refresh"
+        <template v-if="editing && active && allowed('customers.recovery', 'customers.impersonate')" #actions>
+            <CustomerAccess :id="customer.id" />
+            <ButtonLink
+                v-if="allowed('customers.recovery')"
+                :href="customerPath + '/recovery'"
+                variant="secondary"
+                icon="refresh"
                 >Recupero assistito</ButtonLink
             >
         </template>

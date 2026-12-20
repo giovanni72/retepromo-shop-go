@@ -5,10 +5,14 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/cookie"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
+	"app/support/adminaccess"
+	"app/support/operationlog"
 	"app/support/shoplocale"
 )
 
@@ -23,7 +27,33 @@ func Login(r *web.Request, customer *models.Customer) error {
 	return nil
 }
 
+const AssistanceKey = "customer.assistance"
+
+func CheckAssistance(r *web.Request, grant string, start bool) (adminaccess.CustomerAccess, bool) {
+	// The storefront cookie middleware cannot decrypt the panel's preview cookie.
+	raw, err := r.Request.Cookie(adminaccess.PreviewCookie)
+	check := services.From(r).CustomerAccess
+	if err != nil || check == nil {
+		return adminaccess.CustomerAccess{}, false
+	}
+	return check(r.Context(), cookie.Unescape(raw.Value), grant, start)
+}
+
 func Logout(r *web.Request) *web.Response {
+	if access, ok := adminaccess.AssistedCustomer(r); ok {
+		if err := auth.LogoutCurrentDevice(r); err != nil {
+			return web.Fail(err)
+		}
+		inertia.ClearHistory(r)
+		if err := operationlog.CustomerAssistance(r, "customer_assistance_end", access.CustomerID); err != nil {
+			return web.Fail(err)
+		}
+		const directory = "/admin/catalog/customers"
+		if r.Header.Get("X-Inertia") != "" {
+			return inertia.Location(directory)
+		}
+		return web.Redirect(directory)
+	}
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
 	}
@@ -32,7 +62,23 @@ func Logout(r *web.Request) *web.Response {
 }
 
 func CheckAccess(r *web.Request, next web.Next) *web.Response {
-	if customer := models.CurrentCustomer(r); customer != nil {
+	customer := models.CurrentCustomer(r)
+	if grant, assisted := r.Session().Value[string](AssistanceKey); assisted && r.Route().URI != "/customer-access/{grant}" {
+		access, valid := CheckAssistance(r, grant, false)
+		if !valid || customer == nil || customer.ID != access.CustomerID || customer.AccessVersion != access.Version {
+			if err := auth.LogoutCurrentDevice(r); err != nil {
+				return web.Fail(err)
+			}
+			inertia.ClearHistory(r)
+			return web.Abort(403)
+		}
+		_, path := shoplocale.Split(r.Route().URI)
+		if r.Method != http.MethodGet && (path == "/account/password" || path == "/account/email") {
+			return web.Abort(403)
+		}
+		r = r.WithContext(adminaccess.WithAssistance(r.Context(), access, services.From(r).ManagedShopID))
+	}
+	if customer != nil {
 		version, _ := r.Session().Value[int64](accessVersionKey)
 		if version != customer.AccessVersion {
 			if err := auth.Logout(r); err != nil {

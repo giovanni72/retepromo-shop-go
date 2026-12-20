@@ -20,6 +20,7 @@ const (
 	VariantsCreate      Permission = "variants.create"
 	VariantsDelete      Permission = "variants.delete"
 	MediaPurge          Permission = "media.purge"
+	CustomersActAs      Permission = "customers.impersonate"
 	CustomersRecovery   Permission = "customers.recovery"
 	CustomersCreate     Permission = "customers.create"
 	ProductsDelete      Permission = "products.delete"
@@ -116,6 +117,7 @@ var Actions = []Action{
 	{"Creazione varianti", VariantsCreate, ProductsRead},
 	{"Eliminazione varianti", VariantsDelete, ProductsWrite},
 	{"Manutenzione e cancellazione definitiva media", MediaPurge, MediaWrite},
+	{"Opera per conto del cliente", CustomersActAs, CustomersRead},
 	{"Recupero e revoca accesso clienti", CustomersRecovery, CustomersRead},
 	{"Creazione clienti", CustomersCreate, CustomersRead},
 	{"Eliminazione prodotti", ProductsDelete, ProductsWrite},
