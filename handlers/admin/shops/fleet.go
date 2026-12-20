@@ -110,3 +110,20 @@ func (Archives) Destroy(r *web.Request) *web.Response {
 	}
 	return web.JSON(true)
 }
+
+type Samples struct{}
+
+func (Samples) Index(r *web.Request) *web.Response {
+	input, e := r.Query[struct {
+		Node  string `json:"node"`
+		Hours int    `json:"hours"`
+	}]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	rows, e := services.From(r).Network.Samples(r, input.Node, input.Hours)
+	if e != nil {
+		return web.Invalid("node", "Storico risorse non disponibile.")
+	}
+	return web.JSON(rows)
+}

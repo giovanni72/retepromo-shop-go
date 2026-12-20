@@ -78,3 +78,12 @@ Impronta SHA-256 combinata uguale nei tre punti di ciascuna prova
 I tempi includono il trasferimento SSH fra VM sullo stesso Mac e un gateway
 simulato. Non rappresentano rete geografica, moduli commerciali, traffico
 concorrente o tempi di generazione e verifica del catalogo.
+
+## Fase 4 · Storico CPU, RAM e disco
+
+L'audit ha sostituito gli intervalli iniziali di 24 e 168 minuti con
+quarti d'ora e ore. Verificati su PostgreSQL il numero dei periodi,
+la presenza della lettura disco recente, le lacune e il rifiuto di
+un periodo non supportato. Test negozi, trasferimento SSH, lint mirato,
+TypeScript e build SSR superati. Non esiste uno storico retroattivo per
+le ore precedenti all'attivazione.

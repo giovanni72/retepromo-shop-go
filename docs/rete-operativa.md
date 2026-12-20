@@ -409,7 +409,7 @@ comprende le pause. Il fermo effettivo della vetrina può essere più breve.
 La migrazione 17 salva l'ultima misura remota. Aggiorna centrale e agenti
 per vedere tutte le misure. Il pannello visibile aggiorna i nodi ogni
 30 secondi a riposo e nasconde i valori scaduti dei VPS irraggiungibili.
-Non conserva serie storiche.
+La migrazione 18 aggiunge lo storico descritto di seguito.
 
 - CPU indica la percentuale aggregata fra due campioni di /proc/stat.
   Il monitor campiona ogni 10 secondi e anche alla lettura, con almeno un
@@ -474,3 +474,18 @@ esclude il flusso di caricamento dal pannello e l'elaborazione delle miniature.
 
 Vedi il [registro dei collaudi](collaudi-multi-vps.md) per misure,
 anomalie, correzioni e limiti delle prove.
+
+### Storico risorse
+
+La migrazione 18 crea managed_samples nel registro SaaS. Prima di attivare
+il nuovo binario salva un backup coordinato. Il registro aggiornato richiede
+una versione compatibile. Il servizio registra al massimo un campione al
+minuto per nodo online e rimuove quelli oltre 168 ore. La raccolta prosegue
+a pannello chiuso. I nodi remoti usano l'ultimo dato della sonda valida.
+
+In **Storico risorse** seleziona 24 ore (96 intervalli da 15 minuti) oppure
+7 giorni (168 intervalli orari), incluso l'ultimo intervallo parziale.
+Tre grafici e una tabella riportano le percentuali medie disponibili.
+Disco indica la frazione non disponibile all'utente del servizio.
+Le lacune non valgono zero. Le etichette orarie usano il fuso del browser.
+Lo storico aperto si aggiorna ogni minuto con la scheda visibile.

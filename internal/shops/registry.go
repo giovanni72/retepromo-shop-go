@@ -56,6 +56,10 @@ var registryMigrations = []string{
  CREATE INDEX managed_retained_domain ON public.managed_retained((record->>'domain'));`,
 	`ALTER TABLE public.managed_transfers ADD COLUMN estimate_mib bigint NOT NULL DEFAULT 0, ADD COLUMN archive_bytes bigint NOT NULL DEFAULT 0;`,
 	`ALTER TABLE public.managed_nodes ADD COLUMN resources jsonb NOT NULL DEFAULT '{}';`,
+	`CREATE TABLE public.managed_samples(node_id text NOT NULL REFERENCES public.managed_nodes(id) ON DELETE CASCADE,
+ measured_at timestamptz NOT NULL,cpu double precision,ram double precision,disk double precision,
+ PRIMARY KEY(node_id,measured_at));
+ CREATE INDEX managed_samples_time ON public.managed_samples(measured_at);`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

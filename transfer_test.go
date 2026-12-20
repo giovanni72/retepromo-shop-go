@@ -67,6 +67,16 @@ func TestTransferNodes(t *testing.T) {
 	}()
 	s, _, e := a.Create(ctx, shops.Store{Domain: "transfer.test", Name: "Prova", Email: "info@transfer.test"}, nil)
 	check(e)
+	for _, hours := range []int{24, 168} {
+		rows, e := a.Samples(ctx, "local", hours)
+		check(e)
+		if len(rows) != map[int]int{24: 96, 168: 168}[hours] || rows[0].Disk != nil || (rows[len(rows)-1].Disk == nil && rows[len(rows)-2].Disk == nil) {
+			t.Fatal("serie temporale", hours)
+		}
+	}
+	if _, e := a.Samples(ctx, "local", 36); e == nil {
+		t.Fatal("intervallo non ammesso")
+	}
 	const op = "transfer-test-001"
 	check(os.WriteFile(filepath.Join(roots[0], s.ID, "media", "fixture"), []byte("test"), 0600))
 	check(a.Local().Hold(ctx, s.Domain, s.Reference, op, 1))

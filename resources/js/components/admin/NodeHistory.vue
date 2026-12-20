@@ -1,0 +1,120 @@
+<script setup lang="ts">
+import { ref, watch, onUnmounted } from 'vue';
+import { jsonRequest } from '../../types/requests';
+import Alert from '../Alert.vue';
+const props = defineProps<{ node: string }>();
+type Metric = 'cpu' | 'ram' | 'disk';
+type Sample = { at: string } & Record<Metric, number | null>;
+const metrics: Metric[] = ['cpu', 'ram', 'disk'];
+const colors = { cpu: 'bg-sky-600', ram: 'bg-violet-600', disk: 'bg-emerald-600' };
+const opened = ref(false),
+    hours = ref(24),
+    samples = ref<Sample[]>([]),
+    error = ref('');
+const date = (s: string) => new Date(s).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+const percent = (value: number | null) =>
+    value === null ? '—' : value.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%';
+watch([opened, hours, () => props.node], ([show, period, node], _, cleanup) => {
+    samples.value = [];
+    error.value = '';
+    if (!show) return;
+    const controller = new AbortController();
+    let busy = false;
+    async function load() {
+        if (busy) return;
+        busy = true;
+        try {
+            const rows = await jsonRequest<Sample[]>(
+                '/admin/shops/samples?node=' + encodeURIComponent(node) + '&hours=' + period,
+                'get',
+                undefined,
+                controller.signal,
+            );
+            if (!controller.signal.aborted) {
+                samples.value = rows;
+                error.value = '';
+            }
+        } catch {
+            if (!controller.signal.aborted) error.value = 'Storico non aggiornato.';
+        } finally {
+            busy = false;
+        }
+    }
+    void load();
+    const timer = window.setInterval(() => {
+        if (!document.hidden) void load();
+    }, 60000);
+    cleanup(() => {
+        controller.abort();
+        window.clearInterval(timer);
+    });
+});
+</script>
+<template>
+    <details class="mt-2" @toggle="opened = ($event.target as HTMLDetailsElement).open">
+        <summary class="cursor-pointer">Storico risorse</summary>
+        <div v-if="opened" class="mt-2 grid gap-3 rounded-lg border p-3 text-xs">
+            <label
+                >Periodo
+                <select v-model.number="hours" class="rounded border p-1">
+                    <option :value="24">24 ore</option>
+                    <option :value="168">7 giorni</option>
+                </select></label
+            >
+            <Alert v-if="error" tone="error">{{ error }}</Alert>
+            <p v-if="!samples.length && !error" role="status">Caricamento…</p>
+            <template v-if="samples.length">
+                <p>
+                    Utilizzo medio · 0–100% · intervalli di {{ hours === 24 ? 15 : 60 }} minuti · ultimo intervallo in
+                    corso
+                </p>
+                <div v-for="key in metrics" :key="key">
+                    <div class="flex justify-between font-medium">
+                        <span>{{ key === 'disk' ? 'Disco' : key.toUpperCase() }}</span
+                        ><span>{{ percent(samples[samples.length - 1]![key]) }}</span>
+                    </div>
+                    <div class="flex h-16 items-end gap-px border-b bg-zinc-50" aria-hidden="true">
+                        <div
+                            v-for="point in samples"
+                            :key="point.at"
+                            class="flex h-full flex-1 items-end"
+                            :title="date(point.at) + ' · ' + percent(point[key])"
+                        >
+                            <div
+                                v-if="point[key] !== null"
+                                class="w-full min-h-px rounded-t-sm"
+                                :class="colors[key]"
+                                :style="{ height: point[key] + '%' }"
+                            ></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex justify-between">
+                    <span>{{ date(samples[0]!.at) }}</span><span>{{ date(samples[samples.length - 1]!.at) }}</span>
+                </div>
+                <p>Gli spazi vuoti indicano misure assenti.</p>
+                <details>
+                    <summary class="cursor-pointer">Valori per intervallo</summary>
+                    <div class="max-h-60 overflow-auto">
+                        <table class="w-full text-right tabular-nums">
+                            <thead>
+                                <tr>
+                                    <th>Inizio</th>
+                                    <th>CPU</th>
+                                    <th>RAM</th>
+                                    <th>Disco</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="point in samples" :key="point.at">
+                                    <th>{{ date(point.at) }}</th>
+                                    <td v-for="key in metrics" :key="key">{{ percent(point[key]) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </template>
+        </div>
+    </details>
+</template>

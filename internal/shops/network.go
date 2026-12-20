@@ -313,6 +313,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	boot := func() { n.startStores(snapshot) }
 	started = true
 	n.tasks.Go(n.monitorCPU)
+	n.tasks.Go(n.monitorResources)
 	n.tasks.Go(n.monitor)
 	n.tasks.Go(n.retryFailed)
 	n.tasks.Go(n.trackDeliveries)
