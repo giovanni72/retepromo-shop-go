@@ -14,13 +14,16 @@ import (
 )
 
 type Move struct {
-	ID     string `json:"id"`
-	Domain string `json:"domain"`
-	Source string `json:"source"`
-	Target string `json:"target"`
-	Step   string `json:"step"`
-	Paused bool   `json:"paused"`
-	Actor  int64  `json:"-"`
+	ID           string `json:"id"`
+	Domain       string `json:"domain"`
+	Source       string `json:"source"`
+	Target       string `json:"target"`
+	Step         string `json:"step"`
+	Paused       bool   `json:"paused"`
+	EstimateMiB  int64  `json:"estimateMiB"`
+	ArchiveBytes int64  `json:"archiveBytes"`
+	ElapsedMS    int64  `json:"elapsedMs"`
+	Actor        int64  `json:"-"`
 }
 
 func (n *Network) FleetEnabled() bool { return n.gateway != nil && len(n.peers) > 0 }
@@ -35,7 +38,8 @@ func (n *Network) peer(id string) (Remote, error) {
 	return p, nil
 }
 func (n *Network) Moves(ctx context.Context) ([]Move, error) {
-	rows, e := n.registry.Query(ctx, `SELECT id,domain,source,target,step,paused,actor FROM public.managed_transfers ORDER BY (step<>'done') DESC,started_at DESC LIMIT 50`)
+	rows, e := n.registry.Query(ctx, `SELECT id,domain,source,target,step,paused,estimate_mib,archive_bytes,
+ greatest(0,extract(epoch from ((case when paused or step='done' then updated_at else now() end)-started_at))*1000)::bigint,actor FROM public.managed_transfers ORDER BY (step<>'done') DESC,started_at DESC LIMIT 50`)
 	if e != nil {
 		return nil, e
 	}
@@ -102,7 +106,7 @@ func (n *Network) runMove(m Move) {
 		defer stop()
 		if c, err := pgx.Connect(ctx, n.provision.String()); err == nil {
 			defer c.Close(context.Background())
-			_, _ = c.Exec(ctx, `UPDATE public.managed_transfers SET paused=true WHERE id=$1 AND step<>'done'`, m.ID)
+			_, _ = c.Exec(ctx, `UPDATE public.managed_transfers SET paused=true,updated_at=now() WHERE id=$1 AND step<>'done'`, m.ID)
 		}
 		n.Record(m.Domain, m.Actor, "Trasferimento sospeso", m.ID)
 	} else {
@@ -148,6 +152,7 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 			if e = n.gateway.Check(ctx, m.Domain, m.Target); e != nil {
 				return e
 			}
+			m.EstimateMiB = int64(src.SizeMiB)
 			next = "freeze"
 		case "freeze":
 			_, e = call(a, "freeze")
@@ -229,7 +234,7 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 		if err != nil {
 			return err
 		}
-		tag, err := c.Exec(ctx, `UPDATE public.managed_transfers SET step=$1,updated_at=now() WHERE id=$2 AND step=$3 AND NOT paused`, next, m.ID, m.Step)
+		tag, err := c.Exec(ctx, `UPDATE public.managed_transfers SET step=$1,updated_at=now(),estimate_mib=greatest(estimate_mib,$4) WHERE id=$2 AND step=$3 AND NOT paused`, next, m.ID, m.Step, m.EstimateMiB)
 		c.Close(context.Background())
 		if err != nil || tag.RowsAffected() != 1 {
 			return ErrNode
@@ -258,6 +263,19 @@ func (n *Network) copyTo(ctx context.Context, a, b Remote, q Command) error {
 	}
 	if _, e = f.Seek(0, 0); e != nil {
 		return e
+	}
+	info, e := f.Stat()
+	if e != nil {
+		return e
+	}
+	c, e := pgx.Connect(ctx, n.provision.String())
+	if e != nil {
+		return e
+	}
+	tag, e := c.Exec(ctx, `UPDATE public.managed_transfers SET archive_bytes=$1 WHERE id=$2 AND step='copy' AND NOT paused`, info.Size(), q.Operation)
+	c.Close(context.Background())
+	if e != nil || tag.RowsAffected() != 1 {
+		return ErrNode
 	}
 	q.Action = "stage"
 	q.Ticket = res.Ticket

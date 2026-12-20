@@ -18,7 +18,17 @@ export type NodeInfo = {
     domains: string[];
     freeMiB: number;
 };
-export type Move = { id: string; domain: string; source: string; target: string; step: string; paused: boolean };
+export type Move = {
+    id: string;
+    domain: string;
+    source: string;
+    target: string;
+    step: string;
+    paused: boolean;
+    elapsedMs: number;
+    estimateMiB: number;
+    archiveBytes: number;
+};
 const props = defineProps<{ nodes: NodeInfo[]; moves: Move[]; fleet: boolean; local: string[] }>();
 const approval = ref<{ version: string; sequence: number; digest: string }>();
 const notice = ref('');
@@ -41,6 +51,8 @@ const labels: Record<string, string> = {
     retain: 'Archiviazione origine',
     done: 'Completato',
 };
+const steps = Object.keys(labels);
+const seconds = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
 function edit(n: NodeInfo, domain = '') {
     password.value = '';
     error.value = '';
@@ -172,6 +184,23 @@ async function submit() {
         <div v-for="move in moves" :key="move.id" class="flex flex-wrap items-center gap-3 border-t py-2">
             <strong>{{ move.domain }}</strong>{{ move.source }} → {{ move.target }} · {{ labels[move.step] }}
             {{ move.paused ? '· Sospeso' : '' }}
+            <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+                <template v-if="steps.includes(move.step)">
+                    <progress
+                        class="w-24 accent-mare-700"
+                        :aria-label="'Fasi completate per ' + move.domain"
+                        :max="steps.length - 1"
+                        :value="steps.indexOf(move.step)"
+                    />
+                    <span>{{ steps.indexOf(move.step) }}/{{ steps.length - 1 }} fasi concluse</span>
+                </template>
+                <span>Durata {{ seconds.format(move.elapsedMs / 1000) }} s</span>
+                <span v-if="move.archiveBytes" :title="move.archiveBytes + ' byte'"
+                    >Archivio {{ seconds.format(move.archiveBytes / 1048576) }} MiB</span
+                >
+                <span v-else-if="move.estimateMiB">Stima origine {{ move.estimateMiB }} MiB</span>
+                <span v-else>Dimensione non disponibile</span>
+            </div>
             <Button
                 v-if="move.paused"
                 size="sm"

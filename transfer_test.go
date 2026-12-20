@@ -253,6 +253,9 @@ func TestTransferNodes(t *testing.T) {
 			t.Fatalf("trasferimento %v", rows)
 		}
 		if rows[0].Step == "done" {
+			if rows[0].ArchiveBytes <= 0 || rows[0].EstimateMiB <= 0 || rows[0].ElapsedMS <= 0 {
+				t.Fatal("metriche mancanti", rows[0])
+			}
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -300,6 +303,9 @@ func TestTransferNodes(t *testing.T) {
 			t.Fatalf("rientro %v", rows)
 		}
 		if rows[0].Step == "done" {
+			if rows[0].ArchiveBytes <= 0 || rows[0].EstimateMiB <= 0 || rows[0].ElapsedMS <= 0 {
+				t.Fatal("metriche mancanti", rows[0])
+			}
 			break
 		}
 		time.Sleep(100 * time.Millisecond)

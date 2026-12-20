@@ -54,6 +54,7 @@ var registryMigrations = []string{
  CREATE UNIQUE INDEX managed_transfer_pending ON public.managed_transfers(domain) WHERE step<>'done';`,
 	`CREATE TABLE public.managed_retained(operation text PRIMARY KEY REFERENCES public.managed_operations(operation),resource text UNIQUE NOT NULL,record jsonb NOT NULL,retained_at timestamptz NOT NULL DEFAULT now());
  CREATE INDEX managed_retained_domain ON public.managed_retained((record->>'domain'));`,
+	`ALTER TABLE public.managed_transfers ADD COLUMN estimate_mib bigint NOT NULL DEFAULT 0, ADD COLUMN archive_bytes bigint NOT NULL DEFAULT 0;`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {
@@ -84,7 +85,7 @@ func (n *Network) migrateRegistry(ctx context.Context, user string) error {
 		if _, err := tx.Exec(ctx, `UPDATE public.managed_nodes SET release=$1,db_budget=$2,max_shops=$3,last_seen=now() WHERE id='local'`, n.release, n.limits.budget, n.limits.stores); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "UPDATE public.managed_transfers SET paused=true WHERE step<>'done' AND NOT paused"); err != nil {
+		if _, err := tx.Exec(ctx, "UPDATE public.managed_transfers SET paused=true,updated_at=now() WHERE step<>'done' AND NOT paused"); err != nil {
 			return err
 		}
 		reader := pgx.Identifier{user}.Sanitize()

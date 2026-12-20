@@ -393,3 +393,13 @@ Il pulsante Aggiorna resta disponibile per rileggere operazioni avviate altrove.
 Prima di registrare il completamento il coordinatore richiede un inventario
 ai nodi remoti coinvolti. Se una sonda fallisce il trasferimento già verificato
 rimane valido e la sonda periodica riallinea l'inventario.
+
+### Avanzamento e durata
+
+La migrazione 16 del registro conserva la stima iniziale in MiB e il numero
+di byte dell'archivio esportato dal nodo, mostrato anche in MiB. Le vecchie
+operazioni possono avere dimensione sconosciuta. La barra avanza per fasi
+concluse su otto, senza stimare il tempo residuo o la percentuale di byte
+in transito. La durata è calcolata dall'orologio PostgreSQL del centrale
+dall'avvio fino all'ultimo arresto o al completamento. Dopo la ripresa
+comprende le pause. Il fermo effettivo della vetrina può essere più breve.
