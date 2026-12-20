@@ -316,3 +316,158 @@ coordinato dei due nodi e dei registri SaaS fino alla migrazione 19.
   aprire una porta locale. Superati go test ./internal/shops -count=1
   con accesso locale e go vet ./internal/shops. Nessuna nuova migrazione.
   Le correzioni richiedono una nuova attivazione per la prova sulla 8000.
+
+## Preview 218 · 20 dicembre 2026 · orari italiani
+
+### Ripristino del secondo nodo sulla 217
+
+- Alle 12:53:40,030 CET lo storico ha registrato il salvataggio di
+  rp-node2. Il PUT si è concluso con HTTP 200 alle 12:53:40,033 e la
+  richiesta del suggerimento con HTTP 200 alle 12:53:40,409. Differenza
+  di circa 376 ms fra le risposte del server.
+- Senza ricaricare la scheda, entrambi i nodi risultavano operativi.
+  Il registro conferma active, zero domini e zero avvisi su rp-node2.
+  La distribuzione 2 e 0 ha prodotto il suggerimento di spostare
+  collaudo-vps.localhost dal centrale a rp-node2 (circa 14 MiB).
+  Sei operazioni concluse, nessuna nuova operazione avviata dal suggerimento.
+
+### Aggiornamento coordinato
+
+- Pacchetto preview 0.4.0-dev.218, commit 1881acf pulito, Linux arm64,
+  377 file. Verifiche del feed e preparazione firmata su entrambe le VM.
+- A servizi applicativi fermi, configurazione, riferimento alla 217 e
+  archivi locali in snapshots/pre218 su ciascuna VM. Sei dump in
+  /tmp/rp-shop-pre218 del container global_postgres e quattro dump
+  in snapshots/pre218 di rp-node2. Verificati gli indici con pg_restore -l.
+  I dump del container sono temporanei. Nessun ripristino di prova.
+- Aggiornati agente e release su rp-node2. Attivazione centrale con
+  shop-release-dev e --skip-local-backup dopo i salvataggi separati.
+  Stato fenced=false. Nove servizi rp-shop attivi, processo SSR nella
+  directory 218. SHA-256 dei due eseguibili attivi uguale al manifesto
+  06c9153d8ad81c5f52cc616e85331e3d0d4144939ee99dfec8b35eeaaf19601b.
+  HTTP 200 sulla readiness della 8000 per centrale e due negozi.
+  Registri a 19 e 137 migrazioni applicative su entrambi i nodi.
+
+### Prova delle due correzioni
+
+- Superati entrambi i test di tests/network-nodes.test.mjs. Verificati
+  anche in Chrome i componenti Vue NetworkNodes, NodeArchives e
+  NetworkMediaSpace compilati dal medesimo commit con una pagina di
+  prova su loopback, dati e risposte sintetici. Il server temporaneo
+  è stato arrestato dopo la prova.
+- Da 2 e 0 a 1 e 1, entrambi i nodi e il riepilogo dello spazio media
+  hanno mostrato «1 negozio». Al completamento simulato, senza chiudere
+  le sezioni, l'origine è passata da tre a quattro copie mostrando la
+  generazione 7. La destinazione è rimasta a tre. Il log delle letture
+  conferma due richieste iniziali e una successiva solo per l'origine.
+- Sulla 8000, dopo il caricamento della 218, confermati entrambi i nodi
+  operativi a canone zero, nessun avviso e la proposta da circa 14 MiB
+  per il solo negozio di prova. Inventari aperti, tre copie locali
+  (42,15 MiB) e tre remote (42,34 MiB). Generazione 7 sul centrale,
+  negozio1 invariato in generazione 1. Prima della prova due sessioni,
+  nessun prodotto, ordine, tentativo di pagamento o job in jobs.
+  L'impronta delle altre 115 tabelle coincide con quella della 217.
+
+### Esito della prova reale sulla 8000
+
+Entrambe le correzioni sono state verificate in Chrome sulla 218 con un
+trasferimento effettivo fra le due VM. La verifica è avvenuta nella stessa
+scheda, senza ricaricarla né chiudere e riaprire gli elenchi delle copie.
+
+| Controllo | Prima | Dopo |
+| --- | --- | --- |
+| Nodo locale | 2 negozi | 1 negozio |
+| rp-node2 | 0 negozi | 1 negozio |
+| Spazio media dei negozi | 2 negozi | 1 negozio |
+| Copie locali | 3 · 42,15 MiB | 4 · 56,10 MiB |
+| Copie su rp-node2 | 3 · 42,34 MiB | 3 · 42,34 MiB |
+
+- Il 20 dicembre 2026 dalle 12:57:56,870 alle 12:57:58,808 CET il
+  trasferimento di collaudo-vps.localhost da local a rp-node2 ha completato
+  8/8 fasi senza pause. Durata registrata 1,938 s, arrotondata a 1,94 s
+  nel pannello. Archivio trasmesso di 993792 byte. Il registro conta sette
+  trasferimenti conclusi e nessuno pendente.
+- Il journal mostra il POST 202 e le risposte HTTP 200 del pannello alle
+  12:57:58,805 e 12:58:00,809, distanti circa 2,005 s. La prima precede
+  di pochi millisecondi la fine del trasferimento. Alla seconda seguono
+  la risposta dell'inventario alle 12:58:00,848 e quella del suggerimento
+  alle 12:58:00,850. Il pannello non propone altri spostamenti con un
+  negozio per nodo. Entrambi operativi senza avvisi.
+- La nuova copia locale della generazione 7 occupa 13,95 MiB e scade
+  il 19 gennaio 2027 alle 12:57:58. Verificati directory archiviata,
+  database da 14628531 byte e assenza della precedente directory attiva.
+  Tutti e sette i ruoli delle copie hanno il login disabilitato.
+- Confronto in UTC prima delle sonde HTTP. Su 116 tabelle l'unica
+  differenza è shop_sessions, da due righe a zero per l'invalidazione
+  prevista. L'impronta SHA-256 dei rapporti sulle altre 115 coincide
+  (ee4774536101fd77caec0c81d0a2c26f82e51f2b6692790f2bd96762caec86fd).
+  Il negozio di prova ha 137 migrazioni e zero prodotti, ordini, tentativi
+  di pagamento, job in jobs e file media.
+- Generazione 8 attiva su rp-node2 senza blocco. Registro e gateway
+  concordano. Per il dominio trasferito, HTTP 200 direttamente sul secondo
+  nodo e 421 sulla vecchia istanza. Home e readiness dei tre domini via
+  8000 rispondono 200. Negozio1 è rimasto locale in generazione 1 con
+  configuratore e catalogo centrale. Nessun ritorno avviato sulla 218.
+
+### Audit finale della 218
+
+Il 20 dicembre 2026 alle 13:00 CET è stata confermata la scelta di
+lasciare un negozio su ciascun nodo. L'audit ha usato controlli in lettura.
+Nessun trasferimento, riavvio, cambio di stato o eliminazione di copie.
+
+| Nodo operativo | Dominio | Generazione | Copie con login disabilitato |
+| --- | --- | ---: | ---: |
+| ubuntu (local) | negozio1.localhost | 1 | 4 su 4 |
+| rp-node2 | collaudo-vps.localhost | 8 | 3 su 3 |
+
+- Registro centrale, registri locali e mappa del gateway concordano.
+  Nessun blocco sui negozi. Sette trasferimenti conclusi, zero pendenti,
+  nessun avviso attivo e nessun suggerimento di spostamento. Le sette
+  copie appartengono tutte al dominio di collaudo.
+- Verificati nuovamente eseguibili e impronta della 218, stato fenced=false,
+  nove servizi rp-shop attivi, rp-node attivo e rp-fleet attivo su entrambe
+  le VM. Confermate le risposte HTTP documentate sopra. Nei journal di
+  rp-shop-web e rp-node dalle 12:55 al controllo non sono emersi HTTP 5xx
+  o messaggi level=ERROR. Nessuna sonda VPS fallita nel journal web.
+- A registro erano presenti 23 campioni per nodo, inclusi quelli della
+  217, con 20 valori CPU locali e 23 remoti. Ultimo intervallo alle 12:59.
+  La finestra osservata non permette di dimensionare VPS commerciali.
+- La scheda mostrava correttamente un negozio per nodo. Negozi creati (1)
+  e Spazio media (1 negozio) riguardano il solo registro locale. Il gestore
+  in handlers/admin/shops/shops.go passa Network.Panel() come stores e
+  interroga separatamente Nodes() per la rete. Non usare il conteggio
+  locale per calcolare il totale degli abbonamenti.
+- Superati 36 test JavaScript, npm run check, npm run types:check,
+  go test ./internal/shops -count=1 e go vet ./internal/shops. Il controllo
+  finale non ha ripetuto i test distruttivi o le prove di guasto.
+
+### Prossimi interventi proposti
+
+Le seguenti priorità sono proposte di sviluppo. Per ciascuna è indicato
+un risultato verificabile prima di passare alla successiva.
+
+1. **Elenco unico dei negozi.** Mostrare nodo, dominio, generazione, stato,
+   moduli, contratto, spazio e ora dell'ultima lettura. Con questa topologia
+   il totale deve restare due anche durante un trasferimento. Se una sonda
+   manca, mantenere il dominio visibile con stato da verificare.
+2. **Gestione remota dal centrale.** Iniziare con verifica servizi e accesso
+   in assistenza in una nuova scheda. Controllare proprietario, dominio,
+   nodo e generazione a ogni operazione. Una richiesta preparata prima
+   di un trasferimento deve essere rifiutata sul vecchio nodo.
+3. **Backup indipendenti e ripristino verificato.** Estendere gli strumenti
+   esistenti con copie fuori dal nodo, esiti visibili e prove periodiche in
+   rete isolata. Misurare anzianità dei dati recuperati e tempo per riaprire
+   il negozio. Verificare anche media, moduli e assegnazioni.
+4. **Rilevamento dei disservizi.** Confrontare dominio pubblico, risposta
+   applicativa, gateway e agente. Inviare un avviso e un rientro per incidente
+   anche a pannello chiuso. Provare separatamente il guasto del coordinatore
+   e quello del gateway, misurando la continuità delle vendite.
+5. **Capacità per negozio.** Raccogliere richieste, latenza, coda, spazio
+   e carico PostgreSQL attribuibili al dominio. Verificare con due negozi
+   di peso diverso che la proposta esponga motivo e margine residuo.
+   Lasciare l'avvio al proprietario.
+6. **Prova su infrastruttura separata.** Prima di ospitare clienti, misurare
+   il fermo fra due host indipendenti con un catalogo rappresentativo.
+   Simulare ordini e webhook di pagamento in modalità test durante la copia.
+   Verificare un solo ordine, un solo addebito di prova e nessuna scrittura
+   simultanea. L'eventuale acquisto di VPS resta una decisione separata.

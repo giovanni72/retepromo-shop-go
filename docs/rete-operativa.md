@@ -198,6 +198,15 @@ non impone un limite al numero di negozi. Lo stato amministrativo del nodo
 non costituisce una sonda di disponibilità. Non cambiare node_id a mano.
 Il processo locale carica solo le righe assegnate a local.
 
+Nella preview 218 **Infrastruttura** elenca i domini per nodo. Le sezioni
+**Negozi creati** e **Spazio media dei negozi** usano invece i negozi del
+registro locale. Con un negozio per nodo su due VPS, ciascuna di queste
+sezioni sul centrale mostra un solo negozio. Per trovare un dominio remoto
+apri **Domini sul nodo** sul VPS di destinazione. Prima di considerare un
+negozio mancante controlla anche l'ultima sonda e lo stato del trasferimento.
+Il [collaudo della 218](collaudi-multi-vps.md#audit-finale-della-218)
+riporta i controlli incrociati e le priorità proposte.
+
 ## Esecuzione locale e blocco persistente
 
 Il coordinatore riserva la capacità e affida creazione e ripristino a
@@ -320,7 +329,8 @@ dall'operazione e libera l'assegnazione fisica. Il vecchio registro rifiuta
 la ricreazione ordinaria di quel dominio. La copia precedente rimane privata.
 Non riutilizzare i dati retained_ per riprendere la vendita. Per rientrare
 trasferisci dal nodo attualmente attivo, includendo così le modifiche successive.
-Le copie e gli archivi non scadono automaticamente. Controlla lo spazio,
+Nel pannello le copie diventano eliminabili dopo 30 giorni. La scadenza
+non cancella i dati né libera spazio. Controlla lo spazio,
 includi registro, chiavi e media nei backup e definisci una politica di
 conservazione prima dell'uso su dati reali.
 

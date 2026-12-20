@@ -10,6 +10,15 @@ processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac)
 Lo stato può cambiare dopo ogni attivazione. Confronta il binario in
 esecuzione con il manifesto della release.
 
+## Collaudo multi-VPS sulla preview 218
+
+Il 20 dicembre 2026 la 218 (1881acf) ha sostituito la 217 su ubuntu
+e rp-node2. Il registro SaaS resta alla migrazione 19. Il
+[registro della 218](collaudi-multi-vps.md#preview-218--20-dicembre-2026--orari-italiani)
+riporta la prova isolata e il collaudo reale sulla 8000. Il singolare
+«1 negozio» e l'aggiornamento delle copie già aperte sono stati verificati
+durante il passaggio di collaudo-vps.localhost a rp-node2 (generazione 8).
+
 ## Collaudo multi-VPS sulla preview 217
 
 Il 20 dicembre 2026 la 217 è stata attivata su ubuntu e rp-node2.
