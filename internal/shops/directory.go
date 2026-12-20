@@ -59,7 +59,13 @@ func (n *Network) listings(ctx context.Context, stores []Store) []Listing {
 		}
 		n.mu.RLock()
 		if site := n.sites[s.Domain]; site != nil && n.stores[s.Domain].Reference == s.Reference {
-			l.Load = site.load
+			if site.load != nil && site.traffic != nil {
+				copy := *site.load
+				site.traffic.mu.Lock()
+				copy.trafficWindow = site.traffic.window
+				site.traffic.mu.Unlock()
+				l.Load = &copy
+			}
 		}
 		n.mu.RUnlock()
 		list = append(list, l)

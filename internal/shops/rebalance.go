@@ -3,6 +3,7 @@ package shops
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -25,6 +26,9 @@ type placementPair struct {
 }
 
 func (limits thresholds) pairs(nodes []Node) []placementPair {
+	return limits.weightedPairs(nodes, nil)
+}
+func (limits thresholds) weightedPairs(nodes []Node, loads workloads) []placementPair {
 	var pairs []placementPair
 	for _, a := range nodes {
 		if !a.Online || a.Shops == 0 {
@@ -52,6 +56,10 @@ func (limits thresholds) pairs(nodes []Node) []placementPair {
 			after := float64(a.Shops-1)/x - float64(b.Shops)/y
 			gain := before - math.Abs(after)
 			if priority == 0 && gain <= 1e-9 {
+				if a.Shops < 2 || a.Shops < b.Shops-1 || len(loads.improvement(a, b)) == 0 {
+					continue
+				}
+				pairs = append(pairs, placementPair{a, b, priority, 0, "Riduzione dello squilibrio di carico"})
 				continue
 			}
 			pairs = append(pairs, placementPair{a, b, priority, gain, reason})
@@ -91,9 +99,14 @@ func (n *Network) Suggest(ctx context.Context) (*Suggestion, error) {
 		}
 		slices.Sort(nodes[i].Domains)
 	}
+	list, err := n.Directory(ctx)
+	if err != nil {
+		return nil, err
+	}
+	loads := recentLoads(list, time.Now())
 	// Inspect walks private storage, so bound the work per panel refresh.
 	attempts := 0
-	for _, pair := range n.thresholds.pairs(nodes) {
+	for _, pair := range n.thresholds.weightedPairs(nodes, loads) {
 		a, ea := n.peer(pair.from.ID)
 		b, eb := n.peer(pair.to.ID)
 		if ea != nil || eb != nil || !n.gateway.Has(pair.from.ID) || !n.gateway.Has(pair.to.ID) {
@@ -104,8 +117,13 @@ func (n *Network) Suggest(ctx context.Context) (*Suggestion, error) {
 			continue
 		}
 		offset := int(time.Now().Unix()/60) % len(domains)
-		for i := range domains {
-			d := domains[(offset+i)%len(domains)]
+		ordered := append(slices.Clone(domains[offset:]), domains[:offset]...)
+		gains := loads.improvement(pair.from, pair.to)
+		slices.SortStableFunc(ordered, func(a, b string) int { return cmp.Compare(gains[b], gains[a]) })
+		for _, d := range ordered {
+			if pair.priority == 0 && gains != nil && gains[d] <= 0 {
+				continue
+			}
 			if attempts >= 5 || ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
@@ -127,8 +145,61 @@ func (n *Network) Suggest(ctx context.Context) (*Suggestion, error) {
 			if len(n.thresholds.alerts(projected)) > 0 || n.gateway.Check(ctx, d, pair.to.ID) != nil {
 				continue
 			}
-			return &Suggestion{d, pair.from.ID, pair.to.ID, pair.reason, src.SizeMiB}, nil
+			reason := fmt.Sprintf("%s · %d MiB liberi stimati dopo lo spostamento", pair.reason, projected.FreeMiB)
+			if gains[d] > 0 {
+				reason += fmt.Sprintf(" · divario di carico ridotto di %.0f punti", gains[d])
+			}
+			return &Suggestion{d, pair.from.ID, pair.to.ID, reason, src.SizeMiB}, nil
 		}
 	}
 	return nil, ctx.Err()
+}
+
+type workloads map[string]map[string]float64
+
+func recentLoads(rows []Listing, now time.Time) workloads {
+	result := workloads{}
+	for _, r := range rows {
+		s := r.Load
+		if r.Stale || r.Moving || s == nil || s.At.After(now) || now.Sub(s.At) > 3*time.Minute || s.End.After(now) || now.Sub(s.End) > 90*time.Second {
+			continue
+		}
+		if result[r.Node] == nil {
+			result[r.Node] = map[string]float64{}
+		}
+		var storage float64
+		if r.Space != nil {
+			storage = float64(r.Space.Used)
+		}
+		result[r.Node][r.Domain] = float64(s.Requests)*(1+min(2., float64(s.P95)/500000)) + 5*float64(s.Rejected) + float64(s.Jobs) + 20*float64(s.Imports) + float64(s.Orders)/24 + (storage+float64(s.Database))/(1<<30)
+	}
+	return result
+}
+
+// A nil result preserves count-based placement when samples are missing or quiet.
+func (w workloads) improvement(a, b Node) map[string]float64 {
+	sum := func(n Node) (float64, bool) {
+		var total float64
+		for _, domain := range n.Domains {
+			value, ok := w[n.ID][domain]
+			if !ok {
+				return 0, false
+			}
+			total += value
+		}
+		return total, true
+	}
+	x, ok := sum(a)
+	y, ready := sum(b)
+	if !ok || !ready || x+y < 30 {
+		return nil
+	}
+	gains := map[string]float64{}
+	for _, domain := range a.Domains {
+		gain := x - y - math.Abs(x-y-2*w[a.ID][domain])
+		if gain >= .15*(x+y) {
+			gains[domain] = gain
+		}
+	}
+	return gains
 }

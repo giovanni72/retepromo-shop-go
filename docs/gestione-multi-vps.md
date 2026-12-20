@@ -141,3 +141,34 @@ poi il trasferimento sospeso è ripreso dopo il riavvio. Questo test non
 garantisce la raggiungibilità pubblica se cade il gateway. Nessun arresto
 del DB della preview, nessun invio esterno. TLS e saturazione PostgreSQL
 sono stati simulati nel test Python.
+
+## 5. Capacità per singolo negozio
+
+In elenco il traffico è l'ultima finestra di 30 secondi, il P95 usa
+fino a 2048 osservazioni. Una query per negozio ogni minuto sul pool
+di gestione (timeout 2 s) misura dimensione PostgreSQL, connessioni
+inclusa la sonda, ordini e lavori falliti nelle 24 ore, coda e import
+in corso o accodati. CPU e RAM sono condivise e restano a livello VPS.
+
+La proposta è manuale. A parità di priorità vengono prima i negozi
+che riducono di più il divario di carico in valore assoluto. Punteggio
+indicativo per negozio, da tarare con dati reali
+
+```text
+richieste × (1 + min(2, P95 in ms / 500)) + 5 × rifiuti
++ lavori + 20 × import + ordini / 24 + GiB di database e media
+```
+
+Per una proposta basata sul solo carico servono almeno due negozi
+sull'origine, almeno 30 punti complessivi, miglioramento del 15% sul
+totale e campioni completi (90 s traffico, 180 s SQL). In mancanza
+restano le regole di capacità e conteggio. Svuotamento e allarmi
+mantengono la precedenza. Il margine in MiB è la stima a regime
+dopo la copia. Resta necessario spazio triplo per il trasferimento.
+
+Audit. A parità di numero, pesi 80+30 contro 20+15, il negozio da 30
+riduce il divario da 75 a 15. Quello da 80 lo aumenterebbe a 85.
+Verificati campioni scaduti o mancanti, dominio in movimento, passaggio
+JSON e assenza di suggerimento per il solo carico con un negozio per nodo.
+Superati test di piazzamento, 36 test JS, check, types:check e build SSR.
+Superati anche go test ./..., go vet ./... e scripts/test-transfer.sh con cluster isolati.

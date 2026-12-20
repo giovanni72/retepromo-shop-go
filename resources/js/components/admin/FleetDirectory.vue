@@ -22,6 +22,19 @@ type Row = {
     revision: number;
     commercial: string;
     space: { used: number; limit: number } | null;
+    load?: {
+        at: string;
+        end: string;
+        requests: number;
+        rejected: number;
+        p95: number;
+        orders: number;
+        imports: number;
+        database: number;
+        connections: number;
+        jobs: number;
+        failed: number;
+    } | null;
     backup: string | null;
     seen: string;
     stale: boolean;
@@ -124,6 +137,17 @@ const date = (v: string | null) => (v && !v.startsWith('0001') ? new Date(v).toL
                     {{ r.space?.limit ? 'su ' + mib(r.space.limit) : '' }}
                 </p>
                 <p>Ultimo backup locale {{ date(r.backup) }}<br />Lettura {{ date(r.seen) }}</p>
+            </div>
+            <div v-if="r.load" class="mt-2 text-sm text-zinc-600">
+                <p v-if="!r.load.end.startsWith('0001')">
+                    Traffico in 30 s · {{ r.load.requests }} richieste · {{ r.load.rejected }} rifiutate · P95
+                    {{ r.load.requests ? (r.load.p95 / 1000).toFixed(1) + ' ms' : '—' }} · {{ date(r.load.end) }}
+                </p>
+                <p>
+                    Database {{ mib(r.load.database) }} · {{ r.load.connections }} connessioni ·
+                    {{ r.load.jobs }} lavori in coda · {{ r.load.imports }} importazioni · Ultime 24 ore ·
+                    {{ r.load.orders }} ordini e {{ r.load.failed }} lavori falliti · {{ date(r.load.at) }}
+                </p>
             </div>
             <RemoteShop
                 v-if="!error && !r.stale && !r.moving && r.node !== 'local' && r.reference"

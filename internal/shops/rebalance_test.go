@@ -1,6 +1,10 @@
 package shops
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+	"time"
+)
 
 func TestPlacementPairs(t *testing.T) {
 	limits := thresholds{85, 85, 85, 90}
@@ -58,5 +62,45 @@ func TestCompatibleMove(t *testing.T) {
 	dst.Packages = nil
 	if compatibleMove(src, dst) {
 		t.Fatal("modulo assente")
+	}
+}
+
+func TestWeightedPlacement(t *testing.T) {
+	a := Node{ID: "a", Domains: []string{"big", "small"}, Shops: 2, Online: true, Status: "active"}
+	b := Node{ID: "b", Domains: []string{"one", "two"}, Shops: 2, Online: true, Status: "active"}
+	loads := workloads{"a": {"big": 80, "small": 30}, "b": {"one": 20, "two": 15}}
+	limits := thresholds{85, 85, 85, 90}
+	pairs := limits.weightedPairs([]Node{a, b}, loads)
+	if len(pairs) != 1 || pairs[0].from.ID != "a" || loads.improvement(a, b)["small"] != 60 || loads.improvement(a, b)["big"] != 0 {
+		t.Fatal(pairs)
+	}
+	delete(loads["b"], "one")
+	if len(limits.weightedPairs([]Node{a, b}, loads)) != 0 {
+		t.Fatal("campione incompleto")
+	}
+	a.Shops, b.Shops = 1, 1
+	a.Domains, b.Domains = []string{"big"}, []string{"two"}
+	if len(limits.weightedPairs([]Node{a, b}, loads)) != 0 {
+		t.Fatal("un negozio per nodo")
+	}
+}
+
+func TestRecentLoads(t *testing.T) {
+	now := time.Now()
+	s := ShopLoad{At: now, trafficWindow: trafficWindow{End: now, Requests: 10, Rejected: 2, P95: 500000}, Imports: 1, Orders: 24, Jobs: 2, Database: 1 << 30}
+	data, err := json.Marshal([]Listing{{Domain: "test", Node: "n", Load: &s}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []Listing
+	if err = json.Unmarshal(data, &rows); err != nil {
+		t.Fatal(err)
+	}
+	if recentLoads(rows, now)["n"]["test"] != 54 || len(recentLoads(rows, now.Add(91*time.Second))) != 0 {
+		t.Fatal(string(data))
+	}
+	rows[0].Moving = true
+	if len(recentLoads(rows, now)) != 0 {
+		t.Fatal("trasferimento in corso")
 	}
 }

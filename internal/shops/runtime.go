@@ -161,6 +161,7 @@ func (u *poolUsage) add(pools Pools) {
 type Pools map[string]*sql.DB
 
 type traffic struct {
+	window                                    trafficWindow
 	renderer                                  *Renderer
 	samples                                   [2048]int64
 	slots                                     chan struct{}
@@ -269,6 +270,9 @@ func (t *traffic) report(host string, pools Pools, child map[string]sql.DBStats)
 	for name, s := range child {
 		addPool(name, s)
 	}
+	t.mu.Lock()
+	t.window = trafficWindow{time.Now(), count, denied, p95}
+	t.mu.Unlock()
 	slog.Log(context.Background(), trafficLevel(denied, fallbacks, len(samples), p95), "SaaS traffic", args...)
 }
 
