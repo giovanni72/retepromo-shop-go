@@ -121,11 +121,11 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	nodes, err := svc.Network.Nodes(r)
+	moves, err := svc.Network.Moves(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	moves, err := svc.Network.Moves(r)
+	nodes, err := svc.Network.Nodes(r)
 	if err != nil {
 		return web.Fail(err)
 	}

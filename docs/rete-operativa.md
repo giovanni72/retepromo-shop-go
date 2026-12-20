@@ -383,3 +383,13 @@ backup indipendente. Pianifica una revisione settimanale su ogni VPS.
   del record vengono rimossi. Archivio condiviso e backup restano separati.
 
 La pulizia è manuale e non si attiva con l'aggiornamento dell'applicazione.
+
+### Aggiornamento durante lo spostamento
+
+Il pannello rilegge nodi, trasferimenti e negozi ogni due secondi mentre
+ci sono operazioni in corso. Sospende le richieste automatiche nella scheda
+nascosta, evita richieste sovrapposte e si ferma a completamento o sospensione.
+Il pulsante Aggiorna resta disponibile per rileggere operazioni avviate altrove.
+Prima di registrare il completamento il coordinatore richiede un inventario
+ai nodi remoti coinvolti. Se una sonda fallisce il trasferimento già verificato
+rimane valido e la sonda periodica riallinea l'inventario.

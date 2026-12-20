@@ -257,6 +257,18 @@ func TestTransferNodes(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	inventory := func(expected bool) {
+		t.Helper()
+		nodes, err := a.Nodes(ctx)
+		check(err)
+		for _, node := range nodes {
+			if node.ID == "second" && slices.Contains(node.Domains, "other.test") == expected {
+				return
+			}
+		}
+		t.Fatal("inventario remoto non aggiornato al completamento")
+	}
+	inventory(true)
 	if router.fail.Load() {
 		t.Fatal("guasto non simulato")
 	}
@@ -292,6 +304,7 @@ func TestTransferNodes(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	inventory(false)
 	if fixture("SOURCE", false, false) != updated {
 		t.Fatal("dati diversi al ritorno")
 	}

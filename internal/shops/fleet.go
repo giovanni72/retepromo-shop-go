@@ -207,6 +207,17 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 				return ErrNode
 			}
 			_, e = call(a, "retain")
+			if e == nil {
+				// Refresh the inventory before publishing completion. A failed
+				// observation must not undo an already completed transfer.
+				for _, peer := range []Remote{a, b} {
+					if peer.Alias != "" {
+						probe, cancel := context.WithTimeout(ctx, 5*time.Second)
+						_ = n.probe(probe, peer)
+						cancel()
+					}
+				}
+			}
 			next = "done"
 		default:
 			return ErrNode

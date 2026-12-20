@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { jsonRequest } from '../../types/requests';
 import Card from '../Card.vue';
@@ -47,8 +47,29 @@ function edit(n: NodeInfo, domain = '') {
     draft.value = { source: n.id, target: '', domain, id: '', status: n.status, cents: n.monthlyCents };
     action.value = domain ? 'move' : 'node';
 }
+const refreshing = ref(false);
+const pending = ref(false);
+const tracking = computed(() => pending.value || props.moves.some((m) => !m.paused && m.step !== 'done'));
+let timer: number | undefined;
+onMounted(() => {
+    timer = window.setInterval(() => {
+        if (tracking.value && !document.hidden && !saving.value) refresh();
+    }, 2000);
+});
+onUnmounted(() => window.clearInterval(timer));
 function refresh() {
-    router.reload({ only: ['nodes', 'moves', 'stores'] });
+    if (refreshing.value) return;
+    refreshing.value = true;
+    const submitted = pending.value;
+    router.reload({
+        only: ['nodes', 'moves', 'stores'],
+        onSuccess: () => {
+            if (submitted) pending.value = false;
+        },
+        onFinish: () => {
+            refreshing.value = false;
+        },
+    });
 }
 async function submit() {
     saving.value = true;
@@ -83,6 +104,7 @@ async function submit() {
                 Domain: d.domain,
                 Password: password.value,
             });
+        pending.value = true;
         action.value = undefined;
         refresh();
     } catch (e) {
@@ -97,7 +119,8 @@ async function submit() {
     <Card title="Infrastruttura" icon="list" class="text-sm">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p>{{ nodes.length }} nodi · Canoni registrati {{ euro(total) }}/mese</p>
-            <Button variant="secondary" size="sm" @click="refresh">Aggiorna</Button>
+            <span v-if="tracking" role="status">Aggiornamento automatico ogni 2 secondi</span>
+            <Button variant="secondary" size="sm" :disabled="refreshing" @click="refresh">Aggiorna</Button>
         </div>
         <p role="status" v-if="notice">{{ notice }}</p>
         <div v-for="node in nodes" :key="node.id" class="border-t border-zinc-200 py-3">
@@ -217,7 +240,7 @@ async function submit() {
             /></label>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div class="flex gap-2">
-                <button type="submit" class="rounded bg-mare-800 px-3 py-2 text-white" :disabled="saving">
+                <button type="submit" class="rounded bg-mare-800 px-3 py-2 text-white" :disabled="saving || refreshing">
                     {{
                         action === 'update'
                             ? approval
