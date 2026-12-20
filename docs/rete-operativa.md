@@ -443,3 +443,20 @@ pendenti. L'agente ricontrolla dominio, risorsa e scadenza prima di eliminare.
 Il registro conserva la riserva del dominio e lo storico del centrale annota
 il completamento. In caso di timeout rileggi l'inventario sul nodo.
 Usa agenti aggiornati su entrambi i lati. La procedura CLI rimane disponibile.
+
+### Guasti tra due VM OrbStack
+
+Da macOS ARM64 esegui `bash scripts/test-orb-fault.sh` con le VM Ubuntu
+24.04 ubuntu e rp-node2 attive, OpenSSH client e PostgreSQL 17 su rp-node2.
+Lo script usa una directory privata temporanea condivisa, copia gli strumenti
+PostgreSQL e libpq in due ambienti effimeri ed esegue un cluster per VM
+su loopback e porta dinamica. L'agente accetta esclusivamente la chiave di
+prova sul listener SSH temporaneo all'indirizzo privato della seconda VM.
+Non usa gli alias, i database o il gateway della preview.
+
+Il test interrompe il canale SSH dopo i primi 4096 byte della copia,
+riprende, simula il fallimento del cambio di rotta e riprende ancora.
+Verifica le istanze inattive durante entrambi i blocchi, una sola attiva
+a completamento, il ritorno alla generazione 3 e il file originale.
+La ripresa è comandata dal test. Non spegne le VM e non misura il downtime
+di produzione. Il test di Nginx è separato.

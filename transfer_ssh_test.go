@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -14,7 +17,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// Run the real OpenSSH client and forced command against a loopback-only
+// Run the real OpenSSH client and forced command against an isolated
 // session server. The test never reads the operator's aliases or credentials.
 func transferSSH(t *testing.T, socket string) {
 	t.Helper()
@@ -23,6 +26,14 @@ func transferSSH(t *testing.T, socket string) {
 		t.Fatal(e)
 	}
 	dir := t.TempDir()
+	hostIP := "127.0.0.1"
+	if shared := os.Getenv("ORB_FAULT_DIR"); shared != "" {
+		dir = shared
+		hostIP = os.Getenv("ORB_FAULT_IP")
+		if !net.ParseIP(hostIP).IsPrivate() {
+			t.Fatal("IP privato richiesto")
+		}
+	}
 	write := func(name string, data []byte, mode os.FileMode) string {
 		path := filepath.Join(dir, name)
 		if e := os.WriteFile(path, data, mode); e != nil {
@@ -48,14 +59,14 @@ func transferSSH(t *testing.T, socket string) {
 		t.Fatal(e)
 	}
 	identity := write("identity", pem.EncodeToMemory(block), 0600)
-	listener, e := net.Listen("tcp4", "127.0.0.1:0")
+	listener, e := net.Listen("tcp4", hostIP+":0")
 	if e != nil {
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { listener.Close() })
 	port := listener.Addr().(*net.TCPAddr).Port
-	known := write("hosts", []byte(fmt.Sprintf("[127.0.0.1]:%d %s", port, ssh.MarshalAuthorizedKey(host.PublicKey()))), 0600)
-	config := write("config", []byte(fmt.Sprintf("Host second\n HostName 127.0.0.1\n Port %d\n IdentitiesOnly yes\n IdentityAgent none\n IdentityFile %q\n UserKnownHostsFile %q\n GlobalKnownHostsFile /dev/null\n", port, identity, known)), 0600)
+	known := write("hosts", []byte(fmt.Sprintf("[%s]:%d %s", hostIP, port, ssh.MarshalAuthorizedKey(host.PublicKey()))), 0600)
+	config := write("config", []byte(fmt.Sprintf("Host second\n HostName %s\n Port %d\n IdentitiesOnly yes\n IdentityAgent none\n IdentityFile %q\n UserKnownHostsFile %q\n GlobalKnownHostsFile /dev/null\n", hostIP, port, identity, known)), 0600)
 	write("ssh", []byte("#!/bin/sh\nexec \"$TEST_OPENSSH\" -F \"$TEST_CONFIG\" \"$@\"\n"), 0700)
 	t.Setenv("TEST_OPENSSH", bin)
 	t.Setenv("TEST_CONFIG", config)
@@ -99,6 +110,20 @@ func transferSSH(t *testing.T, socket string) {
 						req.Reply(true, nil)
 						cmd := exec.Command(command, socket)
 						cmd.Stdin, cmd.Stdout = ch, ch
+						if os.Getenv("ORB_FAULT_DIR") != "" {
+							reader := bufio.NewReader(ch)
+							line, err := reader.ReadBytes('\n')
+							if err != nil {
+								ch.Close()
+								return
+							}
+							if bytes.Contains(line, []byte(`"Action":"stage"`)) && os.Rename(filepath.Join(dir, "disconnect"), filepath.Join(dir, "interrupted")) == nil {
+								_, _ = io.CopyN(io.Discard, reader, 4096)
+								ch.Close()
+								return
+							}
+							cmd.Stdin = io.MultiReader(bytes.NewReader(line), reader)
+						}
 						var code uint32
 						if cmd.Run() != nil {
 							code = 1
