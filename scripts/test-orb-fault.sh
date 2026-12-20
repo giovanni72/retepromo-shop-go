@@ -2,6 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
+[[ $# -le 1 ]] || exit 2
+case "${1:-}" in
+ ""|--large) ;;
+ *) echo "Uso: bash scripts/test-orb-fault.sh [--large]" >&2; exit 2 ;;
+esac
 work=$(mktemp -d /private/tmp/rp-fault.XXXXXXXX)
 target=
 cleanup(){
@@ -18,6 +23,7 @@ orb -m rp-node2 bash -ec 'cd /usr; tar --exclude=bitcode -cf "$1/pg.tar" lib/pos
 cat >"$work/node.sh" <<'NODE'
 set -euo pipefail
 umask 077
+export ORB_MODE="$3"
 export ORB_FAULT_DIR="$1" ORB_SIDE="$2" NETWORK_TEST_AGENT="$1/shop-node"
 tmp=$(mktemp -d)
 cd "$tmp"
@@ -47,7 +53,7 @@ export ORB_PROVISION="postgres://move_provision:$password@127.0.0.1:$port/shop_n
 export ORB_FAULT_IP=$(hostname -I | awk '{print $1}')
 "$1/network.test" -test.run '^TestOrbFault$' -test.v
 NODE
-orb -m rp-node2 bash "$mount/node.sh" "$mount" target &
+orb -m rp-node2 bash "$mount/node.sh" "$mount" target "${1:-fault}" &
 target=$!
 for i in {1..120}; do
  if [[ -f "$work/ready" ]]; then break; fi
@@ -55,7 +61,7 @@ for i in {1..120}; do
  sleep 0.25
 done
 test -f "$work/ready"
-orb -m ubuntu bash "$mount/node.sh" "$mount" source
+orb -m ubuntu bash "$mount/node.sh" "$mount" source "${1:-fault}"
 touch "$work/stop"
 wait "$target"
 target=

@@ -1,0 +1,80 @@
+# Registro dei collaudi multi-VPS
+
+Le prove del 20 dicembre 2026 riguardano il laboratorio OrbStack e i test
+automatici. Per le istruzioni di esercizio consulta la [guida operativa](rete-operativa.md).
+Nessun VPS Aruba è stato acquistato. I risultati locali non dimensionano
+un VPS commerciale.
+
+## Preview 215 e 216 sulla porta 8000
+
+- Centrale ubuntu e agente rp-node2, PostgreSQL 17 separati. Risolto un
+  conflitto temporaneo sulla porta 5432 spostando il secondo cluster su
+  15437 e selezionando i client 17. Nginx restituiva 502 con il certificato
+  generico per localhost. Aggiunti i nomi espliciti ai certificati locali.
+- Sulla 215 il pannello richiedeva Aggiorna per vedere il completamento.
+  Sulla 216 (686f568) backup locali prima del cambio, registri aggiornati
+  da 15 a 17, 137 migrazioni applicative. La vecchia scheda del pannello
+  non rispondeva al primo tentativo. Prova completata in una scheda dedicata.
+- Solo collaudo-vps.localhost, senza moduli, prodotti e ordini. La prima
+  conferma di andata non risultava nei log. Verificata l'assenza di
+  operazioni nuove prima dell'invio dal modulo compilato.
+  Tempi delle operazioni da PostgreSQL, non misure di indisponibilità.
+
+| Versione | Andata | Ritorno | Archivio andata | Archivio ritorno |
+| --- | ---: | ---: | ---: | ---: |
+| 215 | 1,77 s | 1,65 s | non misurato | non misurato |
+| 216 | 1,92 s | 1,80 s | 993280 byte | 988160 byte |
+
+Il pannello della 216 ha raggiunto 8/8 senza aggiornamento manuale.
+Intervalli osservati di 2,02 e 2,01 secondi. Operazioni troppo rapide
+per osservare ogni fase intermedia. Confermati HTTP 200 sulla destinazione
+e 421 sulla vecchia istanza, negozio1 invariato. Le impronte SQL confrontate
+coincidono dopo normalizzazione UTC, tranne le sessioni invalidate.
+Generazione 5 attiva, quattro copie sigillate con login disabilitato,
+due per nodo. Nessuna scaduta a 7 o 30 giorni. Nessuna eliminazione.
+Le VM condividono risorse fisiche. Non sommare lo spazio mostrato.
+
+## Prove automatiche precedenti
+
+Con due PostgreSQL 17 effimeri il test di trasferimento ha verificato
+100 prodotti, un PNG privato, una foto condivisa, 10 clienti e 10 ordini
+sintetici, giacenza modificata sul secondo nodo, configuratore e catalogo
+centrale. Verificati anche la ripresa dopo errore del gateway simulato,
+il riavvio del coordinatore e la pulizia di una copia invecchiata di 31 giorni.
+Il percorso privato della copia è stato vincolato alla ripresa della pulizia.
+Il feed è stato provato separatamente nella suite della rete.
+
+## Fase 1 · Gestione delle copie (8a27766)
+
+Inventario su richiesta dal centrale, scadenza a 30 giorni, verifica della
+copia attiva e conferma del proprietario. L'audit ha aggiunto un blocco
+per dominio condiviso con l'avvio dei trasferimenti. Superati i test SSH,
+lettura HTTP, rifiuto password errata, nodo sbagliato, copia recente,
+operazione concorrente ed eliminazione isolata su database temporaneo.
+Superati controllo TypeScript, lint dei componenti e build SSR.
+
+## Fase 2 · Guasti sulle due VM (097d646)
+
+La prima esecuzione ha rilevato una libpq incompatibile con psql 17.
+Lo script ora usa la libpq corrispondente in directory temporanee.
+Verificato il blocco dopo disconnessione SSH durante la copia e dopo
+errore simulato di instradamento. Nessuna istanza attiva nelle due pause,
+una sola dopo ciascun completamento. Aggiunte attesa della sonda iniziale
+e verifica delle due istanze. Prova finale con ritorno alla generazione 3.
+
+## Fase 3 · Catalogo voluminoso
+
+Due esecuzioni fra VM con 5000 prodotti e 5000 PNG (189130000 byte).
+Controlli aggiunti nell'audit su host, porta, database e dominio del test.
+Ripetute sia la modalità guasti sia la modalità large con esito positivo.
+
+| Prova | Andata | Ritorno | Byte archivio andata | Byte archivio ritorno |
+| --- | ---: | ---: | ---: | ---: |
+| Iniziale | 1,924 s | 1,697 s | 193113088 | 193114112 |
+| Dopo audit | 1,849 s | 1,711 s | 193112576 | 193113600 |
+
+Impronta SHA-256 combinata uguale nei tre punti di ciascuna prova
+(`0a34aea260b836e52d775714017d50c93fd457bbf8d0713b99d51efd6413600e`).
+I tempi includono il trasferimento SSH fra VM sullo stesso Mac e un gateway
+simulato. Non rappresentano rete geografica, moduli commerciali, traffico
+concorrente o tempi di generazione e verifica del catalogo.

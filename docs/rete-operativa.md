@@ -460,3 +460,17 @@ Verifica le istanze inattive durante entrambi i blocchi, una sola attiva
 a completamento, il ritorno alla generazione 3 e il file originale.
 La ripresa è comandata dal test. Non spegne le VM e non misura il downtime
 di produzione. Il test di Nginx è separato.
+
+### Prova con catalogo voluminoso
+
+Con gli stessi prerequisiti della prova guasti, esegui
+`bash scripts/test-orb-fault.sh --large`. Riserva alcuni GiB temporanei
+per database, file, copie e archivi. La modalità large disabilita i guasti
+per misurare il passaggio completo. Genera 5000 righe prodotto e altrettanti
+PNG sintetici distinti da 112 × 112 pixel nei media privati. Verifica
+nome, ordine, numero delle righe e impronta combinata di righe e file
+alla partenza, sulla seconda VM e al rientro. La creazione via SQL
+esclude il flusso di caricamento dal pannello e l'elaborazione delle miniature.
+
+Vedi il [registro dei collaudi](collaudi-multi-vps.md) per misure,
+anomalie, correzioni e limiti delle prove.
