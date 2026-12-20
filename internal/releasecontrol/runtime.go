@@ -94,9 +94,9 @@ func protectMaintenance(root, passedFD string, args []string, configSHA string) 
 	plan := slices.Equal(args, []string{"deployment-check", "plan"})
 	ready := slices.Equal(args, []string{"deployment-check", "ready"})
 	migrate := slices.Equal(args, []string{"migrate"})
-	initialMigrate := slices.Equal(args, []string{"migrate", "--force"})
+	forcedMigrate := slices.Equal(args, []string{"migrate", "--force"})
 	doctor := slices.Equal(args, []string{"doctor"})
-	if !plan && !ready && !migrate && !initialMigrate && !doctor {
+	if !plan && !ready && !migrate && !forcedMigrate && !doctor {
 		return nil, errors.New("comando non previsto durante l’attivazione")
 	}
 	file, err := inherited(root, passedFD)
@@ -107,7 +107,7 @@ func protectMaintenance(root, passedFD string, args []string, configSHA string) 
 	if errors.Is(err, os.ErrNotExist) {
 		installation, installErr := LoadInstallation(root)
 		if installErr == nil && installation.Phase == InstallPreparing && installation.ConfigSHA256 == configSHA &&
-			runningFrom(root, installation.Target) && (initialMigrate || ready) {
+			runningFrom(root, installation.Target) && (forcedMigrate || ready) {
 			return file, nil
 		}
 		if ready && errors.Is(installErr, os.ErrNotExist) && CheckInstallation(root, false) == nil {
@@ -126,7 +126,7 @@ func protectMaintenance(root, passedFD string, args []string, configSHA string) 
 	if ready && state.Pending == nil && runningFrom(root, state.Active) {
 		return file, nil
 	}
-	if initialMigrate || !fenced || state.Pending == nil || !runningFrom(root, state.Pending.Target) {
+	if !fenced || state.Pending == nil || !runningFrom(root, state.Pending.Target) {
 		file.Close()
 		return nil, errors.New("comando estraneo all’attivazione registrata")
 	}
