@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -34,6 +35,16 @@ type failureRoutes struct{}
 func (failureRoutes) Install(_ testing.TB, options *laravel.Options) {
 	options.Routes.Web = func(router *routing.Router, _ *config.Config) {
 		router.Get("/admin/failure", func(*web.Request) *web.Response { return web.Fail(errors.New("private database detail")) })
+		for _, status := range []int{400, 401, 403, 404, 405, 410, 413, 419, 422, 429, 500, 502, 503, 504} {
+			router.Get("/admin/status/"+strconv.Itoa(status), func(*web.Request) *web.Response {
+				res := web.Abort(status)
+				if status == 503 || status == 429 {
+					res.WithHeader("Retry-After", "30")
+				}
+				return res
+			})
+		}
+		router.Post("/admin/save", func(*web.Request) *web.Response { return web.Fail(errors.New("private payment detail")) })
 		router.Get("/admin/denied", func(*web.Request) *web.Response { return web.Abort(403) })
 	}
 }
@@ -56,4 +67,18 @@ func TestStandaloneErrorPages(t *testing.T) {
 	client := tests.NewAdmin(t, beforeInertia{}, laraveltest.Env(map[string]string{"APP_DEBUG": "false"}))
 	client.Get("/admin/failure").AssertStatus(500).AssertSee("Servizio temporaneamente non disponibile").AssertDontSee("private database detail").AssertDontSee("data-page")
 	client.Get("/admin/denied").AssertStatus(403).AssertSee("Richiesta non completata").AssertDontSee("data-page")
+}
+
+func TestAdminErrorStatusAndRetry(t *testing.T) {
+	client := tests.NewAdmin(t, failureRoutes{}, laraveltest.Env(map[string]string{"APP_DEBUG": "false"}))
+	for _, status := range []int{400, 401, 403, 404, 405, 410, 413, 419, 422, 429, 500, 502, 503, 504} {
+		path := "/admin/status/" + strconv.Itoa(status)
+		response := client.Get(path).AssertStatus(status)
+		if status == 429 || status == 503 {
+			response.AssertHeader("Retry-After", "30")
+		}
+		response.AssertInertia("Error").AssertProp("error.status", status).AssertProp("errorArea", "admin")
+	}
+	client.WithHeader("X-Inertia", "true").Post("/admin/save", nil).AssertStatus(500).AssertDontSee("private payment detail").
+		AssertJSONPath("props.errorMethod", "POST").AssertJSONPath("props.errorArea", "admin")
 }
