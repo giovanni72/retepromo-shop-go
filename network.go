@@ -49,6 +49,16 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 		return err
 	}
 	defer network.Close()
+	if env.Bool("SHOPS_NODE_AGENT", false) {
+		closeAgent, e := network.Local().ListenAgent(ctx)
+		if e != nil {
+			return e
+		}
+		defer closeAgent()
+	}
+	if err = network.ConfigureAgents(env.String("SHOPS_NODE_ALIASES")); err != nil {
+		return err
+	}
 	network.CentralRenderer(renderer)
 	services.From(admin.Context(ctx)).Network = network
 	pools := shops.Pools{"web": db.From(central.Context(ctx)).Pool(), "admin": db.From(admin.Context(ctx)).Pool()}

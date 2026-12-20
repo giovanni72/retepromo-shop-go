@@ -1,0 +1,336 @@
+package shops
+
+import (
+	"archive/tar"
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"github.com/jackc/pgx/v5"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"app/internal/diskatomic"
+	"golang.org/x/sys/unix"
+)
+
+type Command struct {
+	Action, Domain, Reference, Operation string
+	Actor                                int64
+	Ticket                               Ticket
+	Store                                Store
+}
+type Reply struct {
+	Budget, MaxShops int
+	OK               bool
+	Ticket           Ticket
+	Stores           []Store
+	Release          string
+	FreeMiB          uint64
+	Code             string
+}
+
+var ErrNode = errors.New("operazione nodo non confermata")
+var nodeAlias = regexp.MustCompile("^[a-z][a-z0-9-]{0,47}$")
+
+func (n LocalNode) ListenAgent(ctx context.Context) (func(), error) {
+	path := filepath.Join(n.root, "control.sock")
+	if info, e := os.Lstat(path); e == nil && info.Mode()&os.ModeSocket != 0 {
+		if e = os.Remove(path); e != nil {
+			return nil, e
+		}
+	}
+	l, e := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if e != nil {
+		return nil, e
+	}
+	if e = os.Chmod(path, 0600); e != nil {
+		l.Close()
+		return nil, e
+	}
+	slots := make(chan struct{}, 4)
+	stop, done := context.WithCancel(ctx)
+	go func() {
+		for {
+			c, e := l.AcceptUnix()
+			if e != nil {
+				return
+			}
+			select {
+			case slots <- struct{}{}:
+			default:
+				c.Close()
+				continue
+			}
+			go func() {
+				defer func() { c.Close(); <-slots }()
+				child, cancel := context.WithTimeout(stop, 30*time.Minute)
+				defer cancel()
+				closeConn := context.AfterFunc(child, func() { c.Close() })
+				defer closeConn()
+				n.serveCommand(child, c, c)
+			}()
+		}
+	}()
+	return func() {
+		done()
+		l.Close()
+		for range cap(slots) {
+			slots <- struct{}{}
+		}
+	}, nil
+}
+
+func readFrame(r *bufio.Reader, dst any) error {
+	line, e := r.ReadSlice('\n')
+	if e != nil {
+		return ErrNode
+	}
+	return json.Unmarshal(line, dst)
+}
+func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer) {
+	r := bufio.NewReaderSize(in, 128<<10)
+	var q Command
+	if readFrame(r, &q) != nil {
+		return
+	}
+	var result Reply
+	var err error
+	switch q.Action {
+	case "status":
+		var disk unix.Statfs_t
+		err = unix.Statfs(n.root, &disk)
+		result.FreeMiB = uint64(disk.Bavail) * uint64(disk.Bsize) >> 20
+		result.Budget, result.MaxShops = n.limits.budget, n.limits.stores
+		result.Release = n.release
+		result.Stores = n.Panel()
+	case "create":
+		s := q.Store
+		_, result.Code, err = n.Create(ctx, Store{Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules}, nil)
+	case "hold":
+		err = n.Hold(ctx, q.Domain, q.Reference, q.Operation, q.Actor)
+	case "export":
+		result.Ticket, err = n.Export(ctx, q.Domain, q.Operation)
+	case "stage":
+		err = n.receive(ctx, q.Ticket, q.Actor, r)
+	case "seal":
+		err = n.Seal(ctx, q.Domain, q.Operation)
+	case "release":
+		err = n.Release(ctx, q.Domain, q.Operation)
+	case "restart":
+		err = n.Restart(ctx, q.Domain, q.Reference)
+	default:
+		err = ErrNode
+	}
+	result.OK = err == nil
+	if json.NewEncoder(out).Encode(result) != nil || err != nil || q.Action != "export" {
+		return
+	}
+	dir, e := n.ArchiveDir(result.Ticket.Archive)
+	if e != nil {
+		return
+	}
+	tw := tar.NewWriter(out)
+	if tw.AddFS(os.DirFS(dir)) == nil {
+		_ = tw.Close()
+	}
+}
+
+func (n LocalNode) receive(ctx context.Context, t Ticket, actor int64, in io.Reader) error {
+	dst, e := n.ArchiveDir(t.Archive)
+	if e != nil {
+		return e
+	}
+	root := filepath.Dir(dst)
+	if e = os.MkdirAll(root, 0700); e != nil || !privateDir(root) {
+		return ErrBackup
+	}
+	tmp, e := os.MkdirTemp(root, ".incoming-")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(tmp)
+	if e = extract(ctx, tmp, in); e != nil {
+		return e
+	}
+	digest, err := archiveDigest(ctx, tmp)
+	if err != nil || !strings.HasSuffix(t.Archive, "-"+digest) {
+		return ErrBackup
+	}
+	if e = diskatomic.RenameNew(tmp, dst); e != nil && !os.IsExist(e) {
+		return e
+	}
+	return n.Stage(ctx, t, actor)
+}
+
+func extract(ctx context.Context, dir string, in io.Reader) error {
+	tr := tar.NewReader(in)
+	for {
+		h, e := tr.Next()
+		if e == io.EOF {
+			return nil
+		}
+		if e == nil && h.Typeflag == tar.TypeDir {
+			name := strings.TrimSuffix(h.Name, "/")
+			if !fs.ValidPath(name) || name == "." || os.MkdirAll(filepath.Join(dir, name), 0700) != nil {
+				return ErrBackup
+			}
+			continue
+		}
+		if e != nil || ctx.Err() != nil || h.Typeflag != tar.TypeReg || !fs.ValidPath(h.Name) || h.Name == "." {
+			return ErrBackup
+		}
+		dst := filepath.Join(dir, h.Name)
+		if e = os.MkdirAll(filepath.Dir(dst), 0700); e != nil {
+			return e
+		}
+		f, e := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if e != nil {
+			return e
+		}
+		_, e = io.Copy(f, tr)
+		if e == nil {
+			e = f.Sync()
+		}
+		ce := f.Close()
+		if e != nil || ce != nil {
+			return ErrBackup
+		}
+	}
+}
+
+// Remote only accepts aliases from the operator's SSH configuration.
+type Remote struct{ Alias, Socket string }
+
+func (r Remote) Call(ctx context.Context, q Command, input io.Reader, output io.Writer) (Reply, error) {
+	if q.Action == "export" && output == nil {
+		return Reply{}, ErrNode
+	}
+	if r.Socket != "" {
+		c, e := (&net.Dialer{}).DialContext(ctx, "unix", r.Socket)
+		if e != nil {
+			return Reply{}, e
+		}
+		defer c.Close()
+		stop := context.AfterFunc(ctx, func() { c.Close() })
+		defer stop()
+		if json.NewEncoder(c).Encode(q) != nil {
+			return Reply{}, ErrNode
+		}
+		if input != nil {
+			if _, e = io.Copy(c, input); e != nil {
+				return Reply{}, e
+			}
+		}
+		_ = c.(*net.UnixConn).CloseWrite()
+		br := bufio.NewReaderSize(c, 8<<20)
+		var res Reply
+		if readFrame(br, &res) != nil || !res.OK {
+			return Reply{}, ErrNode
+		}
+		if output != nil {
+			_, e = io.Copy(output, br)
+		}
+		return res, e
+	}
+	if !nodeAlias.MatchString(r.Alias) {
+		return Reply{}, ErrNode
+	}
+	cmd := exec.CommandContext(ctx, "ssh", "-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-oConnectTimeout=5", "-oClearAllForwardings=yes", "--", r.Alias)
+	data, e := json.Marshal(q)
+	if e != nil {
+		return Reply{}, e
+	}
+	body := bytes.NewReader(append(data, '\n'))
+	cmd.Stdin = body
+	if input != nil {
+		cmd.Stdin = io.MultiReader(body, input)
+	}
+	pipe, e := cmd.StdoutPipe()
+	if e != nil {
+		return Reply{}, e
+	}
+	if e = cmd.Start(); e != nil {
+		return Reply{}, e
+	}
+	br := bufio.NewReaderSize(pipe, 8<<20)
+	var res Reply
+	e = readFrame(br, &res)
+	if e == nil && res.OK && output != nil {
+		_, e = io.Copy(output, br)
+	}
+	if e != nil || !res.OK {
+		_ = cmd.Process.Kill()
+	}
+	if cmd.Wait() != nil || e != nil || !res.OK {
+		return Reply{}, ErrNode
+	}
+	return res, nil
+}
+
+func (n *Network) ConfigureAgents(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	var aliases []string
+	if json.Unmarshal([]byte(raw), &aliases) != nil {
+		return ErrNode
+	}
+	peers := make(map[string]Remote)
+	for _, alias := range aliases {
+		if alias == "local" || !nodeAlias.MatchString(alias) || peers[alias].Alias != "" {
+			return ErrNode
+		}
+		peers[alias] = Remote{Alias: alias}
+	}
+	n.peers = peers
+	for _, peer := range peers {
+		n.tasks.Go(func() {
+			ticker := time.NewTicker(30 * time.Second)
+			defer ticker.Stop()
+			for {
+				ctx, cancel := context.WithTimeout(n.life, 12*time.Second)
+				if err := n.probe(ctx, peer); err != nil && n.life.Err() == nil {
+					slog.Warn("Sonda VPS fallita", "nodo", peer.Alias)
+				}
+				cancel()
+				select {
+				case <-n.life.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		})
+	}
+	return nil
+}
+func (n *Network) probe(ctx context.Context, peer Remote) error {
+	r, e := peer.Call(ctx, Command{Action: "status"}, nil, nil)
+	if e != nil {
+		return e
+	}
+	domains := []string{}
+	for _, s := range r.Stores {
+		if d, e := Domain(s.Domain); e != nil || d != s.Domain {
+			return ErrDomain
+		}
+		domains = append(domains, s.Domain)
+	}
+	conn, e := pgx.Connect(ctx, n.provision.String())
+	if e != nil {
+		return e
+	}
+	defer conn.Close(context.Background())
+	_, e = conn.Exec(ctx, `INSERT INTO public.managed_nodes(id,name,release,last_seen,free_mib,domains,db_budget,max_shops) VALUES($1,$1,$2,now(),$3,$4,$5,$6)
+ ON CONFLICT(id) DO UPDATE SET release=excluded.release,last_seen=now(),free_mib=excluded.free_mib,domains=excluded.domains,db_budget=excluded.db_budget,max_shops=excluded.max_shops`, peer.Alias, r.Release, r.FreeMiB, domains, r.Budget, r.MaxShops)
+	return e
+}

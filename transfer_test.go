@@ -2,6 +2,7 @@ package main
 
 import (
 	"app/internal/shops"
+	"bytes"
 	"context"
 	"github.com/jackc/pgx/v5"
 	"go.laravel.com/config"
@@ -52,20 +53,30 @@ func TestTransferNodes(t *testing.T) {
 	const op = "transfer-test-001"
 	check(os.WriteFile(filepath.Join(roots[0], s.ID, "media", "fixture"), []byte("test"), 0600))
 	check(a.Local().Hold(ctx, s.Domain, s.Reference, op, 1))
-	ticket, e := a.Local().Export(ctx, s.Domain, op)
+	if nodes, e := a.Nodes(ctx); e != nil || len(nodes) != 1 || !nodes[0].Online {
+		t.Fatal("nodo locale", e)
+	}
+	closeA, e := a.Local().ListenAgent(ctx)
 	check(e)
-	src, e := a.Local().ArchiveDir(ticket.Archive)
+	defer closeA()
+	closeB, e := b.Local().ListenAgent(ctx)
 	check(e)
-	dst, e := b.Local().ArchiveDir(ticket.Archive)
+	defer closeB()
+	source := shops.Remote{Socket: filepath.Join(roots[0], "control.sock")}
+	target := shops.Remote{Socket: filepath.Join(roots[1], "control.sock")}
+	var data bytes.Buffer
+	res, e := source.Call(ctx, shops.Command{Action: "export", Domain: s.Domain, Operation: op}, nil, &data)
 	check(e)
-	check(os.MkdirAll(filepath.Dir(dst), 0700))
-	check(os.CopyFS(dst, os.DirFS(src)))
-	bad := ticket
+	bad := res.Ticket
 	bad.Transport = strings.Repeat("a", 32)
 	if b.Local().Stage(ctx, bad, 1) == nil {
 		t.Fatal("ticket errato")
 	}
-	check(b.Local().Stage(ctx, ticket, 1))
+	_, e = target.Call(ctx, shops.Command{Action: "stage", Ticket: res.Ticket, Actor: 1}, &data, nil)
+	check(e)
+	if b.Local().Stage(ctx, bad, 1) == nil {
+		t.Fatal("firma errata")
+	}
 	if b.Panel()[0].Status != "unavailable" || b.Restart(ctx, s.Domain, b.Panel()[0].Reference) == nil {
 		t.Fatal("avvio anticipato")
 	}

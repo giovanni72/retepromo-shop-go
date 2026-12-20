@@ -227,3 +227,24 @@ registro finché non viene archiviata separatamente.
 Verifica con `bash scripts/test-transfer.sh` (Docker, PostgreSQL 17 e
 client PostgreSQL locali). Due cluster effimeri, radici e chiavi distinte,
 trasporto simulato sul filesystem locale. Il test esclude i VPS reali.
+
+## Agente su SSH (opzionale)
+
+La migrazione 13 conserva l'ultimo inventario per nodo. Ogni VPS esegue il
+servizio SaaS con il proprio registro PostgreSQL, SHOPS_ROOT e SHOPS_KEY.
+Abilita SHOPS_NODE_AGENT=true sul nodo. Compila con
+`go build -o /percorso/shop-node ./cmd/shop-node`. Nel file authorized_keys
+dell'utente del servizio limita la chiave dedicata del coordinatore con
+`restrict,command="/percorso/shop-node /percorso/shops/control.sock"`.
+La directory del socket deve essere SHOPS_ROOT privata. Il possesso di questa
+chiave equivale alla gestione di tutti i negozi del nodo. Rimuoverla revoca le
+nuove connessioni. Verifica prima l'identità host per un canale indipendente.
+
+Sul centrale configura un alias SSH per VPS con utente e identità dedicati,
+IdentitiesOnly yes, senza multiplexing. Imposta ad esempio
+`SHOPS_NODE_ALIASES='["vps-02","vps-03"]'`. La sonda legge tramite SSH ogni
+30 secondi release, spazio libero, limiti e domini. Dopo 90 secondi senza
+risposta il dato è scaduto. Il nodo prosegue autonomamente. Disabilita gli
+accessi pubblici al pannello del registro tecnico remoto. Il socket accetta
+solo comandi applicativi. I trasferimenti passano in streaming con ticket
+riservato. Il test locale usa lo stesso protocollo attraverso socket Unix.
