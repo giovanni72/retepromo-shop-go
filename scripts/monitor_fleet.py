@@ -101,10 +101,15 @@ def send(message):
     if env.get("SMTP_HOST"):
         mail = email.message.EmailMessage()
         mail["To"], mail["From"] = env["MAIL_TO"], env["MAIL_FROM"]
-        mail["Subject"] = "RetePromo VPS"
+        mail["Subject"] = "RetePromo VPS · " + message.splitlines()[0][:130]
         mail.set_content(message)
-        with smtplib.SMTP_SSL(env["SMTP_HOST"], timeout=8, context=ssl.create_default_context()) as client:
-            client.login(env["SMTP_USER"], env["SMTP_PASSWORD"])
+        context = ssl.create_default_context(cafile=env.get("SMTP_CA_FILE"))
+        port = int(env.get("SMTP_PORT", "465"))
+        if not 1 <= port <= 65535:
+            raise ValueError()
+        with smtplib.SMTP_SSL(env["SMTP_HOST"], port, timeout=8, context=context) as client:
+            if env.get("SMTP_USER") or env.get("SMTP_PASSWORD"):
+                client.login(env["SMTP_USER"], env["SMTP_PASSWORD"])
             client.send_message(mail)
         return
     url = env.get("WEBHOOK")
@@ -133,10 +138,13 @@ def update(state, node, current):
         lines = [node] + ["ALLARME "+x for x in sorted(current-previous)]
         lines += ["RIENTRO "+x for x in sorted(previous-current)]
         print(" | ".join(lines), flush=True)
+        state["events"] = (state.get("events", []) + [" | ".join(lines)])[-32:]
         state["pending"] = True
     if state.get("pending"):
         try:
-            send(node+" | Allarmi attivi: "+(", ".join(sorted(current)) or "nessuno"))
+            events = state.get("events", [node])
+            send("\n".join(events) + "\nAllarmi attivi: " + (", ".join(sorted(current)) or "nessuno"))
+            state.pop("events", None)
             state["pending"] = False
         except (OSError, ValueError, KeyError, http.client.HTTPException):
             print("Notifica rinviata", flush=True)

@@ -89,3 +89,35 @@ La revisione automatica ha rifiutato il cambio persistente sulla 8000
 per rischio di interruzione. Il percorso di prova è separato e non
 protegge automaticamente le visite normali sulla 8000. Il gateway aggiuntivo
 non risolve un guasto di Docker, del Mac o dei dati del negozio locale.
+
+## 3. Casella di laboratorio fuori dalle VM
+
+Facoltativa anche con una sola VPS. Eseguire dal Mac
+`bash scripts/orbstack-mail.sh` una sola volta, poi `docker start rp-alerts`
+dopo un arresto. Interfaccia http://localhost:18025, SMTP implicito TLS
+sulla porta 11025, entrambi pubblicati solo sul loopback. Volume
+rp-alerts-data. Nessun relay. Usare solo con dati di sviluppo.
+Il certificato di host.orb.internal dura 365 giorni. Copiare esclusivamente
+mail.crt dalla cartella ~/.local/share/rp-orbstack-mail del Mac nella VM
+come monitor.crt accanto a monitor.json. Aggiornare bin/monitor_fleet.py.
+In monitor.env 0600 per il timer impostare ad esempio
+
+```dotenv
+SMTP_HOST=host.orb.internal
+SMTP_PORT=11025
+SMTP_CA_FILE=/home/giovanni/.local/share/rp-shop/monitor.crt
+MAIL_TO=operations@orbstack.invalid
+MAIL_FROM=ubuntu@orbstack.invalid
+```
+
+Per il servizio reale utilizzare credenziali dedicate e un destinatario
+autorizzato. Il certificato del laboratorio resta limitato a questo client.
+Con notifica fallita si conservano le ultime 32 transizioni per il retry.
+Un nodo totalmente spento non può generare allarmi da solo.
+
+Audit. Entrambe le VM hanno verificato il certificato. Limitati gli Host
+accettati dalla casella dopo l'avviso di Mailpit, Host estraneo respinto
+con 403. Simulata una sonda su porta chiusa due volte per VM, poi
+ripristinate le sonde corrette usando stato di prova separato. Ricevuti
+esattamente quattro messaggi, un allarme e un rientro per nodo. Superati
+i test Python di deduplicazione e rientro dopo errore di invio.

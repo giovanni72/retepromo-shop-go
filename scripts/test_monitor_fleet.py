@@ -35,5 +35,15 @@ class Monitor(unittest.TestCase):
         self.assertTrue({"latenza/gateway","certificato/remote","disco","postgres","campione/shop",
                          "backup/shop/full"} <= m.inspect(cfg, state, 4010))
 
+    @patch.object(m, "send")
+    def test_retry_preserves_recovery(self, send):
+        state = {}
+        send.side_effect = OSError()
+        m.update(state, "solo", {"db"})
+        send.side_effect = None
+        m.update(state, "solo", set())
+        send.assert_called_with("solo | ALLARME db\nsolo | RIENTRO db\nAllarmi attivi: nessuno")
+        self.assertNotIn("events", state)
+
     def fail_http(self):
         raise OSError()
