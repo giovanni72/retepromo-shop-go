@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"testing"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -26,9 +27,15 @@ func TestManagedFirstSteps(t *testing.T) {
 	login := url.Values{"email": {setupEmail}, "password": {setupPassword}}
 	c.Post("/admin/login", login).AssertAuthenticated()
 	c.Get("/admin").AssertOK().AssertProp("firstSteps.assisted", false).AssertProp("firstSteps.welcomed", false).AssertProp("setupProgress.identity", false).AssertProp("setupProgress.product", false).AssertProp("setupProgress.email", false)
-	c.Get(path).AssertOK().AssertHeader("Cache-Control", "no-store").AssertJSONPath("progress.product", false).AssertJSONPath("state.assisted", false)
+	c.Get(path).AssertOK().AssertHeader("Cache-Control", "no-store").AssertJSONPath("progress.product", false).AssertJSONPath("progress.draft", nil).AssertJSONPath("progress.emailPending", false).AssertJSONPath("state.assisted", false)
 	ctx := c.Context()
+	older := c.Create(factories.CatalogProduct)
 	product := c.Create(factories.CatalogProduct)
+	c.Get("/admin").AssertProp("setupProgress.draft.id", product.ID).AssertProp("setupProgress.draft.name", product.Name)
+	if _, err := db.Table("catalog_products").WhereEq("id", older.ID).Update(ctx, db.Values{"updated_at": date.Now(ctx).Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	c.Get(path).AssertJSONPath("progress.draft.id", older.ID).AssertJSONPath("progress.product", false)
 	if _, err := db.Table("catalog_products").WhereEq("id", product.ID).Update(ctx, db.Values{"status": "published", "tax_class_id": catalogID(t, c, "catalog_tax_classes", "name", "IVA 22% · IT")}); err != nil {
 		t.Fatal(err)
 	}
@@ -42,10 +49,20 @@ func TestManagedFirstSteps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = checkout.Receipts.WhereEq("id", testID).Update(ctx, db.Values{"sent_at": date.Now(ctx)}); err != nil {
+	c.Get(path).AssertJSONPath("progress.draft", nil).AssertJSONPath("progress.emailPending", true).AssertJSONPath("progress.email", false)
+	receipt := checkout.Receipts.WhereEq("id", testID)
+	if _, err = receipt.Update(ctx, db.Values{"attempts": 1, "attempt_limit": 1}); err != nil {
 		t.Fatal(err)
 	}
-	c.Get("/admin").AssertProp("setupProgress.product", true).AssertProp("setupProgress.shipping", true).AssertProp("setupProgress.payment", true).AssertProp("setupProgress.email", true)
+	c.Get(path).AssertJSONPath("progress.emailPending", false).AssertJSONPath("progress.email", false)
+	if _, err = receipt.Update(ctx, db.Values{"lease_until": date.Now(ctx).Add(time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	c.Get(path).AssertJSONPath("progress.emailPending", true)
+	if _, err = receipt.Update(ctx, db.Values{"sent_at": date.Now(ctx), "lease_until": nil}); err != nil {
+		t.Fatal(err)
+	}
+	c.Get("/admin").AssertProp("setupProgress.product", true).AssertProp("setupProgress.shipping", true).AssertProp("setupProgress.payment", true).AssertProp("setupProgress.email", true).AssertProp("setupProgress.emailPending", false)
 	if _, err := db.Table("store_smtp_settings").WhereEq("id", 1).Update(ctx, db.Values{"revision": 1}); err != nil {
 		t.Fatal(err)
 	}

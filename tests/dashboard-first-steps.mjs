@@ -39,13 +39,17 @@ try {
                 },
             };
             let welcomes = 0;
+            let progressReads = 0;
             await page.route('**/*', async (route) => {
                 const req = route.request(),
                     url = new URL(req.url());
                 if (url.origin !== 'https://shop.test') return route.abort();
                 if (url.pathname.startsWith('/build/assets/')) return route.fulfill({ path: 'public' + url.pathname });
                 if (url.pathname === '/admin/first-steps') {
-                    if (req.method() === 'GET') return route.fulfill({ json: { state, progress } });
+                    if (req.method() === 'GET') {
+                        progressReads++;
+                        return route.fulfill({ json: { state, progress } });
+                    }
                     const { action } = req.postDataJSON();
                     if (action === 'welcome') {
                         welcomes++;
@@ -56,6 +60,43 @@ try {
                     if (action === 'hide') state.hidden = true;
                     if (action === 'show') state.hidden = false;
                     return route.fulfill({ json: { changed: true } });
+                }
+                if (url.pathname === '/admin/settings/email') {
+                    const email = {
+                        ...dashboard,
+                        component: 'Admin/Settings/Email',
+                        url: url.pathname + url.search,
+                        props: {
+                            ...dashboard.props,
+                            view: 'log',
+                            settings: { recipients: [] },
+                            preview: { kind: 'receipt', locale: 'it' },
+                            templates: [],
+                            attempts: null,
+                            selected: 1,
+                            log: {
+                                current_page: 1,
+                                last_page: 1,
+                                total: 1,
+                                data: [
+                                    {
+                                        id: 1,
+                                        kind: 'test',
+                                        locale: 'it',
+                                        recipient: 'test@example.test',
+                                        state: progress.email
+                                            ? 'accepted'
+                                            : progress.emailPending
+                                              ? 'queued'
+                                              : 'failed',
+                                    },
+                                ],
+                            },
+                        },
+                    };
+                    if (req.isNavigationRequest())
+                        return route.fulfill({ contentType: 'text/html', body: html(email) });
+                    return route.fulfill({ headers: { 'X-Inertia': 'true' }, json: email });
                 }
                 if (url.pathname === '/admin/settings') {
                     const settings = {
@@ -161,7 +202,36 @@ try {
             await guide.getByText('Ho verificato').click();
             await guide.getByText('Prosegui · Email del negozio').waitFor();
             assert.ok(state.taxesVerified && state.logoSkipped);
-            Object.keys(progress).forEach((key) => (progress[key] = true));
+            await page.clock.install();
+            progress.emailPending = true;
+            await page.goto('https://shop.test/admin/settings/email?view=log&guide=email');
+            await guide.getByText(/Controllo automatico/).waitFor();
+            await page.getByText('In coda', { exact: true }).waitFor();
+            if (assisted) {
+                await page.clock.fastForward(121000);
+                await guide.getByText(/Invio ancora in attesa/).waitFor();
+                const reads = progressReads;
+                await page.clock.fastForward(15000);
+                assert.equal(progressReads, reads);
+            }
+            progress.emailPending = false;
+            progress.email = true;
+            if (assisted) await guide.getByText('Aggiorna stato').click();
+            else await page.clock.fastForward(5100);
+            await page.getByText('Accettata dal server', { exact: true }).waitFor();
+            await guide.getByText('Prosegui · Metodi di pagamento').waitFor();
+            progress.payment = true;
+            await page.goto('https://shop.test/admin');
+            const resume = panel.getByRole('link', { name: 'Continua la configurazione' });
+            assert.equal(await resume.getAttribute('href'), '/admin/catalog/products/new?guide=product');
+            progress.draft = { id: 37, name: 'Tazza di prova' };
+            await page.reload();
+            await panel.getByText(/Riprendi la bozza «Tazza di prova»/).waitFor();
+            const draftHref = '/admin/catalog/products/37?section=organization&guide=product';
+            assert.equal(await resume.getAttribute('href'), draftHref);
+            assert.equal(await panel.getByRole('link', { name: /Riprendi bozza/ }).getAttribute('href'), draftHref);
+            progress.product = true;
+            progress.draft = null;
             await page.goto('https://shop.test/admin');
             await page.getByText('Ciao, Anna').waitFor();
             assert.equal(await panel.count(), 0);

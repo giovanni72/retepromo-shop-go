@@ -65,7 +65,9 @@ Nei negozi che completano il setup dopo l’aggiornamento, il primo proprietario
 
 **Primi passi** nella dashboard mostra otto attività. La creazione è già completata. Per i contatti servono nome del negozio, ragione sociale ed email. Il proprietario può saltare il logo e confermare la verifica fiscale. Il controllo email cerca un test SMTP riuscito con la configurazione corrente. Spedizioni e pagamenti devono coprire almeno un paese comune abilitato. Il primo prodotto pubblicato esclude il catalogo dimostrativo iniziale.
 
-Aprendo un’attività dal benvenuto o da **Primi passi** trovi le istruzioni nella pagina di lavoro. Dopo il salvataggio, **Prosegui** porta alla prima attività ancora da completare. Puoi saltare il logo o confermare la verifica fiscale direttamente nella guida. Per l’email, attendi l’esito nel Registro invii e scegli **Aggiorna stato**. **Torna a Primi passi** riapre il riepilogo.
+Aprendo un’attività dal benvenuto o da **Primi passi** trovi le istruzioni nella pagina di lavoro. Dopo il salvataggio, **Prosegui** porta alla prima attività ancora da completare. Puoi saltare il logo o confermare la verifica fiscale direttamente nella guida. Per l’email di prova, la guida controlla l’esito ogni 5 secondi per un massimo di 2 minuti. Puoi sempre scegliere **Aggiorna stato**. **Torna a Primi passi** riapre il riepilogo.
+
+Se hai già salvato un prodotto in bozza, **Continua la configurazione** riapre la bozza modificata più di recente, esclusi i prodotti demo iniziali. Controlla la classe fiscale in **Prezzo e disponibilità**, poi scegli **Organizzazione → Stato → Pubblicato** e salva.
 
 Il riquadro scompare quando tutte le attività risultano completate o saltate. **Nascondi suggerimenti** vale anche sugli altri dispositivi. Da **Impostazioni negozio → Primi passi** puoi rivedere la lista, ripristinare il logo saltato, riaprire la verifica fiscale e mostrare di nuovo le attività in dashboard. Il percorso non blocca le vendite.
 

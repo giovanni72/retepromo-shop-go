@@ -85,7 +85,7 @@ async function update(action: string) {
                         <span class="sr-only">{{ step.done ? 'Completato' : 'Da completare' }}</span>
                         <span class="font-medium text-zinc-900">{{ step.label }}</span>
                         <span v-if="step.action === 'restore-logo'" class="ml-2 text-xs text-zinc-500">Saltato</span>
-                        <p v-if="!step.done" class="mt-0.5 text-xs text-zinc-600">{{ step.hint }}</p>
+                        <p v-if="!step.done" class="mt-0.5 text-xs break-words text-zinc-600">{{ step.hint }}</p>
                     </div>
                 </div>
                 <div class="ml-auto flex items-center gap-3">
@@ -98,7 +98,13 @@ async function update(action: string) {
                         >{{ step.button }}</Button
                     >
                     <Link v-if="step.href" :href="step.href" class="font-semibold text-mare-800 hover:underline"
-                        >{{ step.done ? 'Modifica' : 'Configura' }}<span class="sr-only"> {{ step.label }}</span></Link
+                        >{{
+                            step.done
+                                ? 'Modifica'
+                                : step.key === 'product' && progress.draft
+                                  ? 'Riprendi bozza'
+                                  : 'Configura'
+                        }}<span class="sr-only"> {{ step.label }}</span></Link
                     >
                 </div>
             </li>

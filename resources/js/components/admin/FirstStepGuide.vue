@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { setupSteps, type SetupProgress, type SetupState } from '../../composables/firstSteps';
 import { jsonRequest } from '../../types/requests';
@@ -14,6 +14,13 @@ const snapshot = ref<{ state: SetupState; progress: SetupProgress }>();
 const busy = ref(false);
 const failed = ref(false);
 let request: AbortController | undefined;
+let timer: number | undefined;
+let deadline = 0;
+const timedOut = ref(false);
+function stopRefresh() {
+    window.clearTimeout(timer);
+    request?.abort();
+}
 const steps = computed(() => (snapshot.value ? setupSteps(snapshot.value.progress, snapshot.value.state) : []));
 const current = computed(() => steps.value.find((step) => step.key === active.value));
 const next = computed(() => steps.value.find((step) => !step.done));
@@ -21,11 +28,11 @@ const instructions: Record<string, string> = {
     identity: 'In Generale inserisci il nome del negozio, la ragione sociale e l’email di contatto, poi salva.',
     logo: 'In Generale, alla voce Marchio, scegli il logo del negozio e salva. Puoi anche aggiungerlo più avanti.',
     taxes: 'Controlla IVA e prezzi nella scheda Fiscalità. Salva eventuali modifiche prima di confermare la verifica.',
-    email: 'Salva il trasporto SMTP. In Anteprime accoda un’email di prova e controlla il Registro invii. Aggiorna lo stato dopo l’invio riuscito.',
+    email: 'Salva il trasporto SMTP, poi in Anteprime accoda un’email di prova. Il Registro invii mostra l’esito.',
     shipping: 'Crea o modifica un metodo di consegna o ritiro. Attivalo per almeno un paese abilitato e salva.',
     payment: 'Attiva e salva un metodo di pagamento per almeno un paese già coperto da una spedizione o dal ritiro.',
     product:
-        'Inserisci i dati del prodotto e la classe fiscale, poi pubblicalo. Le bozze e i prodotti demo iniziali sono esclusi.',
+        'Controlla i dati e la classe fiscale in Prezzo e disponibilità. Scegli Organizzazione → Stato → Pubblicato e salva. Le bozze e i prodotti demo iniziali sono esclusi.',
 };
 
 function matches(key: string, url: URL) {
@@ -60,7 +67,9 @@ function syncGuide() {
     } catch {
         /* Explicit guide links also work without storage. */
     }
-    request?.abort();
+    stopRefresh();
+    deadline = 0;
+    timedOut.value = false;
     active.value = key && matches(key, url) ? key : '';
     snapshot.value = undefined;
     failed.value = false;
@@ -68,7 +77,7 @@ function syncGuide() {
 }
 
 async function refresh(action?: string) {
-    request?.abort();
+    stopRefresh();
     request = new AbortController();
     const { signal } = request;
     busy.value = true;
@@ -81,7 +90,17 @@ async function refresh(action?: string) {
             undefined,
             signal,
         );
-        if (!signal.aborted) snapshot.value = data;
+        if (signal.aborted) return;
+        const wasPending = snapshot.value?.progress.emailPending;
+        snapshot.value = data;
+        if (active.value !== 'email') return;
+        if (data.progress.emailPending) {
+            deadline ||= Date.now() + 120_000;
+            timedOut.value = Date.now() >= deadline;
+            if (!timedOut.value) timer = window.setTimeout(() => refresh(), 5000);
+        } else if (wasPending && page.props.view === 'log') {
+            router.reload({ only: ['log', 'attempts'] });
+        }
     } catch {
         if (!signal.aborted) failed.value = true;
     } finally {
@@ -90,7 +109,7 @@ async function refresh(action?: string) {
 }
 onMounted(syncGuide);
 watch(() => page.props, syncGuide, { flush: 'post' });
-onUnmounted(() => request?.abort());
+onUnmounted(stopRefresh);
 </script>
 
 <template>
@@ -122,7 +141,14 @@ onUnmounted(() => request?.abort());
             <ButtonLink v-else href="/admin" size="sm">Vai alla dashboard</ButtonLink>
         </div>
         <template v-else>
-            <p class="text-zinc-700">{{ instructions[active] }}</p>
+            <p v-if="active === 'email' && snapshot?.progress.emailPending" role="status" class="text-zinc-700">
+                {{
+                    timedOut
+                        ? 'Invio ancora in attesa. Controlla il Registro invii o aggiorna lo stato manualmente.'
+                        : 'Email di prova in corso. Controllo automatico ogni 5 secondi per un massimo di 2 minuti.'
+                }}
+            </p>
+            <p v-else class="text-zinc-700">{{ instructions[active] }}</p>
             <Button
                 v-if="current?.action"
                 class="justify-self-start"

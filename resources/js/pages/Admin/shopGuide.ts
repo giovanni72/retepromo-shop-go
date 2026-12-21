@@ -64,7 +64,7 @@ export const chapters: Chapter[] = [
                 steps: [
                     'Scegli Il cliente e verifica l’email del proprietario. Il centrale invia il link monouso di 24 ore appena il negozio è pronto. Deseleziona la spunta per ricevere un codice manuale valido un’ora.',
                     'In Assistenza e accessi verifica lo storico e reinvia se necessario. Ogni nuovo invito o codice annulla il precedente, anche se SMTP fallisce. In caso di errore verifica il trasporto email del centrale.',
-                    'Al primo accesso il proprietario può aprire Impostazioni negozio → Generale o esplorare il pannello. Da Primi passi apri ogni attività con le istruzioni. Dopo aver salvato, scegli Prosegui per passare alla prima attività incompleta. Per l’email di prova usa Aggiorna stato dopo l’invio. Il proprietario può nascondere la lista e riaprirla da Impostazioni negozio.',
+                    'Al primo accesso il proprietario può aprire Impostazioni negozio → Generale o esplorare il pannello. Da Primi passi apri ogni attività con le istruzioni. Dopo aver salvato, scegli Prosegui per passare alla prima attività incompleta. La guida controlla l’invio di prova ogni 5 secondi per 2 minuti. Per il primo prodotto puoi riprendere la bozza più recente, scegliere Organizzazione → Stato → Pubblicato e salvare. Il proprietario può nascondere la lista e riaprirla da Impostazioni negozio.',
                     'Aggiorna l’elenco e verifica il passaggio a Configurato. Controlla con il cliente che possa entrare dal proprio pannello.',
                 ],
             },

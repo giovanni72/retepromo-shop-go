@@ -4,11 +4,14 @@ export type SetupProgress = {
     identity: boolean;
     logo: boolean;
     email: boolean;
+    emailPending: boolean;
+    draft: { id: number; name: string } | null;
     shipping: boolean;
     payment: boolean;
     product: boolean;
 };
 export function setupSteps(progress: SetupProgress, state: SetupState) {
+    const draft = progress.draft;
     return [
         { key: 'created', label: 'Creazione del negozio', done: true },
         {
@@ -63,8 +66,12 @@ export function setupSteps(progress: SetupProgress, state: SetupState) {
             done: progress.product,
             href: progress.product
                 ? '/admin/catalog/products?guide=product'
-                : '/admin/catalog/products/new?guide=product',
-            hint: 'Aggiungi un prodotto al di fuori del catalogo demo.',
+                : draft
+                  ? `/admin/catalog/products/${draft.id}?section=organization&guide=product`
+                  : '/admin/catalog/products/new?guide=product',
+            hint: draft
+                ? `Riprendi la bozza «${draft.name}» e scegli Organizzazione → Stato → Pubblicato.`
+                : 'Aggiungi un prodotto al di fuori del catalogo demo.',
         },
     ];
 }

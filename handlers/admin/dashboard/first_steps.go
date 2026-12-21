@@ -5,9 +5,11 @@ import (
 	"slices"
 	"strings"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/models"
 	"app/services"
 	"app/support/checkout"
 	"app/support/storecontent"
@@ -65,13 +67,20 @@ func (FirstSteps) Store(r *web.Request) *web.Response {
 	return web.JSON(map[string]bool{"changed": count == 1}).WithHeader("Cache-Control", "no-store")
 }
 
+type productDraft struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
 type progress struct {
-	Identity bool `json:"identity"`
-	Logo     bool `json:"logo"`
-	Email    bool `json:"email"`
-	Shipping bool `json:"shipping"`
-	Payment  bool `json:"payment"`
-	Product  bool `json:"product"`
+	Draft        *productDraft `json:"draft"`
+	EmailPending bool          `json:"emailPending"`
+	Identity     bool          `json:"identity"`
+	Logo         bool          `json:"logo"`
+	Email        bool          `json:"email"`
+	Shipping     bool          `json:"shipping"`
+	Payment      bool          `json:"payment"`
+	Product      bool          `json:"product"`
 }
 
 func loadProgress(ctx context.Context, demoThrough int64) (progress, error) {
@@ -82,13 +91,32 @@ func loadProgress(ctx context.Context, demoThrough int64) (progress, error) {
 	}
 	p.Identity = strings.TrimSpace(identity.Name) != "" && strings.TrimSpace(identity.LegalName) != "" && strings.TrimSpace(identity.ContactEmail) != ""
 	p.Logo = identity.LogoMediaID != nil
-	p.Product, err = db.Table("catalog_products").WhereGt("id", demoThrough).WhereEq("status", "published").Exists(ctx)
+	products := db.Table("catalog_products").WhereGt("id", demoThrough)
+	p.Product, err = products.WhereEq("status", models.CatalogPublished).Exists(ctx)
 	if err != nil {
 		return p, err
 	}
-	p.Email, err = checkout.Receipts.WhereEq("kind", checkout.EmailTestKind).WhereNotNull("sent_at").WhereRaw("payload->>'SMTPRevision' = (SELECT revision::text FROM store_smtp_settings WHERE id=1 AND (enabled OR revision=0))").Exists(ctx)
+	if !p.Product {
+		draft, err := products.WhereEq("status", models.CatalogDraft).Select("id", "name").
+			OrderByRaw("COALESCE(updated_at, created_at) DESC NULLS LAST").OrderByDesc("id").First[productDraft](ctx)
+		if err == nil {
+			p.Draft = &draft
+		} else if !db.IsNotFound(err) {
+			return p, err
+		}
+	}
+	tests := checkout.Receipts.WhereEq("kind", checkout.EmailTestKind).
+		WhereRaw("payload->>'SMTPRevision' = (SELECT revision::text FROM store_smtp_settings WHERE id=1 AND (enabled OR revision=0))")
+	p.Email, err = tests.WhereNotNull("sent_at").Exists(ctx)
 	if err != nil {
 		return p, err
+	}
+	if !p.Email {
+		p.EmailPending, err = tests.WhereNull("sent_at").WhereNull("discarded_at").
+			WhereRaw("(attempts < attempt_limit OR lease_until > ?)", date.Now(ctx)).Exists(ctx)
+		if err != nil {
+			return p, err
+		}
 	}
 	countries, err := checkout.AllowedCountries.Pluck[string](ctx, "country")
 	if err != nil {
