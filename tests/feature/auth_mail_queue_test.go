@@ -3,6 +3,7 @@ package feature_test
 import (
 	"context"
 	"net/url"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -32,7 +33,10 @@ func TestSharedWorkerDeliversAdminAndShopMail(t *testing.T) {
 	admin := tests.AdminOnSharedDatabase(t, shop, env, withDeliveryTransport{transport})
 	user := admin.Create(factories.User.State(factories.Admin))
 
-	admin.Post("/admin/forgot-password", url.Values{"email": {user.Email}}).
+	design := mails.DefaultDesign()
+	design.Name = "Forma Lab"
+	admin.ActingAs(&user).PutJSON("/admin/settings/email/template", map[string]any{"revision": 0, "design": design}).AssertRedirect("/admin/settings/email?view=template")
+	admin.NewBrowser().Post("/admin/forgot-password", url.Values{"email": {user.Email}}).
 		AssertRedirect("/admin/forgot-password")
 	const customerEmail = "queued-customer@example.test"
 	if err := mail.To(mail.Address{Email: customerEmail}).Queue(shop.Context(), mails.CustomerVerification{URL: "https://shop.example.test/verify-email"}); err != nil {
@@ -52,6 +56,9 @@ func TestSharedWorkerDeliversAdminAndShopMail(t *testing.T) {
 
 	received := make(map[string]bool)
 	for _, delivered := range transport.sent {
+		if delivered.HasTo(user.Email) && (!strings.Contains(delivered.HTML, "Forma Lab") || !strings.Contains(delivered.HTML, "cid:illustration") || len(delivered.Attachments) != 1) {
+			t.Fatal("template o illustrazione assenti dopo il passaggio in coda")
+		}
 		for _, address := range []string{user.Email, customerEmail} {
 			if delivered.HasTo(address) {
 				received[address] = true

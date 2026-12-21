@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="{{.Locale}}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Subject}}</title>
+<style>
+@media only screen and (max-width:480px){
+  .outer{padding:10px 4px!important}.pad{padding:20px 16px!important}
+  .title{font-size:24px!important}.art{width:88px!important}.item{padding:10px 7px!important;font-size:13px!important}
+}
+</style>
+</head>
+<body style="margin:0;background:{{.Canvas}}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{{.Canvas}};font:15px/1.55 Arial,sans-serif;color:#39465c">
+<tr><td align="center" class="outer" style="padding:30px 12px">
+<!--[if mso]><table role="presentation" width="640"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border-radius:16px;overflow:hidden;table-layout:fixed;color:#39465c;font:15px/1.55 Arial,sans-serif;overflow-wrap:anywhere">
+<tr><td class="pad" align="{{.Align}}" style="padding:24px 6%;font-size:23px;font-weight:bold;color:{{.Ink}}">
+{{if .LogoURL}}<img src="{{.LogoURL}}" width="{{.Width}}" style="max-width:100%;height:auto;vertical-align:middle" alt="{{.Name}}">{{else}}{{.Name}}{{end}}
+</td></tr>
+<tr><td class="pad" style="background:{{.Pale}};padding:22px 6%">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td>
+<div style="color:{{.Ink}};font:bold 11px Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase">{{.Category}}</div>
+<h1 class="title" style="font:bold 32px/1.13 Arial,sans-serif;letter-spacing:-1px;margin:10px 0 0;color:#17233a">{{.Title}}</h1>
+</td>{{if .ArtURL}}<td width="33%" align="right"><img class="art" width="174" style="width:100%;max-width:174px;height:auto" src="{{.ArtURL}}" alt=""></td>{{end}}</tr></table>
+</td></tr>
+<tr><td class="pad" style="padding:26px 6%">
+{{if .TestNotice}}<p style="font-weight:bold">{{.TestNotice}}</p>{{end}}
+{{if .Greeting}}<p style="margin:0 0 14px;color:#17233a"><b>{{.Greeting}}</b></p>{{end}}
+<div>{{range $i, $line := lines .Intro}}{{if $i}}<br>{{end}}{{$line}}{{end}}</div>
+{{if .Summary}}
+<table width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;border:1px solid #dfe5ee;border-radius:12px;overflow:hidden;font:14px/1.5 Arial,sans-serif;color:#17233a">
+<tr><th colspan="2" align="left" style="padding:12px 14px;background:#f6f8fb">{{.SummaryTitle}}</th></tr>
+{{range .Products}}
+<tr><td class="item" style="padding:14px;border-bottom:1px solid #e6eaf0">
+{{if .Image}}<img width="44" src="{{.Image}}" alt="" style="vertical-align:middle;margin-right:8px">{{end}}
+<b>{{.Label}}</b>{{range .Variants}}<br><span style="font-size:12px;color:#52637d">{{.}}</span>{{end}}</td>
+<td align="right" class="item" style="padding:14px;border-bottom:1px solid #e6eaf0"><b>{{.Price}}</b></td></tr>
+{{end}}
+{{range .Rows}}<tr style="{{if .Total}}background:#f6f8fb;font-weight:bold;font-size:16px{{end}}">
+<td class="item" style="padding:6px 14px">{{.Label}}</td><td class="item" align="right" style="padding:6px 14px">{{.Value}}</td></tr>{{end}}
+</table>{{end}}
+{{if .Extra}}<p style="margin:18px 0 0">{{range $i, $line := lines .Extra}}{{if $i}}<br>{{end}}{{$line}}{{end}}</p>{{end}}
+{{range .Links}}<div align="center" style="margin-top:20px"><a href="{{.URL}}" style="display:inline-block;background:{{$.Accent}};color:{{$.ButtonText}};font-weight:bold;text-decoration:none;padding:13px 23px;border-radius:9px">{{.Label}} →</a></div>{{end}}
+{{if .CopyURL}}<p style="font-size:12px;color:#56647b;word-break:break-all">{{.CopyLabel}}<br><a style="color:{{.Ink}}" href="{{.CopyURL}}">{{.CopyURL}}</a></p>{{end}}
+</td></tr>
+{{if or .Contacts .Networks .Footer}}
+<tr><td align="center" style="padding:22px 6%;background:#f7f9fc;font-size:13px;color:#56647b">
+{{if .Contacts}}<b style="font-size:15px;color:#17233a">{{.HelpTitle}}</b><br>{{.Contacts}}{{end}}
+{{if .Networks}}<div style="margin:10px 0">{{range .Networks}}<a style="color:{{$.Ink}};font-weight:bold;margin:0 6px" href="{{.URL}}">{{.Label}}</a> {{end}}</div>{{end}}
+{{if .Footer}}<div style="border-top:1px solid #e0e5ee;padding-top:14px;margin-top:12px;font-size:12px">
+{{if .Legal}}{{.Legal}}<br>{{end}}© {{.Year}} {{.Name}}{{if .Privacy}} · <a style="color:{{.Ink}}" href="{{.Privacy}}">{{.PrivacyLabel}}</a>{{end}}
+</div>{{end}}
+</td></tr>{{end}}
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>

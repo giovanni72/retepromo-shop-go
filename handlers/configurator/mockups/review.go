@@ -109,7 +109,7 @@ func Respond(r *web.Request) *web.Response {
 	if err != nil {
 		return unavailable(err)
 	}
-	p.notify(r, strings.TrimSpace(message+" "+notes))
+	p.notify(r, state, notes)
 	return render(page{Proposal: p, Message: message + ". Grazie, abbiamo registrato la tua risposta."}, 200)
 }
 

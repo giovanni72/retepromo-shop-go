@@ -308,7 +308,11 @@ func sendReceipt(ctx context.Context, receipt Receipt) (bool, error) {
 }
 
 func sendNotification(ctx context.Context, messageID string, payload notificationPayload) error {
-	mailable := payload.mailable()
+	layout, err := mails.LoadLayout(ctx)
+	if err != nil {
+		return err
+	}
+	mailable := payload.mailable(ctx, layout)
 	if mailable == nil || payload.Recipient.Email == "" {
 		return mails.ErrInvalidMessage
 	}
@@ -354,8 +358,12 @@ func sendConfirmation(ctx context.Context, receipt Receipt) (bool, error) {
 	}
 	sendCtx, cancel := context.WithTimeout(mails.WithSMTPRevision(ctx, revision), 30*time.Second)
 	defer cancel()
+	layout, err := mails.LoadLayout(ctx)
+	if err != nil {
+		return false, err
+	}
 	return false, sendMailable(sendCtx, receipt.MessageID, mail.To(payload.Recipient),
-		mails.CustomerActivation{URL: link, Locale: payload.Locale})
+		mails.CustomerActivation{Layout: layout, URL: link, Locale: payload.Locale})
 }
 
 func queueOutcomeNotice(ctx context.Context, order Order, kind string) error {

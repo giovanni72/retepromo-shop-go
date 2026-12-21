@@ -11,6 +11,7 @@ import Card from '../../../components/Card.vue';
 import FormTextarea from '../../../components/FormTextarea.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import Tabs from '../../../components/Tabs.vue';
+import EmailTemplate, { type Design, type TemplateSettings } from '../../../components/admin/EmailTemplate.vue';
 import SMTPTransport, { type SMTPSettings } from '../../../components/admin/SMTPTransport.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
@@ -51,6 +52,8 @@ type Attempt = { number: number; started_at: string; finished_at: string | null;
 const props = defineProps<{
     settings: Settings;
     transport: SMTPSettings;
+    emailTemplate: TemplateSettings;
+    defaultDesign: Design;
     testKey: string;
     csrfToken: string;
     log: Page<LogEntry>;
@@ -68,6 +71,7 @@ const regionalDate = useRegionalDate();
 const tabs = [
     { id: 'settings', label: 'Notifiche' },
     { id: 'transport', label: 'Trasporto SMTP' },
+    { id: 'template', label: 'Template grafico' },
     { id: 'preview', label: 'Anteprime' },
     { id: 'log', label: 'Registro invii' },
 ];
@@ -210,6 +214,16 @@ function templateName(value: string) {
         <template #panel-transport>
             <SMTPTransport :settings="transport" :writable="can('email.write')" />
         </template>
+        <template #panel-template>
+            <EmailTemplate
+                :settings="emailTemplate"
+                :defaults="defaultDesign"
+                :token="csrfToken"
+                :templates="templates"
+                :preview="preview"
+                :active="tab === 'template'"
+            />
+        </template>
         <template #panel-preview>
             <Card title="Anteprima dei messaggi" icon="envelope">
                 <form
@@ -235,7 +249,7 @@ function templateName(value: string) {
                         sandbox=""
                         :srcdoc="preview.html"
                         title="Anteprima HTML della notifica"
-                        class="h-72 w-full bg-white"
+                        class="h-[65vh] w-full bg-white"
                     />
                     <details class="px-4 py-3 text-sm">
                         <summary class="cursor-pointer font-semibold">Versione testo</summary>

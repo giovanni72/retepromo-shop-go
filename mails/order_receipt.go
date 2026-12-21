@@ -8,6 +8,7 @@ import (
 )
 
 type OrderReceipt struct {
+	Layout Layout `json:"-"`
 	OrderMailSummary
 	OrderID             int64
 	OrderReference      string
@@ -24,13 +25,16 @@ type OrderReceipt struct {
 
 func (m OrderReceipt) Build() mail.Message {
 	var body strings.Builder
+	title := localized(m.Locale, "Ordine ricevuto!", "Order received!")
 	subject := localized(m.Locale, "Riepilogo ordine %s", "Order %s summary")
 	intro := localized(m.Locale, "Abbiamo ricevuto il tuo ordine %s.", "We have received your order %s.")
 	if m.Updated {
+		title = localized(m.Locale, "Riepilogo aggiornato", "Updated summary")
 		subject = localized(m.Locale, "Riepilogo aggiornato dell’ordine %s", "Updated summary for order %s")
 		intro = localized(m.Locale, "Il tuo ordine %s è stato aggiornato.", "Your order %s was updated.")
 	}
 	if m.Paid {
+		title = localized(m.Locale, "Pagamento ricevuto", "Payment received")
 		subject = localized(m.Locale, "Ordine %s confermato e pagato", "Order %s confirmed and paid")
 		intro = localized(m.Locale, "Il pagamento per il tuo ordine %s è stato confermato.", "Payment for your order %s was confirmed.")
 		if m.ManualPayment {
@@ -38,8 +42,7 @@ func (m OrderReceipt) Build() mail.Message {
 			intro = localized(m.Locale, "Abbiamo ricevuto il pagamento per il tuo ordine %s.", "We received payment for your order %s.")
 		}
 	}
-	fmt.Fprintf(&body, intro+"\n\n", orderNumber(m.OrderID, m.OrderReference))
-	m.OrderMailSummary.write(&body, m.Locale)
+	intro = fmt.Sprintf(intro, orderNumber(m.OrderID, m.OrderReference))
 	if !m.Paid && m.PaymentInstructions != "" {
 		fmt.Fprintf(&body, "\n%s\n", m.PaymentInstructions)
 	}
@@ -57,7 +60,8 @@ func (m OrderReceipt) Build() mail.Message {
 		}
 		fmt.Fprintf(&body, localized(m.Locale, "Causale: Ordine %s\n", "Reference: Order %s\n"), paymentReference)
 	}
-	return orderMessage(m.Locale, fmt.Sprintf(subject, orderNumber(m.OrderID, m.OrderReference)), strings.TrimRight(body.String(), "\n"), m.CustomerAreaURL, "")
+	ref := orderNumber(m.OrderID, m.OrderReference)
+	return m.Layout.order(content{Locale: m.Locale, Subject: fmt.Sprintf(subject, ref), Title: title, Intro: intro, Extra: strings.TrimSpace(body.String()), Summary: &m.OrderMailSummary}, ref, m.CustomerAreaURL, "")
 }
 
 func formatMoney(cents int64, currency string) string {

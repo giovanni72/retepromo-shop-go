@@ -3,6 +3,7 @@ package emailsettings
 import (
 	"context"
 	"crypto/rand"
+	_ "embed"
 	"time"
 
 	"go.laravel.com/date"
@@ -34,6 +35,12 @@ var templates = []struct {
 	{mails.Shipment, "Ordine spedito"},
 	{mails.Delivery, "Ordine consegnato"},
 	{mails.Tracking, "Tracciamento aggiornato"},
+	{"verification", "Verifica indirizzo email"},
+	{"activation", "Attivazione account cliente"},
+	{"reset", "Recupero password cliente"},
+	{"admin_reset", "Recupero password amministratore"},
+	{"mockup", "Mockup ordine"},
+	{"store_activation", "Attivazione negozio · esempio"},
 }
 
 type notificationLogEntry struct {
@@ -114,11 +121,18 @@ func Index(r *web.Request) *web.Response {
 	if filter.Locale == "en" {
 		locale = "en"
 	}
-	preview := sample(kind, locale)
+	design, err := mails.LoadSettings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	preview, err := renderPreview(r, design, kind, locale)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("Admin/Settings/Email", inertia.Props{"settings": settings, "log": log.WithQueryString(),
 		"attempts": attempts, "selected": filter.Selected, "order": filter.OrderID, "view": filter.View, "templates": templates,
 		"transport": transport, "testKey": rand.Text(), "csrfToken": r.Session().Token(),
-		"preview": map[string]string{"kind": kind, "locale": locale, "subject": preview.Subject, "text": preview.Text, "html": preview.HTML},
+		"preview": preview, "emailTemplate": design, "defaultDesign": mails.DefaultDesign(),
 	}).WithHeader("Cache-Control", "no-store")
 }
 
@@ -158,21 +172,51 @@ func Retry(r *web.Request) *web.Response {
 	return web.RedirectRoute("settings.email", "view", "log", "notification", id)
 }
 
-func sample(kind, locale string) mail.Message {
-	summary := mails.OrderMailSummary{Items: []mails.OrderReceiptItem{{Name: "T-shirt demo", Quantity: 2, GrossCents: 3200}},
+//go:embed shirt.png
+var shirt []byte
+
+func sample(kind, locale string, layout mails.Layout) mail.Message {
+	const link = "https://example.test/demo"
+	en := locale == "en"
+	switch kind {
+	case "verification":
+		return (mails.CustomerVerification{Layout: layout, URL: link, English: en}).Build()
+	case "activation":
+		return (mails.CustomerActivation{Layout: layout, URL: link, Locale: locale}).Build()
+	case "reset":
+		return (mails.CustomerPasswordReset{Layout: layout, URL: link, English: en}).Build()
+	case "admin_reset":
+		return (mails.AdminPasswordReset{Layout: layout, URL: link, English: en}).Build()
+	case "mockup":
+		if en {
+			return layout.Action(locale, "Order mockup ORD-2026-1001", "Review the print files within 7 days.", "View mockup", link, "")
+		}
+		return layout.Action(locale, "Mockup ordine ORD-2026-1001", "Scarica e controlla i file del mockup entro 7 giorni.", "Apri il mockup", link, "")
+	case "store_activation":
+		if en {
+			return layout.Action(locale, "Your store is ready!", "Your store Forma is now active.", "Set up store", link, "")
+		}
+		return layout.Action(locale, "Il tuo negozio è pronto!", "Abbiamo attivato il tuo negozio Forma.", "Configura il negozio", link, "")
+	}
+	layout.Products = map[string][]byte{"shirt": shirt}
+	summary := mails.OrderMailSummary{Items: []mails.OrderReceiptItem{{Image: "shirt", Name: "T-shirt demo", Quantity: 2, GrossCents: 3200}},
 		GrossCents: 3890, Currency: "EUR", ShippingName: "Corriere demo", PaymentName: "Pagamento demo", ShippingCents: 690, TaxCents: 701}
 	if locale == "en" {
 		summary.ShippingName, summary.PaymentName = "Example courier", "Demo payment"
 	}
 	switch kind {
 	case checkout.ReceiptKind, "receipt_updated", "receipt_paid", mails.Payment:
-		return (mails.OrderReceipt{OrderID: 1001, OrderReference: "ORD-2026-1001", Locale: locale, Updated: kind == "receipt_updated",
+		summary.Greeting = "Ciao Alex,"
+		if en {
+			summary.Greeting = "Hi Alex,"
+		}
+		return (mails.OrderReceipt{Layout: layout, CustomerAreaURL: link, OrderID: 1001, OrderReference: "ORD-2026-1001", Locale: locale, Updated: kind == "receipt_updated",
 			Paid: kind == "receipt_paid" || kind == mails.Payment, ManualPayment: kind == mails.Payment, OrderMailSummary: summary}).Build()
 	case checkout.StatusCancelled, checkout.StatusRefunded:
-		return (mails.OrderOutcome{OrderID: 1001, OrderReference: "ORD-2026-1001", Locale: locale, Refunded: kind == checkout.StatusRefunded,
+		return (mails.OrderOutcome{Layout: layout, CustomerAreaURL: link, OrderID: 1001, OrderReference: "ORD-2026-1001", Locale: locale, Refunded: kind == checkout.StatusRefunded,
 			GrossCents: summary.GrossCents, Currency: summary.Currency, Summary: &summary}).Build()
 	default:
-		return (mails.OrderNotice{OrderID: 1001, OrderReference: "ORD-2026-1001", Kind: kind, Locale: locale, CustomerName: "Alex Demo",
+		return (mails.OrderNotice{Layout: layout, DetailURL: link, OrderID: 1001, OrderReference: "ORD-2026-1001", Kind: kind, Locale: locale, CustomerName: "Alex Demo",
 			TrackingCode: "DEMO123", TrackingCarrier: "Corriere demo", TrackingURL: "https://example.test/DEMO123",
 			GrossCents: summary.GrossCents, Currency: summary.Currency, Summary: &summary}).Build()
 	}

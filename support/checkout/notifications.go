@@ -46,16 +46,25 @@ type notificationPayload struct {
 	ConfirmationDigest     string `json:",omitempty"`
 }
 
-func (payload notificationPayload) mailable() mail.Mailable {
+func (payload notificationPayload) mailable(ctx context.Context, layout mails.Layout) mail.Mailable {
 	switch {
 	case payload.Receipt != nil:
-		return *payload.Receipt
+		m := *payload.Receipt
+		layout.LoadProducts(ctx, &m.OrderMailSummary)
+		m.Layout = layout
+		return m
 	case payload.Outcome != nil:
-		return *payload.Outcome
+		m := *payload.Outcome
+		layout.LoadProducts(ctx, m.Summary)
+		m.Layout = layout
+		return m
 	case payload.Test != nil:
 		return *payload.Test
 	case payload.Notice != nil:
-		return *payload.Notice
+		m := *payload.Notice
+		layout.LoadProducts(ctx, m.Summary)
+		m.Layout = layout
+		return m
 	default:
 		return nil
 	}
@@ -206,6 +215,12 @@ func buildNotification(ctx context.Context, order Order, kind, locale string, re
 		message := &mails.OrderReceipt{OrderID: order.ID, OrderReference: order.Reference, Locale: locale, Updated: order.CommercialRevision > 0,
 			Paid: order.PaymentStatus == "paid", ManualPayment: kind == mails.Payment, CustomerAreaURL: detailURL,
 			OrderMailSummary: orderMailSummary(snapshot, locale)}
+		if snapshot.Name != "" {
+			message.Greeting = "Ciao " + snapshot.Name + ","
+			if locale == "en" {
+				message.Greeting = "Hi " + snapshot.Name + ","
+			}
+		}
 		if !message.Paid {
 			_, message.PaymentInstructions = snapshot.Payment.localized(locale)
 			if bank := snapshot.Payment.Bank; bank != nil {
@@ -270,7 +285,7 @@ func orderMailSummary(snapshot Snapshot, locale string) mails.OrderMailSummary {
 			for _, print := range line.Prints {
 				name += " · " + print.Position + " · " + strings.TrimSpace(print.Technique+" "+print.Format)
 			}
-			summary.Items = append(summary.Items, mails.OrderReceiptItem{Name: name})
+			summary.Items = append(summary.Items, mails.OrderReceiptItem{Name: name, Image: line.Image})
 		}
 		item := &summary.Items[index]
 		item.Quantity += line.Quantity

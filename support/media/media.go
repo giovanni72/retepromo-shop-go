@@ -143,6 +143,9 @@ func Usages(ctx context.Context, id int64) ([]Usage, error) {
 		case "logo":
 			use.Name = adminlocale.Text(ctx, "Identità del negozio", "Store identity")
 			use.Role = "Logo"
+		case "email-logo":
+			use.Name = adminlocale.Text(ctx, "Template email", "Email template")
+			use.Role = "Logo"
 		case "favicon":
 			use.Name = adminlocale.Text(ctx, "Identità del negozio", "Store identity")
 			use.Role = "Favicon"
@@ -168,6 +171,8 @@ func useQuery() *db.Query {
 		UnionAll(PageImages.Join("store_pages AS page", "page.id", "=", "store_page_media.page_id").Select("store_page_media.media_id").
 			SelectRaw(`0::bigint AS product_id, page.name, 'page-' || store_page_media.locale AS role,
 				NULL::text AS variant_sku, '/admin/content/pages/' || page.id AS admin_url`)).
+		UnionAll(db.Table("store_email_template").Select("logo_media_id AS media_id").
+			SelectRaw("0::bigint AS product_id, '' AS name, 'email-logo' AS role, NULL::text AS variant_sku, '/admin/settings/email?view=template'::text AS admin_url")).
 		UnionAll(db.Table("store_identity").Select("logo_media_id AS media_id").
 			SelectRaw("0::bigint AS product_id, '' AS name, 'logo' AS role, NULL::text AS variant_sku, '/admin/content/identity'::text AS admin_url")).
 		UnionAll(db.Table("store_identity").Select("favicon_media_id AS media_id").

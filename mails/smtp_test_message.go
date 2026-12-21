@@ -1,29 +1,18 @@
 package mails
 
-import (
-	"html"
-	"strings"
-
-	"go.laravel.com/mail"
-)
+import "go.laravel.com/mail"
 
 type SMTPTestMessage struct {
 	Subject string
 	Text    string
 	HTML    string
+	Inline  map[string]mail.Attachment `json:",omitempty"`
 }
 
-func TestMessage(sample mail.Message, locale string) SMTPTestMessage {
-	prefix := "[Prova] "
-	intro := "Questo messaggio contiene dati dimostrativi."
-	if locale == "en" {
-		prefix = "[Test] "
-		intro = "This message contains sample data."
-	}
-	body := strings.Replace(sample.HTML, "<body>", "<body><p>"+html.EscapeString(intro)+"</p>", 1)
-	return SMTPTestMessage{Subject: prefix + sample.Subject, Text: intro + "\n\n" + sample.Text, HTML: body}
+func TestMessage(sample mail.Message, locale, notice string) SMTPTestMessage {
+	return SMTPTestMessage{Subject: localized(locale, "[Prova] ", "[Test] ") + sample.Subject, Text: notice + "\n\n" + sample.Text, HTML: sample.HTML, Inline: sample.Inline}
 }
 
 func (m SMTPTestMessage) Build() mail.Message {
-	return mail.Message{Subject: m.Subject, Text: m.Text, HTML: m.HTML}
+	return mail.Message{Subject: m.Subject, Text: m.Text, HTML: m.HTML, Inline: m.Inline}
 }

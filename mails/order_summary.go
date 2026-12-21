@@ -6,6 +6,7 @@ import (
 )
 
 type OrderReceiptItem struct {
+	Image         string   `json:",omitempty"`
 	Variants      []string `json:",omitempty"`
 	Name          string
 	Quantity      int
@@ -14,6 +15,7 @@ type OrderReceiptItem struct {
 }
 
 type OrderMailSummary struct {
+	Greeting        string `json:",omitempty"`
 	Items           []OrderReceiptItem
 	PaymentName     string
 	ShippingName    string
@@ -37,35 +39,45 @@ func appendOrderMailSummary(body, locale string, summary *OrderMailSummary) stri
 	return strings.TrimRight(full.String(), "\n")
 }
 
+func (item OrderReceiptItem) label(locale, currency string) string {
+	label := fmt.Sprintf("%d × %s", item.Quantity, item.Name)
+	if !item.AmountUnknown && len(item.Variants) > 0 && item.Quantity > 0 {
+		q := int64(item.Quantity)
+		unit := item.GrossCents / q
+		if item.GrossCents%q >= (q+1)/2 {
+			unit++
+		}
+		label += fmt.Sprintf(localized(locale, " · %s al pezzo", " · %s per piece"), localMoney(unit, currency, locale))
+	}
+	return label
+}
 func (summary OrderMailSummary) write(body *strings.Builder, locale string) {
 	for _, item := range summary.Items {
-		fmt.Fprintf(body, "%d × %s", item.Quantity, item.Name)
+		body.WriteString(item.label(locale, summary.Currency))
 		if !item.AmountUnknown {
-			if len(item.Variants) > 0 && item.Quantity > 0 {
-				quantity := int64(item.Quantity)
-				unit := item.GrossCents / quantity
-				if item.GrossCents%quantity >= (quantity+1)/2 {
-					unit++
-				}
-				fmt.Fprintf(body, localized(locale, " · %s al pezzo", " · %s per piece"), localMoney(unit, summary.Currency, locale))
-			}
-			fmt.Fprintf(body, " · %s", localMoney(item.GrossCents, summary.Currency, locale))
+			body.WriteString(" · " + localMoney(item.GrossCents, summary.Currency, locale))
 		}
 		body.WriteByte('\n')
 		for _, variant := range item.Variants {
 			fmt.Fprintf(body, "  - %s\n", variant)
 		}
 	}
+	for _, r := range summary.rows(locale) {
+		fmt.Fprintf(body, "%s: %s\n", r.Label, r.Value)
+	}
+}
+func (summary OrderMailSummary) rows(locale string) []row {
+	var rows []row
 	if summary.ShippingName != "" {
-		fmt.Fprintf(body, localized(locale, "\nConsegna: %s\n", "\nDelivery: %s\n"), summary.ShippingName)
+		rows = append(rows, row{Label: localized(locale, "Consegna", "Delivery"), Value: summary.ShippingName})
 	}
 	if summary.PaymentName != "" {
-		fmt.Fprintf(body, localized(locale, "Pagamento: %s\n", "Payment: %s\n"), summary.PaymentName)
+		rows = append(rows, row{Label: localized(locale, "Pagamento", "Payment"), Value: summary.PaymentName})
 	}
 	if summary.CouponCode != "" {
-		fmt.Fprintf(body, "Coupon %s: −%s\n", summary.CouponCode, localMoney(summary.CouponCents, summary.Currency, locale))
+		rows = append(rows, row{Label: "Coupon " + summary.CouponCode, Value: "−" + localMoney(summary.CouponCents, summary.Currency, locale)})
 	}
-	for _, row := range []struct {
+	for _, field := range []struct {
 		label string
 		cents int64
 	}{
@@ -75,6 +87,8 @@ func (summary OrderMailSummary) write(body *strings.Builder, locale string) {
 		{localized(locale, "IVA compresa", "Included tax"), summary.TaxCents},
 		{localized(locale, "Totale IVA inclusa", "Total including tax"), summary.GrossCents},
 	} {
-		fmt.Fprintf(body, "%s: %s\n", row.label, localMoney(row.cents, summary.Currency, locale))
+		rows = append(rows, row{Label: field.label, Value: localMoney(field.cents, summary.Currency, locale)})
 	}
+	rows[len(rows)-1].Total = true
+	return rows
 }

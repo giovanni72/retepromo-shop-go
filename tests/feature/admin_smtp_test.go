@@ -69,6 +69,7 @@ func TestSMTPSettingsProtectCredentialsAcrossShopAndAdmin(t *testing.T) {
 	viewer := admin.NewBrowser().ActingAs(&user)
 	viewer.Get(page).AssertOK()
 	viewer.PutJSON(path, form).AssertForbidden()
+	viewer.PutJSON(page+"/template", nil).AssertForbidden()
 	viewer.PostJSON(page+"/check", nil).AssertForbidden()
 	viewer.PostJSON(page+"/test", nil).AssertForbidden()
 }

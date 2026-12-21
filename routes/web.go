@@ -211,6 +211,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Put("/settings/koala/ftp", koalaftpsettings.Update).Middleware(web.MiddlewareFunc(requireKoala), adminaccess.RequireAny(adminaccess.IntegrationsWrite))
 			route.Get("/settings/email", emailsettings.Index).Middleware(adminaccess.RequireAny(adminaccess.EmailRead)).Name("settings.email")
 			route.Put("/settings/email", emailsettings.Update).Middleware(adminaccess.RequireAny(adminaccess.EmailWrite))
+			route.Put("/settings/email/template", emailsettings.Template{}.Update).Middleware(adminaccess.RequireAny(adminaccess.EmailWrite))
+			route.Post("/settings/email/template/preview", emailsettings.Preview{}.Store).Middleware(adminaccess.RequireAny(adminaccess.EmailRead))
 			route.Put("/settings/email/transport", emailsettings.UpdateTransport).Middleware(adminaccess.RequireAny(adminaccess.EmailWrite))
 			route.Post("/settings/email/check", emailsettings.CheckTransport).
 				Middleware(adminaccess.RequireAny(adminaccess.EmailWrite), middleware.ThrottlePerMinute(3).WithBucket("admin-smtp-check"))

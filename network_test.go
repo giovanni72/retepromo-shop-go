@@ -222,12 +222,8 @@ func TestShopNetwork(t *testing.T) {
 	handler := n.Handler(app)
 	jar, _ := cookiejar.New(nil)
 	var redirect string
-	request := func(host, path string, data map[string]any, status int) string {
+	perform := func(method, host, path string, data map[string]any, status int) string {
 		t.Helper()
-		method := "GET"
-		if data != nil {
-			method = "POST"
-		}
 		body, err := json.Marshal(data)
 		check(err)
 		r := httptest.NewRequest(method, "http://"+host+path, strings.NewReader(string(body)))
@@ -254,6 +250,31 @@ func TestShopNetwork(t *testing.T) {
 			t.Fatalf("%s %s%s: %d want %d %.240s", method, host, path, w.Code, status, w.Body.String())
 		}
 		return w.Body.String()
+	}
+	request := func(host, path string, data map[string]any, status int) string {
+		t.Helper()
+		if data == nil {
+			return perform("GET", host, path, nil, status)
+		}
+		return perform("POST", host, path, data, status)
+	}
+	const emailSettings = "/admin/settings/email"
+	checkTemplate := func(host, brand, color string) {
+		t.Helper()
+		if brand != "" {
+			design := mails.DefaultDesign()
+			design.Name, design.Accent = brand, color
+			perform("PUT", host, emailSettings+"/template", map[string]any{"revision": 0, "design": design}, 302)
+		}
+		page := request(host, emailSettings+"?view=template&template=reset&locale=en", nil, 200)
+		if !strings.Contains(page, "emailTemplate") || !strings.Contains(page, "Reset your account password") || !strings.Contains(page, "data:image/png;base64,") || !strings.Contains(page, color) || !strings.Contains(page, brand) {
+			t.Fatalf("template email inatteso su %s", host)
+		}
+		for _, other := range []string{"MarcaUno", "MarcaDue"} {
+			if other != brand && strings.Contains(page, other) {
+				t.Fatalf("marchio %s presente su %s", other, host)
+			}
+		}
 	}
 	const password = "A-password-for-the-first-owner"
 	setup := func(host, code, email string) {
@@ -488,6 +509,12 @@ func TestShopNetwork(t *testing.T) {
 		support := map[string]any{"password": password, "reason": "Verifica", "domain": host, "reference": refs[host]}
 		request("central.test", "/admin/shops/support", support, 422)
 		setup(host, created.Code, "owner@uno.test")
+		if host == "uno.central.test" {
+			checkTemplate(host, "MarcaUno", "#007762")
+		} else {
+			checkTemplate(host, "MarcaDue", "#723ac5")
+		}
+		checkTemplate("central.test", "", "#0045e8")
 		if host == "secondo.test" {
 			request(host, "/admin/logout", map[string]any{}, 302)
 			request(host, "/admin/shops/support", support, 401)
@@ -856,6 +883,9 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_19_000131_public_product_order",
 		"2026_12_19_000132_order_documents",
 		"2026_12_20_000133_payment_captures",
+		"2026_12_21_000134_dark_logo",
+		"2026_12_21_000135_single_logo",
+		"2026_12_21_000136_email_template",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -873,6 +903,7 @@ CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plp
 				nullif(current_setting('retepromo.administrator_id', true), '')::bigint);
 			RETURN NULL;
 		END; $$;
+DROP TABLE store_email_template;
 ALTER TABLE shop_payment_attempts DROP COLUMN capture_requested_at, DROP COLUMN pending_capture_id;
 DROP TABLE shop_order_documents;
 DROP INDEX catalog_products_public_order;
@@ -928,6 +959,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	updated := reports[0].Database
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
+	}
+	var templateRevision int64
+	check(tenant.QueryRow(ctx, "SELECT revision FROM store_email_template WHERE id=1").Scan(&templateRevision))
+	if templateRevision != 0 {
+		t.Fatal("il negozio aggiornato deve partire dal template predefinito")
 	}
 	var hasDocuments bool
 	check(tenant.QueryRow(ctx, "SELECT to_regclass('public.shop_order_documents') IS NOT NULL AND to_regclass('public.order_documents_revision') IS NOT NULL").Scan(&hasDocuments))

@@ -48,6 +48,10 @@ func Store(r *web.Request) *web.Response {
 }
 
 func queueResetEmail(ctx context.Context, user *models.User, link string) error {
-	message := mails.AdminPasswordReset{URL: link, English: user.AdminLocale == "en"}
+	layout, err := mails.LoadLayout(ctx)
+	if err != nil {
+		return err
+	}
+	message := mails.AdminPasswordReset{Layout: layout, URL: link, English: user.AdminLocale == "en"}
 	return mail.To(mail.Address{Name: user.Name, Email: user.Email}).Queue(ctx, message)
 }

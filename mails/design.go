@@ -1,0 +1,142 @@
+package mails
+
+import (
+	"context"
+	"strconv"
+	"strings"
+
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+
+	"app/support/media"
+	"app/support/storecontent"
+)
+
+type Design struct {
+	Accent    string `json:"accent"`
+	Canvas    string `json:"canvas"`
+	Align     string `json:"align"`
+	Width     int    `json:"width"`
+	Art       bool   `json:"art"`
+	Name      string `json:"name"`
+	Contact   string `json:"contact"`
+	Phone     string `json:"phone"`
+	Legal     string `json:"legal"`
+	Help      bool   `json:"help"`
+	Footer    bool   `json:"footer"`
+	Social    bool   `json:"social"`
+	Instagram string `json:"instagram"`
+	Facebook  string `json:"facebook"`
+	LinkedIn  string `json:"linkedin"`
+	Privacy   string `json:"privacy"`
+}
+
+type TemplateSettings struct {
+	Revision    int64           `json:"revision"`
+	LogoMediaID *int64          `json:"logo_media_id" db:"logo_media_id"`
+	Design      db.JSON[Design] `json:"design"`
+}
+
+var Templates = db.Table("store_email_template")
+
+func DefaultDesign() Design {
+	return Design{Accent: "#0045e8", Canvas: "#edf1f7", Align: "center", Width: 156, Art: true, Help: true, Footer: true, Social: true}
+}
+
+func LoadSettings(ctx context.Context) (TemplateSettings, error) {
+	s, err := Templates.Find[TemplateSettings](ctx, 1)
+	if s.Revision == 0 {
+		s.Design = db.NewJSON(DefaultDesign())
+	}
+	return s, err
+}
+
+type Layout struct {
+	Design
+	TestNotice string
+	Logo       []byte
+	Products   map[string][]byte
+}
+
+func LoadLayout(ctx context.Context) (Layout, error) {
+	settings, err := LoadSettings(ctx)
+	if err != nil {
+		return Layout{}, err
+	}
+	return settings.Layout(ctx)
+}
+
+func (s TemplateSettings) Layout(ctx context.Context) (Layout, error) {
+	store, err := storecontent.LoadIdentity(ctx)
+	if err != nil {
+		return Layout{}, err
+	}
+	l := Layout{Design: s.Design.V}
+	if l.Name == "" {
+		l.Name = store.Name
+	}
+	if l.Name == "" {
+		l.Name = config.From(ctx).App.Name
+	}
+	if l.Contact == "" {
+		l.Contact = store.ContactEmail
+	}
+	if l.Phone == "" {
+		l.Phone = store.Phone
+	}
+	if l.Legal == "" {
+		l.Legal = join(store.LegalName, store.Address, strings.TrimSpace(store.PostalCode+" "+store.City), store.Region, store.Country)
+	}
+	logo := s.LogoMediaID
+	if logo == nil {
+		logo = store.LogoMediaID
+	}
+	if logo != nil {
+		l.Logo = media.ReadThumbnail(ctx, *logo)
+	}
+	return l, nil
+}
+
+func join(values ...string) string {
+	var parts []string
+	for _, v := range values {
+		if v != "" {
+			parts = append(parts, v)
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+func (l *Layout) LoadProducts(ctx context.Context, summary *OrderMailSummary) {
+	if summary == nil {
+		return
+	}
+	l.Products = map[string][]byte{}
+	size := 0
+	for i, item := range summary.Items {
+		if i >= 12 {
+			break
+		}
+		if _, exists := l.Products[item.Image]; exists {
+			continue
+		}
+		path, ok := strings.CutPrefix(item.Image, "/catalog-media/")
+		if !ok {
+			continue
+		}
+		raw, ok := strings.CutSuffix(path, "/original")
+		if !ok {
+			continue
+		}
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 {
+			continue
+		}
+		data := media.ReadThumbnail(ctx, id)
+		size += len(data)
+		if size > 1024*1024 {
+			break
+		}
+		l.Products[item.Image] = data
+	}
+}

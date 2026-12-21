@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"html"
 	"log/slog"
 	"time"
 
@@ -37,6 +36,7 @@ type event struct {
 type Proposal struct {
 	OrderID   int64            `json:"-"`
 	Reference string           `json:"-"`
+	Locale    string           `json:"-"`
 	Email     string           `json:"email"`
 	Revision  int64            `json:"revision"`
 	Version   int64            `json:"version"`
@@ -61,7 +61,7 @@ func current() *db.Query {
 
 func proposals() *db.Query {
 	return current().Select("m.order_id", "m.revision", "m.version", "m.state", "m.notes", "m.history", "m.expires_at", "o.reference").
-		SelectRaw("coalesce(o.snapshot->>'email','') AS email").
+		SelectRaw("coalesce(o.snapshot->>'email','') AS email, coalesce(o.snapshot->>'locale','') AS locale").
 		SelectRaw(`coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'filename',filename,'caption',caption) ORDER BY id)
  FROM order_mockup_files f WHERE f.order_id=m.order_id AND f.revision=m.revision),'[]'::jsonb) AS files`)
 }
@@ -87,12 +87,17 @@ func (p Proposal) record(ctx context.Context, actor, message, state, token, note
 	return err
 }
 
-type Message struct{ Reference, URL, Body string }
+type Message struct {
+	Reference, URL, Body, Locale string
+	Layout                       mails.Layout
+}
 
 func (m Message) Build() mail.Message {
+	if m.Locale == "en" {
+		return m.Layout.Action("en", "Order mockup "+m.Reference, m.Body, "View mockup", m.URL, "")
+	}
 	subject := "Mockup ordine " + m.Reference
-	return mail.Message{Subject: subject, Text: m.Body + "\n\n" + m.URL + "\n",
-		HTML: `<h1>` + html.EscapeString(subject) + `</h1><p>` + html.EscapeString(m.Body) + `</p><p><a href="` + html.EscapeString(m.URL) + `">Apri il mockup</a></p>`}
+	return m.Layout.Action("it", subject, m.Body, "Apri il mockup", m.URL, "")
 }
 
 func send(ctx context.Context, to string, message Message) error {
@@ -105,6 +110,11 @@ func send(ctx context.Context, to string, message Message) error {
 		}
 		ctx = mails.WithSMTPRevision(ctx, rev)
 	}
+	layout, err := mails.LoadLayout(ctx)
+	if err != nil {
+		return err
+	}
+	message.Layout = layout
 	return mail.To(mail.Addr(to)).Send(ctx, message)
 }
 
@@ -117,20 +127,37 @@ func (p Proposal) invite(ctx context.Context, actor string) error {
 	if err := p.record(ctx, actor, "Proposta inviata a "+p.Email, "awaiting_confirmation", token, ""); err != nil {
 		return err
 	}
-	if err := send(ctx, p.Email, Message{p.Reference, link, "Scarica e controlla i file del mockup. Puoi confermare la proposta o chiedere modifiche entro 7 giorni."}); err != nil {
+	body := "Scarica e controlla i file del mockup. Puoi confermare la proposta o chiedere modifiche entro 7 giorni."
+	if p.Locale == "en" {
+		body = "Download and review the mockup files. You have 7 days to approve the proposal or request changes."
+	}
+	if err := send(ctx, p.Email, Message{Reference: p.Reference, URL: link, Body: body, Locale: p.Locale}); err != nil {
 		return catalog.Invalid("mockup", "Invio non riuscito. Verifica le impostazioni email e riprova.")
 	}
 	return nil
 }
 
-func (p Proposal) notify(ctx context.Context, body string) {
+func (p Proposal) notify(ctx context.Context, state, notes string) {
 	settings, err := checkout.LoadNotificationSettings(ctx)
 	if err != nil {
 		slog.Error("Destinatari mockup non disponibili", "order", p.OrderID)
 		return
 	}
+	body := "Mockup confermato"
+	if state == "revision" {
+		body = "Revisione richiesta"
+	}
+	if settings.Locale == "en" {
+		body = "Mockup approved"
+		if state == "revision" {
+			body = "Changes requested"
+		}
+	}
+	if notes != "" {
+		body += " " + notes
+	}
 	for _, to := range settings.Recipients.V {
-		if err := send(ctx, to, Message{p.Reference, fmt.Sprintf("%s/admin/orders/%d", storefront.Origin(ctx), p.OrderID), body}); err != nil {
+		if err := send(ctx, to, Message{Reference: p.Reference, URL: fmt.Sprintf("%s/admin/orders/%d", storefront.Origin(ctx), p.OrderID), Body: body, Locale: settings.Locale}); err != nil {
 			slog.Error("Notifica risposta mockup non inviata", "order", p.OrderID)
 		}
 	}

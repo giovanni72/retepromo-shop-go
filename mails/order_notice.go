@@ -2,7 +2,6 @@ package mails
 
 import (
 	"fmt"
-	"html"
 	"strconv"
 	"strings"
 
@@ -19,6 +18,7 @@ const (
 )
 
 type OrderNotice struct {
+	Layout              Layout `json:"-"`
 	OrderID             int64
 	OrderReference      string
 	Kind                string
@@ -89,11 +89,19 @@ func (m OrderNotice) Build() mail.Message {
 			body += "\n" + localized(m.Locale, "Codice di tracciamento: ", "Tracking number: ") + m.TrackingCode
 		}
 	}
-	body = appendOrderMailSummary(body, m.Locale, m.Summary)
+	extra := ""
 	if m.Kind == StaffOrder && m.PaymentInstructions != "" {
-		body += "\n\n" + m.PaymentInstructions
+		extra = m.PaymentInstructions
 	}
-	return orderMessage(m.Locale, fmt.Sprintf(subject, orderNumber(m.OrderID, m.OrderReference)), body, m.DetailURL, trackingURL)
+	ref := orderNumber(m.OrderID, m.OrderReference)
+	title := strings.Replace(subject, " %s", "", 1)
+	switch m.Kind {
+	case Tracking:
+		title = localized(m.Locale, "Tracciamento aggiornato", "Tracking updated")
+	case Payment:
+		title = localized(m.Locale, "Pagamento ricevuto", "Payment received")
+	}
+	return m.Layout.order(content{Locale: m.Locale, Subject: fmt.Sprintf(subject, ref), Title: title, Intro: body, Extra: extra, Summary: m.Summary}, ref, m.DetailURL, trackingURL)
 }
 
 func orderNumber(id int64, reference string) string {
@@ -101,25 +109,6 @@ func orderNumber(id int64, reference string) string {
 		return reference
 	}
 	return strconv.FormatInt(id, 10)
-}
-
-func orderMessage(locale, subject, body, detailURL, trackingURL string) mail.Message {
-	paragraphs := strings.ReplaceAll(html.EscapeString(body), "\n", "<br>")
-	for _, link := range []struct{ label, url string }{
-		{localized(locale, "Segui la spedizione", "Track your shipment"), trackingURL},
-		{localized(locale, "Dettaglio ordine", "Order details"), detailURL},
-	} {
-		if link.url == "" {
-			continue
-		}
-		body += "\n\n" + link.label + ": " + link.url
-		paragraphs += `</p><p><a href="` + html.EscapeString(link.url) + `">` + html.EscapeString(link.label) + `</a>`
-	}
-	return mail.Message{
-		Subject: subject, Text: body + "\n",
-		HTML: `<!doctype html><html lang="` + localized(locale, "it", "en") + `"><body><h1>` +
-			html.EscapeString(subject) + `</h1><p>` + paragraphs + `</p></body></html>`,
-	}
 }
 
 func localized(locale, italian, english string) string {

@@ -84,6 +84,7 @@ const resources: Record<string, string> = {
     shop_checkout_settings: 'Impostazioni di checkout',
     store_identity: 'Configurazione vetrina',
     store_regional_settings: 'Impostazioni data e ora',
+    store_email_template: 'Template email',
     store_smtp_settings: 'Impostazioni SMTP',
     customer_field_policy: 'Campi cliente',
     customer_registration_settings: 'Registrazione clienti',

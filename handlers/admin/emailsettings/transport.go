@@ -161,7 +161,15 @@ func SendTest(r *web.Request) *web.Response {
 		if err != nil {
 			return 0, err
 		}
-		synthetic := mails.TestMessage(sample(input.Template, input.Locale), input.Locale)
+		layout, err := mails.LoadLayout(ctx)
+		if err != nil {
+			return 0, err
+		}
+		layout.TestNotice = "Questo messaggio contiene dati dimostrativi."
+		if input.Locale == "en" {
+			layout.TestNotice = "This message contains sample data."
+		}
+		synthetic := mails.TestMessage(sample(input.Template, input.Locale, layout), input.Locale, layout.TestNotice)
 		return checkout.QueueEmailTest(ctx, fmt.Sprintf("%d:%s", user.ID, input.Key), input.Recipient, input.Locale, revision, synthetic)
 	})
 	switch {

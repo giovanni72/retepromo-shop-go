@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="it">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Template email · RetePromo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #17233a;
+      background: #edf1f7;
+      font:
+        14px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      min-width: 0;
+    }
+    button,
+    select,
+    input[type="color"],
+    input[type="range"],
+    summary {
+      cursor: pointer;
+    }
+    button,
+    select,
+    input:not([type="checkbox"], [type="range"]) {
+      background: white;
+      border: 1px solid #d6deea;
+      border-radius: 8px;
+      padding: 9px 12px;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-weight: 550;
+    }
+    button:hover,
+    select:hover {
+      background: #f4f7fc;
+    }
+    :focus-visible {
+      outline: 3px solid #6398ff;
+      outline-offset: 2px;
+    }
+    svg {
+      display: block;
+      flex-shrink: 0;
+    }
+    .icon {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    header,
+    .row,
+    .tools,
+    .group,
+    .product,
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    .tools,
+    .row,
+    .line {
+      justify-content: space-between;
+    }
+    header,
+    .tools,
+    aside {
+      background: white;
+    }
+    header {
+      height: 68px;
+      padding: 0 28px;
+      border-bottom: 1px solid #dfe5ee;
+    }
+    header img {
+      width: 129px;
+    }
+    header strong {
+      border-left: 1px solid #dce1ec;
+      padding-left: 20px;
+      margin-left: 8px;
+      font-size: 16px;
+    }
+    .badge {
+      font-size: 12px;
+      color: #516481;
+      background: #eff3f9;
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 328px minmax(0, 1fr);
+      height: calc(100dvh - 68px);
+    }
+    aside,
+    section {
+      overflow: auto;
+    }
+    aside {
+      padding: 24px;
+      border-right: 1px solid #dfe5ee;
+    }
+    h2 {
+      font-size: 18px;
+      letter-spacing: -0.5px;
+      margin: 0 0 16px;
+    }
+    label,
+    summary {
+      font-weight: 550;
+      font-size: 13px;
+    }
+    label {
+      display: block;
+      margin: 14px 0 6px;
+    }
+    select,
+    input:not([type="checkbox"]) {
+      width: 100%;
+    }
+    input {
+      accent-color: #0045e8;
+    }
+    input[type="color"] {
+      height: 38px;
+      max-width: 48px;
+      padding: 4px !important;
+    }
+    input[type="range"] {
+      margin: 8px 0;
+    }
+    details {
+      border-top: 1px solid #e3e8f0;
+      margin-top: 22px;
+      padding-top: 18px;
+    }
+    summary {
+      font-size: 15px;
+      list-style: none;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    summary:after {
+      content: "＋";
+      float: right;
+    }
+    details[open] summary:after {
+      content: "−";
+    }
+    small,
+    output {
+      color: #60708a;
+      font-size: 12px;
+      font-weight: 400;
+    }
+    input[type="file"] {
+      font-size: 12px;
+    }
+    .swatch {
+      background: var(--tone);
+      width: 29px;
+      height: 29px;
+      border: 3px solid white;
+      padding: 0;
+      border-radius: 50%;
+    }
+    .swatch:hover {
+      background: var(--tone);
+    }
+    .swatch[aria-pressed="true"] {
+      outline: 1.8px solid var(--tone);
+    }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 450;
+    }
+    .check input {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+    }
+    .tools {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding: 12px 24px;
+      border-bottom: 1px solid #dfe5ee;
+      flex-wrap: wrap;
+    }
+    .group {
+      gap: 4px;
+      padding: 4px;
+      background: #eff2f7;
+      border-radius: 10px;
+    }
+    .group button {
+      font-size: 13px;
+      background: transparent;
+      color: #53617a;
+      border: none;
+      padding: 6px 11px;
+    }
+    .group [aria-pressed="true"] {
+      color: #003fce;
+      background: white;
+      box-shadow: 0 1px 4px #17233a20;
+    }
+    #expand {
+      padding: 8px;
+    }
+    .stage {
+      padding: 30px 18px 56px;
+      min-height: calc(100% - 65px);
+      background: var(--canvas);
+    }
+    article {
+      width: min(100%, 640px);
+      margin: auto;
+      background: white;
+      border-radius: 16px;
+      box-shadow:
+        0 5px 25px #1623430b,
+        0 1px 3px #16234310;
+      overflow: hidden;
+      container-type: inline-size;
+      font-family: Arial, sans-serif;
+    }
+    article.mobile {
+      max-width: 375px;
+    }
+    .brand {
+      padding: 25px 6%;
+      text-align: var(--align);
+      line-height: 1;
+    }
+    .brand img {
+      width: var(--size);
+      max-width: 90%;
+      max-height: 90px;
+      object-fit: contain;
+      vertical-align: middle;
+    }
+    .hero {
+      background: var(--pale);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 5% 18px 6%;
+      gap: 3%;
+    }
+    .hero svg {
+      width: 35%;
+      color: var(--accent);
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 1.65px;
+      font-weight: bold;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    h1 {
+      font-size: clamp(26px, 5.6cqw, 38px);
+      line-height: 1.1;
+      letter-spacing: -1.3px;
+      margin: 10px 0 0;
+      text-wrap: balance;
+    }
+    .content {
+      padding: 26px 6%;
+      font-size: 15px;
+      color: #39465c;
+    }
+    p {
+      margin: 0 0 16px;
+    }
+    .order {
+      border: 1px solid #dfe5ee;
+      border-radius: 12px;
+      font-size: 14px;
+      overflow: hidden;
+      margin: 22px 0;
+    }
+    .order .line,
+    .product {
+      padding: 12px 16px;
+    }
+    .order .line:first-child {
+      background: #f6f8fb;
+    }
+    .product {
+      border-bottom: 1px solid #e6eaf0;
+    }
+    .product svg {
+      width: 48px;
+    }
+    .product span {
+      flex: 1;
+    }
+    .product small {
+      display: block;
+    }
+    article b {
+      color: #17233a;
+    }
+    .order .line:last-child {
+      font-size: 16px;
+      padding-block: 16px;
+    }
+    .cta {
+      display: flex;
+      background: var(--accent);
+      color: white;
+      margin: 20px auto 0;
+      border: none;
+      padding: 14px 24px;
+      font-size: 15px;
+    }
+    .cta:hover {
+      background: var(--accent);
+      filter: brightness(0.92);
+    }
+    footer {
+      text-align: center;
+      background: #f7f9fc;
+      padding: 22px 6%;
+      font-size: 13px;
+      color: #56647b;
+      overflow-wrap: anywhere;
+    }
+    footer b {
+      font-size: 15px;
+    }
+    .legal {
+      border-top: 1px solid #e0e5ee;
+      margin-top: 18px;
+      padding-top: 16px;
+      font-size: 12px;
+    }
+    .links {
+      color: var(--accent);
+      font-weight: bold;
+      margin: 10px 0;
+    }
+    #toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 10px;
+      background: #17233a;
+      color: white;
+      padding: 12px 18px;
+      text-align: center;
+      z-index: 5;
+    }
+    #toast:empty {
+      display: none;
+    }
+    .focus aside {
+      display: none;
+    }
+    .focus main {
+      grid-template-columns: 1fr;
+    }
+    @container (max-width:455px) {
+      .hero {
+        padding-block: 22px;
+      }
+      .hero svg {
+        width: 30%;
+      }
+      .eyebrow {
+        font-size: 10px;
+        letter-spacing: 1px;
+      }
+      .product,
+      .order .line {
+        padding: 10px;
+        gap: 7px;
+        font-size: 13px;
+      }
+      .product svg {
+        width: 34px;
+      }
+      .cta {
+        width: 100%;
+      }
+      .content {
+        font-size: 14px;
+        padding-block: 20px;
+      }
+    }
+    @media (max-width: 810px) {
+      header {
+        padding: 0 12px;
+        height: 58px;
+      }
+      header strong,
+      .badge,
+      .device span {
+        display: none;
+      }
+      main {
+        display: block;
+        height: auto;
+      }
+      aside {
+        padding: 16px;
+      }
+      section {
+        overflow: visible;
+      }
+      aside h2 {
+        display: none;
+      }
+      .stage {
+        padding: 16px 8px;
+      }
+      .tools {
+        padding: 8px;
+        gap: 5px;
+      }
+      .group button {
+        padding: 6px 9px;
+      }
+      details {
+        margin-top: 12px;
+        padding-top: 12px;
+      }
+    }
+  </style>
+  <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="desktop" viewBox="0 0 24 24">
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M12 17v4m-5 0h10" />
+    </symbol>
+    <symbol id="phone" viewBox="0 0 24 24">
+      <rect x="5" y="2" width="14" height="20" rx="3" />
+      <path d="M11 18h2" />
+    </symbol>
+    <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></symbol>
+  </svg>
+  <header>
+    <div class="row">
+      <img
+        src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjUwIDI2MiI+CiAgICA8dGl0bGU+UmV0ZVByb21vPC90aXRsZT4KICAgIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0xNDIgODkwKSBzY2FsZSguMSAtLjEpIj4KICAgICAgICA8cGF0aCBmaWxsPSIjMDA0NWU4IiBkPSJNMjc5MyA4ODYxIGMtMjggLTkgLTY3IC0yOSAtODYgLTQ0IC03NSAtNTcgLTc0MiAtNzQ4IC03NjcgLTc5MyAtMTYgLTMxIC0yNiAtNjkgLTI4IC0xMTEgLTYgLTgzIDI5IC0xNTkgOTEgLTIwMiAxMDIgLTY5IDIyMSAtNzUgMzUyIC0xNiA1MSAyMiA4NCA1NCA2MDMgNTg3IDIxMSAyMTYgMjQ1IDI4NCAyMDcgNDE0IC00MiAxNDYgLTIxMSAyMjEgLTM3MiAxNjV6Ii8+CiAgICAgICAgPHBhdGggZmlsbD0iIzAwYjg3NSIgZD0iTTMyMjcgODM4NiBjLTE3NSAtNjUgLTI2MiAtMjY1IC0xODYgLTQyNyAyNCAtNTAgNTUgLTgxIDMwMCAtMjk2IDE1MSAtMTMyIDI5NCAtMjUxIDMxOSAtMjY0IDM3IC0yMCA2MCAtMjQgMTMwIC0yNCA3NiAwIDkxIDMgMTM5IDMwIDEwMSA1NiAxNTUgMTQ4IDE1NiAyNjUgMCAxMTIgLTI4IDE2MyAtMTQ2IDI3MiAtMjgwIDI1NiAtNDU5IDQxMSAtNDk5IDQzMCAtNTYgMjggLTE1OSAzNCAtMjEzIDE0eiIvPgogICAgICAgIDxwYXRoIGZpbGw9IiNlZjQ2NTIiIGQ9Ik0xNjcwIDc2ODEgYy0xNTcgLTQ4IC0yNDcgLTE5NCAtMjA2IC0zMzUgOSAtMzAgMjggLTY4IDQyIC04NSA0MyAtNTEgNjEyIC00NDMgNjc0IC00NjQgOTggLTM0IDIwOSAtNSAyOTYgNzUgNTQgNTAgNzcgOTIgOTQgMTcxIDE5IDkyIC0xMyAxOTkgLTc3IDI1OSAtNDEgMzggLTU4OCAzNjYgLTYzMSAzNzggLTQyIDExIC0xNTUgMTIgLTE5MiAxeiIvPgogICAgICAgIDxwYXRoIGZpbGw9IiNmZjgwMDAiIGQ9Ik0zMjI1IDc0NTYgYy05NyAtMzEgLTk4IC0zMiAtNTg4IC01MzkgLTIwMSAtMjA4IC0yMjEgLTIzOSAtMjIxIC0zNDcgLTEgLTkwIDIwIC0xMzggODggLTE5NyA1NiAtNDkgMTE0IC02NyAyMDMgLTYxIDEyOSA4IDEzMyAxMSA1MTUgNDAyIDMxNyAzMjQgMzQ4IDM1OSAzNjggNDEyIDI2IDcxIDI0IDEzMCAtOSAxOTggLTU1IDExMyAtMjIxIDE3NSAtMzU2IDEzMnoiLz4KICAgICAgICA8cGF0aCBmaWxsPSIjMDgxNjMyIiBkPSJNNDU2NiA4Mjg4IGMtNSAtMTMgLTE0OSAtNjgxIC0yMjcgLTEwNTMgLTIyIC0xMDQgLTQyIC0xOTggLTQ1IC0yMDcgLTUgLTE3IDggLTE4IDE3MyAtMTggbDE3OSAwIDQ1IDIwOCA0NSAyMDcgNTQgMCA1MyAwIDkzIC0yMDUgOTMgLTIwNSAyMTEgLTMgMjEwIC0yIC0xMTUgMjMwIGMtNjMgMTI2IC0xMTUgMjMyIC0xMTUgMjM0IDAgMyAzNCAyMSA3NSA0MCAyMzUgMTE0IDM2MCA0MTQgMjUwIDYwMiAtNDUgNzcgLTExOSAxMjYgLTI0MCAxNjAgLTgyIDIzIC03MzIgMzQgLTczOSAxMnogbTU4OSAtMzA3IGM0MSAtMjMgNTcgLTU3IDUwIC0xMDYgLTggLTU2IC00MCAtMTAyIC04OSAtMTI4IC0zNSAtMTggLTYxIC0yMiAtMTc4IC0yNSAtMTI5IC00IC0xMzYgLTMgLTEzMiAxNSAyIDEwIDE1IDcwIDI5IDEzMyAxNCA2MyAyOCAxMjEgMzAgMTI3IDcgMjAgMjUxIDYgMjkwIC0xNnoiLz4KICAgICAgICA8cGF0aCBmaWxsPSIjMDgxNjMyIiBkPSJNNjA2MCA3OTg0IGMtODcgLTEzIC0xNDUgLTMwIC0yMTkgLTY2IC0xNTQgLTczIC0yNzEgLTIyMCAtMzE1IC0zOTQgLTIwIC03OCAtMjEgLTIxNSAtMSAtMjgwIDMyIC0xMDggMTE3IC0xOTUgMjMyIC0yMzYgNzEgLTI2IDI1OCAtMzYgMzQ4IC0xOSA3NCAxNCAxNzUgNjEgMjMyIDEwNyA0MiAzNCAxMzAgMTQxIDEyMiAxNDcgLTIgMiAtNjEgMjUgLTEzMSA1MSBsLTEyNyA0OCAtMjggLTMyIGMtNTYgLTY3IC0xNzggLTkxIC0yNTMgLTUxIC00MSAyMSAtODAgNzQgLTgwIDEwNyBsMCAyNCAzMjkgMCAzMjggMCAxNCA2MyBjOCAzNCAxNCAxMDkgMTQgMTY3IC0xIDk4IC0zIDEwOSAtMzIgMTY2IC01NyAxMTAgLTE1NyAxNzYgLTI5NCAxOTQgLTc1IDEwIC05NSAxMCAtMTM5IDR6IG05NyAtMjc0IGMzMiAtMTkgNjMgLTY2IDYzIC05NSAwIC0xMyAtMjMgLTE1IC0xNzAgLTE1IGwtMTcxIDAgMTYgMjkgYzE2IDMyIDY1IDc0IDEwNSA5MCA0MyAxNyAxMjIgMTMgMTU3IC05eiIvPgogICAgICAgIDxwYXRoIGZpbGw9IiMwODE2MzIiIGQ9Ik02ODI1IDgyMjggYy0zIC03IC0xNCAtNTggLTI1IC0xMTMgLTMxIC0xNDcgLTIzIC0xMzUgLTkwIC0xMzUgLTQ3IDAgLTYwIC0zIC02NCAtMTcgLTUgLTE5IC01NiAtMjQzIC01NiAtMjQ5IDAgLTIgMjYgLTQgNTggLTQgbDU5IDAgLTU0IC0yMzcgYy00MiAtMTg3IC01MyAtMjQ5IC00OCAtMjg3IDEyIC0xMDEgNjcgLTE2MiAxNjggLTE4NyA1NSAtMTMgMjUwIC03IDMwOCAxMCBsMzYgMTEgMjYgMTI5IGMxNSA3MSAyNyAxMzMgMjcgMTM4IDAgNiAtMjcgNCAtNjIgLTMgLTgwIC0xNyAtMTM1IC01IC0xNDQgMzEgLTMgMTQgMTIgMTAyIDM1IDIwNCAyMyAxMDAgNDEgMTgzIDQxIDE4NiAwIDMgNDkgNSAxMDkgNSBsMTA5IDAgMjcgMTEzIGMxNCA2MSAyOCAxMjIgMzIgMTM1IDUgMjIgNCAyMiAtMTA0IDIyIGwtMTEwIDAgMjggMTIzIGMxNSA2NyAyOCAxMjUgMjkgMTMwIDAgNCAtNzQgNyAtMTY1IDcgLTEyNCAwIC0xNjcgLTMgLTE3MCAtMTJ6Ii8+CiAgICAgICAgPHBhdGggZmlsbD0iIzA4MTYzMiIgZD0iTTc3NDggNzk4MCBjLTEzOSAtMjQgLTI4MSAtMTAzIC0zNTkgLTIwMyAtMTQ0IC0xODEgLTE4MSAtNDQ3IC04NSAtNjEwIDgxIC0xMzkgMjYxIC0yMTAgNDcxIC0xODYgMTM5IDE1IDI0MiA2MSAzMjkgMTQ2IDM4IDM3IDkxIDExMSA4NCAxMTggLTIgMiAtNTggMjYgLTEyNiA1MyBsLTEyMiA1MCAtMjAgLTI4IGMtMTEgLTE2IC00NSAtNDEgLTc1IC01NiAtMTEyIC01NCAtMjM1IC04IC0yNjEgOTkgbC02IDI3IDMyOSAwIDMyOSAwIDE5IDkwIGM0NSAyMjYgLTE3IDM4NSAtMTgwIDQ2MiAtOTUgNDQgLTIxMCA1NyAtMzI3IDM4eiBtMTUwIC0yNjcgYzI3IC0xNyA2MiAtNzEgNjIgLTk1IDAgLTE2IC0xNSAtMTggLTE3MCAtMTggbC0xNzEgMCAxMiAyMyBjNDkgOTUgMTg1IDE0MSAyNjcgOTB6Ii8+CiAgICAgICAgPHBhdGggZmlsbD0iIzAwNDVlOCIgZD0iTTg1NzggODI5MiBsLTU3IC0zIC0xMSAtNTcgYy03IC0zMSAtMzQgLTE2MyAtNjEgLTI5MiAtMjcgLTEyOSAtNzQgLTM1MiAtMTA0IC00OTUgLTI5IC0xNDMgLTYxIC0yODkgLTY5IC0zMjUgLTI5IC0xMjAgLTQyIC0xMTAgMTU0IC0xMTAgOTQgMCAxNzAgMyAxNzAgOCAwIDYgNDAgMjAyIDcwIDM0MCBsMTIgNTIgMTQ5IDAgYzIxNiAwIDMxOCAyNiA0NDEgMTEyIDIyMCAxNTQgMjg2IDQ4OCAxMzAgNjUyIC00MyA0NSAtMTM0IDkxIC0yMDYgMTA1IC00OSAxMCAtNTAwIDE5IC02MTggMTN6IG00NjMgLTI5MiBjMjAgLTYgNDkgLTIzIDY0IC0zOCAyNSAtMjUgMjcgLTMyIDIzIC04OSAtNSAtNzQgLTI1IC0xMDcgLTg4IC0xNDAgLTM4IC0yMCAtNTcgLTIzIC0xNjcgLTIzIC05NiAwIC0xMjMgMyAtMTIzIDEzIDAgMTIgMzUgMTc5IDU1IDI2NSA1IDIxIDEwIDIyIDEwMyAyMiA1MyAwIDExMyAtNSAxMzMgLTEweiIvPgogICAgICAgIDxwYXRoIGZpbGw9IiMwMDQ1ZTgiIGQ9Ik0xMDA1MiA3OTg0IGMtNzAgLTE5IC04NyAtMjggLTE0OCAtODYgbC01MiAtNDkgOSA0MyBjNSAyNCAxMSA1MyAxNCA2NiBsNiAyMyAtMTU4IC0zIC0xNTggLTMgLTk3IC00ODAgYy01MyAtMjY0IC05NyAtNDgxIC05NyAtNDgyIC0xIC0yIDczIC0zIDE2NCAtMyAxNjMgMCAxNjUgMCAxNzAgMjMgMyAxMiAyNyAxMjkgNTUgMjYxIDUzIDI1NSA2NiAyOTAgMTMyIDMzOSA1MCAzNyAxMDIgNTAgMTc3IDQ0IGw2NiAtNSAzNiAxNTYgYzM1IDE1NiAzNSAxNTcgMTUgMTY0IC0zNCAxMCAtNzcgOCAtMTM0IC04eiIvPgogICAgICAgIDxwYXRoIGZpbGw9IiMwMDQ1ZTgiIGQ9Ik0xMDYxNSA3OTk0IGMtMjA5IC00MyAtMzk3IC0yMDYgLTQ2NiAtNDA0IC0zMyAtOTUgLTM0IC0yNzAgLTEgLTM1MiAyOSAtNzIgMTA5IC0xNjEgMTczIC0xOTQgMTU0IC03OCAzNzMgLTcxIDU0MiAxOCA4MiA0MyAyMDMgMTY0IDI0OSAyNDggNjAgMTA5IDczIDE2MSA3MiAyODUgLTEgMTM3IC0yMiAxOTkgLTk1IDI4MCAtMTA0IDExMyAtMjgzIDE1OCAtNDc0IDExOXogbTE3MiAtMjkwIGM0NiAtMzUgNjYgLTcwIDcxIC0xMjcgOSAtMTE2IC01MSAtMjMwIC0xNDcgLTI3OSAtNjQgLTMzIC0xMTAgLTM1IC0xNjggLTkgLTUwIDIzIC02OSA0OSAtODMgMTE4IC0zNCAxNTggMTAxIDMzMiAyNDggMzIxIDMxIC0zIDY0IC0xMyA3OSAtMjR6Ii8+CiAgICAgICAgPHBhdGggZmlsbD0iIzAwNDVlOCIgZD0iTTExODE1IDc5ODIgYy01MSAtMTcgLTEwMCAtNDcgLTE0MyAtODYgbC0yNCAtMjEgNiAyNSBjMiAxNCA3IDM3IDExIDUzIGw1IDI3IC0xNTggMCAtMTU4IDAgLTEyIC02MiBjLTcgLTM1IC0zNiAtMTcxIC02MyAtMzAzIC0yOCAtMTMyIC02OCAtMzIyIC04OSAtNDIyIGwtMzggLTE4MyAxNjQgMCAxNjMgMCAxMCAzOCBjNSAyMCAzMyAxNTAgNjEgMjg3IDI5IDEzOCA2MSAyNjYgNzEgMjg3IDI1IDUwIDcxIDgwIDEzMSA4NiA0MSA0IDUzIDEgNzMgLTE4IDEyIC0xMiAyNiAtMzYgMjkgLTU0IDUgLTI2IC0zMCAtMjE2IC0xMTEgLTU5OCBsLTUgLTI4IDE2NiAwIGM5MSAwIDE2NiAxIDE2NiAzIDAgMjMgMTE0IDU1MyAxMjYgNTg0IDM4IDEwMyAxNTkgMTUwIDIyNCA4NyAzNSAtMzUgMzIgLTgzIC0yOCAtMzY0IC0yOCAtMTI5IC01NCAtMjUyIC01NyAtMjcyIGwtNyAtMzggMTY0IDAgMTY1IDAgMjEgMTA4IGMxMiA1OSA0MiAyMDUgNjcgMzI1IDU0IDI2MCA1OCAzNDQgMjEgNDIzIC00MSA4OCAtMTI5IDEzNCAtMjU1IDEzNCAtOTcgMCAtMTg3IC0zMCAtMjY1IC04OSBsLTY0IC00OSAtMzAgNDMgYy00MyA2MSAtMTA2IDg5IC0yMDcgOTMgLTU3IDIgLTk0IC0zIC0xMzAgLTE2eiIvPgogICAgICAgIDxwYXRoIGZpbGw9IiMwMDQ1ZTgiIGQ9Ik0xMzMzOCA4MDAwIGMtMzIyIC01NCAtNTU1IC0zNTUgLTUxNiAtNjY0IDIxIC0xNjAgMTM2IC0yODggMzAxIC0zMzIgNjggLTE4IDIxNiAtMTggMjk0IDEgMjQzIDU3IDQzNyAyNzAgNDc0IDUyMCAyOCAxODYgLTUyIDM1OSAtMjAxIDQzNSAtODUgNDMgLTIzMiA2MCAtMzUyIDQweiBtMTQ5IC0yOTYgYzQ2IC0zNSA2NiAtNzAgNzEgLTEyNyAxNiAtMTk1IC0xNTggLTM1NyAtMzExIC0yODkgLTE0NSA2NCAtMTEwIDMzMyA1NSA0MTcgNjMgMzIgMTQyIDMxIDE4NSAtMXoiLz4KICAgIDwvZz4KPC9zdmc+Cg=="
+        alt="RetePromo"
+      /><strong>Template email</strong><span class="badge">Anteprima · Dati di esempio</span>
+    </div>
+    <button type="reset" form="editor">
+      <svg class="icon"><use href="#reset" /></svg>Ripristina
+    </button>
+  </header>
+  <main>
+    <aside>
+      <form id="editor">
+        <h2>Personalizza il template</h2>
+        <label for="kind">Tipo di email</label>
+        <select id="kind">
+          <option>Conferma ordine</option>
+          <option>Ordine spedito</option>
+          <option>Benvenuto</option>
+          <option>Recupero password</option>
+          <option>Pagamento ricevuto</option>
+          <option>Nuovo ordine al personale</option>
+          <option>Attivazione negozio SaaS</option>
+        </select>
+        <details open>
+          <summary>Intestazione</summary>
+          <label for="logo">Logo del negozio</label
+          ><input id="logo" type="file" accept="image/png,image/jpeg,image/webp" />
+          <div class="row">
+            <label for="size">Larghezza logo</label><output id="widthLabel"></output>
+          </div>
+          <input type="range" id="size" min="90" max="240" value="156" />
+          <label for="align">Allineamento</label
+          ><select id="align">
+            <option value="center">Centrale</option>
+            <option value="left">A sinistra</option>
+            <option value="right">A destra</option>
+          </select>
+        </details>
+        <details open>
+          <summary>Stile e colori</summary>
+          <label for="accent">Colore principale</label>
+          <div class="row" id="palette"><input id="accent" type="color" value="#0045e8" /></div>
+          <label class="row"
+            >Sfondo esterno<input id="canvas" type="color" value="#edf1f7"
+          /></label>
+          <label class="check"
+            ><input type="checkbox" id="art" checked />Mostra illustrazione</label
+          >
+        </details>
+        <details>
+          <summary>Negozio e assistenza</summary>
+          <label for="shop">Nome negozio</label><input id="shop" value="RetePromo" />
+          <label for="contact">Email</label><input id="contact" value="assistenza@example.com" />
+          <label for="tel">Telefono</label><input id="tel" value="+39 091 000 0000" />
+          <label for="legal">Dati aziendali</label
+          ><input
+            id="legal"
+            value="RetePromo S.r.l. · Via Roma 123, Palermo · P. IVA 00000000000"
+          />
+          <label class="check"><input id="help" type="checkbox" checked />Mostra assistenza</label>
+          <label class="check"><input id="social" type="checkbox" checked />Mostra social</label>
+          <label class="check"
+            ><input id="foot" type="checkbox" checked />Mostra dati aziendali</label
+          >
+        </details>
+        <p style="margin-top: 20px">
+          <small>Solo anteprima locale. Nessun invio o salvataggio delle modifiche.</small>
+        </p>
+      </form>
+    </aside>
+    <section aria-label="Anteprima email">
+      <div class="tools">
+        <div class="group device" aria-label="Formato">
+          <button aria-label="Desktop" aria-pressed="true">
+            <svg class="icon"><use href="#desktop" /></svg><span>Desktop</span>
+          </button>
+          <button aria-label="Smartphone" aria-pressed="false">
+            <svg class="icon"><use href="#phone" /></svg><span>Smartphone</span>
+          </button>
+        </div>
+        <div class="row">
+          <div class="group language">
+            <button aria-pressed="true">IT</button><button aria-pressed="false">EN</button>
+          </div>
+          <button
+            id="expand"
+            aria-label="Nascondi o mostra impostazioni"
+            title="Nascondi o mostra impostazioni"
+            aria-pressed="false"
+          >
+            <svg class="icon"><use href="#full" /></svg>
+          </button>
+        </div>
+      </div>
+      <div class="stage">
+        <article>
+          <div class="brand"><img id="brand" alt="" /></div>
+          <div class="hero">
+            <div>
+              <div class="eyebrow" id="category"></div>
+              <h1></h1>
+            </div>
+            <svg id="illustration" viewBox="0 0 210 170" aria-hidden="true">
+              <ellipse cx="104" cy="148" rx="76" ry="10" fill="currentColor" opacity=".09" />
+              <path
+                d="M30 121Q-12 77 41 73T70 22M167 130Q220 104 185 72"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-dasharray="4 5"
+                opacity=".55"
+              />
+              <path
+                d="M28 34v18m-9-9h18M179 109v16m-8-8h16"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+              <circle cx="87" cy="13" r="4" fill="#ff8758" />
+              <circle cx="193" cy="75" r="4" fill="currentColor" />
+              <g id="parcel">
+                <path fill="#ffc586" d="M38 57l64-30 65 29-63 32Z" />
+                <path fill="#f3a464" d="M38 57l66 31v66l-66-34Z" />
+                <path fill="#d77b40" d="M104 88l63-32v64l-63 34Z" />
+                <path fill="currentColor" d="M61 46l17-8 66 30v28l-17 9V76Z" />
+                <path fill="white" opacity=".92" d="M49 85l34 16v22l-34-17Z" />
+                <path stroke="#344664" stroke-width="2.5" d="M55 94l22 10m-22-4 14 7" />
+              </g>
+              <g id="envelope">
+                <rect x="30" y="54" width="142" height="92" rx="10" fill="#ffbb78" />
+                <path d="M32 141l68-56 70 56" fill="#f4a35a" />
+                <path d="M30 59l64 51q7 6 14 0l64-51" fill="#ffdbac" />
+              </g>
+              <circle cx="154" cy="44" r="31" fill="currentColor" stroke="white" stroke-width="5" />
+              <path
+                d="M141 44l9 9 17-19"
+                fill="none"
+                stroke="white"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                id="tick"
+              />
+            </svg>
+          </div>
+          <div class="content">
+            <p><b id="hello"></b></p>
+            <div id="copy"></div>
+            <div class="order">
+              <div class="line"><b id="number"></b><small id="date"></small></div>
+              <div class="product">
+                <svg viewBox="0 0 56 56">
+                  <rect width="56" height="56" rx="10" fill="#f5f1ea" />
+                  <path d="M21 21Q20 5 28 5T35 21" fill="none" stroke="#bc9762" stroke-width="2" />
+                  <path d="M13 17h30l2 31H11Z" fill="#debf8d" />
+                  <path d="M14 17h27l1 29H11Z" fill="#f1dbb5" />
+                  <path
+                    fill="currentColor"
+                    style="color: var(--accent)"
+                    d="M20 33l7-9 7 9-7 6Z"
+                  /></svg
+                ><span><b id="item1"></b><small id="qty1"></small></span><b id="price1"></b>
+              </div>
+              <div class="product">
+                <svg viewBox="0 0 56 56">
+                  <rect width="56" height="56" rx="10" fill="var(--pale)" />
+                  <g transform="rotate(42 28 28)">
+                    <rect x="25" y="7" width="7" height="37" rx="2" fill="var(--accent)" />
+                    <path d="M25 43h7l-4 9Z" fill="#72829a" />
+                    <path
+                      d="M26 6h5m-6 21h7m-5-17h-4v12"
+                      fill="none"
+                      stroke="#9eafbf"
+                      stroke-width="2"
+                    />
+                  </g></svg
+                ><span><b id="item2"></b><small id="qty2"></small></span><b id="price2"></b>
+              </div>
+              <div class="line"><b id="total"></b><b id="amount"></b></div>
+            </div>
+            <button class="cta"></button>
+          </div>
+          <footer></footer>
+        </article>
+      </div>
+    </section>
+  </main>
+  <div role="status" id="toast"></div>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const messages = [
+      [
+        [
+          "Ordine #10245",
+          "Ordine confermato!",
+          "Grazie per il tuo acquisto. Abbiamo ricevuto il tuo ordine e ti avviseremo appena sarà spedito.",
+          "Visualizza ordine",
+        ],
+        [
+          "Order #10245",
+          "Order confirmed!",
+          "Thank you for shopping with us. We received your order and will let you know when it ships.",
+          "View order",
+        ],
+      ],
+      [
+        [
+          "Ordine #10245",
+          "Il tuo ordine è in viaggio!",
+          "Abbiamo affidato il tuo pacco al corriere. La consegna è prevista entro il 23 dicembre.",
+          "Segui la spedizione",
+        ],
+        [
+          "Order #10245",
+          "Your order is on its way!",
+          "Your parcel is with the courier. Delivery is expected by December 23.",
+          "Track shipment",
+        ],
+      ],
+      [
+        [
+          "Il tuo account",
+          "Ti diamo il benvenuto!",
+          "Grazie per la registrazione. Conferma il tuo indirizzo email per completare la creazione del tuo account. Il link è valido per 60 minuti.",
+          "Conferma email",
+        ],
+        [
+          "Your account",
+          "Welcome aboard!",
+          "Thanks for signing up. Verify your email address to finish setting up your account. This link expires in 60 minutes.",
+          "Verify email",
+        ],
+      ],
+      [
+        [
+          "Sicurezza account",
+          "Reimposta la password",
+          "Abbiamo ricevuto una richiesta per cambiare la tua password. Se non sei stato tu, puoi ignorare questa email.",
+          "Scegli una nuova password",
+        ],
+        [
+          "Account security",
+          "Reset your password",
+          "We received a request to change your password. If you did not request this, you can ignore this email.",
+          "Choose a new password",
+        ],
+      ],
+      [
+        [
+          "Ordine #10245",
+          "Pagamento ricevuto",
+          "Abbiamo ricevuto il pagamento del tuo ordine. Puoi consultare i dettagli nella tua area personale.",
+          "Vai al tuo ordine",
+        ],
+        [
+          "Order #10245",
+          "Payment received",
+          "We received your payment. You can review your order details in your account.",
+          "View your order",
+        ],
+      ],
+      [
+        [
+          "Gestione ordini",
+          "Nuovo ordine #10245",
+          "Giovanni Rossi ha effettuato un ordine. Controlla i dettagli e i file di stampa prima di avviare la produzione.",
+          "Apri nel gestionale",
+        ],
+        [
+          "Order management",
+          "New order #10245",
+          "Giovanni Rossi placed an order. Review the details and print files before starting production.",
+          "Open in admin",
+        ],
+      ],
+      [
+        [
+          "RetePromo · Negozi",
+          "Il tuo negozio è pronto!",
+          "Abbiamo attivato il tuo negozio Forma. Accedi al pannello per personalizzare la vetrina e caricare i primi prodotti.",
+          "Configura il negozio",
+        ],
+        [
+          "RetePromo · Stores",
+          "Your store is ready!",
+          "Your store Forma is now active. Sign in to customize your storefront and add your first products.",
+          "Set up store",
+        ],
+      ],
+    ];
+    let language = 0,
+      timer;
+    const original = $("header img").src;
+    const narrow = matchMedia("(max-width:810px)");
+    const collapse = () =>
+      document.querySelectorAll("details").forEach((el, i) => (el.open = !narrow.matches && i < 2));
+    collapse();
+    function notify(message) {
+      $("#toast").textContent = message;
+      clearTimeout(timer);
+      timer = setTimeout(() => ($("#toast").textContent = ""), 3200);
+    }
+    function selectGroup(selector, index) {
+      document
+        .querySelectorAll(selector + " button")
+        .forEach((b, i) => b.setAttribute("aria-pressed", i === index));
+    }
+    function format(mobile) {
+      $("article").classList.toggle("mobile", mobile);
+      selectGroup(".device", Number(mobile));
+    }
+    function render() {
+      const i = $("#kind").selectedIndex;
+      const t = (it, en) => (language ? en : it);
+      const [category, title, body, button] = messages[i][language];
+      const order = [0, 1, 4, 5].includes(i);
+      $("article").lang = t("it", "en");
+      $("#category").textContent = category;
+      $("h1").textContent = title;
+      $("#hello").textContent =
+        i === 5 ? t("Ciao team,", "Hello team,") : t("Ciao Giovanni,", "Hi Giovanni,");
+      $("#copy").textContent = body;
+      $(".cta").textContent = button + "  →";
+      $(".order").hidden = !order;
+      $("#illustration").style.display = $("#art").checked ? "" : "none";
+      $("#parcel").style.display = order ? "" : "none";
+      $("#envelope").style.display = order ? "none" : "";
+      $("#tick").setAttribute("d", order ? "M141 44l9 9 17-19" : "M140 44h27m-11-11 11 11-11 11");
+      $("#number").textContent = t("Riepilogo ordine", "Order summary");
+      $("#date").textContent = t("21 dic 2026", "Dec 21, 2026");
+      $("#item1").textContent = t("Shopper in cotone", "Cotton tote bag");
+      $("#item2").textContent = t("Penna personalizzata", "Custom pen");
+      $("#qty1").textContent = t("200 pezzi · Naturale", "200 units · Natural");
+      $("#qty2").textContent = t("100 pezzi · Blu", "100 units · Blue");
+      const euro = new Intl.NumberFormat(t("it-IT", "en-IE"), {
+        style: "currency",
+        currency: "EUR",
+      });
+      $("#price1").textContent = euro.format(240);
+      $("#price2").textContent = euro.format(85);
+      $("#total").textContent = t("Totale", "Total");
+      $("#amount").textContent = euro.format(325);
+      const color = $("#accent").value;
+      const rgb = color
+        .slice(1)
+        .match(/../g)
+        .map((x) => parseInt(x, 16) / 255);
+      const luma = rgb
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((s, c, j) => s + c * [0.2126, 0.7152, 0.0722][j], 0);
+      const css = $(".stage").style;
+      css.setProperty("--accent", color);
+      css.setProperty("--pale", "color-mix(in srgb," + color + " 8%, white)");
+      css.setProperty("--canvas", $("#canvas").value);
+      css.setProperty("--align", $("#align").value);
+      css.setProperty("--size", $("#size").value + "px");
+      $(".cta").style.color = luma > 0.18 ? "#101622" : "white";
+      $(".eyebrow").style.color = luma > 0.15 ? "#17233a" : color;
+      $("#widthLabel").textContent = $("#size").value + " px";
+      document
+        .querySelectorAll(".swatch")
+        .forEach((b) => b.setAttribute("aria-pressed", b.value === color));
+      const footer = $("footer");
+      footer.replaceChildren();
+      function line(text, cls = "", tag = "div") {
+        if (!text) return;
+        const node = document.createElement(tag);
+        node.textContent = text;
+        node.className = cls;
+        footer.append(node);
+      }
+      $("#brand").alt = $("#shop").value;
+      if ($("#help").checked) {
+        line(t("Hai bisogno di aiuto?", "Need help?"), "", "b");
+        line([$("#contact").value, $("#tel").value].filter(Boolean).join("  ·  "));
+      }
+      if ($("#social").checked) line("Instagram   ·   Facebook   ·   LinkedIn", "links");
+      if ($("#foot").checked) {
+        line($("#legal").value, "legal");
+        line(
+          "© 2026 " + $("#shop").value + "  ·  " + t("Privacy e contatti", "Privacy and contact"),
+        );
+      }
+      footer.hidden = !footer.childElementCount;
+      if ($(".links")) $(".links").style.color = luma > 0.15 ? "#17233a" : color;
+    }
+    for (const [color, name] of Object.entries({
+      "#0045e8": "Blu",
+      "#007762": "Petrolio",
+      "#723ac5": "Viola",
+      "#bd382d": "Mattone",
+      "#19263b": "Antracite",
+    })) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "swatch";
+      b.style.setProperty("--tone", color);
+      b.value = color;
+      b.title = name;
+      b.setAttribute("aria-label", name);
+      b.onclick = () => {
+        $("#accent").value = color;
+        render();
+      };
+      $("#palette").insertBefore(b, $("#accent"));
+    }
+    document
+      .querySelectorAll(".device button")
+      .forEach((b, i) => (b.onclick = () => format(i === 1)));
+    document.querySelectorAll(".language button").forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          language = i;
+          selectGroup(".language", i);
+          render();
+        }),
+    );
+    $("#expand").onclick = () => {
+      const active = document.body.classList.toggle("focus");
+      $("#expand").setAttribute("aria-pressed", active);
+      if (narrow.matches) scrollTo(0, 0);
+    };
+    $(".cta").onclick = () => notify("Pulsante dimostrativo · Nessuna azione eseguita");
+    $("#editor").oninput = render;
+    $("#kind").onchange = render;
+    $("#logo").onchange = () => {
+      const file = $("#logo").files[0];
+      if (!file) {
+        $("#brand").src = original;
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if ($("#logo").files[0] === file) $("#brand").src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+    $("#brand").onerror = () => {
+      $("#logo").value = "";
+      $("#brand").src = original;
+      notify("Immagine non valida. Prova con un file PNG o JPG.");
+    };
+    $("#editor").onreset = () =>
+      setTimeout(() => {
+        language = 0;
+        selectGroup(".language", 0);
+        format(false);
+        $("#brand").src = original;
+        if (document.body.classList.contains("focus")) $("#expand").click();
+        collapse();
+        $("section").scrollTop = 0;
+        render();
+        notify("Impostazioni iniziali ripristinate");
+      });
+    $("#brand").src = original;
+    render();
+  </script>
+</html>
