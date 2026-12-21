@@ -37,10 +37,16 @@ func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 	d.Instagram = "https://example.test/forma"
 	form := map[string]any{"revision": 0, "design": &d, "logo_media_id": logo, "kind": "reset", "locale": "en"}
 	draft := admin.PostJSON(edit+"/preview", form).AssertOK().JSON[map[string]string]()
+	desktop := "@media only screen and (min-width:664px){"
+	_, rules, ok := strings.Cut(draft["html"], desktop)
+	rules, _, _ = strings.Cut(rules, "\n}")
+	if !ok || !strings.Contains(rules, "background-color:#edf1f7!important") || strings.Count(draft["html"], "#edf1f7") != 1 {
+		t.Fatal("lo sfondo esterno deve essere applicato solo su desktop")
+	}
 	if draft["logo_width"] != "160" {
 		t.Fatal("logo piccolo ingrandito o assente")
 	}
-	for _, v := range []string{`class="canvas" bgcolor="#edf1f7"`, `class="pad hero" bgcolor="#ebf4f2"`, `class="pad" bgcolor="#ffffff"`, "#007762", "Reset your account password", "Need help?", "alfa@example.test", "Forma &lt;script&gt;", "https://example.test/forma", "data:image/png;base64,"} {
+	for _, v := range []string{`class="canvas" bgcolor="#ffffff"`, `class="pad hero" bgcolor="#ebf4f2"`, `class="pad" bgcolor="#ffffff"`, "#007762", "Reset your account password", "Need help?", "alfa@example.test", "Forma &lt;script&gt;", "https://example.test/forma", "data:image/png;base64,"} {
 		if !strings.Contains(draft["html"], v) {
 			t.Errorf("anteprima senza %q", v)
 		}
@@ -124,7 +130,7 @@ func TestAllEmailPreviewsUseSameStoreLayout(t *testing.T) {
 			body := map[string]any{"revision": 0, "kind": kind["kind"], "locale": locale, "design": design}
 			preview := admin.PostJSON(path+"/template/preview", body).AssertOK().JSON[map[string]string]()
 			html := preview["html"]
-			for _, marker := range []string{`<meta name="color-scheme" content="light">`, `color-scheme:only light`, `<body bgcolor="#ffffff"`, `background-color:#ffffff!important`} {
+			for _, marker := range []string{`<meta name="color-scheme" content="light">`, `color-scheme:only light`, `<body bgcolor="#ffffff"`, `background-color:#ffffff!important`, `class="outer" bgcolor="#ffffff" style="background-color:#ffffff;padding:0"`, `border-radius:0;overflow:hidden`, `@media only screen and (min-width:664px)`} {
 				if !strings.Contains(html, marker) {
 					t.Errorf("tema chiaro assente in %s (%s): %s", kind["kind"], locale, marker)
 				}

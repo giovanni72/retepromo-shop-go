@@ -203,7 +203,7 @@ function restore() {
                             />
                         </div>
                         <label class="flex items-center justify-between font-semibold"
-                            >Sfondo esterno
+                            >Sfondo esterno (solo desktop)
                             <input
                                 v-model="form.design.outer_background"
                                 type="color"

@@ -234,7 +234,7 @@
       padding: 8px;
     }
     .stage {
-      padding: 30px 18px 56px;
+      padding: 30px 12px;
       min-height: calc(100% - 65px);
       background: var(--outer, white);
       color-scheme: only light;
@@ -251,8 +251,17 @@
       container-type: inline-size;
       font-family: Arial, sans-serif;
     }
+    section {
+      container: preview / inline-size;
+    }
+    .stage:has(article.mobile) {
+      padding: 0;
+      background: white;
+    }
     article.mobile {
       max-width: 375px;
+      border-radius: 0;
+      box-shadow: none;
     }
     .brand {
       padding: 25px 6%;
@@ -390,6 +399,11 @@
     .focus main {
       grid-template-columns: 1fr;
     }
+    @container (max-width: 639px) {
+      .brand, .hero, .content, footer {
+        padding-inline: 16px;
+      }
+    }
     @container (max-width:455px) {
       .hero {
         padding-block: 22px;
@@ -441,9 +455,7 @@
       aside h2 {
         display: none;
       }
-      .stage {
-        padding: 16px 8px;
-      }
+
       .tools {
         padding: 8px;
         gap: 5px;
@@ -487,6 +499,16 @@
     }
     #options button:hover {
       border-color: var(--accent);
+    }
+    @container preview (max-width: 663px) {
+      .stage {
+        padding: 0;
+        background: white;
+      }
+      article {
+        border-radius: 0;
+        box-shadow: none;
+      }
     }
     #options .hero {
       border: none;
@@ -561,7 +583,7 @@
           <summary>Stile e colori</summary>
           <label for="accent">Colore principale</label>
           <div class="row" id="palette"><input id="accent" type="color" value="#0045e8" /></div>
-          <label for="outer">Sfondo esterno</label>
+          <label for="outer">Sfondo esterno (solo desktop)</label>
           <input id="outer" type="color" value="#ffffff" />
           <small>Il contenuto resta bianco. La fascia del titolo segue il colore principale.</small>
           <label class="check"
