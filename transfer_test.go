@@ -1,6 +1,7 @@
 package main
 
 import (
+	"app/internal/shopmodules"
 	"app/internal/shops"
 	"app/support/media"
 	"bytes"
@@ -71,6 +72,8 @@ func TestTransferNodes(t *testing.T) {
 		}
 	}()
 	s, _, e := a.Create(ctx, shops.Store{Domain: "transfer.test", Name: "Prova", Email: "info@transfer.test"}, nil)
+	check(e)
+	s, e = a.ChangeModules(ctx, s.Domain, s.Reference, shops.ModuleChange{Revision: &s.Revision, Actor: 1, Add: []string{shopmodules.Stripe, shopmodules.PayPal}, Stripe: &shopmodules.TenantStripe{Account: "acct_transfer", Secret: "sk_test_fixture", Webhook: "whsec_fixture"}})
 	check(e)
 	for _, hours := range []int{24, 168} {
 		rows, e := a.Samples(ctx, "local", hours)
@@ -144,6 +147,12 @@ func TestTransferNodes(t *testing.T) {
 	check(b.Local().Release(ctx, s.Domain, op))
 	if b.Panel()[0].Generation != 2 || b.Panel()[0].Status == "unavailable" || a.Panel()[0].Status != "unavailable" {
 		t.Fatal("assegnazione errata")
+	}
+	if moved := b.Panel()[0]; !moved.StripeConfigured || moved.StripeUnavailable || moved.PayPalConfigured || !slices.Contains(moved.Modules, shopmodules.PayPal) {
+		t.Fatal("collegamento o assegnazione persi nel trasferimento")
+	}
+	if _, err := target.Call(ctx, shops.Command{Action: "payment-free", Operation: shopmodules.Stripe, Domain: "other.test", Reference: shopmodules.Digest([]byte("acct_transfer"))}, nil, nil); err == nil {
+		t.Fatal("conto già usato accettato da altro nodo")
 	}
 	raw, e := os.ReadFile(filepath.Join(roots[1], s.ID, "media", "fixture"))
 	check(e)

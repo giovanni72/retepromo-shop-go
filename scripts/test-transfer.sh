@@ -16,15 +16,17 @@ export NETWORK_TEST_AGENT="$work/shop-node"
 go build -o "$NETWORK_TEST_AGENT" ./cmd/shop-node
 go build -o "$work/tool" ./cmd/shop-module
 PILOT_VERSION=4.0.0 npm run build:configurator >"$work/config-build.log"
-for module in product-configurator central-catalog; do
+for module in product-configurator central-catalog stripe payment-paypal; do
  version=4.0.0
  if [[ "$module" == central-catalog ]]; then version=1.1.0; fi
+ if [[ "$module" == stripe || "$module" == payment-paypal ]]; then version=1.0.0; fi
  go build -o "$work/$module" "./modules/$module"
  digest=$("$work/tool" pack --id "$module" --version "$version" --executable "$work/$module" --output "$work/$module.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
  for side in SOURCE TARGET; do
   root="$work/$side"
   export "NETWORK_${side}_MODULES=$root"
   "$work/tool" install --root "$root" --artifact "$work/$module.rpmodule" --expect "$digest" >/dev/null
+  if [[ "$module" == stripe || "$module" == payment-paypal ]]; then continue; fi
   "$work/tool" enable --root "$root" --id "$module" >/dev/null
   "$work/tool" run --root "$root" --id "$module" &
   workers+=("$!")

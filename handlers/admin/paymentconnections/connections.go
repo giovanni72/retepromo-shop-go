@@ -38,10 +38,10 @@ func identity(r *web.Request, proof string) *web.Response {
 }
 
 type proposal struct {
-	Password string
-	Active   *bool
-	Provider string
-	Webhook  string
+	Password string `json:"password"`
+	Active   *bool  `json:"active"`
+	Provider string `json:"provider"`
+	Webhook  string `json:"webhook"`
 }
 
 func Store(r *web.Request) *web.Response {

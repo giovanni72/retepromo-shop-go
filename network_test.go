@@ -247,6 +247,9 @@ func TestShopNetwork(t *testing.T) {
 		if w.Header().Get(adminsetup.CompletedHeader) != "" {
 			t.Fatal("header interno del setup esposto")
 		}
+		if w.Code == 503 && status == 200 && method == "GET" && strings.HasPrefix(path, shops.PaymentConnectionPath+"?operation=payment-operation-") {
+			return "{}"
+		}
 		if w.Code != status {
 			t.Fatalf("%s %s%s: %d want %d %.240s", method, host, path, w.Code, status, w.Body.String())
 		}
@@ -1360,6 +1363,78 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatal("spazio negozi non coerente", spaces)
 	}
 	login(chosen, 302)
+	{ // Owner configuration, including a restart initiated by the tenant.
+		const endpoint = shops.PaymentConnectionPath
+		type state struct {
+			Revision    int64
+			Result      string
+			Connections []struct{ Provider, Account, Mode string }
+		}
+		read := func(op string) state {
+			var out state
+			raw := request(assisted, endpoint+"?operation="+op, nil, 200)
+			if strings.Contains(raw, "secret_fixture") || strings.Contains(raw, "client_fixture") || strings.Contains(raw, "sk_test_fixture") {
+				t.Fatal("secret disclosed")
+			}
+			check(json.Unmarshal([]byte(raw), &out))
+			return out
+		}
+		before := read("")
+		change(assisted, int(before.Revision), []string{shopmodules.PayPal}, nil, nil, 200)
+		if got := read(""); len(got.Connections) != 2 || got.Connections[1].Account != "" || got.Connections[0].Account == "" {
+			t.Fatal("grant", got)
+		}
+		send := func(provider string, k any, verify, confirm bool) state {
+			t.Helper()
+			now := read("")
+			op := fmt.Sprintf("payment-operation-%d", time.Now().UnixNano())
+			input := map[string]any{"password": chosen, "provider": provider, "operation": op, "revision": now.Revision, "verify": verify, "confirmChange": confirm}
+			if provider == shopmodules.PayPal {
+				input["paypal"] = k
+			} else {
+				input["stripe"] = k
+			}
+			request(assisted, endpoint, input, 202)
+			for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); {
+				time.Sleep(100 * time.Millisecond)
+				if result := read(op); result.Result != "" {
+					return result
+				}
+			}
+			t.Fatal("owner operation timed out")
+			return state{}
+		}
+		if v := send(shopmodules.Stripe, nil, true, false); v.Result != "verified" {
+			t.Fatal(v)
+		}
+		pp := map[string]string{"merchant": "merchant_fixture", "client": "client_fixture", "secret": "secret_fixture", "webhook": "hook_fixture", "mode": "sandbox"}
+		v := send(shopmodules.PayPal, pp, false, true)
+		if v.Result != "saved" || v.Connections[1].Account == "" {
+			t.Fatal(v)
+		}
+		for _, id := range []string{shopmodules.Stripe, shopmodules.PayPal} {
+			for _, active := range []bool{true, false} {
+				request(assisted, endpoint, map[string]any{"password": chosen, "provider": id, "revision": v.Revision, "active": active}, 200)
+				var current bool
+				check(tenant.QueryRow(ctx, "SELECT active FROM shop_checkout_methods WHERE provider_id=$1", id).Scan(&current))
+				if active != current {
+					t.Fatal("checkout", id)
+				}
+			}
+		}
+		pp["merchant"] = "changed_merchant"
+		if got := send(shopmodules.PayPal, pp, false, false); got.Result != shops.ErrConfirmAccount.Error() || got.Revision != v.Revision {
+			t.Fatal(got)
+		}
+		pp["webhook"] = "invalid"
+		if got := send(shopmodules.PayPal, pp, true, false); got.Result != shops.ErrPayPal.Error() || got.Revision != v.Revision {
+			t.Fatal(got)
+		}
+		pp["webhook"] = "hook_fixture"
+		if got := send(shopmodules.PayPal, pp, false, true); got.Result != "saved" || got.Revision != v.Revision+1 {
+			t.Fatal(got)
+		}
+	}
 	var photo int64
 	check(tenant.QueryRow(ctx, "SELECT id FROM media_files WHERE name LIKE '%.png' LIMIT 1").Scan(&photo))
 	duplicate := func(status int) string {
@@ -1441,7 +1516,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	if nodes, e := n.Nodes(ctx); e != nil || len(nodes) != 1 || nodes[0].ID != "local" || nodes[0].Shops < 1 || n.Panel()[0].Generation != 1 {
 		t.Fatalf("registro nodi %v %v", nodes, e)
 	}
-	if restored := n.Panel()[0]; restored.Contract.Version != 4 || restored.Contract.QuotaMiB != 1 || restored.Contract.Ends != "2027-12-31" {
+	if restored := n.Panel()[0]; !restored.PayPalConfigured || !restored.StripeConfigured || restored.PayPalUnavailable || restored.StripeUnavailable || restored.Contract.Version != 4 || restored.Contract.QuotaMiB != 1 || restored.Contract.Ends != "2027-12-31" {
 		t.Fatal("contratto perso")
 	}
 	const transfer = "integration-hold-01"

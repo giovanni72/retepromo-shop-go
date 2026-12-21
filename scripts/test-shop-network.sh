@@ -31,7 +31,12 @@ trap cleanup EXIT
 work=$(mktemp -d /tmp/shops-test.XXXXXXXX)
 export NETWORK_TEST_MODULES="$work/modules"
 go build -o "$work/tool" ./cmd/shop-module
-go build -o "$work/stripe" ./modules/stripe
+# Keep real module IPC and verification, with no external API traffic.
+printf '{"Replace":{"modules/stripe/test_transport.go":"tests/testdata/payments/transport.go","modules/payment-paypal/test_transport.go":"tests/testdata/payments/transport.go"}}' >"$work/overlay.json"
+go build -overlay "$work/overlay.json" -o "$work/stripe" ./modules/stripe
+go build -overlay "$work/overlay.json" -o "$work/payment-paypal" ./modules/payment-paypal
+digest=$("$work/tool" pack --id payment-paypal --version 1.0.0 --executable "$work/payment-paypal" --output "$work/paypal.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+"$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/paypal.rpmodule" --expect "$digest" >/dev/null
 digest=$("$work/tool" pack --id stripe --version 1.0.0 --executable "$work/stripe" --output "$work/stripe.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
 "$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/stripe.rpmodule" --expect "$digest" >/dev/null
 PILOT_VERSION=4.0.0 npm run build:configurator >"$work/config-build.log"
