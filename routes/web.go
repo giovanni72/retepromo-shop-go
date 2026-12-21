@@ -109,6 +109,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/payment-connections", paymentconnections.Index).Middleware(owner)
 			route.Post("/payment-connections", paymentconnections.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("owner-payments"))
 			route.Middleware(owner, web.MiddlewareFunc(requireNetwork)).Group(func(route *routing.Router) {
+				route.Get("/landing", shops.Landing{}.Edit)
+				route.Post("/landing", shops.Landing{}.Update).Limits(web.Limits{Body: 2 << 20})
 				createLimit := middleware.ThrottlePerMinute(5).WithBucket("central-store")
 				route.Get("/shops", shops.Index)
 				route.Get("/shops/guide", shops.Guide{}.Show)

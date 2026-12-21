@@ -3,18 +3,18 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>RetePromo | Ecommerce per gadget e abbigliamento personalizzato</title>
+        <title>{{.Text.title}}</title>
         <meta
             name="description"
-            content="Apri il tuo negozio di prodotti promozionali con RetePromo. Gestisci catalogo, prezzi per quantità, personalizzazioni di stampa, preventivi e ordini."
+            content="{{.Text.description}}"
         />
-        <link rel="canonical" href="{{.}}" />
-        <meta property="og:title" content="RetePromo | Il tuo ecommerce promozionale" />
-        <meta property="og:description" content="Dal catalogo al preventivo di stampa, tutto nel tuo negozio online." />
-        <meta property="og:image" content="{{.}}retepromo/gadget.webp" />
-        <meta property="og:url" content="{{.}}" />
-        <link rel="stylesheet" href="/retepromo/site.css" />
-        <script src="/retepromo/site.js" defer></script>
+        <link rel="canonical" href="{{.Origin}}" />
+        <meta property="og:title" content="{{.Text.socialTitle}}" />
+        <meta property="og:description" content="{{.Text.socialDescription}}" />
+        <meta property="og:image" content="{{.Image}}" />
+        <meta property="og:url" content="{{.Origin}}" />
+        <link rel="stylesheet" href="{{.Origin}}retepromo/site.css?v=2" />
+        <script src="{{.Origin}}retepromo/site.js?v=2" defer></script>
     </head>
     <body id="inizio">
         <a class="skip" href="#contenuto">Vai al contenuto</a>
@@ -30,30 +30,26 @@
                     >RetePromo</a
                 >
                 <nav aria-label="Principale">
-                    <a href="#piattaforma">Piattaforma</a><a href="#configuratore">Configuratore</a
-                    ><a href="#piani">Piani</a><a href="#faq">FAQ</a>
+                    {{range .Sections}}{{if .Visible}}<a href="#{{.ID}}">{{.Label}}</a>{{end}}{{end}}
                 </nav>
-                <a class="btn" href="#demo">Richiedi una demo <span aria-hidden="true">↗</span></a>
+                <a class="btn" href="#demo">{{.Text.cta}} <span aria-hidden="true">↗</span></a>
             </div>
         </header>
         <main id="contenuto">
             <section class="wrap hero">
                 <div>
-                    <p class="label">Ecommerce per rivenditori</p>
-                    <h1>Vendi gadget<br /><em>personalizzati</em><br />online.</h1>
-                    <p class="lead">
-                        Il tuo negozio, con il tuo marchio. Gestisci il catalogo dei fornitori, calcola i costi di
-                        stampa e prepara preventivi per i tuoi clienti con RetePromo.
-                    </p>
+                    <p class="label">{{.Text.eyebrow}}</p>
+                    <h1>{{.Text.first}}<br /><em>{{.Text.highlight}}</em><br />{{.Text.last}}</h1>
+                    <p class="lead">{{.Text.intro}}</p>
                     <div class="actions">
-                        <a class="btn" href="#demo">Richiedi una demo <span aria-hidden="true">↗</span></a
-                        ><a class="more" href="#configuratore">Prova un esempio <span aria-hidden="true">↓</span></a>
+                        <a class="btn" href="#demo">{{.Text.cta}} <span aria-hidden="true">↗</span></a
+                        >{{if .ShowExample}}<a class="more" href="#configuratore">{{.Text.example}} <span aria-hidden="true">↓</span></a>{{end}}
                     </div>
                 </div>
                 <figure>
                     <img
-                        src="/retepromo/gadget.webp"
-                        alt="Borraccia, cappellino e borsa in tela personalizzati con lo stesso simbolo"
+                        src="{{.Image}}"
+                        alt="{{.Text.alt}}"
                         width="1024"
                         height="1024"
                         fetchpriority="high"
@@ -67,153 +63,120 @@
                                 stroke-width="2.6"
                             />
                         </svg>
-                        <div>Logo personalizzato<small>Stampa a un colore</small></div>
+                        <div>{{.Text.caption}}<small>{{.Text.subcaption}}</small></div>
                     </figcaption>
                 </figure>
             </section>
-            <section class="wrap block" id="piattaforma">
-                <p class="label">La piattaforma</p>
-                <h2>Dal prodotto all’ordine.</h2>
-                <div class="steps">
-                    <article>
-                        <b>01</b>
-                        <h3>Costruisci il catalogo</h3>
-                        <p>
-                            Importa gli articoli dei fornitori collegati e scegli quali pubblicare. Mostra foto, colori
-                            e disponibilità per ogni variante.
-                        </p>
-                    </article>
-                    <article>
-                        <b>02</b>
-                        <h3>Imposta i tuoi prezzi</h3>
-                        <p>
-                            Definisci i ricarichi per quantità e gruppo cliente. Applica le promozioni al prodotto
-                            neutro mantenendo distinti i costi di stampa.
-                        </p>
-                    </article>
-                    <article>
-                        <b>03</b>
-                        <h3>Segui le vendite</h3>
-                        <p>
-                            Prepara preventivi in PDF, verifica le personalizzazioni richieste e consulta gli ordini
-                            dalla scheda di ogni cliente registrato.
-                        </p>
-                    </article>
-                </div>
-            </section>
-            <section class="tint" id="configuratore">
-                <div class="wrap split">
-                    <div>
-                        <p class="label">Configuratore di stampa</p>
-                        <h2>Quanto costa<br />stampare il logo?</h2>
-                        <p class="lead">
-                            Il cliente sceglie quantità, posizione e tecnica. Il configuratore calcola il prezzo e
-                            mostra quanto incidono prodotto, stampa e impianto.
-                        </p>
-                        <p>
-                            Prova a cambiare la tiratura o la stampa in questo esempio. I valori sono illustrativi e non
-                            costituiscono un’offerta.
-                        </p>
-                    </div>
-                    <form id="preventivo">
-                        <h3>Borsa in cotone</h3>
-                        <p>Logo sul fronte · Prezzi IVA esclusa</p>
-                        <div class="inputs">
-                            <label
-                                >Quantità<select id="qty">
-                                    <option value="50">50 pezzi</option>
-                                    <option value="100" selected>100 pezzi</option>
-                                    <option value="250">250 pezzi</option>
-                                </select></label
-                            >
-                            <label
-                                >Stampa<select id="print">
-                                    <option value="0">Nessuna</option>
-                                    <option value="1" selected>1 colore</option>
-                                    <option value="2">2 colori</option>
-                                </select></label
-                            >
-                        </div>
-                        <dl>
-                            <dt>Prodotto neutro</dt>
-                            <dd id="goods">200,00 €</dd>
-                            <dt>Serigrafia</dt>
-                            <dd id="ink">45,00 €</dd>
-                            <dt>Impianto</dt>
-                            <dd id="setup">20,00 €</dd>
-                        </dl>
-                        <div class="total" aria-live="polite">Totale <strong id="sum">265,00 €</strong></div>
-                        <noscript>Attiva JavaScript per variare l’esempio.</noscript>
-                    </form>
-                </div>
-            </section>
-            <section class="wrap block split" id="piani">
-                <div>
-                    <p class="label">Piani e moduli</p>
-                    <h2>Il negozio porta il tuo nome.</h2>
-                    <p class="lead">
-                        Usa il tuo dominio e scegli logo, colori e tipografia. Per valutare il piano, raccontaci quali
-                        fornitori utilizzi e come gestisci la stampa.
-                    </p>
-                    <a class="more" href="#demo">Chiedi una proposta <span aria-hidden="true">↓</span></a>
-                </div>
-                <div class="modules">
-                    <h3>Negozio</h3>
-                    <p>Catalogo, clienti, listini, promozioni e ordini.</p>
-                    <h3>Moduli attivabili</h3>
-                    <p>
-                        Configuratore di stampa, importazione Koala, catalogo centrale e pagamenti con Stripe. La
-                        disponibilità dipende dalla configurazione del negozio.
-                    </p>
-                </div>
-            </section>
-            <section class="wrap block split" id="faq">
-                <div>
-                    <p class="label">FAQ</p>
-                    <h2>Domande frequenti</h2>
-                </div>
-                <div>
-                    <details>
-                        <summary>Posso scegliere quali articoli vendere?</summary>
-                        <p>
-                            Sì. Puoi importare i prodotti, completare le schede e abilitare solo gli articoli che vuoi
-                            mostrare nel tuo negozio.
-                        </p>
-                    </details>
-                    <details>
-                        <summary>Posso vendere anche senza stampa?</summary>
-                        <p>
-                            Sì. Puoi proporre prodotti neutri e abilitare la personalizzazione sugli articoli per cui
-                            sono disponibili tecniche e posizioni di stampa.
-                        </p>
-                    </details>
-                    <details>
-                        <summary>Posso riservare prezzi diversi ai rivenditori?</summary>
-                        <p>
-                            Sì. Puoi associare i clienti a gruppi e definire regole di prezzo diverse per ciascun
-                            gruppo, anche in base alla quantità.
-                        </p>
-                    </details>
-                    <details>
-                        <summary>Quanto costa RetePromo?</summary>
-                        <p>
-                            Chiedi una proposta indicando i moduli e i collegamenti ai fornitori che ti servono. Durante
-                            la demo possiamo esaminare insieme un tuo caso concreto.
-                        </p>
-                    </details>
-                </div>
-            </section>
+            {{range .Sections}}{{if .Visible}}
+                {{if eq .ID "piattaforma"}}{{template "piattaforma" $}}{{end}}
+                {{if eq .ID "configuratore"}}{{template "configuratore" $}}{{end}}
+                {{if eq .ID "piani"}}{{template "piani" $}}{{end}}
+                {{if eq .ID "faq"}}{{template "faq" $}}{{end}}
+            {{end}}{{end}}
             <section id="demo">
                 <div class="wrap">
-                    <h2>Vediamolo insieme.</h2>
-                    <p>Scrivici il nome della tua azienda e il prodotto che vorresti configurare durante la demo.</p>
-                    <a class="btn" href="mailto:info@retepromo.com?subject=Richiesta%20demo%20RetePromo"
-                        >Richiedi una demo via email <span aria-hidden="true">↗</span></a
+                    <h2>{{.Text.demoTitle}}</h2>
+                    <p>{{.Text.demoBody}}</p>
+                    <a class="btn" href="{{.Mail}}"
+                        >{{.Text.contact}} <span aria-hidden="true">↗</span></a
                     >
-                    <p class="address">info@retepromo.com</p>
+                    <p class="address">{{.Text.email}}</p>
                 </div>
             </section>
         </main>
         <footer class="wrap"><strong>RetePromo</strong><a href="#inizio">Torna in alto ↑</a></footer>
     </body>
 </html>
+
+{{define "piattaforma"}}
+<section class="wrap block" id="piattaforma">
+    <p class="label">{{.Text.platformLabel}}</p>
+    <h2>{{.Text.platformTitle}}</h2>
+    <div class="steps">
+        <article>
+            <b>01</b>
+            <h3>{{.Text.step1}}</h3>
+            <p>{{.Text.body1}}</p>
+        </article>
+        <article>
+            <b>02</b>
+            <h3>{{.Text.step2}}</h3>
+            <p>{{.Text.body2}}</p>
+        </article>
+        <article>
+            <b>03</b>
+            <h3>{{.Text.step3}}</h3>
+            <p>{{.Text.body3}}</p>
+        </article>
+    </div>
+</section>
+{{end}}
+{{define "configuratore"}}
+<section class="tint" id="configuratore">
+    <div class="wrap split">
+        <div>
+            <p class="label">{{.Text.calcLabel}}</p>
+            <h2>{{.Text.calcTitle}}</h2>
+            <p class="lead">{{.Text.calcIntro}}</p>
+            <p>{{.Text.calcNote}}</p>
+        </div>
+        <form id="preventivo" data-prices="{{.Prices}}">
+            <h3>{{.Text.sample}}</h3>
+            <p>{{.Text.sampleNote}}</p>
+            <div class="inputs">
+                <label
+                    >Quantità<select id="qty">
+                        <option value="50">50 pezzi</option>
+                        <option value="100" selected>100 pezzi</option>
+                        <option value="250">250 pezzi</option>
+                    </select></label
+                >
+                <label
+                    >Stampa<select id="print">
+                        <option value="0">Nessuna</option>
+                        <option value="1" selected>1 colore</option>
+                        <option value="2">2 colori</option>
+                    </select></label
+                >
+            </div>
+            <dl>
+                <dt>Prodotto neutro</dt>
+                <dd id="goods">{{.Goods}}</dd>
+                <dt>Serigrafia</dt>
+                <dd id="ink">{{.Ink}}</dd>
+                <dt>Impianto</dt>
+                <dd id="setup">{{.Setup}}</dd>
+            </dl>
+            <div class="total" aria-live="polite">Totale <strong id="sum">{{.Total}}</strong></div>
+            <noscript>Attiva JavaScript per variare l’esempio.</noscript>
+        </form>
+    </div>
+</section>
+{{end}}
+{{define "piani"}}
+<section class="wrap block split" id="piani">
+    <div>
+        <p class="label">{{.Text.plansLabel}}</p>
+        <h2>{{.Text.plansTitle}}</h2>
+        <p class="lead">{{.Text.plansBody}}</p>
+        <a class="more" href="#demo">{{.Text.proposal}} <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="modules">
+        <h3>{{.Text.baseTitle}}</h3>
+        <p>{{.Text.baseBody}}</p>
+        <h3>{{.Text.modulesTitle}}</h3>
+        <p>{{.Text.modulesBody}}</p>
+    </div>
+</section>
+{{end}}
+{{define "faq"}}
+<section class="wrap block split" id="faq">
+    <div>
+        <p class="label">{{.Text.faqLabel}}</p>
+        <h2>{{.Text.faqTitle}}</h2>
+    </div>
+    <div>
+        {{range .FAQ}}<details><summary>{{.Question}}</summary><p>{{.Answer}}</p></details>{{end}}
+    </div>
+</section>
+{{end}}

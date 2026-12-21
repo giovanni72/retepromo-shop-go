@@ -269,6 +269,31 @@ func TestShopNetwork(t *testing.T) {
 	code, err := adminsetup.IssueCode(admin.Context(ctx))
 	check(err)
 	setup("central.test", code, "admin@central.test")
+	t.Run("central landing", func(t *testing.T) {
+		request("central.test", "/admin/landing", nil, 200)
+		content := shops.LandingDefaults()
+		content.Text["first"] = "Titolo di prova"
+		input := map[string]any{"content": content, "action": "preview", "revision": 0}
+		if !strings.Contains(request("central.test", "/admin/landing", input, 200), "Titolo di prova") {
+			t.Fatal("preview")
+		}
+		input["action"] = "draft"
+		request("central.test", "/admin/landing", input, 200)
+		state, err := n.Landing(ctx)
+		check(err)
+		if state.Draft.Text["first"] != "Titolo di prova" || state.Published.Text["first"] == "Titolo di prova" {
+			t.Fatal("draft isolation")
+		}
+		input["action"] = "publish"
+		request("central.test", "/admin/landing", input, 409)
+		input["revision"] = 1
+		request("central.test", "/admin/landing", input, 200)
+		state, err = n.Landing(ctx)
+		check(err)
+		if state.Published.Text["first"] != "Titolo di prova" || state.Revision != 2 {
+			t.Fatal("publish")
+		}
+	})
 	t.Run("mounted admin precognition", func(t *testing.T) {
 		for _, tc := range []struct {
 			path, model string

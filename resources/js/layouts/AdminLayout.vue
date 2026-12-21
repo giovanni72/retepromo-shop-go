@@ -28,7 +28,15 @@ watchEffect(() => {
 });
 const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     ...(page.props.shopNetwork
-        ? [{ label: t('Negozi', 'Stores'), href: '/admin/shops', icon: 'box' as const, owner: true }]
+        ? [
+              { label: t('Negozi', 'Stores'), href: '/admin/shops', icon: 'box' as const, owner: true },
+              {
+                  label: t('Sito RetePromo', 'RetePromo website'),
+                  href: '/admin/landing',
+                  icon: 'home' as const,
+                  owner: true,
+              },
+          ]
         : []),
     { label: 'Dashboard', href: '/admin', icon: 'dashboard', exact: true },
     {

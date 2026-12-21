@@ -50,6 +50,8 @@ func TestAdminModuleInventoryRequiresOperationsAccess(t *testing.T) {
 	catalog := client.NewBrowser().ActingAs(&operator)
 	catalog.Get(path).AssertForbidden()
 	catalog.Get("/admin/shops").AssertForbidden()
+	catalog.Get("/admin/landing").AssertForbidden()
+	catalog.PostJSON("/admin/landing", map[string]any{}).AssertForbidden()
 	catalog.Get("/admin/shops/guide").AssertForbidden()
 	catalog.Get("/admin/shops/database-history").AssertForbidden()
 	catalog.PostJSON("/admin/shops/handovers", nil).AssertForbidden()
@@ -61,6 +63,7 @@ func TestAdminModuleInventoryRequiresOperationsAccess(t *testing.T) {
 	catalog.PostJSON("/admin/shops/setup-codes", nil).AssertForbidden()
 	catalog.PostJSON("/admin/shops", nil).AssertForbidden()
 	admin.Get("/admin/shops").AssertNotFound()
+	admin.Get("/admin/landing").AssertNotFound()
 	admin.Get("/admin/shops/guide").AssertNotFound()
 	const importPath = productsPath + "/import/koala"
 	catalog.Get(importPath).AssertNotFound()

@@ -6,11 +6,15 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 type centralSites struct {
 	base, legacy, scheme string
 	gate                 *CatalogGate
+	landing              atomic.Pointer[landingSnapshot]
+	publish              sync.Mutex
 }
 
 func (n *Network) SplitCentral(gate *CatalogGate) error {
@@ -18,7 +22,20 @@ func (n *Network) SplitCentral(gate *CatalogGate) error {
 	if n.central.Hostname() == "localhost" {
 		base = "retepromo." + base
 	}
-	n.surfaces = &centralSites{base, strings.ToLower(n.central.Host), n.central.Scheme + "://", gate}
+	n.surfaces = &centralSites{base: base, legacy: strings.ToLower(n.central.Host), scheme: n.central.Scheme + "://", gate: gate}
+	content := LandingDefaults()
+	if n.registry != nil {
+		state, err := n.Landing(n.life)
+		if err != nil {
+			return err
+		}
+		content = state.Published
+	}
+	snapshot, err := content.render(n.PublicSiteURL(), false)
+	if err != nil {
+		return err
+	}
+	n.surfaces.landing.Store(snapshot)
 	for domain := range n.stores {
 		if n.reserved(domain) {
 			return errors.New("dominio negozio riservato al centrale: " + domain)
@@ -81,7 +98,7 @@ func (s *centralSites) dispatch(w http.ResponseWriter, r *http.Request, next htt
 	case read && host == "www."+s.base:
 		http.Redirect(w, r, s.scheme+s.base+r.URL.RequestURI(), 301)
 	case read && (host == s.base || host == s.legacy):
-		serveLanding(w, r, s.scheme+s.base+"/")
+		serveLanding(w, r, s.landing.Load())
 	default:
 		http.NotFound(w, r)
 	}

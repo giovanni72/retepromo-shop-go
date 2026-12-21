@@ -65,6 +65,10 @@ var registryMigrations = []string{
 	`CREATE TABLE public.managed_backups(domain text NOT NULL,kind text NOT NULL,started_at timestamptz NOT NULL,finished_at timestamptz,verified_at timestamptz,bytes bigint NOT NULL DEFAULT 0,snapshot text NOT NULL DEFAULT '', PRIMARY KEY(domain,kind));
  ALTER TABLE public.managed_nodes ADD COLUMN backups jsonb NOT NULL DEFAULT '[]';`,
 	`ALTER TABLE public.managed_shops ADD COLUMN paypal_credentials bytea;`,
+	`CREATE TABLE public.managed_landing (
+ id integer PRIMARY KEY CHECK(id=1), revision bigint NOT NULL DEFAULT 0,
+ draft jsonb, published jsonb, changed_by bigint, changed_at timestamptz, published_at timestamptz);
+ INSERT INTO public.managed_landing(id) VALUES(1);`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

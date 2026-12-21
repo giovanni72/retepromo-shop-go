@@ -12,11 +12,22 @@ Con APP_URL=https://retepromo.com il dominio base deriva dalla configurazione. R
 
 ### Landing commerciale
 
-La pagina pubblica descrive catalogo, prezzi, personalizzazione, ordini e moduli. Il [simulatore](http://retepromo.localhost:8000/#configuratore) calcola un esempio locale in euro, IVA esclusa. Con 100 borse e un colore il totale è 265 €, con 250 e due colori è 690 €. Sono valori dimostrativi indipendenti dai listini dei negozi. Le FAQ si aprono anche senza JavaScript.
+La pagina pubblica descrive catalogo, prezzi, personalizzazione, ordini e moduli. Il [simulatore](http://retepromo.localhost:8000/#configuratore) calcola un esempio locale in euro, IVA esclusa. Con i valori iniziali, per 100 borse e un colore il totale è 265 €, con 250 e due colori è 690 €. Sono valori dimostrativi indipendenti dai listini dei negozi. Le FAQ si aprono anche senza JavaScript.
 
 **Richiedi una demo** porta ai contatti. Il link email apre il programma di posta con oggetto precompilato. Il sito non registra richieste e non invia messaggi. Prima della pubblicazione confermare il recapito provvisorio `info@retepromo.com` e la sua operatività.
 
-HTML, CSS, JS e immagine WebP sono incorporati nel binario da `internal/shops/landing/`. Per modificare i contenuti occorre rigenerare la release. La landing non avvia sessioni, non usa risorse esterne e non interroga il catalogo privato. Verificare che /products risponda 404 sull’host pubblico e che il catalogo richieda ancora l’accesso.
+#### Gestione dal centrale
+
+Il proprietario del centrale apre [Sito RetePromo](http://admin.retepromo.localhost:8000/admin/landing) dal menu. La voce non compare nei negozi né per gli altri ruoli. La pagina gestisce la versione italiana.
+
+1. In **Apertura** modifica titolo, CTA e foto. Scegli un JPEG, PNG o WebP fino a 10 MB. Il browser lo ridimensiona e lo converte in JPEG. Aggiorna anche il testo alternativo.
+2. In **Menu e sezioni** cambia etichette, ordine e visibilità. Apertura e contatti sono fissi. Nascondere il configuratore rimuove anche il collegamento iniziale.
+3. In **Piattaforma**, **Configuratore** e **Piani e moduli** modifica i testi. Gli importi del simulatore sono in euro e non cambiano i prezzi dei negozi. Le tirature di esempio sono 50, 100 e 250.
+4. In **FAQ** aggiungi, riordina o rimuovi fino a 30 domande. In **Contatti** imposta email e pulsante. In **SEO e social** gestisci titolo, descrizione e metadati di condivisione.
+5. **Anteprima** mostra le modifiche locali su desktop o mobile senza salvarle. **Salva bozza** mantiene il sito invariato. **Pubblica** richiede conferma e sostituisce sia la bozza sia la versione pubblica. **Visita il sito** apre la pagina effettiva in un’altra scheda.
+6. **Riprendi versione pubblicata** e **Carica contenuti iniziali** agiscono solo sull’editor. Salva o pubblica per applicare la scelta. Non è previsto uno storico delle revisioni. Se un’altra scheda ha salvato nel frattempo, copia le modifiche locali prima di ricaricare.
+
+Il registro PostgreSQL del centrale conserva bozza, pubblicazione, revisione e date in `public.managed_landing`. Il processo carica la versione pubblicata all’avvio e la sostituisce in memoria alla pubblicazione. Il modello grafico e i valori iniziali in `internal/shops/landing/` sono inclusi nel binario. Per le modifiche editoriali non serve una release. La migrazione è progressiva e i binari precedenti rifiutano un registro più recente. La landing non avvia sessioni, non usa risorse esterne e non interroga il catalogo privato. Verificare che /products risponda 404 sull’host pubblico e che il catalogo richieda ancora l’accesso.
 
 ### Verifica della versione
 

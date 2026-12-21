@@ -404,3 +404,15 @@ footer {
         grid-template-columns: 1fr;
     }
 }
+body {
+    overflow-wrap: anywhere;
+}
+.hero > *,
+.split > *,
+.steps > * {
+    min-width: 0;
+}
+.top,
+nav {
+    flex-wrap: wrap;
+}

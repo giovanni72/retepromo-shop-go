@@ -1,0 +1,210 @@
+package shops
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html/template"
+	"image/jpeg"
+	"net/mail"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type LandingSection struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Visible bool   `json:"visible"`
+}
+type LandingFAQ struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+}
+type LandingContent struct {
+	Text     map[string]string `json:"text"`
+	Sections []LandingSection  `json:"sections"`
+	FAQ      []LandingFAQ      `json:"faq"`
+	Prices   []int             `json:"prices"`
+	Photo    string            `json:"photo"`
+}
+type LandingState struct {
+	Revision    int64          `json:"revision"`
+	Draft       LandingContent `json:"draft"`
+	Published   LandingContent `json:"published"`
+	ChangedAt   *time.Time     `json:"changedAt"`
+	PublishedAt *time.Time     `json:"publishedAt"`
+}
+type LandingInputError struct{ error }
+
+type landingSnapshot struct{ html, photo []byte }
+
+var ErrLandingConflict = errors.New("La pagina è stata aggiornata in un’altra scheda. Ricarica prima di salvare.")
+
+func LandingDefaults() LandingContent {
+	var c LandingContent
+	data, err := landingFiles.ReadFile("landing/defaults.json")
+	if err != nil {
+		panic(err)
+	}
+	if err = json.Unmarshal(data, &c); err != nil {
+		panic(err)
+	}
+	return c
+}
+
+func validCopy(s string, max int) bool {
+	return strings.TrimSpace(s) != "" && utf8.RuneCountInString(s) <= max && !strings.ContainsRune(s, 0)
+}
+
+func (c LandingContent) validate() error {
+	defaults := LandingDefaults()
+	if len(c.Text) != len(defaults.Text) || len(c.Sections) != len(defaults.Sections) || len(c.Prices) != 5 {
+		return errors.New("Contenuto incompleto. Ricarica la pagina.")
+	}
+	for k := range defaults.Text {
+		if !validCopy(c.Text[k], 1000) {
+			return errors.New("Compila tutti i testi con un massimo di 1000 caratteri per campo.")
+		}
+	}
+	email := c.Text["email"]
+	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || strings.ContainsAny(email, "?#%&") || len(email) > 254 {
+		return errors.New("Inserisci un indirizzo email valido.")
+	}
+	allowed := map[string]bool{}
+	for _, s := range defaults.Sections {
+		allowed[s.ID] = true
+	}
+	for _, s := range c.Sections {
+		if !allowed[s.ID] || !validCopy(s.Label, 30) {
+			return errors.New("Verifica le sezioni e i titoli del menu.")
+		}
+		delete(allowed, s.ID)
+		if s.ID == "faq" && s.Visible && len(c.FAQ) == 0 {
+			return errors.New("Aggiungi una domanda o nascondi le FAQ.")
+		}
+	}
+	if len(c.FAQ) > 30 {
+		return errors.New("Sono consentite al massimo 30 domande.")
+	}
+	for _, q := range c.FAQ {
+		if !validCopy(q.Question, 200) || !validCopy(q.Answer, 1500) {
+			return errors.New("Completa le domande e le risposte delle FAQ.")
+		}
+	}
+	for _, p := range c.Prices {
+		if p < 0 || p > 1000000 {
+			return errors.New("Inserisci importi da 0 a 10.000 euro.")
+		}
+	}
+	return nil
+}
+
+func (c LandingContent) render(origin string, preview bool) (*landingSnapshot, error) {
+	if err := c.validate(); err != nil {
+		return nil, err
+	}
+	var photo []byte
+	image := template.URL(origin + "retepromo/gadget.webp")
+	if c.Photo != "" {
+		data, err := base64.StdEncoding.DecodeString(c.Photo)
+		cfg, e := jpeg.DecodeConfig(bytes.NewReader(data))
+		if err != nil || len(data) > 480000 || e != nil || cfg.Width > 2000 || cfg.Height > 2000 {
+			return nil, errors.New("Immagine JPEG non valida o troppo grande.")
+		}
+		if _, err = jpeg.Decode(bytes.NewReader(data)); err != nil {
+			return nil, errors.New("Immagine non leggibile.")
+		}
+		photo = data
+		image = template.URL(origin + "retepromo/cover.jpg")
+		if preview {
+			image = template.URL("data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data))
+		}
+	}
+	money := func(p int) string { return fmt.Sprintf("%d,%02d €", p/100, p%100) }
+	goods, ink, setup := 100*c.Prices[1], 100*c.Prices[3], c.Prices[4]
+	prices, _ := json.Marshal(c.Prices)
+	view := struct {
+		LandingContent
+		Origin, Mail, Goods, Ink, Setup, Total, Prices string
+		Image                                          template.URL
+		ShowExample                                    bool
+	}{c, origin, "mailto:" + c.Text["email"] + "?subject=Richiesta%20demo%20RetePromo", money(goods), money(ink), money(setup), money(goods + ink + setup), string(prices), image, false}
+	for _, s := range c.Sections {
+		if s.ID == "configuratore" {
+			view.ShowExample = s.Visible
+		}
+	}
+	var buf bytes.Buffer
+	if err := landingPage.Execute(&buf, view); err != nil {
+		return nil, err
+	}
+	return &landingSnapshot{html: buf.Bytes(), photo: photo}, nil
+}
+
+func (n *Network) Landing(ctx context.Context) (LandingState, error) {
+	var state LandingState
+	var draft, live []byte
+	err := n.registry.QueryRow(ctx, "SELECT revision,draft,published,changed_at,published_at FROM public.managed_landing WHERE id=1").Scan(&state.Revision, &draft, &live, &state.ChangedAt, &state.PublishedAt)
+	if err != nil {
+		return state, err
+	}
+	state.Published = LandingDefaults()
+	if live != nil {
+		if err = json.Unmarshal(live, &state.Published); err != nil {
+			return state, err
+		}
+	}
+	if draft == nil {
+		draft = live
+	}
+	if draft == nil {
+		state.Draft = LandingDefaults()
+	} else {
+		err = json.Unmarshal(draft, &state.Draft)
+	}
+	return state, err
+}
+
+func (n *Network) PreviewLanding(c LandingContent) (string, error) {
+	snapshot, err := c.render(n.PublicSiteURL(), true)
+	if err != nil {
+		return "", err
+	}
+	return string(snapshot.html), nil
+}
+
+func (n *Network) SaveLanding(ctx context.Context, c LandingContent, revision, actor int64, publish bool) error {
+	if c.FAQ == nil {
+		c.FAQ = []LandingFAQ{}
+	}
+	snapshot, err := c.render(n.PublicSiteURL(), false)
+	if err != nil {
+		return LandingInputError{err}
+	}
+	data, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	if n.surfaces != nil {
+		n.surfaces.publish.Lock()
+		defer n.surfaces.publish.Unlock()
+	}
+	tag, err := n.registry.Exec(ctx, `UPDATE public.managed_landing SET draft=$1::jsonb,
+ published=CASE WHEN $2 THEN $1::jsonb ELSE published END,
+ published_at=CASE WHEN $2 THEN now() ELSE published_at END,
+ changed_by=$3,changed_at=now(),revision=revision+1 WHERE id=1 AND revision=$4`, data, publish, actor, revision)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrLandingConflict
+	}
+	if publish && n.surfaces != nil {
+		n.surfaces.landing.Store(snapshot)
+	}
+	return nil
+}
