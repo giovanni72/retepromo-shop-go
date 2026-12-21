@@ -1,22 +1,26 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import CatalogImage from './catalog/CatalogImage.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 
-withDefaults(defineProps<{ href?: string; admin?: boolean }>(), { href: '/' });
+withDefaults(defineProps<{ href?: string; admin?: boolean; header?: boolean }>(), { href: '/' });
 
 const page = usePage();
 const failedLogo = ref('');
+const logo = computed(() => {
+    const url = page.props.storeBranding?.logo;
+    return url && url !== failedLogo.value ? url : '';
+});
 </script>
 
 <template>
     <Link v-if="admin" :href="href" class="inline-flex min-w-0 items-center justify-center text-zinc-900">
         <img
-            v-if="page.props.storeBranding?.logo && failedLogo !== page.props.storeBranding.logo"
-            :src="page.props.storeBranding.logo"
+            v-if="logo"
+            :src="logo"
             :alt="page.props.name"
             class="h-11 w-full object-contain"
-            @error="failedLogo = page.props.storeBranding?.logo ?? ''"
+            @error="failedLogo = logo"
         />
         <span v-else class="truncate text-lg font-semibold">{{ page.props.name }}</span>
     </Link>
@@ -26,11 +30,12 @@ const failedLogo = ref('');
         class="inline-flex min-w-0 items-center gap-2.5 font-semibold tracking-tight text-zinc-900"
     >
         <CatalogImage
-            v-if="page.props.storeBranding?.logo"
-            :url="page.props.storeBranding.logo"
-            :photo="page.props.storeBranding.logo_photo"
+            v-if="logo"
+            @error="failedLogo = logo"
+            :url="logo"
+            :photo="page.props.storeBranding?.logo_photo"
             slot-size="logo"
-            alt=""
+            :alt="header ? page.props.name : ''"
             class="h-auto max-h-9 w-auto max-w-14 sm:max-w-24 object-contain"
         />
         <span
@@ -39,6 +44,6 @@ const failedLogo = ref('');
         >
             {{ page.props.name.charAt(0) }}
         </span>
-        <span class="truncate">{{ page.props.name }}</span>
+        <span v-if="!header || !logo" class="truncate">{{ page.props.name }}</span>
     </Link>
 </template>

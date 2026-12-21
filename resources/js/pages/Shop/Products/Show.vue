@@ -7,6 +7,7 @@ import PurchaseQuantity from '../../../components/catalog/PurchaseQuantity.vue';
 import RichContent from '../../../components/RichContent.vue';
 import Icon from '../../../components/Icon.vue';
 import FormSelect from '../../../components/FormSelect.vue';
+import PriceAmount from '../../../components/PriceAmount.vue';
 import { useStoreMoney } from '../../../composables/storeMoney';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 import { type CatalogCard, type CatalogOption, type PublicBrand, type Specification } from '../../../types/catalog';
@@ -32,7 +33,7 @@ type Variant = Offer & { id: number; sku: string; value_ids: number[] };
 type Axis = CatalogOption & { position: number };
 type Selection = { values: number[]; photo: string; quantity: number };
 type UnitPreview = { variant_id: number; country: string; quantity: number; totals: Totals };
-const { priceText, currency } = useStoreMoney();
+const { priceParts, currency } = useStoreMoney();
 const { locale, enabled, primary, path, text } = useStoreLanguage();
 const page = usePage();
 
@@ -537,10 +538,10 @@ function choosePhoto(event: MouseEvent, url: string) {
                         <span v-if="axes.length && !variant" class="text-sm font-normal">{{
                             text('Da ', 'From ')
                         }}</span
-                        ><del v-if="original > price && !quantityUnit" class="mr-2 text-sm font-normal text-zinc-500">{{
-                            priceText(variant?.original_net ?? product.original_net, original)
-                        }}</del
-                        >{{ priceText(details.net, price) }}
+                        ><del v-if="original > price && !quantityUnit" class="mr-2 text-sm font-normal text-zinc-500"
+                            ><PriceAmount
+                                :parts="priceParts(variant?.original_net ?? product.original_net, original)" /></del
+                        ><PriceAmount :parts="priceParts(details.net, price)" />
                         <span v-if="!variant && product.from_quantity" class="text-sm font-normal">
                             {{ text('per', 'for') }} {{ product.from_quantity }} {{ text('pz', 'pcs') }}
                         </span>

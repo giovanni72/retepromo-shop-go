@@ -13,6 +13,7 @@ import CheckoutSteps from '../../../components/cart/CheckoutSteps.vue';
 import EmptyState from '../../../components/EmptyState.vue';
 import Icon from '../../../components/Icon.vue';
 import Card from '../../../components/Card.vue';
+import PriceAmount from '../../../components/PriceAmount.vue';
 import { useStoreMoney } from '../../../composables/storeMoney';
 import PurchaseQuantity from '../../../components/catalog/PurchaseQuantity.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
@@ -28,7 +29,7 @@ import {
 
 const { path, text, locale } = useStoreLanguage();
 
-const { money, priceText, currency } = useStoreMoney();
+const { money, priceParts, currency } = useStoreMoney();
 
 const props = defineProps<{
     quote: CartQuote;
@@ -176,14 +177,16 @@ function save(line: CartLine, remove = false, group = false) {
                                         >{{ group.quantity }} {{ text('pz', 'pcs') }}</span
                                     >
                                     <template v-if="group.unit !== null">
-                                        × {{ priceText(group.unitNet!, group.unit) }}
+                                        × <PriceAmount :parts="priceParts(group.unitNet!, group.unit)" />
                                         <span v-if="group.first.configuration_id" class="text-zinc-600">{{
                                             text('in media', 'on average')
                                         }}</span>
                                     </template>
                                 </p>
                                 <p class="text-lg font-semibold text-zinc-900">
-                                    {{ group.gross !== null ? priceText(group.net!, group.gross) : '—' }}
+                                    <PriceAmount
+                                        :parts="group.gross !== null ? priceParts(group.net!, group.gross) : null"
+                                    />
                                 </p>
                             </div>
                         </div>

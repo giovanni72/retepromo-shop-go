@@ -3,6 +3,7 @@ import type { Totals } from '../../types/orders';
 import BankCoordinates from '../orders/BankCoordinates.vue';
 import type { BankDetails } from '../../types/orders';
 import { useStoreLanguage } from '../../composables/storeLanguage';
+import PriceAmount from '../../components/PriceAmount.vue';
 import { useStoreMoney } from '../../composables/storeMoney';
 
 export type MethodOption = {
@@ -27,7 +28,7 @@ defineProps<{
 }>();
 const model = defineModel<number>({ required: true });
 const { text } = useStoreLanguage();
-const { priceText } = useStoreMoney();
+const { priceParts } = useStoreMoney();
 const instructions = (method: MethodOption) => text(method.instructions, method.instructions_en || method.instructions);
 </script>
 
@@ -54,11 +55,10 @@ const instructions = (method: MethodOption) => text(method.instructions, method.
                     <span class="font-semibold wrap-anywhere text-zinc-900">{{
                         text(method.name, method.name_en || method.name)
                     }}</span>
-                    <span class="font-medium tabular-nums text-zinc-900">{{
-                        method.fee.gross === '0'
-                            ? text('Gratis', 'Free')
-                            : priceText(method.fee.net, method.fee.gross, currency)
-                    }}</span>
+                    <span class="font-medium tabular-nums text-zinc-900"
+                        ><template v-if="method.fee.gross === '0'">{{ text('Gratis', 'Free') }}</template
+                        ><PriceAmount v-else :parts="priceParts(method.fee.net, method.fee.gross, currency)"
+                    /></span>
                 </span>
                 <span v-if="method.delivery_days !== null" class="text-zinc-600">
                     {{ text('Consegna in', 'Delivery in') }} {{ method.delivery_days }}

@@ -15,11 +15,17 @@ const money = (value: string | number) =>
             <dd>−{{ money(snapshot.coupon.discount) }}</dd>
         </div>
         <div class="flex justify-between gap-3">
-            <dt>{{ text('Consegna IVA inclusa', 'Shipping including VAT') }}</dt>
+            <dt>
+                {{ text('Consegna', 'Shipping') }}
+                <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
+            </dt>
             <dd>{{ money(snapshot.shipping.fee.gross) }}</dd>
         </div>
         <div class="flex justify-between gap-3">
-            <dt>{{ text('Commissione IVA inclusa', 'Fee including VAT') }}</dt>
+            <dt>
+                {{ text('Commissione', 'Fee') }}
+                <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
+            </dt>
             <dd>{{ money(snapshot.payment.fee.gross) }}</dd>
         </div>
         <div class="flex justify-between gap-3">

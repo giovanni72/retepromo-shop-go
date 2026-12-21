@@ -3,13 +3,14 @@ import { Link } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
 
 import Icon from '../Icon.vue';
+import PriceAmount from '../../components/PriceAmount.vue';
 import { useStoreMoney } from '../../composables/storeMoney';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 import { type CardColor, type CatalogCard } from '../../types/catalog';
 import ProductBadges from './ProductBadges.vue';
 import CatalogImage from './CatalogImage.vue';
 import ColorSwatch from './ColorSwatch.vue';
-const { priceText } = useStoreMoney();
+const { priceParts } = useStoreMoney();
 const { text, path } = useStoreLanguage();
 
 const props = withDefaults(
@@ -53,7 +54,7 @@ function bestTier(product: CatalogCard) {
 }
 function cardPrice(product: CatalogCard) {
     const offer = bestTier(product) ?? product;
-    return priceText(offer.net_cents, offer.price_cents);
+    return priceParts(offer.net_cents, offer.price_cents);
 }
 </script>
 <template>
@@ -191,9 +192,11 @@ function cardPrice(product: CatalogCard) {
                             <del
                                 v-if="product.original > product.price_cents && !bestTier(product)"
                                 class="block text-sm"
-                                >{{ priceText(product.original_net, product.original) }}</del
-                            >
-                            <strong class="text-lg font-bold text-zinc-900">{{ cardPrice(product) }}</strong>
+                                ><PriceAmount :parts="priceParts(product.original_net, product.original)"
+                            /></del>
+                            <strong class="text-lg font-bold text-zinc-900"
+                                ><PriceAmount :parts="cardPrice(product)"
+                            /></strong>
                             <span v-if="bestTier(product)" class="ml-1 inline-block text-sm whitespace-nowrap">
                                 · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</span
                             >
@@ -218,12 +221,12 @@ function cardPrice(product: CatalogCard) {
                         text('a partire da', 'from')
                     }}</span>
                     <span class="text-zinc-600">
-                        <del
-                            v-if="product.original > product.price_cents && !bestTier(product)"
-                            class="block text-sm"
-                            >{{ priceText(product.original_net, product.original) }}</del
-                        >
-                        <strong class="text-lg font-bold text-zinc-900">{{ cardPrice(product) }}</strong>
+                        <del v-if="product.original > product.price_cents && !bestTier(product)" class="block text-sm"
+                            ><PriceAmount :parts="priceParts(product.original_net, product.original)"
+                        /></del>
+                        <strong class="text-lg font-bold text-zinc-900"
+                            ><PriceAmount :parts="cardPrice(product)"
+                        /></strong>
                         <span v-if="bestTier(product)" class="ml-1 inline-block text-sm whitespace-nowrap">
                             · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</span
                         >
@@ -244,7 +247,9 @@ function cardPrice(product: CatalogCard) {
                         "
                     >
                         <dt class="text-xs text-zinc-600">{{ tier.quantity }} {{ text('pz', 'pcs') }}</dt>
-                        <dd class="text-sm font-bold">{{ priceText(tier.net_cents, tier.price_cents) }}</dd>
+                        <dd class="text-sm font-bold">
+                            <PriceAmount :parts="priceParts(tier.net_cents, tier.price_cents)" />
+                        </dd>
                     </div>
                 </dl>
                 <span

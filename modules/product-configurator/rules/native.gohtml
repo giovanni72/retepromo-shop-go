@@ -1,3 +1,4 @@
+{{define "price"}}{{range $i, $part := .}}{{if $i}} ({{end}}{{.Amount}} <span class="price-tax">{{.Tax}}</span>{{if $i}}){{end}}{{else}}—{{end}}{{end}}
 {{define "quantity"}}
 <input type="hidden" name="lines[{{.Index}}][id]" value="{{.ID}}">
 {{if .Limit}}
@@ -136,7 +137,7 @@
 <h4>{{.Text "Scegli dove stampare e con quale tecnica." "Choose where to print and which technique to use."}}</h4>
 {{range $i,$pos:=.Positions}}
 <label class="group"><strong>{{.Name}}</strong><div class="row">{{if .Image}}<img alt="" src="{{.Image}}">{{end}}<select style="flex:1" aria-label="{{$.Text "Tecnica di stampa" "Print technique"}} · {{.Name}}" name="choices[{{$i}}]"><option value="none">{{$.Text "Nessuna stampa" "No printing"}}</option>
-{{range .Options}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}
+{{range .Options}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}} · {{range $i, $part := .Price}}{{if $i}} ({{end}}{{.Amount}} {{.Tax}}{{if $i}}){{end}}{{end}}</option>{{end}}
 </select></div></label>{{end}}
 {{else}}
 <h4>{{.Text "File e conferma" "Artwork and confirmation"}}</h4>
@@ -151,11 +152,11 @@
 <div class="row">{{if .Image}}<img alt="" src="{{.Image}}">{{end}}<div style="flex:1"><small>ART. {{.Model}}</small><strong>{{.Product}}</strong></div></div>
 {{range .Variants}}{{if .Quantity}}<div class="line"><span>{{.Label}}</span><strong>× {{.Quantity}}</strong></div>{{end}}{{end}}
 {{if .Configuration}}
-{{range $pos:=.Positions}}{{range .Options}}{{if .Selected}}<div class="line">{{$pos.Name}} · {{.Label}}</div>{{end}}{{end}}{{end}}
-<div class="line">{{.Text "Prezzo unitario" "Unit price"}}<strong>{{.Unit}}</strong></div>
+{{range $pos:=.Positions}}{{range .Options}}{{if .Selected}}<div class="line"><span>{{$pos.Name}} · {{.Label}} · {{template "price" .Price}}</span></div>{{end}}{{end}}{{end}}
+<div class="line">{{.Text "Prezzo unitario" "Unit price"}}<strong>{{template "price" (.Unit)}}</strong></div>
 {{end}}
 <div class="line">{{.Text "Quantità totale" "Total quantity"}}<strong>{{if .Quantity}}{{.Quantity}}{{else}}—{{end}}</strong></div>
-<div class="line total"><span>{{if eq .Step "print"}}{{.Text "Merce senza stampa" "Goods excluding print"}}{{else}}{{.Text "Totale" "Total"}}{{end}}</span><strong class="text-xl">{{if .Quantity}}{{.Price .TotalNet .Total}}{{else}}—{{end}}</strong></div>
+<div class="line total"><span>{{if eq .Step "print"}}{{.Text "Merce senza stampa" "Goods excluding print"}}{{else}}{{.Text "Totale" "Total"}}{{end}}</span><strong class="text-xl">{{if .Quantity}}{{template "price" (.Price .TotalNet .Total)}}{{else}}—{{end}}</strong></div>
 {{if .Configuration}}<button form="rp-cart">{{.Text "Aggiungi al carrello" "Add to cart"}}</button>{{end}}
 {{if eq .Step "quantity"}}
 {{if eq .Mode "neutral"}}{{if .Configuration}}<button name="step" value="quantity">{{.Text "Modifica quantità" "Edit quantities"}}</button>{{else}}<button name="step" value="refresh">{{.Text "Aggiorna preventivo" "Update quote"}}</button>{{end}}
@@ -181,12 +182,12 @@
 <small>{{.Text "Prezzo per pezzo, in base alla quantità." "Unit price by quantity."}}</small></header>
 <div class="tiers">
 <h4>{{.Text "Fornitura neutra" "Plain supply"}}</h4>
-{{range .Examples}}<div><small>{{.Quantity}} {{$.Text "pz" "pcs"}}</small><strong>{{$.Price .NeutralNet .Neutral}}</strong></div>{{end}}
+{{range .Examples}}<div><small>{{.Quantity}} {{$.Text "pz" "pcs"}}</small><strong>{{template "price" ($.Price .NeutralNet .Neutral)}}</strong></div>{{end}}
 </div>
 {{if .Starting true}}
 <div class="tiers printed">
 <h4>{{.Text "Stampa inclusa" "Print included"}}</h4>
-{{range .Examples}}<div><small>{{.Quantity}} {{$.Text "pz" "pcs"}}</small><strong>{{if .Printed}}{{$.Price .PrintedNet .Printed}}{{else}}—{{end}}</strong></div>{{end}}
+{{range .Examples}}<div><small>{{.Quantity}} {{$.Text "pz" "pcs"}}</small><strong>{{if .Printed}}{{template "price" ($.Price .PrintedNet .Printed)}}{{else}}—{{end}}</strong></div>{{end}}
 </div>
 {{end}}
 </div>
@@ -201,10 +202,10 @@
 {{define "examples"}}
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem;font-size:.75rem">
 {{with .Starting false}}<div style="border:1px solid #e4e4e7;border-radius:1rem;padding:1rem">
-{{$.Text "Neutro, a partire da" "Plain, from"}}<strong style="display:block;font-size:1.25rem">{{$.Price .NeutralNet .Neutral}}</strong>
+{{$.Text "Neutro, a partire da" "Plain, from"}}<strong style="display:block;font-size:1.25rem">{{template "price" ($.Price .NeutralNet .Neutral)}}</strong>
 {{$.Text "per" "for"}} {{.Quantity}} {{$.Text "pz" "pcs"}}</div>{{end}}
 {{with .Starting true}}<div style="background:#18181b;color:white;border-radius:1rem;padding:1rem">
-{{$.Text "Con stampa, a partire da" "Printed, from"}}<strong style="display:block;font-size:1.25rem">{{$.Price .PrintedNet .Printed}}</strong>
+{{$.Text "Con stampa, a partire da" "Printed, from"}}<strong style="display:block;font-size:1.25rem">{{template "price" ($.Price .PrintedNet .Printed)}}</strong>
 {{$.Text "per" "for"}} {{.Quantity}} {{$.Text "pz" "pcs"}}</div>{{end}}
 </div>
 {{end}}

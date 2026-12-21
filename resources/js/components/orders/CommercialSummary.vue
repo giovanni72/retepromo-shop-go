@@ -45,13 +45,11 @@ const money = (value: string | number) =>
                                     ·
                                     {{
                                         group.first.configuration_id
-                                            ? text(
-                                                  'Prezzo medio unitario IVA inclusa',
-                                                  'Average unit price including VAT',
-                                              )
-                                            : text('Prezzo unitario IVA inclusa', 'Unit price including VAT')
+                                            ? text('Prezzo medio unitario', 'Average unit price')
+                                            : text('Prezzo unitario', 'Unit price')
                                     }}
-                                    {{ money(group.unit) }}</span
+                                    {{ money(group.unit) }}
+                                    <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span></span
                                 >
                             </p>
                         </div>

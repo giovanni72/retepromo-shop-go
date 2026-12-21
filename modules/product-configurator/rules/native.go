@@ -22,6 +22,7 @@ var nativeTemplate = template.Must(template.New("quote").Parse(nativeHTML))
 
 type printOption struct {
 	Value, Label string
+	Price        []pricePart
 	Selected     bool
 }
 
@@ -50,16 +51,20 @@ func (v nativeView) Text(it, en string) string {
 	return it
 }
 
-func (v nativeView) Price(net, gross int64) string {
-	excluded := v.Money(net) + v.Text(" + IVA", " + VAT")
-	included := v.Money(gross) + v.Text(" IVA inclusa", " incl. VAT")
+type pricePart struct {
+	Amount, Tax string
+}
+
+func (v nativeView) Price(net, gross int64) []pricePart {
+	excluded := pricePart{v.Money(net), v.Text("+ IVA", "+ VAT")}
+	included := pricePart{v.Money(gross), v.Text("IVA inclusa", "incl. VAT")}
 	switch v.PriceDisplay {
 	case "exclusive":
-		return excluded
+		return []pricePart{excluded}
 	case "both":
-		return excluded + " (" + included + ")"
+		return []pricePart{excluded, included}
 	default:
-		return included
+		return []pricePart{included}
 	}
 }
 
@@ -103,9 +108,9 @@ func (v *nativeView) groupVariants() {
 	slices.SortStableFunc(v.Sizes, func(a, b string) int { return cmp.Compare(slices.Index(order, a), slices.Index(order, b)) })
 }
 
-func (v *nativeView) Unit() string {
+func (v *nativeView) Unit() []pricePart {
 	if v.Quantity == 0 {
-		return "—"
+		return nil
 	}
 	q := int64(v.Quantity)
 	return v.Price((v.TotalNet+q/2)/q, (v.Total+q/2)/q)
@@ -256,8 +261,8 @@ func (v *nativeView) printOptions() []p.PrintChoice {
 		add := func(format string, net, amount int64) {
 			value := fmt.Sprint(o.ID, "-", format)
 			selected := slices.Contains(v.Choices, value)
-			label := strings.TrimSpace(o.Technique+" "+format) + " · " + v.Price(net, amount)
-			position.Options = append(position.Options, printOption{value, label, selected})
+			label := strings.TrimSpace(o.Technique + " " + format)
+			position.Options = append(position.Options, printOption{Value: value, Label: label, Price: v.Price(net, amount), Selected: selected})
 			if selected && v.Step == "review" {
 				if chosen[o.PositionID] {
 					v.Error = v.Text("Scegli una sola tecnica per posizione.", "Choose one technique per position.")

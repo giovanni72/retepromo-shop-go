@@ -9,6 +9,7 @@ import QuantityTable from './QuantityTable.vue';
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import type { ConfiguratorData, ProductQuote, QuoteAxis, QuoteOption, QuotePrices, QuoteVariant } from './productQuote';
 import { averageGross } from '@/types/cart';
+import PriceAmount from '@/components/PriceAmount.vue';
 import { useStoreMoney } from '@/composables/storeMoney';
 import ColorSwatch from '@/components/catalog/ColorSwatch.vue';
 import FormFile from '@/components/FormFile.vue';
@@ -45,7 +46,12 @@ const props = defineProps<{
 const emit = defineEmits<{ change: [quote: ProductQuote | null] }>();
 const uid = useId();
 const t = (it: string, en: string) => (props.locale === 'en' ? en : it);
-const { priceText } = useStoreMoney();
+const { priceParts } = useStoreMoney();
+function optionPrice(net: number | string, gross: number | string) {
+    return priceParts(net, gross)
+        .map(({ amount, tax }, index) => (index ? ' (' + amount + ' ' + tax + ')' : amount + ' ' + tax))
+        .join('');
+}
 const { initialMode, initialStep, mode, step, steps, stepIndex, stepNames, choose, goToStep, back, advance } =
     useConfiguratorSteps(
         () => props.catalog.minimum,
@@ -328,7 +334,7 @@ const quote = computed<ProductQuote | null>(() => {
 watch(quote, (value) => emit('change', value), { immediate: true });
 const avg = computed(() =>
     quote.value
-        ? priceText(
+        ? priceParts(
               averageGross(quote.value.totalNet, quote.value.quantity),
               averageGross(quote.value.totalGross, quote.value.quantity),
               quote.value.currency,
@@ -705,7 +711,7 @@ function restart() {
                                             :key="o.combination_id"
                                             :value="o.combination_id"
                                         >
-                                            {{ o.technique }} · {{ priceText(o.net, o.gross) }}
+                                            {{ o.technique }} · {{ optionPrice(o.net, o.gross) }}
                                         </option>
                                     </select>
                                 </div>
@@ -728,12 +734,14 @@ function restart() {
                                                 :value="a3"
                                             />
                                             {{ a3 ? 'A3' : 'A4' }} ·
-                                            {{
-                                                priceText(
-                                                    a3 ? sp.option.a3_net! : sp.option.net,
-                                                    a3 ? sp.option.a3_gross! : sp.option.gross,
-                                                )
-                                            }}
+                                            <PriceAmount
+                                                :parts="
+                                                    priceParts(
+                                                        a3 ? sp.option.a3_net! : sp.option.net,
+                                                        a3 ? sp.option.a3_gross! : sp.option.gross,
+                                                    )
+                                                "
+                                            />
                                         </label>
                                     </div>
                                 </template>
@@ -852,7 +860,7 @@ function restart() {
                                 <dt class="min-w-0 wrap-anywhere text-zinc-600">
                                     {{ t('Prezzo unitario', 'Unit price') }}
                                 </dt>
-                                <dd class="tabular-nums">{{ avg !== null ? avg : '—' }}</dd>
+                                <dd class="tabular-nums"><PriceAmount :parts="avg" /></dd>
                             </div>
                             <div class="flex justify-between gap-2">
                                 <dt class="min-w-0 wrap-anywhere text-zinc-600">
@@ -863,7 +871,9 @@ function restart() {
                             <div v-if="result" class="flex justify-between gap-2">
                                 <dt class="min-w-0 wrap-anywhere text-zinc-600">{{ t('Articoli', 'Items') }}</dt>
                                 <dd class="tabular-nums">
-                                    {{ priceText(result.goods_net, result.goods_gross, result.currency) }}
+                                    <PriceAmount
+                                        :parts="priceParts(result.goods_net, result.goods_gross, result.currency)"
+                                    />
                                 </dd>
                             </div>
                             <template v-for="p in selectedPrints" :key="p?.option.combination_id"
@@ -877,9 +887,10 @@ function restart() {
                                             t('Minimo garantito applicato', 'Minimum charge applied')
                                         }}</small>
                                     </dt>
-                                    <dd class="tabular-nums">{{ priceText(p.net, p.amount) }}</dd>
-                                </div></template
-                            >
+                                    <dd class="tabular-nums">
+                                        <PriceAmount :parts="priceParts(p.net, p.amount)" />
+                                    </dd></div
+                            ></template>
                         </dl>
                         <div
                             class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-white"
@@ -887,9 +898,12 @@ function restart() {
                             <span class="text-xs font-semibold tracking-wider uppercase">{{
                                 t('Totale', 'Total')
                             }}</span
-                            ><strong class="text-xl tabular-nums">{{
-                                quote ? priceText(quote.totalNet, quote.totalGross, quote.currency) : '—'
-                            }}</strong>
+                            ><strong class="text-xl tabular-nums"
+                                ><PriceAmount
+                                    :parts="
+                                        quote ? priceParts(quote.totalNet, quote.totalGross, quote.currency) : null
+                                    "
+                            /></strong>
                         </div>
                         <p v-if="!lines.length" class="text-xs text-zinc-600">
                             {{
@@ -1026,13 +1040,16 @@ function restart() {
                     :title="row.key === 'printed' && ex.position ? ex.position + ' · ' + ex.technique : undefined"
                 >
                     <span class="text-xs text-zinc-500">{{ ex.quantity }} {{ t('pz', 'pcs') }}</span>
-                    <strong class="text-base text-zinc-950 tabular-nums">{{
-                        row.key === 'neutral'
-                            ? priceText(ex.neutral_net, ex.neutral)
-                            : ex.printed === null
-                              ? '—'
-                              : priceText(ex.printed_net!, ex.printed)
-                    }}</strong>
+                    <strong class="text-base text-zinc-950 tabular-nums"
+                        ><PriceAmount
+                            :parts="
+                                row.key === 'neutral'
+                                    ? priceParts(ex.neutral_net, ex.neutral)
+                                    : ex.printed === null
+                                      ? null
+                                      : priceParts(ex.printed_net!, ex.printed)
+                            "
+                    /></strong>
                 </div>
             </div>
         </section>
@@ -1043,7 +1060,9 @@ function restart() {
             class="sticky bottom-2 z-10 flex items-center justify-between gap-3 rounded-xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg lg:hidden"
         >
             <span>{{ pieces }} {{ t('pezzi · Riepilogo', 'pieces · Summary') }}</span
-            ><strong>{{ quote ? priceText(quote.totalNet, quote.totalGross, quote.currency) : '—' }}</strong>
+            ><strong
+                ><PriceAmount :parts="quote ? priceParts(quote.totalNet, quote.totalGross, quote.currency) : null"
+            /></strong>
         </a>
     </section>
 </template>

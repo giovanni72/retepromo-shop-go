@@ -20,6 +20,7 @@ import FormCheckbox from '../../../components/FormCheckbox.vue';
 import ProductThumbnail from '../../../components/ProductThumbnail.vue';
 import { minorMoney } from '../../../types/catalog';
 import type { Totals } from '../../../types/orders';
+import PriceAmount from '../../../components/PriceAmount.vue';
 import { useStoreMoney } from '../../../composables/storeMoney';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
@@ -106,7 +107,7 @@ const destinations = computed(() => {
     const names = new Intl.DisplayNames(locale.value, { type: 'region' });
     return props.countries.map((value) => ({ value, label: names.of(value) ?? value }));
 });
-const { priceText } = useStoreMoney();
+const { priceParts } = useStoreMoney();
 const money = (value: string | number) =>
     minorMoney(value, props.quote.currency, locale.value === 'en' ? 'en-GB' : 'it-IT');
 function syncMethods() {
@@ -315,12 +316,11 @@ function changeCountry(value: string | undefined) {
                                 <span class="text-zinc-600"
                                     >{{ group.quantity }} {{ text('pz', 'pcs') }}
                                     <template v-if="group.unit !== null"
-                                        >× {{ priceText(group.unitNet!, group.unit) }}</template
-                                    ></span
-                                >
-                                <strong v-if="group.gross !== null" class="font-semibold text-zinc-900">{{
-                                    priceText(group.net!, group.gross)
-                                }}</strong>
+                                        >× <PriceAmount :parts="priceParts(group.unitNet!, group.unit)" /></template
+                                ></span>
+                                <strong v-if="group.gross !== null" class="font-semibold text-zinc-900"
+                                    ><PriceAmount :parts="priceParts(group.net!, group.gross)"
+                                /></strong>
                             </div>
                             <ConfigurationDetails :members="group.members" :expanded="Boolean(group.issue)" />
                         </div>
@@ -331,16 +331,25 @@ function changeCountry(value: string | undefined) {
                     :class="{ 'opacity-60': methods.processing }"
                 >
                     <div class="flex justify-between gap-3">
-                        <dt>{{ text('Articoli IVA inclusa', 'Items including VAT') }}</dt>
+                        <dt>
+                            {{ text('Articoli', 'Items') }}
+                            <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
+                        </dt>
                         <dd>{{ money(quote.cart.totals.gross) }}</dd>
                     </div>
                     <div class="flex justify-between gap-3">
-                        <dt>{{ text('Consegna IVA inclusa', 'Shipping including VAT') }}</dt>
+                        <dt>
+                            {{ text('Consegna', 'Shipping') }}
+                            <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
+                        </dt>
                         <dd v-if="quotedShipping">{{ money(quotedShipping.fee.gross) }}</dd>
                         <dd v-else class="text-zinc-600">{{ text('Da scegliere', 'To be chosen') }}</dd>
                     </div>
                     <div v-if="quotedPayment && quotedPayment.fee.gross !== '0'" class="flex justify-between gap-3">
-                        <dt>{{ text('Commissione IVA inclusa', 'Fee including VAT') }}</dt>
+                        <dt>
+                            {{ text('Commissione', 'Fee') }}
+                            <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
+                        </dt>
                         <dd>{{ money(quotedPayment.fee.gross) }}</dd>
                     </div>
                     <template v-if="quote.totals">

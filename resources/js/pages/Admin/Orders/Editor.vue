@@ -22,7 +22,7 @@ import ModelInput from '../../../components/catalog/ModelInput.vue';
 import CheckoutBillingFields from '../../../components/customer/CheckoutBillingFields.vue';
 import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import type { CheckoutDetails, DetailsFields } from '../../../components/customer/CheckoutDetailsForm.vue';
-import DraftConfigurator from './DraftConfigurator.vue';
+import DraftConfigurator from '../../../components/orders/DraftConfigurator.vue';
 import OrderItems from '../../../components/orders/OrderItems.vue';
 import OrderParties from '../../../components/orders/OrderParties.vue';
 import ProductThumbnail from '../../../components/ProductThumbnail.vue';

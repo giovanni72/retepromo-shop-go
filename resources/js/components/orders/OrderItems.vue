@@ -51,7 +51,7 @@ function mergePrints(prints: CartPrint[]) {
                                     ? text('in media al pezzo', 'average per piece')
                                     : text('al pezzo', 'per piece')
                             }}
-                            <template v-if="!amounts">{{ text('IVA inclusa', 'including VAT') }}</template>
+                            <span v-if="!amounts" class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
                         </template>
                     </p>
                 </div>

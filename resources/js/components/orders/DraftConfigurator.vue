@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from 'vue';
 import { router } from '@inertiajs/vue3';
-import ModuleView from '../../../components/ModuleView.vue';
-import type { ModuleExtension } from '../../../components/ModuleMount.vue';
-import Button from '../../../components/Button.vue';
-import Alert from '../../../components/Alert.vue';
-import type { Item, Line } from '../../../composables/draftSearch';
-import { useAdminLanguage } from '../../../composables/adminLanguage';
+import ModuleView from '../ModuleView.vue';
+import type { ModuleExtension } from '../ModuleMount.vue';
+import Button from '../Button.vue';
+import Alert from '../Alert.vue';
+import type { Item, Line } from '../../composables/draftSearch';
+import { useAdminLanguage } from '../../composables/adminLanguage';
 
 const props = defineProps<{
     extension: ModuleExtension;
