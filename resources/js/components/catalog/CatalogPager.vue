@@ -13,6 +13,7 @@ const props = withDefaults(
         preserveState?: boolean;
         preserveScroll?: boolean;
         pageKey?: string;
+        compact?: boolean;
     }>(),
     { preserveScroll: true, pageKey: 'page' },
 );
@@ -36,8 +37,17 @@ const controls = computed(() => [
 ]);
 </script>
 <template>
-    <nav v-if="page.total" :aria-label="label" class="border-t border-zinc-200 pt-1 pb-3 text-sm">
-        <div v-if="page.last_page > 1" class="flex items-center gap-1">
+    <nav
+        v-if="page.total"
+        :aria-label="label"
+        class="border-t border-zinc-200 pt-1 text-sm"
+        :class="compact ? 'grid items-center gap-1 pb-1 md:grid-cols-[1fr_auto_1fr]' : 'pb-3'"
+    >
+        <div
+            v-if="page.last_page > 1"
+            class="flex items-center gap-1"
+            :class="compact && 'justify-self-center md:col-start-2 md:row-start-1'"
+        >
             <template v-for="control in controls" :key="control.side">
                 <component
                     :is="control.url ? Link : 'span'"
@@ -80,7 +90,10 @@ const controls = computed(() => [
                 </template>
             </template>
         </div>
-        <p class="mt-2 text-center text-xs text-zinc-500 tabular-nums">
+        <p
+            class="text-xs text-zinc-500 tabular-nums"
+            :class="compact ? 'text-left md:col-start-1 md:row-start-1' : 'mt-2 text-center'"
+        >
             {{ page.from }}–{{ page.to }} {{ english ? 'of' : 'di' }} {{ page.total }}
         </p>
     </nav>

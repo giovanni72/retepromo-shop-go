@@ -357,6 +357,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             </div>
         </form>
     </dialog>
+    <CatalogPager compact :page="products" label="Paginazione prodotti sopra la tabella" />
     <DataTable
         :columns="tableColumns"
         :rows="products.data"
@@ -378,7 +379,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             <FormCheckbox v-model="selected" :value="row.id" :aria-label="'Seleziona ' + row.name" />
         </template>
         <template #cell-image_key="{ row }">
-            <ProductThumbnail :src="previewUrl(imageRef(row.media_id, row.image_key))" :name="row.name" />
+            <ProductThumbnail large :src="previewUrl(imageRef(row.media_id, row.image_key))" :name="row.name" />
         </template>
         <template #cell-name="{ row }">
             <Link :href="`${path}/${row.id}`" class="font-semibold text-mare-800 hover:underline">{{ row.name }}</Link>
@@ -409,7 +410,12 @@ const advancedOpen = ref(advancedCount.value > 0);
                 row.status === 'published' ? 'Pubblicato' : 'Bozza'
             }}</Badge></template
         >
-        <template #cell-updated_at="{ row }">{{ row.updated_at ? regionalDate(row.updated_at) : '—' }}</template>
+        <template #cell-updated_at="{ row }">
+            <time v-if="row.updated_at" :datetime="row.updated_at" class="whitespace-pre tabular-nums">{{
+                regionalDate(row.updated_at).replace(' ', '\n')
+            }}</time>
+            <span v-else>—</span>
+        </template>
         <template #actions="{ row }">
             <Link
                 :href="`${path}/${row.id}`"
@@ -420,5 +426,5 @@ const advancedOpen = ref(advancedCount.value > 0);
             </Link>
         </template>
     </DataTable>
-    <CatalogPager :page="products" label="Paginazione prodotti" />
+    <CatalogPager compact :page="products" label="Paginazione prodotti" />
 </template>

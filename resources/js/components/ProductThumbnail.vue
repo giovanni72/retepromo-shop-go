@@ -4,7 +4,7 @@ import { useStoreLanguage } from '../composables/storeLanguage';
 import { useImagePreview } from './useImagePreview';
 import Icon from './Icon.vue';
 
-const props = defineProps<{ src: string; name: string }>();
+const props = defineProps<{ src: string; name: string; large?: boolean }>();
 const id = useId();
 const { text } = useStoreLanguage();
 const { position, show, hide } = useImagePreview(320);
@@ -14,8 +14,9 @@ watch(() => props.src, hide);
 <template>
     <button
         v-if="src"
+        :class="large ? 'size-12' : 'size-10'"
         type="button"
-        class="block size-10 shrink-0 cursor-zoom-in rounded-md border border-zinc-200 bg-white p-0.5 focus-visible:outline-2 focus-visible:outline-brand-600"
+        class="block shrink-0 cursor-zoom-in rounded-md border border-zinc-200 bg-white p-0.5 focus-visible:outline-2 focus-visible:outline-brand-600"
         :aria-label="text('Ingrandisci immagine di ', 'Enlarge image of ') + name"
         :aria-describedby="position ? id : undefined"
         @mouseenter="show"
@@ -28,7 +29,8 @@ watch(() => props.src, hide);
     </button>
     <div
         v-else
-        class="grid size-10 shrink-0 place-items-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-400"
+        :class="large ? 'size-12' : 'size-10'"
+        class="grid shrink-0 place-items-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-400"
     >
         <Icon name="box" />
     </div>
