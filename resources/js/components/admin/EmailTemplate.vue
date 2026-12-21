@@ -74,7 +74,9 @@ const artwork = import.meta.glob<string>('../../../../mails/artwork/*.png', {
     query: '?url',
 });
 const illustrationKind = computed(() =>
-    ['verification', 'activation', 'reset', 'admin_reset', 'mockup', 'store_activation'].includes(kind.value)
+    ['verification', 'activation', 'reset', 'admin_reset', 'mockup', 'store_activation', 'store_handover'].includes(
+        kind.value,
+    )
         ? 'account'
         : 'order',
 );

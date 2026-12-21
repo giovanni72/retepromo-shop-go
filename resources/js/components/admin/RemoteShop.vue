@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ShopInvitations from './ShopInvitations.vue';
 import { ref, watch } from 'vue';
 import type { Contract } from '../../composables/shopProvisioning';
 import { jsonRequest } from '../../types/requests';
@@ -9,6 +10,7 @@ const assist = ref(false);
 const stripe = ref({ account: '', secret: '', webhook: '', publishable: '' });
 const paypalSettings = ref<InstanceType<typeof PayPalSettings>>();
 type Shop = {
+    email: string;
     url?: string;
     paypalConfigured?: boolean;
     paypalUnavailable?: boolean;
@@ -35,7 +37,7 @@ const actions = {
     modules: 'Gestisci moduli',
     restart: 'Riavvia negozio',
     backup: 'Backup locale con fermo',
-    setup: 'Rigenera codice iniziale',
+    setup: 'Invito o codice di configurazione',
     handover: 'Consegna al cliente',
 };
 const action = ref<keyof typeof actions>('check'),
@@ -54,11 +56,14 @@ type Result = {
     activity?: { id: number; at: string; action: string; detail: string }[];
     history?: { entries: { id: number; startedAt: string; outcome: string; release: string }[] };
 };
+const sendInvite = ref(true);
+const revision = ref(0);
 const result = ref<Result>();
 watch(assist, () => {
     stripe.value = { account: '', secret: '', webhook: '', publishable: '' };
 });
 function clear() {
+    sendInvite.value = true;
     assist.value = false;
     password.value = '';
     reason.value = '';
@@ -118,6 +123,7 @@ async function submit(verify = false) {
                 Generation: s.generation,
                 Revision: s.revision,
                 Action: action.value,
+                SendInvite: sendInvite.value && (action.value === 'setup' || action.value === 'handover'),
                 Reason: reason.value,
                 Previous: s.storefront,
                 Next: next.value,
@@ -137,6 +143,7 @@ async function submit(verify = false) {
             assist.value = false;
         }
         result.value = reply;
+        revision.value++;
         emit('changed');
     } catch (e) {
         tab?.close();
@@ -149,12 +156,27 @@ async function submit(verify = false) {
 </script>
 <template>
     <div>
+        <ShopInvitations :domain="shop.domain" :revision="revision" />
         <form class="grid gap-3" @submit.prevent="submit()">
             <fieldset :disabled="busy" class="grid gap-2 sm:grid-cols-2">
                 <label
                     >Operazione<select v-model="action" class="form-field">
-                        <option v-for="(label, id) in actions" :key="id" :value="id">{{ label }}</option>
+                        <option
+                            v-for="(label, id) in actions"
+                            :key="id"
+                            :value="id"
+                            :disabled="
+                                (id === 'setup' && shop.status !== 'setup') ||
+                                (id === 'handover' && shop.status !== 'assisted')
+                            "
+                        >
+                            {{ label }}
+                        </option>
                     </select></label
+                >
+                <label v-if="action === 'setup' || action === 'handover'"
+                    ><input v-model="sendInvite" type="checkbox" /> Invia email a {{ shop.email }} · Link monouso di 24
+                    ore. Deseleziona per il codice manuale. Ogni nuovo codice sostituisce il precedente.</label
                 >
                 <label v-if="action === 'support'"
                     >Motivo<input v-model.trim="reason" required maxlength="240" class="form-field"

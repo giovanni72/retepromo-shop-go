@@ -40,7 +40,8 @@ var templates = []struct {
 	{"reset", "Recupero password cliente"},
 	{"admin_reset", "Recupero password amministratore"},
 	{"mockup", "Mockup ordine"},
-	{"store_activation", "Attivazione negozio · esempio"},
+	{"store_activation", "Configurazione negozio"},
+	{"store_handover", "Consegna negozio"},
 }
 
 type notificationLogEntry struct {
@@ -192,11 +193,8 @@ func sample(kind, locale string, layout mails.Layout) mail.Message {
 			return layout.Action(locale, "Order mockup ORD-2026-1001", "Review the print files within 7 days.", "View mockup", link, "")
 		}
 		return layout.Action(locale, "Mockup ordine ORD-2026-1001", "Scarica e controlla i file del mockup entro 7 giorni.", "Apri il mockup", link, "")
-	case "store_activation":
-		if en {
-			return layout.Action(locale, "Your store is ready!", "Your store Forma is now active.", "Set up store", link, "")
-		}
-		return layout.Action(locale, "Il tuo negozio è pronto!", "Abbiamo attivato il tuo negozio Forma.", "Configura il negozio", link, "")
+	case "store_activation", "store_handover":
+		return (mails.ShopInvitation{Layout: layout, Name: "Forma", URL: link, Locale: locale, Handover: kind == "store_handover"}).Build()
 	}
 	layout.Products = map[string][]byte{"shirt": shirt}
 	summary := mails.OrderMailSummary{Items: []mails.OrderReceiptItem{{Image: "shirt", Name: "T-shirt demo", Quantity: 2, GrossCents: 3200}},

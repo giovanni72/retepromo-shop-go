@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useShopInvitation } from '../../composables/shopInvitation';
 import { Head } from '@inertiajs/vue3';
 
 import AuthForm from '../../components/AuthForm.vue';
@@ -8,20 +9,33 @@ import { useAdminLanguage } from '../../composables/adminLanguage';
 import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
 
 defineProps<{ csrfToken: string; codeLength: number }>();
+const invitation = useShopInvitation(/^[a-f0-9]{64}$/);
 const { t } = useAdminLanguage();
 </script>
 
 <template>
-    <Head :title="t('Recupero con codice', 'Recovery with a code')" />
+    <Head
+        :title="
+            invitation
+                ? t('Imposta la password', 'Set your password')
+                : t('Recupero con codice', 'Recovery with a code')
+        "
+    />
     <AdminAuthLayout
         access-target="assisted"
         :csrf-token="csrfToken"
-        :title="t('Recupero con codice', 'Recovery with a code')"
+        :title="
+            invitation
+                ? t('Imposta la password', 'Set your password')
+                : t('Recupero con codice', 'Recovery with a code')
+        "
         :description="
-            t(
-                'Usa il codice monouso fornito dal gestore del server. È valido per 30 minuti.',
-                'Use the one-time code provided by the server operator. It is valid for 30 minutes.',
-            )
+            invitation
+                ? t('Scegli una password per accedere al tuo negozio.', 'Choose a password to access your store.')
+                : t(
+                      'Usa il codice monouso fornito dal gestore del server. È valido per 30 minuti.',
+                      'Use the one-time code provided by the server operator. It is valid for 30 minutes.',
+                  )
         "
         :return-link="{
             label: t('Torna al recupero via email', 'Back to email recovery'),
@@ -31,11 +45,18 @@ const { t } = useAdminLanguage();
         <AuthForm
             action="/admin/reset"
             :csrf-token="csrfToken"
-            :reset-on-error="['token', 'password', 'password_confirmation']"
+            :reset-on-error="
+                invitation ? ['password', 'password_confirmation'] : ['token', 'password', 'password_confirmation']
+            "
             class="flex flex-col gap-5"
             v-slot="{ errors, processing }"
         >
+            <template v-if="invitation">
+                <input type="hidden" name="token" :value="invitation" />
+                <p v-if="errors.token" role="alert" class="text-red-700">{{ errors.token }}</p>
+            </template>
             <FormInput
+                v-else
                 id="recovery-code"
                 name="token"
                 :label="t('Codice di recupero', 'Recovery code')"

@@ -199,6 +199,13 @@ const password = ref('');
 const restarting = ref(false);
 const { progress, waitForStore } = useShopProvisioning();
 const renew = ref<Store>();
+const sendInvite = ref(true);
+const invitationNotice = ref('');
+const noticeBox = ref<HTMLElement>();
+watch(selected, (_, previous) => {
+    if (previous) invitationNotice.value = '';
+});
+const invitationRevision = ref(0);
 const creating = ref(!props.fleet && !props.stores.length);
 if (creating.value) tab.value = 'negozi';
 const formTitle = computed(() => {
@@ -206,7 +213,7 @@ const formTitle = computed(() => {
     if (assistance.value) return assistance.value === 'open' ? 'Entra in assistenza' : 'Revoca assistenza';
     if (restarting.value) return 'Riavvia negozio';
     if (accessMode.value) return 'Accesso al pannello';
-    return renew.value.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice';
+    return renew.value.status === 'assisted' ? 'Consegna al cliente' : 'Invito alla configurazione';
 });
 const accessMode = ref(false);
 const replace = ref(false);
@@ -214,6 +221,7 @@ const actionLabel = computed(() => {
     if (assistance.value) return formTitle.value;
     if (restarting.value) return 'Riavvia negozio';
     if (accessMode.value) return replace.value ? 'Sostituisci e mostra credenziali' : 'Mostra credenziali';
+    if (renew.value && sendInvite.value) return 'Invia email';
     if (renew.value) return renew.value.status === 'assisted' ? 'Genera codice di consegna' : 'Rigenera codice';
     return form.value.assisted ? 'Crea e configura' : 'Crea negozio';
 });
@@ -291,6 +299,8 @@ function choose(shop?: Store, access = false, restart = false) {
     restarting.value = restart;
     accessMode.value = access;
     replace.value = false;
+    sendInvite.value = true;
+    invitationNotice.value = '';
     renew.value = shop;
     error.value = '';
     password.value = '';
@@ -354,27 +364,33 @@ async function submit() {
             replace.value = false;
         } else if (current) {
             const handover = current.status === 'assisted';
-            const result = await jsonRequest<{ code: string }>(
+            const result = await jsonRequest<{ code: string; invitation?: string }>(
                 handover ? '/admin/shops/handovers' : '/admin/shops/setup-codes',
                 'post',
                 {
+                    sendInvite: sendInvite.value,
                     domain: current.domain,
                     reference: current.reference,
                     password: password.value,
                 },
             );
-            setup.value = {
-                store: current,
-                kind: handover ? 'handover' : 'setup',
-                url: current.url + (handover ? '/admin/reset' : '/setup'),
-                code: result.code,
-            };
+            if (result.invitation) {
+                invitationNotice.value = result.invitation;
+                invitationRevision.value++;
+            } else
+                setup.value = {
+                    store: current,
+                    kind: handover ? 'handover' : 'setup',
+                    url: current.url + (handover ? '/admin/reset' : '/setup'),
+                    code: result.code,
+                };
             renew.value = undefined;
         } else {
             const ticket = await jsonRequest<
-                { token: string } | { store: Store; code?: string; initialPassword?: string }
+                { token: string } | { store: Store; invitation?: string; code?: string; initialPassword?: string }
             >('/admin/shops', 'post', {
                 ...form.value,
+                sendInvite: sendInvite.value && !form.value.assisted,
                 password: password.value,
             });
             password.value = '';
@@ -382,17 +398,22 @@ async function submit() {
             const result = 'token' in ticket ? await waitForStore(ticket.token) : ticket;
             if (result.store.nodeId === 'local') stores.value.unshift(result.store);
             else void loadDirectory();
-            setup.value = {
-                store: result.store,
-                kind: result.initialPassword ? 'login' : 'setup',
-                url: result.store.url + (result.initialPassword ? '/admin/login' : '/setup'),
-                code: result.initialPassword || result.code || '',
-            };
+            if (result.invitation) {
+                invitationNotice.value = 'Negozio creato. ' + result.invitation;
+                invitationRevision.value++;
+            } else
+                setup.value = {
+                    store: result.store,
+                    kind: result.initialPassword ? 'login' : 'setup',
+                    url: result.store.url + (result.initialPassword ? '/admin/login' : '/setup'),
+                    code: result.initialPassword || result.code || '',
+                };
             form.value = blank();
             creating.value = false;
             await open(result.store.domain);
         }
         await nextTick();
+        noticeBox.value?.focus();
         resultBox.value?.focus();
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
@@ -448,6 +469,15 @@ async function submit() {
 
         <template #panel-negozi>
             <div class="grid gap-5">
+                <p
+                    ref="noticeBox"
+                    v-if="invitationNotice && selected"
+                    role="status"
+                    tabindex="-1"
+                    class="surface-frame px-4 py-3 text-sm"
+                >
+                    {{ invitationNotice }}
+                </p>
                 <p v-if="supportNotice" role="status" class="surface-frame px-4 py-3 text-sm text-green-800">
                     {{ supportNotice }}
                 </p>
@@ -562,11 +592,23 @@ async function submit() {
                                                     ><span class="mt-1 block text-xs text-zinc-600">{{
                                                         option
                                                             ? 'Accedi al pannello e prepara il negozio. Consegna l’accesso quando è pronto.'
-                                                            : 'Consegna al cliente il link e il codice per il setup autonomo.'
+                                                            : 'Il cliente riceve un invito o un codice per il setup autonomo.'
                                                     }}</span></span
                                                 >
                                             </label>
                                         </fieldset>
+                                        <label v-if="!form.assisted" class="flex items-start gap-2"
+                                            ><input
+                                                v-model="sendInvite"
+                                                type="checkbox"
+                                                class="mt-1 accent-mare-600"
+                                            /><span
+                                                >Invia l’email di configurazione appena il negozio è pronto
+                                                <span class="block text-xs text-zinc-600"
+                                                    >{{ form.email }} · Link monouso valido 24 ore</span
+                                                ></span
+                                            ></label
+                                        >
                                         <div v-if="form.assisted" class="grid gap-4">
                                             <label class="grid gap-1.5 font-medium text-zinc-900"
                                                 >Nome del proprietario<input
@@ -622,6 +664,14 @@ async function submit() {
                                     </Alert>
                                     <p v-else>Conferma la tua identità per vedere la password iniziale del negozio.</p>
                                 </div>
+                                <p v-else-if="sendInvite">
+                                    Invia a <strong>{{ renew.email }}</strong> il link per
+                                    {{
+                                        renew.status === 'assisted'
+                                            ? 'impostare la password'
+                                            : 'configurare il negozio'
+                                    }}. Il link vale 24 ore e sostituisce il codice precedente.
+                                </p>
                                 <p v-else-if="renew.status === 'assisted'">
                                     Genera un codice per <strong>{{ renew.email }}</strong> su
                                     <strong>{{ renew.domain }}</strong>. Sostituirà eventuali codici precedenti. Quando
@@ -631,6 +681,13 @@ async function submit() {
                                     Il codice precedente di <strong>{{ renew.domain }}</strong> smetterà di funzionare.
                                 </p>
 
+                                <label
+                                    v-if="renew && !assistance && !accessMode && !restarting"
+                                    class="flex items-center gap-2"
+                                    ><input type="checkbox" v-model="sendInvite" class="accent-mare-600" />Invia al
+                                    cliente l’email di
+                                    {{ renew.status === 'assisted' ? 'consegna' : 'configurazione' }}</label
+                                >
                                 <div class="grid gap-4 border-t border-zinc-100 pt-5">
                                     <p v-if="progress" role="status" class="text-mare-800">
                                         {{ progress }} · Puoi lasciare la pagina e controllare l’esito in Negozi.
@@ -712,6 +769,7 @@ async function submit() {
 
                 <template v-if="selected">
                     <LocalShopDetail
+                        :invitation-revision="invitationRevision"
                         v-if="current?.local"
                         v-model:section="section"
                         :store="current.local"

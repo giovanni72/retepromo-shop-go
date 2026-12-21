@@ -406,6 +406,15 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatal("timeout provisioning")
 		return ""
 	}
+	invitations := make(chan string, 4)
+	capture := func(_ context.Context, email, name, link string, handover bool) error {
+		if email != "owner@uno.test" || name == "" || handover != strings.Contains(link, "/admin/reset#invite=") {
+			return errors.New("invito errato")
+		}
+		invitations <- link
+		return nil
+	}
+	n.SendInvitation = capture
 	refs := map[string]string{}
 	data["modules"] = []string{}
 	for _, host := range []string{"uno.central.test", "secondo.test"} {
@@ -413,6 +422,7 @@ func TestShopNetwork(t *testing.T) {
 		if host == "secondo.test" {
 			data["modules"] = []string{"koala-import", shopmodules.Stripe, shopmodules.PayPal}
 		}
+		data["sendInvite"] = host == "secondo.test"
 		result := createShop()
 		var created struct {
 			Code  string
@@ -420,6 +430,15 @@ func TestShopNetwork(t *testing.T) {
 		}
 		check(json.Unmarshal([]byte(result), &created))
 		if host == "secondo.test" {
+			if created.Code != "" || !strings.Contains(result, "Email di configurazione inviata") {
+				t.Fatal("invito mancante o codice esposto")
+			}
+			link := <-invitations
+			var found bool
+			created.Code, found = strings.CutPrefix(link, "http://secondo.test/admin/setup#invite=")
+			if !found || strings.Contains(result, created.Code) {
+				t.Fatal("link setup non valido")
+			}
 			for _, id := range []string{shopmodules.Koala, shopmodules.Stripe, shopmodules.PayPal} {
 				if !slices.Contains(created.Store.Modules, id) {
 					t.Fatalf("modulo %s assente alla creazione", id)
@@ -442,6 +461,13 @@ func TestShopNetwork(t *testing.T) {
 		dest.Path = "/" + database
 		tenant, err := pgx.Connect(ctx, dest.String())
 		check(err)
+		if host == "secondo.test" {
+			var valid bool
+			check(tenant.QueryRow(ctx, "SELECT expires_at BETWEEN now()+interval '23 hours 59 minutes' AND now()+interval '24 hours 1 minute' FROM admin_setup").Scan(&valid))
+			if !valid {
+				t.Fatal("scadenza invito setup")
+			}
+		}
 		var rows int
 		check(tenant.QueryRow(ctx, `SELECT (SELECT count(*) FROM users)+(SELECT count(*) FROM catalog_products)+(SELECT count(*) FROM shop_orders)`).Scan(&rows))
 		if rows != 0 {
@@ -649,7 +675,7 @@ func TestShopNetwork(t *testing.T) {
 		InitialPassword, Code string
 	}
 	check(json.Unmarshal([]byte(createShop()), &start))
-	if start.Code != "" || start.Store.Status != "assisted" || len(start.InitialPassword) < 16 || start.InitialPassword == password {
+	if len(invitations) != 0 || start.Code != "" || start.Store.Status != "assisted" || len(start.InitialPassword) < 16 || start.InitialPassword == password {
 		t.Fatal("accesso assistito")
 	}
 	refs[assisted] = start.Store.Reference
@@ -808,7 +834,25 @@ func TestShopNetwork(t *testing.T) {
 	request(assisted, "/admin/logout", map[string]any{}, 302)
 	request(assisted, "/admin", nil, 302)
 	reveal(false)
-	second := issue(assisted, password, 200)
+	invite := map[string]any{"domain": assisted, "reference": refs[assisted], "password": password, "sendInvite": true}
+	n.SendInvitation = func(context.Context, string, string, string, bool) error { return errors.New("SMTP offline") }
+	if failure, e := n.Invite(ctx, assisted, refs[assisted], true, 1); e != nil || !strings.Contains(failure, "Invio non confermato") {
+		t.Fatal("errore invio non segnalato")
+	}
+	n.SendInvitation = capture
+	inviteBody := request("central.test", "/admin/shops/handovers", invite, 200)
+	if !strings.Contains(inviteBody, "Email di consegna inviata") {
+		t.Fatal("consegna non inviata")
+	}
+	second, found := strings.CutPrefix(<-invitations, "http://"+assisted+"/admin/reset#invite=")
+	log := request("central.test", "/admin/shops/activity?invitations=true&domain="+assisted, nil, 200)
+	if !found || len(second) != 64 || strings.Contains(inviteBody+log, second) || !strings.Contains(log, "non confermata") || !strings.Contains(log, "Scadenza originaria") {
+		t.Fatal("invito di consegna o storico errato")
+	}
+	check(tenant.QueryRow(ctx, `SELECT expires_at BETWEEN now()+interval '23 hours 59 minutes' AND now()+interval '24 hours 1 minute' FROM admin_assisted_resets`).Scan(&expires))
+	if !expires || n.List(ctx)[0].Status != "assisted" {
+		t.Fatal("scadenza o stato consegna errato")
+	}
 	// Simulate an existing assisted store created before repeatable access.
 	legacyHash, err := hash.Make(admin.Context(ctx), "legacy-password")
 	check(err)

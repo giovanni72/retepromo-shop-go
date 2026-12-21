@@ -16,8 +16,7 @@ modulo di stampa nel centrale, consulta la [guida al configuratore](configurator
    `cliente.it`, e l’email del primo proprietario. Ometti protocollo, porta e percorso.
 3. Scegli chi configura il negozio e i moduli da abilitare. Senza moduli è
    disponibile la vendita ordinaria. Conferma con la tua password del centrale.
-4. Verifica dominio, DNS e HTTPS prima di usare i link. La procedura non spedisce
-   email. Trasmetti i codici tramite un canale riservato.
+4. Verifica dominio, DNS e HTTPS prima di usare i link. Verifica anche il trasporto SMTP del centrale. Trasmetti i codici manuali tramite un canale riservato.
 
 Il centrale risponde HTTP 202 e prepara il negozio in background. Il pannello
 mostra lo stato. Se chiudi la pagina, torna in **Negozi** e aggiorna l’elenco.
@@ -30,7 +29,9 @@ Durante l’eliminazione puoi continuare a gestire gli altri domini.
 
 ### Il cliente
 
-Consegna il link a `/setup` e il codice monouso valido un’ora. Il cliente sceglie
+Con **Il cliente** la spunta predefinita invia dal centrale un link monouso di 24 ore alla fine della creazione. Con **Noi per il cliente** il primo invio si propone solo alla consegna e apre la scelta della password. Il dettaglio mostra lo storico degli invii e permette di riprovare. L’accettazione SMTP non conferma la presa in carico. Ogni nuovo invito o codice invalida il precedente anche se l’invio fallisce. Se il cliente ha chiuso la pagina prima di completare, può riaprire l’email. Non vengono inviate password.
+
+Per la modalità manuale deseleziona l’invio. Consegna il link a `/setup` e il codice monouso valido un’ora. Il cliente sceglie
 nome, password, lingue e se installare il catalogo dimostrativo. L’email è quella
 indicata dal centrale e resta nascosta nella pagina pubblica. Puoi rigenerare il codice fino al completamento del setup.
 
@@ -48,7 +49,7 @@ indicata dal centrale e resta nascosta nella pagina pubblica. Puoi rigenerare il
    Durante il setup evita di cambiare email o password del proprietario perché
    queste modifiche chiudono la possibilità di consegna dal centrale.
 3. In **Negozi**, scegli **Consegna al cliente** e conferma con la password
-   del centrale. Comunica al cliente il link a `/admin/reset`, l’email di accesso
+   del centrale. Lascia attiva la spunta per l’invio automatico. Se la disattivi, comunica al cliente il link a `/admin/reset`, l’email di accesso
    e il codice monouso valido 30 minuti. Ogni rigenerazione invalida il codice
    precedente. Per i negozi precedenti la vecchia password resta valida fino alla sostituzione o alla consegna.
 4. Il cliente sceglie la password e accede da `/admin/login`. Le sessioni iniziali

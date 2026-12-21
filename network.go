@@ -50,6 +50,10 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 		return err
 	}
 	defer network.Close()
+	network.SendInvitation = func(ctx context.Context, email, name, link string, handover bool) error {
+		ctx = admin.Context(ctx)
+		return services.From(ctx).SMTP.SendShopInvitation(ctx, email, name, link, handover)
+	}
 	if err := network.SplitCentral(&shops.CatalogGate{Cookie: adminaccess.PreviewCookie, Check: func(ctx context.Context, token string) *shops.CatalogOperator {
 		name, edit, ok := adminaccess.CatalogAccess(admin.Context(ctx), token)
 		if !ok {
@@ -232,6 +236,12 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 			proc.spec.Stripe = client.TenantConnection()
 		},
 		Handler: proc, Close: closeAll, Completed: svc.SetupComplete.Load,
+		Invite: func(ctx context.Context, s shops.Store) (string, error) {
+			if s.AssistedOwnerID > 0 {
+				return adminaccess.IssueHandoverFor(admin.Context(ctx), s.Email, s.AssistedOwnerID, shops.InvitationLifetime)
+			}
+			return adminsetup.IssueFor(admin.Context(ctx), shops.InvitationLifetime)
+		},
 		Issue: func(ctx context.Context) (string, error) {
 			return adminsetup.IssueCode(admin.Context(ctx))
 		},

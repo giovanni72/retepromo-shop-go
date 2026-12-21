@@ -392,6 +392,8 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	result.State = "completed"
 	if assistance != nil {
 		result.InitialPassword = res.Code
+	} else if s.SendInvite {
+		result.Invitation = n.deliverInvitation(res.Created, res.Code, false, actor)
 	} else {
 		result.Code = res.Code
 	}

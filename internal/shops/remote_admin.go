@@ -10,6 +10,7 @@ import (
 )
 
 type Administration struct {
+	SendInvite                                              bool
 	Stripe                                                  *shopmodules.TenantStripe `json:"stripe,omitempty"`
 	PayPal                                                  *shopmodules.TenantPayPal `json:"paypal,omitempty"`
 	VerifyPayPal                                            bool                      `json:"verifyPaypal,omitempty"`
@@ -20,11 +21,14 @@ type Administration struct {
 	Add, Remove                                             []string
 }
 type AdminResult struct {
-	Message  string       `json:"message"`
-	Target   string       `json:"target,omitempty"`
-	Code     string       `json:"code,omitempty"`
-	Activity []Activity   `json:"activity,omitempty"`
-	History  *HistoryPage `json:"history,omitempty"`
+	Recipient    string       `json:"recipient,omitempty"`
+	StoreName    string       `json:"storeName,omitempty"`
+	InviteExpiry *time.Time   `json:"inviteExpiry,omitempty"`
+	Message      string       `json:"message"`
+	Target       string       `json:"target,omitempty"`
+	Code         string       `json:"code,omitempty"`
+	Activity     []Activity   `json:"activity,omitempty"`
+	History      *HistoryPage `json:"history,omitempty"`
 }
 
 var adminActions = map[string]string{"check": "Verifica servizi", "restart": "Riavvio", "support": "Assistenza", "revoke": "Revoca assistenza", "contract": "Contratto", "modules": "Moduli", "storefront": "Vetrina", "backup": "Backup", "handover": "Consegna", "setup": "Codice iniziale", "history": "Storico"}
@@ -33,6 +37,9 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 	var empty AdminResult
 	d, e := Domain(a.Domain)
 	if !n.FleetEnabled() || actor <= 0 || e != nil || d != a.Domain || a.Node == "local" || a.Generation < 1 || len(a.Reference) != 32 || adminActions[a.Action] == "" || len(a.Reason) > 240 || a.Action == "support" && strings.TrimSpace(a.Reason) == "" {
+		return empty, ErrDomain
+	}
+	if a.SendInvite && a.Action != "setup" && a.Action != "handover" {
 		return empty, ErrDomain
 	}
 	peer, e := n.peer(a.Node)
@@ -77,6 +84,10 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 		return empty, ErrNode
 	}
 	result := *reply.Admin
+	if a.SendInvite {
+		result.Message = n.deliverInvitation(Store{Domain: d, Email: result.Recipient, Name: result.StoreName, InviteExpiry: result.InviteExpiry}, result.Code, a.Action == "handover", actor)
+		result.Code = ""
+	}
 	if a.Action == "support" {
 		if result.Code == "" {
 			return empty, ErrNode
@@ -141,10 +152,16 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 		_, err = n.ChangeCentralModules(ctx, d, ref, ModuleChange{Add: a.Add, Remove: a.Remove, Revision: &a.Revision, Actor: actor, Stripe: a.Stripe, PayPal: a.PayPal})
 	case "backup":
 		out.Code, err = n.Snapshot(ctx, d, ref, actor)
-	case "setup":
-		out.Code, err = n.Issue(ctx, d, ref)
-	case "handover":
-		out.Code, err = n.Handover(ctx, d, ref)
+	case "setup", "handover":
+		if a.SendInvite {
+			var target Store
+			target, out.Code, err = n.invitationCode(ctx, d, ref, a.Action == "handover")
+			out.Recipient, out.StoreName, out.InviteExpiry = target.Email, target.Name, target.InviteExpiry
+		} else if a.Action == "setup" {
+			out.Code, err = n.Issue(ctx, d, ref)
+		} else {
+			out.Code, err = n.Handover(ctx, d, ref)
+		}
 	case "revoke":
 		err = n.RevokeSupport(ctx, d, ref)
 	case "support":

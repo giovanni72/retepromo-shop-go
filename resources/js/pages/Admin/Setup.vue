@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useShopInvitation } from '../../composables/shopInvitation';
 import FormCheckbox from '../../components/FormCheckbox.vue';
 import { Head } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -21,6 +22,7 @@ const props = defineProps<{
     installDemo?: boolean;
 }>();
 
+const invitation = useShopInvitation(/^[A-Za-z0-9_-]{43}$/);
 const { t } = useAdminLanguage();
 const enhanced = ref(false);
 onMounted(() => {
@@ -63,14 +65,21 @@ watch(languageOptions, (options) => {
         <AuthForm
             action="/admin/setup"
             :csrf-token="csrfToken"
-            :reset-on-error="['token', 'password', 'password_confirmation']"
+            :reset-on-error="
+                invitation ? ['password', 'password_confirmation'] : ['token', 'password', 'password_confirmation']
+            "
             :reset-on-success="['token', 'password', 'password_confirmation']"
             class="flex flex-col gap-6"
             v-slot="{ errors, processing }"
         >
             <fieldset class="flex flex-col gap-4">
                 <legend class="mb-3 text-sm font-semibold">{{ t('Account proprietario', 'Owner account') }}</legend>
+                <template v-if="invitation">
+                    <input type="hidden" name="token" :value="invitation" />
+                    <p v-if="errors.token" role="alert" class="text-red-700">{{ errors.token }}</p>
+                </template>
                 <FormInput
+                    v-else
                     id="token"
                     name="token"
                     :label="t('Codice di configurazione', 'Setup code')"

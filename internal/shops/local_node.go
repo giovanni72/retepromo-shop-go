@@ -209,6 +209,10 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 		if s.StripeUnavailable {
 			return Store{}, "", ErrStripe
 		}
+	} else if s.SendInvite && assistance == nil {
+		expiry := time.Now().UTC().Add(InvitationLifetime)
+		s.InviteExpiry = &expiry
+		code, err = site.Invite(ctx, s)
 	} else {
 		code, err = site.Issue(ctx)
 	}
@@ -255,7 +259,10 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	}
 	site.Start()
 	n.mu.Lock()
-	n.stores[domain] = s
+	registered := s
+	registered.SendInvite = false
+	registered.InviteExpiry = nil
+	n.stores[domain] = registered
 	n.sites[domain] = site
 	n.mu.Unlock()
 	return s, code, nil

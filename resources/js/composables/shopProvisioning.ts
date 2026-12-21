@@ -55,6 +55,7 @@ export const creationLabels = {
 type Provision = {
     state: keyof typeof creationLabels | 'completed';
     store?: Store;
+    invitation?: string;
     code?: string;
     initialPassword?: string;
 };
@@ -66,7 +67,7 @@ export function useShopProvisioning() {
         while (!abort.signal.aborted) {
             const res = await jsonRequest<Provision>('/admin/shops/progress', 'post', { token }, abort.signal);
             if (res.state === 'completed') {
-                if (!res.store || !(res.code || res.initialPassword))
+                if (!res.store || !(res.code || res.initialPassword || res.invitation))
                     throw new Error('Negozio creato. Aggiorna l’elenco per recuperare l’accesso.');
                 return { ...res, store: res.store, code: res.initialPassword || res.code || '' };
             }

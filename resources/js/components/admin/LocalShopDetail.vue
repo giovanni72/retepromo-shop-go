@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ShopInvitations from './ShopInvitations.vue';
 import { computed, ref, watch } from 'vue';
 import type { Store } from '../../composables/shopProvisioning';
 import { storeIssues } from '../../composables/shopNetwork';
@@ -15,6 +16,7 @@ import Card from '../Card.vue';
 
 export type ShopAction = 'assist-open' | 'assist-revoke' | 'credentials' | 'code' | 'restart';
 const props = defineProps<{
+    invitationRevision: number;
     store: Store;
     nodeName: string;
     labels: Record<string, string>;
@@ -300,12 +302,13 @@ function checkedAt(value?: string) {
                         description="Credenziali iniziali e codici monouso per il proprietario."
                         icon="envelope"
                     >
+                        <ShopInvitations :domain="store.domain" :revision="invitationRevision" />
                         <template v-if="store.status === 'setup' || store.status === 'assisted'">
                             <p class="text-zinc-700">
                                 {{
                                     store.status === 'assisted'
-                                        ? 'Quando il negozio è pronto genera il codice di consegna: il cliente sceglierà la sua password.'
-                                        : 'Il cliente non ha ancora completato il setup. Puoi rigenerare il codice monouso.'
+                                        ? 'Quando il negozio è pronto invia l’invito o genera il codice di consegna. il cliente sceglierà la sua password.'
+                                        : 'Il cliente non ha ancora completato il setup. Puoi inviare un nuovo invito o generare un codice manuale.'
                                 }}
                             </p>
                             <div class="flex flex-wrap gap-2">
@@ -322,7 +325,9 @@ function checkedAt(value?: string) {
                                     :disabled="busy"
                                     @click="emit('action', 'code')"
                                     >{{
-                                        store.status === 'assisted' ? 'Consegna al cliente' : 'Rigenera codice'
+                                        store.status === 'assisted'
+                                            ? 'Consegna al cliente'
+                                            : 'Invia o reinvia invito / codice'
                                     }}</Button
                                 >
                             </div>

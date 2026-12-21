@@ -29,6 +29,7 @@ func (n *Network) diskReady() bool {
 var ErrBudget = errors.New("Budget PostgreSQL insufficiente per questo negozio. Verifica i pool prima di continuare.")
 
 type ProvisionResult struct {
+	Invitation      string `json:"invitation,omitempty"`
 	State           string `json:"state"`
 	Store           *Store `json:"store,omitempty"`
 	Code            string `json:"code,omitempty"`
@@ -136,11 +137,11 @@ func (n *Network) Enqueue(ctx context.Context, s Store, a *Assistance, actor int
 		}
 		return "", err
 	}
-	n.tasks.Go(func() { n.runProvision(key, s, a) })
+	n.tasks.Go(func() { n.runProvision(key, s, a, actor) })
 	return token, nil
 }
 
-func (n *Network) runProvision(key string, s Store, a *Assistance) {
+func (n *Network) runProvision(key string, s Store, a *Assistance, actor int64) {
 	result := ProvisionResult{State: "failed"}
 	defer func() {
 		if recover() != nil {
@@ -181,6 +182,8 @@ func (n *Network) runProvision(key string, s Store, a *Assistance) {
 	result.Store = &created
 	if a != nil {
 		result.InitialPassword = code
+	} else if s.SendInvite {
+		result.Invitation = n.deliverInvitation(created, code, false, actor)
 	} else {
 		result.Code = code
 	}

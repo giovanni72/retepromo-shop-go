@@ -100,6 +100,28 @@ func TestSMTPConnectionAndTestMailReachALocalRelay(t *testing.T) {
 		t.Fatal("la verifica deve aprire la sessione SMTP senza inviare un messaggio")
 	}
 
+	for _, path := range []string{"/admin/setup", "/admin/reset"} {
+		link := "https://negozio.example.test" + path + "#invite=" + rand.Text()
+		if err := services.From(admin.Context()).SMTP.SendShopInvitation(admin.Context(), "owner@example.test", "Forma", link, path == "/admin/reset"); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case delivered := <-messages:
+			if !strings.Contains(delivered, "owner@example.test") || !strings.Contains(delivered, "orders@example.test") {
+				t.Fatal("mittente o destinatario invito errato")
+			}
+		default:
+			t.Fatal("invito non ricevuto dal relay")
+		}
+		layout, err := mails.LoadLayout(admin.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		message := (mails.ShopInvitation{Layout: layout, Name: "Forma", URL: link, Locale: "it", Handover: path == "/admin/reset"}).Build()
+		if !strings.Contains(message.HTML, link) || !strings.Contains(message.Text, link) || !strings.Contains(message.Text, "24 ore") {
+			t.Fatal("link o durata invito assenti")
+		}
+	}
 	request := map[string]any{"key": rand.Text(), "recipient": "sample@example.test", "template": "tracking", "locale": "en"}
 	admin.PostJSON(page+"/test", request).AssertRedirectContains(page)
 	admin.PostJSON(page+"/test", request).AssertRedirectContains(page)

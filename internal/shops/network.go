@@ -54,6 +54,8 @@ type DatabaseReport struct {
 }
 
 type Store struct {
+	SendInvite     bool       `json:"sendInvite,omitempty"`
+	InviteExpiry   *time.Time `json:"inviteExpiry,omitempty"`
 	hold           string
 	NodeID         string     `json:"nodeId"`
 	Generation     int64      `json:"generation"`
@@ -91,6 +93,7 @@ type Store struct {
 }
 
 type Instance struct {
+	Invite        func(context.Context, Store) (string, error)
 	paymentBridge string
 	load          *ShopLoad
 	health        healthSample
@@ -124,6 +127,7 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	SendInvitation   func(ctx context.Context, email, name, link string, handover bool) error
 	thresholds       thresholds
 	cpu              cpuMonitor
 	UpdateNode       func(context.Context, *releaseagent.Proposal) (*releaseagent.Proposal, error)

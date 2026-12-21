@@ -231,7 +231,7 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 		}
 	case "create":
 		s := q.Store
-		result.Created, result.Code, err = n.Create(ctx, Store{Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules}, q.Assistance)
+		result.Created, result.Code, err = n.Create(ctx, Store{SendInvite: s.SendInvite, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules}, q.Assistance)
 	case "hold":
 		err = n.Hold(ctx, q.Domain, q.Reference, q.Operation, q.Actor)
 	case "export":

@@ -66,6 +66,9 @@ func Available(ctx context.Context) (bool, error) {
 }
 
 func IssueCode(ctx context.Context) (string, error) {
+	return IssueFor(ctx, ValidFor)
+}
+func IssueFor(ctx context.Context, lifetime time.Duration) (string, error) {
 	var raw [32]byte
 	if _, err := rand.Read(raw[:]); err != nil {
 		return "", err
@@ -79,7 +82,7 @@ func IssueCode(ctx context.Context) (string, error) {
 		if err := requireFresh(ctx, current); err != nil {
 			return err
 		}
-		_, err = stateTable.Update(ctx, db.Values{"token_digest": digest(code), "expires_at": date.Now(ctx).Add(ValidFor)})
+		_, err = stateTable.Update(ctx, db.Values{"token_digest": digest(code), "expires_at": date.Now(ctx).Add(lifetime)})
 		return err
 	})
 	if err != nil {

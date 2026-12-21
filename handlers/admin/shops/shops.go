@@ -22,24 +22,26 @@ import (
 )
 
 type credentials struct {
-	Reference string `json:"reference"`
-	Replace   bool   `json:"replace"`
-	Domain    string `json:"domain"`
-	Password  string `json:"password"`
+	SendInvite bool   `json:"sendInvite"`
+	Reference  string `json:"reference"`
+	Replace    bool   `json:"replace"`
+	Domain     string `json:"domain"`
+	Password   string `json:"password"`
 }
 
 type form struct {
-	Node      string   `json:"node"`
-	Assisted  bool     `json:"assisted"`
-	OwnerName string   `json:"owner_name"`
-	Primary   string   `json:"primary"`
-	Bilingual bool     `json:"bilingual"`
-	Demo      bool     `json:"demo"`
-	Domain    string   `json:"domain"`
-	Password  string   `json:"password"`
-	Name      string   `json:"name"`
-	Email     string   `json:"email" transform:"lowercase"`
-	Modules   []string `json:"modules"`
+	SendInvite bool     `json:"sendInvite"`
+	Node       string   `json:"node"`
+	Assisted   bool     `json:"assisted"`
+	OwnerName  string   `json:"owner_name"`
+	Primary    string   `json:"primary"`
+	Bilingual  bool     `json:"bilingual"`
+	Demo       bool     `json:"demo"`
+	Domain     string   `json:"domain"`
+	Password   string   `json:"password"`
+	Name       string   `json:"name"`
+	Email      string   `json:"email" transform:"lowercase"`
+	Modules    []string `json:"modules"`
 }
 
 func (f *form) Rules() validation.Rules {
@@ -86,13 +88,19 @@ type Activity struct{}
 
 func (Activity) Index(r *web.Request) *web.Response {
 	q, err := r.Query[struct {
-		Domain string `json:"domain"`
-		Before int64  `json:"before"`
+		Domain      string `json:"domain"`
+		Before      int64  `json:"before"`
+		Invitations bool   `json:"invitations"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	rows, err := services.From(r).Network.Activity(r, q.Domain, q.Before)
+	var rows []shops.Activity
+	if q.Invitations {
+		rows, err = services.From(r).Network.Invitations(r, q.Domain)
+	} else {
+		rows, err = services.From(r).Network.Activity(r, q.Domain, q.Before)
+	}
 	if err != nil {
 		return web.Abort(503)
 	}
@@ -191,14 +199,16 @@ func Store(r *web.Request) *web.Response {
 		}
 		assistance = &shops.Assistance{OwnerName: strings.TrimSpace(input.OwnerName), Primary: input.Primary, Bilingual: input.Bilingual, Demo: input.Demo}
 	}
+	store := shops.Store{Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}
+	store.SendInvite = input.SendInvite && !input.Assisted
 	if svc.Network.FleetEnabled() {
-		result, e := svc.Network.Place(r, shops.Store{Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}, input.Node, assistance, models.CurrentUser(r).ID)
+		result, e := svc.Network.Place(r, store, input.Node, assistance, models.CurrentUser(r).ID)
 		if e != nil {
 			return web.Invalid("domain", "Assegnazione non confermata. Verifica dominio, certificato, capacità e registro prima di riprovare.")
 		}
 		return web.JSON(result).WithHeader("Cache-Control", "no-store")
 	}
-	token, err := svc.Network.Enqueue(r, shops.Store{Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}, assistance, models.CurrentUser(r).ID)
+	token, err := svc.Network.Enqueue(r, store, assistance, models.CurrentUser(r).ID)
 	switch {
 	case errors.Is(err, shops.ErrDomain):
 		return web.Invalid("domain", "Inserisci un dominio o sottodominio diverso dal centrale, senza protocollo, porta o percorso.")
@@ -304,6 +314,13 @@ func issueCode(r *web.Request, handover bool) *web.Response {
 	}
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
 		return web.Fail(err)
+	}
+	if input.SendInvite {
+		status, e := svc.Network.Invite(r, input.Domain, input.Reference, handover, models.CurrentUser(r).ID)
+		if e != nil {
+			return web.Invalid("domain", "Invito non disponibile. Aggiorna lo stato del negozio.")
+		}
+		return web.JSON(map[string]string{"invitation": status}).WithHeader("Cache-Control", "no-store")
 	}
 	if handover {
 		code, err := svc.Network.Handover(r, input.Domain, input.Reference)
