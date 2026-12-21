@@ -15,7 +15,14 @@ try {
             page.setDefaultTimeout(5000);
             const errors = [];
             page.on('pageerror', (err) => errors.push(err.message));
-            const state = { assisted, welcomed: false, hidden: false, logoSkipped: false, taxesVerified: false };
+            const state = {
+                operator: false,
+                assisted,
+                welcomed: false,
+                hidden: false,
+                logoSkipped: false,
+                taxesVerified: false,
+            };
             const progress = {
                 identity: assisted,
                 logo: false,
@@ -197,6 +204,17 @@ try {
                     return route.fulfill({ contentType: 'text/html', body: html(dashboard) });
                 return route.fulfill({ headers: { 'X-Inertia': 'true' }, json: dashboard });
             });
+            const panel = page.getByRole('region', { name: 'Primi passi' });
+            if (assisted) {
+                state.operator = true;
+                await page.goto('https://shop.test/admin');
+                await panel.getByText('I progressi sono condivisi con il cliente.').waitFor();
+                assert.equal(await panel.getByText('Nascondi suggerimenti').count(), 0);
+                await panel.getByText('Salta', { exact: true }).click();
+                await panel.getByText('Ripristina', { exact: true }).waitFor();
+                assert.equal(welcomes, 0);
+                state.operator = false;
+            }
             await page.goto('https://shop.test/admin');
             const dialog = page.getByRole('dialog');
             await dialog
@@ -204,12 +222,13 @@ try {
                 .waitFor();
             assert.equal(
                 await dialog.getByRole('link').getAttribute('href'),
-                '/admin/settings?section=general&guide=identity',
+                assisted
+                    ? '/admin/settings?section=taxes&guide=taxes'
+                    : '/admin/settings?section=general&guide=identity',
             );
             assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
             await dialog.getByText('Esplora il pannello').click();
-            const panel = page.getByRole('region', { name: 'Primi passi' });
-            await panel.getByText('Salta', { exact: true }).click();
+            if (!assisted) await panel.getByText('Salta', { exact: true }).click();
             await panel.getByText('Ripristina', { exact: true }).waitFor();
             await panel.getByText('Ho verificato', { exact: true }).click();
             await panel.getByText('Da rivedere', { exact: true }).waitFor();
@@ -308,6 +327,15 @@ try {
             await page.goto('https://shop.test/admin');
             await page.getByText('Ciao, Anna').waitFor();
             assert.equal(await panel.count(), 0);
+            await page.goto('https://shop.test/admin?first_steps=1');
+            await panel.getByText('Hai completato tutti i passaggi.').waitFor();
+            assert.equal(await panel.getByRole('progressbar').getAttribute('aria-valuenow'), '8');
+            await panel.getByRole('link', { name: 'Chiudi' }).click();
+            await panel.waitFor({ state: 'hidden' });
+            state.operator = true;
+            await page.goto('https://shop.test/admin');
+            await panel.getByText('Hai completato tutti i passaggi.').waitFor();
+            assert.equal(await panel.getByRole('link', { name: 'Chiudi' }).count(), 0);
             assert.equal(welcomes, 1);
             assert.deepEqual(errors, []);
             await page.close();

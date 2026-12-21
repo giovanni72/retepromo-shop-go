@@ -23,6 +23,7 @@ declare module '@inertiajs/core' {
             koalaEnabled?: boolean;
             managedShop?: boolean;
             firstSteps?: {
+                operator: boolean;
                 assisted: boolean;
                 welcomed: boolean;
                 hidden: boolean;

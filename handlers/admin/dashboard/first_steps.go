@@ -33,9 +33,12 @@ func (FirstSteps) Show(r *web.Request) *web.Response {
 }
 
 func (FirstSteps) Store(r *web.Request) *web.Response {
-	query := services.OwnerSteps(r)
-	if query == nil {
-		return web.Abort(403)
+	steps, err := services.LoadFirstSteps(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if steps == nil {
+		return web.Abort(404)
 	}
 	input, err := r.Validate[struct {
 		Action string `json:"action"`
@@ -43,6 +46,10 @@ func (FirstSteps) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if steps.Operator && slices.Contains([]string{"welcome", "hide", "show"}, input.Action) {
+		return web.Abort(403)
+	}
+	query := db.Table("shop_first_steps").WhereEq("owner_id", models.CurrentUser(r).ID)
 	var changes db.Values
 	switch input.Action {
 	case "welcome":

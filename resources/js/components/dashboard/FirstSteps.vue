@@ -38,7 +38,7 @@ async function update(action: string) {
 </script>
 <template>
     <section
-        v-if="review || (!state.hidden && next)"
+        v-if="state.operator || review || (!state.hidden && next)"
         aria-labelledby="first-steps-title"
         class="surface-frame overflow-hidden text-sm"
     >
@@ -105,16 +105,17 @@ async function update(action: string) {
             </li>
         </ol>
         <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 px-5 py-3 sm:px-6">
-            <span class="text-xs text-zinc-600">Riapri l’elenco da Impostazioni negozio → Primi passi.</span>
+            <span v-if="state.operator" class="text-xs text-zinc-600">I progressi sono condivisi con il cliente.</span>
+            <span v-else class="text-xs text-zinc-600">Riapri l’elenco da Impostazioni negozio → Primi passi.</span>
             <Button
-                v-if="next"
+                v-if="next && !state.operator"
                 size="sm"
                 variant="text"
                 :disabled="busy"
                 @click="update(state.hidden ? 'show' : 'hide')"
                 >{{ state.hidden ? 'Mostra nella dashboard' : 'Nascondi suggerimenti' }}</Button
             >
-            <ButtonLink v-else href="/admin" size="sm" variant="text">Chiudi</ButtonLink>
+            <ButtonLink v-else-if="!state.operator" href="/admin" size="sm" variant="text">Chiudi</ButtonLink>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
         </footer>
     </section>

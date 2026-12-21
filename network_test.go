@@ -551,6 +551,7 @@ func TestShopNetwork(t *testing.T) {
 		}
 		checkTemplate("central.test", "", "#0045e8", "classic", "#ffffff")
 		if host == "secondo.test" {
+			request(host, "/admin/first-steps", map[string]any{"action": "hide"}, 200)
 			request(host, "/admin/logout", map[string]any{}, 302)
 			request(host, "/admin/shops/support", support, 401)
 			request("central.test", "/admin/shops/support", map[string]any{"password": password, "reason": "Verifica", "domain": host, "reference": refs["uno.central.test"]}, 422)
@@ -564,7 +565,10 @@ func TestShopNetwork(t *testing.T) {
 			request("uno.central.test", "/admin/support", redeem, 403)
 			request(host, "/admin/support", nil, 200)
 			request(host, "/admin/support", redeem, 200)
-			request(host, "/admin/first-steps", nil, 404)
+			if !strings.Contains(request(host, "/admin/first-steps", nil, 200), `"operator":true`) || !strings.Contains(request(host, "/admin", nil, 200), "setupProgress") {
+				t.Fatal("guida nascosta anche in assistenza")
+			}
+			request(host, "/admin/first-steps", map[string]any{"action": "show"}, 403)
 			request(host, "/admin/first-steps", map[string]any{"action": "hide"}, 403)
 			if !strings.Contains(request(host, "/admin", nil, 200), "supportShop") {
 				t.Fatal("assistenza non segnalata")
@@ -588,6 +592,9 @@ func TestShopNetwork(t *testing.T) {
 			}
 			request("central.test", "/admin/shops", nil, 200)
 			request(host, "/admin/login", map[string]any{"email": "owner@uno.test", "password": password}, 302)
+			if strings.Contains(request(host, "/admin", nil, 200), "setupProgress") {
+				t.Fatal("assistenza ha modificato la visibilità del cliente")
+			}
 		}
 
 		assertInitialShopRoles(t, ctx, tenant)
@@ -748,11 +755,12 @@ func TestShopNetwork(t *testing.T) {
 	request(assisted, "/admin/catalog/central", nil, 200)
 	request(assisted, "/admin/settings/koala", nil, 200)
 	request(assisted, accessPath, map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
-	if strings.Contains(request(assisted, "/admin", nil, 200), "firstSteps") {
-		t.Fatal("benvenuto prima della consegna")
+	if !strings.Contains(request(assisted, "/admin", nil, 200), "setupProgress") {
+		t.Fatal("guida assente durante la configurazione iniziale")
 	}
-	request(assisted, "/admin/first-steps", nil, 404)
-	request(assisted, "/admin/first-steps", map[string]any{"action": "hide"}, 404)
+	request(assisted, "/admin/first-steps", map[string]any{"action": "welcome"}, 403)
+	request(assisted, "/admin/first-steps", map[string]any{"action": "hide"}, 403)
+	request(assisted, "/admin/first-steps", map[string]any{"action": "skip-logo"}, 200)
 	request(assisted, "/admin/setup", nil, 302)
 	request(assisted, "/admin/shops/handovers", map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
 	issue := func(host, pw string, status int) string {
@@ -840,6 +848,11 @@ func TestShopNetwork(t *testing.T) {
 	check(json.Unmarshal([]byte(request("central.test", "/admin/shops/support", map[string]any{"password": password, "reason": "Verifica", "domain": assisted, "reference": start.Store.Reference}, 200)), &supportLink))
 	_, token, _ := strings.Cut(supportLink.Target, "#")
 	request(assisted, "/admin/support", map[string]any{"token": token}, 200)
+	if !strings.Contains(request(assisted, "/admin/first-steps", nil, 200), `"logoSkipped":true`) {
+		t.Fatal("progresso iniziale assente in assistenza")
+	}
+	request(assisted, "/admin/first-steps", map[string]any{"action": "welcome"}, 403)
+	request(assisted, "/admin/first-steps", map[string]any{"action": "verify-taxes"}, 200)
 	request(assisted, "/admin", nil, 200)
 	login(start.InitialPassword, 422)
 	request(assisted, "/admin/logout", map[string]any{}, 302)
@@ -898,10 +911,15 @@ func TestShopNetwork(t *testing.T) {
 	if !strings.Contains(request(assisted, "/admin", nil, 200), "setupProgress") {
 		t.Fatal("primi passi mancanti alla consegna")
 	}
-	if !strings.Contains(request(assisted, "/admin/first-steps", nil, 200), `"assisted":true`) {
-		t.Fatal("guida assistita assente")
+	steps := request(assisted, "/admin/first-steps", nil, 200)
+	for _, field := range []string{`"assisted":true`, `"operator":false`, `"logoSkipped":true`, `"taxesVerified":true`, `"welcomed":false`} {
+		if !strings.Contains(steps, field) {
+			t.Fatalf("stato alla consegna senza %s", field)
+		}
 	}
-	request(assisted, "/admin/first-steps", map[string]any{"action": "welcome"}, 200)
+	if !strings.Contains(request(assisted, "/admin/first-steps", map[string]any{"action": "welcome"}, 200), `"changed":true`) {
+		t.Fatal("benvenuto già consumato prima della consegna")
+	}
 	jar = adminJar
 	request(assisted, "/admin", nil, 302)
 	issue(assisted, password, 422)

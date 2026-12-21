@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
+import { setupSteps, type SetupProgress } from '../../composables/firstSteps';
 import { onMounted, useTemplateRef } from 'vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import { jsonRequest } from '../../types/requests';
@@ -8,10 +9,15 @@ import ButtonLink from '../ButtonLink.vue';
 import Icon from '../Icon.vue';
 import logo from '../../../images/retepromo-saas.svg';
 
-const page = usePage();
+const page = usePage<{ setupProgress?: SetupProgress }>();
 const { t, locale } = useAdminLanguage();
 const dialog = useTemplateRef<HTMLDialogElement>('welcome');
-const assisted = page.props.firstSteps?.assisted;
+const state = page.props.firstSteps!;
+const assisted = state.assisted;
+const next =
+    assisted && page.props.setupProgress
+        ? setupSteps(page.props.setupProgress, state, page.props.centralCatalogEnabled).find((step) => !step.done)
+        : undefined;
 
 onMounted(async () => {
     if (page.props.firstSteps?.welcomed) return;
@@ -55,8 +61,8 @@ onMounted(async () => {
                     {{
                         assisted
                             ? t(
-                                  'è stato configurato per te. Prima di iniziare, verifica i dati aziendali e le impostazioni di vendita.',
-                                  'has been set up for you. Review your business details and sales settings before you start.',
+                                  'conserva i progressi della configurazione. In Primi passi trovi le attività completate e quelle ancora da fare.',
+                                  'has saved your setup progress. First steps shows what’s done and what’s left.',
                               )
                             : t(
                                   'è pronto per essere personalizzato. Inizia dai dati della tua attività e dai recapiti che vedranno i clienti.',
@@ -92,12 +98,18 @@ onMounted(async () => {
             </p>
             <div class="flex flex-col gap-2 sm:flex-row">
                 <ButtonLink
-                    href="/admin/settings?section=general&guide=identity"
+                    :href="
+                        assisted
+                            ? (next?.href ?? '/admin?first_steps=1')
+                            : '/admin/settings?section=general&guide=identity'
+                    "
                     icon="settings"
                     @click="dialog?.close()"
                     >{{
                         assisted
-                            ? t('Verifica le impostazioni', 'Review settings')
+                            ? next
+                                ? t('Continua la configurazione', 'Continue setup')
+                                : t('Rivedi Primi passi', 'Review first steps')
                             : t('Inizia la configurazione', 'Start setup')
                     }}</ButtonLink
                 >

@@ -76,7 +76,7 @@ export const chapters: Chapter[] = [
                     'Apri il pannello con email e password iniziale. La password si nasconde dopo un minuto. Le nuove credenziali iniziali durano al massimo 24 ore.',
                     'Per un negozio locale Da consegnare usa Mostra credenziali e conferma la tua identità. Se occorre sostituire la password, la vecchia smette di funzionare. Il codice di consegna resta valido.',
                     'Alla creazione il cliente non riceve email. A negozio pronto scegli Consegna al cliente. Conferma l’invio del link di 24 ore o deselezionalo per comunicare in privato il codice di 30 minuti. Ogni nuovo invito o codice sostituisce il precedente.',
-                    'Il benvenuto compare solo al cliente dopo la consegna. Primi passi riconosce le impostazioni già presenti. I prodotti demo non contano come primo prodotto.',
+                    'Usa Primi passi durante la configurazione. Il cliente riceve il benvenuto dopo la consegna e riprende dalla prima attività incompleta. I prodotti demo non contano come primo prodotto.',
                     'Quando il cliente sceglie la password, l’accesso iniziale termina. Verifica lo stato Configurato. Per interventi successivi usa l’assistenza.',
                 ],
             },
@@ -112,6 +112,7 @@ export const chapters: Chapter[] = [
                 steps: [
                     'Salva le modifiche aperte nel pannello del cliente. Su un negozio Configurato o Da consegnare seleziona Entra in assistenza, indica il motivo senza dati riservati e conferma la password centrale.',
                     'La nuova scheda usa i permessi del primo proprietario attivo e sostituisce la sessione del negozio nello stesso browser. Verifica la fascia Assistenza attiva e il dominio. Le modifiche sono reali.',
+                    'In assistenza vedi Primi passi anche se il cliente ha nascosto la guida. Le attività completate restano condivise con il cliente.',
                     'Il codice monouso dura 5 minuti. La sessione dura al massimo 45 minuti dall’emissione. Usa Termina assistenza per uscire. Chiudere la scheda lascia la sessione aperta.',
                     'Dal centrale usa Revoca assistenza per bloccare codice e sessione alla richiesta successiva. Anche un nuovo accesso sostituisce il precedente.',
                 ],

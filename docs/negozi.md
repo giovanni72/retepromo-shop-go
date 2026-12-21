@@ -64,7 +64,9 @@ servizio, credenziali, database e media del negozio prima di riavviare.
 
 ## Primo accesso e Primi passi
 
-Nei negozi che completano il setup dopo l’aggiornamento, il primo proprietario riceve un invito a visitare **Impostazioni negozio → Generale**. Nel percorso assistito il messaggio compare solo dopo la consegna. Collaboratori e sessioni di assistenza non vedono il percorso. I negozi già configurati non ricevono il messaggio.
+Durante la configurazione **Noi per il cliente** e nelle sessioni di assistenza, la dashboard mostra **Primi passi** anche se il cliente ha nascosto il riquadro. Chi configura il negozio condivide i progressi con il proprietario, compresi il logo saltato e la verifica fiscale. Solo il cliente può nascondere o ripristinare il riquadro per il proprio account.
+
+Il benvenuto è riservato al primo proprietario. Dopo la consegna, **Continua la configurazione** apre la prima attività incompleta. Se è tutto pronto, **Rivedi Primi passi** apre il riepilogo. Nel percorso autonomo il benvenuto propone di inserire i dati aziendali. I collaboratori e i negozi configurati prima dell’introduzione di Primi passi restano esclusi.
 
 **Primi passi** nella dashboard mostra otto attività. La creazione è già completata. Per i contatti servono nome del negozio, ragione sociale ed email. Il proprietario può saltare il logo e confermare la verifica fiscale. Il controllo email cerca un test SMTP riuscito con la configurazione corrente. Spedizioni e pagamenti devono coprire almeno un paese comune abilitato. Il primo prodotto pubblicato esclude il catalogo dimostrativo iniziale.
 
@@ -72,7 +74,7 @@ Aprendo un’attività dal benvenuto o da **Primi passi** trovi le istruzioni ne
 
 Se hai già salvato un prodotto in bozza, **Continua la configurazione** riapre la bozza modificata più di recente, esclusi i prodotti demo iniziali. Controlla la classe fiscale in **Prezzo e disponibilità**, poi scegli **Organizzazione → Stato → Pubblicato** e salva.
 
-Il riquadro scompare quando tutte le attività risultano completate o saltate. **Nascondi suggerimenti** vale anche sugli altri dispositivi. Da **Impostazioni negozio → Primi passi** puoi rivedere la lista, ripristinare il logo saltato, riaprire la verifica fiscale e mostrare di nuovo le attività in dashboard. Il percorso non blocca le vendite.
+Per il cliente il riquadro scompare quando tutte le attività risultano completate o saltate. **Nascondi suggerimenti** vale anche sugli altri dispositivi. Da **Impostazioni negozio → Primi passi** puoi rivedere la lista, ripristinare il logo saltato, riaprire la verifica fiscale e mostrare di nuovo le attività in dashboard. Il percorso non blocca le vendite.
 
 ## Entrare in assistenza
 
