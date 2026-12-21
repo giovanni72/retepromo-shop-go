@@ -53,7 +53,7 @@ export const chapters: Chapter[] = [
                 steps: [
                     'Prepara un dominio libero, DNS e certificato HTTPS. In una rete distribuita verifica la raggiungibilità di tutti gli agenti, anche se hai già scelto la destinazione.',
                     'Premi Nuovo negozio. Se compare Server di destinazione scegli un nodo operativo o Automatico. Il centrale valuta compatibilità, moduli e capacità e privilegia il rapporto più basso fra negozi previsti e limite.',
-                    'Inserisci nome, dominio senza protocollo né percorso ed email del proprietario. Seleziona i moduli aggiuntivi. La vendita ordinaria funziona anche senza moduli. Stripe e PayPal si configurano dopo.',
+                    'Inserisci nome, dominio senza protocollo né percorso ed email del proprietario. Seleziona i moduli aggiuntivi. La vendita ordinaria funziona anche senza moduli. Puoi assegnare subito Stripe e PayPal e configurare le credenziali dopo la creazione.',
                     'Scegli chi configura il negozio e conferma con la tua password centrale. Segui l’avanzamento in Negozi. Sul singolo nodo la preparazione prosegue in background.',
                     'Controlla stato, vetrina e pannello sul dominio assegnato. In caso di interruzione verifica registro e gateway prima di ripetere la creazione.',
                 ],

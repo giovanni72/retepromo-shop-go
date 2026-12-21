@@ -55,13 +55,7 @@ func (Modules) Store(r *web.Request) *web.Response {
 		return web.JSON(map[string]bool{"verified": true}).WithHeader("Cache-Control", "no-store")
 	}
 	for _, id := range f.Modules {
-		if id == shopmodules.PayPal && svc.Network.PayPalAvailable() {
-			continue
-		}
-		if id == shopmodules.Stripe && svc.Network.StripeAvailable() {
-			continue
-		}
-		if !svc.CanShare(r, id) {
+		if !canAssignModule(r, id) {
 			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
 		}
 	}

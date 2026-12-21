@@ -61,6 +61,8 @@ try {
             if (target.origin !== 'https://shop.test') return route.abort();
             if (target.pathname.startsWith('/build/assets/'))
                 return route.fulfill({ path: 'public' + target.pathname });
+            if (target.pathname === '/admin/shops' && req.method() === 'POST')
+                return route.fulfill({ json: { store, code: 'fixture' } });
             if (target.pathname === '/admin/shops')
                 return route.fulfill({ contentType: 'text/html', body: html(data) });
             if (target.pathname === '/admin/shops/modules' && req.method() === 'POST') {
@@ -74,6 +76,18 @@ try {
             }
             return route.abort();
         });
+        await page.goto('https://shop.test' + url);
+        await page.getByRole('button', { name: 'Nuovo negozio' }).click();
+        await page.getByLabel('Nome del negozio').fill('Nuovo');
+        await page.getByPlaceholder('negozio.esempio.it').fill('nuovo.test');
+        await page.getByLabel('Email del proprietario').fill('owner@nuovo.test');
+        await page.getByRole('checkbox', { name: 'Stripe' }).check();
+        await page.getByRole('checkbox', { name: 'PayPal' }).check();
+        await page.getByText(/Dopo la creazione, configura le credenziali/).waitFor();
+        await page.getByLabel('La tua password di amministratore').fill('fixture');
+        const creation = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith('/admin/shops'));
+        await page.locator('form button[type="submit"]').click();
+        assert.deepEqual((await creation).postDataJSON().modules, ['stripe', 'payment-paypal']);
         await page.goto('https://shop.test' + url);
         await page.getByRole('button', { name: 'Gestisci moduli', exact: true }).click();
         await page.getByRole('checkbox', { name: /^PayPal/ }).check();

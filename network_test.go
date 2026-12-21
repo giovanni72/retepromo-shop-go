@@ -346,7 +346,7 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatal("directory fuori registro non rilevata")
 	}
 	check(os.Remove(orphan))
-	data := map[string]any{"name": "Nuovo", "domain": "uno.central.test", "email": "owner@uno.test", "password": password, "modules": []string{"stripe"}}
+	data := map[string]any{"name": "Nuovo", "domain": "uno.central.test", "email": "owner@uno.test", "password": password, "modules": []string{"stripe", "stripe"}}
 	request("central.test", "/admin/shops", data, 422)
 	createShop := func() string {
 		t.Helper()
@@ -386,7 +386,7 @@ func TestShopNetwork(t *testing.T) {
 	for _, host := range []string{"uno.central.test", "secondo.test"} {
 		data["domain"] = host
 		if host == "secondo.test" {
-			data["modules"] = []string{"koala-import"}
+			data["modules"] = []string{"koala-import", shopmodules.Stripe, shopmodules.PayPal}
 		}
 		result := createShop()
 		var created struct {
@@ -394,6 +394,16 @@ func TestShopNetwork(t *testing.T) {
 			Store shops.Store
 		}
 		check(json.Unmarshal([]byte(result), &created))
+		if host == "secondo.test" {
+			for _, id := range []string{shopmodules.Koala, shopmodules.Stripe, shopmodules.PayPal} {
+				if !slices.Contains(created.Store.Modules, id) {
+					t.Fatalf("modulo %s assente alla creazione", id)
+				}
+			}
+			if created.Store.StripeConfigured || created.Store.PayPalConfigured {
+				t.Fatal("credenziali di pagamento inattese alla creazione")
+			}
+		}
 		refs[host] = created.Store.Reference
 		if created.Store.Domain != host || len(created.Code) != adminsetup.CodeLength || strings.Contains(result, "postgres:") {
 			t.Fatal("risposta creazione")

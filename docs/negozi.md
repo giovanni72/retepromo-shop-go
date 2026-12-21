@@ -228,9 +228,10 @@ scegliere `SHOPS_ISOLATION=development`. Questa opzione disabilita sandbox e
 quote del kernel. La suite portabile la seleziona esplicitamente.
 
 Alla creazione puoi lasciare vuota la selezione o scegliere fra Configuratore
-prodotti, Importazione Koala e Catalogo centrale, se disponibili. Per Stripe e PayPal
-usa **Gestisci moduli** dopo la creazione. Puoi assegnare Stripe e PayPal senza conoscere le chiavi del cliente.
-Il pannello verifica nuovamente la disponibilità dei moduli condivisi al salvataggio.
+prodotti, Importazione Koala, Catalogo centrale, Stripe e PayPal, se disponibili.
+Puoi assegnare Stripe e PayPal anche in seguito da **Gestisci moduli**.
+Per ricevere pagamenti occorre configurare le credenziali del singolo negozio.
+Il pannello verifica nuovamente la disponibilità dei moduli al salvataggio.
 I negozi condividono i binari dei moduli abilitati sul server. L’accesso a Moduli, Aggiornamenti
 e Negozi rimane al centrale. Le impostazioni della sorgente Koala devono
 essere configurate separatamente in ogni negozio autorizzato. Senza il

@@ -149,6 +149,18 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
+func canAssignModule(r *web.Request, id string) bool {
+	svc := services.From(r)
+	switch id {
+	case shopmodules.Stripe:
+		return svc.Network.StripeAvailable()
+	case shopmodules.PayPal:
+		return svc.Network.PayPalAvailable()
+	default:
+		return svc.CanShare(r, id)
+	}
+}
+
 func Store(r *web.Request) *web.Response {
 	svc := services.From(r)
 	if svc.Network == nil {
@@ -165,7 +177,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("modules", "Controlla i moduli selezionati.")
 	}
 	for _, id := range input.Modules {
-		if !svc.CanShare(r, id) {
+		if !canAssignModule(r, id) {
 			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
 		}
 	}

@@ -176,7 +176,7 @@ func (RemoteOperations) Store(r *web.Request) *web.Response {
 			return web.Abort(422)
 		}
 		for _, id := range a.Add {
-			if !(id == shopmodules.PayPal && svc.Network.PayPalAvailable()) && !(id == shopmodules.Stripe && svc.Network.StripeAvailable()) && !svc.CanShare(r, id) {
+			if !canAssignModule(r, id) {
 				return web.Abort(422)
 			}
 		}

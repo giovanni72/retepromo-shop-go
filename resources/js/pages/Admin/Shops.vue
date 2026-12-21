@@ -45,6 +45,11 @@ const props = defineProps<{
     target: number;
     centralReady: boolean;
 }>();
+const assignableModules = computed(() => [
+    ...props.available,
+    ...(props.stripeAvailable ? ['stripe'] : []),
+    ...(props.paypalAvailable ? ['payment-paypal'] : []),
+]);
 type Finding = { id: string; domain: string; step: string; issues: string[] };
 const findings = ref<Finding[]>();
 const inspecting = ref(false);
@@ -506,23 +511,24 @@ async function submit() {
                                                 Senza moduli aggiuntivi resta disponibile la vendita ordinaria.
                                             </p>
                                             <label
-                                                v-for="id in available"
+                                                v-for="id in assignableModules"
                                                 :key="id"
                                                 class="flex min-h-8 cursor-pointer items-center gap-2"
                                                 ><FormCheckbox v-model="form.modules" :value="id" />{{
                                                     labels[id] ?? id
                                                 }}</label
                                             >
-                                            <p v-if="stripeAvailable" class="text-xs text-zinc-600">
-                                                Puoi assegnare Stripe dopo la creazione in Gestisci moduli.
-                                            </p>
-                                            <p v-if="paypalAvailable" class="text-xs text-zinc-600">
-                                                Puoi assegnare PayPal dopo la creazione in Gestisci moduli.
-                                            </p>
                                             <p
-                                                v-if="!available.length && !stripeAvailable && !paypalAvailable"
-                                                class="text-zinc-600"
+                                                v-if="
+                                                    form.modules.includes('stripe') ||
+                                                    form.modules.includes('payment-paypal')
+                                                "
+                                                class="text-xs text-zinc-600"
                                             >
+                                                Dopo la creazione, configura le credenziali del negozio per ricevere i
+                                                pagamenti.
+                                            </p>
+                                            <p v-if="!assignableModules.length" class="text-zinc-600">
                                                 Nessun modulo assegnabile attivo nel centrale.
                                             </p>
                                         </fieldset>
@@ -711,11 +717,7 @@ async function submit() {
                         :store="current.local"
                         :node-name="nodeName(current.node)"
                         :labels="labels"
-                        :available="[
-                            ...available,
-                            ...(stripeAvailable ? ['stripe'] : []),
-                            ...(paypalAvailable ? ['payment-paypal'] : []),
-                        ]"
+                        :available="assignableModules"
                         :plans="stores.map((s) => s.contract.plan).filter(Boolean)"
                         :target="target"
                         :busy="busy"
@@ -733,11 +735,7 @@ async function submit() {
                         :row="current.remote"
                         :node-name="nodeName(current.node)"
                         :labels="labels"
-                        :available="[
-                            ...available,
-                            ...(stripeAvailable ? ['stripe'] : []),
-                            ...(paypalAvailable ? ['payment-paypal'] : []),
-                        ]"
+                        :available="assignableModules"
                         @back="back"
                         @changed="loadDirectory"
                     />
