@@ -82,6 +82,9 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 	var invalid validation.Errors
 	catalog.CheckText(&invalid, "name_it", input.NameIT, 120, true, false)
 	catalog.CheckText(&invalid, "name_en", input.NameEN, 120, true, false)
+	if checkout.PaymentLabel(input.NameIT, input.NameEN) {
+		invalid.Add("name_it", "Pagato è riservato allo stato di pagamento.")
+	}
 	if !checkout.ValidStatusColor(input.Color) {
 		invalid.Add("color", "Usa un colore esadecimale a sei cifre.")
 	}

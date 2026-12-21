@@ -61,7 +61,8 @@ func TestManualPaymentRecordsTheFrozenOrderAndIsIdempotent(t *testing.T) {
 	receipt := db.Values{"order_id": id, "amount_cents": 2730, "currency": "USD", "method_code": checkout.BankTransfer,
 		"reference": "TRX-123", "administrator_id": user.ID, "administrator_name": user.Name}
 	admin.AssertDatabaseHas("shop_order_manual_payments", receipt)
-	admin.AssertDatabaseHas("shop_orders", db.Values{"id": id, "payment_status": "paid", "gross_cents": 2730})
+	admin.AssertDatabaseHas("shop_orders", db.Values{"id": id, "payment_status": "paid", "gross_cents": 2730, "fulfillment_status": "preparing", "status_revision": 4})
+	admin.AssertDatabaseHas("shop_order_status_history", db.Values{"order_id": id, "revision": 4, "admin_id": user.ID})
 	admin.Get(path).AssertProp("manualPayment.reference", "TRX-123").AssertProp("manualPayment.amount_cents", "2730").
 		AssertProp("manualPayment.administrator_name", user.Name)
 

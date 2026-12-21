@@ -76,13 +76,17 @@ func WithStatus(query *db.Query) *db.Query {
 func StatusChoices(ctx context.Context, onlyManual bool) ([]OrderStatus, error) {
 	query := OrderStatuses
 	if onlyManual {
-		query = query.WhereIn("role", []string{StatusAwaiting, StatusCustom, StatusPreparing})
+		query = query.WhereRaw("lower(trim(name_it)) <> 'pagato' AND lower(trim(name_en)) <> 'paid'").WhereIn("role", []string{StatusAwaiting, StatusCustom, StatusPreparing})
 	}
 	return query.OrderBy("sort_order").OrderBy("id").Get[OrderStatus](ctx)
 }
 
 func (s OrderStatus) Manual() bool {
-	return s.Role == StatusAwaiting || s.Role == StatusCustom || s.Role == StatusPreparing
+	return !PaymentLabel(s.NameIT, s.NameEN) && (s.Role == StatusAwaiting || s.Role == StatusCustom || s.Role == StatusPreparing)
+}
+
+func PaymentLabel(it, en string) bool {
+	return strings.EqualFold(strings.TrimSpace(it), "pagato") || strings.EqualFold(strings.TrimSpace(en), "paid")
 }
 
 func (o Order) Unshipped() bool {
@@ -117,6 +121,9 @@ func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercia
 		}
 		if order.Status != "placed" || !order.Unshipped() || !target.Manual() {
 			return catalog.Invalid("status_id", "Per questo stato usa l’operazione corrispondente sull’ordine.")
+		}
+		if target.Role == StatusAwaiting && order.PaymentStatus != "pending" {
+			return catalog.Invalid("status_id", "Il pagamento è già registrato.")
 		}
 		if order.DisplayStatusID == target.ID {
 			return nil

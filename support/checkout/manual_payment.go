@@ -87,7 +87,7 @@ func RecordManualPayment(ctx context.Context, id int64, administrator *models.Us
 		}); err != nil {
 			return err
 		}
-		if err := writeOrderTransition(ctx, order, db.Values{"payment_status": "paid", "paid_at": now}, nil, &administrator.ID); err != nil {
+		if err := settlePayment(ctx, order, &administrator.ID); err != nil {
 			return err
 		}
 		if err := supersedeNotices(ctx, Receipts.WhereEq("order_id", id).WhereEq("kind", ReceiptKind)); err != nil {

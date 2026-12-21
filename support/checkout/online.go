@@ -478,7 +478,7 @@ func savePaymentResult(ctx context.Context, order Order, item PaymentAttempt, re
 	return err
 }
 
-func settleOnlinePayment(ctx context.Context, order Order) error {
+func settlePayment(ctx context.Context, order Order, adminID *int64) error {
 	now := date.Now(ctx)
 	fields := db.Values{"payment_status": "paid", "paid_at": now}
 	status, err := OrderStatuses.SharedLock().Find[OrderStatus](ctx, order.DisplayStatusID)
@@ -493,9 +493,14 @@ func settleOnlinePayment(ctx context.Context, order Order) error {
 		}
 		next, fields["fulfillment_status"] = &preparing, StatusPreparing
 	}
-	if err := writeOrderTransition(ctx, order, fields, next, nil); err != nil {
+	return writeOrderTransition(ctx, order, fields, next, adminID)
+}
+
+func settleOnlinePayment(ctx context.Context, order Order) error {
+	if err := settlePayment(ctx, order, nil); err != nil {
 		return err
 	}
+	now := date.Now(ctx)
 	if err := Events.Insert(ctx, db.Values{"order_id": order.ID, "action": RecordPayment, "note": "Pagamento online riconciliato.", "created_at": now}); err != nil {
 		return err
 	}
