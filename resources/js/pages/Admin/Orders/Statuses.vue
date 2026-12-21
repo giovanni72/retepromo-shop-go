@@ -43,7 +43,7 @@ const allowed = useAdminPermissions();
                 <Link :href="path + '/' + item.id" class="inline-flex hover:underline">
                     <StatusLabel :name="item.name_it" :color="item.color" />
                 </Link>
-                <span v-if="item.name_en !== item.name_it" class="mt-1 block pl-2 text-zinc-600">
+                <span v-if="item.name_en !== item.name_it" class="mt-1 block pl-2.5 text-zinc-600">
                     {{ item.name_en }}
                 </span>
             </template>

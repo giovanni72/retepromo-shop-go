@@ -66,6 +66,18 @@
     @apply flex min-h-8 w-full items-center gap-2 py-1 text-left hover:bg-zinc-200/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mare-600 disabled:cursor-default disabled:text-zinc-500 disabled:hover:bg-transparent aria-[current]:bg-brand-200 aria-[current]:text-zinc-950;
 }
 
+/* Status colours are free-form: capping the lightness keeps the text readable on pale ones too. */
+@utility status-badge {
+    --status-color: var(--color-zinc-500);
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold text-zinc-900 ring-1 ring-inset;
+    background-color: color-mix(in oklab, var(--status-color) 13%, white);
+    --tw-ring-color: color-mix(in oklab, var(--status-color) 28%, transparent);
+
+    @supports (color: oklch(from red l c h)) {
+        color: oklch(from var(--status-color) min(l, 0.42) c h);
+    }
+}
+
 @utility admin-gutter {
     @apply px-4 sm:px-6 lg:px-8;
 }
