@@ -1,10 +1,13 @@
 package emailsettings
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
+	"image/png"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -40,6 +43,9 @@ func (i *templateInput) validate() error {
 	if i.Design.ArtStyle == "" {
 		i.Design.ArtStyle = mails.DefaultDesign().ArtStyle
 	}
+	if i.Design.OuterBackground == "" {
+		i.Design.OuterBackground = mails.DefaultDesign().OuterBackground
+	}
 	d := i.Design
 	if !mails.ValidArtStyle(d.ArtStyle) {
 		errors.Add("design", "Scegli uno stile di illustrazione disponibile.")
@@ -47,7 +53,7 @@ func (i *templateInput) validate() error {
 	if i.Revision == nil || *i.Revision < 0 {
 		errors.Add("revision", "Ricarica il template.")
 	}
-	if !hexColor.MatchString(d.Accent) || d.Width < 90 || d.Width > 240 || (d.Align != "left" && d.Align != "center" && d.Align != "right") {
+	if !hexColor.MatchString(d.OuterBackground) || !hexColor.MatchString(d.Accent) || d.Width < 90 || d.Width > 240 || (d.Align != "left" && d.Align != "center" && d.Align != "right") {
 		errors.Add("design", "Controlla colori, dimensione e allineamento del logo.")
 	}
 	if utf8.RuneCountInString(d.Name) > 100 || utf8.RuneCountInString(d.Legal) > 500 || utf8.RuneCountInString(d.Phone) > 50 || (d.Contact != "" && !mailboxAddress(d.Contact)) {
@@ -158,5 +164,6 @@ func renderPreview(ctx context.Context, s mails.TemplateSettings, kind, locale s
 		}
 		msg.HTML = strings.ReplaceAll(msg.HTML, `src="cid:`+id+`"`, `src="data:image/png;base64,`+base64.StdEncoding.EncodeToString(data)+`"`)
 	}
-	return map[string]string{"kind": kind, "locale": locale, "subject": msg.Subject, "html": msg.HTML, "text": msg.Text}, nil
+	logo, _ := png.DecodeConfig(bytes.NewReader(layout.Logo))
+	return map[string]string{"logo_width": strconv.Itoa(logo.Width), "kind": kind, "locale": locale, "subject": msg.Subject, "html": msg.HTML, "text": msg.Text}, nil
 }

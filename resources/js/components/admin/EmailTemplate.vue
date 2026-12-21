@@ -13,6 +13,7 @@ import { useAdminPermissions } from '../../composables/adminPermissions';
 
 export type Design = {
     accent: string;
+    outer_background: string;
     align: string;
     width: number;
     art: boolean;
@@ -30,7 +31,7 @@ export type Design = {
     privacy: string;
 };
 export type TemplateSettings = { revision: number; logo_media_id: number | null; design: Design };
-type Preview = { subject: string; html: string; text: string; kind: string; locale: string };
+type Preview = { logo_width: string; subject: string; html: string; text: string; kind: string; locale: string };
 const props = defineProps<{
     settings: TemplateSettings;
     defaults: Design;
@@ -49,6 +50,7 @@ const logo = computed({
     },
 });
 const preview = ref(props.preview);
+const logoWidth = computed(() => Number(preview.value.logo_width));
 const kind = ref(props.preview.kind);
 const locale = ref(props.preview.locale);
 const mobile = ref(false);
@@ -162,6 +164,14 @@ function restore() {
                             class="w-full accent-mare-700"
                         />
                     </label>
+                    <p
+                        v-if="!busy && !error && logoWidth > 0 && logoWidth < form.design.width * 2"
+                        role="status"
+                        class="text-xs text-amber-800"
+                    >
+                        Il logo è largo {{ logoWidth }} px. Per una resa nitida sugli schermi ad alta densità, scegli un
+                        logo largo almeno {{ form.design.width * 2 }} px o riduci la larghezza di visualizzazione.
+                    </p>
                     <FormSelect
                         id="email-align"
                         v-model="form.design.align"
@@ -192,7 +202,34 @@ function restore() {
                                 class="h-8 w-10 cursor-pointer"
                             />
                         </div>
-                        <p class="text-xs text-zinc-600">Tutte le email usano il tema chiaro con sfondo bianco.</p>
+                        <label class="flex items-center justify-between font-semibold"
+                            >Sfondo esterno
+                            <input
+                                v-model="form.design.outer_background"
+                                type="color"
+                                class="h-8 w-10 cursor-pointer"
+                            />
+                        </label>
+                        <div class="flex items-center gap-2 text-xs">
+                            <button
+                                type="button"
+                                class="rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-800"
+                                @click="form.design.outer_background = '#ffffff'"
+                            >
+                                Bianco
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded border border-zinc-300 bg-[#edf1f7] px-2 py-1 text-zinc-800"
+                                @click="form.design.outer_background = '#edf1f7'"
+                            >
+                                Grigio chiaro
+                            </button>
+                        </div>
+                        <p class="text-xs text-zinc-600">
+                            Il contenuto resta bianco. La fascia del titolo usa una tonalità chiara del colore
+                            principale.
+                        </p>
                     </div>
                     <label class="flex items-center gap-2"
                         ><FormCheckbox v-model="form.design.art" />Mostra illustrazione</label

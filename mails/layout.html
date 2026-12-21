@@ -8,13 +8,15 @@
 <style>
 :root{color-scheme:only light;supported-color-schemes:light}
 html,body,table,td,th{background-color:#ffffff!important}
+.canvas,.outer{background-color:{{.OuterBackground}}!important}
+td.hero,.hero table,.hero td{background-color:{{.Pale}}!important}
 @media (prefers-color-scheme:dark){
-  body,table,td,th{background-color:#ffffff!important;color:#39465c!important}
+  body,table,td,th{color:#39465c!important}
   h1,b,th{color:#17233a!important}
   a{color:{{.Ink}}!important}
   a.action{background-color:{{.Accent}}!important;color:{{.ButtonText}}!important}
 }
-[data-ogsc] table,[data-ogsc] td,[data-ogsc] th{background-color:#ffffff!important;color:#39465c!important}
+[data-ogsc] table,[data-ogsc] td,[data-ogsc] th{color:#39465c!important}
 [data-ogsc] a{color:{{.Ink}}!important}
 [data-ogsc] a.action{background-color:{{.Accent}}!important;color:{{.ButtonText}}!important}
 @media only screen and (max-width:480px){
@@ -24,18 +26,18 @@ html,body,table,td,th{background-color:#ffffff!important}
 </style>
 </head>
 <body bgcolor="#ffffff" style="margin:0;background-color:#ffffff;color:#39465c;color-scheme:only light">
-<table bgcolor="#ffffff" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#ffffff;font:15px/1.55 Arial,sans-serif;color:#39465c">
-<tr><td align="center" class="outer" bgcolor="#ffffff" style="background-color:#ffffff;padding:30px 12px">
+<table class="canvas" bgcolor="{{.OuterBackground}}" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:{{.OuterBackground}};font:15px/1.55 Arial,sans-serif;color:#39465c">
+<tr><td align="center" class="outer" bgcolor="{{.OuterBackground}}" style="background-color:{{.OuterBackground}};padding:30px 12px">
 <!--[if mso]><table bgcolor="#ffffff" role="presentation" width="640"><tr><td><![endif]-->
 <table bgcolor="#ffffff" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background-color:#ffffff;border-radius:16px;overflow:hidden;table-layout:fixed;color:#39465c;font:15px/1.55 Arial,sans-serif;overflow-wrap:anywhere">
 <tr><td class="pad" bgcolor="#ffffff" align="{{.Align}}" style="background-color:#ffffff;padding:24px 6%;font-size:23px;font-weight:bold;color:{{.Ink}}">
 {{if .LogoURL}}<img src="{{.LogoURL}}" width="{{.Width}}" style="max-width:100%;height:auto;vertical-align:middle" alt="{{.Name}}">{{else}}{{.Name}}{{end}}
 </td></tr>
-<tr><td class="pad" bgcolor="#ffffff" style="background-color:#ffffff;border-top:1px solid #e6eaf0;border-bottom:1px solid #e6eaf0;padding:22px 6%">
-<table bgcolor="#ffffff" role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td>
+<tr><td class="pad hero" bgcolor="{{.Pale}}" style="background-color:{{.Pale}};padding:22px 6%">
+<table bgcolor="{{.Pale}}" style="background-color:{{.Pale}}" role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td bgcolor="{{.Pale}}">
 <div style="color:{{.Ink}};font:bold 11px Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase">{{.Category}}</div>
 <h1 class="title" style="font:bold 32px/1.13 Arial,sans-serif;letter-spacing:-1px;margin:10px 0 0;color:#17233a">{{.Title}}</h1>
-</td>{{if .ArtURL}}<td width="33%" align="right"><img class="art" width="174" style="width:100%;max-width:174px;height:auto" src="{{.ArtURL}}" alt=""></td>{{end}}</tr></table>
+</td>{{if .ArtURL}}<td bgcolor="{{.Pale}}" width="33%" align="right"><img class="art" width="174" style="width:100%;max-width:174px;height:auto" src="{{.ArtURL}}" alt=""></td>{{end}}</tr></table>
 </td></tr>
 <tr><td class="pad" bgcolor="#ffffff" style="background-color:#ffffff;padding:26px 6%">
 {{if .TestNotice}}<p style="font-weight:bold">{{.TestNotice}}</p>{{end}}

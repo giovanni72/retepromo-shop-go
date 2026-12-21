@@ -13,22 +13,23 @@ import (
 )
 
 type Design struct {
-	Accent    string `json:"accent"`
-	Align     string `json:"align"`
-	Width     int    `json:"width"`
-	ArtStyle  string `json:"art_style"`
-	Art       bool   `json:"art"`
-	Name      string `json:"name"`
-	Contact   string `json:"contact"`
-	Phone     string `json:"phone"`
-	Legal     string `json:"legal"`
-	Help      bool   `json:"help"`
-	Footer    bool   `json:"footer"`
-	Social    bool   `json:"social"`
-	Instagram string `json:"instagram"`
-	Facebook  string `json:"facebook"`
-	LinkedIn  string `json:"linkedin"`
-	Privacy   string `json:"privacy"`
+	OuterBackground string `json:"outer_background"`
+	Accent          string `json:"accent"`
+	Align           string `json:"align"`
+	Width           int    `json:"width"`
+	ArtStyle        string `json:"art_style"`
+	Art             bool   `json:"art"`
+	Name            string `json:"name"`
+	Contact         string `json:"contact"`
+	Phone           string `json:"phone"`
+	Legal           string `json:"legal"`
+	Help            bool   `json:"help"`
+	Footer          bool   `json:"footer"`
+	Social          bool   `json:"social"`
+	Instagram       string `json:"instagram"`
+	Facebook        string `json:"facebook"`
+	LinkedIn        string `json:"linkedin"`
+	Privacy         string `json:"privacy"`
 }
 
 type TemplateSettings struct {
@@ -40,7 +41,7 @@ type TemplateSettings struct {
 var Templates = db.Table("store_email_template")
 
 func DefaultDesign() Design {
-	return Design{Accent: "#0045e8", Align: "center", Width: 156, Art: true, ArtStyle: "classic", Help: true, Footer: true, Social: true}
+	return Design{OuterBackground: "#ffffff", Accent: "#0045e8", Align: "center", Width: 156, Art: true, ArtStyle: "classic", Help: true, Footer: true, Social: true}
 }
 
 func LoadSettings(ctx context.Context) (TemplateSettings, error) {
@@ -49,6 +50,9 @@ func LoadSettings(ctx context.Context) (TemplateSettings, error) {
 		s.Design = db.NewJSON(DefaultDesign())
 	} else if !ValidArtStyle(s.Design.V.ArtStyle) {
 		s.Design.V.ArtStyle = DefaultDesign().ArtStyle
+	}
+	if s.Design.V.OuterBackground == "" {
+		s.Design.V.OuterBackground = DefaultDesign().OuterBackground
 	}
 	return s, err
 }
@@ -94,7 +98,7 @@ func (s TemplateSettings) Layout(ctx context.Context) (Layout, error) {
 		logo = store.LogoMediaID
 	}
 	if logo != nil {
-		l.Logo = media.ReadThumbnail(ctx, *logo)
+		l.Logo = media.ReadEmailLogo(ctx, *logo)
 	}
 	return l, nil
 }

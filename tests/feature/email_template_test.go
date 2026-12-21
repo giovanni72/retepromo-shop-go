@@ -1,13 +1,16 @@
 package feature_test
 
 import (
+	"bytes"
 	"encoding/base64"
+	"image/png"
 	"strings"
 	"testing"
 
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
@@ -29,11 +32,15 @@ func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 	logo := admin.WithHeader("Accept", "application/json").Upload(mediaFilesPath, nil, webtest.FakeImage("image", "shop-logo.png", 160, 40)).AssertStatus(201).JSON[media.File]().ID
 	d := mails.DefaultDesign()
 	d.Accent = "#007762"
+	d.OuterBackground = "#edf1f7"
 	d.Legal = "Forma <script>test</script>"
 	d.Instagram = "https://example.test/forma"
 	form := map[string]any{"revision": 0, "design": &d, "logo_media_id": logo, "kind": "reset", "locale": "en"}
 	draft := admin.PostJSON(edit+"/preview", form).AssertOK().JSON[map[string]string]()
-	for _, v := range []string{"#007762", "Reset your account password", "Need help?", "alfa@example.test", "Forma &lt;script&gt;", "https://example.test/forma", "data:image/png;base64,"} {
+	if draft["logo_width"] != "160" {
+		t.Fatal("logo piccolo ingrandito o assente")
+	}
+	for _, v := range []string{`class="canvas" bgcolor="#edf1f7"`, `class="pad hero" bgcolor="#ebf4f2"`, `class="pad" bgcolor="#ffffff"`, "#007762", "Reset your account password", "Need help?", "alfa@example.test", "Forma &lt;script&gt;", "https://example.test/forma", "data:image/png;base64,"} {
 		if !strings.Contains(draft["html"], v) {
 			t.Errorf("anteprima senza %q", v)
 		}
@@ -77,6 +84,10 @@ func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 		t.Fatal("contrasto o a capo del recupero password mancanti")
 	}
 
+	d.OuterBackground = "red;background:url(test)"
+	admin.PutJSON(edit, form).AssertUnprocessable()
+	admin.PostJSON(edit+"/preview", form).AssertUnprocessable()
+	d.OuterBackground = ""
 	d.Privacy = "javascript:alert(1)"
 	admin.PutJSON(edit, form).AssertUnprocessable()
 	admin.PostJSON(edit+"/preview", form).AssertUnprocessable()
@@ -133,7 +144,7 @@ func TestEmailTemplateIgnoresLegacyDarkBackground(t *testing.T) {
 	if _, err := mails.Templates.WhereEq("id", 1).Update(admin.Context(), db.Values{"revision": 1, "design": db.NewJSON(legacy)}); err != nil {
 		t.Fatal(err)
 	}
-	page := admin.Get("/admin/settings/email?view=template").AssertPropMissing("emailTemplate.design.canvas").AssertProp("emailTemplate.design.art_style", "classic").AssertProp("emailTemplate.design.art", false)
+	page := admin.Get("/admin/settings/email?view=template").AssertPropMissing("emailTemplate.design.canvas").AssertProp("emailTemplate.design.outer_background", "#ffffff").AssertProp("emailTemplate.design.art_style", "classic").AssertProp("emailTemplate.design.art", false)
 	html := page.Prop[string]("preview.html")
 	if strings.Contains(html, "#131927") || !strings.Contains(html, "background:#007762") || !strings.Contains(html, "Stampa Beta") || !strings.Contains(html, `<body bgcolor="#ffffff"`) {
 		t.Fatal("lo sfondo salvato deve essere ignorato mantenendo marchio e pulsanti")
@@ -184,4 +195,40 @@ func TestEmailIllustrationStyles(t *testing.T) {
 			seen[encoded] = true
 		}
 	}
+}
+
+func TestEmailLogoUsesOriginalForHighDensityDisplays(t *testing.T) {
+	admin := tests.NewAdmin(t, laraveltest.FakeDisk(media.Disk))
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	logo := admin.WithHeader("Accept", "application/json").Upload(mediaFilesPath, nil, webtest.FakeImage("image", "wide-logo.png", 1250, 316)).AssertStatus(201).JSON[media.File]().ID
+	if _, err := db.Table("store_identity").WhereEq("id", 1).Update(admin.Context(), db.Values{"logo_media_id": logo}); err != nil {
+		t.Fatal(err)
+	}
+	design := mails.DefaultDesign()
+	design.Width = 240
+	const path = "/admin/settings/email"
+	admin.PutJSON(path+"/template", map[string]any{"revision": 0, "design": design}).AssertRedirect(path + "?view=template")
+	preview := admin.Get(path).AssertProp("preview.logo_width", "720").Prop[string]("preview.html")
+	layout, err := mails.LoadLayout(admin.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := (mails.OrderReceipt{Layout: layout}).Build()
+	data, err := msg.Inline["logo"].Read(admin.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width != 720 || cfg.Height != 182 || !strings.Contains(msg.HTML, `src="cid:logo" width="240"`) || !strings.Contains(preview, base64.StdEncoding.EncodeToString(data)) {
+		t.Fatalf("logo email inatteso %dx%d: %v", cfg.Width, cfg.Height, err)
+	}
+
+	file, err := media.Files.Find[media.File](admin.Context(), logo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.Use(media.Disk).Delete(admin.Context(), file.Original()); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(path).AssertProp("preview.logo_width", "320")
 }

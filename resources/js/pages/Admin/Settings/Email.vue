@@ -62,7 +62,7 @@ const props = defineProps<{
     order: number;
     view: string;
     templates: { kind: string; label: string }[];
-    preview: { kind: string; locale: string; subject: string; text: string; html: string };
+    preview: { logo_width: string; kind: string; locale: string; subject: string; text: string; html: string };
 }>();
 
 const path = '/admin/settings/email';

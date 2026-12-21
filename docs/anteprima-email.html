@@ -236,7 +236,7 @@
     .stage {
       padding: 30px 18px 56px;
       min-height: calc(100% - 65px);
-      background: white;
+      background: var(--outer, white);
       color-scheme: only light;
     }
     article {
@@ -267,8 +267,7 @@
       vertical-align: middle;
     }
     .hero {
-      background: white;
-      border-block: 1px solid #e6eaf0;
+      background: var(--pale);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -562,7 +561,9 @@
           <summary>Stile e colori</summary>
           <label for="accent">Colore principale</label>
           <div class="row" id="palette"><input id="accent" type="color" value="#0045e8" /></div>
-          <small>Tutte le email usano il tema chiaro con sfondo bianco.</small>
+          <label for="outer">Sfondo esterno</label>
+          <input id="outer" type="color" value="#ffffff" />
+          <small>Il contenuto resta bianco. La fascia del titolo segue il colore principale.</small>
           <label class="check"
             ><input type="checkbox" id="art" checked />Mostra illustrazione</label
           >
@@ -956,6 +957,7 @@
     $("#compare").onclick = () => {
       $("#options").replaceChildren();
       $("#choices").style.setProperty("--accent", $("#accent").value);
+      $("#choices").style.setProperty("--pale", $(".stage").style.getPropertyValue("--pale"));
       Array.from($("#styleArt").options).forEach((option, i) => {
         const btn = document.createElement("button");
         const hero = $(".hero").cloneNode(true);
@@ -1026,6 +1028,7 @@
         .reduce((s, c, j) => s + c * [0.2126, 0.7152, 0.0722][j], 0);
       const css = $(".stage").style;
       css.setProperty("--accent", color);
+      css.setProperty("--outer", $("#outer").value);
       css.setProperty("--pale", "color-mix(in srgb," + color + " 8%, white)");
       css.setProperty("--align", $("#align").value);
       css.setProperty("--size", $("#size").value + "px");
