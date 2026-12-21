@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { shopCount } from '../../composables/networkNodes';
+import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
 import NodeHistory from './NodeHistory.vue';
 import Card from '../Card.vue';
@@ -42,7 +43,11 @@ export type Move = {
     estimateMiB: number;
     archiveBytes: number;
 };
-const props = defineProps<{ nodes: NodeInfo[]; moves: Move[]; fleet: boolean; local: string[] }>();
+const props = defineProps<{ nodes: NodeInfo[]; moves: Move[]; fleet: boolean; local: string[]; selected: string }>();
+const shownNodes = computed(() => props.nodes.filter((node) => !props.selected || node.id === props.selected));
+const shownMoves = computed(() =>
+    props.moves.filter((move) => !props.selected || [move.source, move.target].includes(props.selected)),
+);
 const approval = ref<{ version: string; sequence: number; digest: string }>();
 const notice = ref('');
 const action = ref<'update' | 'node' | 'move' | 'resume'>();
@@ -72,6 +77,25 @@ function edit(n: NodeInfo, domain = '') {
     draft.value = { source: n.id, target: '', domain, id: '', status: n.status, cents: n.monthlyCents };
     action.value = domain ? 'move' : 'node';
 }
+const editor = ref<HTMLFormElement>();
+watch([action, () => draft.value.source, () => draft.value.domain], async ([value]) => {
+    if (!value) return;
+    await nextTick();
+    editor.value?.scrollIntoView({ block: 'nearest' });
+});
+watch(
+    () => props.selected,
+    () => {
+        action.value = undefined;
+        password.value = '';
+    },
+    { flush: 'sync' },
+);
+function transfer(id: string, domain: string) {
+    const node = props.nodes.find((item) => item.id === id);
+    if (node) edit(node, domain);
+}
+defineExpose({ transfer });
 const refreshing = ref(false);
 const pending = ref(false);
 const tracking = computed(() => pending.value || props.moves.some((m) => !m.paused && m.step !== 'done'));
@@ -202,11 +226,20 @@ async function submit() {
                 Domain: d.domain,
                 Password: password.value,
             });
+        logLine(
+            'ok',
+            action.value === 'update'
+                ? d.source + ': ' + notice.value
+                : action.value === 'node'
+                  ? d.source + ': impostazioni salvate'
+                  : d.domain + ': trasferimento ' + (action.value === 'resume' ? 'ripreso' : 'avviato'),
+        );
         pending.value = true;
         action.value = undefined;
         refresh();
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'Operazione non confermata.';
+        logLine('error', (d.domain || d.source) + ': ' + error.value);
     } finally {
         saving.value = false;
         password.value = '';
@@ -232,7 +265,7 @@ async function submit() {
         </div>
         <p v-else-if="recommendation" class="my-2 text-xs">{{ recommendation }}</p>
         <p role="status" v-if="notice">{{ notice }}</p>
-        <div v-for="node in nodes" :key="node.id" class="border-t border-zinc-200 py-5">
+        <div v-for="node in shownNodes" :key="node.id" class="border-t border-zinc-200 py-5">
             <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <strong class="text-base wrap-anywhere text-zinc-900">{{ node.name }}</strong>
                 <span
@@ -325,9 +358,9 @@ async function submit() {
                 </div>
             </details>
         </div>
-        <h3 v-if="moves.length" class="mt-4 mb-2 font-semibold text-zinc-900">Trasferimenti</h3>
+        <h3 v-if="shownMoves.length" class="mt-4 mb-2 font-semibold text-zinc-900">Trasferimenti</h3>
         <div
-            v-for="move in moves"
+            v-for="move in shownMoves"
             :key="move.id"
             class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-zinc-200 py-3"
         >
@@ -367,7 +400,7 @@ async function submit() {
                 >Riprendi</Button
             >
         </div>
-        <form v-if="action" class="grid gap-3 rounded-lg bg-zinc-50 p-4" @submit.prevent="submit">
+        <form v-if="action" ref="editor" class="grid gap-3 rounded-lg bg-zinc-50 p-4" @submit.prevent="submit">
             <strong>{{
                 action === 'update'
                     ? (approval ? 'Approva ' + approval.version + ' su ' : 'Controlla aggiornamenti su ') + draft.source

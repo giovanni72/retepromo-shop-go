@@ -43,6 +43,29 @@
     --color-brand-800: var(--color-mare-800);
 }
 
+/* The shop console uses squarer, flatter shapes and a blue accent to set it apart from the rest of the admin. */
+.shop-console {
+    --radius-md: 3px;
+    --radius-lg: 3px;
+    --radius-xl: 3px;
+    --color-mare-500: #2f74b8;
+    --color-mare-600: #0b559f;
+    --color-mare-800: #0a4480;
+    --color-brand-50: #e7f0f9;
+    --color-brand-200: #b5d0ea;
+    --color-brand-500: var(--color-mare-500);
+    --color-brand-600: var(--color-mare-600);
+    --color-brand-800: var(--color-mare-800);
+
+    & .shadow-xs {
+        box-shadow: none;
+    }
+}
+
+@utility tree-row {
+    @apply flex min-h-8 w-full items-center gap-2 py-1 text-left hover:bg-zinc-200/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mare-600 disabled:cursor-default disabled:text-zinc-500 disabled:hover:bg-transparent aria-[current]:bg-brand-200 aria-[current]:text-zinc-950;
+}
+
 @utility admin-gutter {
     @apply px-4 sm:px-6 lg:px-8;
 }

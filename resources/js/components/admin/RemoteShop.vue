@@ -1,6 +1,22 @@
+<script lang="ts">
+export type RemoteAction =
+    | 'check'
+    | 'history'
+    | 'support'
+    | 'revoke'
+    | 'storefront'
+    | 'contract'
+    | 'modules'
+    | 'restart'
+    | 'backup'
+    | 'setup'
+    | 'handover';
+</script>
+
 <script setup lang="ts">
 import ShopInvitations from './ShopInvitations.vue';
 import { ref, watch } from 'vue';
+import { logLine } from '../../composables/shopConsole';
 import type { Contract } from '../../composables/shopProvisioning';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
@@ -26,8 +42,9 @@ type Shop = {
     status: string;
 };
 const props = defineProps<{ shop: Shop; labels: Record<string, string>; available: string[] }>();
-const emit = defineEmits<{ changed: [] }>();
-const actions = {
+const emit = defineEmits<{ changed: []; close: [] }>();
+const action = defineModel<RemoteAction>('action', { required: true });
+const actions: Record<RemoteAction, string> = {
     check: 'Verifica servizi',
     history: 'Storico e migrazioni',
     support: 'Assistenza in nuova scheda',
@@ -40,8 +57,7 @@ const actions = {
     setup: 'Invito o codice di configurazione',
     handover: 'Consegna al cliente',
 };
-const action = ref<keyof typeof actions>('check'),
-    password = ref(''),
+const password = ref(''),
     reason = ref(''),
     busy = ref(false),
     error = ref(''),
@@ -143,11 +159,13 @@ async function submit(verify = false) {
             assist.value = false;
         }
         result.value = reply;
+        logLine('ok', s.domain + ': ' + reply.message);
         revision.value++;
         emit('changed');
     } catch (e) {
         tab?.close();
         error.value = e instanceof Error ? e.message : 'Operazione non confermata.';
+        logLine('error', s.domain + ': ' + error.value);
     } finally {
         password.value = '';
         busy.value = false;
@@ -156,24 +174,15 @@ async function submit(verify = false) {
 </script>
 <template>
     <div>
-        <ShopInvitations :domain="shop.domain" :revision="revision" />
+        <h3 class="mb-3 font-semibold text-zinc-900">{{ actions[action] }}</h3>
+        <ShopInvitations
+            v-if="action === 'setup' || action === 'handover'"
+            class="mb-3"
+            :domain="shop.domain"
+            :revision="revision"
+        />
         <form class="grid gap-3" @submit.prevent="submit()">
             <fieldset :disabled="busy" class="grid gap-2 sm:grid-cols-2">
-                <label
-                    >Operazione<select v-model="action" class="form-field">
-                        <option
-                            v-for="(label, id) in actions"
-                            :key="id"
-                            :value="id"
-                            :disabled="
-                                (id === 'setup' && shop.status !== 'setup') ||
-                                (id === 'handover' && shop.status !== 'assisted')
-                            "
-                        >
-                            {{ label }}
-                        </option>
-                    </select></label
-                >
                 <label v-if="action === 'setup' || action === 'handover'"
                     ><input v-model="sendInvite" type="checkbox" /> Invia email a {{ shop.email }} · Link monouso di 24
                     ore. Deseleziona per il codice manuale. Ogni nuovo codice sostituisce il precedente.</label
@@ -268,13 +277,12 @@ async function submit(verify = false) {
                         required
                         class="form-field"
                 /></label>
-                <Button
-                    size="sm"
-                    type="submit"
-                    class="justify-self-start"
-                    :disabled="busy || paypalSettings?.ready === false"
-                    >{{ busy ? 'Attendi…' : actions[action] }}</Button
-                >
+                <div class="flex flex-wrap gap-2 sm:col-span-2">
+                    <Button size="sm" type="submit" :disabled="busy || paypalSettings?.ready === false">{{
+                        busy ? 'Attendi…' : actions[action]
+                    }}</Button>
+                    <Button size="sm" variant="secondary" @click="emit('close')">Chiudi</Button>
+                </div>
             </fieldset>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div v-if="result" class="break-all" role="status">

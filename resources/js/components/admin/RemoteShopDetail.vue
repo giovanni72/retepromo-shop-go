@@ -1,166 +1,188 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { FleetRow } from '../../composables/fleetDirectory';
 import { fleetStatus, rowIssues } from '../../composables/shopNetwork';
-import RemoteShop from './RemoteShop.vue';
+import RemoteShop, { type RemoteAction } from './RemoteShop.vue';
 import ShopHeader from './ShopHeader.vue';
-import Alert from '../Alert.vue';
-import Badge from '../Badge.vue';
-import Card from '../Card.vue';
+import Button from '../Button.vue';
+import PropertyGroup from '../PropertyGroup.vue';
+import PropertyRow from '../PropertyRow.vue';
 
 const props = defineProps<{
     row: FleetRow;
     nodeName: string;
     labels: Record<string, string>;
     available: string[];
+    movable: boolean;
 }>();
-const emit = defineEmits<{ back: []; changed: [] }>();
+const emit = defineEmits<{ changed: []; transfer: [] }>();
 
-const issues = computed(() => rowIssues(props.row).filter((issue) => issue.tone !== 'info'));
+const action = ref<RemoteAction>();
+const panel = ref<HTMLElement>();
+watch(
+    () => props.row.reference,
+    () => {
+        action.value = undefined;
+    },
+);
+async function run(next: RemoteAction) {
+    action.value = next;
+    await nextTick();
+    panel.value?.scrollIntoView({ block: 'nearest' });
+    panel.value?.querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true });
+}
+
+const issues = computed(() => rowIssues(props.row));
 const manageable = computed(() => !props.row.stale && !props.row.moving && !!props.row.reference);
+const storefronts: Record<string, string> = { '': 'Aperta', maintenance: 'In manutenzione', suspended: 'Sospesa' };
 const mib = (n: number) => (n / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' MiB';
 const date = (v: string | null | undefined) =>
     v && !v.startsWith('0001') ? new Date(v).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+const traffic = computed(() => {
+    const load = props.row.load;
+    if (!load || load.end.startsWith('0001')) return 'In attesa';
+    const p95 = load.requests ? ' · P95 ' + (load.p95 / 1000).toFixed(1) + ' ms' : '';
+    return load.requests + ' in 30 s · ' + load.rejected + ' rifiutate' + p95;
+});
 </script>
 
 <template>
     <article
         :id="'shop-' + row.reference"
         tabindex="-1"
-        class="grid scroll-mt-24 gap-5 text-sm outline-none"
+        class="scroll-mt-24 pb-6 outline-none"
         :aria-label="'Dettaglio di ' + (row.name || row.domain)"
     >
-        <ShopHeader
-            :name="row.name"
-            :domain="row.domain"
-            :node="nodeName + ' · ' + row.release + ' · gen. ' + (row.generation || '—')"
-            @back="emit('back')"
-        >
-            <Badge
-                dot
-                :variant="row.stale || row.moving ? 'sabbia' : row.status === 'active' ? 'primary' : 'secondary'"
-                >{{ fleetStatus(row) }}</Badge
+        <ShopHeader :name="row.name" :domain="row.domain" :url="row.url" :issues="issues">
+            <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('check')"
+                >Verifica servizi</Button
+            >
+            <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('restart')"
+                >Riavvia negozio</Button
+            >
+            <Button icon="external" size="sm" :disabled="!manageable" @click="run('support')"
+                >Entra in assistenza</Button
             >
         </ShopHeader>
 
-        <Alert v-if="issues.length" :tone="issues.some((issue) => issue.tone === 'error') ? 'error' : 'warning'">
-            {{ issues.map((issue) => issue.text).join(' · ') }}
-        </Alert>
-
-        <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <Card title="Riepilogo" icon="home">
-                <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                    <div class="min-w-0">
-                        <dt class="text-xs text-zinc-600">Proprietario</dt>
-                        <dd class="mt-1 font-medium break-all text-zinc-900">{{ row.email || '—' }}</dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="text-xs text-zinc-600">Piano</dt>
-                        <dd class="mt-1 font-medium text-zinc-900">
-                            {{ row.contract.plan || 'Nessun piano' }}
-                            <span class="block text-xs font-normal text-zinc-600"
-                                >{{ row.commercial || 'Contratto da assegnare' }} {{ row.contract.ends }}</span
-                            >
-                        </dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="text-xs text-zinc-600">Moduli</dt>
-                        <dd class="mt-1 flex flex-wrap gap-1.5">
-                            <Badge v-for="id in row.modules ?? []" :key="id" variant="cielo">{{
-                                labels[id] ?? id
-                            }}</Badge>
-                            <span v-if="!row.modules?.length" class="text-zinc-700">Solo funzioni base</span>
-                        </dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="text-xs text-zinc-600">Spazio media</dt>
-                        <dd class="mt-1 font-medium text-zinc-900">
-                            {{ row.space ? mib(row.space.used) : '—' }}
-                            <span v-if="row.space?.limit" class="font-normal text-zinc-600">
-                                su {{ mib(row.space.limit) }}</span
-                            >
-                        </dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="text-xs text-zinc-600">Ultimo backup locale</dt>
-                        <dd class="mt-1 font-medium text-zinc-900">{{ date(row.backup) }}</dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="text-xs text-zinc-600">Ultima lettura dal nodo</dt>
-                        <dd class="mt-1 font-medium text-zinc-900">{{ date(row.seen) }}</dd>
-                    </div>
-                </dl>
-            </Card>
-
-            <Card v-if="row.load" title="Carico e database" icon="trend-up">
-                <dl class="grid grid-cols-2 gap-x-6 gap-y-4 tabular-nums sm:grid-cols-3">
-                    <template v-if="!row.load.end.startsWith('0001')">
-                        <div>
-                            <dt class="text-xs text-zinc-600">Richieste in 30 s</dt>
-                            <dd class="mt-1 font-medium">{{ row.load.requests }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs text-zinc-600">Rifiutate</dt>
-                            <dd class="mt-1 font-medium">{{ row.load.rejected }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs text-zinc-600">P95</dt>
-                            <dd class="mt-1 font-medium">
-                                {{ row.load.requests ? (row.load.p95 / 1000).toFixed(1) + ' ms' : '—' }}
-                            </dd>
-                        </div>
-                    </template>
-                    <div>
-                        <dt class="text-xs text-zinc-600">Database</dt>
-                        <dd class="mt-1 font-medium">{{ mib(row.load.database) }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-zinc-600">Connessioni</dt>
-                        <dd class="mt-1 font-medium">{{ row.load.connections }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-zinc-600">Lavori in coda</dt>
-                        <dd class="mt-1 font-medium">{{ row.load.jobs }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-zinc-600">Ordini 24 h</dt>
-                        <dd class="mt-1 font-medium">{{ row.load.orders }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-zinc-600">Importazioni</dt>
-                        <dd class="mt-1 font-medium">{{ row.load.imports }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-zinc-600">Lavori falliti</dt>
-                        <dd class="mt-1 font-medium" :class="row.load.failed ? 'text-red-700' : ''">
-                            {{ row.load.failed }}
-                        </dd>
-                    </div>
-                </dl>
-                <p class="text-xs text-zinc-600">Rilevato il {{ date(row.load.at) }}</p>
-            </Card>
-        </div>
-
-        <Card
-            title="Gestione remota"
-            description="Le operazioni vengono eseguite sul nodo che ospita il negozio."
-            icon="settings"
-        >
+        <p v-if="!manageable" class="border-b border-zinc-200 px-4 py-2 text-zinc-600">
+            {{
+                row.moving
+                    ? 'Gestione sospesa durante il trasferimento.'
+                    : 'Gestione disponibile quando il nodo torna raggiungibile.'
+            }}
+        </p>
+        <div v-else-if="action" ref="panel" class="border-b border-zinc-200 bg-zinc-50 p-4">
             <RemoteShop
-                v-if="manageable"
                 :key="row.node + row.reference + row.generation"
+                v-model:action="action"
                 :shop="row"
                 :labels="labels"
                 :available="available"
                 @changed="emit('changed')"
+                @close="action = undefined"
             />
-            <p v-else class="text-zinc-600">
-                {{
-                    row.moving
-                        ? 'Gestione sospesa durante il trasferimento.'
-                        : 'Gestione disponibile quando il nodo torna raggiungibile.'
-                }}
-            </p>
-        </Card>
+        </div>
+
+        <PropertyGroup title="Cliente">
+            <PropertyRow label="Proprietario">
+                {{ row.email || '—' }}
+                <template v-if="row.status === 'setup' || row.status === 'assisted'" #actions>
+                    <Button
+                        v-if="row.status === 'setup'"
+                        size="sm"
+                        variant="secondary"
+                        :disabled="!manageable"
+                        @click="run('setup')"
+                        >Invia invito o codice</Button
+                    >
+                    <Button v-else size="sm" variant="secondary" :disabled="!manageable" @click="run('handover')"
+                        >Consegna al cliente</Button
+                    >
+                </template>
+            </PropertyRow>
+            <PropertyRow label="Piano">
+                {{ row.contract.plan || 'Nessun piano' }} · {{ row.commercial || 'Da assegnare' }}
+                {{ row.contract.ends }}
+                <template #actions>
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('contract')"
+                        >Contratto e quota</Button
+                    >
+                </template>
+            </PropertyRow>
+            <PropertyRow label="Assistenza">
+                Sessione di 45 minuti al massimo
+                <template #actions>
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('revoke')"
+                        >Revoca assistenza</Button
+                    >
+                </template>
+            </PropertyRow>
+        </PropertyGroup>
+
+        <PropertyGroup title="Servizio">
+            <PropertyRow label="Stato">
+                {{ fleetStatus(row) }}
+                <template #actions>
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('history')"
+                        >Storico e migrazioni</Button
+                    >
+                </template>
+            </PropertyRow>
+            <PropertyRow label="Vetrina">
+                {{ storefronts[row.storefront] ?? row.storefront }}
+                <template #actions>
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('storefront')"
+                        >Cambia stato</Button
+                    >
+                </template>
+            </PropertyRow>
+            <PropertyRow label="Moduli">
+                {{ (row.modules ?? []).map((id) => labels[id] ?? id).join(', ') || 'Solo funzioni base' }}
+                <template #actions>
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('modules')"
+                        >Gestisci moduli</Button
+                    >
+                </template>
+            </PropertyRow>
+            <PropertyRow label="Spazio media">
+                {{ row.space ? mib(row.space.used) : '—' }}
+                <template v-if="row.space?.limit"> su {{ mib(row.space.limit) }}</template>
+            </PropertyRow>
+        </PropertyGroup>
+
+        <PropertyGroup title="Infrastruttura">
+            <PropertyRow label="Nodo">
+                {{ nodeName }} · {{ row.release }} · gen. {{ row.generation || '—' }}
+                <template v-if="movable" #actions>
+                    <Button size="sm" variant="secondary" @click="emit('transfer')">Trasferisci</Button>
+                </template>
+            </PropertyRow>
+            <PropertyRow label="Ultimo backup">
+                {{ date(row.backup) }}
+                <template #actions>
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('backup')"
+                        >Crea backup</Button
+                    >
+                </template>
+            </PropertyRow>
+            <PropertyRow label="Ultima lettura">
+                {{ date(row.seen) }}
+            </PropertyRow>
+        </PropertyGroup>
+
+        <PropertyGroup v-if="row.load" title="Carico">
+            <PropertyRow label="Richieste">{{ traffic }}</PropertyRow>
+            <PropertyRow label="Database"
+                >{{ mib(row.load.database) }} · {{ row.load.connections }} connessioni</PropertyRow
+            >
+            <PropertyRow label="Lavori">
+                {{ row.load.jobs }} in coda ·
+                <span :class="{ 'text-red-700': row.load.failed }">{{ row.load.failed }} falliti</span> ·
+                {{ row.load.imports }} importazioni
+            </PropertyRow>
+            <PropertyRow label="Ordini 24 h">{{ row.load.orders }}</PropertyRow>
+            <PropertyRow label="Rilevato il">{{ date(row.load.at) }}</PropertyRow>
+        </PropertyGroup>
     </article>
 </template>

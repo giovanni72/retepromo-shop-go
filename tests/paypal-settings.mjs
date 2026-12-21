@@ -89,7 +89,6 @@ try {
         await page.locator('form button[type="submit"]').click();
         assert.deepEqual((await creation).postDataJSON().modules, ['stripe', 'payment-paypal']);
         await page.goto('https://shop.test' + url);
-        await page.getByRole('button', { name: 'Gestisci moduli', exact: true }).click();
         await page.getByRole('checkbox', { name: /^PayPal/ }).check();
         await page.getByLabel('Configura durante l’allestimento').check();
         const normalHook = 'https://shop.test/api/payments/payment-paypal/webhook';
@@ -118,7 +117,7 @@ try {
         assert.equal(requests[0].stripe, undefined);
         assert.ok(await verify.evaluate((el) => el.parentElement.scrollWidth <= el.parentElement.clientWidth + 1));
         await page.getByRole('button', { name: 'Salva modifiche', exact: true }).click();
-        await page.getByText('Modifiche ai moduli salvate.').waitFor();
+        await page.getByText(/modifiche ai moduli salvate/).waitFor();
         assert.deepEqual(requests[1].modules, ['payment-paypal']);
         assert.deepEqual(requests[1].paypal, requests[0].paypal);
         assert.equal(await page.getByLabel('Client Secret').count(), 0);

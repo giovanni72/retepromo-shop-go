@@ -183,7 +183,7 @@ async function checkNetwork(width) {
     assert.equal(await page.locator('article:focus').getAttribute('id'), 'shop-' + stores[21].reference);
     assert.equal(new URL(page.url()).searchParams.get('negozio'), 'shop21.test');
     assert.deepEqual(errors, []);
-    await page.getByRole('tab', { name: /Backup/ }).click();
+    await page.getByRole('button', { name: 'Backup', exact: true }).click();
     await page.getByText('Verificato', { exact: true }).waitFor();
     await page.getByText('ID snapshot').click();
     await page.getByText('a'.repeat(64)).waitFor();

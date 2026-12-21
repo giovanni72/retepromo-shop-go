@@ -19,7 +19,7 @@ modulo di stampa nel centrale, consulta la [guida al configuratore](configurator
 4. Verifica dominio, DNS e HTTPS prima di usare i link. Verifica anche il trasporto SMTP del centrale. Trasmetti i codici manuali tramite un canale riservato.
 
 Il centrale risponde HTTP 202 e prepara il negozio in background. Il pannello
-mostra lo stato. Se chiudi la pagina, torna in **Negozi** e aggiorna l’elenco.
+mostra lo stato. Se chiudi la pagina, torna in **Negozi → Panoramica**.
 L’esito persiste nel registro. Il risultato con codice o password si ritira una
 volta entro cinque minuti, poi usa le azioni di accesso del negozio. Se il
 processo si interrompe, al riavvio la creazione risulta completata quando il

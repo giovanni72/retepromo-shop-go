@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
 import type { Store } from '../../composables/shopProvisioning';
 import Button from '../Button.vue';
@@ -39,9 +40,11 @@ async function save() {
             contract: form.value,
             renew: renew.value,
         });
+        logLine('ok', domain + ': contratto salvato');
         router.visit(window.location.pathname + window.location.search, { preserveScroll: true });
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'Salvataggio non riuscito.';
+        logLine('error', props.store.domain + ': ' + error.value);
     } finally {
         password.value = '';
         busy.value = false;

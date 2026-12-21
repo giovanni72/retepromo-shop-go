@@ -19,6 +19,8 @@ const outsideAdminLayout = [
 const moduleViews = ['Catalog/Customizations', 'Catalog/ProductCustomizations'];
 // Partials rendered inside another admin page.
 const partials = ['Taxes/TaxNav', 'Taxes/Zones', 'Taxes/Coverage'];
+// Full-height consoles carry their title in their own toolbar.
+const consoles = ['Shops'];
 
 function vueFiles(dir) {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -58,7 +60,9 @@ test('Standalone admin routes match the Inertia layout configuration', () => {
 
 test('Every admin page starts from PageHeader', () => {
     assert.deepEqual(
-        offenders(adminPages, ({ source }) => !source.includes('<PageHeader')),
+        offenders(adminPages, ({ name, source }) =>
+            consoles.includes(name) ? !source.includes('<h1') : !source.includes('<PageHeader'),
+        ),
         [],
     );
 });

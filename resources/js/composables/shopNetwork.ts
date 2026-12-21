@@ -40,6 +40,7 @@ export function fleetStatus(row: Pick<FleetRow, 'moving' | 'stale' | 'storefront
 
 export const shopTabs = ['panoramica', 'negozi', 'infrastruttura', 'spazio', 'backup', 'attivita'] as const;
 export type ShopTab = (typeof shopTabs)[number];
+export type ShopView = { id: ShopTab; label: string; error?: boolean; disabled?: boolean };
 
 const statuses: Record<Store['status'], string> = {
     setup: 'Da configurare',
@@ -48,23 +49,27 @@ const statuses: Record<Store['status'], string> = {
     unavailable: 'Non disponibile',
 };
 
-export type ShopsView = { tab: ShopTab; shop: string; section: string };
+export type ShopsView = { tab: ShopTab; shop: string; section: string; node: string };
 
 export function readShopsUrl(url: string): ShopsView {
     const query = new URL(url, 'http://localhost').searchParams;
     const tab = query.get('tab') as ShopTab | null;
     const shop = query.get('negozio') ?? '';
+    const node = shop ? '' : (query.get('nodo') ?? '');
     return {
-        tab: shop ? 'negozi' : tab && shopTabs.includes(tab) ? tab : 'panoramica',
+        tab: shop ? 'negozi' : node ? 'infrastruttura' : tab && shopTabs.includes(tab) ? tab : 'panoramica',
         shop,
         section: (shop && query.get('sezione')) || 'generale',
+        node,
     };
 }
 
 export function shopsUrl(path: string, view: ShopsView) {
     const query = new URLSearchParams();
     const shop = view.tab === 'negozi' ? view.shop : '';
-    if (view.tab !== 'panoramica' && !shop) query.set('tab', view.tab);
+    const node = view.tab === 'infrastruttura' ? view.node : '';
+    if (node) query.set('nodo', node);
+    else if (view.tab !== 'panoramica' && !shop) query.set('tab', view.tab);
     if (shop) query.set('negozio', shop);
     if (shop && view.section !== 'generale') query.set('sezione', view.section);
     const search = query.toString();
@@ -178,4 +183,47 @@ export function shopEntries(stores: Store[], rows: FleetRow[]): ShopEntry[] {
     const entries = rows.map((row) => fromRow(row, row.node === 'local' ? local.get(row.domain) : undefined));
     const listed = new Set(entries.map((entry) => entry.domain));
     return [...stores.filter((store) => !listed.has(store.domain)).map(fromStore), ...entries];
+}
+
+export function filterEntries(entries: ShopEntry[], filter: string, search: string, labels: Record<string, string>) {
+    const needle = search.trim().toLowerCase();
+    return entries.filter((entry) => {
+        if (filter === 'attention' && !entry.issues.some((issue) => issue.tone !== 'info')) return false;
+        if (filter === 'errors' && entry.tone !== 'error') return false;
+        if (filter === 'due' && !['Scaduto', 'In scadenza'].includes(entry.commercial)) return false;
+        if (filter.startsWith('status:') && entry.status !== filter.slice(7)) return false;
+        return [
+            entry.domain,
+            entry.name,
+            entry.email,
+            entry.plan,
+            entry.commercial,
+            entry.ends,
+            ...entry.modules.map((id) => labels[id] ?? id),
+            ...entry.issues.map((issue) => issue.text),
+        ]
+            .join(' ')
+            .toLowerCase()
+            .includes(needle);
+    });
+}
+
+export function groupByNode(entries: ShopEntry[], nodes: { id: string; name: string }[]) {
+    const groups = nodes.map((node) => ({ id: node.id, name: node.name, known: true, entries: [] as ShopEntry[] }));
+    for (const entry of entries) {
+        const id = entry.node || 'local';
+        let group = groups.find((item) => item.id === id);
+        if (!group) {
+            group = { id, name: id === 'local' ? 'Nodo locale' : id, known: false, entries: [] };
+            groups.push(group);
+        }
+        group.entries.push(entry);
+    }
+    return groups;
+}
+
+export function latestBackup(backups: (Backup & { domain: string })[], domain: string) {
+    return backups
+        .filter((backup) => backup.domain === domain && backup.finished && backupOutcome(backup) === 'ok')
+        .reduce<string>((last, { finished }) => (finished && finished > last ? finished : last), '');
 }

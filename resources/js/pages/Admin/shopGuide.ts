@@ -18,7 +18,7 @@ export const chapters: Chapter[] = [
                 title: 'Come leggere la Panoramica',
                 steps: [
                     'Il centrale coordina la rete. Ogni nodo è un server con un registro di negozi, database e file propri. Il gateway indirizza ogni dominio al nodo che lo serve.',
-                    'Apri Panoramica. Seleziona Negozi, Richiedono attenzione, Con errori o Contratti in scadenza per restringere l’elenco. Apri una segnalazione per raggiungere il dettaglio.',
+                    'Apri Panoramica. Seleziona Negozi, Richiedono attenzione, Con errori o Contratti in scadenza per filtrare i negozi nella colonna di sinistra. Apri una segnalazione per raggiungere il dettaglio.',
                     'Se il database centrale richiede interventi, controlla lo storico in Attività prima di creare negozi. Per una creazione in corso segui il dominio fino all’esito finale.',
                 ],
             },
@@ -26,8 +26,8 @@ export const chapters: Chapter[] = [
                 id: 'elenco',
                 title: 'Cercare un dominio, un cliente o un modulo',
                 steps: [
-                    'In Negozi cerca per dominio, cliente, piano o modulo. Combina i filtri di stato e VPS. Per ritrovare un negozio azzera i filtri e aggiorna l’elenco.',
-                    'Apri la scheda e controlla dominio, nodo e stato in Generale. Le azioni disponibili dipendono dallo stato del negozio e dalla sua posizione.',
+                    'Nella barra in alto cerca per nome, dominio, piano, modulo o problema e premi Invio per aprire il primo risultato. La colonna di sinistra raggruppa i negozi per nodo e li filtra per stato. Per ritrovare un negozio azzera ricerca e filtro.',
+                    'Apri il negozio e controlla dominio, stato e nodo. Ogni riga mostra il valore attuale e, accanto, il comando per modificarlo. L’esito compare in Output. Le azioni disponibili dipendono dallo stato del negozio e dalla sua posizione.',
                     'Se il dominio sembra duplicato, confronta l’assegnazione centrale con Domini sul nodo e i trasferimenti. Le copie inattive occupano spazio ma non rappresentano altri abbonamenti.',
                 ],
             },
@@ -36,7 +36,7 @@ export const chapters: Chapter[] = [
                 title: 'Verificare l’integrità della rete',
                 steps: [
                     'Seleziona Verifica integrità rete e leggi i risultati in Panoramica. Annota il dominio, il riferimento e la risorsa segnalata.',
-                    'Confronta registro, database e cartelle con le creazioni, eliminazioni e copie ancora in corso. Controlla separatamente i nodi remoti in Infrastruttura.',
+                    'Confronta registro, database e cartelle con le creazioni, eliminazioni e copie ancora in corso. Controlla separatamente i nodi remoti in Tutti i nodi.',
                     'Prima di intervenire salva una copia coordinata. Correggi la causa e ripeti la verifica. Evita di cancellare manualmente una risorsa apparentemente orfana.',
                 ],
             },
@@ -54,7 +54,7 @@ export const chapters: Chapter[] = [
                     'Prepara un dominio libero, DNS e certificato HTTPS. In una rete distribuita verifica la raggiungibilità di tutti gli agenti, anche se hai già scelto la destinazione.',
                     'Premi Nuovo negozio. Se compare Server di destinazione scegli un nodo operativo o Automatico. Il centrale valuta compatibilità, moduli e capacità e privilegia il rapporto più basso fra negozi previsti e limite.',
                     'Inserisci nome, dominio senza protocollo né percorso ed email del proprietario. Seleziona i moduli aggiuntivi. La vendita ordinaria funziona anche senza moduli. Puoi assegnare subito Stripe e PayPal e configurare le credenziali dopo la creazione.',
-                    'Scegli chi configura il negozio e conferma con la tua password centrale. Segui l’avanzamento in Negozi. Sul singolo nodo la preparazione prosegue in background.',
+                    'Scegli chi configura il negozio e conferma con la tua password centrale. Segui l’avanzamento in Panoramica → Creazioni recenti. Sul singolo nodo la preparazione prosegue in background.',
                     'Controlla stato, vetrina e pannello sul dominio assegnato. In caso di interruzione verifica registro e gateway prima di ripetere la creazione.',
                 ],
             },
@@ -63,7 +63,7 @@ export const chapters: Chapter[] = [
                 title: 'Lasciare la configurazione al cliente',
                 steps: [
                     'Scegli Il cliente e verifica l’email del proprietario. Il centrale invia il link monouso di 24 ore appena il negozio è pronto. Deseleziona la spunta per ricevere un codice manuale valido un’ora.',
-                    'In Assistenza e accessi verifica lo storico e reinvia se necessario. Ogni nuovo invito o codice annulla il precedente, anche se SMTP fallisce. In caso di errore verifica il trasporto email del centrale.',
+                    'Nella riga Proprietario apri Storico inviti e reinvia se necessario. Ogni nuovo invito o codice annulla il precedente, anche se SMTP fallisce. In caso di errore verifica il trasporto email del centrale.',
                     'Al primo accesso il proprietario può aprire Impostazioni negozio → Generale o esplorare il pannello. Da Primi passi apri ogni attività con le istruzioni. Dopo aver salvato, scegli Prosegui per passare alla prima attività incompleta. La guida controlla l’invio di prova ogni 5 secondi per 2 minuti. Se il Catalogo centrale è attivo, scegli un prodotto e premi «Importa in bozza». Puoi anche crearlo da zero. Riprendi la bozza più recente, controlla prezzo, classe fiscale e categoria, poi scegli Organizzazione → Stato → Pubblicato e salva. Il proprietario può nascondere la lista e riaprirla da Impostazioni negozio.',
                     'Aggiorna l’elenco e verifica il passaggio a Configurato. Controlla con il cliente che possa entrare dal proprio pannello.',
                 ],
@@ -101,7 +101,7 @@ export const chapters: Chapter[] = [
                 id: 'vetrina',
                 title: 'Sospendere la vetrina o attivare la manutenzione',
                 steps: [
-                    'Apri Vetrina. Scegli Sospesa per bloccare il pubblico oppure In manutenzione per invitare a riprovare dopo 10 minuti. Conferma con la password centrale.',
+                    'Nella riga Vetrina premi Cambia stato. Scegli Sospesa per bloccare il pubblico oppure In manutenzione per invitare a riprovare dopo 10 minuti. Conferma con la password centrale.',
                     'Verifica da una finestra privata la risposta HTTP 503. Le richieste già accolte possono terminare. Amministrazione, webhook Stripe e PayPal, scheduler e worker restano attivi.',
                     'Per riaprire scegli Aperta e verifica navigazione e carrello. Se un salvataggio segnala una modifica concorrente, ricarica prima di riprovare.',
                 ],
@@ -120,7 +120,7 @@ export const chapters: Chapter[] = [
                 id: 'moduli',
                 title: 'Attivare o rimuovere moduli e configurare Stripe e PayPal',
                 steps: [
-                    'Apri Moduli e azioni → Gestisci moduli. Confronta assegnazioni e disponibilità del pacchetto sul nodo. Se manca un modulo, verifica prima l’installazione nel centrale che ospita il negozio.',
+                    'Nella riga Moduli premi Gestisci moduli. Confronta assegnazioni e disponibilità del pacchetto sul nodo. Se manca un modulo, verifica prima l’installazione nel centrale che ospita il negozio.',
                     'Seleziona o deseleziona le funzioni. Rileggi Da attivare e Da disattivare, conferma e verifica lo storico delle variazioni. Usa Precedenti per le modifiche più vecchie.',
                     'Assegna Stripe e PayPal anche senza chiavi. Prima della consegna puoi scegliere Configura durante l’allestimento. Dopo la consegna solo il proprietario locale può collegare i conti con la sua password.',
                     'Nel negozio apri Vendite → Pagamenti. Per ogni provider copia il webhook e consulta gli eventi richiesti, verifica il conto, salva le chiavi e attiva separatamente il metodo. Gli ambienti di prova simulano gli incassi.',
@@ -132,7 +132,7 @@ export const chapters: Chapter[] = [
                 id: 'remoto',
                 title: 'Gestire un negozio remoto',
                 steps: [
-                    'Apri il dominio dall’elenco globale. Controlla nodo assegnato e data della sonda. Conferma ogni comando remoto con la password del proprietario centrale.',
+                    'Apri il dominio dalla colonna di sinistra, sotto il suo nodo. Controlla nodo assegnato e data della sonda. Conferma ogni comando remoto con la password del proprietario centrale.',
                     'Verifica i servizi e consulta attività e migrazioni. Secondo lo stato puoi cambiare vetrina, contratto e quota, gestire moduli disponibili, assistenza, codici di setup o consegna, riavvio e backup completo.',
                     'Le chiavi inserite dal proprietario restano sul nodo di destinazione. Se la risposta si interrompe, controlla lo storico remoto prima di ripetere il comando.',
                 ],
@@ -141,8 +141,8 @@ export const chapters: Chapter[] = [
                 id: 'riavvio',
                 title: 'Diagnosticare un negozio non disponibile e riavviarlo',
                 steps: [
-                    'In Generale controlla servizi e stato. In Database verifica la versione rispetto al traguardo e apri Storico aggiornamenti. Controlla credenziali, accesso a PostgreSQL, media e spazio libero.',
-                    'Correggi la causa. Avvisa il cliente e scegli Riavvia negozio in Moduli e azioni. Controlla il dominio e conferma la password. Il fermo riguarda il singolo negozio.',
+                    'Premi Verifica servizi e controlla lo stato. Nella riga Database verifica la versione rispetto al traguardo e apri Storico aggiornamenti. Controlla credenziali, accesso a PostgreSQL, media e spazio libero.',
+                    'Correggi la causa. Avvisa il cliente e premi Riavvia negozio in alto. Controlla il dominio e conferma la password. Il fermo riguarda il singolo negozio.',
                     'Ricontrolla servizi, accesso amministrativo e vetrina. Se il problema persiste, confronta Attività con il journal del nodo senza avviare altri riavvii.',
                 ],
             },
@@ -184,7 +184,7 @@ export const chapters: Chapter[] = [
                     'Sul nuovo VPS imposta SHOPS_NODE_AGENT=true e installa shop-node dalla stessa versione dei sorgenti. Verifica che il servizio crei control.sock nella directory privata SHOPS_ROOT.',
                     'Crea una chiave dedicata sul coordinatore. Sul VPS anteponi alla chiave pubblica in authorized_keys la restrizione di comando dell’esempio. Adatta i due percorsi. Limita l’accesso al pannello tecnico remoto.',
                     'Sul coordinatore verifica l’impronta host per un canale indipendente. Configura l’alias SSH vps-02 per l’utente del servizio con IdentityFile dedicato, IdentitiesOnly yes e multiplexing disabilitato.',
-                    'Aggiungi l’alias a SHOPS_NODE_ALIASES conservando gli altri nodi. Configura il gateway sul coordinatore, riavvia i servizi interessati e verifica la prima sonda in Infrastruttura.',
+                    'Aggiungi l’alias a SHOPS_NODE_ALIASES conservando gli altri nodi. Configura il gateway sul coordinatore, riavvia i servizi interessati e verifica la prima sonda in Tutti i nodi.',
                 ],
                 example:
                     'go build -o /srv/retepromo/bin/shop-node ./cmd/shop-node\n\n# Prefisso della chiave pubblica sul VPS\nrestrict,command="/srv/retepromo/bin/shop-node /srv/retepromo/shops/control.sock"\n\n# Solo sul coordinatore\nSHOPS_NODE_ALIASES=\'["vps-02"]\'',
@@ -207,7 +207,7 @@ export const chapters: Chapter[] = [
                 id: 'collaudo',
                 title: 'Collaudare il nuovo nodo prima di assegnare clienti',
                 steps: [
-                    'In Infrastruttura premi Aggiorna. Verifica stato, ultima sonda, release, domini, spazio, limiti e presenza dei moduli. Il coordinatore interroga i nodi ogni 30 secondi. Dopo 90 secondi i dati sono indicativi.',
+                    'In Tutti i nodi premi Aggiorna. Verifica stato, ultima sonda, release, domini, spazio, limiti e presenza dei moduli. Il coordinatore interroga i nodi ogni 30 secondi. Dopo 90 secondi i dati sono indicativi.',
                     'Se il nodo è irraggiungibile controlla alias SSH con l’utente del servizio, impronta host, restrizione della chiave, socket e journal. Per errori del gateway verifica indirizzo privato, SNI, certificato e ricaricamento.',
                     'Crea un negozio di prova scegliendo esplicitamente il VPS. Verifica setup, accesso, media, vetrina e backup. Verifica il ripristino in ambiente isolato e attiva le sonde prima di aprire ai clienti.',
                 ],
@@ -223,7 +223,7 @@ export const chapters: Chapter[] = [
                 id: 'capacita',
                 title: 'Leggere le risorse e impostare limiti e canoni',
                 steps: [
-                    'In Infrastruttura confronta CPU, RAM, spazio disco, storico e avvisi. Cambia intervallo per distinguere un picco da una crescita continua. Un trattino indica una misura assente.',
+                    'In Tutti i nodi confronta CPU, RAM, spazio disco, storico e avvisi. Cambia intervallo per distinguere un picco da una crescita continua. Un trattino indica una misura assente.',
                     'In Impostazioni inserisci il canone mensile in centesimi. Per 25 euro inserisci 2500. Il totale somma i canoni registrati. In svuotamento esclude nuove assegnazioni e lascia attivi i negozi presenti.',
                     'Sul VPS dimensiona SHOPS_MAX_STORES, SHOPS_MEMORY_BUDGET_MIB e SHOPS_CPU_BUDGET. Usa limiti positivi confrontabili per la selezione automatica. Zero negozi come limite equivale a nessun tetto numerico.',
                     'Con SHOPS_DB_BUDGET=auto i pool possono impegnare il 75% delle connessioni PostgreSQL non riservate. Verifica i massimi in SHOPS_RUNTIME e il riepilogo SaaS database pools nel journal. Lascia margine ai servizi esterni.',
@@ -233,7 +233,7 @@ export const chapters: Chapter[] = [
                 id: 'trasferimento',
                 title: 'Trasferire un negozio su un altro VPS',
                 steps: [
-                    'Apri Domini sul nodo → Trasferisci oppure Prepara trasferimento dalla redistribuzione suggerita. La proposta considera svuotamento, avvisi e bilanciamento. Controlla la destinazione prima di confermare.',
+                    'Apri il negozio e premi Trasferisci nella riga Nodo, oppure Prepara trasferimento dalla redistribuzione suggerita. La proposta considera svuotamento, avvisi e bilanciamento. Controlla la destinazione prima di confermare.',
                     'Concorda un fermo, salva una copia indipendente e controlla pagamenti, importazioni e code. Verifica release, moduli, TLS e spazio su origine, coordinatore e destinazione. La stima esclude archivio condiviso e file temporanei.',
                     'Scegli il VPS di arrivo e conferma con la password del proprietario. Segui fase, durata e dimensioni. Il trasferimento continua anche se chiudi il browser. Evita aggiornamenti durante la copia.',
                     'Il gateway cambia prima dell’apertura della destinazione. Verifica assegnazione, generazione, ordini, immagini, pannello e vetrina. Aggiorna le sonde dirette. L’origine resta disattivata.',
@@ -243,7 +243,7 @@ export const chapters: Chapter[] = [
                 id: 'ripresa',
                 title: 'Riprendere un trasferimento o rientrare sul vecchio nodo',
                 steps: [
-                    'In Infrastruttura premi Aggiorna. Leggi ultima fase ed errore. Dopo il riavvio del coordinatore le operazioni incomplete restano sospese.',
+                    'In Tutti i nodi premi Aggiorna. Leggi ultima fase ed errore. Dopo il riavvio del coordinatore le operazioni incomplete restano sospese.',
                     'Controlla entrambi i registri, spazio, agenti, certificati e mappa del gateway. Correggi la causa e scegli Riprendi sulla stessa operazione. Evita di attivare manualmente due copie.',
                     'Se devi tornare indietro dopo il completamento, trasferisci dal nodo ora attivo verso il precedente. Così porti con te anche gli ordini successivi al passaggio.',
                 ],
@@ -270,7 +270,7 @@ export const chapters: Chapter[] = [
                 title: 'Calcolare i consumi e modificare la quota media',
                 steps: [
                     'In Spazio media premi Aggiorna consumi. Cerca il negozio e filtra Dal 90% in su, Non disponibili o Senza limite. Il riepilogo riguarda i negozi locali. Per i remoti consulta il nodo di competenza.',
-                    'Apri Contratto e usa Calcola spazio media. Sono inclusi file privati, copie, formati generati e cestino. Le immagini condivise del catalogo centrale sono escluse.',
+                    'Nella riga Piano apri Contratto e quota e usa Calcola spazio media. Sono inclusi file privati, copie, formati generati e cestino. Le immagini condivise del catalogo centrale sono escluse.',
                     'Inserisci la quota in MiB e conferma. Per 1 GiB indica 1024, per nessun limite indica 0. La quota vale dal salvataggio. Se è esaurita libera spazio o aumentala, poi aggiorna i consumi.',
                 ],
             },
@@ -278,7 +278,7 @@ export const chapters: Chapter[] = [
                 id: 'backup-manuale',
                 title: 'Creare un backup completo e ripristinare un negozio',
                 steps: [
-                    'Concorda una breve indisponibilità. In Backup → Backup e ripristino manuale scegli Backup completo, seleziona il negozio locale e conferma con la password centrale. Per un remoto avvia il backup dalla sua scheda.',
+                    'Concorda una breve indisponibilità. In Backup → Backup e ripristino manuale scegli Backup completo, seleziona il negozio locale e conferma con la password centrale. Puoi partire anche da Crea backup nel negozio, unica via per i remoti.',
                     'Verifica la ripartenza e annota il nome della copia nello storico. Custodisci l’archivio e le chiavi separatamente. Una voce nello storico da sola non garantisce che la copia sia recuperabile.',
                     'Per recuperare un negozio eliminato verifica che il dominio originale sia libero. Confronta la data della copia con ordini, incassi e code. Seleziona Ripristino e indica dominio e nome completo dell’archivio in deleted-backups.',
                     'Conferma Ripristina negozio. Verifica subito la modalità della vetrina salvata, accessi, contratto, media, moduli e pagamenti. Riconcilia le operazioni successive alla copia prima di ripetere invii o addebiti.',
@@ -300,9 +300,9 @@ export const chapters: Chapter[] = [
                 id: 'eliminazione',
                 title: 'Eliminare un negozio e completare una rimozione interrotta',
                 steps: [
-                    'In Moduli e azioni scegli Elimina negozio. Verifica cliente, dominio e disponibilità di una copia indipendente. Completo comprende database, configurazione, media privati e immagini condivise associate.',
+                    'In fondo al negozio, alla riga Eliminazione, scegli Elimina negozio. Verifica cliente, dominio e disponibilità di una copia indipendente. Completo comprende database, configurazione, media privati e immagini condivise associate.',
                     'Solo database esclude i file. Nessun backup elimina senza creare una copia. Digita il dominio esatto, inserisci la password del proprietario e controlla la dicitura del pulsante prima di confermare.',
-                    'Conserva il nome dell’archivio. Se la rimozione resta in sospeso apri Moduli ed eliminazione, verifica quale copia è stata già prodotta e scegli Completa eliminazione.',
+                    'Conserva il nome dell’archivio. Se la rimozione resta in sospeso apri il negozio, scegli Completa eliminazione e verifica quale copia è stata già prodotta.',
                 ],
                 note: 'La rimozione cancella database e file privati. Le immagini condivise restano nel catalogo.',
             },
@@ -337,7 +337,7 @@ export const chapters: Chapter[] = [
                 steps: [
                     'Su ogni VPS installa scripts/monitor_fleet.py in ~/.local/share/rp-shop/bin e le unità scripts/rp-monitor.* in ~/.config/systemd/user. Prepara monitor.json privato nella radice rp-shop con identificatore del nodo, sonde pubbliche e dirette.',
                     'Configura il canale in monitor.env con permessi 0600. Per SMTP usa SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_FROM e MAIL_TO con TLS implicito. Abilita il timer e controlla il journal.',
-                    'Confronta monitor-state.json con Infrastruttura. Verifica latenza, certificati, code, errori dei lavori, spazio, connessioni e copie. Con vault attivo controlla verifiche recenti entro 2, 7 e 26 ore per registro, database e completo.',
+                    'Confronta monitor-state.json con Tutti i nodi. Verifica latenza, certificati, code, errori dei lavori, spazio, connessioni e copie. Con vault attivo controlla verifiche recenti entro 2, 7 e 26 ore per registro, database e completo.',
                     'Dopo la correzione verifica la notifica di rientro e la risposta di ogni dominio interessato. Se il gateway risponde ma il nodo diretto fallisce, controlla anche che la sonda punti alla destinazione attuale.',
                 ],
                 example:

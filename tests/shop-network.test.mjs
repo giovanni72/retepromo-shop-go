@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     backupOutcome,
+    filterEntries,
+    groupByNode,
+    latestBackup,
     nodeIssues,
     readShopsUrl,
     shopEntries,
@@ -43,19 +46,39 @@ const row = (patch = {}) => ({
 });
 
 test('La scheda e il negozio scelti si leggono e si scrivono nell’indirizzo', () => {
-    assert.deepEqual(readShopsUrl('/admin/shops'), { tab: 'panoramica', shop: '', section: 'generale' });
-    assert.deepEqual(readShopsUrl('/admin/shops?tab=backup'), { tab: 'backup', shop: '', section: 'generale' });
+    assert.deepEqual(readShopsUrl('/admin/shops'), { tab: 'panoramica', shop: '', section: 'generale', node: '' });
+    assert.deepEqual(readShopsUrl('/admin/shops?tab=backup'), {
+        tab: 'backup',
+        shop: '',
+        section: 'generale',
+        node: '',
+    });
     assert.deepEqual(readShopsUrl('/admin/shops?tab=sconosciuta'), {
         tab: 'panoramica',
         shop: '',
         section: 'generale',
+        node: '',
     });
     assert.deepEqual(readShopsUrl('/admin/shops?negozio=uno.test&sezione=database'), {
         tab: 'negozi',
         shop: 'uno.test',
         section: 'database',
+        node: '',
     });
-    assert.equal(shopsUrl('/admin/shops', { tab: 'panoramica', shop: '', section: 'generale' }), '/admin/shops');
+    assert.deepEqual(readShopsUrl('/admin/shops?nodo=rp-node2'), {
+        tab: 'infrastruttura',
+        shop: '',
+        section: 'generale',
+        node: 'rp-node2',
+    });
+    assert.equal(
+        shopsUrl('/admin/shops', { tab: 'infrastruttura', shop: '', section: 'generale', node: 'rp-node2' }),
+        '/admin/shops?nodo=rp-node2',
+    );
+    assert.equal(
+        shopsUrl('/admin/shops', { tab: 'panoramica', shop: '', section: 'generale', node: '' }),
+        '/admin/shops',
+    );
     assert.equal(
         shopsUrl('/admin/shops', { tab: 'infrastruttura', shop: 'uno.test', section: 'database' }),
         '/admin/shops?tab=infrastruttura',
@@ -118,4 +141,50 @@ test('Nodi e backup segnalano solo i problemi reali', () => {
         ),
         ['warning', 'error'],
     );
+});
+
+test('Ricerca e filtri dell’albero considerano anche moduli e problemi', () => {
+    const entries = shopEntries(
+        [store({ modules: ['stripe'] }), store({ domain: 'tre.test', name: 'Tre', smtpReady: false })],
+        [row({ commercial: 'Scaduto' })],
+    );
+    const domains = (filter, search = '') =>
+        filterEntries(entries, filter, search, { stripe: 'Carte' }).map((entry) => entry.domain);
+    assert.deepEqual(domains(''), ['uno.test', 'tre.test', 'due.test']);
+    assert.deepEqual(domains('attention'), ['tre.test', 'due.test']);
+    assert.deepEqual(domains('errors'), ['due.test']);
+    assert.deepEqual(domains('due'), ['due.test']);
+    assert.deepEqual(domains('status:Attivo'), ['due.test']);
+    assert.deepEqual(domains('', ' CARTE '), ['uno.test']);
+    assert.deepEqual(domains('', 'invio email'), ['tre.test']);
+});
+
+test('L’albero raggruppa i negozi per nodo e conserva quelli di nodi sconosciuti', () => {
+    const entries = shopEntries([store()], [row(), row({ domain: 'perso.test', node: 'rimosso' })]);
+    const nodes = [
+        { id: 'local', name: 'Centrale' },
+        { id: 'rp-node2', name: 'Secondo' },
+        { id: 'vuoto', name: 'Vuoto' },
+    ];
+    assert.deepEqual(
+        groupByNode(entries, nodes).map((group) => [group.name, group.known, group.entries.map((e) => e.domain)]),
+        [
+            ['Centrale', true, ['uno.test']],
+            ['Secondo', true, ['due.test']],
+            ['Vuoto', true, []],
+            ['rimosso', false, ['perso.test']],
+        ],
+    );
+});
+
+test('L’ultimo backup considera solo le copie verificate del negozio', () => {
+    const copy = (domain, finished, verified = finished) => ({ domain, kind: 'full', finished, verified });
+    const backups = [
+        copy('uno.test', '2026-12-19T02:00:00Z'),
+        copy('uno.test', '2026-12-20T02:00:00Z'),
+        copy('uno.test', '2026-12-21T02:00:00Z', null),
+        copy('due.test', '2026-12-22T02:00:00Z'),
+    ];
+    assert.equal(latestBackup(backups, 'uno.test'), '2026-12-20T02:00:00Z');
+    assert.equal(latestBackup(backups, 'tre.test'), '');
 });

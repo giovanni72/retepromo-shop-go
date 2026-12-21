@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import type { Store } from '../../composables/shopProvisioning';
+import { logLine } from '../../composables/shopConsole';
 import Button from '../Button.vue';
 const props = defineProps<{ store: Store }>();
 const emit = defineEmits<{ changed: [Store['storefront']] }>();
@@ -23,9 +24,11 @@ async function save() {
             next: next.value || 'online',
             password: password.value,
         });
+        logLine('ok', domain + ': vetrina ' + labels[result.storefront].toLowerCase());
         emit('changed', result.storefront);
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+        logLine('error', props.store.domain + ': ' + error.value);
     } finally {
         password.value = '';
         busy.value = false;

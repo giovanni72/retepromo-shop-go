@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
 import type { Store } from '../../composables/shopProvisioning';
 import Icon from '../Icon.vue';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import { router } from '@inertiajs/vue3';
-const props = defineProps<{ stores: Store[] }>();
+const props = defineProps<{ stores: Store[]; preferred?: string }>();
 const available = computed(() => props.stores.filter((s) => !s.removal && s.status !== 'unavailable'));
 const reference = ref<string>();
 const store = computed(() => available.value.find((s) => s.reference === reference.value));
@@ -16,6 +17,15 @@ const password = ref('');
 const restore = ref(false);
 const busy = ref(false);
 const notice = ref('');
+watch(
+    () => props.preferred,
+    (value) => {
+        if (!value) return;
+        restore.value = false;
+        reference.value = value;
+    },
+    { immediate: true },
+);
 async function save() {
     if (busy.value || (!restore.value && !store.value)) return;
     busy.value = true;
@@ -31,9 +41,11 @@ async function save() {
         notice.value = restore.value
             ? 'Negozio ripristinato.'
             : 'Copia completata in deleted-backups/' + result.archive;
+        logLine('ok', notice.value);
         if (restore.value) router.visit(window.location.pathname + window.location.search);
     } catch (e) {
         notice.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+        logLine('error', 'backup: ' + notice.value);
     } finally {
         busy.value = false;
         password.value = '';

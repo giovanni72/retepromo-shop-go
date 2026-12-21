@@ -3,6 +3,7 @@ import PayPalSettings from './PayPalSettings.vue';
 import Alert from '../Alert.vue';
 import { computed, ref, watch } from 'vue';
 import Button from '../Button.vue';
+import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
 
 type State = {
@@ -24,14 +25,14 @@ type Change = {
     credentialsChanged: boolean;
 };
 const props = defineProps<{
+    action: 'modules' | 'deletions';
     store: State & { url: string; domain: string; reference: string; removal?: string; status: string };
     available: string[];
     labels: Record<string, string>;
 }>();
-const emit = defineEmits<{ assigned: [State]; removed: [string] }>();
+const emit = defineEmits<{ assigned: [State]; removed: [string]; close: [] }>();
 const options = computed(() => [...new Set([...Object.keys(props.labels), ...props.store.modules])]);
-const action = ref<'modules' | 'deletions'>();
-const selected = ref<string[]>([]);
+const selected = ref([...props.store.modules]);
 const add = computed(() => selected.value.filter((id) => !props.store.modules.includes(id)));
 const remove = computed(() => props.store.modules.filter((id) => !selected.value.includes(id)));
 function moduleStatus(id: string) {
@@ -120,43 +121,31 @@ async function loadHistory(before = 0) {
         busy.value = false;
     }
 }
-function edit() {
-    selected.value = [...props.store.modules];
-    action.value = 'modules';
-}
 const backup = ref('full');
 const confirmation = ref('');
 const password = ref('');
 const error = ref('');
 const busy = ref(false);
-const notice = ref('');
 const choices = [
     ['full', 'Completo', 'Database, configurazione del negozio, media privati e immagini condivise associate.'],
     ['database', 'Solo database', 'Conserva i dati senza i file del sito.'],
     ['none', 'Nessun backup', 'Elimina definitivamente il negozio senza creare una copia.'],
 ];
 function close() {
-    action.value = undefined;
-    selected.value = [];
     keys.value = emptyKeys();
     assist.value = false;
     rotate.value = false;
-    showHistory.value = false;
-    history.value = [];
-    backup.value = 'full';
-    confirmation.value = '';
     password.value = '';
-    error.value = '';
+    emit('close');
 }
 async function submit() {
-    if (!action.value || busy.value || (action.value === 'modules' && (!keysReady.value || !paypalReady.value))) return;
+    if (busy.value || (props.action === 'modules' && (!keysReady.value || !paypalReady.value))) return;
     busy.value = true;
     error.value = '';
-    notice.value = '';
     const { domain, reference, removal } = props.store;
     const base = { domain, reference, password: password.value };
     try {
-        if (action.value === 'modules') {
+        if (props.action === 'modules') {
             const response = await jsonRequest<State>('/admin/shops/modules', 'post', {
                 ...base,
                 modules: add.value,
@@ -166,10 +155,14 @@ async function submit() {
                 paypal: paypalSettings.value?.credentials,
             });
             emit('assigned', response);
-            notice.value =
-                props.store.status === 'unavailable'
-                    ? 'Moduli assegnati. Saranno attivi al prossimo avvio del negozio.'
-                    : 'Modifiche ai moduli salvate.';
+            logLine(
+                'ok',
+                domain +
+                    ': ' +
+                    (props.store.status === 'unavailable'
+                        ? 'moduli assegnati, attivi al prossimo avvio'
+                        : 'modifiche ai moduli salvate'),
+            );
         } else {
             const result = await jsonRequest<{ backup: string }>('/admin/shops/deletions', 'post', {
                 ...base,
@@ -181,6 +174,7 @@ async function submit() {
         close();
     } catch (e) {
         error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+        logLine('error', domain + ': ' + error.value);
     } finally {
         busy.value = false;
         password.value = '';
@@ -190,20 +184,7 @@ async function submit() {
 </script>
 <template>
     <div class="grid w-full min-w-0 gap-2 text-sm">
-        <Alert v-if="notice && !action" tone="success">{{ notice }}</Alert>
-        <div v-if="!action" class="flex flex-wrap items-center gap-2">
-            <slot />
-            <Button v-if="!store.removal" size="sm" variant="secondary" @click="edit">Gestisci moduli</Button>
-            <Button size="sm" variant="danger-text" class="min-h-8 sm:ml-auto" @click="action = 'deletions'">{{
-                store.removal ? 'Completa eliminazione' : 'Elimina negozio'
-            }}</Button>
-        </div>
-        <form
-            v-else
-            class="grid min-w-0 gap-3 rounded-xl border p-4"
-            :class="action === 'deletions' ? 'border-red-200 bg-red-50' : 'border-zinc-200'"
-            @submit.prevent="submit"
-        >
+        <form class="grid min-w-0 gap-3" @submit.prevent="submit">
             <fieldset v-if="action === 'modules'" class="grid min-w-0 gap-3" :disabled="busy">
                 <legend class="mb-2 break-all font-semibold">Moduli di {{ store.domain }}</legend>
                 <p v-if="store.stripePackageBlocked" class="text-red-700">
