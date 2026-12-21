@@ -43,6 +43,9 @@ func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 	if !ok || !strings.Contains(rules, "background-color:#edf1f7!important") || strings.Count(draft["html"], "#edf1f7") != 1 {
 		t.Fatal("lo sfondo esterno deve essere applicato solo su desktop")
 	}
+	if !strings.Contains(rules, ".art{width:174px!important}") || !strings.Contains(draft["html"], ".art{width:88px!important}") {
+		t.Fatal("larghezza illustrazione desktop o mobile mancante")
+	}
 	if draft["logo_width"] != "160" {
 		t.Fatal("logo piccolo ingrandito o assente")
 	}
