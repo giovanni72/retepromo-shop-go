@@ -64,6 +64,7 @@ export const chapters: Chapter[] = [
                 steps: [
                     'Scegli Il cliente e verifica l’email del proprietario. Il centrale invia il link monouso di 24 ore appena il negozio è pronto. Deseleziona la spunta per ricevere un codice manuale valido un’ora.',
                     'In Assistenza e accessi verifica lo storico e reinvia se necessario. Ogni nuovo invito o codice annulla il precedente, anche se SMTP fallisce. In caso di errore verifica il trasporto email del centrale.',
+                    'Al primo accesso il proprietario può aprire Impostazioni negozio → Generale o esplorare il pannello. La dashboard mostra Primi passi. Il proprietario può nascondere la lista e riaprirla da Impostazioni negozio.',
                     'Aggiorna l’elenco e verifica il passaggio a Configurato. Controlla con il cliente che possa entrare dal proprio pannello.',
                 ],
             },
@@ -75,6 +76,7 @@ export const chapters: Chapter[] = [
                     'Apri il pannello con email e password iniziale. La password si nasconde dopo un minuto. Le nuove credenziali iniziali durano al massimo 24 ore.',
                     'Per un negozio locale Da consegnare usa Mostra credenziali e conferma la tua identità. Se occorre sostituire la password, la vecchia smette di funzionare. Il codice di consegna resta valido.',
                     'Alla creazione il cliente non riceve email. A negozio pronto scegli Consegna al cliente. Conferma l’invio del link di 24 ore o deselezionalo per comunicare in privato il codice di 30 minuti. Ogni nuovo invito o codice sostituisce il precedente.',
+                    'Il benvenuto compare solo al cliente dopo la consegna. Primi passi riconosce le impostazioni già presenti. I prodotti demo non contano come primo prodotto.',
                     'Quando il cliente sceglie la password, l’accesso iniziale termina. Verifica lo stato Configurato. Per interventi successivi usa l’assistenza.',
                 ],
             },

@@ -22,6 +22,13 @@ declare module '@inertiajs/core' {
             centralCatalogEnabled?: boolean;
             koalaEnabled?: boolean;
             managedShop?: boolean;
+            firstSteps?: {
+                assisted: boolean;
+                welcomed: boolean;
+                hidden: boolean;
+                logoSkipped: boolean;
+                taxesVerified: boolean;
+            };
             shopNetwork?: boolean;
             centralSite?: string;
             catalogOperator?: { name: string; panel: string; canEdit: boolean };

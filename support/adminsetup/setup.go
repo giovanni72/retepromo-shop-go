@@ -46,6 +46,7 @@ type Owner struct {
 }
 
 type Installation struct {
+	Managed, Assisted bool
 	Owner
 	StoreName string
 	Languages shoplocale.Languages
@@ -112,7 +113,8 @@ func Complete(ctx context.Context, code string, input Installation) (err error) 
 		if current.TokenDigest == nil || subtle.ConstantTimeCompare([]byte(*current.TokenDigest), []byte(digest(code))) != 1 {
 			return ErrCode
 		}
-		if err := createOwner(ctx, input.Owner); err != nil {
+		ownerID, err := createOwner(ctx, input.Owner)
+		if err != nil {
 			return err
 		}
 		if err := saveStore(ctx, input); err != nil {
@@ -120,6 +122,18 @@ func Complete(ctx context.Context, code string, input Installation) (err error) 
 		}
 		if input.Demo {
 			if err := installDemo(ctx, &assets); err != nil {
+				return err
+			}
+		}
+		if input.Managed {
+			var demoThrough int64
+			if input.Demo {
+				demoThrough, err = db.Table("catalog_products").OrderByDesc("id").Value[int64](ctx, "id")
+				if err != nil {
+					return err
+				}
+			}
+			if err := db.Table("shop_first_steps").Insert(ctx, db.Values{"owner_id": ownerID, "assisted": input.Assisted, "demo_through": demoThrough}); err != nil {
 				return err
 			}
 		}
@@ -136,7 +150,7 @@ func CreateOwnerFromConsole(ctx context.Context, owner Owner) error {
 		if _, err := stateTable.LockForUpdate().First[state](ctx); err != nil {
 			return err
 		}
-		if err := createOwner(ctx, owner); err != nil {
+		if _, err := createOwner(ctx, owner); err != nil {
 			return err
 		}
 		return closeSetup(ctx)
@@ -171,18 +185,18 @@ func closeSetup(ctx context.Context) error {
 	return err
 }
 
-func createOwner(ctx context.Context, owner Owner) error {
+func createOwner(ctx context.Context, owner Owner) (int64, error) {
 	password, err := hash.Make(ctx, owner.Password)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	user := models.User{Name: owner.Name, Email: owner.Email, Password: password, IsAdmin: true,
 		AdminRoleID: new(models.OwnerRoleID), AdminActive: true, AdminLocale: owner.Locale}
-	if err := model.Create(ctx, &user); db.IsUniqueViolation(err) {
-		return ErrEmail
-	} else {
-		return err
+	err = model.Create(ctx, &user)
+	if db.IsUniqueViolation(err) {
+		return 0, ErrEmail
 	}
+	return user.ID, err
 }
 
 func saveStore(ctx context.Context, input Installation) error {

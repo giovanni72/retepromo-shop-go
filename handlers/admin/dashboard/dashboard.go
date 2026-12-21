@@ -18,6 +18,13 @@ import (
 func Show(r *web.Request) *web.Response {
 	actor := adminaccess.Current(r)
 	props := inertia.Props{}
+	steps, err := services.LoadFirstSteps(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if steps != nil && (!steps.Hidden || r.URL.Query().Get("first_steps") == "1") {
+		props["setupProgress"] = inertia.Lazy(func(ctx context.Context) (progress, error) { return loadProgress(ctx, steps.DemoThrough) })
+	}
 	if services.From(r).Managed && (actor.Has(adminaccess.OverviewRead) || actor.Has(adminaccess.MediaRead)) {
 		props["mediaSpace"] = inertia.Defer(func(ctx context.Context) (*media.Space, error) {
 			space, err := media.MediaSpace(ctx)

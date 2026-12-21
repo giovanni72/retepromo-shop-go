@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch, watchEffect } from 'vue';
 
+import ShopWelcome from '../components/admin/ShopWelcome.vue';
 import AppLogo from '../components/AppLogo.vue';
 import AuthForm from '../components/AuthForm.vue';
 import AdminNavItems from '../components/admin/AdminNavItems.vue';
@@ -487,6 +488,7 @@ watch(
 
             <main class="admin-content admin-gutter flex w-full min-w-0 grow flex-col gap-6 py-4 sm:py-6 lg:py-8">
                 <Toaster />
+                <ShopWelcome v-if="page.props.firstSteps" />
                 <div :lang="contentLanguage" class="contents">
                     <slot />
                 </div>

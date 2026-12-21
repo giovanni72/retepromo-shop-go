@@ -275,6 +275,15 @@ func AdminOptions() laravel.Options {
 			props["centralCatalogEnabled"] = svc.CentralEnabled()
 			props["koalaEnabled"] = svc.Koala.ModuleEnabled()
 			props["managedShop"] = svc.Managed
+			if svc.Managed {
+				steps, err := services.LoadFirstSteps(r)
+				if err != nil {
+					return nil, err
+				}
+				if steps != nil {
+					props["firstSteps"] = steps
+				}
+			}
 			props["shopNetwork"] = svc.Network != nil && *user.AdminRoleID == models.OwnerRoleID
 			if _, ok := adminaccess.CurrentSupport(r); ok {
 				props["supportShop"] = svc.StoreName

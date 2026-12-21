@@ -59,6 +59,14 @@ indicata dal centrale e resta nascosta nella pagina pubblica. Puoi rigenerare il
 Lo stato **Non disponibile** indica un problema di inizializzazione. Verifica
 servizio, credenziali, database e media del negozio prima di riavviare.
 
+## Primo accesso e Primi passi
+
+Nei negozi che completano il setup dopo l’aggiornamento, il primo proprietario riceve un invito a visitare **Impostazioni negozio → Generale**. Nel percorso assistito il messaggio compare solo dopo la consegna. Collaboratori e sessioni di assistenza non vedono il percorso. I negozi già configurati non ricevono il messaggio.
+
+**Primi passi** nella dashboard mostra otto attività. La creazione è già completata. Per i contatti servono nome del negozio, ragione sociale ed email. Il proprietario può saltare il logo e confermare la verifica fiscale. Il controllo email cerca un test SMTP riuscito con la configurazione corrente. Spedizioni e pagamenti devono coprire almeno un paese comune abilitato. Il primo prodotto pubblicato esclude il catalogo dimostrativo iniziale.
+
+Il riquadro scompare quando tutte le attività risultano completate o saltate. **Nascondi suggerimenti** vale anche sugli altri dispositivi. Da **Impostazioni negozio → Primi passi** puoi rivedere la lista, ripristinare il logo saltato, riaprire la verifica fiscale e mostrare di nuovo le attività in dashboard. Il percorso non blocca le vendite.
+
 ## Entrare in assistenza
 
 In **Negozi**, il proprietario del centrale può scegliere **Entra in assistenza**

@@ -110,7 +110,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	input.Owner.Locale = adminaccess.Locale(r)
 	err = adminsetup.Complete(r, input.Token, adminsetup.Installation{
-		Owner: input.Owner, StoreName: input.StoreName, Languages: languages, Demo: input.Demo,
+		Managed: services.From(r).Managed, Owner: input.Owner, StoreName: input.StoreName, Languages: languages, Demo: input.Demo,
 	})
 	switch {
 	case errors.Is(err, adminsetup.ErrClosed):

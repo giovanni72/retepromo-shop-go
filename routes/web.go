@@ -146,6 +146,7 @@ func AdminEndpoints(route *routing.Router) {
 				route.Post("/shops/setup-codes", shops.SetupCodes{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-setup-code"))
 			})
 			route.Get("/", dashboard.Show).Name("dashboard")
+			route.Post("/first-steps", dashboard.FirstSteps{}.Store).Middleware(owner)
 			accountCredentials := middleware.ThrottlePerMinute(6).WithBucket("admin-account-credentials")
 			route.Get("/account", accounts.Edit).Name("account")
 			route.Put("/account", accounts.Update).Middleware(accountCredentials)

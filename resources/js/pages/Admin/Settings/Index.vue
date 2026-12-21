@@ -11,6 +11,7 @@ const modulePage = usePage();
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from 'vue';
 
+import ButtonLink from '../../../components/ButtonLink.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
@@ -303,7 +304,13 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
     <PageHeader
         title="Impostazioni negozio"
         description="Identità, aspetto, catalogo, ordini e comunicazioni del negozio, divisi per sezione."
-    />
+    >
+        <template v-if="modulePage.props.firstSteps" #actions
+            ><ButtonLink href="/admin?first_steps=1" icon="checklist" variant="secondary"
+                >Primi passi</ButtonLink
+            ></template
+        ></PageHeader
+    >
     <PageNotices
         :notice="notice"
         :stale="stale ? Object.values(issues ?? {})[0]?.[0] : null"
@@ -349,7 +356,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             />
                         </fieldset>
                     </Card>
-                    <Card title="Marchio" icon="box">
+                    <Card id="marchio" class="scroll-mt-24" title="Marchio" icon="box">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <div
                                 v-if="!enhanced && canUseMedia && allowGeneral"

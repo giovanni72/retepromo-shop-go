@@ -248,7 +248,7 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 		Configure: func(ctx context.Context, code string, s shops.Store, a shops.Assistance, password string) (int64, error) {
 			ctx = admin.Context(ctx)
 			err := adminsetup.Complete(ctx, code, adminsetup.Installation{
-				Owner:     adminsetup.Owner{Name: a.OwnerName, Email: s.Email, Password: password, Locale: a.Primary},
+				Managed: true, Assisted: true, Owner: adminsetup.Owner{Name: a.OwnerName, Email: s.Email, Password: password, Locale: a.Primary},
 				StoreName: s.Name,
 				Languages: shoplocale.Languages{Primary: a.Primary, Italian: a.Primary == "it" || a.Bilingual, English: a.Primary == "en" || a.Bilingual},
 				Demo:      a.Demo,

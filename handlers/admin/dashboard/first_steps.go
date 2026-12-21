@@ -1,0 +1,109 @@
+package dashboard
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+
+	"app/services"
+	"app/support/checkout"
+	"app/support/storecontent"
+)
+
+type FirstSteps struct{}
+
+func (FirstSteps) Store(r *web.Request) *web.Response {
+	query := services.OwnerSteps(r)
+	if query == nil {
+		return web.Abort(403)
+	}
+	input, err := r.Validate[struct {
+		Action string `json:"action"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	var changes db.Values
+	switch input.Action {
+	case "welcome":
+		query = query.WhereEq("welcomed", false)
+		changes = db.Values{"welcomed": true}
+	case "hide", "show":
+		changes = db.Values{"hidden": input.Action == "hide"}
+	case "skip-logo", "restore-logo":
+		changes = db.Values{"logo_skipped": input.Action == "skip-logo"}
+	case "verify-taxes", "review-taxes":
+		changes = db.Values{"taxes_verified": input.Action == "verify-taxes"}
+	default:
+		return web.Invalid("action", "Operazione non valida.")
+	}
+	count, err := query.Update(r, changes)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if count == 0 && input.Action != "welcome" {
+		return web.Abort(404)
+	}
+	return web.JSON(map[string]bool{"changed": count == 1}).WithHeader("Cache-Control", "no-store")
+}
+
+type progress struct {
+	Identity bool `json:"identity"`
+	Logo     bool `json:"logo"`
+	Email    bool `json:"email"`
+	Shipping bool `json:"shipping"`
+	Payment  bool `json:"payment"`
+	Product  bool `json:"product"`
+}
+
+func loadProgress(ctx context.Context, demoThrough int64) (progress, error) {
+	var p progress
+	identity, err := storecontent.LoadIdentity(ctx)
+	if err != nil {
+		return p, err
+	}
+	p.Identity = strings.TrimSpace(identity.Name) != "" && strings.TrimSpace(identity.LegalName) != "" && strings.TrimSpace(identity.ContactEmail) != ""
+	p.Logo = identity.LogoMediaID != nil
+	p.Product, err = db.Table("catalog_products").WhereGt("id", demoThrough).WhereEq("status", "published").Exists(ctx)
+	if err != nil {
+		return p, err
+	}
+	p.Email, err = checkout.Receipts.WhereEq("kind", checkout.EmailTestKind).WhereNotNull("sent_at").WhereRaw("payload->>'SMTPRevision' = (SELECT revision::text FROM store_smtp_settings WHERE id=1 AND (enabled OR revision=0))").Exists(ctx)
+	if err != nil {
+		return p, err
+	}
+	countries, err := checkout.AllowedCountries.Pluck[string](ctx, "country")
+	if err != nil {
+		return p, err
+	}
+	methods, err := checkout.All(ctx)
+	if err != nil {
+		return p, err
+	}
+	for _, country := range countries {
+		shipping := false
+		for _, m := range methods {
+			if m.Active && checkout.IsShipping(m.Kind) && slices.Contains(m.Countries, country) {
+				shipping = true
+				break
+			}
+		}
+		if !shipping {
+			continue
+		}
+		p.Shipping = true
+		for _, m := range methods {
+			if !m.Active || !m.ValidBankDetails() || len(m.Countries) > 0 && !slices.Contains(m.Countries, country) {
+				continue
+			}
+			if checkout.IsPayment(m.Kind) || m.Kind == checkout.OnlineCheckout && m.ProviderID != nil && checkout.OnlineGateway(ctx, *m.ProviderID) != nil {
+				p.Payment = true
+				return p, nil
+			}
+		}
+	}
+	return p, nil
+}

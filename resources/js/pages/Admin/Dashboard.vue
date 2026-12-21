@@ -7,6 +7,7 @@ import { computed } from 'vue';
 
 import Card from '../../components/Card.vue';
 import Icon from '../../components/Icon.vue';
+import FirstSteps, { type SetupProgress } from '../../components/dashboard/FirstSteps.vue';
 import MediaSpace from '../../components/dashboard/MediaSpace.vue';
 import type { Space } from '../../components/dashboard/mediaSpace';
 import SalesHistory, { type SalesHistory as SalesData } from '../../components/dashboard/SalesHistory.vue';
@@ -16,6 +17,7 @@ import { minorMoney } from '../../types/catalog';
 import { orderStatus, type Order } from '../../types/orders';
 
 const props = defineProps<{
+    setupProgress?: SetupProgress;
     mediaSpace?: Space | null;
     overview?: {
         orders: { total: number; payment: number; shipment: number };
@@ -169,6 +171,7 @@ const regionalDate = useRegionalDate();
     <Head title="Dashboard" />
     <PageHeader :title="greeting" description="Ecco come sta andando il negozio." />
 
+    <FirstSteps v-if="setupProgress && page.props.firstSteps" :progress="setupProgress" />
     <div v-if="groups.length" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <section
             v-for="group in groups"

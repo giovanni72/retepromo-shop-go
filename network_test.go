@@ -539,6 +539,10 @@ func TestShopNetwork(t *testing.T) {
 		support := map[string]any{"password": password, "reason": "Verifica", "domain": host, "reference": refs[host]}
 		request("central.test", "/admin/shops/support", support, 422)
 		setup(host, created.Code, "owner@uno.test")
+		if !strings.Contains(request(host, "/admin", nil, 200), "setupProgress") {
+			t.Fatal("primi passi mancanti dopo setup")
+		}
+		request(host, "/admin/first-steps", map[string]any{"action": "welcome"}, 200)
 		if host == "uno.central.test" {
 			checkTemplate(host, "MarcaUno", "#007762", "stationery", "#bc7070")
 		} else {
@@ -559,6 +563,7 @@ func TestShopNetwork(t *testing.T) {
 			request("uno.central.test", "/admin/support", redeem, 403)
 			request(host, "/admin/support", nil, 200)
 			request(host, "/admin/support", redeem, 200)
+			request(host, "/admin/first-steps", map[string]any{"action": "hide"}, 403)
 			if !strings.Contains(request(host, "/admin", nil, 200), "supportShop") {
 				t.Fatal("assistenza non segnalata")
 			}
@@ -741,7 +746,10 @@ func TestShopNetwork(t *testing.T) {
 	request(assisted, "/admin/catalog/central", nil, 200)
 	request(assisted, "/admin/settings/koala", nil, 200)
 	request(assisted, accessPath, map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
-	request(assisted, "/admin", nil, 200)
+	if strings.Contains(request(assisted, "/admin", nil, 200), "firstSteps") {
+		t.Fatal("benvenuto prima della consegna")
+	}
+	request(assisted, "/admin/first-steps", map[string]any{"action": "hide"}, 404)
 	request(assisted, "/admin/setup", nil, 302)
 	request(assisted, "/admin/shops/handovers", map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
 	issue := func(host, pw string, status int) string {
@@ -878,7 +886,10 @@ func TestShopNetwork(t *testing.T) {
 	redeem(second, 422)
 	login(start.InitialPassword, 422)
 	login(chosen, 302)
-	request(assisted, "/admin", nil, 200)
+	if !strings.Contains(request(assisted, "/admin", nil, 200), "setupProgress") {
+		t.Fatal("primi passi mancanti alla consegna")
+	}
+	request(assisted, "/admin/first-steps", map[string]any{"action": "welcome"}, 200)
 	jar = adminJar
 	request(assisted, "/admin", nil, 302)
 	issue(assisted, password, 422)
@@ -934,6 +945,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_21_000134_dark_logo",
 		"2026_12_21_000135_single_logo",
 		"2026_12_21_000136_email_template",
+		"2026_12_21_000137_shop_first_steps",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -951,6 +963,7 @@ CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plp
 				nullif(current_setting('retepromo.administrator_id', true), '')::bigint);
 			RETURN NULL;
 		END; $$;
+DROP TABLE shop_first_steps;
 DROP TABLE store_email_template;
 ALTER TABLE shop_payment_attempts DROP COLUMN capture_requested_at, DROP COLUMN pending_capture_id;
 DROP TABLE shop_order_documents;
