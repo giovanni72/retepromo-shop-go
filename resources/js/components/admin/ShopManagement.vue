@@ -40,6 +40,11 @@ function moduleStatus(id: string) {
     const assigned = props.store.modules.includes(id);
     if (!props.available.includes(id)) return assigned ? 'Assegnato · non disponibile' : 'Non disponibile';
     if (!assigned) return 'Inattivo';
+    if (
+        (id === 'stripe' && !props.store.stripeConfigured) ||
+        (id === 'payment-paypal' && !props.store.paypalConfigured)
+    )
+        return 'Da configurare';
     if (props.store.status === 'unavailable') return 'Assegnato';
     if (id === 'payment-paypal' && (props.store.paypalUnavailable || props.store.paypalPackageBlocked))
         return 'Non operativo';
@@ -47,6 +52,7 @@ function moduleStatus(id: string) {
     return 'Attivo';
 }
 const names = (ids: string[]) => ids.map((id) => props.labels[id] ?? id).join(', ');
+const assist = ref(false);
 const rotate = ref(false);
 const paypalSettings = ref<InstanceType<typeof PayPalSettings>>();
 const paypalReady = computed(() => paypalSettings.value?.ready ?? true);
@@ -72,7 +78,13 @@ async function verifyPaypal() {
         busy.value = false;
     }
 }
-const needsKeys = computed(() => selected.value.includes('stripe') && (!props.store.stripeConfigured || rotate.value));
+const needsKeys = computed(
+    () =>
+        assist.value &&
+        props.store.status === 'assisted' &&
+        selected.value.includes('stripe') &&
+        (!props.store.stripeConfigured || rotate.value),
+);
 const emptyKeys = () => ({ account: '', secret: '', webhook: '', publishable: '' });
 const keys = ref(emptyKeys());
 watch(needsKeys, (needed) => {
@@ -127,6 +139,7 @@ function close() {
     action.value = undefined;
     selected.value = [];
     keys.value = emptyKeys();
+    assist.value = false;
     rotate.value = false;
     showHistory.value = false;
     history.value = [];
@@ -226,15 +239,27 @@ async function submit() {
                         {{ moduleStatus(id) }}
                     </span></label
                 >
+                <template v-if="selected.includes('stripe') || selected.includes('payment-paypal')">
+                    <p class="text-sm">
+                        Il proprietario gestisce i collegamenti in Vendite → Pagamenti. La riassegnazione ripristina le
+                        credenziali conservate e può riattivare un metodo già attivo.
+                    </p>
+                    <label v-if="store.status === 'assisted'" class="flex items-center gap-2"
+                        ><input type="checkbox" v-model="assist" />Configura durante l’allestimento</label
+                    >
+                </template>
                 <PayPalSettings
-                    v-if="selected.includes('payment-paypal')"
+                    v-if="assist && store.status === 'assisted' && selected.includes('payment-paypal')"
                     ref="paypalSettings"
                     :store="store"
                     :busy="busy"
                     :can-verify="!!password"
                     @verify="verifyPaypal"
                 />
-                <div v-if="selected.includes('stripe')" class="grid min-w-0 gap-2 rounded-lg bg-zinc-50 p-3">
+                <div
+                    v-if="assist && store.status === 'assisted' && selected.includes('stripe')"
+                    class="grid min-w-0 gap-2 rounded-lg bg-zinc-50 p-3"
+                >
                     <p class="text-xs">
                         Usa un account dedicato a questo negozio. Configura il webhook su
                         <code class="select-all break-all">{{ store.url }}/api/payments/stripe/webhook</code>. Abilita

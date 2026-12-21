@@ -5,6 +5,8 @@ import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import PayPalSettings from './PayPalSettings.vue';
 import Alert from '../Alert.vue';
+const assist = ref(false);
+const stripe = ref({ account: '', secret: '', webhook: '', publishable: '' });
 const paypalSettings = ref<InstanceType<typeof PayPalSettings>>();
 type Shop = {
     url?: string;
@@ -53,7 +55,11 @@ type Result = {
     history?: { entries: { id: number; startedAt: string; outcome: string; release: string }[] };
 };
 const result = ref<Result>();
+watch(assist, () => {
+    stripe.value = { account: '', secret: '', webhook: '', publishable: '' };
+});
 function clear() {
+    assist.value = false;
     password.value = '';
     reason.value = '';
     error.value = '';
@@ -97,6 +103,14 @@ async function submit(verify = false) {
             Password: password.value,
             Command: {
                 Domain: s.domain,
+                stripe:
+                    action.value === 'modules' &&
+                    assist.value &&
+                    s.status === 'assisted' &&
+                    modules.value.includes('stripe') &&
+                    stripe.value.account
+                        ? stripe.value
+                        : undefined,
                 paypal: action.value === 'modules' ? paypalSettings.value?.credentials : undefined,
                 verifyPaypal: verify,
                 Reference: s.reference,
@@ -118,7 +132,10 @@ async function submit(verify = false) {
             return;
         }
         if (tab && reply.target) tab.location.replace(reply.target);
-        if (action.value === 'modules') paypalSettings.value?.reset();
+        if (action.value === 'modules') {
+            paypalSettings.value?.reset();
+            assist.value = false;
+        }
         result.value = reply;
         emit('changed');
     } catch (e) {
@@ -174,8 +191,44 @@ async function submit(verify = false) {
                         ><input type="checkbox" v-model="modules" :value="id" /> {{ labels[id] || id }}</label
                     >
                 </template>
+                <template
+                    v-if="action === 'modules' && (modules.includes('stripe') || modules.includes('payment-paypal'))"
+                >
+                    <p>
+                        Il proprietario può collegare i conti in Vendite → Pagamenti. Le chiavi conservate vengono
+                        ripristinate con la riassegnazione.
+                    </p>
+                    <label v-if="shop.status === 'assisted'"
+                        ><input v-model="assist" type="checkbox" /> Configura durante l’allestimento</label
+                    >
+                    <div v-if="assist && shop.status === 'assisted' && modules.includes('stripe')" class="grid gap-2">
+                        <code class="break-all">{{ shop.url }}/api/payments/stripe/webhook</code>
+                        <label>ID account Stripe<input v-model.trim="stripe.account" autocomplete="off" /></label>
+                        <label
+                            >Chiave segreta<input
+                                type="password"
+                                v-model.trim="stripe.secret"
+                                autocomplete="new-password"
+                        /></label>
+                        <label
+                            >Segreto webhook<input
+                                type="password"
+                                v-model.trim="stripe.webhook"
+                                autocomplete="new-password"
+                        /></label>
+                        <label
+                            >Chiave pubblicabile facoltativa<input v-model.trim="stripe.publishable" autocomplete="off"
+                        /></label>
+                    </div>
+                </template>
                 <PayPalSettings
-                    v-if="action === 'modules' && modules.includes('payment-paypal') && shop.url"
+                    v-if="
+                        assist &&
+                        shop.status === 'assisted' &&
+                        action === 'modules' &&
+                        modules.includes('payment-paypal') &&
+                        shop.url
+                    "
                     ref="paypalSettings"
                     :store="{ ...shop, url: shop.url }"
                     :busy="busy"

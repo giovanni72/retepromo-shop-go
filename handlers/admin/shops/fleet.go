@@ -168,7 +168,7 @@ func (RemoteOperations) Store(r *web.Request) *web.Response {
 	}
 	svc := services.From(r)
 	a := input.Command
-	if a.Action != "modules" && (a.PayPal != nil || a.VerifyPayPal) {
+	if a.Action != "modules" && (a.Stripe != nil || a.PayPal != nil || a.VerifyPayPal) {
 		return web.Abort(422)
 	}
 	if a.Action == "modules" {

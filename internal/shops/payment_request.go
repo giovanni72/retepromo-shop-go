@@ -4,9 +4,11 @@ import (
 	"app/internal/shopmodules"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"time"
 )
 
@@ -24,19 +26,37 @@ func (n *Network) paymentRequest(w http.ResponseWriter, r *http.Request, s Store
 	var input struct {
 		paymentInput
 		Password string
+		Active   *bool
 	}
 	if r.Method == http.MethodPost {
 		body, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 16384))
 		if e != nil || json.Unmarshal(body, &input) != nil || input.Password == "" || len(input.Password) > 1024 {
 			w.WriteHeader(422)
+			_, _ = w.Write([]byte(`{"errors":{"payment":["Dati non validi. Controlla la password."]}}`))
 			return
 		}
-		auth, _ := json.Marshal(map[string]string{"password": input.Password})
+		data := map[string]any{"password": input.Password}
+		if input.Active != nil {
+			if input.Revision == nil || *input.Revision != s.Revision || !slices.Contains(s.Modules, input.Provider) || input.Stripe != nil || input.PayPal != nil || input.Verify {
+				w.WriteHeader(409)
+				return
+			}
+			data["active"] = *input.Active
+			data["provider"] = input.Provider
+			data["webhook"] = n.origin(s.Domain) + "/api/payments/" + input.Provider + "/webhook"
+			if input.Provider == shopmodules.PayPal && s.PayPalConfigured {
+				if k, e := n.paypalKeys(s); e == nil {
+					data["webhook"] = n.paypalWebhook(s.Domain, k.Mode)
+				}
+			}
+		}
+		auth, _ := json.Marshal(data)
 		r.Body = io.NopCloser(bytes.NewReader(auth))
 		r.ContentLength = int64(len(auth))
 		r.Header.Del("Content-Length")
 		r.Header.Set("Content-Type", "application/json")
 	}
+	r.Header.Set("X-Shop-Payment-Bridge", site.paymentBridge)
 	r.Header.Set("Accept", "application/json")
 	r.Header.Del("Accept-Encoding")
 	res := httptest.NewRecorder()
@@ -45,15 +65,29 @@ func (n *Network) paymentRequest(w http.ResponseWriter, r *http.Request, s Store
 		w.Header().Add("Set-Cookie", cookie)
 	}
 	var id paymentIdentity
-	if res.Code != 200 || res.Header().Get("X-Shop-Payment-Owner") != "confirmed" || json.Unmarshal(res.Body.Bytes(), &id) != nil || id.Actor < 1 {
+	var events map[string]int64
+	_ = json.Unmarshal(res.Body.Bytes(), &events)
+	proof := "view"
+	if r.Method == http.MethodPost {
+		proof = "confirmed"
+	}
+	if res.Code != 200 || res.Header().Get("X-Shop-Payment-Owner") != proof || json.Unmarshal(res.Body.Bytes(), &id) != nil || id.Actor < 1 {
 		if res.Code == 422 || res.Code == 429 || res.Code == 419 {
 			w.WriteHeader(res.Code)
+			if res.Code == 422 {
+				_, _ = w.Write([]byte(`{"errors":{"payment":["Controlla password, credenziali, webhook e valuta del metodo."]}}`))
+			}
 		} else {
 			w.WriteHeader(403)
 		}
 		return
 	}
 	if r.Method == http.MethodPost {
+		if input.Active != nil {
+			n.Record(s.Domain, 0, "Stato checkout "+input.Provider, fmt.Sprintf("Proprietario locale %d · attivo %t", id.Actor, *input.Active))
+			_ = json.NewEncoder(w).Encode(map[string]string{"result": "updated"})
+			return
+		}
 		if input.Verify && input.Stripe == nil && input.PayPal == nil {
 			switch input.Provider {
 			case shopmodules.PayPal:
@@ -79,5 +113,57 @@ func (n *Network) paymentRequest(w http.ResponseWriter, r *http.Request, s Store
 	if op := r.URL.Query().Get("operation"); op != "" {
 		result = n.connections.status(s, id, op)
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"result": result, "revision": s.Revision, "modules": s.Modules})
+	_ = json.NewEncoder(w).Encode(map[string]any{"result": result, "revision": s.Revision, "connections": n.paymentCards(s, events)})
+}
+
+type paymentCard struct {
+	Provider    string `json:"provider"`
+	Account     string `json:"account"`
+	Mode        string `json:"mode"`
+	URL         string `json:"url"`
+	SandboxURL  string `json:"sandboxUrl,omitempty"`
+	EventAt     int64  `json:"eventAt"`
+	Unavailable bool   `json:"unavailable"`
+}
+
+func masked(v string) string {
+	if len(v) <= 4 {
+		return "••••"
+	}
+	return "••••" + v[len(v)-4:]
+}
+func (n *Network) paymentCards(s Store, events map[string]int64) []paymentCard {
+	out := []paymentCard{}
+	for _, provider := range s.Modules {
+		card := paymentCard{Provider: provider, EventAt: events[provider], URL: n.origin(s.Domain) + "/api/payments/" + provider + "/webhook"}
+		switch provider {
+		case shopmodules.Stripe:
+			card.Unavailable = s.StripeUnavailable
+			if s.StripeConfigured {
+				k, e := n.stripeKeys(s)
+				if e == nil {
+					card.Account = masked(k.Account)
+					card.Mode = stripeMode(k)
+				} else {
+					card.Unavailable = true
+				}
+			}
+		case shopmodules.PayPal:
+			card.SandboxURL = n.sandboxWebhook(s.Domain)
+			card.Unavailable = s.PayPalUnavailable
+			if s.PayPalConfigured {
+				k, e := n.paypalKeys(s)
+				if e == nil {
+					card.Account = masked(k.Merchant)
+					card.Mode = k.Mode
+				} else {
+					card.Unavailable = true
+				}
+			}
+		default:
+			continue
+		}
+		out = append(out, card)
+	}
+	return out
 }

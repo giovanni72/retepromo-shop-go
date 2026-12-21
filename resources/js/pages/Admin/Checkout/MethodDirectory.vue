@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PaymentConnections from '../../../components/admin/PaymentConnections.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import PageNotices from '../../../components/PageNotices.vue';
@@ -13,13 +14,14 @@ import { minorMoney, moneyInput } from '../../../types/catalog';
 import { countryLabel, methodKinds, type CheckoutMethod } from '../../../types/checkout-methods';
 
 const props = defineProps<{
+    ownerPayments?: boolean;
     family: 'shipping' | 'payments';
     path: string;
     currency: string;
     methods: (Pick<
         CheckoutMethod,
         'id' | 'name' | 'kind' | 'active' | 'fee_kind' | 'fee_value' | 'threshold_cents' | 'countries'
-    > & { bank_needs_setup: boolean })[];
+    > & { provider_id?: string; bank_needs_setup: boolean })[];
     notice: string | null;
 }>();
 const shipping = props.family === 'shipping';
@@ -40,6 +42,7 @@ const price = (cents: number) => minorMoney(cents, props.currency);
         "
     />
     <PageNotices :notice="notice" />
+    <PaymentConnections v-if="ownerPayments" :methods="methods" />
     <Card :title="shipping ? 'Metodi di consegna' : 'Metodi di pagamento'" icon="card">
         <ul v-if="methods.length" class="divide-y divide-zinc-100">
             <li

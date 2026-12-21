@@ -15,6 +15,7 @@ import type { OrderStatus } from '../../types/orders';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 const can = useAdminPermissions();
 const props = defineProps<{
+    managedPayments?: boolean;
     fixedKind?: boolean;
     provider?: string | null;
     paymentProviders: Record<string, boolean>;
@@ -247,7 +248,14 @@ const classes = computed(() => [
         size="5"
     />
     <div class="grid gap-1">
-        <label class="flex items-center gap-2 text-sm">
+        <template v-if="managedPayments && provider">
+            <input type="hidden" name="active" :value="String(form.active)" />
+            <p class="text-sm">
+                {{ form.active ? 'Attivo' : 'Disattivato' }} · Il proprietario può cambiare lo stato in
+                <Link class="underline" href="/admin/settings/payments">Pagamenti</Link>.
+            </p>
+        </template>
+        <label v-else class="flex items-center gap-2 text-sm">
             <FormCheckbox
                 v-model="form.active"
                 name="active"

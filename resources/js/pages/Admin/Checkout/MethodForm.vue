@@ -33,6 +33,7 @@ const props = defineProps<{
     orderStatuses: OrderStatus[];
     providerAvailability: Record<string, boolean>;
     csrfToken: string;
+    managedPayments?: boolean;
     canWrite: boolean;
     issues: Record<string, string[]> | null;
     notice: string | null;
@@ -82,6 +83,7 @@ const stale = computed(() => errors.value.method_revision || errors.value.curren
                     <MethodFields
                         :model-value="form"
                         fixed-kind
+                        :managed-payments="managedPayments"
                         :provider="method.provider_id"
                         :payment-providers="providerAvailability"
                         :countries="countries"

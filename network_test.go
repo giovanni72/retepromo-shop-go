@@ -468,6 +468,8 @@ func TestShopNetwork(t *testing.T) {
 				t.Fatal("assistenza non segnalata")
 			}
 			request(host, "/admin/shops/support", support, 404)
+			request(host, shops.PaymentConnectionPath, nil, 403)
+			request(host, shops.PaymentConnectionPath, map[string]any{"password": password}, 403)
 			request(host, "/admin/logout", map[string]any{}, 302)
 			if redirect != "/admin/support" {
 				t.Fatal("destinazione di fine assistenza non valida", redirect)
@@ -685,6 +687,9 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatal("creazione nello storico", createdEntries)
 	}
 	request("secondo.test", "/admin/shops/guide", nil, 404)
+	request("secondo.test", shops.PaymentConnectionPath, nil, 200)
+	request("secondo.test", shops.PaymentConnectionPath, map[string]any{"password": "wrong"}, 422)
+	request(assisted, shops.PaymentConnectionPath, nil, 403)
 	if !strings.Contains(request("central.test", "/admin/shops/guide", nil, 200), "Admin/ShopGuide") {
 		t.Fatal("guida SaaS assente")
 	}

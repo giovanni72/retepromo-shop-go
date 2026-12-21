@@ -25,7 +25,7 @@ try {
             modules: ['stripe'],
             revision: 3,
             stripeConfigured: true,
-            status: 'active',
+            status: 'assisted',
             createdAt: '2026-01-01',
             contract: { quotaMiB: 10, included: [] },
             database: { added: 0, applied: 133 },
@@ -77,6 +77,7 @@ try {
         await page.goto('https://shop.test' + url);
         await page.getByRole('button', { name: 'Gestisci moduli', exact: true }).click();
         await page.getByRole('checkbox', { name: /^PayPal/ }).check();
+        await page.getByLabel('Configura durante l’allestimento').check();
         const normalHook = 'https://shop.test/api/payments/payment-paypal/webhook';
         const sandboxHook = store.paypalSandboxWebhook ?? normalHook;
         await page.getByText(sandboxHook, { exact: true }).waitFor();
@@ -110,6 +111,78 @@ try {
         assert.deepEqual(errors, []);
         await page.close();
         console.log('PayPal settings OK', width);
+        const owner = await browser.newPage({ viewport: { width, height: 900 } });
+        owner.setDefaultTimeout(5000);
+        owner.on('pageerror', (err) => errors.push(err.message));
+        const payments = '/admin/settings/payments';
+        const cards = ['stripe', 'payment-paypal'].map((provider) => ({
+            provider,
+            account: '',
+            mode: '',
+            url: 'https://shop.test/api/payments/' + provider + '/webhook',
+        }));
+        let result = '';
+        const submissions = [];
+        await owner.route('**/*', (route) => {
+            const req = route.request(),
+                target = new URL(req.url());
+            if (target.origin !== 'https://shop.test') return route.abort();
+            if (target.pathname.startsWith('/build/assets/'))
+                return route.fulfill({ path: 'public' + target.pathname });
+            if (target.pathname === payments)
+                return route.fulfill({
+                    contentType: 'text/html',
+                    body: html({
+                        ...data,
+                        component: 'Admin/Checkout/MethodDirectory',
+                        url: payments,
+                        props: {
+                            ...data.props,
+                            ownerPayments: true,
+                            family: 'payments',
+                            path: payments,
+                            methods: [],
+                            currency: 'EUR',
+                        },
+                    }),
+                });
+            if (target.pathname === '/admin/payment-connections') {
+                if (req.method() === 'POST') {
+                    const input = req.postDataJSON();
+                    submissions.push(input);
+                    result = input.verify ? 'verified' : 'saved';
+                    if (!input.verify) {
+                        cards[0].account = '••••demo';
+                        cards[0].mode = 'test';
+                    }
+                    return route.fulfill({ status: 202, json: { result: '' } });
+                }
+                return route.fulfill({ json: { connections: cards, revision: 1, result } });
+            }
+            return route.abort();
+        });
+        await owner.goto('https://shop.test' + payments);
+        await owner.getByRole('button', { name: 'Configura Stripe' }).click();
+        await owner.getByLabel('ID conto Stripe').fill('acct_demo');
+        await owner.getByLabel('Chiave segreta').fill('sk_test_fixture');
+        await owner.getByLabel('Segreto di firma webhook').fill('whsec_fixture');
+        await owner.getByLabel('Password personale').fill('fixture');
+        await owner.getByRole('button', { name: 'Verifica connessione' }).click();
+        await owner.getByText(/Conto Stripe verificato/).waitFor();
+        await owner.getByLabel('Password personale').fill('fixture');
+        await owner.getByRole('button', { name: 'Salva credenziali' }).click();
+        await owner.getByRole('button', { name: 'Gestisci Stripe' }).waitFor();
+        assert.equal(submissions.length, 2);
+        assert.equal(submissions[1].stripe.account, 'acct_demo');
+        assert.equal(submissions[1].domain, undefined);
+        assert.equal(await owner.getByLabel('Chiave segreta').count(), 0);
+        await owner.getByRole('button', { name: 'Configura PayPal' }).click();
+        await owner.getByLabel('Ambiente').selectOption('live');
+        await owner.getByText(/incassi reali/).waitFor();
+        assert.equal(await owner.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
+        assert.deepEqual(errors, []);
+        await owner.close();
+        console.log('Owner payments OK', width);
     }
 } finally {
     await browser.close();

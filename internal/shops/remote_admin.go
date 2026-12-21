@@ -10,6 +10,7 @@ import (
 )
 
 type Administration struct {
+	Stripe                                                  *shopmodules.TenantStripe `json:"stripe,omitempty"`
 	PayPal                                                  *shopmodules.TenantPayPal `json:"paypal,omitempty"`
 	VerifyPayPal                                            bool                      `json:"verifyPaypal,omitempty"`
 	Node, Domain, Reference, Action, Reason, Previous, Next string
@@ -56,11 +57,14 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Minute)
 	defer cancel()
-	if a.Action == "modules" && a.PayPal != nil {
+	if a.Action == "modules" && (a.PayPal != nil || a.Stripe != nil) {
 		n.paymentMu.Lock()
 		defer n.paymentMu.Unlock()
-		if err := n.checkPayPalPeers(ctx, d, a.Node, *a.PayPal); err != nil {
-			return empty, err
+		if a.PayPal != nil && n.checkPayPalPeers(ctx, d, a.Node, *a.PayPal) != nil {
+			return empty, ErrPayPal
+		}
+		if a.Stripe != nil && n.checkStripePeers(ctx, d, a.Node, *a.Stripe) != nil {
+			return empty, ErrStripe
 		}
 	}
 	reply, e := peer.Call(ctx, Command{Action: "admin", Admin: &a, Actor: actor, Operation: n.origin(n.central.Hostname()) + "/admin/shops"}, nil, nil)
@@ -134,7 +138,7 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 			}
 			return &AdminResult{Message: "Credenziali e webhook PayPal verificati."}, nil
 		}
-		_, err = n.ChangeCentralModules(ctx, d, ref, ModuleChange{Add: a.Add, Remove: a.Remove, Revision: &a.Revision, Actor: actor, PayPal: a.PayPal})
+		_, err = n.ChangeCentralModules(ctx, d, ref, ModuleChange{Add: a.Add, Remove: a.Remove, Revision: &a.Revision, Actor: actor, Stripe: a.Stripe, PayPal: a.PayPal})
 	case "backup":
 		out.Code, err = n.Snapshot(ctx, d, ref, actor)
 	case "setup":

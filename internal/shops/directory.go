@@ -10,6 +10,9 @@ import (
 )
 
 type Listing struct {
+	StripeConfigured     bool              `json:"stripeConfigured,omitempty"`
+	StripeUnavailable    bool              `json:"stripeUnavailable,omitempty"`
+	PayPalSandboxWebhook string            `json:"paypalSandboxWebhook,omitempty"`
 	PayPalConfigured     bool              `json:"paypalConfigured,omitempty"`
 	PayPalUnavailable    bool              `json:"paypalUnavailable,omitempty"`
 	PayPalPackageBlocked bool              `json:"paypalPackageBlocked,omitempty"`
@@ -57,7 +60,7 @@ func (n *Network) listings(ctx context.Context, stores []Store) []Listing {
 	spaces := n.MediaSpaces(ctx, refs)
 	list := make([]Listing, 0, len(stores))
 	for _, s := range stores {
-		l := Listing{URL: s.URL, PayPalConfigured: s.PayPalConfigured, PayPalUnavailable: s.PayPalUnavailable, PayPalPackageBlocked: s.PayPalPackageBlocked, Revision: s.Revision, Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
+		l := Listing{URL: s.URL, StripeConfigured: s.StripeConfigured, StripeUnavailable: s.StripeUnavailable, PayPalSandboxWebhook: s.PayPalSandboxWebhook, PayPalConfigured: s.PayPalConfigured, PayPalUnavailable: s.PayPalUnavailable, PayPalPackageBlocked: s.PayPalPackageBlocked, Revision: s.Revision, Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
 		if b, ok := last[s.Domain]; ok {
 			l.Backup = &b
 		}

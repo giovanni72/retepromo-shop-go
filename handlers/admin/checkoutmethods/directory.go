@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/checkout"
 	"app/support/fiscal"
@@ -66,6 +67,7 @@ func (f Family) Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	type row struct {
+		ProviderID     *string  `json:"provider_id,omitempty"`
 		ID             int64    `json:"id"`
 		Name           string   `json:"name"`
 		Kind           string   `json:"kind"`
@@ -79,13 +81,15 @@ func (f Family) Index(r *web.Request) *web.Response {
 	rows := make([]row, 0, len(methods))
 	for _, method := range methods {
 		if f.includes(method.Kind) {
-			rows = append(rows, row{ID: method.ID, Name: method.Name, Kind: method.Kind, Active: method.Active,
+			rows = append(rows, row{ProviderID: method.ProviderID, ID: method.ID, Name: method.Name, Kind: method.Kind, Active: method.Active,
 				BankNeedsSetup: method.Active && !method.ValidBankDetails(),
 				FeeKind:        method.FeeKind, FeeValue: method.FeeValue, ThresholdCents: method.ThresholdCents, Countries: method.Countries})
 		}
 	}
+	_, assisting := adminaccess.CurrentSupport(r)
 	return inertia.Render("Admin/Checkout/MethodDirectory", inertia.Props{
-		"family": f, "path": f.Path(), "methods": rows, "currency": settings.Currency, "notice": r.Session().Get("checkout_notice"),
+		"ownerPayments": f == Payments && services.From(r).PaymentBridge != "" && adminaccess.Current(r).Owner() && !assisting,
+		"family":        f, "path": f.Path(), "methods": rows, "currency": settings.Currency, "notice": r.Session().Get("checkout_notice"),
 	})
 }
 
@@ -156,6 +160,7 @@ func (f Family) renderEditor(r *web.Request, id int64, newKind string, draft *me
 	if err != nil {
 		return web.Fail(err)
 	}
+	props["managedPayments"] = services.From(r).Managed
 	props["path"], props["family"] = f.Path(), f
 	props["canWrite"], props["csrfToken"] = adminaccess.Current(r).Has(f.WritePermission()), r.Session().Token()
 	props["providerAvailability"], props["notice"] = providerAvailability(r), r.Session().Get("checkout_notice")

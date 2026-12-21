@@ -3,6 +3,7 @@ package shops
 import (
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 
 	"crypto/sha256"
 	"database/sql"
@@ -90,22 +91,23 @@ type Store struct {
 }
 
 type Instance struct {
-	load         *ShopLoad
-	health       healthSample
-	BindActivity func(func(int64, string))
-	Prepare      func(context.Context) error
-	Available    func() bool
-	ChildStats   func() map[string]sql.DBStats
-	SetInitial   func(int64, time.Time)
-	SMTPReady    func(context.Context) bool
-	requests     sync.WaitGroup
-	Pools        Pools
-	traffic      *traffic
-	SetPayPal    func(*shopmodules.PaymentClient)
-	paypalClient *shopmodules.PaymentClient
-	SetStripe    func(*shopmodules.PaymentClient)
-	stripeClient *shopmodules.PaymentClient
-	Completed    func() bool
+	paymentBridge string
+	load          *ShopLoad
+	health        healthSample
+	BindActivity  func(func(int64, string))
+	Prepare       func(context.Context) error
+	Available     func() bool
+	ChildStats    func() map[string]sql.DBStats
+	SetInitial    func(int64, time.Time)
+	SMTPReady     func(context.Context) bool
+	requests      sync.WaitGroup
+	Pools         Pools
+	traffic       *traffic
+	SetPayPal     func(*shopmodules.PaymentClient)
+	paypalClient  *shopmodules.PaymentClient
+	SetStripe     func(*shopmodules.PaymentClient)
+	stripeClient  *shopmodules.PaymentClient
+	Completed     func() bool
 	http.Handler
 	Configure   func(context.Context, string, Store, Assistance, string) (int64, error)
 	Revoke      func(context.Context) error
@@ -377,7 +379,11 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 		s.Database.Failure = "Archivio delle chiavi applicative non leggibile."
 		return nil, err
 	}
-	env, renderer, err := OpenRenderer(n.environment(*s).With(map[string]string{"SHOP_DECRYPT_KEYS": previous}))
+	bridge := ""
+	if !n.paymentsDisabled {
+		bridge = rand.Text()
+	}
+	env, renderer, err := OpenRenderer(n.environment(*s).With(map[string]string{"SHOP_PAYMENT_BRIDGE": bridge, "SHOP_DECRYPT_KEYS": previous}))
 	if err != nil {
 		return nil, err
 	}
@@ -388,6 +394,7 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 			err = errors.New("istanza del negozio mancante")
 		}
 	} else {
+		site.paymentBridge = bridge
 		if site.BindActivity != nil {
 			domain := s.Domain
 			site.BindActivity(func(actor int64, action string) { n.Record(domain, actor, action, "") })

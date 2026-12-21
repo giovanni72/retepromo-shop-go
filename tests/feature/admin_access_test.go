@@ -56,6 +56,8 @@ func TestAdministratorRolesProtectRoutesAndRevokeSessions(t *testing.T) {
 	} {
 		reader.Get(path).AssertForbidden()
 	}
+	reader.Get("/admin/payment-connections").AssertForbidden()
+	reader.PostJSON("/admin/payment-connections", nil).AssertForbidden()
 	reader.PostJSON("/admin/orders/1/events", map[string]any{"action": "payment"}).AssertForbidden()
 	reader.PostJSON("/admin/orders/1/payment/refund", nil).AssertForbidden()
 	reader.PutJSON("/admin/orders/1/status/current", nil).AssertForbidden()

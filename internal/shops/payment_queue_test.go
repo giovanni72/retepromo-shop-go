@@ -51,6 +51,7 @@ func TestPaymentRequestBoundary(t *testing.T) {
 			if json.NewDecoder(r.Body).Decode(&body) != nil || len(body) != 1 || body["password"] != "local" {
 				t.Fatal("secret leaked")
 			}
+			w.Header().Set("X-Shop-Payment-Owner", "view")
 			if ok {
 				w.Header().Set("X-Shop-Payment-Owner", "confirmed")
 			}

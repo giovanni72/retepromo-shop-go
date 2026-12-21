@@ -514,10 +514,10 @@ async function submit() {
                                                 }}</label
                                             >
                                             <p v-if="stripeAvailable" class="text-xs text-zinc-600">
-                                                Puoi attivare Stripe dopo la creazione in Gestisci moduli.
+                                                Puoi assegnare Stripe dopo la creazione in Gestisci moduli.
                                             </p>
                                             <p v-if="paypalAvailable" class="text-xs text-zinc-600">
-                                                Puoi attivare PayPal dopo la creazione in Gestisci moduli.
+                                                Puoi assegnare PayPal dopo la creazione in Gestisci moduli.
                                             </p>
                                             <p
                                                 v-if="!available.length && !stripeAvailable && !paypalAvailable"
@@ -733,7 +733,11 @@ async function submit() {
                         :row="current.remote"
                         :node-name="nodeName(current.node)"
                         :labels="labels"
-                        :available="paypalAvailable ? [...available, 'payment-paypal'] : available"
+                        :available="[
+                            ...available,
+                            ...(stripeAvailable ? ['stripe'] : []),
+                            ...(paypalAvailable ? ['payment-paypal'] : []),
+                        ]"
                         @back="back"
                         @changed="loadDirectory"
                     />

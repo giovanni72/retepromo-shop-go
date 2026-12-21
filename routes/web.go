@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"app/handlers/admin/paymentconnections"
 	"app/handlers/admin/shops"
 	"app/handlers/configurator/mockups"
 	"app/handlers/moduleassets"
@@ -105,6 +106,8 @@ func AdminEndpoints(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Middleware(auth.Authenticate{}).Name("logout")
 		route.Middleware(auth.Authenticate{}, web.MiddlewareFunc(requireAdmin)).Group(func(route *routing.Router) {
 			owner := web.MiddlewareFunc(adminaccess.RequireOwner)
+			route.Get("/payment-connections", paymentconnections.Index).Middleware(owner)
+			route.Post("/payment-connections", paymentconnections.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("owner-payments"))
 			route.Middleware(owner, web.MiddlewareFunc(requireNetwork)).Group(func(route *routing.Router) {
 				createLimit := middleware.ThrottlePerMinute(5).WithBucket("central-store")
 				route.Get("/shops", shops.Index)

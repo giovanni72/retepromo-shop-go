@@ -36,6 +36,7 @@ type Services struct {
 	Koala              koalasource.Store
 	KoalaQueue         *queue.Queue
 	ManagedShopID      string
+	PaymentBridge      string
 	Updates            appupdates.Catalog
 	ErrorJournal       *errorjournal.Journal
 	ModuleKoala        *shopmodules.KoalaClient
@@ -54,9 +55,9 @@ func New(env *config.Env, app *laravel.App) Services {
 	shopID := env.String("MANAGED_SHOP")
 	services := Services{
 		SetupComplete: new(atomic.Bool),
-		ManagedShopID: shopID,
-		Managed:       shopID != "",
-		OwnerEmail:    env.String("SHOP_OWNER_EMAIL"), StoreName: env.String("APP_NAME"),
+		ManagedShopID: shopID, PaymentBridge: env.String("SHOP_PAYMENT_BRIDGE"),
+		Managed:    shopID != "",
+		OwnerEmail: env.String("SHOP_OWNER_EMAIL"), StoreName: env.String("APP_NAME"),
 		Configurator:    customization.New(mode),
 		PaymentGateways: map[string]paymentgateways.Gateway{},
 		SMTP:            mails.NewSMTPStore(env), Updates: appupdates.New(env), moduleRoot: moduleRoot,
