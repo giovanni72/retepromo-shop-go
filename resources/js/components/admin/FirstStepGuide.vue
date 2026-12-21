@@ -21,7 +21,9 @@ function stopRefresh() {
     window.clearTimeout(timer);
     request?.abort();
 }
-const steps = computed(() => (snapshot.value ? setupSteps(snapshot.value.progress, snapshot.value.state) : []));
+const steps = computed(() =>
+    snapshot.value ? setupSteps(snapshot.value.progress, snapshot.value.state, page.props.centralCatalogEnabled) : [],
+);
 const current = computed(() => steps.value.find((step) => step.key === active.value));
 const next = computed(() => steps.value.find((step) => !step.done));
 const instructions: Record<string, string> = {
@@ -50,7 +52,10 @@ function matches(key: string, url: URL) {
         case 'payment':
             return /^\/admin\/settings\/payments(?:\/(?:new|\d+))?$/.test(path);
         case 'product':
-            return /^\/admin\/catalog\/products(?:\/(?:new|\d+))?$/.test(path);
+            return (
+                (path === '/admin/catalog/central' && !!page.props.centralCatalogEnabled) ||
+                /^\/admin\/catalog\/products(?:\/(?:new|\d+))?$/.test(path)
+            );
         default:
             return false;
     }
@@ -148,6 +153,24 @@ onUnmounted(stopRefresh);
                         : 'Email di prova in corso. Controllo automatico ogni 5 secondi per un massimo di 2 minuti.'
                 }}
             </p>
+            <template v-else-if="active === 'product' && page.component === 'Admin/Catalog/Central'">
+                <template v-if="snapshot?.progress.draft && current?.href">
+                    <p class="text-zinc-700">{{ current.hint }}</p>
+                    <ButtonLink :href="current.href" size="sm" class="justify-self-start">Apri la bozza</ButtonLink>
+                </template>
+                <template v-else>
+                    <p class="text-zinc-700">
+                        In Nuova importazione seleziona un prodotto e scegli «Importa in bozza». Controlla il prezzo, la
+                        classe fiscale e la categoria prima di pubblicarlo.
+                    </p>
+                    <Link
+                        href="/admin/catalog/products/new?guide=product"
+                        class="justify-self-start font-semibold text-mare-800 hover:underline"
+                    >
+                        Crea un prodotto da zero
+                    </Link>
+                </template>
+            </template>
             <p v-else class="text-zinc-700">{{ instructions[active] }}</p>
             <Button
                 v-if="current?.action"

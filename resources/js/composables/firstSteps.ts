@@ -10,8 +10,9 @@ export type SetupProgress = {
     payment: boolean;
     product: boolean;
 };
-export function setupSteps(progress: SetupProgress, state: SetupState) {
+export function setupSteps(progress: SetupProgress, state: SetupState, centralCatalogEnabled = false) {
     const draft = progress.draft;
+    const offerImport = centralCatalogEnabled && !progress.product && !draft;
     return [
         { key: 'created', label: 'Creazione del negozio', done: true },
         {
@@ -68,10 +69,15 @@ export function setupSteps(progress: SetupProgress, state: SetupState) {
                 ? '/admin/catalog/products?guide=product'
                 : draft
                   ? `/admin/catalog/products/${draft.id}?section=organization&guide=product`
-                  : '/admin/catalog/products/new?guide=product',
+                  : offerImport
+                    ? '/admin/catalog/central?guide=product'
+                    : '/admin/catalog/products/new?guide=product',
+            linkLabel: offerImport ? 'Scegli dal catalogo centrale' : draft ? 'Riprendi bozza' : 'Configura',
             hint: draft
                 ? `Riprendi la bozza «${draft.name}» e scegli Organizzazione → Stato → Pubblicato.`
-                : 'Aggiungi un prodotto al di fuori del catalogo demo.',
+                : offerImport
+                  ? 'Importa un prodotto dal catalogo centrale, controlla la bozza e pubblicala nel tuo negozio.'
+                  : 'Aggiungi un prodotto al di fuori del catalogo demo.',
         },
     ];
 }

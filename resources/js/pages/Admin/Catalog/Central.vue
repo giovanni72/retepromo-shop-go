@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 import CentralImportProgress, { type CatalogBatch } from '../../../components/admin/CentralImportProgress.vue';
@@ -37,6 +37,7 @@ const props = defineProps<{
     after: number;
 }>();
 const path = '/admin/catalog/central';
+const page = usePage();
 const size = ref(props.perPage);
 const query = ref(props.search);
 const brand = ref(props.brand);
@@ -87,6 +88,9 @@ function visit(after = 0, status = props.importStatus) {
     router.get(
         path,
         {
+            ...(page.props.firstSteps && new URL(page.url, 'http://localhost').searchParams.get('guide') === 'product'
+                ? { guide: 'product' }
+                : {}),
             q: query.value.trim(),
             brand: brand.value,
             status,

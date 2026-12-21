@@ -61,6 +61,56 @@ try {
                     if (action === 'show') state.hidden = false;
                     return route.fulfill({ json: { changed: true } });
                 }
+                if (url.pathname === '/admin/catalog/central') {
+                    if (req.method() === 'POST') {
+                        const { action, id } = req.postDataJSON();
+                        assert.equal(action, 'import');
+                        assert.equal(id, 12);
+                        progress.draft = { id: 37, name: 'Tazza di prova' };
+                        return route.fulfill({ json: { created: true, missing_colors: [] } });
+                    }
+                    const catalog = {
+                        ...dashboard,
+                        component: 'Admin/Catalog/Central',
+                        url: url.pathname + url.search,
+                        props: {
+                            ...dashboard.props,
+                            items: progress.draft
+                                ? []
+                                : [
+                                      {
+                                          id: 12,
+                                          name: 'Tazza di prova',
+                                          model: 'TAZZA',
+                                          brand: '',
+                                          category: '',
+                                          thumbnail: '',
+                                          variants: 0,
+                                          has_options: false,
+                                          price_cents: 500,
+                                          basis_points: 2200,
+                                          local_id: 0,
+                                      },
+                                  ],
+                            brands: [],
+                            brand: 0,
+                            perPage: 25,
+                            pageSizes: [25],
+                            search: url.searchParams.get('q') ?? '',
+                            after: 0,
+                            currency: 'EUR',
+                            localCurrency: 'EUR',
+                            centralMode: 'inclusive',
+                            localMode: 'exclusive',
+                            importStatus: 'pending',
+                            more: false,
+                        },
+                    };
+                    if (req.headers()['x-inertia-partial-data']) {
+                        catalog.props = { items: catalog.props.items, more: false };
+                    }
+                    return route.fulfill({ headers: { 'X-Inertia': 'true' }, json: catalog });
+                }
                 if (url.pathname === '/admin/settings/email') {
                     const email = {
                         ...dashboard,
@@ -224,10 +274,33 @@ try {
             await page.goto('https://shop.test/admin');
             const resume = panel.getByRole('link', { name: 'Continua la configurazione' });
             assert.equal(await resume.getAttribute('href'), '/admin/catalog/products/new?guide=product');
-            progress.draft = { id: 37, name: 'Tazza di prova' };
-            await page.reload();
-            await panel.getByText(/Riprendi la bozza «Tazza di prova»/).waitFor();
+            dashboard.props.centralCatalogEnabled = true;
+            const centralHref = '/admin/catalog/central?guide=product';
+            await page.goto('https://shop.test/admin/settings/shipping?guide=shipping');
+            assert.equal(
+                await guide.getByText('Prosegui · Primo prodotto pubblicato').getAttribute('href'),
+                centralHref,
+            );
+            await guide.getByText('Torna a Primi passi').click();
+            assert.equal(await resume.getAttribute('href'), centralHref);
+            await panel.getByRole('link', { name: /Scegli dal catalogo centrale/ }).click();
+            assert.equal(
+                await guide.getByText('Crea un prodotto da zero').getAttribute('href'),
+                '/admin/catalog/products/new?guide=product',
+            );
+            await page.getByLabel('Cerca per nome o modello').fill('Tazza');
+            await page.getByRole('button', { name: 'Cerca', exact: true }).click();
+            await page.waitForURL((url) => url.searchParams.get('q') === 'Tazza');
+            assert.equal(new URL(page.url()).searchParams.get('guide'), 'product');
+            await guide.getByText('Crea un prodotto da zero').waitFor();
+            await page.getByRole('checkbox', { name: /Tazza di prova/ }).check();
+            await page.getByRole('button', { name: /Importa in bozza/ }).click();
+            await dialog.getByText('Torna al catalogo').click();
             const draftHref = '/admin/catalog/products/37?section=organization&guide=product';
+            assert.equal(await guide.getByText('Apri la bozza').getAttribute('href'), draftHref);
+            assert.ok(await guide.evaluate((el) => el.scrollWidth <= el.clientWidth));
+            await guide.getByText('Torna a Primi passi').click();
+            await panel.getByText(/Riprendi la bozza «Tazza di prova»/).waitFor();
             assert.equal(await resume.getAttribute('href'), draftHref);
             assert.equal(await panel.getByRole('link', { name: /Riprendi bozza/ }).getAttribute('href'), draftHref);
             progress.product = true;

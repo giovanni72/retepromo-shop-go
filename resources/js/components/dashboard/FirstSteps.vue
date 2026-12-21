@@ -14,7 +14,7 @@ const state = computed(() => page.props.firstSteps!);
 const review = computed(() => new URL(page.url, 'http://localhost').searchParams.get('first_steps') === '1');
 const busy = ref(false);
 const error = ref('');
-const steps = computed(() => setupSteps(props.progress, state.value));
+const steps = computed(() => setupSteps(props.progress, state.value, page.props.centralCatalogEnabled));
 const done = computed(() => steps.value.filter((s) => s.done).length);
 const next = computed(() => steps.value.find((s) => !s.done));
 async function update(action: string) {
@@ -98,12 +98,7 @@ async function update(action: string) {
                         >{{ step.button }}</Button
                     >
                     <Link v-if="step.href" :href="step.href" class="font-semibold text-mare-800 hover:underline"
-                        >{{
-                            step.done
-                                ? 'Modifica'
-                                : step.key === 'product' && progress.draft
-                                  ? 'Riprendi bozza'
-                                  : 'Configura'
+                        >{{ step.done ? 'Modifica' : (step.linkLabel ?? 'Configura')
                         }}<span class="sr-only"> {{ step.label }}</span></Link
                     >
                 </div>
