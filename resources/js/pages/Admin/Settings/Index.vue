@@ -279,7 +279,7 @@ const imageOpts = computed(() => {
     return [{ value: '', label: 'Nessuna immagine' }, ...choices.values()];
 });
 const imageFields = [
-    { key: 'logo_media_id', label: 'Logo del negozio' },
+    { key: 'logo_media_id', label: 'Logo' },
     { key: 'favicon_media_id', label: 'Icona della scheda' },
 ] as const;
 const imageRef = (id: string) => (id ? mediaRef(Number(id)) : '');

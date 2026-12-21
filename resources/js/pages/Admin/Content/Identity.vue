@@ -86,7 +86,7 @@ const canWrite = () => allowed('settings.write');
                 :error="form.errors.name"
             />
             <div class="grid gap-4 sm:grid-cols-2">
-                <ImageField v-model="logo" label="Logo del negozio" :error="form.errors.logo_media_id" />
+                <ImageField v-model="logo" label="Logo" :error="form.errors.logo_media_id" />
                 <ImageField v-model="favicon" label="Icona della scheda" :error="form.errors.favicon_media_id" />
             </div>
         </Card>

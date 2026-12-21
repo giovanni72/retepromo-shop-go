@@ -101,6 +101,8 @@ func TestCommercialLanding(t *testing.T) {
 		content      string
 	}{
 		{"GET", "/", 200, "text/html"}, {"HEAD", "/", 200, "text/html"}, {"POST", "/", 404, ""},
+		{"GET", "/retepromo/favicon", 200, "image/svg+xml"}, {"GET", "/retepromo/logo-dark", 404, ""},
+		{"GET", "/retepromo/logo", 200, "image/svg+xml"}, {"HEAD", "/retepromo/logo", 200, "image/svg+xml"},
 		{"GET", "/retepromo/site.js", 200, "javascript"}, {"GET", "/retepromo/site.css", 200, "text/css"}, {"GET", "/retepromo/gadget.webp", 200, "image/webp"},
 		{"GET", "/retepromo/index.html", 404, ""}, {"GET", "/retepromo/../products", 404, ""}, {"GET", "/products", 404, ""}, {"GET", "/catalog-media/1/original", 404, ""},
 	} {
@@ -115,11 +117,34 @@ func TestCommercialLanding(t *testing.T) {
 			t.Error("HEAD body")
 		}
 		if c.path == "/" && c.method == "GET" {
-			for _, part := range []string{`rel="canonical" href="https://retepromo.com/"`, `id="preventivo"`, `id="faq"`, `href="mailto:`} {
+			for _, part := range []string{`rel="canonical" href="https://retepromo.com/"`, `rel="icon" href="https://retepromo.com/retepromo/favicon"`, `src="https://retepromo.com/retepromo/logo"`, `id="preventivo"`, `id="faq"`, `href="mailto:`} {
 				if !strings.Contains(w.Body.String(), part) {
 					t.Errorf("missing %s", part)
 				}
 			}
+		}
+	}
+}
+
+func TestCentralBrandingSurfaces(t *testing.T) {
+	base, _ := url.Parse("https://retepromo.com")
+	n := &Network{central: base}
+	if err := n.SplitCentral(nil); err != nil {
+		t.Fatal(err)
+	}
+	image := func(value string) brandImage { return brandImage{[]byte(value), "image/png"} }
+	n.surfaces.branding.Store(&centralBranding{image("light"), image("icon")})
+	h := n.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected shop request") }))
+	for path, want := range map[string]string{
+		"retepromo.com/retepromo/logo":          "light",
+		"admin.retepromo.com/retepromo/logo":    "light",
+		"retepromo.com/retepromo/favicon":       "icon",
+		"admin.retepromo.com/retepromo/favicon": "icon",
+	} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "https://"+path, nil))
+		if w.Code != 200 || w.Body.String() != want || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("Cache-Control") != "private, no-store" {
+			t.Errorf("%s: %d %v %s", path, w.Code, w.Header(), w.Body.String())
 		}
 	}
 }

@@ -70,14 +70,41 @@ func TestStoreIdentityPublishesBrandingAndProtectsReferencedMedia(t *testing.T) 
 	shop.Get(image).AssertNotFound()
 	input := map[string]any{"revision": 0, "name": "Marchio di prova", "contact_email": "negozio@example.com", "country": "IT", "logo_media_id": id, "favicon_media_id": id}
 	admin.PutJSON(path, input).AssertRedirect(path)
+	admin.Get("/admin/settings").AssertProp("storeBranding.logo", "/admin/branding/logo").AssertProp("storeBranding.favicon", "/admin/branding/favicon")
 	shop.Get("/").AssertProp("name", "Marchio di prova").AssertProp("storeContact.email", "negozio@example.com").
-		AssertProp("storeBranding.logo", image).AssertProp("storeBranding.favicon", icon)
+		AssertProp("storeBranding.logo", image).AssertProp("storeBranding.favicon", icon).
+		AssertSee(`rel="icon" href="` + icon + `"`).AssertDontSee(`href="/favicon.ico"`)
 	shop.Get(image).AssertOK().AssertHeader("Content-Type", "image/png")
 	shop.Get(icon).AssertOK()
 	admin.Get(library).AssertJSONPath("uses.0.admin_url", path).AssertJSONPath("uses.1.admin_url", path)
 	admin.DeleteJSON(library, nil).AssertUnprocessable()
 	admin.PutJSON(path, map[string]any{"revision": 0}).AssertUnprocessable()
 	admin.PutJSON(path, map[string]any{"revision": 1}).AssertRedirect(path)
+	shop.Get("/").AssertSee(`rel="icon" href="/favicon.ico"`)
+	admin.Get("/admin/branding/logo").AssertNotFound()
+	admin.Get("/admin/branding/favicon").AssertNotFound()
 	shop.Get(image).AssertNotFound()
 	admin.DeleteJSON(library, nil).AssertNoContent()
+}
+
+func TestShopBrandingBeforeAdminLogin(t *testing.T) {
+	guest := tests.NewAdmin(t, laraveltest.FakeDisk(media.Disk))
+	ctx := guest.Context()
+	guest.Get("/admin/branding/logo").AssertNotFound()
+	id, err := media.Files.InsertGetID(ctx, db.Values{"folder_id": 1, "name": "brand.png", "storage_key": "brand-fixture", "content_type": "image/png", "width": 120, "height": 120, "byte_size": 5, "created_at": date.Now(ctx)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, asset := range []string{"original", "thumbnail.png"} {
+		if err := guest.Disk(media.Disk).Put(ctx, "brand-fixture/"+asset, []byte("image")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Table("store_identity").WhereEq("id", 1).Update(ctx, db.Values{"name": "Negozio test", "logo_media_id": id, "favicon_media_id": id, "maintenance_enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	guest.Get("/admin/login").AssertOK().AssertProp("name", "Negozio test").AssertProp("storeBranding.logo", "/admin/branding/logo").AssertSee(`rel="icon" href="/admin/branding/favicon"`)
+	guest.Get("/admin/branding/logo").AssertOK().AssertHeader("Content-Type", "image/png")
+	guest.Get("/admin/branding/favicon").AssertOK().AssertHeader("Content-Type", "image/png")
+	guest.Get("/admin/branding/other").AssertNotFound()
 }

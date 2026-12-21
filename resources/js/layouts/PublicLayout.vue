@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head, Link, usePage } from '@inertiajs/vue3';
+import { Form, Link, usePage } from '@inertiajs/vue3';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 
 import StorePopups from '../components/StorePopups.vue';
@@ -101,9 +101,6 @@ watch(
 </script>
 
 <template>
-    <Head v-if="page.props.storeBranding?.favicon">
-        <link rel="icon" head-key="store-favicon" :href="page.props.storeBranding.favicon" />
-    </Head>
     <div
         :lang="locale"
         :data-theme="style?.theme_id"

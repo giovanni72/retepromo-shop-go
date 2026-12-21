@@ -98,6 +98,9 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 		}
 		defer closeFeed()
 	}
+	if err := network.RefreshBranding(admin.Context(ctx)); err != nil {
+		return err
+	}
 	network.CentralRenderer(renderer)
 	services.From(admin.Context(ctx)).Network = network
 	pools := shops.Pools{"web": db.From(central.Context(ctx)).Pool(), "admin": db.From(admin.Context(ctx)).Pool()}

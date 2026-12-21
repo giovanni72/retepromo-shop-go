@@ -140,6 +140,7 @@ func ShopOptions() laravel.Options {
 			return nil, err
 		}
 		props["storeBranding"] = branding
+		props["siteIcon"] = branding.Favicon
 		props["storeStyle"] = identity.Style()
 		props["storeLocale"] = storefront.Locale(r)
 		props["catalogNavigation"] = inertia.Lazy(func(ctx context.Context) (catalog.StoreNavigation, error) {
@@ -246,16 +247,34 @@ func AdminOptions() laravel.Options {
 	configureMiddleware := inertiaMiddleware[models.User](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
 		props["adminLocale"] = adminaccess.Locale(r)
+		svc := services.From(r)
+		var brand storecontent.Branding
+		if svc.Network != nil {
+			props["name"] = shops.Name
+			props["centralSite"] = svc.Network.PublicSiteURL()
+			brand = storecontent.Branding{Logo: "/retepromo/logo", Favicon: "/retepromo/favicon"}
+		} else {
+			identity, err := storecontent.LoadIdentity(r)
+			if err != nil {
+				return nil, err
+			}
+			if identity.Name != "" {
+				props["name"] = identity.Name
+			}
+			if identity.LogoMediaID != nil {
+				brand.Logo = "/admin/branding/logo"
+			}
+			if identity.FaviconMediaID != nil {
+				brand.Favicon = "/admin/branding/favicon"
+			}
+		}
+		props["storeBranding"] = brand
+		props["siteIcon"] = brand.Favicon
 		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {
 			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}
-			svc := services.From(r)
 			props["centralCatalogEnabled"] = svc.CentralEnabled()
 			props["koalaEnabled"] = svc.Koala.ModuleEnabled()
 			props["managedShop"] = svc.Managed
-			if svc.Network != nil {
-				props["name"] = shops.Name
-				props["centralSite"] = svc.Network.PublicSiteURL()
-			}
 			props["shopNetwork"] = svc.Network != nil && *user.AdminRoleID == models.OwnerRoleID
 			if _, ok := adminaccess.CurrentSupport(r); ok {
 				props["supportShop"] = svc.StoreName

@@ -38,8 +38,8 @@ watchEffect(() => {
             class="w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm"
             :class="wide ? 'max-w-2xl' : 'max-w-md'"
         >
-            <div class="flex items-center bg-zinc-900 px-6 py-5 sm:px-8">
-                <AppLogo href="/admin/login" inverted />
+            <div class="flex items-center justify-center border-b border-zinc-200 bg-white px-6 py-5 sm:px-8">
+                <AppLogo href="/admin/login" admin class="w-48" />
             </div>
 
             <div class="flex flex-col gap-6 p-6 sm:p-8">

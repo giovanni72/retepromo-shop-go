@@ -301,11 +301,11 @@ watch(
                 !enhanced && 'max-lg:hidden',
             ]"
         >
-            <div class="flex h-16 items-center justify-between gap-2.5 px-5">
-                <AppLogo href="/admin" inverted />
+            <div class="flex h-16 shrink-0 items-center justify-center gap-2.5 border-b border-zinc-200 bg-white px-5">
+                <AppLogo href="/admin" admin class="w-44" />
                 <button
                     type="button"
-                    class="grid size-8 place-items-center rounded text-white/75 hover:text-white lg:hidden"
+                    class="grid size-8 shrink-0 place-items-center rounded text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 lg:hidden"
                     :aria-label="t('Chiudi menu', 'Close menu')"
                     @click="sidebarOpen = false"
                 >

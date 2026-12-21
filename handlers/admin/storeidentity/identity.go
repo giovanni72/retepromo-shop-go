@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/mail"
 	"strings"
+	"time"
 
 	"go.laravel.com/config"
 	"go.laravel.com/db"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/customerfields"
@@ -96,5 +98,13 @@ func Save(ctx context.Context, input storecontent.Identity) error {
 		values["maintenance_enabled"] = *input.MaintenanceEnabled
 	}
 	_, err = storecontent.IdentityTable.WhereEq("id", 1).Update(ctx, values)
+	if network := services.From(ctx).Network; err == nil && network != nil {
+		return db.AfterCommit(ctx, func(ctx context.Context) error {
+			// A disconnected browser must not leave the previous images published.
+			refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			return network.RefreshBranding(refresh)
+		})
+	}
 	return err
 }

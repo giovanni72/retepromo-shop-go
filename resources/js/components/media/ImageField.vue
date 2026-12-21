@@ -23,7 +23,7 @@ function assign(files: string[]) {
         <p :id="title" class="text-sm font-semibold text-zinc-900">{{ label }}</p>
         <div class="flex flex-wrap items-center gap-3">
             <div
-                class="grid size-24 shrink-0 place-items-center overflow-hidden rounded-lg border border-sabbia-500/60 bg-sabbia-100"
+                class="grid size-24 shrink-0 place-items-center overflow-hidden rounded-lg border border-sabbia-500/60 bg-white p-2"
             >
                 <img v-if="value" :src="previewUrl(value)" :alt="label" class="h-full w-full object-contain" />
                 <Icon v-else name="image" class="text-sabbia-800" />

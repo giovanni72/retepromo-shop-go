@@ -60,15 +60,11 @@ footer,
     min-height: 84px;
     gap: 12px;
 }
-.logo {
-    font-size: 26px;
-    font-weight: 800;
-    letter-spacing: -0.065em;
-    gap: 10px;
-}
-.logo svg {
-    width: 37px;
-    color: var(--blue);
+.logo img {
+    width: 196px;
+    height: 48px;
+    object-fit: contain;
+    object-position: left center;
 }
 nav {
     gap: clamp(16px, 3vw, 42px);
@@ -371,12 +367,9 @@ footer {
     }
 }
 @media (max-width: 500px) {
-    .logo {
-        font-size: 21px;
-        gap: 6px;
-    }
-    .logo svg {
-        width: 29px;
+    .logo img {
+        width: clamp(110px, 36vw, 170px);
+        height: 40px;
     }
     .top .btn {
         padding: 12px;

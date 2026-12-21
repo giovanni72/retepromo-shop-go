@@ -85,6 +85,7 @@ func AdminEndpoints(route *routing.Router) {
 	route.Prefix("/admin").Group(func(route *routing.Router) {
 		route.Get("/support", sessions.Support{}.Create)
 		route.Post("/support", sessions.Support{}.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-support"))
+		route.Get("/branding/{asset}", storeidentity.BrandImage{}.Show)
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store).
 			Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-login"))

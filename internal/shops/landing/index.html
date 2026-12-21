@@ -8,27 +8,22 @@
             name="description"
             content="{{.Text.description}}"
         />
+        <link rel="icon" href="{{.Origin}}retepromo/favicon" />
         <link rel="canonical" href="{{.Origin}}" />
         <meta property="og:title" content="{{.Text.socialTitle}}" />
         <meta property="og:description" content="{{.Text.socialDescription}}" />
         <meta property="og:image" content="{{.Image}}" />
         <meta property="og:url" content="{{.Origin}}" />
-        <link rel="stylesheet" href="{{.Origin}}retepromo/site.css?v=2" />
+        <link rel="stylesheet" href="{{.Origin}}retepromo/site.css?v=4" />
         <script src="{{.Origin}}retepromo/site.js?v=2" defer></script>
     </head>
     <body id="inizio">
         <a class="skip" href="#contenuto">Vai al contenuto</a>
         <header>
             <div class="wrap top">
-                <a class="logo" href="#inizio"
-                    ><svg viewBox="0 0 40 40" aria-hidden="true">
-                        <rect width="40" height="40" rx="12" fill="currentColor" />
-                        <path
-                            fill="white"
-                            d="M10 9h12a9 9 0 0 1 4 17l6 6h-9l-7-10h6a3.5 3.5 0 0 0 0-7h-5v17h-7z"
-                        /></svg
-                    >RetePromo</a
-                >
+                <a class="logo" href="#inizio">
+                    <img src="{{.Origin}}retepromo/logo" alt="RetePromo" width="196" height="41" />
+                </a>
                 <nav aria-label="Principale">
                     {{range .Sections}}{{if .Visible}}<a href="#{{.ID}}">{{.Label}}</a>{{end}}{{end}}
                 </nav>
