@@ -93,8 +93,7 @@ Non sono ammesse selezioni duplicate, sconosciute o contraddittorie.
    Definire il contratto e collegare il client in `services/services.go`.
    Verificare il comportamento con modulo assente, disabilitato o irraggiungibile.
 2. Creazione, modifica e attivazione del Catalogo centrale usano `CanShare`.
-   La disponibilità viene ricontrollata al salvataggio. Stripe richiede
-   credenziali per negozio e segue il percorso di assegnazione dedicato.
+   La disponibilità viene ricontrollata al salvataggio. Stripe e PayPal sono assegnabili senza chiavi. Il nodo avvia ciascun gateway solo con le credenziali del negozio. Vedi [gestione dei conti](pagamenti-proprietario.md).
    I gateway generici `payment-*` del centrale restano esclusi dai negozi gestiti.
 3. Per descrizioni, icone e azioni specifiche estendere
    `resources/js/components/admin/moduleInfo.ts`. Un nuovo modulo senza

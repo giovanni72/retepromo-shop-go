@@ -79,7 +79,7 @@ func (n *Network) verifyProposal(ctx context.Context, j *paymentJob) error {
 		return ErrRevision
 	}
 	defer conn.Close(context.Background())
-	if s.Revision != *j.Revision || !n.paymentOwner(ctx, s, j) {
+	if !n.currentPaymentInstance(j) || s.Revision != *j.Revision || !n.paymentOwner(ctx, s, j) {
 		return ErrRevision
 	}
 	if j.Stripe != nil {

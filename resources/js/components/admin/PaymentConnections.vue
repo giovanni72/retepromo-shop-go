@@ -22,6 +22,27 @@ const selected = ref<Connection>();
 const active = (c: Connection) => props.methods.some((m) => m.provider_id === c.provider && m.active);
 const label = (c: Connection) => (c.provider === 'stripe' ? 'Stripe' : 'PayPal');
 const paypal = computed(() => selected.value?.provider === 'payment-paypal');
+const stripeEvents = [
+    'checkout.session.completed',
+    'checkout.session.expired',
+    'checkout.session.async_payment_succeeded',
+    'checkout.session.async_payment_failed',
+    'refund.created',
+    'refund.updated',
+    'refund.failed',
+    'charge.refunded',
+];
+const paypalEvents = [
+    'CHECKOUT.ORDER.APPROVED',
+    'CHECKOUT.PAYMENT-APPROVAL.REVERSED',
+    'PAYMENT.CAPTURE.COMPLETED',
+    'PAYMENT.CAPTURE.PENDING',
+    'PAYMENT.CAPTURE.DECLINED',
+    'PAYMENT.CAPTURE.REVERSED',
+    'PAYMENT.CAPTURE.REFUNDED',
+    'PAYMENT.REFUND.PENDING',
+    'PAYMENT.REFUND.FAILED',
+];
 const empty = () => ({ account: '', secret: '', webhook: '', publishable: '', client: '', mode: 'sandbox' });
 const keys = ref(empty());
 const password = ref('');
@@ -201,6 +222,37 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
             <p>Registra questo webhook nel tuo conto {{ label(selected) }}.</p>
             <code class="min-w-0 select-all break-all rounded-lg bg-zinc-100 p-3">{{ hook }}</code>
             <button type="button" class="justify-self-start underline" @click="copyHook">Copia URL webhook</button>
+            <details class="min-w-0 rounded-lg bg-zinc-50 p-3">
+                <summary class="cursor-pointer font-medium">Dove trovo le chiavi e quali eventi seleziono?</summary>
+                <p v-if="paypal" class="my-2">
+                    Apri
+                    <a
+                        href="https://developer.paypal.com/dashboard/applications/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="underline"
+                        >PayPal Developer</a
+                    >
+                    e scegli l’app REST del venditore nell’ambiente corretto. Copia Client ID e Client Secret, registra
+                    l’URL e recupera il Webhook ID. Usa il Merchant ID del venditore.
+                </p>
+                <p v-else class="my-2">
+                    Apri la
+                    <a
+                        href="https://dashboard.stripe.com/apikeys"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="underline"
+                        >sezione chiavi di Stripe</a
+                    >
+                    e usa lo stesso ambiente del conto. Registra l’URL in Webhook e copia il segreto di firma
+                    dell’endpoint. Per il checkout ospitato lascia vuota la chiave pubblicabile.
+                </p>
+                <p>Seleziona questi eventi per il negozio.</p>
+                <ul class="mt-1 grid gap-1 break-all font-mono text-xs">
+                    <li v-for="event in paypal ? paypalEvents : stripeEvents" :key="event">{{ event }}</li>
+                </ul>
+            </details>
             <template v-if="editing">
                 <p>Usa un conto dedicato al negozio. Dopo il salvataggio le chiavi resteranno nascoste.</p>
                 <div class="grid gap-3 sm:grid-cols-2">

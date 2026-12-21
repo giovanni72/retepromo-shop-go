@@ -142,6 +142,7 @@ type Network struct {
 	connections      paymentQueue
 	satellite        bool
 	paymentsDisabled bool
+	paymentPilots    []string
 
 	isolate                                                bool
 	trustedProxy, secureCookie, skipBackup, disableJournal bool
@@ -257,6 +258,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		disableJournal:      !env.Bool("ERROR_JOURNAL_ENABLED", true),
 		ssrTimeout:          env.String("SHOPS_SSR_TIMEOUT_MS", "1200"),
 		satellite:           env.Bool("SHOPS_NODE_AGENT", false) && env.String("SHOPS_GATEWAY_MAP") == "",
+		paymentPilots:       env.List("SHOPS_OWNER_PAYMENTS_DOMAINS"),
 		paymentsDisabled:    env.Bool("SHOPS_DISABLE_OWNER_PAYMENTS", false),
 		paypalSandboxTunnel: env.String("SHOPS_PAYPAL_SANDBOX_TUNNEL"),
 		central:             origin, settings: settings, limits: limits,
@@ -369,6 +371,10 @@ func (n *Network) openSafely(ctx context.Context, env *config.Env, first bool, r
 	return n.open(ctx, env, first, report)
 }
 
+func (n *Network) ownerPayments(domain string) bool {
+	return !n.paymentsDisabled && (len(n.paymentPilots) == 0 || slices.Contains(n.paymentPilots, domain))
+}
+
 func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instance, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
@@ -380,7 +386,7 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 		return nil, err
 	}
 	bridge := ""
-	if !n.paymentsDisabled {
+	if n.ownerPayments(s.Domain) {
 		bridge = rand.Text()
 	}
 	env, renderer, err := OpenRenderer(n.environment(*s).With(map[string]string{"SHOP_PAYMENT_BRIDGE": bridge, "SHOP_DECRYPT_KEYS": previous}))

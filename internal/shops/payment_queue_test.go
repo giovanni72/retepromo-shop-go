@@ -68,3 +68,17 @@ func TestPaymentRequestBoundary(t *testing.T) {
 		t.Fatal("wrong domain")
 	}
 }
+
+func TestPaymentPilotAndInstance(t *testing.T) {
+	n := Network{paymentPilots: []string{"one.test"}, sites: map[string]*Instance{"one.test": {paymentBridge: "current"}}}
+	j := paymentJob{claim: PaymentClaim{Domain: "one.test"}}
+	j.bridge = "retired"
+	if !n.ownerPayments("one.test") || n.ownerPayments("two.test") || n.currentPaymentInstance(&j) {
+		t.Fatal("pilot isolation")
+	}
+	j.bridge = "current"
+	n.paymentsDisabled = true
+	if n.ownerPayments("one.test") || !n.currentPaymentInstance(&j) {
+		t.Fatal("emergency disable")
+	}
+}

@@ -120,8 +120,9 @@ export const chapters: Chapter[] = [
                 steps: [
                     'Apri Moduli e azioni → Gestisci moduli. Confronta assegnazioni e disponibilità del pacchetto sul nodo. Se manca un modulo, verifica prima l’installazione nel centrale che ospita il negozio.',
                     'Seleziona o deseleziona le funzioni. Rileggi Da attivare e Da disattivare, conferma e verifica lo storico delle variazioni. Usa Precedenti per le modifiche più vecchie.',
-                    'Per PayPal installa il pacchetto sul nodo del negozio, scegli Sandbox o Produzione e inserisci Merchant ID, Client ID, Client Secret e Webhook ID. Copia l’indirizzo nella stessa app PayPal, verifica la connessione e salva. Abilita il metodo in Pagamenti.',
-                    'Per Stripe opera sul nodo locale. Inserisci ID account, chiave segreta, segreto webhook ed eventualmente chiave pubblicabile per Elements. Per la rotazione usa Aggiorna credenziali dello stesso account.',
+                    'Assegna Stripe e PayPal anche senza chiavi. Prima della consegna puoi scegliere Configura durante l’allestimento. Dopo la consegna solo il proprietario locale può collegare i conti con la sua password.',
+                    'Nel negozio apri Vendite → Pagamenti. Per ogni provider copia il webhook e consulta gli eventi richiesti, verifica il conto, salva le chiavi e attiva separatamente il metodo. Gli ambienti di prova simulano gli incassi.',
+                    'Per cambiare conto sospendi il metodo, chiudi le operazioni aperte e conferma il cambio. I rimborsi degli ordini del conto precedente vanno gestiti sul conto originale.',
                     'Controlla lo stato operativo e prova il pagamento e la ricezione del webhook in ambiente di test. Non inserire segreti nei motivi di assistenza o nelle segnalazioni.',
                 ],
             },
@@ -131,7 +132,7 @@ export const chapters: Chapter[] = [
                 steps: [
                     'Apri il dominio dall’elenco globale. Controlla nodo assegnato e data della sonda. Conferma ogni comando remoto con la password del proprietario centrale.',
                     'Verifica i servizi e consulta attività e migrazioni. Secondo lo stato puoi cambiare vetrina, contratto e quota, gestire moduli disponibili, assistenza, codici di setup o consegna, riavvio e backup completo.',
-                    'Usa il registro tecnico di destinazione per la password iniziale e i segreti Stripe. Se la risposta si interrompe, controlla lo storico remoto prima di ripetere il comando.',
+                    'Le chiavi inserite dal proprietario restano sul nodo di destinazione. Se la risposta si interrompe, controlla lo storico remoto prima di ripetere il comando.',
                 ],
             },
             {

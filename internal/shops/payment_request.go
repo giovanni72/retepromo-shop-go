@@ -19,7 +19,7 @@ const PaymentConnectionPath = "/admin/payment-connections"
 func (n *Network) paymentRequest(w http.ResponseWriter, r *http.Request, s Store, site *Instance) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	if n.paymentsDisabled || s.AssistedOwnerID != 0 || s.hold != "" || s.Removal != "" {
+	if !n.ownerPayments(s.Domain) || s.AssistedOwnerID != 0 || s.hold != "" || s.Removal != "" {
 		w.WriteHeader(403)
 		return
 	}
@@ -100,6 +100,7 @@ func (n *Network) paymentRequest(w http.ResponseWriter, r *http.Request, s Store
 				}
 			}
 		}
+		input.bridge = site.paymentBridge
 		result, e := n.connections.submit(s, id, input.paymentInput, time.Now())
 		if e != nil {
 			w.WriteHeader(409)

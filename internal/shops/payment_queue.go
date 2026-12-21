@@ -22,6 +22,7 @@ type paymentReport struct {
 	claims []PaymentClaim
 }
 type paymentInput struct {
+	bridge        string
 	Provider      string
 	Operation     string
 	Revision      *int64
@@ -130,8 +131,14 @@ func (q *paymentQueue) claims(now time.Time) []PaymentClaim {
 	}
 	return list
 }
+func (n *Network) currentPaymentInstance(j *paymentJob) bool {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	site := n.sites[j.claim.Domain]
+	return site != nil && j.bridge != "" && site.paymentBridge == j.bridge
+}
 func (n *Network) paymentOwner(ctx context.Context, s Store, j *paymentJob) bool {
-	if n.paymentsDisabled || j.reference != s.Reference || j.generation != s.Generation || s.AssistedOwnerID != 0 || s.Domain != j.claim.Domain || !slices.Contains(s.Modules, j.Provider) {
+	if !n.ownerPayments(s.Domain) || j.reference != s.Reference || j.generation != s.Generation || s.AssistedOwnerID != 0 || s.Domain != j.claim.Domain || !slices.Contains(s.Modules, j.Provider) {
 		return false
 	}
 	db, e := pgx.Connect(ctx, n.environment(s).String("DATABASE_URL"))
@@ -185,7 +192,17 @@ func (n *Network) applyClaim(ctx context.Context, d, ticket, digest string) erro
 			}
 		}
 	}
-	n.Record(d, 0, "Collegamento "+j.Provider, fmt.Sprintf("Proprietario locale %d · revisione %d · %s", j.Actor, *j.Revision, result))
+	mode := ""
+	if j.Stripe != nil {
+		mode = stripeMode(*j.Stripe)
+	} else if j.PayPal != nil && (j.PayPal.Mode == "sandbox" || j.PayPal.Mode == "live") {
+		mode = j.PayPal.Mode
+	}
+	action := "Salvataggio "
+	if j.Verify {
+		action = "Verifica "
+	}
+	n.Record(d, 0, action+j.Provider, fmt.Sprintf("Proprietario locale %d · %s · revisione %d · %s", j.Actor, mode, *j.Revision, result))
 	q.mu.Lock()
 	j.Stripe = nil
 	j.PayPal = nil

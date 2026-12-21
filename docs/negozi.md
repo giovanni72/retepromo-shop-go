@@ -229,7 +229,7 @@ quote del kernel. La suite portabile la seleziona esplicitamente.
 
 Alla creazione puoi lasciare vuota la selezione o scegliere fra Configuratore
 prodotti, Importazione Koala e Catalogo centrale, se disponibili. Per Stripe e PayPal
-usa **Gestisci moduli** dopo la creazione e configura le credenziali dedicate.
+usa **Gestisci moduli** dopo la creazione. Puoi assegnare Stripe e PayPal senza conoscere le chiavi del cliente.
 Il pannello verifica nuovamente la disponibilità dei moduli condivisi al salvataggio.
 I negozi condividono i binari dei moduli abilitati sul server. L’accesso a Moduli, Aggiornamenti
 e Negozi rimane al centrale. Le impostazioni della sorgente Koala devono
@@ -278,14 +278,14 @@ condivisi blocca anche la disattivazione globale finché sono assegnati.
 
 ### PayPal per negozio
 
-In **Gestisci moduli** seleziona PayPal e segui la [guida a credenziali, webhook e rimborsi](paypal.md).
+In **Gestisci moduli** assegna PayPal. Il proprietario del negozio può seguire la [guida a credenziali, webhook e rimborsi](paypal.md).
 Puoi usare Stripe e PayPal insieme. I processi, i socket e le credenziali sono separati.
 
 ### Stripe per negozio
 
 Installa il pacchetto Stripe verificato nel centrale. Puoi lasciarlo inattivo
 nel centrale. Dopo aver creato il negozio scegli **Gestisci moduli → Stripe**.
-Inserisci ID account dedicato, chiave segreta, segreto del webhook e,
+Il proprietario apre [Vendite → Pagamenti](pagamenti-proprietario.md) nel negozio. Inserisce ID account dedicato, chiave segreta, segreto del webhook e,
 per Elements, chiave pubblicabile. Usa l’indirizzo del negozio seguito da
 `/api/payments/stripe/webhook`. Per le chiavi live serve HTTPS anche
 alla riattivazione del modulo e al riavvio del servizio. Abilita il metodo
@@ -303,8 +303,7 @@ registra una sola segnalazione per episodio. Il supervisore ricontrolla ogni
 pannello Moduli del centrale che riavvia i servizi in modo coordinato.
 Il registro centrale conserva le chiavi cifrate
 con AES-GCM e una chiave derivata da `SHOPS_KEY` e dall’identificativo del negozio.
-La riattivazione recupera la configurazione salvata. Per ruotare le chiavi dello
-stesso account seleziona **Aggiorna credenziali**. Conserva una copia separata
+La riattivazione recupera la configurazione salvata. Per ruotare le chiavi o cambiare conto usa **Aggiorna credenziali o cambia conto** dopo avere sospeso il metodo. Per rimborsare pagamenti di un altro conto usa il pannello del provider originale. Conserva una copia separata
 delle credenziali nel gestore dei segreti. Solo i nuovi backup completi firmati includono le chiavi Stripe cifrate.
 
 **Elimina negozio** richiede il dominio esatto e la password del proprietario

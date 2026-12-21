@@ -39,8 +39,7 @@ controllare lo storico prima di ripetere l'operazione.
 - Assistenza in una nuova scheda con motivo obbligatorio e revoca. Il
   codice monouso dura cinque minuti. La sessione ha una scadenza separata.
 - Modifica contratto e quota, rinnovo, assegnazione o rimozione dei moduli
-  condivisibili e già disponibili sulla destinazione. Restano locali
-  l'impostazione di segreti Stripe e le credenziali iniziali.
+  condivisibili e già disponibili sulla destinazione. Il centrale può configurare Stripe e PayPal durante l’allestimento assistito. Dopo la consegna il proprietario usa [Pagamenti](pagamenti-proprietario.md) sul negozio. La sonda raccoglie le richieste pendenti tramite l’agente senza esportare i segreti del commerciante.
 - Codice di prima configurazione o consegna secondo lo stato del negozio.
   Conservare il codice privatamente. Il backup completo sul nodo comporta
   un fermo. Lo storico mostra i dati restituiti dal registro remoto.

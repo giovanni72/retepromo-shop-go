@@ -166,7 +166,7 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	}
 	defer conn.Close(context.Background())
 	if change.Stripe != nil || change.PayPal != nil {
-		if change.owner != nil && !n.paymentOwner(ctx, s, change.owner) {
+		if change.owner != nil && (!n.currentPaymentInstance(change.owner) || !n.paymentOwner(ctx, s, change.owner)) {
 			return Store{}, ErrHandover
 		}
 		if change.central && !n.assistedPaymentSetup(ctx, s) {

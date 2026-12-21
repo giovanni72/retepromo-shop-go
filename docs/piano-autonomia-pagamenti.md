@@ -1,6 +1,6 @@
 # Stripe e PayPal gestiti dal proprietario del negozio
 
-Proposta di implementazione per RetePromo Shop Go. Base esaminata `0a44128` sul ramo `feature/negozi-tab`. Le fasi descritte sono da realizzare. La prima versione mantiene credenziali proprie per negozio, Stripe Checkout ed Elements, PayPal con reindirizzamento e i flussi di incasso e rimborso attuali.
+Piano e criteri iniziali per RetePromo Shop Go, a partire da `0a44128`. La [guida operativa](pagamenti-proprietario.md) descrive il comportamento implementato e i limiti del collaudo. La diagnosi seguente riguarda la base di partenza. La prima versione mantiene credenziali proprie per negozio, Stripe Checkout ed Elements, PayPal con reindirizzamento e i flussi di incasso e rimborso attuali.
 
 ## Obiettivo e responsabilità
 
@@ -14,7 +14,7 @@ Il centrale installa il pacchetto sul nodo e assegna il servizio. Il commerciant
 | Leggere segreti già salvati | No | No | No |
 | Consultare stato e problemi | Stato tecnico | Stato e identificativo mascherato | Solo informazioni operative secondo permessi |
 | Gestire nome, paesi, istruzioni e ordinamento | Dal negozio secondo permessi | Sì | Secondo permessi attuali |
-| Abilitare incassi online o cambiare ambiente | Configurazione iniziale controllata | Sì | No |
+| Abilitare incassi online o cambiare ambiente | No | Sì | No |
 | Gestire ordini e rimborsi | Secondo permessi del negozio | Secondo permessi del negozio | Nessun nuovo privilegio |
 
 La sospensione deve bloccare nuovi pagamenti. Prima di ritirare il processo verificare le operazioni aperte e preservare la riconciliazione. Distinguere sospensione, rimozione dell'assegnazione e cancellazione delle credenziali. La cancellazione definitiva resta fuori dalla prima versione.
@@ -70,7 +70,7 @@ Per la verifica dei provider e la conferma dell’identità consultare [Stripe W
 |---|---|---|
 | 1 | Registro, concessioni, compatibilità, consegna e permessi | Un negozio esistente conserva gli incassi. Uno nuovo riceve entrambi i provider senza chiavi e senza esporli in vetrina. Un modulo revocato resta revocato. |
 | 2 | Canale privato, operazioni idempotenti, coordinamento nodi e recupero | Due negozi non possono registrare lo stesso conto. Un doppio invio, un riavvio o un nodo irraggiungibile non perdono la configurazione precedente. |
-| 3 | Verifica dei due provider, rotazioni e protezioni dello storico | Chiavi errate, beneficiario diverso, webhook errato, rimborsi e operazioni aperte bloccano le modifiche previste. Nessun pagamento di prova parte da Verifica. |
+| 3 | Verifica dei due provider, rotazioni e protezioni dello storico | Verificare chiavi errate, cambio conto confermato, webhook PayPal errato e blocco delle operazioni aperte. Nessun pagamento di prova parte da Verifica. |
 | 4 | Pannello del negozio, allestimento centrale e gestione remota | Un proprietario completa la configurazione senza credenziali centrali. Collaboratore e supporto vengono respinti anche inviando direttamente le richieste. Verifica a 375 e 1440 pixel. |
 | 5 | Migrazione su copia isolata, trasferimento, backup, ripristino e prove sulla 8000 | Provare entrambi i provider nello stesso negozio, locale e remoto. Verificare ospite, registrato, annullamento, ripresa, chiusura browser, duplicati, rimborso interno ed esterno e sospensione. |
 | 6 | Attivazione progressiva e guide | Aggiornare nodi e pacchetti compatibili, abilitare prima un negozio pilota e verificare lo storico. Predisporre disattivazione della nuova interfaccia mantenendo incassi e rimborsi esistenti. |
