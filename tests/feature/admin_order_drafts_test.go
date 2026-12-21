@@ -3,7 +3,6 @@ package feature_test
 import (
 	"context"
 	"fmt"
-	"go.laravel.com/webtest"
 	neturl "net/url"
 	"strings"
 	"testing"
@@ -11,20 +10,24 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/factory"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/mails"
 	"app/models"
 	"app/support/cart"
 	"app/support/checkout"
+	"app/support/media"
 	"app/tests"
 )
 
 func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 	shop := tests.New(t)
 	emails := mailtest.New(shop)
-	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin := tests.AdminOnSharedDatabase(t, shop, laraveltest.FakeDisk(media.Disk))
 	owner := admin.Create(factories.User.State(factories.Admin))
 	const drafts = "/admin/orders/drafts"
 	admin.Get(drafts).AssertRedirect("/admin/login")
@@ -226,24 +229,45 @@ func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 	admin.PostJSON("/admin/catalog/options", map[string]any{"name": "Taglia", "values": []string{"L"}}).AssertRedirect("/admin/catalog/options")
 	option := catalogID(t, admin, "catalog_options", "name", "Taglia")
 	value := catalogID(t, admin, "catalog_option_values", "name", "L")
+	mainPhoto := uploadLibraryImage(admin, "/admin/media", 0, "main.png").AssertStatus(201).JSON[media.File]()
+	sizePhoto := uploadLibraryImage(admin, "/admin/media", 0, "size.png").AssertStatus(201).JSON[media.File]()
+	thumbnail := func(id int64) string { return fmt.Sprintf("%s/images/%d", drafts, id) }
+	admin.Get(thumbnail(sizePhoto.ID)).AssertNotFound()
 	variable := catalogProductData("articolo-con-taglia", "EDIT-SIZE")
+	variable["image_key"] = fmt.Sprintf("media:%d", mainPhoto.ID)
 	variable["option_ids"] = []int64{option}
 	admin.WithoutRedirects().PostJSON(productsPath, variable).AssertStatus(302)
 	variableID := catalogID(t, admin, "catalog_products", "slug", "articolo-con-taglia")
 	productEdit := fmt.Sprintf("%s/%d", productsPath, variableID)
-	admin.PostJSON(productEdit+"/variants", map[string]any{"sku": "EDIT-SIZE-L", "price": "12,20", "stock": 5, "active": true,
+	admin.PostJSON(productEdit+"/variants", map[string]any{"sku": "EDIT-SIZE-L", "image_key": fmt.Sprintf("media:%d", sizePhoto.ID), "price": "12,20", "stock": 5, "active": true,
 		"value_ids": []int64{value}}).AssertRedirect(productEdit + "/variants")
 	variantID := catalogID(t, admin, "catalog_variants", "sku", "EDIT-SIZE-L")
 	variable["status"], variable["tax_class_id"], variable["revision"] = "published", productInput["tax_class_id"], 1
 	admin.PutJSON(productEdit, variable).AssertRedirect(productEdit)
 	admin.PutJSON(fmt.Sprintf("%s/%d", methods, shipping), withMethodRevisions(t, admin, map[string]any{"name": "Corriere", "kind": "courier", "active": true,
 		"fee_kind": "fixed", "fee": "0", "threshold": "0", "countries": []string{"IT"}, "tax_class_id": productInput["tax_class_id"]})).AssertRedirect(methods)
+	admin.GetJSON(drafts+"/items?q=EDIT-SIZE-L").AssertJSONPath("0.image", thumbnail(sizePhoto.ID))
+	admin.PostJSON("/admin/settings/roles", map[string]any{"name": "Solo bozze", "permissions": []string{"orders.write"}}).AssertRedirect("/admin/settings/roles")
+	role := catalogID(t, admin, "admin_roles", "name", "Solo bozze")
+	operator := admin.Create(factories.User.State(func(_ *factory.Faker, u *models.User) {
+		u.IsAdmin, u.AdminActive, u.AdminRoleID = true, true, &role
+	}))
+	editor := admin.NewBrowser().ActingAs(&operator)
+	editor.Get("/admin/media").AssertForbidden()
+	editor.Get(thumbnail(sizePhoto.ID)).AssertOK().AssertHeader("Content-Type", "image/png")
 	guestDraft := newDraft(0)
 	details.CustomerID, details.CouponCode, details.ShippingFee = nil, "", "2,44"
 	details.Lines = []checkout.DraftLine{{ItemKey: cart.ItemKey{ProductID: variableID, VariantID: variantID},
 		Quantity: 2, Price: "10,98", Name: "Articolo", Code: "EDIT-SIZE-L"}}
 	admin.PutJSON(guestDraft, map[string]any{"revision": 0, "details": details, "review": true}).AssertRedirect(guestDraft + "?review=1")
-	admin.Get(guestDraft).AssertPropCount("lineLooks", 2).AssertProp("lineLooks.1.variant_id", variantID).AssertProp("lineLooks.1.variant", "Taglia L")
+	admin.Get(guestDraft).AssertPropCount("lineLooks", 2).AssertProp("lineLooks.1.variant_id", variantID).AssertProp("lineLooks.1.variant", "Taglia L").
+		AssertProp("lineLooks.1.image", thumbnail(sizePhoto.ID))
+	if _, err := db.Table("catalog_variants").WhereEq("id", variantID).Update(shop.Context(), db.Values{"media_id": nil, "image_key": ""}); err != nil {
+		t.Fatal(err)
+	}
+	admin.GetJSON(drafts+"/items?q=EDIT-SIZE-L").AssertJSONPath("0.image", thumbnail(mainPhoto.ID))
+	admin.Get(guestDraft).AssertProp("lineLooks.1.image", thumbnail(mainPhoto.ID))
+	admin.Get(thumbnail(mainPhoto.ID)).AssertOK()
 	admin.GetJSON(drafts+"/items?q=EDIT-SIZE").AssertJSONPath("0.variant", "Taglia L")
 	admin.Get(guestDraft+"?review=1").AssertProp("review.cataloguePrices.1", 1220).AssertProp("review.snapshot.totals.tax", "440")
 	publish(guestDraft, preview(guestDraft, "2440"), false)

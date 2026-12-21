@@ -120,7 +120,6 @@ const lineGroups = computed(() => {
         key,
         members,
         name: members[0]!.line.name,
-        image: looks.value.get(lookKey(members[0]!.line))?.image ?? '',
         pieces: members.reduce((sum, { line }) => sum + (line.quantity ?? 0), 0),
     }));
 });
@@ -420,7 +419,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     :key="item.product_id + ':' + item.variant_id"
                                     class="flex items-center gap-3 px-3 py-2 text-sm"
                                 >
-                                    <ProductThumbnail :src="item.image" :name="item.name" />
+                                    <ProductThumbnail :src="item.image" :name="item.name + ' ' + item.code" />
                                     <div class="min-w-0 grow wrap-anywhere">
                                         <p class="font-medium text-zinc-900">{{ item.name }}</p>
                                         <p class="text-xs text-zinc-600">
@@ -462,7 +461,6 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             <ul v-else class="grid gap-6">
                                 <li v-for="group in lineGroups" :key="group.key" class="grid gap-3">
                                     <div class="flex items-center gap-3">
-                                        <ProductThumbnail :src="group.image" :name="group.name" />
                                         <div class="min-w-0">
                                             <p class="font-semibold wrap-anywhere text-zinc-900">{{ group.name }}</p>
                                             <p class="text-sm text-zinc-600">{{ group.pieces }} pz</p>
@@ -483,18 +481,26 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                                 :key="lookKey(line)"
                                                 class="draft-line grid py-2.5"
                                             >
-                                                <div class="min-w-0 wrap-anywhere max-sm:col-span-3">
-                                                    <input
-                                                        v-for="field in lineFields(line)"
-                                                        :key="field.name"
-                                                        type="hidden"
-                                                        :name="`details[lines][${index}][${field.name}]`"
-                                                        :value="field.value"
+                                                <div class="flex min-w-0 items-center gap-3 max-sm:col-span-3">
+                                                    <ProductThumbnail
+                                                        :src="looks.get(lookKey(line))?.image ?? ''"
+                                                        :name="line.name + ' ' + line.code"
                                                     />
-                                                    <p class="font-medium text-zinc-900">
-                                                        {{ looks.get(lookKey(line))?.variant || 'Articolo singolo' }}
-                                                    </p>
-                                                    <p class="text-xs text-zinc-600">{{ line.code }}</p>
+                                                    <div class="min-w-0 wrap-anywhere">
+                                                        <input
+                                                            v-for="field in lineFields(line)"
+                                                            :key="field.name"
+                                                            type="hidden"
+                                                            :name="`details[lines][${index}][${field.name}]`"
+                                                            :value="field.value"
+                                                        />
+                                                        <p class="font-medium text-zinc-900">
+                                                            {{
+                                                                looks.get(lookKey(line))?.variant || 'Articolo singolo'
+                                                            }}
+                                                        </p>
+                                                        <p class="text-xs text-zinc-600">{{ line.code }}</p>
+                                                    </div>
                                                 </div>
                                                 <ModelInput
                                                     :id="'draft-quantity-' + index"

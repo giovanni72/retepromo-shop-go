@@ -46,6 +46,7 @@ import (
 	"app/handlers/admin/moduleretries"
 	"app/handlers/admin/modules"
 	"app/handlers/admin/operationevents"
+	"app/handlers/admin/orderdraftimages"
 	"app/handlers/admin/orderdrafts"
 	"app/handlers/admin/ordernotes"
 	"app/handlers/admin/orderpayments"
@@ -263,6 +264,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/orders/drafts", orderdrafts.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite)).Name("orders.drafts")
 			route.Post("/orders/drafts", orderdrafts.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Get("/orders/drafts/items", orderdrafts.Items).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Get("/orders/drafts/images/{file}", orderdraftimages.Show).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Get("/orders/drafts/customers", orderdrafts.Customers).
 				Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), adminaccess.RequireAny(adminaccess.CustomersRead))
 			route.Get("/orders/drafts/customers/{customer}", orderdrafts.Customer).

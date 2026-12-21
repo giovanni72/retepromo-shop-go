@@ -39,7 +39,9 @@ type lineLook struct {
 	Variant   string `json:"variant"`
 }
 
-const itemImage = "COALESCE('/catalog-media/' || p.media_id || '/original', p.image_key, '') AS image"
+const productImage = "'/admin/orders/drafts/images/' || p.media_id, NULLIF(p.image_key, '')"
+const itemImage = "COALESCE(" + productImage + ", '') AS image"
+const variantImage = "COALESCE('/admin/orders/drafts/images/' || v.media_id, NULLIF(v.image_key, ''), " + productImage + ", '') AS image"
 
 const variantLabel = `COALESCE((SELECT string_agg(o.name || ' ' || ov.name, ' · ' ORDER BY po.position)
 	FROM catalog_variant_values vv JOIN catalog_option_values ov ON ov.id = vv.value_id
@@ -59,7 +61,7 @@ func lineLooks(ctx context.Context, lines []checkout.DraftLine) ([]lineLook, err
 		SelectRaw("p.id AS product_id, 0::bigint AS variant_id, '' AS variant").SelectRaw(itemImage)
 	variable := db.Table("catalog_variants AS v").Join("catalog_products AS p", "p.id", "=", "v.product_id").WhereIn("v.id", variants).
 		SelectRaw("p.id AS product_id, v.id AS variant_id").SelectRaw(variantLabel).
-		SelectRaw(itemImage)
+		SelectRaw(variantImage)
 	return simple.UnionAll(variable).Get[lineLook](ctx)
 }
 
@@ -115,7 +117,7 @@ func searchItems(ctx context.Context, term string) ([]draftItem, error) {
 	variable := products.Join("catalog_variants AS v", "v.product_id", "=", "p.id").WhereEq("v.active", true).
 		WhereRaw("(p.name ILIKE ? OR p.model ILIKE ? OR v.sku ILIKE ?)", search, search, search).
 		SelectRaw("p.id AS product_id, v.id AS variant_id, p.name, v.sku AS code, p.minimum_quantity, p.packs, v.price_cents").
-		SelectRaw(variantLabel).SelectRaw(itemImage)
+		SelectRaw(variantLabel).SelectRaw(variantImage)
 	return db.TableSub(simple.UnionAll(variable), "sellable").OrderBy("name").OrderBy("code").Limit(24).Get[draftItem](ctx)
 }
 
