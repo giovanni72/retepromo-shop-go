@@ -154,7 +154,18 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         label: t('Vendite', 'Sales'),
         icon: 'cart',
         children: [
-            { label: t('Ordini', 'Orders'), href: '/admin/orders', permission: ['orders.read'] },
+            {
+                label: t('Ordini', 'Orders'),
+                href: '/admin/orders',
+                permission: ['orders.read'],
+                excludes: ['/admin/orders/drafts'],
+            },
+            { label: t('Bozze ordini', 'Order drafts'), href: '/admin/orders/drafts', permission: ['orders.write'] },
+            {
+                label: t('Stati ordine', 'Order statuses'),
+                href: '/admin/settings/order-statuses',
+                permission: ['statuses.read'],
+            },
             { label: t('Coupon', 'Coupons'), href: '/admin/settings/coupons', permission: ['promotions.read'] },
             {
                 label: t('Spedizioni', 'Shipping'),

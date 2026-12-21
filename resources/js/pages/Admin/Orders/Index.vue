@@ -3,7 +3,6 @@ import DataTable, { type DataTableColumn } from '../../../components/DataTable.v
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
 import Badge from '../../../components/Badge.vue';
-import ButtonLink from '../../../components/ButtonLink.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 
 import Button from '../../../components/Button.vue';
@@ -141,12 +140,6 @@ function sortDirection(column: Sort) {
     <Head title="Ordini" />
     <PageHeader title="Ordini" description="Ordini ricevuti dal negozio, con stato, pagamento e totale.">
         <template #actions>
-            <ButtonLink v-if="allowed('statuses.read')" href="/admin/settings/order-statuses" variant="secondary">
-                Stati ordine
-            </ButtonLink>
-            <ButtonLink v-if="allowed('orders.write')" href="/admin/orders/drafts" variant="secondary"
-                >Bozze</ButtonLink
-            >
             <form
                 v-if="allowed('orders.write')"
                 action="/admin/orders/drafts"
