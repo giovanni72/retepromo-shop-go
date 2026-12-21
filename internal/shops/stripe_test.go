@@ -56,3 +56,18 @@ func TestStripeIsolationAcrossDisabledShops(t *testing.T) {
 		}
 	}
 }
+
+func TestPaymentGrantsWithoutCredentials(t *testing.T) {
+	n := Network{}
+	s := Store{Modules: []string{shopmodules.Stripe, shopmodules.PayPal}}
+	if n.checkKeys(s, nil) != nil || n.checkPayPal(s, nil) != nil || s.StripeConfigured || s.PayPalConfigured {
+		t.Fatal("assegnazione senza chiavi")
+	}
+	s.Modules = nil
+	if n.checkKeys(s, &shopmodules.TenantStripe{}) == nil || n.checkPayPal(s, &shopmodules.TenantPayPal{}) == nil {
+		t.Fatal("provider revocato")
+	}
+	if n.assistedPaymentSetup(t.Context(), s) {
+		t.Fatal("assenza data interpretata come allestimento")
+	}
+}

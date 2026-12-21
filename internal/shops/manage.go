@@ -10,6 +10,7 @@ import (
 
 	"app/internal/deploymentdb"
 	"app/internal/shopmodules"
+	"app/models"
 )
 
 func (n *Network) managed(ctx context.Context, domain, reference string) (Store, *pgx.Conn, error) {
@@ -82,7 +83,28 @@ func (n *Network) ModuleAssigned(id string) bool {
 	return false
 }
 
+var ErrHandover = errors.New("Le credenziali del negozio sono riservate al proprietario dopo la consegna.")
+
+func (n *Network) assistedPaymentSetup(ctx context.Context, s Store) bool {
+	if s.AssistedOwnerID <= 0 || s.DeliveredAt != nil {
+		return false
+	}
+	db, e := pgx.Connect(ctx, n.environment(s).String("DATABASE_URL"))
+	if e != nil {
+		return false
+	}
+	defer db.Close(context.Background())
+	var ok bool
+	return db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM users WHERE id=$1 AND admin_active AND admin_access_version=0 AND admin_role_id=$2)`, s.AssistedOwnerID, models.OwnerRoleID).Scan(&ok) == nil && ok
+}
+
+func (n *Network) ChangeCentralModules(ctx context.Context, domain, reference string, change ModuleChange) (Store, error) {
+	change.central = true
+	return n.ChangeModules(ctx, domain, reference, change)
+}
+
 type ModuleChange struct {
+	central     bool
 	Add, Remove []string
 	Revision    *int64
 	Actor       int64
@@ -143,6 +165,9 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	}
 	defer conn.Close(context.Background())
 	if change.Stripe != nil || change.PayPal != nil {
+		if change.central && !n.assistedPaymentSetup(ctx, s) {
+			return Store{}, ErrHandover
+		}
 		n.paymentMu.Lock()
 		defer n.paymentMu.Unlock()
 	}
@@ -164,6 +189,12 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	for _, id := range change.Add {
 		if slices.Contains(updated.Modules, id) {
 			return Store{}, ErrDomain
+		}
+		if id == shopmodules.Stripe && !n.StripeAvailable() {
+			return Store{}, ErrStripe
+		}
+		if id == shopmodules.PayPal && !n.PayPalAvailable() {
+			return Store{}, ErrPayPal
 		}
 		updated.Modules = append(updated.Modules, id)
 	}
@@ -200,6 +231,9 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 			n.resume(s)
 		}
 	}()
+	if change.central && (change.Stripe != nil || change.PayPal != nil) && !n.assistedPaymentSetup(ctx, s) {
+		return Store{}, ErrHandover
+	}
 	checks := slices.Clone(change.Remove)
 	if change.Stripe != nil && s.StripeConfigured {
 		checks = append(checks, shopmodules.Stripe)
@@ -217,7 +251,7 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		if err != nil {
 			return Store{}, err
 		}
-	} else if slices.Contains(updated.Modules, shopmodules.Stripe) {
+	} else if updated.StripeConfigured && slices.Contains(updated.Modules, shopmodules.Stripe) {
 		keys, e := n.runtimeStripeKeys(updated)
 		if e != nil {
 			return Store{}, ErrStripe
@@ -228,7 +262,7 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		}
 		stop()
 	}
-	if !live && slices.Contains(updated.Modules, shopmodules.PayPal) {
+	if !live && updated.PayPalConfigured && slices.Contains(updated.Modules, shopmodules.PayPal) {
 		keys, e := n.runtimePayPalKeys(updated)
 		if e != nil {
 			return Store{}, ErrPayPal

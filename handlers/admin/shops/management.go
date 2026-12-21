@@ -65,8 +65,8 @@ func (Modules) Store(r *web.Request) *web.Response {
 			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
 		}
 	}
-	shop, err := svc.Network.ChangeModules(r, f.Domain, f.Reference, shops.ModuleChange{Add: f.Modules, Remove: f.Remove, Revision: f.Revision, Stripe: f.Stripe, PayPal: f.PayPal, Actor: models.CurrentUser(r).ID})
-	for _, known := range []error{shops.ErrRevision, shops.ErrStripe, shops.ErrPayPal, shops.ErrPayments, shops.ErrCarts, shops.ErrImports} {
+	shop, err := svc.Network.ChangeCentralModules(r, f.Domain, f.Reference, shops.ModuleChange{Add: f.Modules, Remove: f.Remove, Revision: f.Revision, Stripe: f.Stripe, PayPal: f.PayPal, Actor: models.CurrentUser(r).ID})
+	for _, known := range []error{shops.ErrHandover, shops.ErrRevision, shops.ErrStripe, shops.ErrPayPal, shops.ErrPayments, shops.ErrCarts, shops.ErrImports} {
 		if errors.Is(err, known) {
 			return web.Invalid("modules", known.Error())
 		}

@@ -32,6 +32,7 @@ import (
 	"app/bootstrap"
 	"app/database/migrations"
 	"app/internal/deploymentdb"
+	"app/internal/shopmodules"
 	"app/internal/shops"
 	"app/mails"
 	"app/models"
@@ -1042,19 +1043,25 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	_, err = tenant.Exec(ctx, `INSERT INTO catalog_import_jobs(review_key,source,currency,price_mode,state,created_at,updated_at)
  VALUES('test-active','k:fixture','EUR','inclusive','running',now(),now())`)
 	check(err)
-	if !strings.Contains(change(assisted, 1, added, removeAll, keys, 422), "Koala") {
+	if !strings.Contains(change(assisted, 1, added, removeAll, nil, 422), "Koala") {
 		t.Fatal("importazione attiva ignorata")
 	}
 	_, err = tenant.Exec(ctx, `DELETE FROM catalog_import_jobs WHERE review_key='test-active';
  WITH c AS (INSERT INTO shop_carts(guest_token,updated_at) VALUES('fixture',now()) RETURNING id)
  INSERT INTO shop_cart_items(cart_id,product_id,quantity,name,code,configuration_id) SELECT id,1,1,'test','test','config' FROM c`)
 	check(err)
-	if !strings.Contains(change(assisted, 1, added, removeAll, keys, 422), "carrelli") {
+	if !strings.Contains(change(assisted, 1, added, removeAll, nil, 422), "carrelli") {
 		t.Fatal("carrelli configurati ignorati")
 	}
 	_, err = tenant.Exec(ctx, "DELETE FROM shop_carts WHERE guest_token='fixture'")
 	check(err)
-	change(assisted, 1, added, removeAll, keys, 200)
+	if !strings.Contains(change(assisted, 1, added, removeAll, keys, 422), "proprietario") {
+		t.Fatal("sostituzione centrale dopo consegna")
+	}
+	// Seed a pre-existing encrypted assignment independently of the central HTTP endpoint.
+	initialRevision := int64(1)
+	_, err = n.ChangeModules(ctx, assisted, refs[assisted], shops.ModuleChange{Revision: &initialRevision, Actor: 1, Add: added, Remove: removeAll, Stripe: &shopmodules.TenantStripe{Account: keys["account"], Secret: keys["secret"], Webhook: keys["webhook"]}})
+	check(err)
 	change(assisted, 1, nil, added, nil, 422)
 	const webhook = "/api/payments/stripe/webhook"
 	check(n.SetStorefront(ctx, assisted, refs[assisted], "", "maintenance", 1))

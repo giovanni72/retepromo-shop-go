@@ -98,7 +98,7 @@ func (n *Network) checkKeys(s Store, keys *shopmodules.TenantStripe) error {
 	}
 	if keys == nil {
 		if !s.StripeConfigured {
-			return ErrStripe
+			return nil
 		}
 		_, err := n.runtimeStripeKeys(s)
 		return err

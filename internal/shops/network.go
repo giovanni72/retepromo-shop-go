@@ -402,11 +402,11 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 		site.traffic.renderer = renderer
 	}
 	s.PayPalUnavailable = false
-	if err == nil && slices.Contains(s.Modules, shopmodules.PayPal) {
+	if err == nil && s.PayPalConfigured && slices.Contains(s.Modules, shopmodules.PayPal) {
 		s.PayPalUnavailable = n.connectPayPal(ctx, *s, site) != nil
 	}
 	s.StripeUnavailable = false
-	if err == nil && slices.Contains(s.Modules, shopmodules.Stripe) {
+	if err == nil && s.StripeConfigured && slices.Contains(s.Modules, shopmodules.Stripe) {
 		s.StripeUnavailable = n.connectStripe(ctx, *s, site) != nil
 	}
 	if err == nil && site != nil && site.Prepare != nil {

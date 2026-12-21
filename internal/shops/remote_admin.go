@@ -134,7 +134,7 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 			}
 			return &AdminResult{Message: "Credenziali e webhook PayPal verificati."}, nil
 		}
-		_, err = n.ChangeModules(ctx, d, ref, ModuleChange{Add: a.Add, Remove: a.Remove, Revision: &a.Revision, Actor: actor, PayPal: a.PayPal})
+		_, err = n.ChangeCentralModules(ctx, d, ref, ModuleChange{Add: a.Add, Remove: a.Remove, Revision: &a.Revision, Actor: actor, PayPal: a.PayPal})
 	case "backup":
 		out.Code, err = n.Snapshot(ctx, d, ref, actor)
 	case "setup":

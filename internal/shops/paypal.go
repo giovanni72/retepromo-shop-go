@@ -83,7 +83,7 @@ func (n *Network) checkPayPal(s Store, keys *shopmodules.TenantPayPal) error {
 	}
 	if keys == nil {
 		if !s.PayPalConfigured {
-			return ErrPayPal
+			return nil
 		}
 		_, err := n.runtimePayPalKeys(s)
 		return err
@@ -124,6 +124,9 @@ func (n *Network) VerifyPayPal(ctx context.Context, domain, reference string, ke
 		return ErrPayPal
 	}
 	defer conn.Close(context.Background())
+	if !n.assistedPaymentSetup(ctx, s) {
+		return ErrHandover
+	}
 	if keys == nil {
 		saved, e := n.runtimePayPalKeys(s)
 		if e != nil {
