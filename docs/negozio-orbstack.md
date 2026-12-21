@@ -3,12 +3,22 @@
 ## Ingressi RetePromo sul centrale
 
 La VM attuale è `vps-node-1-centrale`. Nei comandi storici per il centrale sostituire `ubuntu` con questo nome.
-Con `SHOPS_ENABLED=true` e `APP_URL=http://localhost:8000`, [localhost](http://localhost:8000/) e [RetePromo](http://retepromo.localhost:8000/) mostrano la presentazione provvisoria.
+Con `SHOPS_ENABLED=true` e `APP_URL=http://localhost:8000`, [localhost](http://localhost:8000/) e [RetePromo](http://retepromo.localhost:8000/) mostrano la landing commerciale.
 Il [pannello](http://admin.retepromo.localhost:8000/admin) usa un host dedicato. Il vecchio /admin reindirizza al nuovo indirizzo e può richiedere un nuovo login.
 Il catalogo su catalogo.retepromo.localhost:8000 è riservato. Le sonde /health/live e /health/ready restano disponibili.
 I negozi mantengono domini e sessioni proprie. Gli host sconosciuti ricevono 421.
 
 Con APP_URL=https://retepromo.com il dominio base deriva dalla configurazione. Riservare anche www, admin, catalogo, demo, api, cdn, media, support, docs e status. Prima dell’attivazione configurare DNS, TLS e proxy per gli host utilizzati e verificare che nessun negozio occupi un nome riservato. In caso di conflitto il server rifiuta l’avvio.
+
+### Landing commerciale
+
+La pagina pubblica descrive catalogo, prezzi, personalizzazione, ordini e moduli. Il [simulatore](http://retepromo.localhost:8000/#configuratore) calcola un esempio locale in euro, IVA esclusa. Con 100 borse e un colore il totale è 265 €, con 250 e due colori è 690 €. Sono valori dimostrativi indipendenti dai listini dei negozi. Le FAQ si aprono anche senza JavaScript.
+
+**Richiedi una demo** porta ai contatti. Il link email apre il programma di posta con oggetto precompilato. Il sito non registra richieste e non invia messaggi. Prima della pubblicazione confermare il recapito provvisorio `info@retepromo.com` e la sua operatività.
+
+HTML, CSS, JS e immagine WebP sono incorporati nel binario da `internal/shops/landing/`. Per modificare i contenuti occorre rigenerare la release. La landing non avvia sessioni, non usa risorse esterne e non interroga il catalogo privato. Verificare che /products risponda 404 sull’host pubblico e che il catalogo richieda ancora l’accesso.
+
+### Verifica della versione
 
 Per identificare ciò che la porta 8000 sta servendo, leggi la release dei
 processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac).

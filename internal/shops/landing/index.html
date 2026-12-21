@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="it">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>RetePromo | Ecommerce per gadget e abbigliamento personalizzato</title>
+        <meta
+            name="description"
+            content="Apri il tuo negozio di prodotti promozionali con RetePromo. Gestisci catalogo, prezzi per quantità, personalizzazioni di stampa, preventivi e ordini."
+        />
+        <link rel="canonical" href="{{.}}" />
+        <meta property="og:title" content="RetePromo | Il tuo ecommerce promozionale" />
+        <meta property="og:description" content="Dal catalogo al preventivo di stampa, tutto nel tuo negozio online." />
+        <meta property="og:image" content="{{.}}retepromo/gadget.webp" />
+        <meta property="og:url" content="{{.}}" />
+        <link rel="stylesheet" href="/retepromo/site.css" />
+        <script src="/retepromo/site.js" defer></script>
+    </head>
+    <body id="inizio">
+        <a class="skip" href="#contenuto">Vai al contenuto</a>
+        <header>
+            <div class="wrap top">
+                <a class="logo" href="#inizio"
+                    ><svg viewBox="0 0 40 40" aria-hidden="true">
+                        <rect width="40" height="40" rx="12" fill="currentColor" />
+                        <path
+                            fill="white"
+                            d="M10 9h12a9 9 0 0 1 4 17l6 6h-9l-7-10h6a3.5 3.5 0 0 0 0-7h-5v17h-7z"
+                        /></svg
+                    >RetePromo</a
+                >
+                <nav aria-label="Principale">
+                    <a href="#piattaforma">Piattaforma</a><a href="#configuratore">Configuratore</a
+                    ><a href="#piani">Piani</a><a href="#faq">FAQ</a>
+                </nav>
+                <a class="btn" href="#demo">Richiedi una demo <span aria-hidden="true">↗</span></a>
+            </div>
+        </header>
+        <main id="contenuto">
+            <section class="wrap hero">
+                <div>
+                    <p class="label">Ecommerce per rivenditori</p>
+                    <h1>Vendi gadget<br /><em>personalizzati</em><br />online.</h1>
+                    <p class="lead">
+                        Il tuo negozio, con il tuo marchio. Gestisci il catalogo dei fornitori, calcola i costi di
+                        stampa e prepara preventivi per i tuoi clienti con RetePromo.
+                    </p>
+                    <div class="actions">
+                        <a class="btn" href="#demo">Richiedi una demo <span aria-hidden="true">↗</span></a
+                        ><a class="more" href="#configuratore">Prova un esempio <span aria-hidden="true">↓</span></a>
+                    </div>
+                </div>
+                <figure>
+                    <img
+                        src="/retepromo/gadget.webp"
+                        alt="Borraccia, cappellino e borsa in tela personalizzati con lo stesso simbolo"
+                        width="1024"
+                        height="1024"
+                        fetchpriority="high"
+                    />
+                    <figcaption>
+                        <svg viewBox="0 0 40 40" aria-hidden="true">
+                            <path
+                                d="M6 4v32M34 4v32M4 6h32M4 34h32M13 20l5 5 10-11"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.6"
+                            />
+                        </svg>
+                        <div>Logo personalizzato<small>Stampa a un colore</small></div>
+                    </figcaption>
+                </figure>
+            </section>
+            <section class="wrap block" id="piattaforma">
+                <p class="label">La piattaforma</p>
+                <h2>Dal prodotto all’ordine.</h2>
+                <div class="steps">
+                    <article>
+                        <b>01</b>
+                        <h3>Costruisci il catalogo</h3>
+                        <p>
+                            Importa gli articoli dei fornitori collegati e scegli quali pubblicare. Mostra foto, colori
+                            e disponibilità per ogni variante.
+                        </p>
+                    </article>
+                    <article>
+                        <b>02</b>
+                        <h3>Imposta i tuoi prezzi</h3>
+                        <p>
+                            Definisci i ricarichi per quantità e gruppo cliente. Applica le promozioni al prodotto
+                            neutro mantenendo distinti i costi di stampa.
+                        </p>
+                    </article>
+                    <article>
+                        <b>03</b>
+                        <h3>Segui le vendite</h3>
+                        <p>
+                            Prepara preventivi in PDF, verifica le personalizzazioni richieste e consulta gli ordini
+                            dalla scheda di ogni cliente registrato.
+                        </p>
+                    </article>
+                </div>
+            </section>
+            <section class="tint" id="configuratore">
+                <div class="wrap split">
+                    <div>
+                        <p class="label">Configuratore di stampa</p>
+                        <h2>Quanto costa<br />stampare il logo?</h2>
+                        <p class="lead">
+                            Il cliente sceglie quantità, posizione e tecnica. Il configuratore calcola il prezzo e
+                            mostra quanto incidono prodotto, stampa e impianto.
+                        </p>
+                        <p>
+                            Prova a cambiare la tiratura o la stampa in questo esempio. I valori sono illustrativi e non
+                            costituiscono un’offerta.
+                        </p>
+                    </div>
+                    <form id="preventivo">
+                        <h3>Borsa in cotone</h3>
+                        <p>Logo sul fronte · Prezzi IVA esclusa</p>
+                        <div class="inputs">
+                            <label
+                                >Quantità<select id="qty">
+                                    <option value="50">50 pezzi</option>
+                                    <option value="100" selected>100 pezzi</option>
+                                    <option value="250">250 pezzi</option>
+                                </select></label
+                            >
+                            <label
+                                >Stampa<select id="print">
+                                    <option value="0">Nessuna</option>
+                                    <option value="1" selected>1 colore</option>
+                                    <option value="2">2 colori</option>
+                                </select></label
+                            >
+                        </div>
+                        <dl>
+                            <dt>Prodotto neutro</dt>
+                            <dd id="goods">200,00 €</dd>
+                            <dt>Serigrafia</dt>
+                            <dd id="ink">45,00 €</dd>
+                            <dt>Impianto</dt>
+                            <dd id="setup">20,00 €</dd>
+                        </dl>
+                        <div class="total" aria-live="polite">Totale <strong id="sum">265,00 €</strong></div>
+                        <noscript>Attiva JavaScript per variare l’esempio.</noscript>
+                    </form>
+                </div>
+            </section>
+            <section class="wrap block split" id="piani">
+                <div>
+                    <p class="label">Piani e moduli</p>
+                    <h2>Il negozio porta il tuo nome.</h2>
+                    <p class="lead">
+                        Usa il tuo dominio e scegli logo, colori e tipografia. Per valutare il piano, raccontaci quali
+                        fornitori utilizzi e come gestisci la stampa.
+                    </p>
+                    <a class="more" href="#demo">Chiedi una proposta <span aria-hidden="true">↓</span></a>
+                </div>
+                <div class="modules">
+                    <h3>Negozio</h3>
+                    <p>Catalogo, clienti, listini, promozioni e ordini.</p>
+                    <h3>Moduli attivabili</h3>
+                    <p>
+                        Configuratore di stampa, importazione Koala, catalogo centrale e pagamenti con Stripe. La
+                        disponibilità dipende dalla configurazione del negozio.
+                    </p>
+                </div>
+            </section>
+            <section class="wrap block split" id="faq">
+                <div>
+                    <p class="label">FAQ</p>
+                    <h2>Domande frequenti</h2>
+                </div>
+                <div>
+                    <details>
+                        <summary>Posso scegliere quali articoli vendere?</summary>
+                        <p>
+                            Sì. Puoi importare i prodotti, completare le schede e abilitare solo gli articoli che vuoi
+                            mostrare nel tuo negozio.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Posso vendere anche senza stampa?</summary>
+                        <p>
+                            Sì. Puoi proporre prodotti neutri e abilitare la personalizzazione sugli articoli per cui
+                            sono disponibili tecniche e posizioni di stampa.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Posso riservare prezzi diversi ai rivenditori?</summary>
+                        <p>
+                            Sì. Puoi associare i clienti a gruppi e definire regole di prezzo diverse per ciascun
+                            gruppo, anche in base alla quantità.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Quanto costa RetePromo?</summary>
+                        <p>
+                            Chiedi una proposta indicando i moduli e i collegamenti ai fornitori che ti servono. Durante
+                            la demo possiamo esaminare insieme un tuo caso concreto.
+                        </p>
+                    </details>
+                </div>
+            </section>
+            <section id="demo">
+                <div class="wrap">
+                    <h2>Vediamolo insieme.</h2>
+                    <p>Scrivici il nome della tua azienda e il prodotto che vorresti configurare durante la demo.</p>
+                    <a class="btn" href="mailto:info@retepromo.com?subject=Richiesta%20demo%20RetePromo"
+                        >Richiedi una demo via email <span aria-hidden="true">↗</span></a
+                    >
+                    <p class="address">info@retepromo.com</p>
+                </div>
+            </section>
+        </main>
+        <footer class="wrap"><strong>RetePromo</strong><a href="#inizio">Torna in alto ↑</a></footer>
+    </body>
+</html>

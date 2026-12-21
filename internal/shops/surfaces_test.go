@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -85,4 +86,40 @@ func TestCatalogAccess(t *testing.T) {
 	}
 	live = false
 	get(catalog+"/products", c, 403)
+}
+
+func TestCommercialLanding(t *testing.T) {
+	base, _ := url.Parse("https://retepromo.com")
+	n := &Network{central: base}
+	if err := n.SplitCentral(nil); err != nil {
+		t.Fatal(err)
+	}
+	h := n.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected shop request") }))
+	for _, c := range []struct {
+		method, path string
+		status       int
+		content      string
+	}{
+		{"GET", "/", 200, "text/html"}, {"HEAD", "/", 200, "text/html"}, {"POST", "/", 404, ""},
+		{"GET", "/retepromo/site.js", 200, "javascript"}, {"GET", "/retepromo/site.css", 200, "text/css"}, {"GET", "/retepromo/gadget.webp", 200, "image/webp"},
+		{"GET", "/retepromo/index.html", 404, ""}, {"GET", "/retepromo/../products", 404, ""}, {"GET", "/products", 404, ""}, {"GET", "/catalog-media/1/original", 404, ""},
+	} {
+		r := httptest.NewRequest(c.method, "https://retepromo.com"+c.path, nil)
+		r.Header.Set("X-Forwarded-Host", "other.test")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != c.status || !strings.Contains(w.Header().Get("Content-Type"), c.content) || w.Header().Get("Set-Cookie") != "" {
+			t.Errorf("%s %s: %d %v", c.method, c.path, w.Code, w.Header())
+		}
+		if c.method == "HEAD" && w.Body.Len() != 0 {
+			t.Error("HEAD body")
+		}
+		if c.path == "/" && c.method == "GET" {
+			for _, part := range []string{`rel="canonical" href="https://retepromo.com/"`, `id="preventivo"`, `id="faq"`, `href="mailto:`} {
+				if !strings.Contains(w.Body.String(), part) {
+					t.Errorf("missing %s", part)
+				}
+			}
+		}
+	}
 }
