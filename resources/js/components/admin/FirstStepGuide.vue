@@ -1,0 +1,153 @@
+<script setup lang="ts">
+import { Link, usePage } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { setupSteps, type SetupProgress, type SetupState } from '../../composables/firstSteps';
+import { jsonRequest } from '../../types/requests';
+import Alert from '../Alert.vue';
+import Button from '../Button.vue';
+import ButtonLink from '../ButtonLink.vue';
+
+const page = usePage();
+const storageKey = 'shop:first-step';
+const active = ref('');
+const snapshot = ref<{ state: SetupState; progress: SetupProgress }>();
+const busy = ref(false);
+const failed = ref(false);
+let request: AbortController | undefined;
+const steps = computed(() => (snapshot.value ? setupSteps(snapshot.value.progress, snapshot.value.state) : []));
+const current = computed(() => steps.value.find((step) => step.key === active.value));
+const next = computed(() => steps.value.find((step) => !step.done));
+const instructions: Record<string, string> = {
+    identity: 'In Generale inserisci il nome del negozio, la ragione sociale e l’email di contatto, poi salva.',
+    logo: 'In Generale, alla voce Marchio, scegli il logo del negozio e salva. Puoi anche aggiungerlo più avanti.',
+    taxes: 'Controlla IVA e prezzi nella scheda Fiscalità. Salva eventuali modifiche prima di confermare la verifica.',
+    email: 'Salva il trasporto SMTP. In Anteprime accoda un’email di prova e controlla il Registro invii. Aggiorna lo stato dopo l’invio riuscito.',
+    shipping: 'Crea o modifica un metodo di consegna o ritiro. Attivalo per almeno un paese abilitato e salva.',
+    payment: 'Attiva e salva un metodo di pagamento per almeno un paese già coperto da una spedizione o dal ritiro.',
+    product:
+        'Inserisci i dati del prodotto e la classe fiscale, poi pubblicalo. Le bozze e i prodotti demo iniziali sono esclusi.',
+};
+
+function matches(key: string, url: URL) {
+    const path = url.pathname;
+    switch (key) {
+        case 'identity':
+        case 'logo':
+            return path === '/admin/settings' && (url.searchParams.get('section') ?? 'general') === 'general';
+        case 'taxes':
+            return path === '/admin/settings' && url.searchParams.get('section') === 'taxes';
+        case 'email':
+            return path === '/admin/settings/email';
+        case 'shipping':
+            return /^\/admin\/settings\/shipping(?:\/(?:new|\d+))?$/.test(path);
+        case 'payment':
+            return /^\/admin\/settings\/payments(?:\/(?:new|\d+))?$/.test(path);
+        case 'product':
+            return /^\/admin\/catalog\/products(?:\/(?:new|\d+))?$/.test(path);
+        default:
+            return false;
+    }
+}
+
+function syncGuide() {
+    const url = new URL(page.url, window.location.origin);
+    let key = url.searchParams.get('guide');
+    // Native form redirects drop the query. Only carry the step within this tab and section.
+    try {
+        key ??= sessionStorage.getItem(storageKey);
+        sessionStorage.removeItem(storageKey);
+        if (key && matches(key, url)) sessionStorage.setItem(storageKey, key);
+    } catch {
+        /* Explicit guide links also work without storage. */
+    }
+    request?.abort();
+    active.value = key && matches(key, url) ? key : '';
+    snapshot.value = undefined;
+    failed.value = false;
+    if (active.value) void refresh();
+}
+
+async function refresh(action?: string) {
+    request?.abort();
+    request = new AbortController();
+    const { signal } = request;
+    busy.value = true;
+    failed.value = false;
+    try {
+        if (action) await jsonRequest('/admin/first-steps', 'post', { action }, signal);
+        const data = await jsonRequest<NonNullable<typeof snapshot.value>>(
+            '/admin/first-steps',
+            'get',
+            undefined,
+            signal,
+        );
+        if (!signal.aborted) snapshot.value = data;
+    } catch {
+        if (!signal.aborted) failed.value = true;
+    } finally {
+        if (!signal.aborted) busy.value = false;
+    }
+}
+onMounted(syncGuide);
+watch(() => page.props, syncGuide, { flush: 'post' });
+onUnmounted(() => request?.abort());
+</script>
+
+<template>
+    <aside
+        v-if="active && (current || failed)"
+        aria-label="Guida alla configurazione"
+        class="surface-frame grid gap-3 bg-linear-to-r from-mare-500/10 to-white p-4 text-sm sm:p-5"
+    >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-semibold text-zinc-900">Primi passi · {{ current?.label }}</h2>
+            <Link href="/admin?first_steps=1" class="font-semibold text-mare-800 hover:underline"
+                >Torna a Primi passi</Link
+            >
+        </div>
+        <Alert v-if="failed" tone="error">Impossibile aggiornare i progressi. Riprova.</Alert>
+        <div v-else-if="current?.done" class="flex flex-wrap items-center justify-between gap-3" aria-live="polite">
+            <p>
+                {{
+                    !next
+                        ? 'Hai completato tutti i passaggi.'
+                        : current.action === 'restore-logo'
+                          ? 'Logo rimandato.'
+                          : 'Passaggio completato.'
+                }}
+            </p>
+            <ButtonLink v-if="next?.href" :href="next.href" size="sm" icon="arrow-right"
+                >Prosegui · {{ next.label }}</ButtonLink
+            >
+            <ButtonLink v-else href="/admin" size="sm">Vai alla dashboard</ButtonLink>
+        </div>
+        <template v-else>
+            <p class="text-zinc-700">{{ instructions[active] }}</p>
+            <Button
+                v-if="current?.action"
+                class="justify-self-start"
+                variant="secondary"
+                size="sm"
+                :disabled="busy"
+                @click="refresh(current.action)"
+                >{{ current.button }}</Button
+            >
+            <ButtonLink
+                v-if="active === 'payment' && !snapshot?.progress.shipping"
+                href="/admin/settings/shipping?guide=shipping"
+                class="justify-self-start"
+                size="sm"
+                >Configura le spedizioni</ButtonLink
+            >
+        </template>
+        <Button
+            v-if="failed || (active === 'email' && !current?.done)"
+            class="justify-self-start"
+            size="sm"
+            variant="secondary"
+            :disabled="busy"
+            @click="refresh()"
+            >Aggiorna stato</Button
+        >
+    </aside>
+</template>

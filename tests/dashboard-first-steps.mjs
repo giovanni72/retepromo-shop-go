@@ -45,6 +45,7 @@ try {
                 if (url.origin !== 'https://shop.test') return route.abort();
                 if (url.pathname.startsWith('/build/assets/')) return route.fulfill({ path: 'public' + url.pathname });
                 if (url.pathname === '/admin/first-steps') {
+                    if (req.method() === 'GET') return route.fulfill({ json: { state, progress } });
                     const { action } = req.postDataJSON();
                     if (action === 'welcome') {
                         welcomes++;
@@ -55,6 +56,49 @@ try {
                     if (action === 'hide') state.hidden = true;
                     if (action === 'show') state.hidden = false;
                     return route.fulfill({ json: { changed: true } });
+                }
+                if (url.pathname === '/admin/settings') {
+                    const settings = {
+                        ...dashboard,
+                        component: 'Admin/Settings/Index',
+                        url: url.pathname + url.search,
+                        props: {
+                            ...dashboard.props,
+                            current: {
+                                identity: { name: 'Forma', revision: 0, logo_media_id: null, favicon_media_id: null },
+                                regional: { revision: 0, time_zone: 'UTC', date_format: 'dmy' },
+                                taxes: { country: 'IT', currency: 'EUR' },
+                            },
+                            pending: { section: url.searchParams.get('section') },
+                            countries: ['IT'],
+                            allowGeneral: true,
+                            allowTaxes: true,
+                            canUseMedia: false,
+                            publicOrigin: url.origin,
+                            csrfToken: 'test',
+                        },
+                    };
+                    if (req.isNavigationRequest())
+                        return route.fulfill({ contentType: 'text/html', body: html(settings) });
+                    return route.fulfill({ headers: { 'X-Inertia': 'true' }, json: settings });
+                }
+                if (url.pathname === '/admin/settings/shipping') {
+                    const shipping = {
+                        ...dashboard,
+                        component: 'Admin/Checkout/MethodDirectory',
+                        url: url.pathname + url.search,
+                        props: {
+                            ...dashboard.props,
+                            family: 'shipping',
+                            path: url.pathname,
+                            methods: [],
+                            currency: 'EUR',
+                            notice: null,
+                        },
+                    };
+                    if (req.isNavigationRequest())
+                        return route.fulfill({ contentType: 'text/html', body: html(shipping) });
+                    return route.fulfill({ headers: { 'X-Inertia': 'true' }, json: shipping });
                 }
                 if (url.pathname !== '/admin') return route.abort();
                 dashboard.url = url.pathname + url.search;
@@ -67,7 +111,10 @@ try {
             await dialog
                 .getByText(assisted ? 'Il tuo negozio è pronto!' : 'Benvenuto nel tuo nuovo negozio!')
                 .waitFor();
-            assert.equal(await dialog.getByRole('link').getAttribute('href'), '/admin/settings?section=general');
+            assert.equal(
+                await dialog.getByRole('link').getAttribute('href'),
+                '/admin/settings?section=general&guide=identity',
+            );
             assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
             await dialog.getByText('Esplora il pannello').click();
             const panel = page.getByRole('region', { name: 'Primi passi' });
@@ -82,6 +129,38 @@ try {
             await page.goto('https://shop.test/admin?first_steps=1');
             await panel.getByText('Mostra nella dashboard').click();
             await panel.getByText('Nascondi suggerimenti').waitFor();
+            const guide = page.getByRole('complementary', { name: 'Guida alla configurazione' });
+            await panel.getByRole('link', { name: 'Configura Spedizioni e ritiro' }).click();
+            await guide.getByText(/Crea o modifica/).waitFor();
+            assert.ok(await guide.evaluate((el) => el.scrollWidth <= el.clientWidth));
+            progress.shipping = true;
+            await page.goto('https://shop.test/admin/settings/shipping');
+            await guide.getByText('Passaggio completato.').waitFor();
+            assert.equal(
+                await guide.getByText(/Prosegui/).getAttribute('href'),
+                assisted
+                    ? '/admin/settings/email?view=transport&guide=email'
+                    : '/admin/settings?section=general&guide=identity',
+            );
+            await guide.getByText('Torna a Primi passi').click();
+            await panel.waitFor();
+            await page.goto('https://shop.test/admin/settings/shipping');
+            await page.getByText('Metodi di consegna', { exact: true }).first().waitFor();
+            assert.equal(await guide.count(), 0);
+            state.taxesVerified = false;
+            state.logoSkipped = false;
+            await page.goto('https://shop.test/admin/settings?section=general&guide=identity');
+            if (!assisted) {
+                await guide.getByText(/In Generale inserisci/).waitFor();
+                progress.identity = true;
+                await page.goto('https://shop.test/admin/settings?section=general');
+            }
+            await guide.getByText('Prosegui · Logo del negozio').click();
+            await guide.getByText('Salta', { exact: true }).click();
+            await guide.getByText('Prosegui · Impostazioni fiscali').click();
+            await guide.getByText('Ho verificato').click();
+            await guide.getByText('Prosegui · Email del negozio').waitFor();
+            assert.ok(state.taxesVerified && state.logoSkipped);
             Object.keys(progress).forEach((key) => (progress[key] = true));
             await page.goto('https://shop.test/admin');
             await page.getByText('Ciao, Anna').waitFor();

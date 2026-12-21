@@ -15,6 +15,21 @@ import (
 
 type FirstSteps struct{}
 
+func (FirstSteps) Show(r *web.Request) *web.Response {
+	steps, err := services.LoadFirstSteps(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if steps == nil {
+		return web.Abort(404)
+	}
+	progress, err := loadProgress(db.Writer(r), steps.DemoThrough)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"state": steps, "progress": progress}).WithHeader("Cache-Control", "no-store")
+}
+
 func (FirstSteps) Store(r *web.Request) *web.Response {
 	query := services.OwnerSteps(r)
 	if query == nil {

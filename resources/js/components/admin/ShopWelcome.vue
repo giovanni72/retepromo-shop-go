@@ -91,11 +91,16 @@ onMounted(async () => {
                 }}
             </p>
             <div class="flex flex-col gap-2 sm:flex-row">
-                <ButtonLink href="/admin/settings?section=general" icon="settings" @click="dialog?.close()">{{
-                    assisted
-                        ? t('Verifica le impostazioni', 'Review settings')
-                        : t('Inizia la configurazione', 'Start setup')
-                }}</ButtonLink>
+                <ButtonLink
+                    href="/admin/settings?section=general&guide=identity"
+                    icon="settings"
+                    @click="dialog?.close()"
+                    >{{
+                        assisted
+                            ? t('Verifica le impostazioni', 'Review settings')
+                            : t('Inizia la configurazione', 'Start setup')
+                    }}</ButtonLink
+                >
                 <Button variant="secondary" @click="dialog?.close()">{{
                     t('Esplora il pannello', 'Explore the panel')
                 }}</Button>

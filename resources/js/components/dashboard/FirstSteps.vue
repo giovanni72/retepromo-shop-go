@@ -7,69 +7,14 @@ import Button from '../Button.vue';
 import ButtonLink from '../ButtonLink.vue';
 import Icon from '../Icon.vue';
 
-export type SetupProgress = {
-    identity: boolean;
-    logo: boolean;
-    email: boolean;
-    shipping: boolean;
-    payment: boolean;
-    product: boolean;
-};
+import { setupSteps, type SetupProgress } from '../../composables/firstSteps';
 const props = defineProps<{ progress: SetupProgress }>();
 const page = usePage();
 const state = computed(() => page.props.firstSteps!);
 const review = computed(() => new URL(page.url, 'http://localhost').searchParams.get('first_steps') === '1');
 const busy = ref(false);
 const error = ref('');
-const steps = computed(() => [
-    { label: 'Creazione del negozio', done: true },
-    {
-        label: 'Dati aziendali e contatti',
-        done: props.progress.identity,
-        href: '/admin/settings?section=general',
-        hint: 'Nome del negozio, ragione sociale ed email di contatto.',
-    },
-    {
-        label: 'Logo del negozio',
-        done: props.progress.logo || state.value.logoSkipped,
-        href: '/admin/settings?section=general#marchio',
-        hint: 'Personalizza il marchio o salta questo passaggio.',
-        action: props.progress.logo ? undefined : state.value.logoSkipped ? 'restore-logo' : 'skip-logo',
-        button: state.value.logoSkipped ? 'Ripristina' : 'Salta',
-    },
-    {
-        label: 'Impostazioni fiscali',
-        done: state.value.taxesVerified,
-        href: '/admin/settings?section=taxes',
-        hint: 'Controlla IVA e prezzi, poi conferma qui la verifica.',
-        action: state.value.taxesVerified ? 'review-taxes' : 'verify-taxes',
-        button: state.value.taxesVerified ? 'Da rivedere' : 'Ho verificato',
-    },
-    {
-        label: 'Email del negozio',
-        done: props.progress.email,
-        href: '/admin/settings/email?view=transport',
-        hint: 'Invia un messaggio di prova con il trasporto SMTP attuale.',
-    },
-    {
-        label: 'Spedizioni e ritiro',
-        done: props.progress.shipping,
-        href: '/admin/settings/shipping',
-        hint: 'Attiva una consegna o il ritiro per un paese abilitato.',
-    },
-    {
-        label: 'Metodi di pagamento',
-        done: props.progress.payment,
-        href: '/admin/settings/payments',
-        hint: 'Abilita un pagamento per un paese servito.',
-    },
-    {
-        label: 'Primo prodotto pubblicato',
-        done: props.progress.product,
-        href: props.progress.product ? '/admin/catalog/products' : '/admin/catalog/products/new',
-        hint: 'Aggiungi un prodotto al di fuori del catalogo demo.',
-    },
-]);
+const steps = computed(() => setupSteps(props.progress, state.value));
 const done = computed(() => steps.value.filter((s) => s.done).length);
 const next = computed(() => steps.value.find((s) => !s.done));
 async function update(action: string) {

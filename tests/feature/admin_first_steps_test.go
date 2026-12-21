@@ -18,6 +18,7 @@ func TestManagedFirstSteps(t *testing.T) {
 	root, _ := quotaShop(t)
 	c := tests.NewAdmin(t, laraveltest.Env(map[string]string{"MANAGED_SHOP": "tenant", "SHOP_OWNER_EMAIL": setupEmail, "CATALOG_MEDIA_ROOT": root}))
 	const path = "/admin/first-steps"
+	c.Get(path).AssertRedirect("/admin/login")
 	c.PostJSON(path, map[string]string{"action": "welcome"}).AssertStatus(401)
 	form := setupValues(setupCode(t, c))
 	form.Set("demo", "on")
@@ -25,6 +26,7 @@ func TestManagedFirstSteps(t *testing.T) {
 	login := url.Values{"email": {setupEmail}, "password": {setupPassword}}
 	c.Post("/admin/login", login).AssertAuthenticated()
 	c.Get("/admin").AssertOK().AssertProp("firstSteps.assisted", false).AssertProp("firstSteps.welcomed", false).AssertProp("setupProgress.identity", false).AssertProp("setupProgress.product", false).AssertProp("setupProgress.email", false)
+	c.Get(path).AssertOK().AssertHeader("Cache-Control", "no-store").AssertJSONPath("progress.product", false).AssertJSONPath("state.assisted", false)
 	ctx := c.Context()
 	product := c.Create(factories.CatalogProduct)
 	if _, err := db.Table("catalog_products").WhereEq("id", product.ID).Update(ctx, db.Values{"status": "published", "tax_class_id": catalogID(t, c, "catalog_tax_classes", "name", "IVA 22% · IT")}); err != nil {
@@ -61,6 +63,7 @@ func TestManagedFirstSteps(t *testing.T) {
 	if _, err := db.Table("store_identity").WhereEq("id", 1).Update(c.Context(), db.Values{"legal_name": "Forma", "contact_email": setupEmail}); err != nil {
 		t.Fatal(err)
 	}
+	other.Get(path).AssertOK().AssertJSONPath("progress.identity", true).AssertJSONPath("state.hidden", true).AssertJSONPath("state.taxesVerified", true).AssertJSONPath("state.logoSkipped", true)
 	other.Get("/admin?first_steps=1").AssertProp("setupProgress.identity", true).AssertProp("firstSteps.taxesVerified", true).AssertProp("firstSteps.logoSkipped", true)
 	other.PostJSON(path, map[string]string{"action": "show"}).AssertOK()
 	c.Get("/admin").AssertProp("setupProgress.identity", true).AssertProp("firstSteps.hidden", false)
@@ -70,5 +73,6 @@ func TestNoAutomaticFirstStepsForExistingOwner(t *testing.T) {
 	c := tests.NewAdmin(t, laraveltest.Env(map[string]string{"MANAGED_SHOP": "tenant"}))
 	c = c.ActingAs(new(c.Create(factories.User.State(factories.Admin))))
 	c.Get("/admin").AssertOK().AssertPropMissing("firstSteps").AssertPropMissing("setupProgress")
+	c.Get("/admin/first-steps").AssertNotFound()
 	c.PostJSON("/admin/first-steps", map[string]string{"action": "hide"}).AssertNotFound()
 }

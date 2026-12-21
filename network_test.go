@@ -563,6 +563,7 @@ func TestShopNetwork(t *testing.T) {
 			request("uno.central.test", "/admin/support", redeem, 403)
 			request(host, "/admin/support", nil, 200)
 			request(host, "/admin/support", redeem, 200)
+			request(host, "/admin/first-steps", nil, 404)
 			request(host, "/admin/first-steps", map[string]any{"action": "hide"}, 403)
 			if !strings.Contains(request(host, "/admin", nil, 200), "supportShop") {
 				t.Fatal("assistenza non segnalata")
@@ -749,6 +750,7 @@ func TestShopNetwork(t *testing.T) {
 	if strings.Contains(request(assisted, "/admin", nil, 200), "firstSteps") {
 		t.Fatal("benvenuto prima della consegna")
 	}
+	request(assisted, "/admin/first-steps", nil, 404)
 	request(assisted, "/admin/first-steps", map[string]any{"action": "hide"}, 404)
 	request(assisted, "/admin/setup", nil, 302)
 	request(assisted, "/admin/shops/handovers", map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
@@ -888,6 +890,9 @@ func TestShopNetwork(t *testing.T) {
 	login(chosen, 302)
 	if !strings.Contains(request(assisted, "/admin", nil, 200), "setupProgress") {
 		t.Fatal("primi passi mancanti alla consegna")
+	}
+	if !strings.Contains(request(assisted, "/admin/first-steps", nil, 200), `"assisted":true`) {
+		t.Fatal("guida assistita assente")
 	}
 	request(assisted, "/admin/first-steps", map[string]any{"action": "welcome"}, 200)
 	jar = adminJar

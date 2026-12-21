@@ -7,7 +7,8 @@ import { computed } from 'vue';
 
 import Card from '../../components/Card.vue';
 import Icon from '../../components/Icon.vue';
-import FirstSteps, { type SetupProgress } from '../../components/dashboard/FirstSteps.vue';
+import type { SetupProgress } from '../../composables/firstSteps';
+import FirstSteps from '../../components/dashboard/FirstSteps.vue';
 import MediaSpace from '../../components/dashboard/MediaSpace.vue';
 import type { Space } from '../../components/dashboard/mediaSpace';
 import SalesHistory, { type SalesHistory as SalesData } from '../../components/dashboard/SalesHistory.vue';
