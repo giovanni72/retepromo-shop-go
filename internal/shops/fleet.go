@@ -287,7 +287,7 @@ func (n *Network) copyTo(ctx context.Context, a, b Remote, q Command) error {
 }
 
 func (n LocalNode) checkCapacity(ctx context.Context, domain string) error {
-	if d, e := Domain(domain); e != nil || d != domain || d == n.central.Hostname() {
+	if d, e := Domain(domain); e != nil || d != domain || n.reserved(d) {
 		return ErrDomain
 	}
 	key := rand.Text()
@@ -337,7 +337,7 @@ func (n *Network) Choose(ctx context.Context, domain, want string, modules []str
 func (n *Network) Place(ctx context.Context, s Store, want string, assistance *Assistance, actor int64) (ProvisionResult, error) {
 	var result ProvisionResult
 	d, e := Domain(s.Domain)
-	if !n.FleetEnabled() || e != nil || d == n.central.Hostname() {
+	if !n.FleetEnabled() || e != nil || n.reserved(d) {
 		return result, ErrDomain
 	}
 	s.Domain = d

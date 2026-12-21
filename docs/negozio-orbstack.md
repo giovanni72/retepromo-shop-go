@@ -1,9 +1,14 @@
 # Retepromo Go SaaS su Ubuntu OrbStack
 
-Su Mac apri la [vetrina](http://localhost:8000/), il [catalogo](http://localhost:8000/products)
-o l’[amministrazione](http://localhost:8000/admin). Il pannello richiede un account
-amministratore del negozio. Per questa installazione già configurata non occorre
-eseguire il setup o avviare Docker Compose.
+## Ingressi RedPromo sul centrale
+
+La VM attuale è `vps-node-1-centrale`. Nei comandi storici per il centrale sostituire `ubuntu` con questo nome.
+Con `SHOPS_ENABLED=true` e `APP_URL=http://localhost:8000`, [localhost](http://localhost:8000/) e [RedPromo](http://redpromo.localhost:8000/) mostrano la presentazione provvisoria.
+Il [pannello](http://admin.redpromo.localhost:8000/admin) usa un host dedicato. Il vecchio /admin reindirizza al nuovo indirizzo e può richiedere un nuovo login.
+Il catalogo su catalogo.redpromo.localhost:8000 è riservato. Le sonde /health/live e /health/ready restano disponibili.
+I negozi mantengono domini e sessioni proprie. Gli host sconosciuti ricevono 421.
+
+Con APP_URL=https://redpromo.com il dominio base deriva dalla configurazione. Riservare anche www, admin, catalogo, demo, api, cdn, media, support, docs e status. Prima dell’attivazione configurare DNS, TLS e proxy per gli host utilizzati e verificare che nessun negozio occupi un nome riservato. In caso di conflitto il server rifiuta l’avvio.
 
 Per identificare ciò che la porta 8000 sta servendo, leggi la release dei
 processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac).

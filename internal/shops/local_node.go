@@ -9,7 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
+
 	"time"
 )
 
@@ -20,7 +20,7 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	n.management.RLock()
 	defer n.management.RUnlock()
 	domain, err := Domain(s.Domain)
-	if err != nil || strings.EqualFold(domain, n.central.Hostname()) {
+	if err != nil || n.reserved(domain) {
 		return Store{}, "", ErrDomain
 	}
 	defer n.lockDomain(domain)()

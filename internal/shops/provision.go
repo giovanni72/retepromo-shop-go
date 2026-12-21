@@ -9,7 +9,7 @@ import (
 	"errors"
 	"golang.org/x/sys/unix"
 	"log/slog"
-	"strings"
+
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -103,7 +103,7 @@ func provisionKey(token string) string {
 
 func (n *Network) Create(ctx context.Context, s Store, a *Assistance) (Store, string, error) {
 	domain, err := Domain(s.Domain)
-	if err != nil || strings.EqualFold(domain, n.central.Hostname()) {
+	if err != nil || n.reserved(domain) {
 		return Store{}, "", ErrDomain
 	}
 	key := rand.Text()
@@ -118,7 +118,7 @@ func (n *Network) Create(ctx context.Context, s Store, a *Assistance) (Store, st
 // The registry records progress, never the owner's password or setup code.
 func (n *Network) Enqueue(ctx context.Context, s Store, a *Assistance, actor int64) (string, error) {
 	domain, err := Domain(s.Domain)
-	if err != nil || strings.EqualFold(domain, n.central.Hostname()) || actor <= 0 {
+	if err != nil || n.reserved(domain) || actor <= 0 {
 		return "", ErrDomain
 	}
 	token := rand.Text()

@@ -50,6 +50,9 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 		return err
 	}
 	defer network.Close()
+	if err := network.SplitCentral(); err != nil {
+		return err
+	}
 	if env.Bool("SHOPS_NODE_UPDATES", false) {
 		network.UpdateNode = func(ctx context.Context, p *releaseagent.Proposal) (*releaseagent.Proposal, error) {
 			scope := admin.Context(ctx)

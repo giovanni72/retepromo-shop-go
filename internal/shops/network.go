@@ -158,6 +158,7 @@ type Network struct {
 	centralTraffic        *traffic
 	release               string
 	central               *url.URL
+	surfaces              *centralSites
 	paypalSandboxTunnel   string
 	provision             *url.URL
 	root, key, moduleRoot string
@@ -494,6 +495,9 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 		// Domain selection and both Laravel surfaces must use the same authority.
 		r.Header.Del("X-Forwarded-Host")
 		host := strings.ToLower(r.Host)
+		if n.surfaces != nil && n.surfaces.dispatch(w, r, central, n.centralTraffic) {
+			return
+		}
 		if strings.EqualFold(host, n.central.Host) {
 			n.centralTraffic.serve(w, r, central)
 			return
