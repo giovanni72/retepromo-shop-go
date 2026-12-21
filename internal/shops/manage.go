@@ -105,6 +105,7 @@ func (n *Network) ChangeCentralModules(ctx context.Context, domain, reference st
 
 type ModuleChange struct {
 	central     bool
+	owner       *paymentJob
 	Add, Remove []string
 	Revision    *int64
 	Actor       int64
@@ -165,6 +166,9 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	}
 	defer conn.Close(context.Background())
 	if change.Stripe != nil || change.PayPal != nil {
+		if change.owner != nil && !n.paymentOwner(ctx, s, change.owner) {
+			return Store{}, ErrHandover
+		}
 		if change.central && !n.assistedPaymentSetup(ctx, s) {
 			return Store{}, ErrHandover
 		}
@@ -202,6 +206,9 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		return Store{}, err
 	}
 	if change.Stripe != nil {
+		if err = n.checkStripePeers(ctx, domain, "local", *change.Stripe); err != nil {
+			return Store{}, err
+		}
 		if err = n.saveKeys(&updated, *change.Stripe); err != nil {
 			return Store{}, err
 		}
@@ -232,6 +239,9 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		}
 	}()
 	if change.central && (change.Stripe != nil || change.PayPal != nil) && !n.assistedPaymentSetup(ctx, s) {
+		return Store{}, ErrHandover
+	}
+	if change.owner != nil && !n.paymentOwner(ctx, s, change.owner) {
 		return Store{}, ErrHandover
 	}
 	checks := slices.Clone(change.Remove)
@@ -288,7 +298,9 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	if err != nil || tag.RowsAffected() != 1 {
 		return Store{}, ErrDomain
 	}
-	n.Record(domain, change.Actor, "Configurazione moduli aggiornata", "")
+	if change.owner == nil {
+		n.Record(domain, change.Actor, "Configurazione moduli aggiornata", "")
+	}
 	updated.Revision++
 	committed = true
 	n.publish(updated, next)

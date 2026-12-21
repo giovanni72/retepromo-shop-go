@@ -7,7 +7,6 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"time"
 
 	"app/internal/shopmodules"
 )
@@ -154,20 +153,8 @@ func (n *Network) verifyPayPal(ctx context.Context, s Store, k *shopmodules.Tena
 // Ask each node about the account without distributing API credentials.
 func (n *Network) checkPayPalPeers(ctx context.Context, domain, target string, keys shopmodules.TenantPayPal) error {
 	scope := shopmodules.Digest([]byte(keys.Merchant + ":" + keys.Mode))
-	if target != "local" {
-		if err := n.checkPayPalScope(domain, scope); err != nil {
-			return err
-		}
-	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	for id, peer := range n.peers {
-		if id == target {
-			continue
-		}
-		if _, err := peer.Call(ctx, Command{Action: "paypal-available", Domain: domain, Reference: scope}, nil, nil); err != nil {
-			return ErrPayPal
-		}
+	if !n.availableAcrossNodes(ctx, domain, target, shopmodules.PayPal, scope) {
+		return ErrPayPal
 	}
 	return nil
 }

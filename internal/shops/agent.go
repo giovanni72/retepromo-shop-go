@@ -33,6 +33,7 @@ type Command struct {
 	Store                                Store
 }
 type Reply struct {
+	Claims                       []PaymentClaim `json:",omitempty"`
 	Connections, ConnectionLimit int
 	Backups                      []BackupReport
 	Admin                        *AdminResult
@@ -153,6 +154,19 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 				err = n.Hold(ctx, q.Domain, s.Reference, q.Operation, q.Actor)
 			}
 		}
+	case "payment-apply":
+		err = n.applyClaim(ctx, q.Domain, q.Operation, q.Reference)
+	case "payment-free":
+		if !n.paymentMu.TryLock() {
+			err = ErrNode
+			break
+		}
+		if !n.connections.fence(q.Reference) {
+			err = ErrNode
+		} else {
+			err = n.scopeFree(q.Domain, q.Operation, q.Reference)
+		}
+		n.paymentMu.Unlock()
 	case "paypal-available":
 		err = n.checkPayPalScope(q.Domain, q.Reference)
 	case "inspect":
@@ -211,6 +225,7 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 			probe, cancel := context.WithTimeout(ctx, time.Second)
 			_ = n.registry.QueryRow(probe, "SELECT count(*), current_setting('max_connections')::int FROM pg_stat_activity WHERE backend_type='client backend'").Scan(&result.Connections, &result.ConnectionLimit)
 			cancel()
+			result.Claims = n.connections.claims(time.Now())
 			result.Inventory = n.listings(ctx, result.Stores)
 			result.Backups, _ = n.backupReports(ctx)
 		}
@@ -431,6 +446,12 @@ func (n *Network) probe(ctx context.Context, peer Remote) error {
 	r, e := peer.Call(ctx, Command{Action: "status"}, nil, nil)
 	if e != nil {
 		return e
+	}
+	if r.Release == n.release && len(r.Claims) > 0 {
+		select {
+		case n.connections.reports <- paymentReport{peer, r.Claims}:
+		default:
+		}
 	}
 	domains := []string{}
 	for _, s := range r.Stores {

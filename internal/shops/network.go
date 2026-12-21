@@ -122,21 +122,24 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
-	thresholds   thresholds
-	cpu          cpuMonitor
-	UpdateNode   func(context.Context, *releaseagent.Proposal) (*releaseagent.Proposal, error)
-	gateway      DomainRouter
-	peers        map[string]Remote
-	life         context.Context
-	cancel       context.CancelFunc
-	lost         chan struct{}
-	tasks        sync.WaitGroup
-	lease, guard *pgx.Conn
-	registry     *pgxpool.Pool
-	openings     chan struct{}
-	locks        map[string]*domainLock
-	retries      map[string]time.Time
-	paymentMu    sync.Mutex
+	thresholds       thresholds
+	cpu              cpuMonitor
+	UpdateNode       func(context.Context, *releaseagent.Proposal) (*releaseagent.Proposal, error)
+	gateway          DomainRouter
+	peers            map[string]Remote
+	life             context.Context
+	cancel           context.CancelFunc
+	lost             chan struct{}
+	tasks            sync.WaitGroup
+	lease, guard     *pgx.Conn
+	registry         *pgxpool.Pool
+	openings         chan struct{}
+	locks            map[string]*domainLock
+	retries          map[string]time.Time
+	paymentMu        sync.Mutex
+	connections      paymentQueue
+	satellite        bool
+	paymentsDisabled bool
 
 	isolate                                                bool
 	trustedProxy, secureCookie, skipBackup, disableJournal bool
@@ -251,6 +254,8 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		journalDays:         env.Int("ERROR_JOURNAL_MAX_FILES", 30),
 		disableJournal:      !env.Bool("ERROR_JOURNAL_ENABLED", true),
 		ssrTimeout:          env.String("SHOPS_SSR_TIMEOUT_MS", "1200"),
+		satellite:           env.Bool("SHOPS_NODE_AGENT", false) && env.String("SHOPS_GATEWAY_MAP") == "",
+		paymentsDisabled:    env.Bool("SHOPS_DISABLE_OWNER_PAYMENTS", false),
 		paypalSandboxTunnel: env.String("SHOPS_PAYPAL_SANDBOX_TUNNEL"),
 		central:             origin, settings: settings, limits: limits,
 		ssrURL:         env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"),
@@ -340,6 +345,8 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	n.tasks.Go(n.monitor)
 	n.tasks.Go(n.retryFailed)
 	n.tasks.Go(n.trackDeliveries)
+	n.connections.init()
+	n.tasks.Go(n.processPayments)
 	n.tasks.Go(n.monitorHealth)
 	if async {
 		n.tasks.Go(boot)
@@ -505,6 +512,10 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 				w.Header().Set("Retry-After", "600")
 			}
 			http.Error(w, message, http.StatusServiceUnavailable)
+			return
+		}
+		if r.URL.Path == PaymentConnectionPath && (r.Method == http.MethodGet || r.Method == http.MethodPost) {
+			n.paymentRequest(w, r, store, site)
 			return
 		}
 		site.traffic.serve(w, r, site)

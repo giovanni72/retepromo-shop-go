@@ -77,6 +77,7 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 	if err = network.ConfigureGateway(env.String("SHOPS_GATEWAY_MAP"), env.String("SHOPS_GATEWAY_RELOAD"), env.String("SHOPS_GATEWAY_ADDRESSES")); err != nil {
 		return err
 	}
+	network.CoordinatePayments()
 	if env.Bool("SHOPS_CATALOG_FEED", false) {
 		c := centralSource(ctx, env, admin)
 		if c.Upstream != nil {

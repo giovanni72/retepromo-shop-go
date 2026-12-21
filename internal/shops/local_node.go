@@ -57,7 +57,7 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 		}
 		if len(s.stripe) > 0 {
 			keys, e := n.stripeKeys(s)
-			if e != nil || n.uniqueStripe(s, &keys) != nil {
+			if e != nil || n.uniqueStripe(s, &keys) != nil || n.checkStripePeers(ctx, domain, "local", keys) != nil {
 				return Store{}, "", ErrStripe
 			}
 		}
