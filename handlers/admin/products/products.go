@@ -227,7 +227,7 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 		"variantCommerce": commerce, "publicUrl": publicURL, "csrfToken": r.Session().Token(),
 		"section": editorSection(r.URL.Query().Get("section")),
 	}
-	if svc := services.From(r); svc.ConfiguratorViews() != nil && svc.ConfiguratorState(r) == customization.Ready {
+	if services.From(r).ConfiguratorReady(r) {
 		editor, err := customization.LoadPrintEditor(ctx, product.ID)
 		if err != nil {
 			return web.Fail(err)

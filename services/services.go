@@ -215,6 +215,10 @@ func (s *Services) ConfiguratorState(ctx context.Context) customization.State {
 	return s.Configurator.State()
 }
 
+func (s *Services) ConfiguratorReady(ctx context.Context) bool {
+	return s.ConfiguratorViews() != nil && s.ConfiguratorState(ctx) == customization.Ready
+}
+
 func (s *Services) ConfiguratorViews() *shopmodules.Extension {
 	if s.Configurator.Active() == nil || s.ModuleConfigurator == nil {
 		return nil

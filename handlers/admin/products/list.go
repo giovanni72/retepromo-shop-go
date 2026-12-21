@@ -16,8 +16,10 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+	"golang.org/x/net/html"
 
 	"app/models"
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/regional"
@@ -28,28 +30,32 @@ const productPageSizeCookie = "retepromo_admin_product_page_size"
 var productPageSizes = []int{10, 20, 25, 50, 100, catalog.ProductBatchLimit}
 
 type filters struct {
-	ID         int64  `json:"id"`
-	Search     string `json:"q"`
-	Model      string `json:"model"`
-	Status     string `json:"status"`
-	Type       string `json:"type"`
-	CategoryID int64  `json:"category_id"`
-	BrandID    int64  `json:"brand_id"`
-	Price      string `json:"price"`
-	PriceOp    string `json:"price_op"`
-	Stock      string `json:"stock"`
-	StockOp    string `json:"stock_op"`
-	Modified   string `json:"modified_date"`
-	Sort       string `json:"sort"`
-	Direction  string `json:"direction"`
-	PerPage    int    `json:"per_page"`
-	priceCents int64
-	stockCount int64
+	ID          int64  `json:"id"`
+	Search      string `json:"q"`
+	Model       string `json:"model"`
+	Status      string `json:"status"`
+	Type        string `json:"type"`
+	CategoryID  int64  `json:"category_id"`
+	BrandID     int64  `json:"brand_id"`
+	PrintCodeID int64  `json:"print_code_id"`
+	Price       string `json:"price"`
+	PriceOp     string `json:"price_op"`
+	Stock       string `json:"stock"`
+	StockOp     string `json:"stock_op"`
+	Modified    string `json:"modified_date"`
+	Sort        string `json:"sort"`
+	Direction   string `json:"direction"`
+	PerPage     int    `json:"per_page"`
+
+	includePrintCode bool
+	priceCents       int64
+	stockCount       int64
 }
 
 func (f *filters) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Search, rule.Max(120)),
+		rule.Field(&f.PrintCodeID, rule.Min(-1)),
 		rule.Field(&f.Model, rule.Max(120)),
 		rule.Field(&f.Status, rule.In(models.CatalogDraft, models.CatalogPublished)),
 		rule.Field(&f.Type, rule.In("simple", "variable")),
@@ -59,21 +65,25 @@ func (f *filters) Rules() validation.Rules {
 }
 
 type productRow struct {
-	Revision     int64      `json:"revision"`
-	ID           int64      `json:"id"`
-	Name         string     `json:"name"`
-	Model        string     `json:"model"`
-	MediaID      *int64     `json:"media_id"`
-	ImageKey     *string    `json:"image_key"`
-	Category     *string    `json:"category"`
-	Brand        *string    `json:"brand"`
-	Status       string     `json:"status"`
-	HasOptions   bool       `json:"has_options"`
-	VariantCount int64      `json:"variant_count"`
-	DisplayPrice *int64     `json:"display_price"`
-	DisplayStock *int64     `json:"display_stock"`
-	ManageStock  bool       `json:"manage_stock"`
-	UpdatedAt    *time.Time `json:"updated_at"`
+	Revision        int64      `json:"revision"`
+	ID              int64      `json:"id"`
+	Name            string     `json:"name"`
+	Description     string     `json:"description"`
+	DescriptionRich bool       `json:"-" db:"description_rich"`
+	Model           string     `json:"model"`
+	MediaID         *int64     `json:"media_id"`
+	ImageKey        *string    `json:"image_key"`
+	Category        *string    `json:"category"`
+	Brand           *string    `json:"brand"`
+	Status          string     `json:"status"`
+	HasOptions      bool       `json:"has_options"`
+	PrintCode       *string    `json:"print_code,omitempty"`
+	PrintCodeName   *string    `json:"print_code_name,omitempty"`
+	VariantCount    int64      `json:"variant_count"`
+	DisplayPrice    *int64     `json:"display_price"`
+	DisplayStock    *int64     `json:"display_stock"`
+	ManageStock     bool       `json:"manage_stock"`
+	UpdatedAt       *time.Time `json:"updated_at"`
 }
 
 var sortColumns = map[string]string{
@@ -106,6 +116,15 @@ func Index(r *web.Request) *web.Response {
 			f.PerPage = 20
 		}
 	}
+	configurator := services.From(r).ConfiguratorReady(r)
+	if !configurator {
+		f.PrintCodeID = 0
+	}
+	columns, err := adminaccess.HiddenProductColumns(r, models.CurrentUser(r).ID, configurator)
+	if err != nil {
+		return web.Fail(err)
+	}
+	f.includePrintCode = configurator && !slices.Contains(columns, "print_code")
 	page, err := readProductPage(r, f, r.Page(f.PerPage))
 	if err != nil {
 		return web.Fail(err)
@@ -114,9 +133,11 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	columns, err := adminaccess.HiddenProductColumns(r, models.CurrentUser(r).ID)
-	if err != nil {
-		return web.Fail(err)
+	if configurator {
+		choices["printCodes"], err = db.Select[catalog.Choice](r, `SELECT id, code || ' · ' || name AS name, active FROM print_codes ORDER BY code, id`)
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 	response := inertia.Render("Admin/Catalog/Products", inertia.Props{
 		"products": page.WithQueryString().Appends(url.Values{"per_page": {strconv.Itoa(f.PerPage)}}),
@@ -188,12 +209,40 @@ func readProductPage(ctx context.Context, f filters, page pagination.Page) (*pag
 		if err != nil {
 			return nil, err
 		}
+		for i := range rows {
+			if rows[i].DescriptionRich {
+				rows[i].Description = descriptionText(rows[i].Description)
+			}
+			rows[i].Description = strings.TrimSpace(rows[i].Description)
+		}
 		return pagination.New(rows, total, page), nil
 	})
 }
 
+// Keep block boundaries in the list without sending HTML to the table.
+func descriptionText(body string) string {
+	tokens := html.NewTokenizer(strings.NewReader(body))
+	var text strings.Builder
+	for {
+		switch tokens.Next() {
+		case html.TextToken:
+			text.Write(tokens.Text())
+		case html.StartTagToken, html.SelfClosingTagToken:
+			tag, _ := tokens.TagName()
+			switch string(tag) {
+			case "p", "br", "li", "tr", "h2", "h3", "h4", "h5", "hr", "pre", "blockquote", "caption":
+				text.WriteByte('\n')
+			case "td", "th":
+				text.WriteByte(' ')
+			}
+		case html.ErrorToken:
+			return text.String()
+		}
+	}
+}
+
 func (f filters) filtered() bool {
-	return f.ID > 0 || f.Search != "" || f.Model != "" || f.CategoryID > 0 || f.BrandID > 0 ||
+	return f.ID > 0 || f.Search != "" || f.Model != "" || f.CategoryID > 0 || f.BrandID > 0 || f.PrintCodeID != 0 ||
 		f.Status != "" || f.Type != "" || f.Price != "" || f.Stock != "" || f.Modified != ""
 }
 
@@ -215,6 +264,14 @@ func productScope(f filters, zone string) *db.Query {
 		WhereContainsIf(model != "", "p.model", model).
 		WhereEqIf(f.BrandID > 0, "p.brand_id", f.BrandID).
 		WhereEqIf(f.Status != "", "p.status", f.Status)
+	if f.PrintCodeID != 0 {
+		assignments := db.Table("product_print_codes").Select("product_id")
+		if f.PrintCodeID == -1 {
+			query = query.WhereNotIn("p.id", assignments)
+		} else {
+			query = query.WhereIn("p.id", assignments.WhereEq("code_id", f.PrintCodeID))
+		}
+	}
 	if search := strings.TrimSpace(f.Search); search != "" {
 		query = searchProducts(query, search)
 	}
@@ -259,13 +316,18 @@ func productList(query *db.Query, f filters, total int) *db.Query {
 		query = query.LeftJoinSub(totals, "totals", "totals.product_id", "=", "p.id")
 		stockValue = "totals.quantity"
 	}
-	query = query.Select("p.id", "p.revision", "p.name", "p.model", "p.image_key", "p.media_id", "p.status", "p.manage_stock").
+	query = query.Select("p.id", "p.revision", "p.name", "p.description", "p.description_rich", "p.model", "p.image_key", "p.media_id", "p.status", "p.manage_stock").
 		SelectRaw(modified + " AS updated_at").
 		SelectRaw("c.name AS category, b.name AS brand, lower(p.name) AS sort_name").
 		SelectRaw(pageOptions + " AS has_options").
 		SelectRaw("(SELECT count(*) FROM catalog_variants v WHERE v.product_id = p.id) AS variant_count").
 		SelectRaw("CASE WHEN " + pageOptions + " THEN " + variantPrice + " ELSE p.price_cents END AS display_price").
 		SelectRaw("CASE WHEN NOT p.manage_stock THEN NULL WHEN " + pageOptions + " THEN " + stockValue + " ELSE p.stock END AS display_stock")
+	if f.includePrintCode {
+		query = query.LeftJoin("product_print_codes AS assignment", "assignment.product_id", "=", "p.id").
+			LeftJoin("print_codes AS pc", "pc.id", "=", "assignment.code_id").
+			SelectRaw("pc.code AS print_code, pc.name AS print_code_name")
+	}
 	query = query.OrderByRaw(sortColumns[f.Sort] + " " + f.Direction + " NULLS LAST")
 	return query.OrderBy("sort_name").OrderBy("p.id")
 }

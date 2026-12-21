@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
 	"app/support/adminaccess"
 )
 
@@ -17,7 +18,7 @@ func Update(r *web.Request) *web.Response {
 	if input.Hidden == nil {
 		return web.Invalid("hidden", "Indica le colonne da nascondere.")
 	}
-	if err := adminaccess.SaveProductColumns(r, models.CurrentUser(r), *input.Hidden); err != nil {
+	if err := adminaccess.SaveProductColumns(r, models.CurrentUser(r), *input.Hidden, services.From(r).ConfiguratorReady(r)); err != nil {
 		return web.Fail(err)
 	}
 	return web.Back()

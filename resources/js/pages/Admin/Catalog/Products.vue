@@ -13,12 +13,21 @@ import Button from '../../../components/Button.vue';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ProductThumbnail from '../../../components/ProductThumbnail.vue';
+import Tooltip from '../../../components/Tooltip.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
+import ProductDescriptionPreview from '../../../components/catalog/ProductDescriptionPreview.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { imageRef, previewUrl } from '../../../types/media';
 import { useRegionalDate } from '../../../composables/regionalDate';
 import { useStoreMoney } from '../../../composables/storeMoney';
-import { choiceOptions, statuses, type CatalogReferences, type Page, type Status } from '../../../types/catalog';
+import {
+    choiceOptions,
+    statuses,
+    type CatalogReferences,
+    type Choice,
+    type Page,
+    type Status,
+} from '../../../types/catalog';
 
 type Row = {
     selection?: boolean;
@@ -27,11 +36,14 @@ type Row = {
     image_key: string | null;
     media_id: number | null;
     name: string;
+    description: string;
     model: string;
     category: string | null;
     brand: string | null;
     has_options: boolean;
     variant_count: number;
+    print_code?: string;
+    print_code_name?: string;
     display_price: number | null;
     display_stock: number | null;
     manage_stock: boolean;
@@ -47,6 +59,7 @@ type Filters = {
     type: string;
     category_id: number;
     brand_id: number;
+    print_code_id: number;
     price: string;
     price_op: string;
     stock: string;
@@ -63,7 +76,7 @@ const page = usePage();
 const props = defineProps<{
     products: Page<Row>;
     filters: Filters;
-    references: CatalogReferences;
+    references: CatalogReferences & { printCodes?: Choice[] };
     hiddenColumns: string[];
     pageSizes: number[];
 }>();
@@ -85,13 +98,20 @@ const columns: (DataTableColumn<Row> & { sortKey?: string })[] = [
     { key: 'brand', label: 'Marchio', sortKey: 'brand' },
     { key: 'display_price', label: 'Prezzo', align: 'right', sortKey: 'price' },
     { key: 'variant_count', label: 'Varianti', align: 'right', sortKey: 'variants' },
+    { key: 'print_code', label: 'Codice stampa', align: 'center' },
     { key: 'display_stock', label: 'Giacenza', align: 'right', sortKey: 'stock' },
     { key: 'status', label: 'Stato', sortKey: 'status' },
     { key: 'updated_at', label: 'Modificato', sortKey: 'updated_at' },
 ];
 const allowed = useAdminPermissions();
 const canWrite = () => allowed('products.bulk');
-const availableColumns = computed(() => columns.filter((column) => column.key !== 'selection' || canWrite()));
+const availableColumns = computed(() =>
+    columns.filter(({ key }) => {
+        if (key === 'selection') return canWrite();
+        if (key === 'print_code') return !!props.references.printCodes;
+        return true;
+    }),
+);
 const tableColumns = computed<DataTableColumn<Row>[]>(() =>
     availableColumns.value
         .filter((column) => !props.hiddenColumns.includes(column.key))
@@ -200,7 +220,9 @@ function search() {
     router.get(path + '?' + filterParams(filters), {}, { preserveScroll: true, preserveState: true });
 }
 const advancedCount = computed(
-    () => [filters.model, filters.modified_date, filters.price, filters.stock].filter(Boolean).length,
+    () =>
+        [filters.model, filters.print_code_id, filters.modified_date, filters.price, filters.stock].filter(Boolean)
+            .length,
 );
 const advancedOpen = ref(advancedCount.value > 0);
 </script>
@@ -282,10 +304,23 @@ const advancedOpen = ref(advancedCount.value > 0);
         <div
             v-show="advancedOpen"
             id="advanced-filters"
-            class="grid gap-3 border-t border-zinc-200 pt-2.5 @md:grid-cols-2 @min-[60rem]:grid-cols-[1fr_1fr_1.5fr_1.5fr] [&>*]:min-w-0"
+            class="grid gap-3 border-t border-zinc-200 pt-2.5 @md:grid-cols-2 [&>*]:min-w-0"
+            :class="
+                references.printCodes
+                    ? '@min-[60rem]:grid-cols-[1fr_1.2fr_1fr_1.5fr_1.5fr]'
+                    : '@min-[60rem]:grid-cols-[1fr_1fr_1.5fr_1.5fr]'
+            "
             @invalid.capture="advancedOpen = true"
         >
             <ModelInput v-model="filters.model" id="model-filter" type="search" label="Solo modello" maxlength="120" />
+            <FormSelect
+                v-if="references.printCodes"
+                id="print-code-filter"
+                label="Codice stampa"
+                :model-value="String(filters.print_code_id || '')"
+                :options="[...choiceOptions(references.printCodes, 'Tutti'), { value: '-1', label: 'Senza codice' }]"
+                @update:model-value="filters.print_code_id = Number($event ?? 0)"
+            />
             <ModelInput
                 v-model="filters.modified_date"
                 id="modified-date"
@@ -383,6 +418,7 @@ const advancedOpen = ref(advancedCount.value > 0);
         </template>
         <template #cell-name="{ row }">
             <Link :href="`${path}/${row.id}`" class="font-semibold text-mare-800 hover:underline">{{ row.name }}</Link>
+            <ProductDescriptionPreview v-if="row.description" :description="row.description" :name="row.name" />
         </template>
         <template #cell-has_options="{ row }">{{ row.has_options ? 'Con varianti' : 'Semplice' }}</template>
         <template #cell-category="{ row }">{{ row.category ?? '—' }}</template>
@@ -401,6 +437,23 @@ const advancedOpen = ref(advancedCount.value > 0);
                 >{{ row.variant_count }}</Link
             >
             <span v-else>—</span>
+        </template>
+        <template #header-print_code>Cod.Stampa</template>
+        <template #cell-print_code="{ row }">
+            <Tooltip
+                v-if="row.print_code && row.print_code_name"
+                v-slot="{ describedBy }"
+                :text="row.print_code_name"
+                floating
+            >
+                <span
+                    tabindex="0"
+                    :aria-describedby="describedBy"
+                    class="cursor-help rounded-sm underline decoration-zinc-400 decoration-dotted underline-offset-4 focus-visible:outline-2 focus-visible:outline-mare-600"
+                    >{{ row.print_code }}</span
+                >
+            </Tooltip>
+            <span v-else>{{ row.print_code ?? '—' }}</span>
         </template>
         <template #cell-display_stock="{ row }">{{
             row.manage_stock ? (row.display_stock ?? '—') : 'Non gestita'

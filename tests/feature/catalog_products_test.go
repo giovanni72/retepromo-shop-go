@@ -18,6 +18,26 @@ import (
 
 const productsPath = "/admin/catalog/products"
 
+func TestCatalogProductListDescriptions(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	plain := strings.Repeat("Cotone & lino, peso < 100 g. ", 8) + "Lavabile."
+	for _, item := range []struct {
+		slug, body, want string
+		rich             bool
+	}{
+		{"cotone", plain, plain, false},
+		{"acciaio", "<p>Acciaio <strong>inox</strong> &amp; legno</p><p>500 ml</p>", "Acciaio inox & legno\n500 ml", true},
+		{"vuoto", "<p></p>", "", true},
+	} {
+		input := catalogProductData(item.slug, item.slug)
+		input["description"], input["description_rich"] = item.body, item.rich
+		admin.WithoutRedirects().PostJSON(productsPath, input).AssertStatus(302)
+		admin.Get(productsPath+"?model="+item.slug).AssertProp("products.data.0.description", item.want)
+	}
+}
+
 func TestCatalogSimpleProductCanBeEditedAndFound(t *testing.T) {
 	admin := tests.NewAdmin(t)
 	admin.Get(productsPath).AssertRedirect("/admin/login")

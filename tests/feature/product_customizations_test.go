@@ -732,6 +732,50 @@ func TestPrintCodePositionTechniques(t *testing.T) {
 	admin.AssertDatabaseHas("print_codes", db.Values{"id": code, "name": "Maglie", "revision": 2})
 }
 
+func TestProductPrintCodeColumn(t *testing.T) {
+	shop, admin := configuredClients(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	id := createPrintProduct(t, shop, admin, 21)
+	const columns = productsPath + "/columns"
+	const listing = productsPath + "?model=MAGLIA"
+	const field = "products.data.0.print_code"
+	const name = "products.data.0.print_code_name"
+	svc := services.From(admin.Context())
+	active := svc.Configurator
+	svc.Configurator = customization.New("disabled")
+	admin.From(listing).PutJSON(columns, map[string]any{"hidden": []string{"brand"}}).AssertRedirect(listing)
+	svc.Configurator = active
+	admin.Get(listing).AssertProp("hiddenColumns", []string{"brand", "print_code"}).AssertPropMissing(field).AssertPropMissing(name)
+	admin.From(listing).PutJSON(columns, map[string]any{"hidden": []string{"brand"}}).AssertRedirect(listing)
+	admin.Get(listing).AssertProp("hiddenColumns", []string{"brand"}).AssertProp("products.data.0.id", id).AssertPropMissing(field).AssertPropMissing(name)
+
+	path := fmt.Sprintf("%s/%d/customizations", productsPath, id)
+	revision := admin.Get(path).Prop[int64]("revision")
+	code := catalogID(t, admin, "print_codes", "code", "A1")
+	byCode := fmt.Sprintf("%s&print_code_id=%d", listing, code)
+	const withoutCode = listing + "&print_code_id=-1"
+	admin.Get(withoutCode).AssertProp("products.data.0.id", id)
+	admin.Get(byCode).AssertProp("products.total", 0)
+	admin.PutJSON(path, map[string]any{"revision": revision, "minimum": 3, "code_id": code}).AssertRedirect(path)
+	admin.Get(withoutCode).AssertProp("products.total", 0)
+	admin.Get(byCode).AssertProp("filters.print_code_id", code).AssertProp("products.data.0.id", id)
+	admin.Get(listing).AssertProp(field, "A1").AssertProp(name, "T-shirt").AssertProp("products.total", 1)
+	other := admin.Create(factories.User.State(factories.Admin))
+	admin.NewBrowser().ActingAs(&other).Get(listing).AssertProp("hiddenColumns", []string{"print_code"}).AssertPropMissing(field).AssertPropMissing(name)
+
+	svc.Configurator = customization.New("disabled")
+	admin.Get(withoutCode).AssertPropMissing("references.printCodes").AssertProp("filters.print_code_id", 0).AssertProp("products.total", 1).
+		AssertProp("hiddenColumns", []string{"brand"}).AssertPropMissing(field).AssertPropMissing(name)
+	admin.PutJSON(columns, map[string]any{"hidden": []string{"print_code"}}).AssertUnprocessable()
+	admin.From(listing).PutJSON(columns, map[string]any{"hidden": []string{}}).AssertRedirect(listing)
+	svc.Configurator = active
+	admin.Get(listing).AssertProp("hiddenColumns", []string{}).AssertProp(field, "A1")
+	admin.From(listing).PutJSON(columns, map[string]any{"hidden": []string{"print_code"}}).AssertRedirect(listing)
+	admin.Get(byCode).AssertProp("references.printCodes.0.name", "A1 · T-shirt").AssertProp("products.data.0.id", id).
+		AssertProp("hiddenColumns", []string{"print_code"}).AssertPropMissing(field).AssertPropMissing(name)
+}
+
 func TestPrintAssignmentInProductEditor(t *testing.T) {
 	shop, admin := configuredClients(t)
 	operator := admin.Create(factories.User.State(factories.Admin))
