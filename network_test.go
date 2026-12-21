@@ -1412,6 +1412,15 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		if v.Result != "saved" || v.Connections[1].Account == "" {
 			t.Fatal(v)
 		}
+		shown := request(assisted, endpoint, map[string]any{"provider": shopmodules.PayPal, "password": chosen, "revision": v.Revision, "reveal": "secret"}, 200)
+		if strings.TrimSpace(shown) != `{"value":"secret_fixture"}` {
+			t.Fatal("risposta di consultazione non limitata al campo richiesto")
+		}
+		var detail string
+		check(db.QueryRow(ctx, `SELECT detail FROM managed_activity WHERE domain=$1 AND action='Consultazione payment-paypal' ORDER BY id DESC LIMIT 1`, assisted).Scan(&detail))
+		if strings.Contains(detail, pp["secret"]) || !strings.Contains(detail, "campo secret") {
+			t.Fatal("registrazione consultazione non valida")
+		}
 		for _, id := range []string{shopmodules.Stripe, shopmodules.PayPal} {
 			for _, active := range []bool{true, false} {
 				request(assisted, endpoint, map[string]any{"password": chosen, "provider": id, "revision": v.Revision, "active": active}, 200)

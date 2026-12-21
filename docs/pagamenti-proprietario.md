@@ -16,6 +16,10 @@ Il proprietario accede direttamente al gestionale del negozio e apre **Vendite �
 6. Verifica nome, istruzioni, paesi e ordinamento del metodo. Lo scheduler registra i nuovi metodi disattivati. In **Gestisci** conferma **Attiva al checkout** con la password. Test e Sandbox simulano gli incassi. Per Live occorre HTTPS.
 7. Esegui un ordine di prova. Dopo la consegna di un evento riconosciuto e firmato, ricarica la scheda per vedere la data. Il dato vale per il processo corrente e riparte a ogni riavvio. La verifica del conto Stripe da sola non certifica il segreto di firma. Consulta [Stripe Webhooks](https://docs.stripe.com/webhooks) e [PayPal Webhooks](https://developer.paypal.com/api/rest/webhooks/).
 
+## Consultare i valori salvati
+
+In **Gestisci Stripe** o **Gestisci PayPal** premi l’occhio vicino al campo, inserisci la password personale e scegli **Mostra valore**. Il negozio richiede solo il campo scelto. Puoi nasconderlo con un secondo clic o con Esc. Il valore scompare anche dopo 30 secondi, alla chiusura del pannello o quando cambi scheda del browser. Il registro annota la consultazione senza salvare il valore nello storico.
+
 ## Sospensione e cambio conto
 
 **Sospendi** esclude il metodo dalle nuove vendite. Il collegamento resta disponibile per riconciliazioni e rimborsi. Chiudi le operazioni in corso del provider interessato, inclusi i rimborsi pendenti o in revisione. Conserva l’accesso al conto originale e i riferimenti alle transazioni.

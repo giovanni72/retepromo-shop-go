@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
@@ -13,6 +13,7 @@ type Connection = {
     sandboxUrl?: string;
     eventAt: number;
     unavailable: boolean;
+    publishable?: boolean;
 };
 type State = { connections: Connection[]; revision: number; result: string };
 const props = defineProps<{ methods: { provider_id?: string; active: boolean }[] }>();
@@ -22,6 +23,67 @@ const selected = ref<Connection>();
 const active = (c: Connection) => props.methods.some((m) => m.provider_id === c.provider && m.active);
 const label = (c: Connection) => (c.provider === 'stripe' ? 'Stripe' : 'PayPal');
 const paypal = computed(() => selected.value?.provider === 'payment-paypal');
+const fields = computed(() =>
+    paypal.value
+        ? { merchant: 'Merchant ID', client: 'Client ID', secret: 'Client Secret', webhook: 'Webhook ID' }
+        : {
+              account: 'ID conto Stripe',
+              secret: 'Chiave segreta',
+              webhook: 'Segreto di firma webhook',
+              publishable: 'Chiave pubblicabile',
+          },
+);
+const shown = ref<{ field: string; value: string }>();
+const pending = ref('');
+const passwordInput = ref<HTMLInputElement>();
+let timeout: number | undefined;
+let disclosure = 0;
+function hide() {
+    disclosure++;
+    window.clearTimeout(timeout);
+    shown.value = undefined;
+    pending.value = '';
+}
+function onEscape(event: KeyboardEvent) {
+    if (event.key === 'Escape' && selected.value) conceal();
+}
+function conceal() {
+    hide();
+    password.value = '';
+}
+async function reveal(field: string) {
+    const c = selected.value;
+    if (!c || busy.value) return;
+    const same = shown.value?.field === field;
+    hide();
+    if (same) return;
+    error.value = '';
+    notice.value = '';
+    if (!password.value) {
+        pending.value = field;
+        await nextTick();
+        passwordInput.value?.focus();
+        return;
+    }
+    const current = disclosure;
+    busy.value = true;
+    try {
+        const result = await jsonRequest<{ value: string }>(
+            path,
+            'post',
+            { provider: c.provider, revision: state.value?.revision, password: password.value, reveal: field },
+            signal.signal,
+        );
+        if (current !== disclosure || document.hidden) return;
+        shown.value = { field, value: result.value };
+        timeout = window.setTimeout(hide, 30000);
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : 'Impossibile mostrare il valore.';
+    } finally {
+        password.value = '';
+        busy.value = false;
+    }
+}
 const stripeEvents = [
     'checkout.session.completed',
     'checkout.session.expired',
@@ -68,7 +130,13 @@ watch(
     },
     { deep: true },
 );
-onUnmounted(() => signal.abort());
+onUnmounted(() => {
+    conceal();
+    signal.abort();
+    document.removeEventListener('visibilitychange', conceal);
+    window.removeEventListener('pagehide', conceal);
+    window.removeEventListener('keydown', onEscape);
+});
 async function refresh(operation = '') {
     state.value = await jsonRequest<State>(
         path + (operation ? '?operation=' + operation : ''),
@@ -79,6 +147,9 @@ async function refresh(operation = '') {
     return state.value.result;
 }
 onMounted(async () => {
+    document.addEventListener('visibilitychange', conceal);
+    window.addEventListener('pagehide', conceal);
+    window.addEventListener('keydown', onEscape);
     try {
         await refresh();
     } catch {
@@ -95,6 +166,7 @@ async function copyHook() {
     }
 }
 function open(c?: Connection, edit = false) {
+    hide();
     selected.value = c;
     editing.value = edit;
     keys.value = empty();
@@ -108,6 +180,7 @@ function open(c?: Connection, edit = false) {
 async function submit(action: 'verify' | 'save' | 'toggle') {
     const c = selected.value;
     if (!c || !password.value || busy.value) return;
+    hide();
     const operation = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
         b.toString(16).padStart(2, '0'),
     ).join('');
@@ -219,6 +292,50 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                 <h3 class="font-semibold">{{ label(selected) }} · {{ editing ? 'Collegamento' : 'Gestione' }}</h3>
                 <button type="button" class="underline" @click="open()">Chiudi</button>
             </div>
+            <div v-if="!editing && selected.account" class="grid min-w-0 gap-3 sm:grid-cols-2">
+                <div v-for="(name, field) in fields" :key="field" class="grid min-w-0 gap-1">
+                    <label :for="'stored-' + field">{{ name }}</label>
+                    <div v-if="field !== 'publishable' || selected.publishable" class="relative min-w-0">
+                        <input
+                            :id="'stored-' + field"
+                            :type="shown?.field === field ? 'text' : 'password'"
+                            :value="shown?.field === field ? shown.value : '••••••••••••'"
+                            readonly
+                            autocomplete="off"
+                            spellcheck="false"
+                            style="padding-right: 3rem"
+                            class="font-mono"
+                        />
+                        <button
+                            type="button"
+                            class="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-zinc-600 hover:bg-zinc-100"
+                            :aria-label="(shown?.field === field ? 'Nascondi ' : 'Mostra ') + name"
+                            :title="shown?.field === field ? 'Nascondi' : 'Mostra'"
+                            :aria-pressed="shown?.field === field"
+                            @click="reveal(field)"
+                        >
+                            <svg
+                                aria-hidden="true"
+                                width="20"
+                                height="20"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                stroke-linecap="round"
+                            >
+                                <path d="M2 12Q12 -4 22 12Q12 28 2 12Z" />
+                                <circle cx="12" cy="12" r="3" />
+                                <path v-if="shown?.field === field" d="M3 3L21 21" />
+                            </svg>
+                        </button>
+                    </div>
+                    <p v-else class="rounded-lg bg-zinc-50 p-3 text-zinc-600">Non configurata</p>
+                </div>
+                <p class="text-xs text-zinc-600 sm:col-span-2">
+                    Conferma la password per mostrare un valore per 30 secondi. Premi di nuovo l’occhio per nasconderlo.
+                </p>
+            </div>
             <p>Registra questo webhook nel tuo conto {{ label(selected) }}.</p>
             <code class="min-w-0 select-all break-all rounded-lg bg-zinc-100 p-3">{{ hook }}</code>
             <button type="button" class="justify-self-start underline" @click="copyHook">Copia URL webhook</button>
@@ -254,7 +371,10 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                 </ul>
             </details>
             <template v-if="editing">
-                <p>Usa un conto dedicato al negozio. Dopo il salvataggio le chiavi resteranno nascoste.</p>
+                <p>
+                    Usa un conto dedicato al negozio. Dopo il salvataggio potrai consultare i valori con la tua
+                    password.
+                </p>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label v-if="paypal"
                         >Ambiente<select v-model="keys.mode">
@@ -311,12 +431,18 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
             </template>
             <label
                 >Password personale del proprietario<input
+                    ref="passwordInput"
                     type="password"
+                    @keydown.enter.prevent="pending && reveal(pending)"
                     autocomplete="current-password"
                     maxlength="1024"
                     v-model="password"
             /></label>
-            <div class="flex flex-wrap gap-2">
+            <div v-if="pending" class="flex flex-wrap gap-2">
+                <Button :disabled="!password" @click="reveal(pending)">Mostra valore</Button>
+                <Button variant="secondary" @click="conceal">Annulla</Button>
+            </div>
+            <div v-else class="flex flex-wrap gap-2">
                 <Button variant="secondary" :disabled="!password || (editing && !ready)" @click="submit('verify')"
                     >Verifica connessione</Button
                 >

@@ -150,6 +150,7 @@ try {
                 if (req.method() === 'POST') {
                     const input = req.postDataJSON();
                     submissions.push(input);
+                    if (input.reveal) return route.fulfill({ json: { value: 'sk_test_fixture' } });
                     result = input.verify ? 'verified' : 'saved';
                     if (!input.verify) {
                         cards[0].account = '••••demo';
@@ -176,6 +177,26 @@ try {
         assert.equal(submissions[1].stripe.account, 'acct_demo');
         assert.equal(submissions[1].domain, undefined);
         assert.equal(await owner.getByLabel('Chiave segreta').count(), 0);
+        await owner.getByRole('button', { name: 'Gestisci Stripe' }).click();
+        const saved = owner.getByLabel('Chiave segreta', { exact: true });
+        assert.equal(await saved.getAttribute('type'), 'password');
+        assert.equal(await saved.inputValue(), '••••••••••••');
+        await owner.getByRole('button', { name: 'Mostra Chiave segreta' }).click();
+        assert.equal(submissions.length, 2);
+        await owner.getByLabel('Password personale').fill('fixture');
+        await owner.getByRole('button', { name: 'Mostra valore' }).click();
+        await owner.getByRole('button', { name: 'Nascondi Chiave segreta' }).waitFor();
+        assert.equal(submissions[2].reveal, 'secret');
+        assert.equal(await saved.inputValue(), 'sk_test_fixture');
+        await owner.getByRole('button', { name: 'Nascondi Chiave segreta' }).click();
+        assert.equal(await saved.inputValue(), '••••••••••••');
+        await owner.getByLabel('Password personale').fill('fixture');
+        await owner.getByRole('button', { name: 'Mostra Chiave segreta' }).click();
+        await owner.getByRole('button', { name: 'Nascondi Chiave segreta' }).waitFor();
+        await owner.getByRole('heading', { name: 'Conti di pagamento' }).click();
+        await owner.keyboard.press('Escape');
+        await owner.getByRole('button', { name: 'Mostra Chiave segreta' }).waitFor();
+        assert.equal(await saved.inputValue(), '••••••••••••');
         await owner.getByRole('button', { name: 'Configura PayPal' }).click();
         await owner.getByLabel('Ambiente').selectOption('live');
         await owner.getByText(/incassi reali/).waitFor();

@@ -11,7 +11,7 @@ Il centrale installa il pacchetto sul nodo e assegna il servizio. Il commerciant
 | Installare pacchetti, assegnare e sospendere | Sì | No | No |
 | Configurare durante allestimento assistito | Sì, dal centrale, con tracciamento | Dopo la presa in carico | No |
 | Collegare, verificare, sostituire le chiavi dopo la consegna | No | Sì, con conferma personale | No |
-| Leggere segreti già salvati | No | No | No |
+| Leggere segreti già salvati | No | Un campo per volta con password | No |
 | Consultare stato e problemi | Stato tecnico | Stato e identificativo mascherato | Solo informazioni operative secondo permessi |
 | Gestire nome, paesi, istruzioni e ordinamento | Dal negozio secondo permessi | Sì | Secondo permessi attuali |
 | Abilitare incassi online o cambiare ambiente | No | Sì | No |

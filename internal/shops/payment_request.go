@@ -27,12 +27,17 @@ func (n *Network) paymentRequest(w http.ResponseWriter, r *http.Request, s Store
 		paymentInput
 		Password string
 		Active   *bool
+		Reveal   string `json:"reveal"`
 	}
 	if r.Method == http.MethodPost {
 		body, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 16384))
 		if e != nil || json.Unmarshal(body, &input) != nil || input.Password == "" || len(input.Password) > 1024 {
 			w.WriteHeader(422)
 			_, _ = w.Write([]byte(`{"errors":{"payment":["Dati non validi. Controlla la password."]}}`))
+			return
+		}
+		if input.Reveal != "" && (input.Active != nil || input.Verify || input.PayPal != nil || input.Stripe != nil || input.Operation != "" || input.Revision == nil || *input.Revision != s.Revision || !slices.Contains(s.Modules, input.Provider)) {
+			w.WriteHeader(http.StatusConflict)
 			return
 		}
 		data := map[string]any{"password": input.Password}
@@ -83,6 +88,19 @@ func (n *Network) paymentRequest(w http.ResponseWriter, r *http.Request, s Store
 		return
 	}
 	if r.Method == http.MethodPost {
+		if input.Reveal != "" {
+			value := n.savedPaymentField(s, input.Provider, input.Reveal)
+			if value == "" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if err := n.writeActivity(s.Domain, 0, "Consultazione "+input.Provider, fmt.Sprintf("Proprietario locale %d · campo %s · revisione %d", id.Actor, input.Reveal, s.Revision)); err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]string{"value": value})
+			return
+		}
 		if input.Active != nil {
 			n.Record(s.Domain, 0, "Stato checkout "+input.Provider, fmt.Sprintf("Proprietario locale %d · attivo %t", id.Actor, *input.Active))
 			_ = json.NewEncoder(w).Encode(map[string]string{"result": "updated"})
@@ -117,7 +135,26 @@ func (n *Network) paymentRequest(w http.ResponseWriter, r *http.Request, s Store
 	_ = json.NewEncoder(w).Encode(map[string]any{"result": result, "revision": s.Revision, "connections": n.paymentCards(s, events)})
 }
 
+func (n *Network) savedPaymentField(s Store, provider, field string) string {
+	switch provider {
+	case shopmodules.Stripe:
+		if s.StripeConfigured {
+			if k, e := n.stripeKeys(s); e == nil {
+				return map[string]string{"account": k.Account, "secret": k.Secret, "webhook": k.Webhook, "publishable": k.Publishable}[field]
+			}
+		}
+	case shopmodules.PayPal:
+		if s.PayPalConfigured {
+			if k, e := n.paypalKeys(s); e == nil {
+				return map[string]string{"merchant": k.Merchant, "secret": k.Secret, "webhook": k.Webhook, "client": k.Client}[field]
+			}
+		}
+	}
+	return ""
+}
+
 type paymentCard struct {
+	Publishable bool   `json:"publishable,omitempty"`
 	Provider    string `json:"provider"`
 	Account     string `json:"account"`
 	Mode        string `json:"mode"`
@@ -145,6 +182,7 @@ func (n *Network) paymentCards(s Store, events map[string]int64) []paymentCard {
 				if e == nil {
 					card.Account = masked(k.Account)
 					card.Mode = stripeMode(k)
+					card.Publishable = k.Publishable != ""
 				} else {
 					card.Unavailable = true
 				}

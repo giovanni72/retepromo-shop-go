@@ -82,3 +82,27 @@ func TestPaymentPilotAndInstance(t *testing.T) {
 		t.Fatal("emergency disable")
 	}
 }
+
+func TestSavedPaymentField(t *testing.T) {
+	n := Network{key: "fixture"}
+	s := Store{ID: "one"}
+	stripe := shopmodules.TenantStripe{Account: "a", Secret: "s", Webhook: "w", Publishable: "p"}
+	pp := shopmodules.TenantPayPal{Merchant: "m", Secret: "ps", Client: "c", Webhook: "pw"}
+	if n.saveKeys(&s, stripe) != nil || n.savePayPal(&s, pp) != nil {
+		t.Fatal("setup")
+	}
+	for provider, fields := range map[string]map[string]string{
+		shopmodules.Stripe: {"account": "a", "secret": "s", "webhook": "w", "publishable": "p", "client": ""},
+		shopmodules.PayPal: {"merchant": "m", "secret": "ps", "client": "c", "webhook": "pw", "account": ""},
+	} {
+		for field, want := range fields {
+			if n.savedPaymentField(s, provider, field) != want {
+				t.Fatal(provider, field)
+			}
+		}
+	}
+	s.ID = "two"
+	if n.savedPaymentField(s, shopmodules.Stripe, "secret") != "" {
+		t.Fatal("other shop")
+	}
+}
