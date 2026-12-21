@@ -42,6 +42,9 @@ func (i *firstInstall) inspectLayout() error {
 	if err := inspectTrustedTool(i.tool, "app/cmd/shop-release"); err != nil {
 		return err
 	}
+	if err := inspectTrustedTool(i.moduleTool(), "app/cmd/shop-module"); err != nil {
+		return fmt.Errorf("installa shop-module accanto a shop-release: %w", err)
+	}
 	if err := inspectTrustedTool(i.launcher, "app/cmd/shop-supervisor"); err != nil {
 		return err
 	}
@@ -107,7 +110,7 @@ func (i *firstInstall) inspectEnv() error {
 	if err != nil || !ip.IsLoopback() || portErr != nil || number == 0 {
 		return errors.New("durante la prima installazione il web deve ascoltare su loopback con una porta locale valida")
 	}
-	i.services = managedServices{web: installWebUnit, writers: []string{installQueueUnit, installKoalaQueueUnit, installScheduleUnit}}
+	i.services = initialServices()
 	if env.Bool("INERTIA_SSR") {
 		if env.String("INERTIA_SSR_URL", localSSR) != localSSR {
 			return errors.New("usa l’indirizzo SSR locale della release")
@@ -123,6 +126,9 @@ func (i *firstInstall) inspectEnv() error {
 		}
 	}
 	if err := env.Err(); err != nil {
+		return err
+	}
+	if err := i.planModules(); err != nil {
 		return err
 	}
 	if err := i.services.configure("http://"+net.JoinHostPort(host, port), values["APP_URL"]); err != nil {

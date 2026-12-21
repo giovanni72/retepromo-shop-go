@@ -172,6 +172,9 @@ func (i *firstInstall) applyFirst(ctx context.Context) error {
 	if err := prepareMedia(i.media); err != nil {
 		return err
 	}
+	if err := i.prepareModules(); err != nil {
+		return err
+	}
 	journal, err := i.installBase(ctx, log)
 	if err != nil {
 		return err
@@ -222,10 +225,13 @@ func (i *firstInstall) applyFirst(ctx context.Context) error {
 	if err := i.waitForSupervisor(ctx); err != nil {
 		return err
 	}
-	if err := i.services.checkState(ctx, units, "active"); err != nil {
+	// Managed module units stay inactive until a package is enabled.
+	core := i.services
+	core.managedModules = nil
+	if err := i.services.checkState(ctx, append([]string{installGuardUnit, installSupervisorUnit}, core.all()...), "active"); err != nil {
 		return err
 	}
-	if err := systemctl(ctx, "enable", units[1:]); err != nil {
+	if err := systemctl(ctx, "enable", i.enabledUnits()); err != nil {
 		return err
 	}
 	journal.Phase = releasecontrol.InstallComplete
@@ -274,7 +280,17 @@ func (i *firstInstall) waitForSupervisor(ctx context.Context) error {
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		if _, err := releaseagent.ReadStatus(ctx, filepath.Join(i.root, "control.sock")); err == nil {
+		socket := filepath.Join(i.root, "control.sock")
+		if _, err := releaseagent.ReadStatus(ctx, socket); err == nil {
+			status, err := releaseagent.ReadModuleStatus(ctx, socket)
+			if err != nil || status.Publishers == nil {
+				return errors.New("registro dei firmatari non disponibile")
+			}
+			for id := range i.services.managedModules {
+				if !status.Manages(id) {
+					return fmt.Errorf("modulo %s non gestito dal supervisore", id)
+				}
+			}
 			return nil
 		}
 		select {

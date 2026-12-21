@@ -32,9 +32,20 @@ const (
 	localSSR              = "http://127.0.0.1:13714"
 )
 
+func initialServices() managedServices {
+	return managedServices{web: installWebUnit, writers: []string{installQueueUnit, installScheduleUnit}}
+}
+
+func (i firstInstall) enabledUnits() []string {
+	return append([]string{installSupervisorUnit}, i.services.all()...)
+}
+
 func (i firstInstall) unitNames() []string {
-	units := []string{installGuardUnit, installSupervisorUnit}
-	return append(units, i.services.all()...)
+	units := append([]string{installGuardUnit}, i.enabledUnits()...)
+	if i.services.managedModules["koala-import"] != "" {
+		units = append(units, installKoalaQueueUnit)
+	}
+	return units
 }
 
 func (i firstInstall) checkNewUnits(ctx context.Context) error {
@@ -57,16 +68,17 @@ func (i firstInstall) checkNewUnits(ctx context.Context) error {
 
 func (i firstInstall) writeLauncherConfig() (string, error) {
 	data, err := json.Marshal(struct {
-		Root    string   `json:"control_root"`
-		Env     string   `json:"environment"`
-		Key     string   `json:"application_key"`
-		Feed    string   `json:"feed_url"`
-		Channel string   `json:"channel"`
-		Web     string   `json:"web"`
-		Writers []string `json:"writers"`
-		SSR     string   `json:"ssr,omitempty"`
-		Probe   string   `json:"probe"`
-	}{i.root, i.env, i.keyPath, i.spec.values["RELEASE_FEED_URL"], i.channel, i.services.web, i.services.writers, i.services.ssr, i.services.probe.String()})
+		Root    string            `json:"control_root"`
+		Env     string            `json:"environment"`
+		Key     string            `json:"application_key"`
+		Feed    string            `json:"feed_url"`
+		Channel string            `json:"channel"`
+		Web     string            `json:"web"`
+		Writers []string          `json:"writers"`
+		SSR     string            `json:"ssr,omitempty"`
+		Managed map[string]string `json:"managed_modules"`
+		Probe   string            `json:"probe"`
+	}{i.root, i.env, i.keyPath, i.spec.values["RELEASE_FEED_URL"], i.channel, i.services.web, i.services.writers, i.services.ssr, i.services.managedModules, i.services.probe.String()})
 	if err != nil {
 		return "", err
 	}
@@ -92,8 +104,15 @@ func (i firstInstall) writeUnits(launcherConfig string) ([]string, error) {
 			"queue:work", "--queue=koala", "--concurrency=3"),
 		installScheduleUnit: installationUnit("RetePromo scheduler", environment, binary, "schedule:work"),
 	}
+	if module := i.services.managedModules["koala-import"]; module != "" {
+		units[installKoalaQueueUnit] = strings.Replace(units[installKoalaQueueUnit], "[Unit]\n",
+			"[Unit]\nAfter="+module+"\nBindsTo="+module+"\nPartOf="+module+"\n", 1)
+	}
 	if i.services.ssr != "" {
 		units[installSSRUnit] = installationUnit("RetePromo server rendering", "WorkingDirectory="+unitPath(current)+"\n", i.node, ssrMain)
+	}
+	for id, name := range i.services.managedModules {
+		units[name] = i.moduleUnit(id)
 	}
 	names := i.unitNames()
 	for _, name := range names {

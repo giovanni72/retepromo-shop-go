@@ -436,6 +436,23 @@ Imposta anche `RELEASE_FEED_URL` e `RELEASE_CHANNEL` per gli aggiornamenti
 successivi. Il web si avvia in loopback, normalmente su `127.0.0.1:8000`.
 Se abiliti `INERTIA_SSR`, installa Node per l’utente del servizio.
 
+Installa anche `shop-module` accanto a `shop-release`, compilato per lo stesso
+server. Con `--apply` l’installatore crea le directory private `modules` e
+`module-publishers` accanto alla directory di controllo. Aggiunge al file
+di ambiente le impostazioni mancanti e registra nel supervisore le unità
+systemd di Stripe, PayPal, Importazione Koala, Configuratore prodotti e Catalogo
+centrale. Ogni unità parte solo quando il relativo pacchetto è abilitato.
+
+Il proprietario può autorizzare la prima chiave pubblica in **Moduli → Firmatari**
+dopo averne verificato l’impronta. Da **Moduli → Pacchetti** può quindi
+caricare i pacchetti firmati. Per predisporre i firmatari prima dell’avvio,
+imposta `SHOP_MODULE_PUBLISHERS_DIR` su una directory protetta con le chiavi
+pubbliche PEM autorizzate. Per riservare la gestione delle chiavi al server,
+imposta `SHOP_MODULE_MANAGE_PUBLISHERS=false`. Per usare un percorso diverso
+per il registro, imposta `SHOP_MODULE_ROOT` su un percorso nuovo. Il registro
+e i firmatari devono essere separati tra loro, dai dati multimediali e dalle
+directory di controllo.
+
 Esegui il comando come utente del negozio. Senza `--apply` verifica gli
 artefatti, l’impianto e il database e mostra le unità che verranno create.
 Per passare all’installazione ripeti lo stesso comando aggiungendo `--apply`.
@@ -715,15 +732,16 @@ Usa lo stesso utente e lo stesso `SHOP_MODULE_ROOT` del negozio. Installa
 sul socket privato durante le letture. I lotti, le ricevute e le immagini
 importate rimangono nel database e nella libreria del negozio.
 
-Avvia un worker per la coda dedicata con `retepromo queue:work --queue=koala
---concurrency=3` e includi la sua unità tra i `writers` del supervisore. La
-prima installazione crea `retepromo-koala-queue.service`. L’importazione
+La prima installazione crea `retepromo-koala-queue.service` per eseguire
+`retepromo queue:work --queue=koala --concurrency=3`. Il modulo avvia il
+worker dedicato e lo arresta alla disattivazione. Evita di abilitarlo anche
+all’avvio del sistema o di inserirlo fra i `writers` permanenti. L’importazione
 accoda prima le schede e lavora su loghi e immagini in parallelo. I job sono
 deduplicati per lotto e slot di elaborazione. Lo scheduler cerca ogni minuto
 i lotti interrotti e riprende il lavoro in sospeso. Dal pannello consulta lo
 storico e gli esiti prima di accodare un’altra importazione.
 
-Con il supervisore aggiungi anche l’unità Koala a `modules` e passa alla sua
+Per un impianto manuale registra Koala in `managed_modules` e passa alla sua
 `ExecStart` lo stesso `--release-root` usato per il negozio. Dopo una modifica
 al registro dei moduli riavvia le unità interessate e il negozio.
 
