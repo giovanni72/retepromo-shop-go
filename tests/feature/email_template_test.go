@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"image/png"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -19,6 +20,14 @@ import (
 	"app/support/media"
 	"app/tests"
 )
+
+// Compare layout markers independently of HTML wrapping and inline CSS spacing.
+func emailLayoutMarkup(html string) string {
+	html = strings.Join(strings.Fields(html), " ")
+	html = strings.ReplaceAll(html, " />", ">")
+	spacing := strings.NewReplacer(": ", ":", "; ", ";", " !important", "!important", `style=" `, `style="`)
+	return regexp.MustCompile(`style="[^"]*"`).ReplaceAllStringFunc(html, spacing.Replace)
+}
 
 func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 	admin := tests.NewAdmin(t, laraveltest.FakeDisk(media.Disk))
@@ -39,8 +48,12 @@ func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 	draft := admin.PostJSON(edit+"/preview", form).AssertOK().JSON[map[string]string]()
 	desktop := "@media only screen and (min-width:744px){"
 	_, rules, ok := strings.Cut(draft["html"], desktop)
-	rules, _, _ = strings.Cut(rules, "\n}")
-	if !ok || !strings.Contains(rules, "background-color:#edf1f7!important") || strings.Count(draft["html"], "#edf1f7") != 1 {
+	end := regexp.MustCompile(`(?m)^\s*}`).FindStringIndex(rules)
+	if !ok || end == nil {
+		t.Fatal("media query desktop mancante o incompleta")
+	}
+	rules = rules[:end[0]]
+	if !strings.Contains(rules, "background-color:#edf1f7!important") || strings.Count(draft["html"], "#edf1f7") != 1 {
 		t.Fatal("lo sfondo esterno deve essere applicato solo su desktop")
 	}
 	if !strings.Contains(rules, ".art{width:174px!important}") || !strings.Contains(draft["html"], ".art{width:88px!important}") {
@@ -49,8 +62,9 @@ func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 	if draft["logo_width"] != "160" {
 		t.Fatal("logo piccolo ingrandito o assente")
 	}
+	markup := emailLayoutMarkup(draft["html"])
 	for _, v := range []string{`class="canvas" bgcolor="#ffffff"`, `class="pad hero" bgcolor="#ebf4f2"`, `class="pad" bgcolor="#ffffff"`, "#007762", "Reset your account password", "Need help?", "alfa@example.test", "Forma &lt;script&gt;", "https://example.test/forma", "data:image/png;base64,"} {
-		if !strings.Contains(draft["html"], v) {
+		if !strings.Contains(markup, v) {
 			t.Errorf("anteprima senza %q", v)
 		}
 	}
@@ -89,7 +103,7 @@ func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 	editor.PostJSON(edit+"/preview", form).AssertOK()
 	d.Accent = "#ff6600"
 	light := admin.PostJSON(edit+"/preview", form).AssertOK().JSON[map[string]string]()
-	if !strings.Contains(light["html"], "background:#ff6600;color:#000000") || !strings.Contains(light["html"], "once.<br>If") {
+	if !strings.Contains(light["html"], "background:#ff6600;color:#000000") || !strings.Contains(emailLayoutMarkup(light["html"]), "once.<br>If") {
 		t.Fatal("contrasto o a capo del recupero password mancanti")
 	}
 
@@ -132,7 +146,7 @@ func TestAllEmailPreviewsUseSameStoreLayout(t *testing.T) {
 		for _, locale := range []string{"it", "en"} {
 			body := map[string]any{"revision": 0, "kind": kind["kind"], "locale": locale, "design": design}
 			preview := admin.PostJSON(path+"/template/preview", body).AssertOK().JSON[map[string]string]()
-			html := preview["html"]
+			html := emailLayoutMarkup(preview["html"])
 			for _, marker := range []string{`max-width:720px;`, `<meta name="color-scheme" content="light">`, `color-scheme:only light`, `<body bgcolor="#ffffff"`, `background-color:#ffffff!important`, `class="outer" bgcolor="#ffffff" style="background-color:#ffffff;padding:0"`, `border-radius:0;overflow:hidden`, `@media only screen and (min-width:744px)`} {
 				if !strings.Contains(html, marker) {
 					t.Errorf("tema chiaro assente in %s (%s): %s", kind["kind"], locale, marker)
@@ -218,7 +232,7 @@ func TestEmailLogoUsesOriginalForHighDensityDisplays(t *testing.T) {
 	const path = "/admin/settings/email"
 	admin.PutJSON(path+"/template", map[string]any{"revision": 0, "design": design}).AssertRedirect(path + "?view=template")
 	preview := admin.Get(path).AssertProp("preview.logo_width", "720").Prop[string]("preview.html")
-	if !strings.Contains(preview, `width:44px!important;max-width:44px!important;height:auto!important`) {
+	if !strings.Contains(emailLayoutMarkup(preview), `width:44px!important;max-width:44px!important;height:auto!important`) {
 		t.Fatal("larghezza della miniatura prodotto non vincolata")
 	}
 	layout, err := mails.LoadLayout(admin.Context())
@@ -231,7 +245,7 @@ func TestEmailLogoUsesOriginalForHighDensityDisplays(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width != 720 || cfg.Height != 182 || !strings.Contains(msg.HTML, `src="cid:logo" width="240" style="width:240px!important;max-width:100%!important;height:auto!important`) || !strings.Contains(preview, base64.StdEncoding.EncodeToString(data)) {
+	if err != nil || cfg.Width != 720 || cfg.Height != 182 || !strings.Contains(emailLayoutMarkup(msg.HTML), `src="cid:logo" width="240" style="width:240px!important;max-width:100%!important;height:auto!important`) || !strings.Contains(preview, base64.StdEncoding.EncodeToString(data)) {
 		t.Fatalf("logo email inatteso %dx%d: %v", cfg.Width, cfg.Height, err)
 	}
 

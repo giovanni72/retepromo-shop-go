@@ -4,10 +4,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{{.Text.title}}</title>
-        <meta
-            name="description"
-            content="{{.Text.description}}"
-        />
+        <meta name="description" content="{{.Text.description}}" />
         <link rel="icon" href="{{.AssetBase}}retepromo/favicon" />
         <link rel="canonical" href="{{.Origin}}" />
         <meta property="og:title" content="{{.Text.socialTitle}}" />
@@ -38,17 +35,13 @@
                     <p class="lead">{{.Text.intro}}</p>
                     <div class="actions">
                         <a class="btn" href="#demo">{{.Text.cta}} <span aria-hidden="true">↗</span></a
-                        >{{if .ShowExample}}<a class="more" href="#configuratore">{{.Text.example}} <span aria-hidden="true">↓</span></a>{{end}}
+                        >{{if .ShowExample}}<a class="more" href="#configuratore"
+                            >{{.Text.example}} <span aria-hidden="true">↓</span></a
+                        >{{end}}
                     </div>
                 </div>
                 <figure>
-                    <img
-                        src="{{.Image}}"
-                        alt="{{.Text.alt}}"
-                        width="1024"
-                        height="1024"
-                        fetchpriority="high"
-                    />
+                    <img src="{{.Image}}" alt="{{.Text.alt}}" width="1024" height="1024" fetchpriority="high" />
                     <figcaption>
                         <svg viewBox="0 0 40 40" aria-hidden="true">
                             <path
@@ -62,19 +55,14 @@
                     </figcaption>
                 </figure>
             </section>
-            {{range .Sections}}{{if .Visible}}
-                {{if eq .ID "piattaforma"}}{{template "piattaforma" $}}{{end}}
-                {{if eq .ID "configuratore"}}{{template "configuratore" $}}{{end}}
-                {{if eq .ID "piani"}}{{template "piani" $}}{{end}}
-                {{if eq .ID "faq"}}{{template "faq" $}}{{end}}
-            {{end}}{{end}}
+            {{range .Sections}}{{if .Visible}} {{if eq .ID "piattaforma"}}{{template "piattaforma" $}}{{end}} {{if eq
+            .ID "configuratore"}}{{template "configuratore" $}}{{end}} {{if eq .ID "piani"}}{{template "piani"
+            $}}{{end}} {{if eq .ID "faq"}}{{template "faq" $}}{{end}} {{end}}{{end}}
             <section id="demo">
                 <div class="wrap">
                     <h2>{{.Text.demoTitle}}</h2>
                     <p>{{.Text.demoBody}}</p>
-                    <a class="btn" href="{{.Mail}}"
-                        >{{.Text.contact}} <span aria-hidden="true">↗</span></a
-                    >
+                    <a class="btn" href="{{.Mail}}">{{.Text.contact}} <span aria-hidden="true">↗</span></a>
                     <p class="address">{{.Text.email}}</p>
                 </div>
             </section>
@@ -105,8 +93,7 @@
         </article>
     </div>
 </section>
-{{end}}
-{{define "configuratore"}}
+{{end}} {{define "configuratore"}}
 <section class="tint" id="configuratore">
     <div class="wrap split">
         <div>
@@ -147,8 +134,7 @@
         </form>
     </div>
 </section>
-{{end}}
-{{define "piani"}}
+{{end}} {{define "piani"}}
 <section class="wrap block split" id="piani">
     <div>
         <p class="label">{{.Text.plansLabel}}</p>
@@ -163,15 +149,19 @@
         <p>{{.Text.modulesBody}}</p>
     </div>
 </section>
-{{end}}
-{{define "faq"}}
+{{end}} {{define "faq"}}
 <section class="wrap block split" id="faq">
     <div>
         <p class="label">{{.Text.faqLabel}}</p>
         <h2>{{.Text.faqTitle}}</h2>
     </div>
     <div>
-        {{range .FAQ}}<details><summary>{{.Question}}</summary><p>{{.Answer}}</p></details>{{end}}
+        {{range .FAQ}}
+        <details>
+            <summary>{{.Question}}</summary>
+            <p>{{.Answer}}</p>
+        </details>
+        {{end}}
     </div>
 </section>
 {{end}}

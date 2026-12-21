@@ -2,6 +2,7 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import PageHeader from '../../components/PageHeader.vue';
+import Alert from '../../components/Alert.vue';
 import Button from '../../components/Button.vue';
 import FormSwitch from '../../components/FormSwitch.vue';
 
@@ -252,14 +253,9 @@ async function submit(action: 'draft' | 'publish' | 'preview') {
         <Button variant="secondary" :disabled="busy" @click="submit('preview')">Anteprima</Button>
         <Button variant="secondary" :disabled="busy || !dirty" @click="submit('draft')">Salva bozza</Button>
         <Button :disabled="busy || !unpublished" @click="submit('publish')">Pubblica</Button>
-        <p
-            v-if="error || (notice && !dirty)"
-            role="status"
-            class="w-full px-2 text-sm"
-            :class="error ? 'text-red-700' : 'text-mare-800'"
-        >
+        <Alert v-if="error || (notice && !dirty)" class="w-full" :tone="error ? 'error' : 'success'">
             {{ error || notice }}
-        </p>
+        </Alert>
     </div>
     <div class="grid items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <nav

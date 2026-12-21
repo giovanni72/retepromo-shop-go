@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -268,7 +269,7 @@ func TestShopNetwork(t *testing.T) {
 			perform("PUT", host, emailSettings+"/template", map[string]any{"revision": 0, "design": design}, 302)
 		}
 		page := request(host, emailSettings+"?view=template&template=reset&locale=en", nil, 200)
-		if !strings.Contains(page, "max-width:720px;") || !strings.Contains(page, "@media only screen and (min-width:744px)") || !strings.Contains(page, ".canvas,.outer{background-color:"+outer+"!important}") {
+		if !regexp.MustCompile(`max-width:\s*720px;`).MatchString(page) || !strings.Contains(page, "@media only screen and (min-width:744px)") || !strings.Contains(page, ".canvas,.outer{background-color:"+outer+"!important}") {
 			t.Fatalf("sfondo desktop inatteso su %s", host)
 		}
 		if !strings.Contains(page, "emailTemplate") || !strings.Contains(page, style) || !strings.Contains(page, "Reset your account password") || !strings.Contains(page, "data:image/png;base64,") || !strings.Contains(page, color) || !strings.Contains(page, brand) {
