@@ -65,7 +65,7 @@ func readBrandImage(ctx context.Context, id *int64, profile string) brandImage {
 	return brandImage{data, mime}
 }
 
-func (s *centralSites) serveBranding(w http.ResponseWriter, r *http.Request) bool {
+func (s *centralSites) serveBranding(w http.ResponseWriter, r *http.Request, admin bool) bool {
 	brand := s.branding.Load()
 	if brand == nil {
 		brand = &centralBranding{}
@@ -76,7 +76,10 @@ func (s *centralSites) serveBranding(w http.ResponseWriter, r *http.Request) boo
 	case r.URL.Path == "/retepromo/favicon":
 		image, fallback = brand.icon, "favicon.svg"
 	case r.URL.Path == "/retepromo/logo":
-		image, fallback = brand.logo, "logo.svg"
+		fallback = "logo.svg"
+		if admin {
+			image = brand.logo
+		}
 	default:
 		return false
 	}

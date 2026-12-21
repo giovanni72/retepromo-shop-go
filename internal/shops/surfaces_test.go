@@ -117,7 +117,7 @@ func TestCommercialLanding(t *testing.T) {
 			t.Error("HEAD body")
 		}
 		if c.path == "/" && c.method == "GET" {
-			for _, part := range []string{`rel="canonical" href="https://retepromo.com/"`, `rel="icon" href="https://retepromo.com/retepromo/favicon"`, `src="https://retepromo.com/retepromo/logo"`, `id="preventivo"`, `id="faq"`, `href="mailto:`} {
+			for _, part := range []string{`rel="canonical" href="https://retepromo.com/"`, `rel="icon" href="/retepromo/favicon"`, `src="/retepromo/logo"`, `id="preventivo"`, `id="faq"`, `href="mailto:`} {
 				if !strings.Contains(w.Body.String(), part) {
 					t.Errorf("missing %s", part)
 				}
@@ -135,8 +135,13 @@ func TestCentralBrandingSurfaces(t *testing.T) {
 	image := func(value string) brandImage { return brandImage{[]byte(value), "image/png"} }
 	n.surfaces.branding.Store(&centralBranding{image("light"), image("icon")})
 	h := n.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected shop request") }))
+	public := httptest.NewRecorder()
+	h.ServeHTTP(public, httptest.NewRequest("GET", "https://retepromo.com/retepromo/logo", nil))
+	logo, err := landingFiles.ReadFile("landing/logo.svg")
+	if err != nil || public.Code != 200 || public.Body.String() != string(logo) {
+		t.Fatalf("landing logo must be independent of central uploads: %d %v", public.Code, err)
+	}
 	for path, want := range map[string]string{
-		"retepromo.com/retepromo/logo":          "light",
 		"admin.retepromo.com/retepromo/logo":    "light",
 		"retepromo.com/retepromo/favicon":       "icon",
 		"admin.retepromo.com/retepromo/favicon": "icon",
@@ -146,5 +151,33 @@ func TestCentralBrandingSurfaces(t *testing.T) {
 		if w.Code != 200 || w.Body.String() != want || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("Cache-Control") != "private, no-store" {
 			t.Errorf("%s: %d %v %s", path, w.Code, w.Header(), w.Body.String())
 		}
+	}
+}
+
+func TestLocalLandingBrandingAndPreview(t *testing.T) {
+	base, _ := url.Parse("http://localhost:8000")
+	n := &Network{central: base}
+	if err := n.SplitCentral(nil); err != nil {
+		t.Fatal(err)
+	}
+	n.surfaces.branding.Store(&centralBranding{logo: brandImage{data: []byte("SaaS"), mime: "image/png"}})
+	h := n.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unexpected shop request") }))
+	for _, origin := range []string{"http://localhost:8000/", "http://retepromo.localhost:8000/"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", origin, nil))
+		for _, part := range []string{`src="/retepromo/logo"`, `href="/retepromo/favicon"`, `href="/retepromo/site.css`, `src="/retepromo/site.js`, `src="/retepromo/gadget.webp"`} {
+			if !strings.Contains(w.Body.String(), part) {
+				t.Errorf("%s missing local asset %s", origin, part)
+			}
+		}
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", origin+"retepromo/logo", nil))
+		if w.Code != 200 || w.Header().Get("Content-Type") != "image/svg+xml" || strings.Contains(w.Body.String(), "SaaS") {
+			t.Errorf("wrong public logo for %s", origin)
+		}
+	}
+	preview, err := n.PreviewLanding(LandingDefaults())
+	if err != nil || !strings.Contains(preview, `src="http://retepromo.localhost:8000/retepromo/logo"`) {
+		t.Fatalf("preview must use the public logo: %v", err)
 	}
 }

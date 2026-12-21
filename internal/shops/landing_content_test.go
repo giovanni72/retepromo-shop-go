@@ -25,7 +25,7 @@ func TestLandingEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(snapshot.html)
-	for _, part := range []string{"&lt;script&gt;", "365,00 €", `data-prices="[230,300,170,45,2000]"`, "mailto:demo&#43;shop@retepromo.com?", `src="https://retepromo.com/retepromo/cover.jpg"`} {
+	for _, part := range []string{"&lt;script&gt;", "365,00 €", `data-prices="[230,300,170,45,2000]"`, "mailto:demo&#43;shop@retepromo.com?", `src="/retepromo/cover.jpg"`, `property="og:image" content="https://retepromo.com/retepromo/cover.jpg"`} {
 		if !strings.Contains(html, part) {
 			t.Errorf("missing %s", part)
 		}

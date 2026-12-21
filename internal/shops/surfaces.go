@@ -87,7 +87,7 @@ func (s *centralSites) dispatch(w http.ResponseWriter, r *http.Request, next htt
 		s.catalog(w, r, next, t)
 	case host == catalog:
 		http.Error(w, "Catalogo riservato", 403)
-	case read && (host == admin || host == s.base || host == s.legacy) && s.serveBranding(w, r):
+	case read && (host == admin || host == s.base || host == s.legacy) && s.serveBranding(w, r, host == admin):
 		return true
 	case host == admin && (panel || read && strings.HasPrefix(p, "/build/")):
 		t.serve(w, r, next)

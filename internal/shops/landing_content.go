@@ -108,7 +108,14 @@ func (c LandingContent) render(origin string, preview bool) (*landingSnapshot, e
 		return nil, err
 	}
 	var photo []byte
-	image := template.URL(origin + "retepromo/gadget.webp")
+	// Published assets obey the current host's self-only CSP. A srcdoc preview
+	// otherwise resolves relative URLs against the admin panel.
+	assetBase := "/"
+	if preview {
+		assetBase = origin
+	}
+	imagePath := "retepromo/gadget.webp"
+	image := template.URL(assetBase + imagePath)
 	if c.Photo != "" {
 		data, err := base64.StdEncoding.DecodeString(c.Photo)
 		cfg, e := jpeg.DecodeConfig(bytes.NewReader(data))
@@ -119,7 +126,8 @@ func (c LandingContent) render(origin string, preview bool) (*landingSnapshot, e
 			return nil, errors.New("Immagine non leggibile.")
 		}
 		photo = data
-		image = template.URL(origin + "retepromo/cover.jpg")
+		imagePath = "retepromo/cover.jpg"
+		image = template.URL(assetBase + imagePath)
 		if preview {
 			image = template.URL("data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data))
 		}
@@ -129,10 +137,14 @@ func (c LandingContent) render(origin string, preview bool) (*landingSnapshot, e
 	prices, _ := json.Marshal(c.Prices)
 	view := struct {
 		LandingContent
-		Origin, Mail, Goods, Ink, Setup, Total, Prices string
-		Image                                          template.URL
-		ShowExample                                    bool
-	}{c, origin, "mailto:" + c.Text["email"] + "?subject=Richiesta%20demo%20RetePromo", money(goods), money(ink), money(setup), money(goods + ink + setup), string(prices), image, false}
+		Origin, AssetBase, SocialImage, Mail, Goods, Ink, Setup, Total, Prices string
+		Image                                                                  template.URL
+		ShowExample                                                            bool
+	}{
+		LandingContent: c, Origin: origin, AssetBase: assetBase, SocialImage: origin + imagePath, Image: image,
+		Mail:  "mailto:" + c.Text["email"] + "?subject=Richiesta%20demo%20RetePromo",
+		Goods: money(goods), Ink: money(ink), Setup: money(setup), Total: money(goods + ink + setup), Prices: string(prices),
+	}
 	for _, s := range c.Sections {
 		if s.ID == "configuratore" {
 			view.ShowExample = s.Visible
