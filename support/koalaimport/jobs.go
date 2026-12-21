@@ -114,10 +114,11 @@ func Start(ctx context.Context, actor *models.User, source koalasource.Settings,
 }
 
 type claim struct {
-	job     catalogimport.Job
-	request Request
-	source  koalasource.Source
-	token   string
+	readColors bool
+	job        catalogimport.Job
+	request    Request
+	source     koalasource.Source
+	token      string
 }
 
 func Run(ctx context.Context) error {
@@ -141,11 +142,17 @@ func readPage(ctx context.Context, jobID int64) (bool, error) {
 	lease := importLease{requests, "job_id", reserved.job.ID}
 	return true, lease.run(ctx, reserved.token, func() error {
 		page, sourceErr := reserved.source.Page(ctx, reserved.request.BrandID, reserved.request.Cursor, reserved.job.ImportsMedia)
+		var colors []catalog.BrandColor
+		if sourceErr == nil && reserved.readColors && len(page.Rows) > 0 {
+			rows, err := reserved.source.BrandColors(ctx)
+			sourceErr = err
+			colors = brandColors(rows)[reserved.request.BrandID]
+		}
 		items := make([]catalogimport.ExternalItem, 0, len(page.Rows))
 		for _, raw := range page.Rows {
 			items = append(items, normalize(raw, reserved.job, reserved.request))
 		}
-		return commitPage(ctx, reserved, items, page.NextCursor, page.HasMore, sourceErr)
+		return commitPage(ctx, reserved, items, colors, page.NextCursor, page.HasMore, sourceErr)
 	})
 }
 
@@ -184,13 +191,19 @@ func claimPage(ctx context.Context, jobID int64) (claim, error) {
 		if reason != "" {
 			return current, catalogimport.PauseJob(ctx, job, reason)
 		}
+		if current.request.Cursor == 0 {
+			current.readColors, err = catalogimport.CanImportBrandColors(ctx, job)
+			if err != nil {
+				return current, err
+			}
+		}
 		current.source, current.token = source, rand.Text()
 		_, err = requests.WhereEq("job_id", job.ID).Update(ctx, db.Values{"lease_token": current.token, "lease_until": now.Add(90 * time.Second)})
 		return current, err
 	})
 }
 
-func commitPage(ctx context.Context, reserved claim, items []catalogimport.ExternalItem, cursor int64, more bool, sourceErr error) error {
+func commitPage(ctx context.Context, reserved claim, items []catalogimport.ExternalItem, colors []catalog.BrandColor, cursor int64, more bool, sourceErr error) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		operationlog.Observe(ctx, "koala.page", reserved.job.ID)
 		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
@@ -218,6 +231,17 @@ func commitPage(ctx context.Context, reserved claim, items []catalogimport.Exter
 				return catalogimport.PauseJob(ctx, job, "source_language")
 			}
 			return catalogimport.PauseJob(ctx, job, "source_read")
+		}
+		if len(colors) > 0 {
+			allowed, err := catalogimport.CanImportBrandColors(ctx, job)
+			if err != nil {
+				return err
+			}
+			if allowed {
+				if _, err := catalog.SaveBrandColors(ctx, &reserved.request.TargetBrandID, colors); err != nil {
+					return err
+				}
+			}
 		}
 		if err := catalogimport.AppendExternal(ctx, job, items, more); err != nil {
 			return err

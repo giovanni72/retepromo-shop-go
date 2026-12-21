@@ -2,6 +2,11 @@ package koalasource
 
 import (
 	"context"
+	"slices"
+	"strings"
+
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 
 	"app/internal/koalaprotocol"
 )
@@ -47,7 +52,15 @@ func (s Source) database() koalaprotocol.Database {
 }
 
 func (s Source) Brands(ctx context.Context) ([]Brand, error) {
-	return s.BrandRows(ctx, false)
+	brands, err := s.BrandRows(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	order := collate.New(language.Italian, collate.IgnoreCase)
+	slices.SortStableFunc(brands, func(a, b Brand) int {
+		return order.CompareString(strings.TrimSpace(a.Name), strings.TrimSpace(b.Name))
+	})
+	return brands, nil
 }
 
 func (s Source) BrandRows(ctx context.Context, withLogos bool) ([]Brand, error) {

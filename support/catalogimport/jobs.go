@@ -328,6 +328,11 @@ func UpdateJobState(ctx context.Context, job Job) error {
 	return err
 }
 
+func CanImportBrandColors(ctx context.Context, job Job) (bool, error) {
+	role, err := workerRole(ctx, job)
+	return err == nil && role.Has(adminaccess.BrandsWrite), err
+}
+
 func CheckWorker(ctx context.Context, job Job) (bool, error) {
 	role, err := workerRole(ctx, job)
 	return err == nil && canRunJob(role, job), err

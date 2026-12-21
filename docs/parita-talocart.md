@@ -746,6 +746,14 @@ stato e testi italiano e inglese disponibili. Un conflitto interrompe l’intero
 salvataggio e viene registrato nello storico. I successivi import conservano le
 modifiche locali alle categorie già ricevute.
 
+Nel tab **Prodotti**, **Leggi marchi da Koala** ordina i nomi alfabeticamente
+secondo la lingua italiana. Se l'operatore può modificare i marchi, alla prima
+pagina non vuota del lotto il negozio importa anche la palette del marchio
+sorgente nel marchio locale selezionato. I colori modificati manualmente
+restano invariati. Serve un modulo con supporto per `/brand-colors` e accesso
+a `ko_manufacturer_color`. Senza questi dati restano disponibili i nomi
+dei colori delle varianti. Per la palette generale usare l'import dei marchi.
+
 I marchi vengono riconosciuti per ricevuta o per nome italiano o inglese
 univoco. I marchi mancanti vengono creati e il lotto registra le corrispondenze
 ambigue. Lo stesso lotto legge `ko_manufacturer_color`: ogni colore con

@@ -85,8 +85,8 @@ func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 	admin.PostJSON(path+"/brands", nil).AssertUnprocessable()
 	settings["revision"], settings["language_id"] = 2, 12
 	admin.PutJSON(setup, settings).AssertRedirect(setup)
-	brands := admin.PostJSON(path+"/brands", nil).AssertOK().AssertJSONPath("brands.0.name", "Marchio sorgente").
-		AssertJSONPath("brands.1.name", "Altro marchio").AssertJSONPath("revision", 3)
+	brands := admin.PostJSON(path+"/brands", nil).AssertOK().AssertJSONPath("brands.0.name", "Altro marchio").
+		AssertJSONPath("brands.3.name", "Marchio sorgente").AssertJSONPath("revision", 3)
 	brandRevision := brands.JSON[struct {
 		Revision int64 `json:"revision"`
 	}]().Revision
@@ -142,6 +142,8 @@ func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 	id := catalogID(t, admin, "catalog_products", "model", "K-SINGLE")
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "name": "Giacca & dettagli", "status": "draft", "brand_id": localBrand, "minimum_quantity": 2, "packs": 3})
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"product_id": id, "sku": "K-SINGLE", "price_cents": 610, "stock": 7, "active": true})
+	admin.AssertDatabaseHas("catalog_brand_colors", db.Values{"brand_id": localBrand, "code": "R1"})
+	admin.AssertDatabaseHas("catalog_product_colors", db.Values{"product_id": id, "color_id": catalogID(t, admin, "catalog_brand_colors", "code", "R1")})
 	admin.AssertDatabaseHas("catalog_products_translations", db.Values{"entity_id": id, "locale": "en", "name": "Jacket"})
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "K-3", "stock": 0})
 	admin.AssertDatabaseMissing("catalog_products", db.Values{"model": "K-OTHER"})
