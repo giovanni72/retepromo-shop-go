@@ -240,7 +240,7 @@
       color-scheme: only light;
     }
     article {
-      width: min(100%, 640px);
+      width: min(100%, 720px);
       margin: auto;
       background: white;
       border-radius: 16px;
@@ -284,7 +284,8 @@
       gap: 3%;
     }
     .hero svg {
-      width: 35%;
+      width: 33%;
+      max-width: 174px;
       color: var(--accent);
     }
     .eyebrow {
@@ -327,7 +328,7 @@
       border-bottom: 1px solid #e6eaf0;
     }
     .product svg {
-      width: 48px;
+      width: 44px;
     }
     .product span {
       flex: 1;
@@ -399,17 +400,17 @@
     .focus main {
       grid-template-columns: 1fr;
     }
-    @container (max-width: 639px) {
+    @container (max-width: 719px) {
       .brand, .hero, .content, footer {
         padding-inline: 16px;
       }
     }
-    @container (max-width:455px) {
+    @container (max-width:480px) {
       .hero {
         padding-block: 22px;
       }
       .hero svg {
-        width: 30%;
+        width: 88px;
       }
       .eyebrow {
         font-size: 10px;
@@ -420,9 +421,6 @@
         padding: 10px;
         gap: 7px;
         font-size: 13px;
-      }
-      .product svg {
-        width: 34px;
       }
       .cta {
         width: 100%;
@@ -500,7 +498,7 @@
     #options button:hover {
       border-color: var(--accent);
     }
-    @container preview (max-width: 663px) {
+    @container preview (max-width: 743px) {
       .stage {
         padding: 0;
         background: white;

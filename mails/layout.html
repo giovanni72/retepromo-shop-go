@@ -8,7 +8,7 @@
 <style>
 :root{color-scheme:only light;supported-color-schemes:light}
 html,body,table,td,th{background-color:#ffffff!important}
-@media only screen and (min-width:664px){
+@media only screen and (min-width:744px){
   .canvas,.outer{background-color:{{.OuterBackground}}!important}
   .outer{padding:30px 12px!important}
   .email-card{border-radius:16px!important}
@@ -33,10 +33,10 @@ td.hero,.hero table,.hero td{background-color:{{.Pale}}!important}
 <body bgcolor="#ffffff" style="margin:0;background-color:#ffffff;color:#39465c;color-scheme:only light">
 <table class="canvas" bgcolor="#ffffff" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#ffffff;font:15px/1.55 Arial,sans-serif;color:#39465c">
 <tr><td align="center" class="outer" bgcolor="#ffffff" style="background-color:#ffffff;padding:0">
-<!--[if mso]><table bgcolor="#ffffff" role="presentation" width="640"><tr><td><![endif]-->
-<table class="email-card" bgcolor="#ffffff" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background-color:#ffffff;border-radius:0;overflow:hidden;table-layout:fixed;color:#39465c;font:15px/1.55 Arial,sans-serif;overflow-wrap:anywhere">
+<!--[if mso]><table bgcolor="#ffffff" role="presentation" width="720"><tr><td><![endif]-->
+<table class="email-card" bgcolor="#ffffff" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:720px;background-color:#ffffff;border-radius:0;overflow:hidden;table-layout:fixed;color:#39465c;font:15px/1.55 Arial,sans-serif;overflow-wrap:anywhere">
 <tr><td class="pad" bgcolor="#ffffff" align="{{.Align}}" style="background-color:#ffffff;padding:24px 16px;font-size:23px;font-weight:bold;color:{{.Ink}}">
-{{if .LogoURL}}<img src="{{.LogoURL}}" width="{{.Width}}" style="max-width:100%;height:auto;vertical-align:middle" alt="{{.Name}}">{{else}}{{.Name}}{{end}}
+{{if .LogoURL}}<img src="{{.LogoURL}}" width="{{.Width}}" style="width:{{.Width}}px!important;max-width:100%!important;height:auto!important;vertical-align:middle" alt="{{.Name}}">{{else}}{{.Name}}{{end}}
 </td></tr>
 <tr><td class="pad hero" bgcolor="{{.Pale}}" style="background-color:{{.Pale}};padding:22px 16px">
 <table bgcolor="{{.Pale}}" style="background-color:{{.Pale}}" role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td bgcolor="{{.Pale}}">
@@ -53,7 +53,7 @@ td.hero,.hero table,.hero td{background-color:{{.Pale}}!important}
 <tr><th colspan="2" align="left" style="padding:12px 14px;background-color:#ffffff;border-bottom:1px solid #e6eaf0">{{.SummaryTitle}}</th></tr>
 {{range .Products}}
 <tr><td class="item" style="padding:14px;border-bottom:1px solid #e6eaf0">
-{{if .Image}}<img width="44" src="{{.Image}}" alt="" style="vertical-align:middle;margin-right:8px">{{end}}
+{{if .Image}}<img width="44" src="{{.Image}}" alt="" style="width:44px!important;max-width:44px!important;height:auto!important;vertical-align:middle;margin-right:8px">{{end}}
 <b>{{.Label}}</b>{{range .Variants}}<br><span style="font-size:12px;color:#52637d">{{.}}</span>{{end}}</td>
 <td align="right" class="item" style="padding:14px;border-bottom:1px solid #e6eaf0"><b>{{.Price}}</b></td></tr>
 {{end}}

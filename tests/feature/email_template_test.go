@@ -37,7 +37,7 @@ func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 	d.Instagram = "https://example.test/forma"
 	form := map[string]any{"revision": 0, "design": &d, "logo_media_id": logo, "kind": "reset", "locale": "en"}
 	draft := admin.PostJSON(edit+"/preview", form).AssertOK().JSON[map[string]string]()
-	desktop := "@media only screen and (min-width:664px){"
+	desktop := "@media only screen and (min-width:744px){"
 	_, rules, ok := strings.Cut(draft["html"], desktop)
 	rules, _, _ = strings.Cut(rules, "\n}")
 	if !ok || !strings.Contains(rules, "background-color:#edf1f7!important") || strings.Count(draft["html"], "#edf1f7") != 1 {
@@ -130,7 +130,7 @@ func TestAllEmailPreviewsUseSameStoreLayout(t *testing.T) {
 			body := map[string]any{"revision": 0, "kind": kind["kind"], "locale": locale, "design": design}
 			preview := admin.PostJSON(path+"/template/preview", body).AssertOK().JSON[map[string]string]()
 			html := preview["html"]
-			for _, marker := range []string{`<meta name="color-scheme" content="light">`, `color-scheme:only light`, `<body bgcolor="#ffffff"`, `background-color:#ffffff!important`, `class="outer" bgcolor="#ffffff" style="background-color:#ffffff;padding:0"`, `border-radius:0;overflow:hidden`, `@media only screen and (min-width:664px)`} {
+			for _, marker := range []string{`max-width:720px;`, `<meta name="color-scheme" content="light">`, `color-scheme:only light`, `<body bgcolor="#ffffff"`, `background-color:#ffffff!important`, `class="outer" bgcolor="#ffffff" style="background-color:#ffffff;padding:0"`, `border-radius:0;overflow:hidden`, `@media only screen and (min-width:744px)`} {
 				if !strings.Contains(html, marker) {
 					t.Errorf("tema chiaro assente in %s (%s): %s", kind["kind"], locale, marker)
 				}
@@ -215,6 +215,9 @@ func TestEmailLogoUsesOriginalForHighDensityDisplays(t *testing.T) {
 	const path = "/admin/settings/email"
 	admin.PutJSON(path+"/template", map[string]any{"revision": 0, "design": design}).AssertRedirect(path + "?view=template")
 	preview := admin.Get(path).AssertProp("preview.logo_width", "720").Prop[string]("preview.html")
+	if !strings.Contains(preview, `width:44px!important;max-width:44px!important;height:auto!important`) {
+		t.Fatal("larghezza della miniatura prodotto non vincolata")
+	}
 	layout, err := mails.LoadLayout(admin.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -225,7 +228,7 @@ func TestEmailLogoUsesOriginalForHighDensityDisplays(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width != 720 || cfg.Height != 182 || !strings.Contains(msg.HTML, `src="cid:logo" width="240"`) || !strings.Contains(preview, base64.StdEncoding.EncodeToString(data)) {
+	if err != nil || cfg.Width != 720 || cfg.Height != 182 || !strings.Contains(msg.HTML, `src="cid:logo" width="240" style="width:240px!important;max-width:100%!important;height:auto!important`) || !strings.Contains(preview, base64.StdEncoding.EncodeToString(data)) {
 		t.Fatalf("logo email inatteso %dx%d: %v", cfg.Width, cfg.Height, err)
 	}
 
