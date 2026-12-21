@@ -114,6 +114,13 @@ func Show(r *web.Request) *web.Response {
 	}
 	canRefund := payment != nil && order.Status == "placed" && order.PaymentStatus == "paid" && order.Unshipped() &&
 		(refund == nil || (refund.RequestedAt == nil && refund.State == "failed"))
+	if canRefund {
+		gateway := services.From(r).PaymentGateways[payment.ProviderID]
+		if gateway == nil || gateway.Scope() != payment.ProviderScope {
+			canRefund = false
+			refundIssue = "original-account"
+		}
+	}
 	artworks, err := orderArtworks(r, id)
 	if err != nil {
 		return web.Fail(err)

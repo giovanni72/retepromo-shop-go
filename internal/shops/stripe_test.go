@@ -71,3 +71,28 @@ func TestPaymentGrantsWithoutCredentials(t *testing.T) {
 		t.Fatal("assenza data interpretata come allestimento")
 	}
 }
+
+func TestPaymentReplacementRequiresOwnerConfirmation(t *testing.T) {
+	n := Network{key: "fixture"}
+	s := Store{ID: "one"}
+	stripe := shopmodules.TenantStripe{Account: "acct_one", Secret: "sk_test_fixture"}
+	pp := shopmodules.TenantPayPal{Merchant: "one", Mode: "sandbox"}
+	if n.saveKeys(&s, stripe) != nil || n.savePayPal(&s, pp) != nil {
+		t.Fatal("setup")
+	}
+	stripe.Secret = "sk_live_fixture"
+	pp.Merchant = "other"
+	for _, c := range []ModuleChange{{Stripe: &stripe}, {PayPal: &pp}} {
+		if n.confirmReplacement(s, c) != ErrConfirmAccount {
+			t.Fatal("central change")
+		}
+		c.owner = &paymentJob{}
+		if n.confirmReplacement(s, c) != ErrConfirmAccount {
+			t.Fatal("silent change")
+		}
+		c.owner.ConfirmChange = true
+		if n.confirmReplacement(s, c) != nil {
+			t.Fatal("confirmed change")
+		}
+	}
+}

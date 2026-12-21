@@ -104,10 +104,9 @@ func (n *Network) uniquePayPal(s Store, keys *shopmodules.TenantPayPal) error {
 			return ErrPayPal
 		}
 		if other.ID == s.ID {
-			if existing.Merchant != keys.Merchant && existing.Mode == keys.Mode {
-				return ErrPayPal
-			}
-		} else if existing.Mode == keys.Mode && existing.Merchant == keys.Merchant || existing.Webhook == keys.Webhook || existing.Secret == keys.Secret || keys.Client == existing.Client {
+			continue
+		}
+		if existing.Mode == keys.Mode && existing.Merchant == keys.Merchant || existing.Webhook == keys.Webhook || existing.Secret == keys.Secret || keys.Client == existing.Client {
 			return ErrPayPal
 		}
 	}

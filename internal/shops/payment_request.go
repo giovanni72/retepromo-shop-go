@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"app/internal/shopmodules"
 	"bytes"
 	"encoding/json"
 	"io"
@@ -53,6 +54,18 @@ func (n *Network) paymentRequest(w http.ResponseWriter, r *http.Request, s Store
 		return
 	}
 	if r.Method == http.MethodPost {
+		if input.Verify && input.Stripe == nil && input.PayPal == nil {
+			switch input.Provider {
+			case shopmodules.PayPal:
+				if k, e := n.paypalKeys(s); e == nil {
+					input.PayPal = &k
+				}
+			case shopmodules.Stripe:
+				if k, e := n.stripeKeys(s); e == nil {
+					input.Stripe = &k
+				}
+			}
+		}
 		result, e := n.connections.submit(s, id, input.paymentInput, time.Now())
 		if e != nil {
 			w.WriteHeader(409)

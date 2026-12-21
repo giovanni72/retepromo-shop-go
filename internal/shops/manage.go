@@ -202,12 +202,18 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		}
 		updated.Modules = append(updated.Modules, id)
 	}
+	if err = n.confirmReplacement(s, change); err != nil {
+		return Store{}, err
+	}
 	if err = n.checkKeys(updated, change.Stripe); err != nil {
 		return Store{}, err
 	}
 	if change.Stripe != nil {
 		if err = n.checkStripePeers(ctx, domain, "local", *change.Stripe); err != nil {
 			return Store{}, err
+		}
+		if (change.owner != nil || change.central) && n.verifyStripe(ctx, updated, change.Stripe) != nil {
+			return Store{}, ErrStripe
 		}
 		if err = n.saveKeys(&updated, *change.Stripe); err != nil {
 			return Store{}, err
@@ -253,6 +259,11 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	}
 	if err = n.checkWork(ctx, s, checks); err != nil {
 		return Store{}, err
+	}
+	if change.Stripe != nil || change.PayPal != nil {
+		if err = n.requireSuspended(ctx, s, change); err != nil {
+			return Store{}, err
+		}
 	}
 	updated.StripeUnavailable = false
 	updated.PayPalUnavailable = false

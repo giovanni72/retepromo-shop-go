@@ -120,10 +120,9 @@ func (n *Network) uniqueStripe(s Store, keys *shopmodules.TenantStripe) error {
 			return ErrStripe
 		}
 		if other.ID == s.ID {
-			if existing.Account != keys.Account {
-				return ErrStripe
-			}
-		} else if existing.Account == keys.Account || existing.Webhook == keys.Webhook || existing.Secret == keys.Secret || keys.Publishable != "" && existing.Publishable == keys.Publishable {
+			continue
+		}
+		if existing.Account == keys.Account || existing.Webhook == keys.Webhook || existing.Secret == keys.Secret || keys.Publishable != "" && existing.Publishable == keys.Publishable {
 			return ErrStripe
 		}
 	}

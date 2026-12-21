@@ -525,6 +525,11 @@ const canWrite = () => allowed('orders.write');
                     {{ onlinePaymentStatus[onlinePayment.state] }}
                 </p>
                 <p v-if="onlineRefund" class="text-sm">{{ onlineRefundStatus[onlineRefund.state] }}</p>
+                <p v-if="refundIssue === 'original-account'" class="text-sm text-amber-800">
+                    Il conto o l’ambiente usato per questo pagamento non è collegato. Verifica lo stato e gestisci il
+                    rimborso dal conto originale presso il provider. Lo stato dell’ordine potrebbe non aggiornarsi
+                    automaticamente.
+                </p>
                 <p v-if="refundIssue && onlineRefund?.state === 'review'" class="text-sm text-zinc-600">
                     {{
                         refundIssue === 'capture-reversed'

@@ -241,3 +241,20 @@ func TestStripeWebhookAuthenticatesExactPayloadAndTimestamp(t *testing.T) {
 		t.Fatalf("unexpected refund webhook %+v, %v", refund, err)
 	}
 }
+
+func TestStripeVerifyOnlyReadsAccount(t *testing.T) {
+	for _, account := range []string{"acct_fixture", "acct_other"} {
+		g := New("acct_fixture", "sk_test_fixture", "whsec_fixture")
+		calls := 0
+		g.client.Transport = transportFunc(func(r *http.Request) (*http.Response, error) {
+			calls++
+			if r.Method != "GET" || r.URL.Path != "/v1/account" {
+				t.Fatal("unexpected operation")
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"` + account + `"}`))}, nil
+		})
+		if (g.Verify(t.Context(), "") == nil) != (account == "acct_fixture") || calls != 1 {
+			t.Fatal(account)
+		}
+	}
+}

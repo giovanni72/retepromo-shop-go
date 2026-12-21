@@ -232,6 +232,12 @@ func testOnlineCheckout(t *testing.T, currency string) {
 
 	admin.PostJSON(adminPath+"/payment/refund", map[string]any{"reason": "Reso prima della spedizione", "confirm": true, "status_revision": 0}).AssertUnprocessable()
 	request := map[string]any{"reason": "Reso prima della spedizione", "confirm": true, "status_revision": 1}
+	services.From(admin.Context()).PaymentGateways["stripe"] = replacementAccount{gateway}
+	admin.Get(adminPath).AssertProp("canRefund", false).AssertProp("refundIssue", "original-account")
+	admin.PostJSON(adminPath+"/payment/refund", request).AssertUnprocessable()
+	shop.AssertDatabaseCount("shop_payment_refunds", 0)
+	services.From(admin.Context()).PaymentGateways["stripe"] = gateway
+	admin.Get(adminPath).AssertProp("canRefund", true)
 	admin.Post(adminPath+"/payment/refund", url.Values{
 		"reason": {"Reso prima della spedizione"}, "confirm": {"true"}, "status_revision": {"1"},
 	}).AssertRedirect(adminPath)
@@ -446,6 +452,10 @@ type onlineGateway struct {
 	onlyCurrency       string
 	localized          bool
 }
+
+type replacementAccount struct{ *onlineGateway }
+
+func (replacementAccount) Scope() string { return "acct_other:test" }
 
 func (*onlineGateway) Scope() string { return "acct_fixture:test" }
 

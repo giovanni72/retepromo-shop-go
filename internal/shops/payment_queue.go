@@ -178,7 +178,7 @@ func (n *Network) applyClaim(ctx context.Context, d, ticket, digest string) erro
 	}
 	if err != nil {
 		result = "failed"
-		for _, known := range []error{ErrPayments, ErrRevision, ErrStripe, ErrPayPal, ErrHandover} {
+		for _, known := range []error{ErrConfirmAccount, ErrSuspendPayment, ErrPayments, ErrRevision, ErrStripe, ErrPayPal, ErrHandover} {
 			if errors.Is(err, known) {
 				result = known.Error()
 				break
@@ -197,7 +197,7 @@ func (n *Network) applyClaim(ctx context.Context, d, ticket, digest string) erro
 }
 func (n *Network) executePayment(ctx context.Context, j *paymentJob) error {
 	if j.Verify {
-		return ErrDomain
+		return n.verifyProposal(ctx, j)
 	}
 	_, err := n.ChangeModules(ctx, j.claim.Domain, j.reference, ModuleChange{owner: j, Revision: j.Revision, Stripe: j.Stripe, PayPal: j.PayPal})
 	return err

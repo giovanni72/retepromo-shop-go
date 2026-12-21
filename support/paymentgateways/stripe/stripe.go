@@ -205,6 +205,12 @@ func (g *Gateway) inspect(ctx context.Context, id string) (stripeSession, error)
 	return response, nil
 }
 
+// Verify checks the account without creating a checkout session or a charge.
+// Webhook signing is confirmed separately by receiving a valid event.
+func (g *Gateway) Verify(ctx context.Context, _ string) error {
+	return g.verifyAccount(ctx)
+}
+
 func (g *Gateway) verifyAccount(ctx context.Context) error {
 	if g.checked.Load() {
 		return nil

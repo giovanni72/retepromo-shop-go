@@ -116,6 +116,7 @@ type paymentResponse struct {
 }
 
 type PaymentClient struct {
+	eventAt        atomic.Int64
 	tenantSocket   string
 	packageBlocked atomic.Bool
 	token          string
@@ -240,6 +241,8 @@ func (c *PaymentClient) ListRefunds(ctx context.Context, intent string) (payment
 	return response.List, err
 }
 
+func (c *PaymentClient) LastSignedEvent() int64 { return c.eventAt.Load() }
+
 func (c *PaymentClient) Event(body []byte, signature string, now time.Time) (paymentgateways.Event, error) {
 	timeout := 3 * time.Second
 	if c.expect.Descriptor.ID == PayPal {
@@ -248,6 +251,9 @@ func (c *PaymentClient) Event(body []byte, signature string, now time.Time) (pay
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	response, err := c.payment(ctx, paymentRequest{Action: "event", Body: body, Signature: signature, Now: now})
+	if err == nil && response.Event.ID != "" {
+		c.eventAt.Store(now.Unix())
+	}
 	return response.Event, err
 }
 

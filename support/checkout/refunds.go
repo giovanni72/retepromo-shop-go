@@ -77,7 +77,7 @@ func RequestOnlineRefund(ctx context.Context, orderID, revision, adminID int64, 
 		}
 		gateway := services.From(ctx).PaymentGateways[attempt.ProviderID]
 		if gateway == nil || gateway.Scope() != attempt.ProviderScope {
-			return catalog.Invalid("reason", "Il provider originale non è disponibile.")
+			return catalog.Invalid("reason", "Il conto o ambiente originale non è collegato. Verifica e rimborsa dal conto originale presso il provider.")
 		}
 		now := date.Now(ctx)
 		values := db.Values{"admin_id": adminID, "reason": reason, "requested_at": now, "next_check_at": now, "state": "queued"}
