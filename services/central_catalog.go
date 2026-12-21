@@ -30,16 +30,17 @@ func (s *Services) CentralEnabled() bool {
 }
 
 type CentralRow struct {
-	ID         int64  `json:"id"`
-	Model      string `json:"model"`
-	Name       string `json:"name"`
-	PriceCents int64  `json:"price_cents"`
-	Brand      string `json:"brand"`
-	Category   string `json:"category"`
-	Thumbnail  string `json:"thumbnail"`
-	HasOptions bool   `json:"has_options"`
-	Variants   int64  `json:"variants"`
-	LocalID    int64  `json:"local_id"`
+	BasisPoints int64  `json:"basis_points"`
+	ID          int64  `json:"id"`
+	Model       string `json:"model"`
+	Name        string `json:"name"`
+	PriceCents  int64  `json:"price_cents"`
+	Brand       string `json:"brand"`
+	Category    string `json:"category"`
+	Thumbnail   string `json:"thumbnail"`
+	HasOptions  bool   `json:"has_options"`
+	Variants    int64  `json:"variants"`
+	LocalID     int64  `json:"local_id"`
 }
 
 func (c *CentralCatalog) Thumbnail(ctx context.Context, id int64) ([]byte, error) {
@@ -72,10 +73,11 @@ func (c *CentralCatalog) read(parent context.Context) (context.Context, func()) 
 }
 
 type CentralOffers struct {
-	Items    []CentralRow
-	More     bool
-	Brands   []CentralBrand
-	Currency string
+	Items     []CentralRow
+	More      bool
+	Brands    []CentralBrand
+	Currency  string
+	PriceMode string
 }
 
 type CentralBrand struct {
@@ -132,7 +134,7 @@ func (c *CentralCatalog) publicPage(ctx context.Context, req catalogRequest) (Ce
 	if err != nil {
 		return page, err
 	}
-	page.Currency = settings.Currency
+	page.Currency, page.PriceMode = settings.Currency, settings.PriceMode
 	page.Brands, err = catalog.ActiveBrands.
 		WhereExists(catalog.PublicProducts.WhereColumn("catalog_products.brand_id", "=", "catalog_brands.id")).
 		Select("id", "name").OrderByRaw("lower(name)").OrderBy("id").Get[CentralBrand](central)
@@ -162,6 +164,7 @@ func (c *CentralCatalog) publicPage(ctx context.Context, req catalogRequest) (Ce
 		SelectRaw(hasOptions + " AS has_options").
 		SelectRaw("CASE WHEN " + hasOptions + " THEN (SELECT min(v.price_cents) FROM catalog_variants v WHERE v.product_id = catalog_products.id AND v.active) ELSE catalog_products.price_cents END AS price_cents").
 		SelectRaw(`
+ (SELECT r.basis_points FROM catalog_tax_classes c JOIN catalog_tax_rates r ON r.id=c.rate_id WHERE c.id=catalog_products.tax_class_id) AS basis_points,
  CASE WHEN media_id IS NOT NULL THEN '/admin/catalog/central/' || id || '/thumbnail' WHEN image_key LIKE 'https://%' THEN image_key ELSE '' END AS thumbnail,
  COALESCE((SELECT name FROM catalog_brands WHERE id=catalog_products.brand_id),'') AS brand,
  COALESCE((SELECT name FROM catalog_categories WHERE id=catalog_products.category_id),'') AS category,

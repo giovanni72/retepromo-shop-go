@@ -18,6 +18,7 @@ type Row = {
     thumbnail: string;
     has_options: boolean;
     price_cents: number;
+    basis_points: number;
     local_id: number;
 };
 const props = defineProps<{
@@ -27,6 +28,9 @@ const props = defineProps<{
     brands: { id: number; name: string }[];
     brand: number;
     currency: string;
+    localCurrency: string;
+    centralMode: 'inclusive' | 'exclusive';
+    localMode: 'inclusive' | 'exclusive';
     more: boolean;
     importStatus: 'pending' | 'imported';
     search: string;
@@ -49,6 +53,16 @@ const markup = computed(() => (adjustment.value === 'discount' ? -1 : 1) * Numbe
 const validPercent = computed(
     () => percent.value !== '' && Number.isInteger(percent.value) && percent.value >= 0 && percent.value <= limit.value,
 );
+const convertTax = computed(() => props.centralMode && props.centralMode !== props.localMode);
+function localPrice(row: Row) {
+    const cents = Math.round((row.price_cents * (100 + markup.value)) / 100);
+    if (cents > 999999999999) return 'Prezzo fuori limite';
+    const rate = BigInt(10000 + row.basis_points);
+    const [numerator, denominator] = props.localMode === 'inclusive' ? [rate, 10000n] : [10000n, rate];
+    const local = !convertTax.value ? cents : Number((BigInt(cents) * numerator + denominator / 2n) / denominator);
+    if (local > 999999999999) return 'Prezzo fuori limite';
+    return (row.has_options ? 'da ' : '') + money.value.format(local / 100);
+}
 const images = ref(true);
 const colors = ref(false);
 const stock = ref(false);
@@ -374,15 +388,13 @@ async function submit() {
                                     v-if="
                                         (action === 'import' || prices) &&
                                         validPercent &&
-                                        markup &&
+                                        (markup || convertTax) &&
+                                        currency === localCurrency &&
                                         eligible.includes(row)
                                     "
                                     class="block text-xs text-mare-800"
-                                    >Con {{ adjustment === 'discount' ? 'sconto' : 'ricarico' }}
-                                    {{ row.has_options ? 'da ' : ''
-                                    }}{{
-                                        money.format(Math.round((row.price_cents * (100 + markup)) / 100) / 100)
-                                    }}</span
+                                    >Negozio IVA {{ localMode === 'inclusive' ? 'inclusa' : 'esclusa' }} ·
+                                    {{ localPrice(row) }}</span
                                 ></span
                             >
                             <div class="col-span-2 lg:col-span-1 lg:text-right">

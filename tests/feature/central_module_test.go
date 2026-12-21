@@ -227,9 +227,45 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 		AssertProp("items.0.id", firstPageID).AssertPropMissing("items.1").AssertProp("more", false)
 	admin.Get(fmt.Sprintf("%s&status=imported&after=%d", filter, firstPageID)).AssertOK().AssertPropMissing("items.0").AssertProp("more", false)
 	admin.Get(filter + "&per_page=999").AssertStatus(400)
+	if _, err := db.Exec(admin.Context(), "UPDATE catalog_tax_settings SET price_mode='exclusive'"); err != nil {
+		t.Fatal(err)
+	}
+	admin.Get(centralPath+"?status=imported&q=FELPA").AssertProp("centralMode", "inclusive").AssertProp("localMode", "exclusive").AssertProp("items.0.basis_points", 2200)
+	admin.PostJSON(centralPath, map[string]any{"action": "sync", "id": variableID, "prices": true, "markup": -10}).AssertOK()
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": "FELPA-M", "price_cents": 1058})
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": "FELPA-L", "price_cents": 1328})
 	svc.ModuleCentral = nil
 	admin.PostJSON(centralPath, data).AssertStatus(404)
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": local, "model": "TEST-A"})
+}
+
+func TestCentralImportVariantPricesWithoutVAT(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	if _, err := db.Exec(ctx, "UPDATE catalog_tax_settings SET price_mode='exclusive'"); err != nil {
+		t.Fatal(err)
+	}
+	product := catalogimport.CentralProduct{ID: 70, Currency: "EUR", PriceMode: "inclusive", TaxClass: catalogimport.CentralTaxClass{Name: "IVA 22% · IT", BasisPoints: 2200}, AxisKinds: []string{"color", "list"}, Item: catalogimport.Product{Translation: catalog.Translation{Name: "Cardigan"}, Model: "CMC-JE715F", Slug: "cardigan", Price: "0.00", MinimumQuantity: 1, Packs: 1, NamedAxes: []string{"Colore", "Taglia"}}}
+	for i := range 18 {
+		price := "22.85"
+		if i >= 14 {
+			price = "27.44"
+		}
+		product.Item.Variants = append(product.Item.Variants, catalogimport.Variant{SKU: fmt.Sprintf("CMC-%d", i), ValueNames: []string{fmt.Sprintf("Colore %d", i/6), fmt.Sprintf("Taglia %d", i%6)}, Price: price, Active: true})
+	}
+	id, created, err := product.Import(ctx)
+	if err != nil || !created {
+		t.Fatalf("importazione: %v", err)
+	}
+	for amount, want := range map[int64]int{1873: 14, 2249: 4} {
+		count, err := db.Table("catalog_variants").WhereEq("product_id", id).WhereEq("price_cents", amount).Count(ctx)
+		if err != nil || int(count) != want {
+			t.Fatalf("%d centesimi: %d varianti, attese %d (%v)", amount, count, want, err)
+		}
+	}
+	if product.Item.Variants[0].Price != "22.85" {
+		t.Fatal("prezzo sorgente modificato")
+	}
 }
 
 func TestCentralImportRequiresMatchingLocalTaxClass(t *testing.T) {
@@ -291,13 +327,26 @@ func TestCentralImportRequiresMatchingLocalTaxClass(t *testing.T) {
 	update("catalog_tax_classes", other, db.Values{"name": "IVA SPECIALE"})
 	blocked()
 	update("catalog_tax_classes", other, db.Values{"name": "Altro nome"})
+	update("catalog_tax_settings", 1, db.Values{"currency": "USD", "price_mode": "exclusive"})
+	admin.PostJSON(centralPath, data).AssertUnprocessable().AssertJSONPath("errors.currency.0", "La valuta del catalogo centrale (EUR) è diversa da quella del negozio (USD). Non è prevista la conversione valutaria.")
+	update("catalog_tax_settings", 1, db.Values{"currency": "EUR"})
 	admin.PostJSON(centralPath, data).AssertOK().AssertJSONPath("created", true)
-	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-IVA", "status": "draft", "tax_class_id": localClass})
+	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-IVA", "status": "draft", "tax_class_id": localClass, "price_cents": 1116})
 	id := catalogID(t, admin, "catalog_products", "model", "TEST-IVA")
 	update("catalog_products", id, db.Values{"tax_class_id": nil})
 	admin.PostJSON(centralPath, data).AssertOK().AssertJSONPath("created", false)
-	admin.PostJSON(centralPath, map[string]any{"id": product, "action": "sync", "prices": true, "markup": 10}).AssertOK()
+	syncPrices := map[string]any{"id": product, "action": "sync", "prices": true, "markup": 10}
+	admin.PostJSON(centralPath, syncPrices).AssertUnprocessable().AssertJSONPath("errors.tax_class_id.0", "Prezzi non sincronizzati. Assegna al prodotto una classe IVA attiva con la stessa aliquota del centrale.")
+	admin.PostJSON(centralPath, map[string]any{"id": product, "action": "sync", "stock": true}).AssertOK()
+	update("catalog_tax_settings", 1, db.Values{"price_mode": "inclusive"})
+	admin.PostJSON(centralPath, syncPrices).AssertOK()
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "tax_class_id": nil, "price_cents": 1320})
+	update("catalog_products", id, db.Values{"tax_class_id": localClass})
+	if _, err := db.Exec(ctx, "UPDATE catalog_tax_settings SET price_mode='exclusive'"); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(centralPath, syncPrices).AssertOK()
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "price_cents": 1419})
 }
 
 func TestCentralImportSearchMatchesLiteralNamesAndModels(t *testing.T) {

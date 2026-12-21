@@ -77,8 +77,13 @@ lasciano intatti i file condivisi. Non applicare la pulizia del disco locale
 all'archivio comune. Le versioni storiche sono conservate.
 Test Ubuntu superati per personalizzazione, ripristino, stock, prezzi, SKU,
 cambio combinazione, cancellazione e sopravvivenza dei dati locali.
-Si blocca la sincronizzazione con opzioni incompatibili e si rifiutano i
-prezzi di un catalogo con valuta o convenzione IVA differente.
+Le opzioni incompatibili bloccano la sincronizzazione. Importazione e aggiornamento
+prezzi richiedono la stessa valuta. Il modulo applica il ricarico o lo sconto al
+prezzo centrale. Se le modalità IVA differiscono, il negozio converte ciascun
+prezzo unitario, comprese le varianti, usando l’aliquota base della classe IVA
+e arrotondando al centesimo. Per questa conversione la sincronizzazione richiede
+una classe locale attiva con la stessa aliquota. La sincronizzazione senza prezzi
+resta indipendente da valuta e modalità IVA.
 
 ## Fase 6 — benchmark e audit di isolamento
 

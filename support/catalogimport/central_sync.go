@@ -30,13 +30,56 @@ type centralLink struct {
 	Baseline  db.JSON[Product] `json:"baseline"`
 }
 
-func (p CentralProduct) checkPrices(ctx context.Context) error {
-	settings, err := fiscal.Lock(ctx)
-	if err != nil {
-		return err
+func (p *CentralProduct) preparePrices(ctx context.Context, settings fiscal.Settings, current *models.CatalogProduct) error {
+	if p.Currency == "" && p.PriceMode == "" {
+		return nil
 	}
-	if p.Currency != "" && (p.Currency != settings.Currency || p.PriceMode != settings.PriceMode) {
-		return errors.New("valuta o convenzione IVA diversa dal centrale")
+	if p.Currency != settings.Currency {
+		return catalog.Invalid("currency", "La valuta del catalogo centrale ("+p.Currency+") è diversa da quella del negozio ("+settings.Currency+"). Non è prevista la conversione valutaria.")
+	}
+	if p.PriceMode == settings.PriceMode {
+		return nil
+	}
+	rate := p.TaxClass.BasisPoints
+	if p.TaxClass.Name == "" || rate < 0 || rate > 10000 || (p.PriceMode != fiscal.Inclusive && p.PriceMode != fiscal.Exclusive) {
+		return catalog.Invalid("price", "Dati IVA del catalogo centrale incompleti. Impossibile convertire i prezzi.")
+	}
+	if current != nil {
+		matches, err := activeTaxClasses.WhereEq("c.id", current.TaxClassID).WhereEq("r.basis_points", rate).SharedLock().Pluck[int64](ctx, "c.id")
+		if err != nil {
+			return err
+		}
+		if len(matches) == 0 {
+			return catalog.Invalid("tax_class_id", "Prezzi non sincronizzati. Assegna al prodotto una classe IVA attiva con la stessa aliquota del centrale.")
+		}
+	}
+	tariff := fiscal.Tariff{PriceMode: p.PriceMode, BasisPoints: rate}
+	convert := func(field *string) error {
+		cents, ok := catalog.PriceCents(*field)
+		if !ok {
+			return catalog.Invalid("price", "Prezzo centrale non valido.")
+		}
+		amounts := tariff.Line(cents, 1)
+		converted := amounts.Net
+		if settings.PriceMode == fiscal.Inclusive {
+			converted = amounts.Gross
+		}
+		if converted > catalog.MaxPrice {
+			return catalog.Invalid("price", "Il prezzo convertito supera il massimo consentito. Riduci il ricarico.")
+		}
+		*field = price(converted)
+		return nil
+	}
+	if len(p.Item.Variants) == 0 || p.Item.Price != "" {
+		if err := convert(&p.Item.Price); err != nil {
+			return err
+		}
+	}
+	p.Item.Variants = slices.Clone(p.Item.Variants)
+	for i := range p.Item.Variants {
+		if err := convert(&p.Item.Variants[i].Price); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -46,8 +89,11 @@ func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
 		return errors.New("nessun campo da aggiornare")
 	}
 	return db.Transaction(ctx, func(tx context.Context) error {
+		var settings fiscal.Settings
 		if opts.Prices {
-			if err := p.checkPrices(tx); err != nil {
+			var err error
+			settings, err = fiscal.Lock(tx)
+			if err != nil {
 				return err
 			}
 		}
@@ -59,6 +105,11 @@ func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
 		if err != nil {
 			return err
 		}
+		if opts.Prices {
+			if err = p.preparePrices(tx, settings, &current); err != nil {
+				return err
+			}
+		}
 		query := links.WhereEq("central_id", p.ID).WhereEq("product_id", current.ID)
 		link, err = query.LockForUpdate().First[centralLink](tx)
 		if err != nil {
@@ -67,14 +118,14 @@ func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
 		base := link.Baseline.V
 		next := p.Item
 		if current.Model != base.Model || base.Model != next.Model || !slices.Equal(base.NamedAxes, next.NamedAxes) {
-			return errors.New("codice o opzioni modificati")
+			return catalog.Invalid("variants", "Sincronizzazione annullata. Codice o opzioni modificati.")
 		}
 		axes, err := db.Select[string](tx, `SELECT o.name FROM catalog_product_options po JOIN catalog_options o ON o.id=po.option_id WHERE po.product_id=? ORDER BY po.position`, current.ID)
 		if err != nil {
 			return err
 		}
 		if !slices.EqualFunc(axes, base.NamedAxes, strings.EqualFold) {
-			return errors.New("opzioni locali modificate")
+			return catalog.Invalid("variants", "Sincronizzazione annullata. Opzioni locali modificate.")
 		}
 		if opts.Colors {
 			if err = p.saveColors(tx, current.ID, true); err != nil {
@@ -192,7 +243,7 @@ func syncVariants(ctx context.Context, p models.CatalogProduct, base, next []Var
 		previous[v.SKU] = &base[i]
 	}
 	if len(incoming) != len(previous) {
-		return errors.New("varianti centrali modificate")
+		return catalog.Invalid("variants", "Sincronizzazione annullata. Varianti centrali modificate.")
 	}
 	for _, v := range local {
 		old := previous[v.SKU]
@@ -200,16 +251,16 @@ func syncVariants(ctx context.Context, p models.CatalogProduct, base, next []Var
 			continue
 		}
 		if len(v.ValueIDs.V) != len(old.ValueNames) {
-			return errors.New("combinazione locale modificata")
+			return catalog.Invalid("variants", "Sincronizzazione annullata. Combinazione locale modificata.")
 		}
 		for i, value := range v.ValueIDs.V {
 			if !strings.EqualFold(names[value], old.ValueNames[i]) {
-				return errors.New("combinazione locale modificata")
+				return catalog.Invalid("variants", "Sincronizzazione annullata. Combinazione locale modificata.")
 			}
 		}
 		n, ok := incoming[v.SKU]
 		if !ok || !slices.Equal(n.ValueNames, old.ValueNames) {
-			return errors.New("combinazione modificata")
+			return catalog.Invalid("variants", "Sincronizzazione annullata. Combinazione modificata.")
 		}
 		values := db.Values{"revision": v.Revision + 1, "updated_at": now}
 		if opts.Images {
@@ -227,7 +278,7 @@ func syncVariants(ctx context.Context, p models.CatalogProduct, base, next []Var
 		delete(incoming, v.SKU)
 	}
 	if len(incoming) > 0 {
-		return errors.New("varianti locali modificate")
+		return catalog.Invalid("variants", "Sincronizzazione annullata. Varianti locali modificate.")
 	}
 	return nil
 }

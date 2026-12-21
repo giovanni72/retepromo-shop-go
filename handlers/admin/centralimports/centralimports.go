@@ -18,6 +18,7 @@ import (
 	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/catalogimport"
+	"app/support/fiscal"
 )
 
 const pageSizeCookie = "retepromo_admin_central_page_size"
@@ -82,9 +83,13 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	settings, err := fiscal.Load(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	response := inertia.Render("Admin/Catalog/Central", inertia.Props{
-		"importStatus": f.Status,
-		"perPage":      f.PerPage, "pageSizes": pageSizes,
+		"importStatus": f.Status, "centralMode": page.PriceMode, "localMode": settings.PriceMode, "localCurrency": settings.Currency,
+		"perPage": f.PerPage, "pageSizes": pageSizes,
 		"items": page.Items, "more": page.More, "currency": page.Currency,
 		"brands": page.Brands, "brand": f.Brand, "search": f.Search, "after": f.After,
 	})
@@ -170,7 +175,11 @@ func Store(r *web.Request) *web.Response {
 		}
 	}
 	if err != nil {
-		return web.Invalid("id", "Operazione annullata. Verifica permessi, codici, varianti, valuta e modalità IVA.")
+		var invalid *web.InputError
+		if errors.As(err, &invalid) {
+			return web.Fail(invalid)
+		}
+		return web.Invalid("id", "Operazione annullata. Nessuna modifica salvata. Se il problema persiste, comunica il codice prodotto all’assistenza.")
 	}
 	return web.JSON(map[string]any{"created": created, "missing_colors": missing}).WithHeader("Cache-Control", "no-store")
 }

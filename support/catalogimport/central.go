@@ -52,7 +52,7 @@ func (s CentralSource) export(ctx context.Context, id int64, sync *SyncOptions) 
 	if err != nil {
 		return result, err
 	}
-	if sync == nil {
+	if sync == nil || sync.Prices {
 		result.TaxClass, err = activeTaxClasses.WhereEq("c.id", p.TaxClassID).Select("c.name", "r.basis_points").First[CentralTaxClass](ctx)
 		if err != nil {
 			return result, err
@@ -181,7 +181,11 @@ func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
 			id = prior[0]
 			return nil
 		}
-		if err = p.checkPrices(tx); err != nil {
+		settings, err := fiscal.Lock(tx)
+		if err != nil {
+			return err
+		}
+		if err = p.preparePrices(tx, settings, nil); err != nil {
 			return err
 		}
 		item := p.Item
