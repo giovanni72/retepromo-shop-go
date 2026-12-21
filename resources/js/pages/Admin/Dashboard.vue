@@ -149,6 +149,19 @@ const storefront = [
         chip: 'bg-corallo-600',
     },
 ];
+const centralLinks = computed(() => [
+    { ...storefront[0], href: page.props.centralSite, description: 'Apri il sito di RetePromo' },
+    ...(can('products.read')
+        ? [
+              {
+                  ...storefront[1],
+                  label: 'Catalogo centrale',
+                  href: '/admin/open-catalog',
+                  description: 'Visualizza i prodotti pubblicati',
+              },
+          ]
+        : []),
+]);
 const regionalDate = useRegionalDate();
 </script>
 
@@ -270,8 +283,11 @@ const regionalDate = useRegionalDate();
         </Card>
 
         <Card title="Vetrina" icon="home">
-            <Link
-                v-for="item in storefront"
+            <component
+                :is="page.props.centralSite ? 'a' : Link"
+                :target="page.props.centralSite ? '_blank' : undefined"
+                :rel="page.props.centralSite ? 'noopener noreferrer' : undefined"
+                v-for="item in page.props.centralSite ? centralLinks : storefront"
                 :key="item.href"
                 :href="item.href"
                 class="flex items-center gap-3 rounded-xl border p-4 text-sm transition-colors"
@@ -285,7 +301,7 @@ const regionalDate = useRegionalDate();
                     <span class="text-xs text-zinc-700">{{ item.description }}</span>
                 </span>
                 <Icon name="external" size="md" class="text-zinc-600" />
-            </Link>
+            </component>
         </Card>
     </div>
 </template>

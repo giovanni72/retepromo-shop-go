@@ -311,7 +311,17 @@ watch(
             >
                 <AdminNavItems :items="navigation" />
                 <div class="mt-auto flex flex-col gap-[3px] border-t border-white/15 pt-4">
+                    <a
+                        v-if="page.props.centralSite"
+                        :href="page.props.centralSite"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="admin-menu-row"
+                    >
+                        <Icon name="external" size="md" /> {{ t('Vai al sito', 'View site') }}
+                    </a>
                     <NavLink
+                        v-else
                         :item="{ label: t('Vai al sito', 'View store'), href: '/', icon: 'external' }"
                         variant="side"
                     />
@@ -355,7 +365,17 @@ watch(
                         class="admin-sidebar-surface absolute inset-x-0 top-full grid max-h-[calc(100dvh-4rem)] gap-[3px] overflow-y-auto p-3 shadow-lg"
                     >
                         <AdminNavItems :items="navigation" />
+                        <a
+                            v-if="page.props.centralSite"
+                            :href="page.props.centralSite"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="admin-menu-row"
+                        >
+                            <Icon name="external" size="md" /> {{ t('Vai al sito', 'View site') }}
+                        </a>
                         <NavLink
+                            v-else
                             :item="{ label: t('Vai al sito', 'View store'), href: '/', icon: 'external' }"
                             variant="side"
                         />
@@ -413,7 +433,7 @@ watch(
                     </h1>
                 </div>
                 <a
-                    v-if="page.props.centralOperator && can('products.read')"
+                    v-if="page.props.centralSite && can('products.read')"
                     href="/admin/open-catalog"
                     target="_blank"
                     rel="noopener noreferrer"

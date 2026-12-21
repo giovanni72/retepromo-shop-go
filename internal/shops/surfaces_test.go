@@ -19,7 +19,7 @@ func TestCentralSurfaces(t *testing.T) {
 		path   string
 		status int
 	}{
-		{"localhost:8000/", 200}, {"localhost:8000/admin", 302}, {"redpromo.localhost:8000/products", 404}, {"admin.redpromo.localhost:8000/admin", 204}, {"admin.redpromo.localhost:8000/admin/../products", 404}, {"admin.redpromo.localhost:8000/products", 404}, {"localhost:8000/health/ready", 204}, {"catalogo.redpromo.localhost:8000/products", 403}, {"admin.redpromo.localhost:8001/admin", 421}, {"unknown.localhost:8000/", 421},
+		{"localhost:8000/", 200}, {"localhost:8000/admin", 302}, {"retepromo.localhost:8000/products", 404}, {"admin.retepromo.localhost:8000/admin", 204}, {"admin.retepromo.localhost:8000/admin/../products", 404}, {"admin.retepromo.localhost:8000/products", 404}, {"localhost:8000/health/ready", 204}, {"catalogo.retepromo.localhost:8000/products", 403}, {"admin.retepromo.localhost:8001/admin", 421}, {"unknown.localhost:8000/", 421},
 	} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.path, nil))
@@ -27,13 +27,13 @@ func TestCentralSurfaces(t *testing.T) {
 			t.Errorf("%s: %d", c.path, w.Code)
 		}
 	}
-	if !n.reserved("catalogo.redpromo.localhost") || n.reserved("negozio1.localhost") {
+	if !n.reserved("catalogo.retepromo.localhost") || n.reserved("negozio1.localhost") {
 		t.Fatal("domini riservati")
 	}
 }
 
 func TestCatalogAccess(t *testing.T) {
-	base, _ := url.Parse("https://redpromo.com")
+	base, _ := url.Parse("https://retepromo.com")
 	n := &Network{central: base}
 	live := true
 	gate := &CatalogGate{Cookie: "preview", Check: func(_ context.Context, v string) bool { return live && v == "valid" }}
@@ -56,8 +56,8 @@ func TestCatalogAccess(t *testing.T) {
 		}
 		return w
 	}
-	admin := "https://admin.redpromo.com/admin/open-catalog"
-	catalog := "https://catalogo.redpromo.com"
+	admin := "https://admin.retepromo.com/admin/open-catalog"
+	catalog := "https://catalogo.retepromo.com"
 	get(admin, &http.Cookie{Name: "preview", Value: "invalid"}, 403)
 	link := get(admin, &http.Cookie{Name: "preview", Value: "valid"}, 303).Header().Get("Location")
 	c := get(link, nil, 303).Result().Cookies()[0]

@@ -1,14 +1,14 @@
 # Retepromo Go SaaS su Ubuntu OrbStack
 
-## Ingressi RedPromo sul centrale
+## Ingressi RetePromo sul centrale
 
 La VM attuale è `vps-node-1-centrale`. Nei comandi storici per il centrale sostituire `ubuntu` con questo nome.
-Con `SHOPS_ENABLED=true` e `APP_URL=http://localhost:8000`, [localhost](http://localhost:8000/) e [RedPromo](http://redpromo.localhost:8000/) mostrano la presentazione provvisoria.
-Il [pannello](http://admin.redpromo.localhost:8000/admin) usa un host dedicato. Il vecchio /admin reindirizza al nuovo indirizzo e può richiedere un nuovo login.
-Il catalogo su catalogo.redpromo.localhost:8000 è riservato. Le sonde /health/live e /health/ready restano disponibili.
+Con `SHOPS_ENABLED=true` e `APP_URL=http://localhost:8000`, [localhost](http://localhost:8000/) e [RetePromo](http://retepromo.localhost:8000/) mostrano la presentazione provvisoria.
+Il [pannello](http://admin.retepromo.localhost:8000/admin) usa un host dedicato. Il vecchio /admin reindirizza al nuovo indirizzo e può richiedere un nuovo login.
+Il catalogo su catalogo.retepromo.localhost:8000 è riservato. Le sonde /health/live e /health/ready restano disponibili.
 I negozi mantengono domini e sessioni proprie. Gli host sconosciuti ricevono 421.
 
-Con APP_URL=https://redpromo.com il dominio base deriva dalla configurazione. Riservare anche www, admin, catalogo, demo, api, cdn, media, support, docs e status. Prima dell’attivazione configurare DNS, TLS e proxy per gli host utilizzati e verificare che nessun negozio occupi un nome riservato. In caso di conflitto il server rifiuta l’avvio.
+Con APP_URL=https://retepromo.com il dominio base deriva dalla configurazione. Riservare anche www, admin, catalogo, demo, api, cdn, media, support, docs e status. Prima dell’attivazione configurare DNS, TLS e proxy per gli host utilizzati e verificare che nessun negozio occupi un nome riservato. In caso di conflitto il server rifiuta l’avvio.
 
 Per identificare ciò che la porta 8000 sta servendo, leggi la release dei
 processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac).
@@ -356,8 +356,9 @@ creati per quella build. Non usare wildcard sulle directory di altri lavori.
 
 ## Accesso al catalogo interno
 
-Dopo il login sul pannello, **Visualizza catalogo** apre una nuova scheda. Serve il permesso di lettura prodotti (`products.read`) sul centrale, con sessioni su database. L’[ingresso diretto](http://catalogo.redpromo.localhost:8000/) passa dal pannello se manca una sessione valida. Dopo il primo login usare il collegamento nel pannello.
+Dopo il login sul pannello, **Visualizza catalogo** apre una nuova scheda. Serve il permesso di lettura prodotti (`products.read`) sul centrale, con sessioni su database. L’[ingresso diretto](http://catalogo.retepromo.localhost:8000/) passa dal pannello se manca una sessione valida. Dopo il primo login usare il collegamento nel pannello.
 
 Il passaggio usa un codice monouso valido 30 secondi, conservato in memoria dal processo web. Il cookie di anteprima rimane limitato all’host, senza trasferire il cookie di login. Ogni richiesta verifica sessione e ruolo. Dopo il logout ricaricare la scheda per verificare il blocco. Per più processi web sul centrale occorrerà condividere i codici o garantire affinità tra i due host. Evitare di registrare la query di /access nei log del proxy.
 
 Sono disponibili navigazione, ricerca, schede, prezzi e configurazione prodotto secondo i moduli attivi. Registrazione, checkout, carrello, pagamenti e sitemap restano esclusi. Servire le risorse private tramite l’applicazione, senza cache o alias statici sul proxy.
+Dal pannello centrale anche **Vai al sito** e la scheda **Vetrina** aprono il sito pubblico in una nuova scheda. Il catalogo mostra i prodotti pubblicati.

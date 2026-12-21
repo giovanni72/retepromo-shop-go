@@ -17,7 +17,7 @@ type centralSites struct {
 func (n *Network) SplitCentral(gate *CatalogGate) error {
 	base := strings.ToLower(n.central.Host)
 	if n.central.Hostname() == "localhost" {
-		base = "redpromo." + base
+		base = "retepromo." + base
 	}
 	n.surfaces = &centralSites{base, strings.ToLower(n.central.Host), n.central.Scheme + "://", gate}
 	for domain := range n.stores {
@@ -83,9 +83,16 @@ func (s *centralSites) dispatch(w http.ResponseWriter, r *http.Request, next htt
 		http.Redirect(w, r, s.scheme+s.base+r.URL.RequestURI(), 301)
 	case read && p == "/" && host != admin:
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		io.WriteString(w, `<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RedPromo</title><style>body{margin:12vw;background:#faf9f6;color:#142942;font:1.3rem/1.5 system-ui}strong{color:#bd2538}h1{font-size:clamp(2rem,5vw,5rem);line-height:1.06;max-width:18ch;letter-spacing:-.05em}p{max-width:48ch}</style><main><strong>RedPromo</strong><h1>Il tuo negozio di prodotti promozionali</h1><p>Gestisci il catalogo, configura le personalizzazioni di stampa e prepara preventivi per i tuoi clienti in un’unica piattaforma.</p></main></html>`)
+		io.WriteString(w, `<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RetePromo</title><style>body{margin:12vw;background:#faf9f6;color:#142942;font:1.3rem/1.5 system-ui}strong{color:#bd2538}h1{font-size:clamp(2rem,5vw,5rem);line-height:1.06;max-width:18ch;letter-spacing:-.05em}p{max-width:48ch}</style><main><strong>RetePromo</strong><h1>Il tuo negozio di prodotti promozionali</h1><p>Gestisci il catalogo, configura le personalizzazioni di stampa e prepara preventivi per i tuoi clienti in un’unica piattaforma.</p></main></html>`)
 	default:
 		http.NotFound(w, r)
 	}
 	return true
+}
+
+func (n *Network) PublicSiteURL() string {
+	if n.surfaces == nil {
+		return ""
+	}
+	return n.surfaces.scheme + n.surfaces.base + "/"
 }

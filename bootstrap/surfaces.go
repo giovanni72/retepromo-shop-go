@@ -251,7 +251,7 @@ func AdminOptions() laravel.Options {
 			props["managedShop"] = svc.Managed
 			if svc.Network != nil {
 				props["name"] = shops.Name
-				props["centralOperator"] = true
+				props["centralSite"] = svc.Network.PublicSiteURL()
 			}
 			props["shopNetwork"] = svc.Network != nil && *user.AdminRoleID == models.OwnerRoleID
 			if _, ok := adminaccess.CurrentSupport(r); ok {
