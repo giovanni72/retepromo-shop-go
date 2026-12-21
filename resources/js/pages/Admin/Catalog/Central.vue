@@ -288,7 +288,16 @@ async function submit() {
                         <span v-if="!validPercent" role="alert" class="text-red-700"
                             >Inserisci un intero da 0 a {{ limit }}.</span
                         >
+                        <span v-else-if="currency !== localCurrency" class="text-amber-900">
+                            Valute diverse ({{ currency }} e {{ localCurrency }}). Importazione e aggiornamento prezzi
+                            non disponibili.
+                        </span>
                         <span v-else-if="markup === -100" class="text-amber-900">Tutti i prezzi saranno azzerati.</span>
+                        <span v-else-if="convertTax" class="text-zinc-600">
+                            Conversione automatica da IVA {{ centralMode === 'inclusive' ? 'inclusa' : 'esclusa' }} a
+                            IVA {{ localMode === 'inclusive' ? 'inclusa' : 'esclusa' }} dopo eventuali ricarichi o
+                            sconti.
+                        </span>
                         <span v-else-if="!markup" class="text-zinc-500">Prezzi invariati rispetto al centrale</span>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-zinc-50 p-3">
