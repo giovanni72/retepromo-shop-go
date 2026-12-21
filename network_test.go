@@ -879,16 +879,22 @@ func TestShopNetwork(t *testing.T) {
 	jar, _ = cookiejar.New(nil)
 	login("legacy-password", 422)
 	login(start.InitialPassword, 302)
-	jar, _ = cookiejar.New(nil)
+	request(assisted, "/admin/forgot-password", nil, 302)
+	if !strings.Contains(request(assisted, "/admin/reset", nil, 200), "Admin/AssistedReset") {
+		t.Fatal("pagina di consegna assente con sessione iniziale aperta")
+	}
 	const chosen = "Password-scelta-dal-cliente"
 	redeem := func(token string, status int) {
 		request(assisted, "/admin/reset", map[string]any{"token": token, "password": chosen, "password_confirmation": chosen}, status)
 	}
 	redeem(first, 422)
+	request(assisted, "/admin", nil, 200)
 	redeem(second, 302)
+	request(assisted, "/admin", nil, 302)
 	redeem(second, 422)
 	login(start.InitialPassword, 422)
 	login(chosen, 302)
+	request(assisted, "/admin/reset", nil, 302)
 	if !strings.Contains(request(assisted, "/admin", nil, 200), "setupProgress") {
 		t.Fatal("primi passi mancanti alla consegna")
 	}

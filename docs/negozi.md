@@ -52,7 +52,10 @@ indicata dal centrale e resta nascosta nella pagina pubblica. Puoi rigenerare il
    del centrale. Lascia attiva la spunta per l’invio automatico. Se la disattivi, comunica al cliente il link a `/admin/reset`, l’email di accesso
    e il codice monouso valido 30 minuti. Ogni rigenerazione invalida il codice
    precedente. Per i negozi precedenti la vecchia password resta valida fino alla sostituzione o alla consegna.
-4. Il cliente sceglie la password e accede da `/admin/login`. Le sessioni iniziali
+4. Il link di consegna apre la scelta della password anche se nello stesso browser
+   è ancora aperta la sessione iniziale del negozio con **Primi passi**.
+   L'apertura del link da sola non completa la consegna.
+   Il cliente salva la password e accede da `/admin/login`. Le sessioni iniziali
    vengono revocate. Ricaricando la lista lo stato passa da **Da consegnare**
    a **Configurato** e non puoi più generare codici di consegna.
 

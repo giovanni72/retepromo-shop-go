@@ -100,6 +100,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/reset-password/{token}", passwordresets.Create).Name("password.reset")
 			route.Post("/reset-password", passwordresets.Store).
 				Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-password-reset"))
+		})
+		route.Middleware(web.MiddlewareFunc(assistedresets.GuestOrHandover)).Group(func(route *routing.Router) {
 			route.Get("/reset", assistedresets.Create).Name("password.assisted")
 			route.Post("/reset", assistedresets.Store).
 				Middleware(middleware.ThrottlePerMinute(10).WithBucket("admin-assisted-reset"))
