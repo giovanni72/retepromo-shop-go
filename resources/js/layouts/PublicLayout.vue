@@ -130,7 +130,9 @@ watch(
                     </form>
                 </div>
             </div>
-            <div class="mx-auto flex h-16 max-w-storefront items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6">
+            <div
+                class="mx-auto flex min-h-16 max-w-storefront items-center justify-between gap-2 px-4 py-1 sm:gap-6 sm:px-6"
+            >
                 <AppLogo header :href="path('/')" />
 
                 <nav

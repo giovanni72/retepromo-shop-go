@@ -12,6 +12,7 @@ import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import ImageField from '../../../components/media/ImageField.vue';
+import { storeLogoLabel } from '../../../components/catalog/photos';
 import { mediaRef } from '../../../types/media';
 
 type Identity = {
@@ -86,11 +87,7 @@ const canWrite = () => allowed('settings.write');
                 :error="form.errors.name"
             />
             <div class="grid gap-4 sm:grid-cols-2">
-                <ImageField
-                    v-model="logo"
-                    label="Logo (dimensioni consigliate: 288 × 108 px)"
-                    :error="form.errors.logo_media_id"
-                />
+                <ImageField v-model="logo" :label="storeLogoLabel" :error="form.errors.logo_media_id" />
                 <ImageField v-model="favicon" label="Icona della scheda" :error="form.errors.favicon_media_id" />
             </div>
         </Card>

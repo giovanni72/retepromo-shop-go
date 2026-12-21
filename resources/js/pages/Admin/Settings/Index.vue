@@ -19,6 +19,7 @@ import FormSelect from '../../../components/FormSelect.vue';
 import Tabs from '../../../components/Tabs.vue';
 import ImageField from '../../../components/media/ImageField.vue';
 import { countryOptions } from '../../../types/checkout-methods';
+import { storeLogoLabel } from '../../../components/catalog/photos';
 import { mediaRef } from '../../../types/media';
 
 type Identity = {
@@ -280,7 +281,7 @@ const imageOpts = computed(() => {
     return [{ value: '', label: 'Nessuna immagine' }, ...choices.values()];
 });
 const imageFields = [
-    { key: 'logo_media_id', label: 'Logo (dimensioni consigliate: 288 × 108 px)' },
+    { key: 'logo_media_id', label: storeLogoLabel },
     { key: 'favicon_media_id', label: 'Icona della scheda' },
 ] as const;
 const imageRef = (id: string) => (id ? mediaRef(Number(id)) : '');

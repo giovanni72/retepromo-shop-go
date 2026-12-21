@@ -27,6 +27,7 @@ const logo = computed(() => {
     <Link
         v-else
         :href="href"
+        :class="{ 'max-w-32 sm:max-w-42': header && logo }"
         class="inline-flex min-w-0 items-center gap-2.5 font-semibold tracking-tight text-zinc-900"
     >
         <CatalogImage
@@ -34,9 +35,10 @@ const logo = computed(() => {
             @error="failedLogo = logo"
             :url="logo"
             :photo="page.props.storeBranding?.logo_photo"
-            slot-size="logo"
+            :slot-size="header ? 'headerLogo' : 'logo'"
             :alt="header ? page.props.name : ''"
-            class="h-auto max-h-9 w-auto max-w-14 sm:max-w-24 object-contain"
+            class="h-auto w-auto object-contain"
+            :class="header ? 'max-h-13 max-w-full sm:max-h-16' : 'max-h-9 max-w-14 sm:max-w-24'"
         />
         <span
             v-else

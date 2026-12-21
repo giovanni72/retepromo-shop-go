@@ -28,11 +28,15 @@ const layouts = {
         legacy: 'original',
     },
     preview: { sizes: '(max-width: 639px) 64px, 80px', last: 'card', legacy: 'thumbnail' },
+    headerLogo: { box: [168, 64], last: 'card', legacy: 'original' },
     logo: { box: [96, 36], last: 'card', legacy: 'original' },
     brand: { box: [80, 48], last: 'card', legacy: 'thumbnail' },
     brandTile: { box: [96, 40], last: 'card', legacy: 'thumbnail' },
     compactBrand: { box: [56, 32], last: 'card', legacy: 'thumbnail' },
 } as const;
+
+const [logoWidth, logoHeight] = layouts.headerLogo.box;
+export const storeLogoLabel = `Logo (dimensioni consigliate: ${logoWidth * 3} × ${logoHeight * 3} px)`;
 
 export type PhotoLayout = keyof typeof layouts;
 
