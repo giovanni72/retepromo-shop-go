@@ -2,23 +2,34 @@ package mails
 
 import (
 	"bytes"
-	_ "embed"
+	"embed"
 	"image"
 	"image/draw"
 	"image/png"
 )
 
-//go:embed parcel.png
-var parcel []byte
+//go:embed artwork/*.png
+var artwork embed.FS
 
-//go:embed envelope.png
-var envelope []byte
+func ValidArtStyle(style string) bool {
+	switch style {
+	case "classic", "line", "stationery", "seal":
+		return true
+	}
+	return false
+}
 
-// Recolour the blue accents of the two embedded illustrations without fetching remote assets.
-func illustration(order bool, rgb uint64) []byte {
-	data := envelope
+func illustration(style string, order bool, rgb uint64) []byte {
+	if !ValidArtStyle(style) {
+		style = "classic"
+	}
+	kind := "account"
 	if order {
-		data = parcel
+		kind = "order"
+	}
+	data, err := artwork.ReadFile("artwork/" + style + "-" + kind + ".png")
+	if err != nil {
+		return nil
 	}
 	if rgb == 0x0045e8 {
 		return data

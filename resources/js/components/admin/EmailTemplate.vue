@@ -13,10 +13,10 @@ import { useAdminPermissions } from '../../composables/adminPermissions';
 
 export type Design = {
     accent: string;
-    canvas: string;
     align: string;
     width: number;
     art: boolean;
+    art_style: string;
     help: boolean;
     footer: boolean;
     social: boolean;
@@ -65,8 +65,18 @@ const fields = [
     { key: 'facebook', label: 'Facebook', max: 500 },
     { key: 'linkedin', label: 'LinkedIn', max: 500 },
 ] as const;
+const styles = { classic: 'Classico', line: 'Linea', stationery: 'Cartoleria', seal: 'Sigillo' };
+const artwork = import.meta.glob<string>('../../../../mails/artwork/*.png', {
+    eager: true,
+    import: 'default',
+    query: '?url',
+});
+const illustrationKind = computed(() =>
+    ['verification', 'activation', 'reset', 'admin_reset', 'mockup', 'store_activation'].includes(kind.value)
+        ? 'account'
+        : 'order',
+);
 const toggles = [
-    ['art', 'Mostra illustrazione'],
     ['help', 'Mostra assistenza'],
     ['social', 'Mostra social'],
     ['footer', 'Mostra dati aziendali e privacy'],
@@ -182,13 +192,38 @@ function restore() {
                                 class="h-8 w-10 cursor-pointer"
                             />
                         </div>
-                        <label class="flex items-center justify-between font-semibold"
-                            >Sfondo esterno<input
-                                v-model="form.design.canvas"
-                                type="color"
-                                class="h-8 w-10 cursor-pointer"
-                        /></label>
+                        <p class="text-xs text-zinc-600">Tutte le email usano il tema chiaro con sfondo bianco.</p>
                     </div>
+                    <label class="flex items-center gap-2"
+                        ><FormCheckbox v-model="form.design.art" />Mostra illustrazione</label
+                    >
+                    <fieldset v-if="form.design.art" class="min-w-0">
+                        <legend class="mb-2 font-semibold">Stile illustrazione</legend>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label
+                                v-for="(label, style) in styles"
+                                :key="style"
+                                class="grid cursor-pointer justify-items-center gap-1 rounded-lg border border-zinc-200 bg-white p-2 text-xs font-medium text-zinc-800 has-checked:border-blue-600 has-checked:ring-1 has-checked:ring-blue-600 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-disabled:cursor-default"
+                            >
+                                <img
+                                    alt=""
+                                    :src="artwork[`../../../../mails/artwork/${style}-${illustrationKind}.png`]"
+                                    width="64"
+                                    height="52"
+                                />
+                                <span class="flex items-center gap-1.5">
+                                    <input
+                                        v-model="form.design.art_style"
+                                        type="radio"
+                                        name="art_style"
+                                        :value="style"
+                                        class="accent-blue-600"
+                                    />
+                                    {{ label }}
+                                </span>
+                            </label>
+                        </div>
+                    </fieldset>
                     <label v-for="[field, label] in toggles" :key="field" class="flex items-center gap-2"
                         ><FormCheckbox v-model="form.design[field]" />{{ label }}</label
                     >

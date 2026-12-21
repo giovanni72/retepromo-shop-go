@@ -259,15 +259,15 @@ func TestShopNetwork(t *testing.T) {
 		return perform("POST", host, path, data, status)
 	}
 	const emailSettings = "/admin/settings/email"
-	checkTemplate := func(host, brand, color string) {
+	checkTemplate := func(host, brand, color, style string) {
 		t.Helper()
 		if brand != "" {
 			design := mails.DefaultDesign()
-			design.Name, design.Accent = brand, color
+			design.Name, design.Accent, design.ArtStyle = brand, color, style
 			perform("PUT", host, emailSettings+"/template", map[string]any{"revision": 0, "design": design}, 302)
 		}
 		page := request(host, emailSettings+"?view=template&template=reset&locale=en", nil, 200)
-		if !strings.Contains(page, "emailTemplate") || !strings.Contains(page, "Reset your account password") || !strings.Contains(page, "data:image/png;base64,") || !strings.Contains(page, color) || !strings.Contains(page, brand) {
+		if !strings.Contains(page, "emailTemplate") || !strings.Contains(page, style) || !strings.Contains(page, "Reset your account password") || !strings.Contains(page, "data:image/png;base64,") || !strings.Contains(page, color) || !strings.Contains(page, brand) {
 			t.Fatalf("template email inatteso su %s", host)
 		}
 		for _, other := range []string{"MarcaUno", "MarcaDue"} {
@@ -510,11 +510,11 @@ func TestShopNetwork(t *testing.T) {
 		request("central.test", "/admin/shops/support", support, 422)
 		setup(host, created.Code, "owner@uno.test")
 		if host == "uno.central.test" {
-			checkTemplate(host, "MarcaUno", "#007762")
+			checkTemplate(host, "MarcaUno", "#007762", "stationery")
 		} else {
-			checkTemplate(host, "MarcaDue", "#723ac5")
+			checkTemplate(host, "MarcaDue", "#723ac5", "seal")
 		}
-		checkTemplate("central.test", "", "#0045e8")
+		checkTemplate("central.test", "", "#0045e8", "classic")
 		if host == "secondo.test" {
 			request(host, "/admin/logout", map[string]any{}, 302)
 			request(host, "/admin/shops/support", support, 401)

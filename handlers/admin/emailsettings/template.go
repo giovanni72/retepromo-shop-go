@@ -35,13 +35,19 @@ type templateInput struct {
 
 var hexColor = regexp.MustCompile(`^#[a-fA-F0-9]{6}$`)
 
-func (i templateInput) validate() error {
+func (i *templateInput) validate() error {
 	var errors validation.Errors
+	if i.Design.ArtStyle == "" {
+		i.Design.ArtStyle = mails.DefaultDesign().ArtStyle
+	}
 	d := i.Design
+	if !mails.ValidArtStyle(d.ArtStyle) {
+		errors.Add("design", "Scegli uno stile di illustrazione disponibile.")
+	}
 	if i.Revision == nil || *i.Revision < 0 {
 		errors.Add("revision", "Ricarica il template.")
 	}
-	if !hexColor.MatchString(d.Canvas) || !hexColor.MatchString(d.Accent) || d.Width < 90 || d.Width > 240 || (d.Align != "left" && d.Align != "center" && d.Align != "right") {
+	if !hexColor.MatchString(d.Accent) || d.Width < 90 || d.Width > 240 || (d.Align != "left" && d.Align != "center" && d.Align != "right") {
 		errors.Add("design", "Controlla colori, dimensione e allineamento del logo.")
 	}
 	if utf8.RuneCountInString(d.Name) > 100 || utf8.RuneCountInString(d.Legal) > 500 || utf8.RuneCountInString(d.Phone) > 50 || (d.Contact != "" && !mailboxAddress(d.Contact)) {

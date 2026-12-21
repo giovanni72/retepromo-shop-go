@@ -14,9 +14,9 @@ import (
 
 type Design struct {
 	Accent    string `json:"accent"`
-	Canvas    string `json:"canvas"`
 	Align     string `json:"align"`
 	Width     int    `json:"width"`
+	ArtStyle  string `json:"art_style"`
 	Art       bool   `json:"art"`
 	Name      string `json:"name"`
 	Contact   string `json:"contact"`
@@ -40,13 +40,15 @@ type TemplateSettings struct {
 var Templates = db.Table("store_email_template")
 
 func DefaultDesign() Design {
-	return Design{Accent: "#0045e8", Canvas: "#edf1f7", Align: "center", Width: 156, Art: true, Help: true, Footer: true, Social: true}
+	return Design{Accent: "#0045e8", Align: "center", Width: 156, Art: true, ArtStyle: "classic", Help: true, Footer: true, Social: true}
 }
 
 func LoadSettings(ctx context.Context) (TemplateSettings, error) {
 	s, err := Templates.Find[TemplateSettings](ctx, 1)
 	if s.Revision == 0 {
 		s.Design = db.NewJSON(DefaultDesign())
+	} else if !ValidArtStyle(s.Design.V.ArtStyle) {
+		s.Design.V.ArtStyle = DefaultDesign().ArtStyle
 	}
 	return s, err
 }

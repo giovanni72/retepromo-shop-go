@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -112,10 +113,75 @@ func TestAllEmailPreviewsUseSameStoreLayout(t *testing.T) {
 			body := map[string]any{"revision": 0, "kind": kind["kind"], "locale": locale, "design": design}
 			preview := admin.PostJSON(path+"/template/preview", body).AssertOK().JSON[map[string]string]()
 			html := preview["html"]
+			for _, marker := range []string{`<meta name="color-scheme" content="light">`, `color-scheme:only light`, `<body bgcolor="#ffffff"`, `background-color:#ffffff!important`} {
+				if !strings.Contains(html, marker) {
+					t.Errorf("tema chiaro assente in %s (%s): %s", kind["kind"], locale, marker)
+				}
+			}
 			if !strings.Contains(html, `<html lang="`+locale+`">`) || !strings.Contains(html, "Stampa Alfa") || !strings.Contains(html, "data:image/png;base64,") || strings.Contains(html, "ZgotmplZ") || strings.Contains(html, "cid:") || !strings.Contains(preview["text"], design.Contact) {
 				t.Errorf("modello %s in %s incompleto", kind["kind"], locale)
 			}
 		}
 	}
 	admin.AssertDatabaseCount("shop_order_receipts", 0)
+}
+
+func TestEmailTemplateIgnoresLegacyDarkBackground(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	legacy := map[string]any{"name": "Stampa Beta", "accent": "#007762", "canvas": "#131927", "width": 150, "align": "center", "footer": true}
+	if _, err := mails.Templates.WhereEq("id", 1).Update(admin.Context(), db.Values{"revision": 1, "design": db.NewJSON(legacy)}); err != nil {
+		t.Fatal(err)
+	}
+	page := admin.Get("/admin/settings/email?view=template").AssertPropMissing("emailTemplate.design.canvas").AssertProp("emailTemplate.design.art_style", "classic").AssertProp("emailTemplate.design.art", false)
+	html := page.Prop[string]("preview.html")
+	if strings.Contains(html, "#131927") || !strings.Contains(html, "background:#007762") || !strings.Contains(html, "Stampa Beta") || !strings.Contains(html, `<body bgcolor="#ffffff"`) {
+		t.Fatal("lo sfondo salvato deve essere ignorato mantenendo marchio e pulsanti")
+	}
+}
+
+func TestEmailIllustrationStyles(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	const path = "/admin/settings/email"
+	const edit = path + "/template"
+	admin.Get(path).AssertProp("emailTemplate.design.art_style", "classic")
+	design := mails.DefaultDesign()
+	design.Accent = "#007762"
+	form := map[string]any{"revision": 0, "design": &design, "kind": "reset", "locale": "it"}
+	design.ArtStyle = "unknown"
+	admin.PutJSON(edit, form).AssertUnprocessable()
+	admin.PostJSON(edit+"/preview", form).AssertUnprocessable()
+	seen := map[string]bool{}
+	for revision, style := range []string{"classic", "line", "stationery", "seal"} {
+		design.ArtStyle = style
+		form["revision"] = revision
+		admin.PutJSON(edit, form).AssertRedirect(path + "?view=template")
+		admin.Get(path).AssertProp("emailTemplate.design.art_style", style)
+		layout, err := mails.LoadLayout(admin.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, kind := range []string{"reset", "receipt"} {
+			msg := (mails.CustomerPasswordReset{Layout: layout}).Build()
+			if kind == "receipt" {
+				msg = (mails.OrderReceipt{Layout: layout}).Build()
+			}
+			art, ok := msg.Inline["illustration"]
+			if !ok {
+				t.Fatalf("illustrazione assente %s %s", style, kind)
+			}
+			data, err := art.Read(admin.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			encoded := base64.StdEncoding.EncodeToString(data)
+			form["kind"] = kind
+			html := admin.PostJSON(edit+"/preview", form).AssertOK().JSON[map[string]string]()["html"]
+			if len(data) == 0 || seen[encoded] || !strings.Contains(html, encoded) {
+				t.Fatalf("illustrazione duplicata o diversa dalla bozza %s %s", style, kind)
+			}
+			seen[encoded] = true
+		}
+	}
 }

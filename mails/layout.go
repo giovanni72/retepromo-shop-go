@@ -3,7 +3,6 @@ package mails
 import (
 	"bytes"
 	_ "embed"
-	"fmt"
 	"html/template"
 	"math"
 	"strconv"
@@ -64,12 +63,12 @@ func (l Layout) render(c content) mail.Message {
 	view := struct {
 		Layout
 		content
-		LogoURL, ArtURL                                                                   template.URL
-		Pale, Ink, ButtonText, HelpTitle, Contacts, PrivacyLabel, SummaryTitle, CopyLabel string
-		Products                                                                          []product
-		Rows                                                                              []row
-		Networks                                                                          []link
-		Year                                                                              int
+		LogoURL, ArtURL                                                             template.URL
+		Ink, ButtonText, HelpTitle, Contacts, PrivacyLabel, SummaryTitle, CopyLabel string
+		Products                                                                    []product
+		Rows                                                                        []row
+		Networks                                                                    []link
+		Year                                                                        int
 	}{
 		Layout: l, content: c, Year: time.Now().Year(), LogoURL: attach("logo", l.Logo),
 		HelpTitle:    tr("Hai bisogno di aiuto?", "Need help?"),
@@ -85,13 +84,16 @@ func (l Layout) render(c content) mail.Message {
 		view.Category = l.Name
 	}
 	rgb, _ := strconv.ParseUint(strings.TrimPrefix(l.Accent, "#"), 16, 32)
-	if l.Art {
-		view.ArtURL = attach("illustration", illustration(c.Order, rgb))
-	}
 	r, g, b := rgb>>16, (rgb>>8)&255, rgb&255
-	view.Pale = fmt.Sprintf("#%02x%02x%02x", 235+r*20/255, 235+g*20/255, 235+b*20/255)
 	view.Ink, view.ButtonText = l.Accent, "#ffffff"
 	brightness := 0.2126*luminance(r) + 0.7152*luminance(g) + 0.0722*luminance(b)
+	if l.Art {
+		// Preserve white details when the configured accent is close to white.
+		if brightness > 0.6 {
+			rgb = 0x17233a
+		}
+		view.ArtURL = attach("illustration", illustration(l.ArtStyle, c.Order, rgb))
+	}
 	if brightness > 0.14 {
 		view.Ink = "#17233a"
 	}
