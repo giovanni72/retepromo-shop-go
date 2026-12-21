@@ -13,6 +13,7 @@ import (
 
 	"app/support/cart"
 	"app/support/catalog"
+	"app/support/checkout"
 	"app/support/fiscal"
 	"app/support/shoplocale"
 )
@@ -60,7 +61,7 @@ func StoreConfiguration(r *web.Request) *web.Response {
 	if pending {
 		return web.Invalid("cart", shoplocale.Text(r, "Completa prima l’unione dei carrelli.", "Resolve the pending cart merge first."))
 	}
-	files, err := uploads.read()
+	files, err := checkout.ReadArtwork(uploads.positions, uploads.files)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -117,7 +118,7 @@ func StoreConfiguration(r *web.Request) *web.Response {
 		if _, err := catalog.ProductForUpdate(ctx, input.ProductID); err != nil {
 			return current, err
 		}
-		if err := saveArtwork(ctx, current.ID, group, input.Prints, files); err != nil {
+		if err := checkout.SaveArtwork(ctx, current.ID, 0, group, input.Prints, files); err != nil {
 			return current, err
 		}
 		quote, revision, err := current.InsertConfiguration(ctx, country, extra, plan)

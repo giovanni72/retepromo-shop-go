@@ -145,4 +145,5 @@ var All = []db.Migration{
 	{Name: "2026_12_21_000135_single_logo", Run: singleLogo},
 	{Name: "2026_12_21_000136_email_template", Run: emailTemplate},
 	{Name: "2026_12_21_000137_shop_first_steps", Run: shopFirstSteps},
+	{Name: "2026_12_22_000138_draft_artwork", Run: draftArtwork},
 }

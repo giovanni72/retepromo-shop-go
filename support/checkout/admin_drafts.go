@@ -26,7 +26,9 @@ var AdminDrafts = db.Table("shop_order_drafts")
 var CommercialHistory = db.Table("shop_order_commercial_history")
 
 type DraftLine struct {
-	ConfigurationID string `json:"configuration_id,omitempty"`
+	Configured      bool             `json:"configured,omitempty"`
+	Prints          []cart.PrintLine `json:"prints,omitempty"`
+	ConfigurationID string           `json:"configuration_id,omitempty"`
 	cart.ItemKey
 	Quantity int    `json:"quantity"`
 	Price    string `json:"price"`
@@ -90,6 +92,10 @@ func OpenAdminDraft(ctx context.Context, adminID, orderID int64) (int64, error) 
 }
 
 func SaveAdminDraft(ctx context.Context, id, revision, adminID int64, details DraftDetails) error {
+	return saveDraft(ctx, id, revision, adminID, details, nil)
+}
+
+func saveDraft(ctx context.Context, id, revision, adminID int64, details DraftDetails, appendGroup func(context.Context, *DraftDetails) error) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		draft, err := AdminDrafts.LockForUpdate().Find[AdminDraft](ctx, id)
 		if err != nil {
@@ -115,6 +121,14 @@ func SaveAdminDraft(ctx context.Context, id, revision, adminID int64, details Dr
 			}
 			if !exists {
 				return catalog.Invalid("details.customer_id", "Seleziona un cliente attivo.")
+			}
+		}
+		if err := preserveDraftConfigurations(ctx, draft, &details); err != nil {
+			return err
+		}
+		if appendGroup != nil {
+			if err := appendGroup(ctx, &details); err != nil {
+				return err
 			}
 		}
 		if err := details.check(ctx); err != nil {
@@ -179,7 +193,7 @@ func detailsFromOrder(ctx context.Context, order Order, priceMode string) (Draft
 	}
 	for _, line := range snapshot.Lines {
 		price := convertPrice(line.UnitCents, line.BasisPoints, snapshot.PriceMode, priceMode)
-		details.Lines = append(details.Lines, DraftLine{ItemKey: line.Key(), ConfigurationID: line.ConfigurationID, Quantity: line.Quantity, Name: line.Name, Code: line.Code, Price: priceText(price)})
+		details.Lines = append(details.Lines, DraftLine{ItemKey: line.Key(), ConfigurationID: line.ConfigurationID, Prints: line.Prints, Quantity: line.Quantity, Name: line.Name, Code: line.Code, Price: priceText(price)})
 	}
 	return details, nil
 }

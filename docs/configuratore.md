@@ -16,6 +16,13 @@ singole varianti è disponibile nel negozio base.
   quantità e la preferenza sugli allegati. Per modificare anche altre
   impostazioni, salva prima quelle generali e poi le opzioni del
   configuratore, perché il suo salvataggio ricarica la pagina.
+- In **Vendite → Bozze ordini → Articoli**, con il modulo 4.8.0 o successivo e
+  JavaScript attivo, scegli **Configura** accanto a una variante. Puoi distribuire
+  le quantità su più colori e taglie, calcolare il preventivo e scaricarlo in PDF.
+  Se scegli la stampa, allega le grafiche richieste. **Aggiungi e salva bozza**
+  salva anche le altre modifiche aperte. I file passano all’ordine solo alla
+  conferma. Per cambiare lavorazioni o file rimuovi le righe della configurazione
+  e ricreala. **Aggiungi** continua a inserire la sola variante.
 - In vetrina scegli i colori e le taglie, inserisci le quantità e calcola il
   preventivo. Il configuratore mostra foto, nomi dei colori e giacenze
   disponibili per variante. Per una fornitura stampata scegli posizioni,

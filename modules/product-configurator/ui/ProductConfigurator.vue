@@ -21,6 +21,9 @@ import { compareValues } from '@/components/catalog/sizes';
 const version = useVersion();
 
 const props = defineProps<{
+    draft?: object;
+    addToDraft?: (quote: ProductQuote, attachments: Record<string, File>) => void;
+    saving?: boolean;
     productId: number;
     endpoint: string;
     csrfToken: string;
@@ -191,7 +194,7 @@ watch(
         chosenGroup.value = undefined;
     },
 );
-const payload = computed(() => JSON.stringify({ country: props.country, lines: lines.value }));
+const payload = computed(() => JSON.stringify({ country: props.country, lines: lines.value, draft: props.draft }));
 watch(
     [payload, () => props.endpoint, () => props.cartQuantity, retry],
     ([body], _, onCleanup) => {
@@ -788,6 +791,9 @@ function restart() {
                             />
                             <p v-if="uploadError" role="alert">{{ uploadError }}</p>
                             <ConfiguredCartButton
+                                :draft="draft"
+                                :add-to-draft="addToDraft"
+                                :saving="saving"
                                 :endpoint="endpoint"
                                 :csrf-token="csrfToken"
                                 :product-id="productId"
@@ -950,6 +956,9 @@ function restart() {
                             }}</Button>
                         </div>
                         <ConfiguredCartButton
+                            :draft="draft"
+                            :add-to-draft="addToDraft"
+                            :saving="saving"
                             :endpoint="endpoint"
                             :csrf-token="csrfToken"
                             :product-id="productId"
@@ -961,7 +970,9 @@ function restart() {
                             @refresh="retry++"
                         />
                         <Button v-else-if="mode === 'neutral'" icon="cart" disabled class="w-full">{{
-                            t('Aggiungi al carrello', 'Add to cart')
+                            addToDraft
+                                ? t('Aggiungi e salva bozza', 'Add and save draft')
+                                : t('Aggiungi al carrello', 'Add to cart')
                         }}</Button>
                         <Button v-else-if="step !== 'review'" :disabled="!ready" class="w-full" @click="advance">
                             {{ t('Avanti', 'Next') }} →

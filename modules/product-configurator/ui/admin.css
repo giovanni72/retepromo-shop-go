@@ -4,3 +4,5 @@
 @source './{OrderMockup,Artwork,Customizations,ProductCustomizations,PrintAssignment,PrintDirectory,PrintBatch,PrintRateTools,PrintDuplicates}.vue';
 @source '../../../resources/js/components/{Alert,Badge,Button,ButtonLink,GuideButton,Icon,Card,FormSwitch,FormCheckbox,FormInput,FormField,FormSelect,DataTable,catalog/ModelInput}.vue';
 @source '../../../resources/js/components/buttonStyles.ts';
+@source './{ProductConfigurator,QuantityTable,QuantityInput,ConfiguredCartButton}.vue';
+@source '../../../resources/js/components/{FormFile,catalog/ColorSwatch,catalog/CatalogImage}.vue';

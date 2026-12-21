@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 export type Line = {
     configuration_id?: string;
+    prints?: { position: string; technique: string; format?: string; filename?: string }[];
     product_id: number;
     variant_id: number;
     name: string;

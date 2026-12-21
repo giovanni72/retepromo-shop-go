@@ -1,3 +1,5 @@
 package cartitems
 
-var ArtworkPositionFor = artworkPositionFor
+import "app/support/checkout"
+
+var ArtworkPositionFor = checkout.ArtworkPositionFor

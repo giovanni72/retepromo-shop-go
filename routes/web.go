@@ -46,6 +46,7 @@ import (
 	"app/handlers/admin/moduleretries"
 	"app/handlers/admin/modules"
 	"app/handlers/admin/operationevents"
+	"app/handlers/admin/orderdraftconfigurations"
 	"app/handlers/admin/orderdraftimages"
 	"app/handlers/admin/orderdrafts"
 	"app/handlers/admin/ordernotes"
@@ -68,6 +69,8 @@ import (
 	"app/handlers/admin/updatechecks"
 	"app/handlers/admin/updaterequests"
 	"app/handlers/admin/updates"
+	"app/handlers/shop/productcustomizations"
+	"app/handlers/shop/products"
 
 	"app/models"
 	"app/support/adminaccess"
@@ -265,6 +268,9 @@ func AdminEndpoints(route *routing.Router) {
 			route.Post("/orders/drafts", orderdrafts.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Get("/orders/drafts/items", orderdrafts.Items).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Get("/orders/drafts/images/{file}", orderdraftimages.Show).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
+			route.Post("/orders/drafts/{draft}/products/{product}/configure", products.DraftConfigurator).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), web.MiddlewareFunc(requireConfigurator))
+			route.Post("/orders/drafts/{draft}/products/{product}/quote", productcustomizations.DraftQuote).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), web.MiddlewareFunc(requireConfigurator))
+			route.Post("/orders/drafts/{draft}/configurations", orderdraftconfigurations.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), web.MiddlewareFunc(requireConfigurator)).Limits(web.Limits{Uploads: 26 << 20})
 			route.Get("/orders/drafts/customers", orderdrafts.Customers).
 				Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), adminaccess.RequireAny(adminaccess.CustomersRead))
 			route.Get("/orders/drafts/customers/{customer}", orderdrafts.Customer).

@@ -976,6 +976,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_21_000135_single_logo",
 		"2026_12_21_000136_email_template",
 		"2026_12_21_000137_shop_first_steps",
+		"2026_12_22_000138_draft_artwork",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -993,6 +994,7 @@ CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plp
 				nullif(current_setting('retepromo.administrator_id', true), '')::bigint);
 			RETURN NULL;
 		END; $$;
+DROP TABLE draft_artworks;
 DROP TABLE shop_first_steps;
 DROP TABLE store_email_template;
 ALTER TABLE shop_payment_attempts DROP COLUMN capture_requested_at, DROP COLUMN pending_capture_id;
@@ -1050,6 +1052,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	updated := reports[0].Database
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
+	}
+	var hasDraftArtwork bool
+	check(tenant.QueryRow(ctx, "SELECT to_regclass('public.draft_artworks') IS NOT NULL").Scan(&hasDraftArtwork))
+	if !hasDraftArtwork {
+		t.Fatal("tabella delle grafiche in bozza assente dopo la migrazione")
 	}
 	var templateRevision int64
 	check(tenant.QueryRow(ctx, "SELECT revision FROM store_email_template WHERE id=1").Scan(&templateRevision))

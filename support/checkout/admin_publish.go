@@ -66,7 +66,7 @@ func PreviewAdminDraft(ctx context.Context, draft AdminDraft) (Snapshot, error) 
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return draftSnapshot(ctx, draft.Details.V, order, settings, debits, plan)
+		return draftSnapshot(ctx, draft.ID, draft.Details.V, order, settings, debits, plan)
 	})
 }
 
@@ -127,7 +127,7 @@ func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, e
 				return 0, err
 			}
 		}
-		snapshot, err := draftSnapshot(ctx, details, order, settings, debits, plan)
+		snapshot, err := draftSnapshot(ctx, draft.ID, details, order, settings, debits, plan)
 		if err != nil {
 			return 0, err
 		}
@@ -151,6 +151,13 @@ func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, e
 		}
 		id, revision, err := saveCommercialOrder(ctx, order, details.CustomerID, snapshot, review.AdminID)
 		if err != nil {
+			return 0, err
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO print_artworks(order_id,configuration_id,combination_id,label,filename,content)
+ SELECT ?,configuration_id,combination_id,label,filename,content FROM draft_artworks WHERE draft_id=?`, id, draft.ID); err != nil {
+			return 0, err
+		}
+		if _, err := db.Table("draft_artworks").WhereEq("draft_id", draft.ID).Delete(ctx); err != nil {
 			return 0, err
 		}
 		if err := writeStockMovements(ctx, id, movements); err != nil {
@@ -200,7 +207,7 @@ func previousOrder(ctx context.Context, draft AdminDraft, lock bool) (Order, err
 	return order, nil
 }
 
-func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, settings fiscal.Settings, debits []StockMovement, plan cart.PrintPlan) (Snapshot, error) {
+func draftSnapshot(ctx context.Context, draftID int64, draft DraftDetails, order Order, settings fiscal.Settings, debits []StockMovement, plan cart.PrintPlan) (Snapshot, error) {
 	if draft.PriceMode != settings.PriceMode {
 		return Snapshot{}, catalog.Invalid("review", "Il regime di inserimento prezzi è cambiato. Apri una nuova bozza per continuare.")
 	}
@@ -233,6 +240,9 @@ func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, setting
 	if err != nil {
 		return Snapshot{}, err
 	}
+	if err := checkDraftArtwork(ctx, draftID, draft.Lines); err != nil {
+		return Snapshot{}, err
+	}
 	terms.PreviousPrintRuns = previous
 	terms.PrintPlan = plan
 	for _, line := range draft.Lines {
@@ -254,8 +264,12 @@ func draftSnapshot(ctx context.Context, draft DraftDetails, order Order, setting
 		return Snapshot{}, err
 	}
 	for i, line := range merchandise.Lines {
+		prints := prior[line.ConfiguredKey()].Prints
+		if draft.Lines[i].Configured {
+			prints = draft.Lines[i].Prints
+		}
 		for j, print := range line.Prints {
-			for _, old := range prior[line.ConfiguredKey()].Prints {
+			for _, old := range prints {
 				if old.PrintChoice == print.PrintChoice {
 					merchandise.Lines[i].Prints[j].Filename = old.Filename
 					break
@@ -376,7 +390,9 @@ func draftItems(draft DraftDetails, snapshot Snapshot) ([]cart.Item, map[string]
 		key := cart.ConfiguredKey{ItemKey: line.ItemKey, ConfigurationID: line.ConfigurationID}
 		old, found := prior[key]
 		if line.ConfigurationID != "" {
-			if !found {
+			if line.Configured && !found {
+				old.Prints = line.Prints
+			} else if !found {
 				return nil, nil, catalog.Invalid("details.lines", "Configurazione non presente nell’ordine originale.")
 			}
 			items[i].ConfigurationID = line.ConfigurationID
@@ -400,7 +416,7 @@ func draftItems(draft DraftDetails, snapshot Snapshot) ([]cart.Item, map[string]
 }
 
 func prepareDraft(ctx context.Context, draft AdminDraft) (cart.PrintPlan, error) {
-	if draft.OrderID == nil {
+	if !slices.ContainsFunc(draft.Details.V.Lines, func(l DraftLine) bool { return l.ConfigurationID != "" }) {
 		return cart.PrintPlan{}, nil
 	}
 	order, err := previousOrder(db.Writer(ctx), draft, false)

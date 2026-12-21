@@ -146,11 +146,7 @@ func show(r *web.Request, native bool) *web.Response {
 		return web.Fail(err)
 	}
 	english := locale == "en"
-	// The stored position still identifies values in existing links and variants.
-	axes, err := db.Table("catalog_product_options AS po").Join("catalog_options AS o", "po.option_id", "=", "o.id").
-		WhereEq("po.product_id", item.ID).Select("o.id", "o.kind", "po.position").
-		SelectRaw("CASE WHEN ? AND o.name_en <> '' THEN o.name_en ELSE o.name END AS name", english).
-		OrderBy("o.sort_order").OrderBy("po.position").Get[publicAxis](r)
+	axes, err := productAxes(r, item.ID, english)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -215,34 +211,8 @@ func show(r *web.Request, native bool) *web.Response {
 		}
 		item.Available = item.Available || variants[i].Available
 	}
-	if len(variants) > 0 {
-		ids := map[int64]bool{}
-		for _, v := range variants {
-			for _, id := range v.ValueIDs.V {
-				ids[id] = true
-			}
-		}
-		values := make([]int64, 0, len(ids))
-		for id := range ids {
-			values = append(values, id)
-		}
-		const label = "CASE WHEN ? AND name_en <> '' THEN name_en ELSE name END"
-		choices, err := db.Table("catalog_option_values").WhereIn("id", values).Select("id", "option_id", "sort_order").
-			SelectRaw(label+" AS name", english).OrderBy("sort_order").OrderByRaw("lower("+label+")", english).
-			OrderBy("id").Get[catalog.OptionValue](r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		for i := range axes {
-			for _, choice := range choices {
-				if axes[i].ID == choice.OptionID {
-					axes[i].Values = append(axes[i].Values, choice)
-				}
-			}
-		}
-		if err := attachSwatches(r, item.ID, axes); err != nil {
-			return web.Fail(err)
-		}
+	if err := axisValues(r, item.ID, english, axes, variants); err != nil {
+		return web.Fail(err)
 	}
 	photos = appendColorPhotos(photos, axes, variants)
 	if !allowedPhoto(filter.Photo, photoKeys, photos, item.Image, variants, values) {
@@ -424,4 +394,43 @@ func attachSwatches(ctx context.Context, productID int64, axes []publicAxis) err
 		}
 	}
 	return nil
+}
+
+func productAxes(ctx context.Context, productID int64, english bool) ([]publicAxis, error) {
+	// The stored position still identifies values in existing links and variants.
+	return db.Table("catalog_product_options AS po").Join("catalog_options AS o", "po.option_id", "=", "o.id").
+		WhereEq("po.product_id", productID).Select("o.id", "o.kind", "po.position").
+		SelectRaw("CASE WHEN ? AND o.name_en <> '' THEN o.name_en ELSE o.name END AS name", english).
+		OrderBy("o.sort_order").OrderBy("po.position").Get[publicAxis](ctx)
+}
+
+func axisValues(ctx context.Context, productID int64, english bool, axes []publicAxis, variants []variant) error {
+	if len(variants) == 0 {
+		return nil
+	}
+	ids := map[int64]bool{}
+	for _, v := range variants {
+		for _, id := range v.ValueIDs.V {
+			ids[id] = true
+		}
+	}
+	values := make([]int64, 0, len(ids))
+	for id := range ids {
+		values = append(values, id)
+	}
+	const label = "CASE WHEN ? AND name_en <> '' THEN name_en ELSE name END"
+	choices, err := db.Table("catalog_option_values").WhereIn("id", values).Select("id", "option_id", "sort_order").
+		SelectRaw(label+" AS name", english).OrderBy("sort_order").OrderByRaw("lower("+label+")", english).
+		OrderBy("id").Get[catalog.OptionValue](ctx)
+	if err != nil {
+		return err
+	}
+	for i := range axes {
+		for _, choice := range choices {
+			if axes[i].ID == choice.OptionID {
+				axes[i].Values = append(axes[i].Values, choice)
+			}
+		}
+	}
+	return attachSwatches(ctx, productID, axes)
 }

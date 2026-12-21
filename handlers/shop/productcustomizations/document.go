@@ -20,13 +20,13 @@ type documentRequest struct {
 	Prints     []cart.PrintChoice `json:"prints"`
 }
 
-func configuredDocument(r *web.Request, input quoteInput, id int64, variants []protocol.Variant) *web.Response {
+func configuredDocument(r *web.Request, input quoteInput, id int64, variants []protocol.Variant, credits map[cart.ItemKey]int) *web.Response {
 	request := input.Document
 	if len(request.Prints) > cart.ItemLimit {
 		return web.Abort(422)
 	}
 	items := make([]cart.Item, 0, len(variants))
-	terms := cart.QuoteTerms{Prices: map[cart.ConfiguredKey]cart.LinePrice{}}
+	terms := cart.QuoteTerms{StockCredits: credits, Prices: map[cart.ConfiguredKey]cart.LinePrice{}}
 	for _, v := range variants {
 		item := cart.Item{ProductID: id, VariantID: v.ID, Quantity: v.Quantity, ConfigurationID: "preview", PrintChoices: new(db.NewJSON(request.Prints))}
 		items = append(items, item)

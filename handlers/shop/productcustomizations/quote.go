@@ -12,6 +12,7 @@ import (
 	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
+	"app/support/checkout"
 	"app/support/customization"
 	"app/support/fiscal"
 	"app/support/shoplocale"
@@ -42,7 +43,7 @@ func Quote(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return price(r, input, nil)
+	return price(r, input, nil, nil)
 }
 
 type quoteInput struct {
@@ -64,7 +65,7 @@ func Native(r *web.Request, page *NativeQuote) *web.Response {
 		}
 	}
 	if (page.Step == "review" || page.Step == "print" || page.Step == "refresh") && page.Error == "" {
-		return price(r, input, page)
+		return price(r, input, page, nil)
 	}
 	return renderNative(r, page)
 }
@@ -84,7 +85,20 @@ func renderNative(r *web.Request, page *NativeQuote) *web.Response {
 	return web.Abort(503)
 }
 
-func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
+func DraftQuote(r *web.Request) *web.Response {
+	input, err := r.Bind[struct {
+		Country  string                  `json:"country"`
+		Lines    []quantityLine          `json:"lines"`
+		Document *documentRequest        `json:"document"`
+		Draft    checkout.DraftSelection `json:"draft"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	return price(r, quoteInput{Country: input.Country, Lines: input.Lines, Document: input.Document}, nil, &input.Draft)
+}
+
+func price(r *web.Request, input quoteInput, page *NativeQuote, draft *checkout.DraftSelection) *web.Response {
 	reject := func(message string) *web.Response {
 		if page != nil {
 			page.Error = message
@@ -122,7 +136,17 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 		ManageStock            bool
 		MinimumQuantity, Packs int
 	}
-	p, err := catalog.PublicProducts.WhereEq("slug", r.PathValue("slug")).WhereIn("id", db.Table("catalog_product_options").Select("product_id")).
+	products := catalog.PublicProducts
+	if draft != nil {
+		id, err := r.PathInt("product")
+		if err != nil {
+			return web.Fail(err)
+		}
+		products = products.WhereEq("id", id)
+	} else {
+		products = products.WhereEq("slug", r.PathValue("slug"))
+	}
+	p, err := products.WhereIn("id", db.Table("catalog_product_options").Select("product_id")).
 		Select("id", "tax_class_id", "manage_stock", "minimum_quantity", "packs").First[product](r)
 	if err != nil {
 		return web.Fail(err)
@@ -144,15 +168,38 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	owner := cart.RequestOwner(r)
+	var credits map[cart.ItemKey]int
+	var owner cart.Owner
+	var remaining int
+	var inCart map[int64]int
+	if draft != nil {
+		id, err := r.PathInt("draft")
+		if err != nil {
+			return web.Fail(err)
+		}
+		q, err := draft.Quantities(r, id, p.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		credits = q.Credits
+		remaining, inCart = q.Remaining, q.Existing
+		if q.CustomerID != nil {
+			owner.CustomerID = *q.CustomerID
+		}
+		for i, v := range variants {
+			variants[i].Stock += q.Credits[cart.ItemKey{ProductID: p.ID, VariantID: v.ID}]
+		}
+	} else {
+		owner = cart.RequestOwner(r)
+		remaining, inCart, err = owner.ConfigurationCapacity(r, p.ID)
+		if errors.Is(err, cart.ErrMergeLimit) {
+			return reject(shoplocale.Text(r, "Completa prima l’unione dei carrelli.", "Resolve the pending cart merge first."))
+		}
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
 	group, err := owner.QuantitySchedule(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	remaining, inCart, err := owner.ConfigurationCapacity(r, p.ID)
-	if errors.Is(err, cart.ErrMergeLimit) {
-		return reject(shoplocale.Text(r, "Completa prima l’unione dei carrelli.", "Resolve the pending cart merge first."))
-	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -208,7 +255,7 @@ func price(r *web.Request, input quoteInput, page *NativeQuote) *web.Response {
 		if revision != input.Document.Revision || tariff.Currency != input.Document.Currency {
 			return web.Abort(409)
 		}
-		return configuredDocument(r, input, p.ID, in.Variants)
+		return configuredDocument(r, input, p.ID, in.Variants, credits)
 	}
 	offers := result.Offers
 	options := make([]selectionPrice, 0, len(offers))

@@ -10,6 +10,9 @@ import Button from '@/components/Button.vue';
 const version = useVersion();
 
 const props = defineProps<{
+    draft?: object;
+    addToDraft?: (quote: ProductQuote, attachments: Record<string, File>) => void;
+    saving?: boolean;
     productId: number;
     endpoint: string;
     csrfToken: string;
@@ -24,6 +27,10 @@ const form = useForm({ request_key: '' });
 const error = computed(() => Object.values(form.errors)[0]);
 async function add() {
     if (props.missingArtwork || form.processing || !(await version.check())) return;
+    if (props.addToDraft) {
+        props.addToDraft(props.quote, props.attachments);
+        return;
+    }
     if (!form.request_key) {
         form.request_key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
             b.toString(16).padStart(2, '0'),
@@ -56,9 +63,13 @@ async function add() {
         <Button
             :class="quote.prints.length ? 'justify-self-end' : 'w-full'"
             icon="cart"
-            :disabled="form.processing || missingArtwork"
+            :disabled="saving || form.processing || missingArtwork"
             @click="add"
-            >{{ text('Aggiungi al carrello', 'Add to cart') }}</Button
+            >{{
+                addToDraft
+                    ? text('Aggiungi e salva bozza', 'Add and save draft')
+                    : text('Aggiungi al carrello', 'Add to cart')
+            }}</Button
         >
         <DocumentDownload
             :endpoint="endpoint"
@@ -66,6 +77,7 @@ async function add() {
             filename="quote.pdf"
             :headers="version.headers"
             :payload="{
+                draft,
                 lines: quote.lines,
                 country,
                 document: {

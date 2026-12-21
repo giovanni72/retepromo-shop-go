@@ -22,6 +22,7 @@ import ModelInput from '../../../components/catalog/ModelInput.vue';
 import CheckoutBillingFields from '../../../components/customer/CheckoutBillingFields.vue';
 import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import type { CheckoutDetails, DetailsFields } from '../../../components/customer/CheckoutDetailsForm.vue';
+import DraftConfigurator from './DraftConfigurator.vue';
 import OrderItems from '../../../components/orders/OrderItems.vue';
 import OrderParties from '../../../components/orders/OrderParties.vue';
 import ProductThumbnail from '../../../components/ProductThumbnail.vue';
@@ -94,6 +95,13 @@ onMounted(() => {
     enhanced.value = true;
 });
 const page = usePage();
+const configureItem = ref<Item>();
+const canConfigure = computed(() => {
+    const version = page.props.configuratorViews?.version;
+    if (!version) return false;
+    const [major = 0, minor = 0] = version.split('.').map(Number);
+    return major > 4 || (major === 4 && minor >= 8);
+});
 const section = ref(props.section || 'items');
 const { searches, searchResults, searchDone, loading, lookupError, search } = useDraftSearch(props);
 const currencySymbol = computed(
@@ -119,6 +127,7 @@ const lineGroups = computed(() => {
     return Array.from(groups, ([key, members]) => ({
         key,
         members,
+        prints: members[0]!.line.prints ?? [],
         name: members[0]!.line.name,
         pieces: members.reduce((sum, { line }) => sum + (line.quantity ?? 0), 0),
     }));
@@ -417,7 +426,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                 <li
                                     v-for="item in searchResults.items"
                                     :key="item.product_id + ':' + item.variant_id"
-                                    class="flex items-center gap-3 px-3 py-2 text-sm"
+                                    class="flex flex-wrap items-center gap-3 px-3 py-2 text-sm"
                                 >
                                     <ProductThumbnail :src="item.image" :name="item.name + ' ' + item.code" />
                                     <div class="min-w-0 grow wrap-anywhere">
@@ -427,6 +436,14 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                         </p>
                                     </div>
                                     <span class="shrink-0 tabular-nums">{{ money(item.price_cents) }}</span>
+                                    <Button
+                                        v-if="enhanced && canConfigure && item.variant_id"
+                                        size="sm"
+                                        icon="sliders"
+                                        :disabled="stale || form.processing || form.details.lines.length >= 100"
+                                        @click="configureItem = item"
+                                        >{{ t('Configura', 'Configure') }}</Button
+                                    >
                                     <Button
                                         size="sm"
                                         variant="secondary"
@@ -464,6 +481,17 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                         <div class="min-w-0">
                                             <p class="font-semibold wrap-anywhere text-zinc-900">{{ group.name }}</p>
                                             <p class="text-sm text-zinc-600">{{ group.pieces }} pz</p>
+                                            <p
+                                                v-for="print in group.prints"
+                                                :key="print.position"
+                                                class="text-sm wrap-anywhere text-mare-800"
+                                            >
+                                                {{
+                                                    [print.position, print.technique, print.format, print.filename]
+                                                        .filter(Boolean)
+                                                        .join(' · ')
+                                                }}
+                                            </p>
                                         </div>
                                     </div>
                                     <div class="rounded-lg border border-zinc-200 text-sm">
@@ -951,6 +979,17 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
             </Card>
         </template>
     </EditorLayout>
+    <DraftConfigurator
+        v-if="configureItem && page.props.configuratorViews"
+        :extension="page.props.configuratorViews"
+        :path="path"
+        :item="configureItem"
+        :revision="form.revision"
+        :details="form.details"
+        :country="country"
+        :csrf-token="csrfToken"
+        @close="configureItem = undefined"
+    />
 </template>
 
 <style scoped>
