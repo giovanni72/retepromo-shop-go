@@ -185,7 +185,17 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 	admin.Get(fmt.Sprintf("/admin/orders?status_id=%d", statusID)).AssertProp("orders.total", 1)
 	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": shipped, "commercial_revision": 0, "status_revision": 0}).AssertUnprocessable()
 	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": preparing, "status_revision": 0, "commercial_revision": 1}).AssertUnprocessable().AssertInvalid("commercial_revision")
-	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": preparing, "commercial_revision": 0, "status_revision": 0}).AssertRedirect(adminOrder)
+	change := map[string]any{"status_id": preparing, "commercial_revision": 0, "status_revision": 0, "comment": "Nota interna", "notify": true}
+	admin.PutJSON(adminOrder+"/status/current", change).AssertUnprocessable()
+	if _, err := checkout.OrderStatuses.WhereEq("id", preparing).Update(admin.Context(), db.Values{"notify": true, "body_it": "Test {ordine}"}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PutJSON(adminOrder+"/status/current", change).AssertRedirect(adminOrder)
+	admin.AssertDatabaseHas("shop_order_status_history", db.Values{"status_id": preparing, "comment": "Nota interna", "notified": true})
+	admin.AssertDatabaseHas("shop_order_receipts", db.Values{"kind": "status", "sequence": 1})
+	if leaked, err := checkout.Receipts.WhereEq("kind", "status").WhereRaw("payload::text LIKE '%Nota interna%'").Exists(admin.Context()); err != nil || leaked {
+		t.Fatalf("commento interno nella mail o verifica fallita: %v", err)
+	}
 	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": statusID, "commercial_revision": 0, "status_revision": 0}).AssertUnprocessable()
 	browser.Get(orderURL).AssertProp("order.fulfillment_status", "preparing").AssertProp("order.payment_status", "pending")
 	browser.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 0})

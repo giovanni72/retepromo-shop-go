@@ -151,10 +151,20 @@ const note = useForm({
 let lastSubmittedNote = note.request_key ? note.body.trim() : '';
 let lastFulfillmentRequest = form.request_key ? fulfillmentRequest() : '';
 const progress = useForm({
+    comment: oldInput('progress', 'comment') ?? '',
+    notify: false,
+    include_comment: false,
     commercial_revision: props.order.commercial_revision,
     status_id: Number(oldInput('progress', 'status_id')) || props.order.display_status.id,
     status_revision: props.order.status_revision,
 });
+watch(
+    () => progress.status_id,
+    () => {
+        progress.notify = false;
+        progress.include_comment = false;
+    },
+);
 watch(
     () => form.action,
     (action) => {
@@ -1004,6 +1014,22 @@ const canWrite = () => allowed('orders.write');
                         :error="progressErrors.status_id"
                         @update:model-value="progress.status_id = Number($event)"
                     />
+                    <FormTextarea
+                        id="status-comment"
+                        label="Commento interno"
+                        name="comment"
+                        v-model="progress.comment"
+                        maxlength="1500"
+                        :error="progressErrors.comment"
+                    />
+                    <label v-if="statuses.some((s) => s.id === progress.status_id && s.notify)" class="text-sm"
+                        ><FormCheckbox name="notify" value="true" v-model="progress.notify" /> Notifica il cliente via
+                        email</label
+                    >
+                    <label v-if="progress.notify && progress.comment" class="text-sm"
+                        ><FormCheckbox name="include_comment" value="true" v-model="progress.include_comment" /> Includi
+                        il commento nell’email</label
+                    >
                     <Alert v-if="progressErrors.status_revision || progressErrors.commercial_revision" tone="error">
                         {{ progressErrors.status_revision || progressErrors.commercial_revision }}
                     </Alert>

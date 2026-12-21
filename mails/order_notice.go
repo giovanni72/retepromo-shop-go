@@ -9,15 +9,19 @@ import (
 )
 
 const (
-	StaffOrder  = "staff_order"
-	StaffCancel = "staff_cancel"
-	Payment     = "payment"
-	Shipment    = "shipment"
-	Delivery    = "delivery"
-	Tracking    = "tracking"
+	StatusChange = "status"
+	StaffOrder   = "staff_order"
+	StaffCancel  = "staff_cancel"
+	Payment      = "payment"
+	Shipment     = "shipment"
+	Delivery     = "delivery"
+	Tracking     = "tracking"
 )
 
 type OrderNotice struct {
+	StatusSubject       string `json:",omitempty"`
+	StatusBody          string `json:",omitempty"`
+	ShowSummary         bool   `json:",omitempty"`
 	Layout              Layout `json:"-"`
 	OrderID             int64
 	OrderReference      string
@@ -36,6 +40,12 @@ type OrderNotice struct {
 }
 
 func (m OrderNotice) Build() mail.Message {
+	if m.Kind == StatusChange {
+		if !m.ShowSummary {
+			m.Summary = nil
+		}
+		return m.Layout.order(content{Locale: m.Locale, Subject: m.StatusSubject, Title: m.StatusSubject, Intro: m.StatusBody, Summary: m.Summary}, orderNumber(m.OrderID, m.OrderReference), m.DetailURL, m.TrackingURL)
+	}
 	var subject, body, trackingURL string
 	if m.Locale == "en" {
 		switch m.Kind {

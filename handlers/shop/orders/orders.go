@@ -48,7 +48,7 @@ func Index(r *web.Request) *web.Response {
 
 func Show(r *web.Request) *web.Response {
 	query := checkout.Orders.WhereEq("customer_id", models.CurrentCustomer(r).ID).Select("shop_orders.*")
-	order, err := checkout.WithStatus(checkout.OrderByReference(query, r.PathValue("order"))).First[checkout.OrderView](r)
+	order, err := checkout.CustomerStatus(checkout.OrderByReference(query, r.PathValue("order"))).First[checkout.OrderView](r)
 	if err != nil {
 		return web.Fail(err)
 	}

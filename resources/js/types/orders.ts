@@ -55,6 +55,18 @@ export type Order = {
     snapshot: OrderSnapshot;
 };
 export type OrderStatus = {
+    description: string;
+    disabled: boolean;
+    hidden: boolean;
+    is_default: boolean;
+    notify: boolean;
+    subject_it: string;
+    subject_en: string;
+    body_it: string;
+    body_en: string;
+    icon: string;
+    show_summary: boolean;
+    show_tracking: boolean;
     id: number;
     name_it: string;
     name_en: string;
@@ -65,7 +77,7 @@ export type OrderStatus = {
 };
 export const statusRoles: Record<OrderStatus['role'], string> = {
     custom: 'Personalizzato',
-    awaiting: 'Predefinito',
+    awaiting: 'Attesa pagamento',
     preparing: 'Preparazione',
     shipped: 'Spedizione',
     delivered: 'Consegna',

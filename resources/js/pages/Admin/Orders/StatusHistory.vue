@@ -8,7 +8,15 @@ import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import type { Page } from '../../../types/catalog';
 
-type Entry = { revision: number; name_it: string; color: string; admin_id: number | null; created_at: string };
+type Entry = {
+    comment: string;
+    notified: boolean;
+    revision: number;
+    name_it: string;
+    color: string;
+    admin_id: number | null;
+    created_at: string;
+};
 const props = defineProps<{ orderID: number; history: Page<Entry> }>();
 const title = 'Cronologia stati · Ordine #' + props.orderID;
 const regionalDate = useRegionalDate();
@@ -34,6 +42,8 @@ const regionalDate = useRegionalDate();
                     {{ regionalDate(entry.created_at) }}
                     <span v-if="entry.admin_id">· Operatore #{{ entry.admin_id }}</span>
                 </p>
+                <p v-if="entry.notified" class="text-xs">Notifica richiesta</p>
+                <p v-if="entry.comment" class="w-full break-words whitespace-pre-wrap">{{ entry.comment }}</p>
             </li>
         </ol>
         <CatalogPager :page="history" label="Pagine cronologia stati" />

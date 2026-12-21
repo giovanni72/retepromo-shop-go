@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormTextarea from '@/components/FormTextarea.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import EditorLayout from '../../../components/EditorLayout.vue';
@@ -18,7 +19,21 @@ import { statusRoles, type OrderStatus } from '../../../types/orders';
 
 const props = defineProps<{
     status: OrderStatus;
-    form: {
+    form: Pick<
+        OrderStatus,
+        | 'description'
+        | 'disabled'
+        | 'hidden'
+        | 'is_default'
+        | 'notify'
+        | 'subject_it'
+        | 'subject_en'
+        | 'body_it'
+        | 'body_en'
+        | 'icon'
+        | 'show_summary'
+        | 'show_tracking'
+    > & {
         name_it: string;
         name_en: string;
         color: string;
@@ -41,7 +56,17 @@ const error = (key: string) => props.issues?.[key]?.[0];
 const stale = error('revision') || error('payment_revision');
 const systemStatus = props.status.role !== 'custom';
 const payments = props.references.payments ?? [];
-const canDelete = !systemStatus && !props.references.orders && payments.length === 0;
+const manual = ['custom', 'preparing', 'awaiting'].includes(props.status.role);
+const subject = ref({ it: props.form.subject_it, en: props.form.subject_en });
+const body = ref({ it: props.form.body_it, en: props.form.body_en });
+const languages = ['it', 'en'] as const;
+const english = ref(props.form.name_en);
+const preview = (s: string, lang: string) =>
+    s
+        .replaceAll('{ordine}', '#1025')
+        .replaceAll('{cliente}', 'Mario Rossi')
+        .replaceAll('{stato}', lang === 'it' ? italian.value : english.value);
+const canDelete = !props.status.is_default && !systemStatus && !props.references.orders && payments.length === 0;
 </script>
 
 <template>
@@ -84,12 +109,12 @@ const canDelete = !systemStatus && !props.references.orders && payments.length =
                         :error="error('name_it')"
                         required
                     />
-                    <FormInput
+                    <ModelInput
                         id="status-name-en"
                         name="name_en"
                         label="Nome in inglese"
                         maxlength="120"
-                        :value="form.name_en"
+                        v-model="english"
                         :error="error('name_en')"
                         required
                     />
@@ -116,6 +141,91 @@ const canDelete = !systemStatus && !props.references.orders && payments.length =
                     />
                 </fieldset>
             </Card>
+            <Card title="Utilizzo dello stato" icon="tag">
+                <input type="hidden" name="options" value="true" />
+                <fieldset :disabled="!canWrite || !!stale" class="grid gap-3 text-sm">
+                    <FormTextarea
+                        id="description"
+                        label="Descrizione interna"
+                        name="description"
+                        :value="form.description"
+                        maxlength="500"
+                        :error="error('description')"
+                    />
+                    <label v-if="!systemStatus"
+                        ><FormCheckbox name="disabled" value="true" :checked="form.disabled" /> Disattiva per i nuovi
+                        cambi di stato</label
+                    >
+                    <label v-if="!systemStatus"
+                        ><FormCheckbox name="hidden" value="true" :checked="form.hidden" /> Solo interno · il cliente
+                        vedrà In lavorazione</label
+                    >
+                    <label v-if="manual"
+                        ><FormCheckbox name="is_default" value="true" :checked="form.is_default" /> Predefinito se il
+                        metodo non specifica uno stato iniziale</label
+                    >
+                    <label v-if="manual"
+                        ><FormCheckbox name="notify" value="true" :checked="form.notify" /> Consenti la notifica al
+                        cambio manuale</label
+                    >
+                    <label v-if="manual"
+                        ><FormCheckbox name="show_summary" value="true" :checked="form.show_summary" /> Includi
+                        riepilogo ordine</label
+                    >
+                    <label v-if="manual"
+                        ><FormCheckbox name="show_tracking" value="true" :checked="form.show_tracking" /> Includi link
+                        di tracking se disponibile</label
+                    >
+                    <Alert v-if="error('options')" tone="error">{{ error('options') }}</Alert>
+                </fieldset></Card
+            >
+            <Card
+                v-if="manual"
+                title="Notifica al cliente"
+                icon="tag"
+                description="Usa {cliente}, {ordine} e {stato} nei testi."
+            >
+                <fieldset :disabled="!canWrite || !!stale" class="grid gap-4 text-sm">
+                    <FormInput
+                        id="icon"
+                        label="Icona nell’oggetto (emoji)"
+                        name="icon"
+                        :value="form.icon"
+                        maxlength="12"
+                        :error="error('icon')"
+                    />
+                    <div v-for="lang in languages" :key="lang" class="grid gap-3">
+                        <ModelInput
+                            :id="'subject_' + lang"
+                            :name="'subject_' + lang"
+                            :label="'Oggetto ' + lang.toUpperCase()"
+                            v-model="subject[lang]"
+                            maxlength="160"
+                            :error="error('subject_' + lang)"
+                        />
+                        <FormTextarea
+                            :id="'body_' + lang"
+                            :name="'body_' + lang"
+                            :label="'Messaggio ' + lang.toUpperCase()"
+                            v-model="body[lang]"
+                            maxlength="3000"
+                            :error="error('body_' + lang)"
+                        />
+                        <div class="rounded-lg bg-zinc-50 p-3 break-words">
+                            <strong>Anteprima · {{ preview(subject[lang] || '{ordine} · {stato}', lang) }}</strong>
+                            <p class="whitespace-pre-line">
+                                {{
+                                    preview(
+                                        body[lang] ||
+                                            (lang === 'it' ? 'Ordine {ordine} · {stato}' : 'Order {ordine} · {stato}'),
+                                        lang,
+                                    )
+                                }}
+                            </p>
+                        </div>
+                    </div>
+                </fieldset></Card
+            >
             <FormActionBar
                 v-if="canWrite"
                 :message="stale ? 'Riapri la scheda per salvare.' : 'Salva per applicare le modifiche allo stato.'"

@@ -261,6 +261,10 @@ func sendReceipt(ctx context.Context, receipt Receipt) (bool, error) {
 		return false, err
 	}
 	switch receipt.Kind {
+	case mails.StatusChange:
+		if order.StatusRevision != receipt.Sequence || order.CommercialRevision != receipt.Revision {
+			return true, nil
+		}
 	case StatusCancelled:
 		if order.Status != "cancelled" || order.PaymentStatus == StatusRefunded {
 			return true, nil

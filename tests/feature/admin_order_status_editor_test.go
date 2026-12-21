@@ -43,11 +43,14 @@ func TestOrderStatusEditorSharesRevisionWithPaymentsAndProtectsReferences(t *tes
 	}
 	admin.Post(newStatus, form).AssertUnprocessable().AssertProp("issues.color.0", "Usa un colore esadecimale a sei cifre.").
 		AssertProp("form.name_en", "Manual review")
+	form.Set("options", "true")
+	form.Set("notify", "true")
+	form.Set("subject_it", "Ordine {ordine}")
 	form.Set("color", "#0369A1")
 	admin.WithoutRedirects().Post(newStatus, form).AssertStatus(http.StatusSeeOther)
 	id := catalogID(t, admin, "shop_order_statuses", "name_it", name)
 	editor := fmt.Sprintf("%s/%d", statuses, id)
-	admin.Get(editor).AssertProp("status.color", "#0369a1").AssertProp("status.role", checkout.StatusCustom)
+	admin.Get(editor).AssertProp("status.color", "#0369a1").AssertProp("status.role", checkout.StatusCustom).AssertProp("form.subject_it", "Ordine {ordine}").AssertProp("form.notify", true)
 	admin.PutJSON(method, stalePayment).AssertUnprocessable().AssertJSONPath("errors.method_revision.0",
 		"La configurazione del metodo è cambiata. Ricarica la pagina prima di proseguire.")
 	form.Set("payment_revision", revision(editor))

@@ -47,7 +47,11 @@ const allowed = useAdminPermissions();
                     {{ item.name_en }}
                 </span>
             </template>
-            <template #cell-role="{ row: item }">{{ statusRoles[item.role] }}</template>
+            <template #cell-role="{ row: item }"
+                >{{ statusRoles[item.role] }}<span v-if="item.is_default"> · Predefinito</span
+                ><span v-if="item.disabled"> · Disattivato</span><span v-if="item.hidden"> · Interno</span
+                ><span v-if="item.notify"> · Email</span></template
+            >
         </DataTable>
         <CatalogPager :page="statuses" label="Pagine stati ordine" />
     </div>

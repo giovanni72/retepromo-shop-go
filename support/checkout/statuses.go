@@ -7,8 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"app/mails"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/mail"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	"app/support/catalog"
 )
@@ -27,16 +31,30 @@ const (
 )
 
 type OrderStatus struct {
-	ID        int64  `json:"id"`
-	NameIT    string `json:"name_it" db:"name_it"`
-	NameEN    string `json:"name_en" db:"name_en"`
-	Color     string `json:"color"`
-	Role      string `json:"role"`
-	SortOrder int    `json:"sort_order"`
-	Revision  int64  `json:"revision"`
+	Description  string `json:"description" db:"description"`
+	Disabled     bool   `json:"disabled" db:"disabled"`
+	Hidden       bool   `json:"hidden" db:"hidden"`
+	IsDefault    bool   `json:"is_default" db:"is_default"`
+	Notify       bool   `json:"notify" db:"notify"`
+	SubjectIt    string `json:"subject_it" db:"subject_it"`
+	SubjectEn    string `json:"subject_en" db:"subject_en"`
+	BodyIt       string `json:"body_it" db:"body_it"`
+	BodyEn       string `json:"body_en" db:"body_en"`
+	Icon         string `json:"icon" db:"icon"`
+	ShowSummary  bool   `json:"show_summary" db:"show_summary"`
+	ShowTracking bool   `json:"show_tracking" db:"show_tracking"`
+	ID           int64  `json:"id"`
+	NameIT       string `json:"name_it" db:"name_it"`
+	NameEN       string `json:"name_en" db:"name_en"`
+	Color        string `json:"color"`
+	Role         string `json:"role"`
+	SortOrder    int    `json:"sort_order"`
+	Revision     int64  `json:"revision"`
 }
 
 type StatusHistoryEntry struct {
+	Comment   string    `json:"comment"`
+	Notified  bool      `json:"notified"`
 	AdminID   *int64    `json:"admin_id"`
 	NameIT    string    `json:"name_it" db:"name_it"`
 	NameEN    string    `json:"name_en" db:"name_en"`
@@ -62,11 +80,17 @@ func (view OrderView) CustomerReceipt() OrderView {
 
 // CustomerOrders lists a customer's orders, newest first, without their snapshots.
 func CustomerOrders(customerID int64) *db.Query {
-	return WithStatus(Orders.WhereEq("customer_id", customerID).
+	return CustomerStatus(Orders.WhereEq("customer_id", customerID).
 		Select("id", "reference", "status", "payment_status", "fulfillment_status", "gross_cents", "created_at")).OrderByDesc("id")
 }
 
 const OrderCurrency = "coalesce(nullif(snapshot->>'currency', ''), 'EUR')"
+
+func CustomerStatus(query *db.Query) *db.Query {
+	return query.SelectRaw(`(SELECT jsonb_build_object('id',s.id,'name_it',s.name_it,'name_en',s.name_en,'role',s.role,'color',s.color)
+FROM shop_order_statuses s WHERE (s.id=shop_orders.display_status_id AND NOT s.hidden) OR
+(s.role='preparing' AND EXISTS (SELECT 1 FROM shop_order_statuses h WHERE h.id=shop_orders.display_status_id AND h.hidden))) AS display_status`).SelectRaw(OrderCurrency + " AS currency")
+}
 
 func WithStatus(query *db.Query) *db.Query {
 	return query.SelectRaw(`(SELECT to_jsonb(s) FROM shop_order_statuses AS s WHERE s.id=shop_orders.display_status_id) AS display_status`).
@@ -76,13 +100,13 @@ func WithStatus(query *db.Query) *db.Query {
 func StatusChoices(ctx context.Context, onlyManual bool) ([]OrderStatus, error) {
 	query := OrderStatuses
 	if onlyManual {
-		query = query.WhereRaw("lower(trim(name_it)) <> 'pagato' AND lower(trim(name_en)) <> 'paid'").WhereIn("role", []string{StatusAwaiting, StatusCustom, StatusPreparing})
+		query = query.WhereEq("disabled", false).WhereRaw("lower(trim(name_it)) <> 'pagato' AND lower(trim(name_en)) <> 'paid'").WhereIn("role", []string{StatusAwaiting, StatusCustom, StatusPreparing})
 	}
 	return query.OrderBy("sort_order").OrderBy("id").Get[OrderStatus](ctx)
 }
 
 func (s OrderStatus) Manual() bool {
-	return !PaymentLabel(s.NameIT, s.NameEN) && (s.Role == StatusAwaiting || s.Role == StatusCustom || s.Role == StatusPreparing)
+	return !s.Disabled && !PaymentLabel(s.NameIT, s.NameEN) && (s.Role == StatusAwaiting || s.Role == StatusCustom || s.Role == StatusPreparing)
 }
 
 func PaymentLabel(it, en string) bool {
@@ -103,7 +127,18 @@ func (order Order) checkRevisions(status, commercial *int64) error {
 	return nil
 }
 
-func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercial *int64, actor EventActor) error {
+type StatusChange struct {
+	Comment        string `json:"comment"`
+	Notify         bool   `json:"notify"`
+	IncludeComment bool   `json:"include_comment"`
+}
+
+func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercial *int64, actor EventActor, change StatusChange) error {
+	var invalid validation.Errors
+	catalog.CheckText(&invalid, "comment", change.Comment, 1500, false, true)
+	if len(invalid) > 0 {
+		return &web.InputError{Fields: invalid}
+	}
 	return retryOrderWrite(ctx, func(ctx context.Context) error {
 		order, err := Orders.LockForUpdate().Find[Order](ctx, id)
 		if err != nil {
@@ -125,8 +160,11 @@ func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercia
 		if target.Role == StatusAwaiting && order.PaymentStatus != "pending" {
 			return catalog.Invalid("status_id", "Il pagamento è già registrato.")
 		}
+		if change.Notify && (!target.Notify || target.Hidden || order.Snapshot.V.Email == "") {
+			return catalog.Invalid("status_id", "Notifica non disponibile per questo stato o destinatario.")
+		}
 		if order.DisplayStatusID == target.ID {
-			return nil
+			return catalog.Invalid("status_id", "Seleziona uno stato diverso.")
 		}
 		values := db.Values{}
 		preparing := target.Role == StatusPreparing && order.FulfillmentStatus == "pending"
@@ -138,6 +176,16 @@ func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercia
 		}
 		if err := writeOrderTransition(ctx, order, values, &target, &actor.ID); err != nil {
 			return err
+		}
+		if change.Comment != "" || change.Notify {
+			if _, err := OrderStatusHistory.WhereEq("order_id", id).WhereEq("revision", order.StatusRevision+1).Update(ctx, db.Values{"comment": change.Comment, "notified": change.Notify}); err != nil {
+				return err
+			}
+		}
+		if change.Notify {
+			if err := queueStatusChange(ctx, order, target, change); err != nil {
+				return err
+			}
 		}
 		if preparing {
 			return recordOrderEvent(ctx, order, actor, RecordPreparation, "", 0, "")
@@ -154,7 +202,10 @@ func insertOrder(ctx context.Context, values db.Values, payment Option, adminID 
 	var target OrderStatus
 	var err error
 	if payment.InitialStatusID == nil {
-		target, err = statusForRole(ctx, StatusAwaiting)
+		target, err = OrderStatuses.WhereEq("is_default", true).SharedLock().First[OrderStatus](ctx)
+		if errors.Is(err, sql.ErrNoRows) {
+			target, err = statusForRole(ctx, StatusAwaiting)
+		}
 	} else {
 		target, err = OrderStatuses.SharedLock().Find[OrderStatus](ctx, *payment.InitialStatusID)
 	}
@@ -202,4 +253,42 @@ func ValidStatusColor(color string) bool {
 	return len(color) == 7 && color[0] == '#' && !strings.ContainsFunc(color[1:], func(c rune) bool {
 		return (c < '0' || c > '9') && (c < 'a' || c > 'f')
 	})
+}
+
+func queueStatusChange(ctx context.Context, order Order, target OrderStatus, change StatusChange) error {
+	settings, err := LoadNotificationSettings(ctx)
+	if err != nil {
+		return err
+	}
+	snapshot := order.Snapshot.V
+	locale := snapshot.CustomerLocale(settings.Locale)
+	payload, err := buildNotification(ctx, order, mails.StatusChange, locale, mail.Addr(snapshot.Email, snapshot.Name))
+	if err != nil {
+		return err
+	}
+	name, subject, body := target.NameIT, target.SubjectIt, target.BodyIt
+	if locale == "en" {
+		name, subject, body = target.NameEN, target.SubjectEn, target.BodyEn
+	}
+	if strings.TrimSpace(subject) == "" {
+		subject = "{ordine} · {stato}"
+	}
+	if strings.TrimSpace(body) == "" {
+		body = "Ordine {ordine} · {stato}"
+		if locale == "en" {
+			body = "Order {ordine} · {stato}"
+		}
+	}
+	replace := strings.NewReplacer("{ordine}", order.Reference, "{stato}", name, "{cliente}", strings.Join(strings.Fields(snapshot.Name), " "))
+	n := payload.Notice
+	n.StatusSubject = strings.TrimSpace(target.Icon + " " + replace.Replace(subject))
+	n.StatusBody = replace.Replace(body)
+	if change.IncludeComment {
+		n.StatusBody += "\n\n" + change.Comment
+	}
+	n.ShowSummary = target.ShowSummary
+	if !target.ShowTracking {
+		n.TrackingURL = ""
+	}
+	return enqueueNotice(ctx, order, mails.StatusChange, "", order.StatusRevision+1, payload)
 }

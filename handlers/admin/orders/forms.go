@@ -57,7 +57,7 @@ func formsForOrder(r *web.Request, order checkout.Order) *orderForms {
 		fields = []string{"body"}
 		forms.NoteKey = old("request_key")
 	case "progress":
-		fields = []string{"status_id"}
+		fields = []string{"status_id", "comment"}
 		forms.Stale = old("status_revision") != strconv.FormatInt(order.StatusRevision, 10) || old("commercial_revision") != strconv.FormatInt(order.CommercialRevision, 10)
 	case "payment":
 		fields = []string{"reason", "payment_action"}

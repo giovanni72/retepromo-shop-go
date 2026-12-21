@@ -32,6 +32,19 @@ func Index(r *web.Request) *web.Response {
 }
 
 type settingsInput struct {
+	Description     string `json:"description" db:"description"`
+	Disabled        bool   `json:"disabled" db:"disabled"`
+	Hidden          bool   `json:"hidden" db:"hidden"`
+	IsDefault       bool   `json:"is_default" db:"is_default"`
+	Notify          bool   `json:"notify" db:"notify"`
+	SubjectIt       string `json:"subject_it" db:"subject_it"`
+	SubjectEn       string `json:"subject_en" db:"subject_en"`
+	BodyIt          string `json:"body_it" db:"body_it"`
+	BodyEn          string `json:"body_en" db:"body_en"`
+	Icon            string `json:"icon" db:"icon"`
+	ShowSummary     bool   `json:"show_summary" db:"show_summary"`
+	ShowTracking    bool   `json:"show_tracking" db:"show_tracking"`
+	Options         bool   `json:"options"`
 	NameIT          string `json:"name_it"`
 	NameEN          string `json:"name_en"`
 	Color           string `json:"color"`
@@ -91,6 +104,17 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 	if input.SortOrder < 0 || input.SortOrder > 9999 {
 		invalid.Add("sort_order", "Inserisci una posizione da 0 a 9999.")
 	}
+	catalog.CheckText(&invalid, "description", input.Description, 500, false, true)
+	catalog.CheckText(&invalid, "icon", input.Icon, 12, false, false)
+	for key, value := range map[string]string{"subject_it": input.SubjectIt, "subject_en": input.SubjectEn} {
+		catalog.CheckText(&invalid, key, value, 160, false, false)
+	}
+	for key, value := range map[string]string{"body_it": input.BodyIt, "body_en": input.BodyEn} {
+		catalog.CheckText(&invalid, key, value, 3000, false, true)
+	}
+	if input.Hidden && input.Notify || input.Disabled && input.IsDefault {
+		invalid.Add("options", "Uno stato interno non può inviare email e uno stato disattivato non può essere predefinito.")
+	}
 	if len(invalid) > 0 {
 		return 0, &web.InputError{Fields: invalid}
 	}
@@ -100,6 +124,25 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 			return 0, err
 		}
 		values := db.Values{"name_it": input.NameIT, "name_en": input.NameEN, "color": input.Color, "sort_order": input.SortOrder}
+		if input.Options {
+			values["description"] = input.Description
+			values["disabled"] = input.Disabled
+			values["hidden"] = input.Hidden
+			values["is_default"] = input.IsDefault
+			values["notify"] = input.Notify
+			values["subject_it"] = input.SubjectIt
+			values["subject_en"] = input.SubjectEn
+			values["body_it"] = input.BodyIt
+			values["body_en"] = input.BodyEn
+			values["icon"] = input.Icon
+			values["show_summary"] = input.ShowSummary
+			values["show_tracking"] = input.ShowTracking
+			if input.IsDefault {
+				if _, err := checkout.OrderStatuses.WhereEq("is_default", true).Where("id", "<>", id).Update(ctx, db.Values{"is_default": false, "revision": db.Raw("revision + 1")}); err != nil {
+					return 0, err
+				}
+			}
+		}
 		if id == 0 {
 			count, err := checkout.OrderStatuses.Count(ctx)
 			if err != nil {
@@ -113,6 +156,20 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 		current, err := lockStatus(ctx, id, input.Revision)
 		if err != nil {
 			return 0, err
+		}
+		if input.Options {
+			if current.Role != checkout.StatusCustom && (input.Disabled || input.Hidden) || current.Role != checkout.StatusCustom && !current.Manual() && (input.IsDefault || input.Notify) {
+				return 0, catalog.Invalid("options", "Questa opzione non è disponibile per lo stato di sistema.")
+			}
+			if input.Disabled {
+				used, err := checkout.Methods.WhereEq("initial_status_id", id).Exists(ctx)
+				if err != nil {
+					return 0, err
+				}
+				if used {
+					return 0, catalog.Invalid("options", "Cambia prima lo stato iniziale del metodo di pagamento.")
+				}
+			}
 		}
 		values["revision"] = current.Revision + 1
 		_, err = checkout.OrderStatuses.WhereEq("id", id).Update(ctx, values)
@@ -139,7 +196,7 @@ func destroy(r *web.Request, id int64, input deleteInput, native bool) error {
 		if err != nil {
 			return err
 		}
-		if status.Role != checkout.StatusCustom {
+		if status.Role != checkout.StatusCustom || status.IsDefault {
 			return catalog.Invalid("confirm", systemStatus)
 		}
 		_, err = checkout.OrderStatuses.WhereEq("id", id).Delete(ctx)
