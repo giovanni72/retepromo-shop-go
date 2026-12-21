@@ -110,7 +110,35 @@ function prepare() {
     draft.value.target = p.target;
 }
 watch([() => props.nodes, blocked], recommend);
-const gib = (mib: number) => new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 }).format(mib / 1024);
+const gib = (mib: number) => decimal.format(mib / 1024);
+function resourceMetrics({ resources, freeMiB }: NodeInfo) {
+    const { cpu, totalRAM, availableRAM, diskMiB } = resources;
+    const usedRAM = totalRAM - availableRAM;
+    return [
+        {
+            label: 'CPU',
+            percent: cpu,
+            color: 'bg-sky-600',
+            detail: cpu == null ? 'Dato in attesa' : 'Utilizzo del processore',
+        },
+        {
+            label: 'RAM',
+            percent: totalRAM ? (usedRAM / totalRAM) * 100 : null,
+            color: 'bg-violet-600',
+            detail: totalRAM ? `${gib(usedRAM)} GiB in uso su ${gib(totalRAM)} GiB` : 'Non disponibile',
+        },
+        {
+            label: 'Disco',
+            percent: diskMiB ? ((diskMiB - freeMiB) / diskMiB) * 100 : null,
+            color: 'bg-emerald-600',
+            detail: diskMiB
+                ? `${gib(freeMiB)} GiB liberi su ${gib(diskMiB)} GiB`
+                : freeMiB
+                  ? `${gib(freeMiB)} GiB liberi`
+                  : 'Non disponibile',
+        },
+    ];
+}
 let timer: number | undefined;
 let monitoring: number | undefined;
 onMounted(() => {
@@ -204,58 +232,77 @@ async function submit() {
         </div>
         <p v-else-if="recommendation" class="my-2 text-xs">{{ recommendation }}</p>
         <p role="status" v-if="notice">{{ notice }}</p>
-        <div v-for="node in nodes" :key="node.id" class="border-t border-zinc-200 py-3">
+        <div v-for="node in nodes" :key="node.id" class="border-t border-zinc-200 py-5">
             <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-                <strong>{{ node.name }}</strong>
-                <span :class="node.online ? 'text-emerald-700' : 'text-red-700'">{{
-                    !node.online ? 'Irraggiungibile' : node.status === 'active' ? 'Operativo' : 'In svuotamento'
-                }}</span>
+                <strong class="text-base wrap-anywhere text-zinc-900">{{ node.name }}</strong>
+                <span
+                    class="rounded-full px-2.5 py-1 text-xs font-medium"
+                    :class="
+                        !node.online
+                            ? 'bg-red-50 text-red-800'
+                            : node.status === 'active'
+                              ? 'bg-emerald-50 text-emerald-800'
+                              : 'bg-amber-50 text-amber-800'
+                    "
+                    >{{
+                        !node.online ? 'Irraggiungibile' : node.status === 'active' ? 'Operativo' : 'In svuotamento'
+                    }}</span
+                >
                 <span>{{ shopCount(node.shops) }} {{ node.maxShops ? 'su ' + node.maxShops : '' }}</span>
                 <span>Budget PostgreSQL {{ node.budget || 'disattivato' }}</span>
                 <span>{{ node.release }}</span><span>{{ euro(node.monthlyCents) }}/mese</span>
-                <Button v-if="fleet" size="sm" variant="secondary" :disabled="saving" @click="edit(node)"
-                    >Impostazioni</Button
-                ><Button
-                    v-if="fleet && node.id !== 'local'"
-                    size="sm"
-                    variant="secondary"
-                    :disabled="saving || !node.online"
-                    @click="
-                        edit(node);
-                        action = 'update';
-                        approval = undefined;
-                        notice = '';
-                    "
-                    >Aggiornamenti</Button
-                >
+                <div v-if="fleet" class="flex flex-wrap gap-2 lg:ml-auto">
+                    <Button size="sm" variant="secondary" :disabled="saving" @click="edit(node)">Impostazioni</Button
+                    ><Button
+                        v-if="node.id !== 'local'"
+                        size="sm"
+                        variant="secondary"
+                        :disabled="saving || !node.online"
+                        @click="
+                            edit(node);
+                            action = 'update';
+                            approval = undefined;
+                            notice = '';
+                        "
+                        >Aggiornamenti</Button
+                    >
+                </div>
             </div>
             <Alert v-if="node.alerts.length" tone="warning" class="mt-2">
                 <strong>Avvisi attivi · {{ node.name }}</strong> · {{ node.alerts.join(' · ') }}
             </Alert>
-            <div v-if="node.online" class="mt-2 grid gap-2 text-xs tabular-nums sm:grid-cols-3">
-                <div class="rounded bg-zinc-50 px-3 py-2">
-                    <strong>CPU</strong>
-                    <span v-if="node.resources.cpu != null"> {{ decimal.format(node.resources.cpu) }}%</span>
-                    <span v-else> · dato in attesa</span>
-                </div>
-                <div class="rounded bg-zinc-50 px-3 py-2">
-                    <strong>RAM</strong>
-                    <span v-if="node.resources.totalRAM">
-                        {{ gib(node.resources.totalRAM - node.resources.availableRAM) }} /
-                        {{ gib(node.resources.totalRAM) }} GiB in uso</span
+            <dl
+                v-if="node.online"
+                :aria-label="'Risorse in uso · ' + node.name"
+                class="my-4 grid gap-3 tabular-nums md:grid-cols-3"
+            >
+                <div
+                    v-for="metric in resourceMetrics(node)"
+                    :key="metric.label"
+                    class="min-w-0 rounded-lg bg-zinc-50 px-4 py-3"
+                >
+                    <dt
+                        class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-semibold text-zinc-900"
                     >
-                    <span v-else> · non disponibile</span>
+                        {{ metric.label }}
+                        <span class="text-base"
+                            ><span class="sr-only">Utilizzo </span
+                            >{{ metric.percent == null ? '—' : decimal.format(metric.percent) + '%' }}</span
+                        >
+                    </dt>
+                    <dd class="mt-2 text-xs leading-5 text-zinc-600">
+                        <div aria-hidden="true" class="mb-2 h-1.5 overflow-hidden rounded-full bg-zinc-200">
+                            <div
+                                v-if="metric.percent != null"
+                                class="h-full rounded-full"
+                                :class="metric.color"
+                                :style="{ width: metric.percent + '%' }"
+                            ></div>
+                        </div>
+                        {{ metric.detail }}
+                    </dd>
                 </div>
-                <div class="rounded bg-zinc-50 px-3 py-2">
-                    <strong>Disco</strong>
-                    <span v-if="node.resources.diskMiB || node.freeMiB">
-                        {{ gib(node.freeMiB) }} GiB liberi<span v-if="node.resources.diskMiB">
-                            su {{ gib(node.resources.diskMiB) }} GiB</span
-                        ></span
-                    >
-                    <span v-else> · non disponibile</span>
-                </div>
-            </div>
+            </dl>
             <p v-else class="mt-2 text-xs">Misure non aggiornate</p>
             <NodeHistory :node="node.id" />
             <details v-if="fleet && node.shops" class="mt-2">
@@ -278,13 +325,21 @@ async function submit() {
                 </div>
             </details>
         </div>
-        <div v-for="move in moves" :key="move.id" class="flex flex-wrap items-center gap-3 border-t py-2">
-            <strong>{{ move.domain }}</strong>{{ move.source }} → {{ move.target }} · {{ labels[move.step] }}
-            {{ move.paused ? '· Sospeso' : '' }}
-            <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+        <h3 v-if="moves.length" class="mt-4 mb-2 font-semibold text-zinc-900">Trasferimenti</h3>
+        <div
+            v-for="move in moves"
+            :key="move.id"
+            class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-zinc-200 py-3"
+        >
+            <strong class="wrap-anywhere">{{ move.domain }}</strong
+            ><span
+                >{{ move.source }} → {{ move.target }} · {{ labels[move.step] }}
+                {{ move.paused ? '· Sospeso' : '' }}</span
+            >
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-600 tabular-nums">
                 <template v-if="steps.includes(move.step)">
                     <progress
-                        class="w-24 accent-mare-700"
+                        class="h-1.5 w-24 overflow-hidden rounded-full accent-mare-700"
                         :aria-label="'Fasi completate per ' + move.domain"
                         :max="steps.length - 1"
                         :value="steps.indexOf(move.step)"

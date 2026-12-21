@@ -64,6 +64,7 @@ const rows = computed(() =>
         return { store, space, summary, state, blocked: state === 'over' || state === 'full' } as const;
     }),
 );
+const used = computed(() => rows.value.reduce((sum, row) => sum + (row.space?.used ?? 0), 0));
 const warning = computed(() => rows.value.filter((row) => row.state === 'warning').length);
 const blocked = computed(() => rows.value.filter((row) => row.blocked).length);
 const missing = computed(() => rows.value.filter((row) => row.state === 'missing').length);
@@ -102,33 +103,72 @@ watch(pages, (count) => {
                 >Aggiorna consumi</Button
             >
         </header>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-4 font-medium tabular-nums" role="status">
-            <span>{{ shopCount(stores.length) }}</span>
-            <span :class="warning ? 'text-amber-800' : 'text-zinc-600'">{{ warning }} in esaurimento (dal 90%)</span>
-            <span :class="blocked ? 'text-red-700' : 'text-zinc-600'">{{ blocked }} con quota esaurita o superata</span>
-            <span v-if="missing">{{ missing }} non disponibili</span>
-            <span v-if="loading" class="text-zinc-600"
-                >Lettura in corso… {{ Object.keys(samples).length }} / {{ stores.length }}</span
-            >
+        <div role="status" class="px-5 pb-5">
+            <dl class="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-4">
+                <div class="rounded-lg bg-mare-500/10 px-4 py-3 text-mare-800">
+                    <dt class="text-xs font-medium tabular-nums">Spazio occupato</dt>
+                    <dd class="mt-1 text-lg font-semibold">
+                        {{ loading || missing === stores.length ? '—' : mediaSize(used) }}
+                    </dd>
+                    <dd class="text-xs">
+                        {{ shopCount(stores.length) }} ·
+                        {{ loading ? 'Lettura in corso' : missing ? 'Totale parziale' : 'Totale locale' }}
+                    </dd>
+                </div>
+                <div
+                    class="rounded-lg px-4 py-3"
+                    :class="warning ? 'bg-amber-50 text-amber-900' : 'bg-zinc-50 text-zinc-700'"
+                >
+                    <dt class="text-xs font-medium tabular-nums">Quota quasi esaurita</dt>
+                    <dd class="mt-1 text-lg font-semibold">{{ warning }}</dd>
+                    <dd class="text-xs">Dal 90% al 99%</dd>
+                </div>
+                <div
+                    class="rounded-lg px-4 py-3"
+                    :class="blocked ? 'bg-red-50 text-red-800' : 'bg-zinc-50 text-zinc-700'"
+                >
+                    <dt class="text-xs font-medium tabular-nums">Quota raggiunta</dt>
+                    <dd class="mt-1 text-lg font-semibold">{{ blocked }}</dd>
+                    <dd class="text-xs">Al 100% o oltre</dd>
+                </div>
+                <div class="rounded-lg bg-zinc-50 px-4 py-3 text-zinc-700">
+                    <dt class="text-xs font-medium tabular-nums">Dati mancanti</dt>
+                    <dd class="mt-1 text-lg font-semibold">{{ missing }}</dd>
+                    <dd class="text-xs">
+                        {{
+                            loading
+                                ? Object.keys(samples).length + ' / ' + stores.length + ' letti'
+                                : 'Consumi non rilevati'
+                        }}
+                    </dd>
+                </div>
+            </dl>
         </div>
-        <div class="flex flex-wrap gap-3 px-5 pb-4">
-            <input
-                type="search"
-                v-model="query"
-                class="form-field sm:max-w-xs"
-                placeholder="Cerca per nome o dominio"
-                aria-label="Cerca per nome o dominio"
-            />
+        <div class="flex flex-wrap items-center gap-3 px-5 pb-4">
+            <div class="relative w-full sm:max-w-sm">
+                <Icon
+                    name="search"
+                    class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-500"
+                />
+                <input
+                    type="search"
+                    v-model="query"
+                    class="form-field w-full pl-10!"
+                    placeholder="Cerca per nome o dominio"
+                    aria-label="Cerca per nome o dominio"
+                />
+            </div>
             <select v-model="filter" class="form-field sm:max-w-xs" aria-label="Filtra per consumo">
                 <option value="all">Tutti i negozi</option>
                 <option value="alerts">Dal 90% in su ({{ warning + blocked }})</option>
                 <option value="missing">Non disponibili ({{ missing }})</option>
                 <option value="unlimited">Senza limite</option>
             </select>
+            <span class="text-xs text-zinc-600 sm:ml-auto">{{ filtered.length }} di {{ stores.length }} negozi</span>
         </div>
         <div class="max-h-[32rem] overflow-auto">
             <div
-                class="sticky top-0 hidden grid-cols-[1.5fr_1fr_1fr_1fr_1.4fr] gap-3 border-y border-zinc-200 bg-zinc-50 px-5 py-2 text-xs font-medium text-zinc-600 lg:grid"
+                class="sticky top-0 hidden grid-cols-[1.6fr_1fr_1fr_1fr_1.65fr] gap-3 border-y border-zinc-200 bg-zinc-50 px-5 py-2 text-xs font-medium text-zinc-600 lg:grid"
                 aria-hidden="true"
             >
                 <span>Negozio</span><span>Occupato</span><span>Disponibile</span><span>Quota totale</span
@@ -138,7 +178,7 @@ watch(pages, (count) => {
                 <li
                     v-for="row in current"
                     :key="row.store.reference"
-                    class="grid items-center gap-3 px-5 py-3 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1.4fr]"
+                    class="grid items-center gap-3 px-5 py-4 hover:bg-zinc-50/60 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1.65fr]"
                 >
                     <button
                         class="min-w-0 text-left break-all text-mare-800 hover:underline"
@@ -147,14 +187,18 @@ watch(pages, (count) => {
                         <strong class="block">{{ row.store.name }}</strong
                         ><span class="text-xs text-zinc-600">{{ row.store.domain }}</span>
                     </button>
-                    <dl class="grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-3 lg:contents">
+                    <dl
+                        class="grid grid-cols-3 gap-2 rounded-lg bg-zinc-50 p-3 text-xs tabular-nums sm:text-sm lg:contents"
+                    >
                         <div>
                             <dt class="text-xs text-zinc-500 lg:sr-only">Occupato</dt>
-                            <dd>{{ row.space ? mediaSize(row.space.used) : '—' }}</dd>
+                            <dd class="mt-1 font-medium wrap-anywhere lg:mt-0">
+                                {{ row.space ? mediaSize(row.space.used) : '—' }}
+                            </dd>
                         </div>
                         <div>
                             <dt class="text-xs text-zinc-500 lg:sr-only">Disponibile</dt>
-                            <dd>
+                            <dd class="mt-1 font-medium wrap-anywhere lg:mt-0">
                                 {{
                                     row.summary
                                         ? row.summary.available === null
@@ -166,19 +210,31 @@ watch(pages, (count) => {
                         </div>
                         <div>
                             <dt class="text-xs text-zinc-500 lg:sr-only">Quota totale</dt>
-                            <dd>
+                            <dd class="mt-1 font-medium wrap-anywhere lg:mt-0">
                                 {{ row.space ? (row.space.limit ? mediaSize(row.space.limit) : 'Senza limite') : '—' }}
                             </dd>
                         </div>
                     </dl>
                     <div
-                        class="text-xs font-medium"
+                        class="text-xs font-medium tabular-nums"
                         :class="
                             row.blocked ? 'text-red-700' : row.state === 'warning' ? 'text-amber-800' : 'text-zinc-700'
                         "
                     >
-                        <div class="flex flex-wrap justify-between gap-1">
-                            <span>{{ labels[row.state] }}</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span
+                                class="rounded-full px-2 py-1 font-semibold"
+                                :class="
+                                    row.blocked
+                                        ? 'bg-red-50'
+                                        : row.state === 'warning'
+                                          ? 'bg-amber-50'
+                                          : row.state === 'normal'
+                                            ? 'bg-mare-500/10 text-mare-800'
+                                            : 'bg-zinc-100'
+                                "
+                                >{{ labels[row.state] }}</span
+                            >
                             <span v-if="row.space && row.state === 'over'"
                                 >+{{ mediaSize(row.space.used - row.space.limit) }}</span
                             >
@@ -186,7 +242,7 @@ watch(pages, (count) => {
                         </div>
                         <div
                             v-if="row.summary?.percent != null"
-                            class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100"
+                            class="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"
                         >
                             <div
                                 class="h-full rounded-full"

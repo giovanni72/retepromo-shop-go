@@ -14,9 +14,9 @@ const kinds: Record<string, string> = {
     registry: 'Registro SaaS',
 };
 const outcomes = {
-    ok: { label: 'Verificato', class: 'text-green-800' },
-    running: { label: 'In corso o interrotto', class: 'text-amber-800' },
-    error: { label: 'Errore', class: 'text-red-700' },
+    ok: { label: 'Verificato', class: 'bg-emerald-50 text-emerald-800' },
+    running: { label: 'In corso o interrotto', class: 'bg-amber-50 text-amber-800' },
+    error: { label: 'Errore', class: 'bg-red-50 text-red-700' },
 };
 const when = (value: string) => new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 </script>
@@ -27,36 +27,59 @@ const when = (value: string) => new Date(value).toLocaleString('it-IT', { dateSt
         :key="node.id"
         :title="'Backup programmati · ' + node.name"
         icon="layers"
-        class="text-sm"
+        class="min-w-0 text-sm wrap-anywhere"
     >
         <template #actions>
-            <span class="text-xs font-semibold" :class="node.online ? 'text-emerald-700' : 'text-red-700'">{{
-                node.online ? 'Raggiungibile' : 'Irraggiungibile'
-            }}</span>
-        </template>
-        <p v-if="!node.backups?.length" class="text-zinc-600">Nessun rapporto disponibile.</p>
-        <ul v-else class="-my-2 divide-y divide-zinc-100">
-            <li
-                v-for="b in node.backups"
-                :key="b.domain + b.kind"
-                class="grid gap-1 py-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-4"
+            <span
+                class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
+                :class="node.online ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'"
+                >{{ node.online ? 'Raggiungibile' : 'Irraggiungibile' }}</span
             >
-                <span class="min-w-0">
-                    <strong class="font-semibold break-all text-zinc-900">{{
-                        b.domain === '@registry' ? 'Registro SaaS' : b.domain
-                    }}</strong>
-                    <span v-if="b.domain !== '@registry'" class="text-zinc-600"> · {{ kinds[b.kind] ?? b.kind }}</span>
-                </span>
-                <span class="text-xs text-zinc-600">
-                    Avviato {{ when(b.started) }}
-                    <template v-if="b.verified">
-                        · ripristino di prova {{ when(b.verified) }} · {{ decimal.format(b.bytes / 1048576) }} MiB
-                    </template>
-                </span>
-                <span class="text-xs font-semibold" :class="outcomes[backupOutcome(b)].class">{{
-                    outcomes[backupOutcome(b)].label
-                }}</span>
-                <code v-if="b.snapshot" class="text-xs break-all text-zinc-500 sm:col-span-3">{{ b.snapshot }}</code>
+        </template>
+        <p v-if="!node.backups?.length" class="rounded-lg bg-zinc-50 p-4 text-zinc-600">Nessun rapporto disponibile.</p>
+        <ul v-else class="divide-y divide-zinc-200">
+            <li v-for="b in node.backups" :key="b.domain + b.kind" class="grid min-w-0 gap-3 py-4 first:pt-0 last:pb-0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex min-w-0 flex-wrap items-center gap-2">
+                        <strong class="font-semibold text-zinc-900">{{
+                            b.domain === '@registry' ? 'Registro SaaS' : b.domain
+                        }}</strong>
+                        <span
+                            v-if="b.domain !== '@registry' || b.kind !== 'registry'"
+                            class="rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700"
+                            >{{ kinds[b.kind] ?? b.kind }}</span
+                        >
+                    </div>
+                    <span
+                        class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                        :class="outcomes[backupOutcome(b)].class"
+                        >{{ outcomes[backupOutcome(b)].label }}</span
+                    >
+                </div>
+                <dl class="grid grid-cols-2 gap-3 rounded-lg bg-zinc-50 p-3 tabular-nums md:grid-cols-4">
+                    <div>
+                        <dt class="text-xs text-zinc-600">Avvio</dt>
+                        <dd class="mt-1 font-medium">{{ when(b.started) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-zinc-600">Fine</dt>
+                        <dd class="mt-1 font-medium">{{ b.finished ? when(b.finished) : '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-zinc-600">Ripristino di prova</dt>
+                        <dd class="mt-1 font-medium">{{ b.verified ? when(b.verified) : '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-zinc-600">Dimensione</dt>
+                        <dd class="mt-1 font-medium">
+                            {{ b.verified || b.bytes ? decimal.format(b.bytes / 1048576) + ' MiB' : '—' }}
+                        </dd>
+                    </div>
+                </dl>
+                <details v-if="b.snapshot" class="text-xs text-zinc-600">
+                    <summary class="w-fit cursor-pointer font-medium text-mare-800">ID snapshot</summary>
+                    <code class="mt-2 block select-all break-all">{{ b.snapshot }}</code>
+                </details>
             </li>
         </ul>
         <NodeArchives v-if="node.online" :node="node.id" :fleet="fleet" :moves="moves" />

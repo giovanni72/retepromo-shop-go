@@ -90,7 +90,37 @@ async function checkNetwork(width) {
         url: '/admin/shops?tab=spazio',
         version: 'test',
         props: {
+            name: 'RetePromo',
             admin: { name: 'Gestore', owner: true },
+            moves: [],
+            nodes: [
+                {
+                    id: 'local',
+                    name: 'Nodo locale',
+                    online: true,
+                    status: 'active',
+                    alerts: [],
+                    monthlyCents: 0,
+                    shops: 22,
+                    maxShops: 0,
+                    budget: 75,
+                    release: 'test',
+                    domains: [],
+                    freeMiB: 600,
+                    resources: { cpu: 1, totalRAM: 2048, availableRAM: 1024, diskMiB: 1024 },
+                    backups: [
+                        {
+                            kind: 'full',
+                            domain: 'shop1.test',
+                            started: '2026-12-19T13:00:00Z',
+                            finished: '2026-12-19T13:01:00Z',
+                            verified: '2026-12-19T13:01:00Z',
+                            bytes: 1048576,
+                            snapshot: 'a'.repeat(64),
+                        },
+                    ],
+                },
+            ],
             shopNetwork: true,
             adminPermissions: [],
             stores,
@@ -109,6 +139,7 @@ async function checkNetwork(width) {
         if (url.origin !== 'https://shop.test') return route.abort();
         if (url.pathname.startsWith('/build/assets/')) return route.fulfill({ path: 'public' + url.pathname });
         if (url.pathname === '/admin/shops') return route.fulfill({ contentType: 'text/html', body: html(shops) });
+        if (url.pathname === '/admin/shops/archives') return route.fulfill({ json: [] });
         if (url.pathname !== '/admin/shops/media-space') return route.abort();
         const refs = url.searchParams.get('references').split(',');
         batches.push(refs.length);
@@ -152,6 +183,21 @@ async function checkNetwork(width) {
     assert.equal(await page.locator('article:focus').getAttribute('id'), 'shop-' + stores[21].reference);
     assert.equal(new URL(page.url()).searchParams.get('negozio'), 'shop21.test');
     assert.deepEqual(errors, []);
-    console.log('Network media OK', width);
+    await page.getByRole('tab', { name: /Backup/ }).click();
+    await page.getByText('Verificato', { exact: true }).waitFor();
+    await page.getByText('ID snapshot').click();
+    await page.getByText('a'.repeat(64)).waitFor();
+    await page.getByText('Copie archiviate').click();
+    await page.getByText(/0 copie/).waitFor();
+    await page.getByLabel('Password amministratore centrale').fill('test');
+    await page.getByText('Ripristino', { exact: true }).click();
+    await page.getByLabel('Dominio originale').waitFor();
+    assert.equal(await page.getByLabel('Password amministratore centrale').inputValue(), '');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByText('Backup completo', { exact: true }).click();
+    assert.ok(await page.getByRole('button', { name: 'Crea backup' }).isDisabled());
+    assert.equal(await page.locator('#recovery-notice').count(), 0);
+    assert.deepEqual(errors, []);
+    console.log('Network media and backup OK', width);
     await page.close();
 }
