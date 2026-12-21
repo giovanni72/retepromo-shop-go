@@ -50,7 +50,9 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 		return err
 	}
 	defer network.Close()
-	if err := network.SplitCentral(); err != nil {
+	if err := network.SplitCentral(&shops.CatalogGate{Cookie: adminaccess.PreviewCookie, Check: func(ctx context.Context, token string) bool {
+		return adminaccess.CanViewCatalog(admin.Context(ctx), token)
+	}}); err != nil {
 		return err
 	}
 	if env.Bool("SHOPS_NODE_UPDATES", false) {

@@ -9,14 +9,17 @@ import (
 	"strings"
 )
 
-type centralSites struct{ base, legacy, scheme string }
+type centralSites struct {
+	base, legacy, scheme string
+	gate                 *CatalogGate
+}
 
-func (n *Network) SplitCentral() error {
+func (n *Network) SplitCentral(gate *CatalogGate) error {
 	base := strings.ToLower(n.central.Host)
 	if n.central.Hostname() == "localhost" {
 		base = "redpromo." + base
 	}
-	n.surfaces = &centralSites{base, strings.ToLower(n.central.Host), n.central.Scheme + "://"}
+	n.surfaces = &centralSites{base, strings.ToLower(n.central.Host), n.central.Scheme + "://", gate}
 	for domain := range n.stores {
 		if n.reserved(domain) {
 			return errors.New("dominio negozio riservato al centrale: " + domain)
@@ -61,6 +64,10 @@ func (s *centralSites) dispatch(w http.ResponseWriter, r *http.Request, next htt
 	switch {
 	case read && (p == "/health/live" || p == "/health/ready" || p == "/maintenance/status"):
 		t.serve(w, r, next)
+	case host == admin && p == "/admin/open-catalog" && s.gate != nil:
+		s.openCatalog(w, r)
+	case host == catalog && s.gate != nil:
+		s.catalog(w, r, next, t)
 	case host == catalog:
 		http.Error(w, "Catalogo riservato", 403)
 	case host == admin && (panel || read && strings.HasPrefix(p, "/build/")):

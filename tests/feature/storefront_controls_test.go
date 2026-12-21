@@ -183,6 +183,9 @@ func checkMaintenancePreview(t *testing.T, encrypted string) {
 		return ""
 	}
 	token := raw(login.Header)
+	if !adminaccess.CanViewCatalog(panel, token) || adminaccess.CanViewCatalog(panel, token+"x") {
+		t.Fatal("invalid central catalog authorization")
+	}
 	admin.NewBrowser().WithCookie("retepromo_admin_session", token).Get("/admin").AssertRedirect("/admin/login")
 	shop.Get("/").AssertStatus(503)
 	shop.NewBrowser().ActingAs(&models.Customer{ID: owner.ID}).Get("/products").AssertStatus(503)
@@ -196,6 +199,9 @@ func checkMaintenancePreview(t *testing.T, encrypted string) {
 	spa.WithHeader("X-Inertia-Version", stale.Header.Get("X-Inertia-Version")).Get("/products").AssertOK()
 	preview.PostJSON("/cart/items", map[string]any{"product_id": 1}).AssertStatus(503)
 	admin.Post("/admin/logout", nil).AssertGuest().AssertCookieExpired(name)
+	if adminaccess.CanViewCatalog(panel, token) {
+		t.Fatal("catalog survived logout")
+	}
 	preview.Get("/").AssertStatus(503)
 	preview.Get(maintenance.StatusPath).AssertStatus(503)
 	admin.Post("/admin/login", credentials(owner.Email, "password")).AssertRedirect("/admin")

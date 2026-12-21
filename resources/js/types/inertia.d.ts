@@ -23,6 +23,7 @@ declare module '@inertiajs/core' {
             koalaEnabled?: boolean;
             managedShop?: boolean;
             shopNetwork?: boolean;
+            centralOperator?: boolean;
             configuratorViews?: { digest: string; version: string } | null;
             configuratorState?: 'absent' | 'disabled' | 'ready' | 'incompatible' | 'unreachable';
             errorJournalEnabled?: boolean;

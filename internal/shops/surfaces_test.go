@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,7 +11,7 @@ import (
 func TestCentralSurfaces(t *testing.T) {
 	base, _ := url.Parse("http://localhost:8000")
 	n := &Network{central: base}
-	if err := n.SplitCentral(); err != nil {
+	if err := n.SplitCentral(nil); err != nil {
 		t.Fatal(err)
 	}
 	h := n.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
@@ -29,4 +30,50 @@ func TestCentralSurfaces(t *testing.T) {
 	if !n.reserved("catalogo.redpromo.localhost") || n.reserved("negozio1.localhost") {
 		t.Fatal("domini riservati")
 	}
+}
+
+func TestCatalogAccess(t *testing.T) {
+	base, _ := url.Parse("https://redpromo.com")
+	n := &Network{central: base}
+	live := true
+	gate := &CatalogGate{Cookie: "preview", Check: func(_ context.Context, v string) bool { return live && v == "valid" }}
+	if err := n.SplitCentral(gate); err != nil {
+		t.Fatal(err)
+	}
+	h := n.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public")
+		w.WriteHeader(204)
+	}))
+	get := func(u string, c *http.Cookie, status int) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", u, nil)
+		if c != nil {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != status {
+			t.Fatalf("%s: %d", u, w.Code)
+		}
+		return w
+	}
+	admin := "https://admin.redpromo.com/admin/open-catalog"
+	catalog := "https://catalogo.redpromo.com"
+	get(admin, &http.Cookie{Name: "preview", Value: "invalid"}, 403)
+	link := get(admin, &http.Cookie{Name: "preview", Value: "valid"}, 303).Header().Get("Location")
+	c := get(link, nil, 303).Result().Cookies()[0]
+	if c.Domain != "" || !c.Secure || !c.HttpOnly {
+		t.Fatal("cookie scope")
+	}
+	get(link, nil, 403)
+	for _, p := range []string{"/products", "/catalog-media/a/b", "/en/products/x/price"} {
+		get(catalog+p, nil, 403)
+		if get(catalog+p, c, 204).Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatal("cache")
+		}
+	}
+	for _, p := range []string{"/admin", "/checkout", "/it/register", "/sitemap.xml", "/api/orders"} {
+		get(catalog+p, c, 404)
+	}
+	live = false
+	get(catalog+"/products", c, 403)
 }

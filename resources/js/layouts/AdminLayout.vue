@@ -412,6 +412,15 @@ watch(
                         {{ title }}
                     </h1>
                 </div>
+                <a
+                    v-if="page.props.centralOperator && can('products.read')"
+                    href="/admin/open-catalog"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="rounded-lg px-2 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                >
+                    {{ t('Visualizza catalogo', 'View catalogue') }}
+                </a>
                 <Link
                     v-if="page.props.admin"
                     href="/admin/account"

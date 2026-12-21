@@ -353,3 +353,11 @@ precedenti alla finestra settimanale con `--initial`. La rotazione ordinaria
 applica la finestra settimanale dalla release successiva. Dopo aver verificato
 la nuova release sulla 8000, rimuovi dal Mac i soli artefatti temporanei
 creati per quella build. Non usare wildcard sulle directory di altri lavori.
+
+## Accesso al catalogo interno
+
+Dopo il login sul pannello, **Visualizza catalogo** apre una nuova scheda. Serve il permesso di lettura prodotti (`products.read`) sul centrale, con sessioni su database. L’[ingresso diretto](http://catalogo.redpromo.localhost:8000/) passa dal pannello se manca una sessione valida. Dopo il primo login usare il collegamento nel pannello.
+
+Il passaggio usa un codice monouso valido 30 secondi, conservato in memoria dal processo web. Il cookie di anteprima rimane limitato all’host, senza trasferire il cookie di login. Ogni richiesta verifica sessione e ruolo. Dopo il logout ricaricare la scheda per verificare il blocco. Per più processi web sul centrale occorrerà condividere i codici o garantire affinità tra i due host. Evitare di registrare la query di /access nei log del proxy.
+
+Sono disponibili navigazione, ricerca, schede, prezzi e configurazione prodotto secondo i moduli attivi. Registrazione, checkout, carrello, pagamenti e sitemap restano esclusi. Servire le risorse private tramite l’applicazione, senza cache o alias statici sul proxy.
