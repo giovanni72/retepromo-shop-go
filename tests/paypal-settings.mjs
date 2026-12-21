@@ -19,6 +19,8 @@ try {
             reference: 'a'.repeat(32),
             domain: 'shop.test',
             url: 'https://shop.test',
+            paypalSandboxWebhook:
+                width === 375 ? 'https://demo.trycloudflare.com/api/payments/payment-paypal/webhook' : undefined,
             name: 'Test',
             modules: ['stripe'],
             revision: 3,
@@ -75,7 +77,13 @@ try {
         await page.goto('https://shop.test' + url);
         await page.getByRole('button', { name: 'Gestisci moduli', exact: true }).click();
         await page.getByRole('checkbox', { name: /^PayPal/ }).check();
-        await page.getByText('https://shop.test/api/payments/payment-paypal/webhook', { exact: true }).waitFor();
+        const normalHook = 'https://shop.test/api/payments/payment-paypal/webhook';
+        const sandboxHook = store.paypalSandboxWebhook ?? normalHook;
+        await page.getByText(sandboxHook, { exact: true }).waitFor();
+        await page.getByLabel('Ambiente').selectOption('live');
+        await page.getByText(normalHook, { exact: true }).waitFor();
+        await page.getByLabel('Ambiente').selectOption('sandbox');
+        await page.getByText(sandboxHook, { exact: true }).waitFor();
         const verify = page.getByRole('button', { name: 'Verifica connessione' });
         assert.ok(await verify.isDisabled());
         for (const [label, value] of [

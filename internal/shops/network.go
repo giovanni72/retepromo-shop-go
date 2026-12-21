@@ -66,6 +66,7 @@ type Store struct {
 	HealthAt       string `json:"healthAt,omitempty"`
 	SMTPReady      bool   `json:"smtpReady"`
 
+	PayPalSandboxWebhook string `json:"paypalSandboxWebhook,omitempty"`
 	paypal               []byte
 	PayPalConfigured     bool `json:"paypalConfigured"`
 	PayPalPackageBlocked bool `json:"paypalPackageBlocked,omitempty"`
@@ -151,6 +152,7 @@ type Network struct {
 	centralTraffic        *traffic
 	release               string
 	central               *url.URL
+	paypalSandboxTunnel   string
 	provision             *url.URL
 	root, key, moduleRoot string
 	open                  Factory
@@ -241,15 +243,16 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		}
 	}
 	n := &Network{
-		thresholds:     threshold,
-		isolate:        isolation == "linux",
-		trustedProxy:   env.String(releaseproxy.ConfigEnv) != "",
-		secureCookie:   origin.Scheme == "https" || env.Bool("SESSION_SECURE_COOKIE"),
-		skipBackup:     skipBackup,
-		journalDays:    env.Int("ERROR_JOURNAL_MAX_FILES", 30),
-		disableJournal: !env.Bool("ERROR_JOURNAL_ENABLED", true),
-		ssrTimeout:     env.String("SHOPS_SSR_TIMEOUT_MS", "1200"),
-		central:        origin, settings: settings, limits: limits,
+		thresholds:          threshold,
+		isolate:             isolation == "linux",
+		trustedProxy:        env.String(releaseproxy.ConfigEnv) != "",
+		secureCookie:        origin.Scheme == "https" || env.Bool("SESSION_SECURE_COOKIE"),
+		skipBackup:          skipBackup,
+		journalDays:         env.Int("ERROR_JOURNAL_MAX_FILES", 30),
+		disableJournal:      !env.Bool("ERROR_JOURNAL_ENABLED", true),
+		ssrTimeout:          env.String("SHOPS_SSR_TIMEOUT_MS", "1200"),
+		paypalSandboxTunnel: env.String("SHOPS_PAYPAL_SANDBOX_TUNNEL"),
+		central:             origin, settings: settings, limits: limits,
 		ssrURL:         env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"),
 		centralTraffic: newTraffic(limit),
 		provision:      provision, root: root, key: key,
@@ -456,6 +459,7 @@ func (n *Network) Panel() []Store {
 				s.StripePackageBlocked = site.health.blocked
 			}
 		}
+		s.PayPalSandboxWebhook = n.sandboxWebhook(s.Domain)
 		s.Commercial = s.Contract.state(today, cutoff)
 		stores = append(stores, s)
 	}

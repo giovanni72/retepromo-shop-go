@@ -3,7 +3,13 @@ import { computed, ref, watch } from 'vue';
 import Alert from '../Alert.vue';
 import Button from '../Button.vue';
 const props = defineProps<{
-    store: { url: string; paypalConfigured?: boolean; paypalUnavailable?: boolean; paypalPackageBlocked?: boolean };
+    store: {
+        url: string;
+        paypalSandboxWebhook?: string;
+        paypalConfigured?: boolean;
+        paypalUnavailable?: boolean;
+        paypalPackageBlocked?: boolean;
+    };
     busy: boolean;
     canVerify: boolean;
 }>();
@@ -13,7 +19,10 @@ const rotatePaypal = ref(false);
 const emptyPaypal = () => ({ mode: 'sandbox', merchant: '', client: '', secret: '', webhook: '' });
 const paypal = ref(emptyPaypal());
 const paypalNotice = ref('');
-const paypalURL = computed(() => props.store.url + '/api/payments/payment-paypal/webhook');
+const paypalURL = computed(() => {
+    if (paypal.value.mode === 'sandbox' && props.store.paypalSandboxWebhook) return props.store.paypalSandboxWebhook;
+    return props.store.url + '/api/payments/payment-paypal/webhook';
+});
 const needsPaypal = computed(() => !props.store.paypalConfigured || rotatePaypal.value);
 const paypalReady = computed(
     () =>

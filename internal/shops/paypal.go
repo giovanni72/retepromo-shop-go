@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"app/internal/shopmodules"
@@ -141,7 +142,7 @@ func (n *Network) verifyPayPal(ctx context.Context, s Store, k *shopmodules.Tena
 		return ErrPayPal
 	}
 	defer stop()
-	if client.Verify(ctx, n.origin(s.Domain)+"/api/payments/payment-paypal/webhook") != nil {
+	if client.Verify(ctx, n.paypalWebhook(s.Domain, k.Mode)) != nil {
 		return ErrPayPal
 	}
 	return nil
@@ -192,4 +193,28 @@ func (n *Network) checkPayPalScope(domain, digest string) error {
 		}
 	}
 	return nil
+}
+
+const paypalWebhookPath = "/api/payments/payment-paypal/webhook"
+
+// Override only webhook verification, never the buyer's return URL.
+func (n *Network) paypalWebhook(domain, mode string) string {
+	if mode == "sandbox" {
+		if hook := n.sandboxWebhook(domain); hook != "" {
+			return hook
+		}
+	}
+	return n.origin(domain) + paypalWebhookPath
+}
+
+func (n *Network) sandboxWebhook(domain string) string {
+	local, host, ok := strings.Cut(n.paypalSandboxTunnel, "=")
+	if !ok || domain != local || !strings.HasSuffix(domain, ".localhost") || n.central.Hostname() != "localhost" {
+		return ""
+	}
+	subdomain, ok := strings.CutSuffix(host, ".trycloudflare.com")
+	if !ok || !label.MatchString(subdomain) {
+		return ""
+	}
+	return "https://" + host + paypalWebhookPath
 }

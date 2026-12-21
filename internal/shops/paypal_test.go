@@ -46,3 +46,31 @@ func TestPayPalShopIsolation(t *testing.T) {
 		t.Fatal("live on HTTP")
 	}
 }
+
+func TestPayPalSandboxTunnel(t *testing.T) {
+	n := Network{central: &url.URL{Scheme: "http", Host: "localhost:8000"}, paypalSandboxTunnel: "one.localhost=test.trycloudflare.com"}
+	const path = "/api/payments/payment-paypal/webhook"
+	if n.paypalWebhook("one.localhost", "sandbox") != "https://test.trycloudflare.com"+path {
+		t.Fatal("sandbox tunnel missing")
+	}
+	for _, tc := range [][2]string{{"two.localhost", "sandbox"}, {"one.localhost", "live"}} {
+		if n.paypalWebhook(tc[0], tc[1]) != n.origin(tc[0])+path {
+			t.Fatal("tunnel leaked", tc)
+		}
+	}
+	n.stores = map[string]Store{"one.localhost": {Domain: "one.localhost"}}
+	if n.Panel()[0].PayPalSandboxWebhook != n.paypalWebhook("one.localhost", "sandbox") {
+		t.Fatal("dashboard webhook mismatch")
+	}
+	for _, host := range []string{"test.trycloudflare.com.attacker.test", "test.trycloudflare.com:443", "example.org@test.trycloudflare.com", "nested.test.trycloudflare.com", "test.trycloudflare.com/path", ""} {
+		n.paypalSandboxTunnel = "one.localhost=" + host
+		if n.sandboxWebhook("one.localhost") != "" {
+			t.Fatal("unexpected tunnel", host)
+		}
+	}
+	n.paypalSandboxTunnel = "one.localhost=test.trycloudflare.com"
+	n.central.Host = "central.example"
+	if n.paypalWebhook("one.localhost", "sandbox") != n.origin("one.localhost")+path {
+		t.Fatal("non-local central")
+	}
+}

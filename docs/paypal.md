@@ -13,6 +13,24 @@ Il modulo `payment-paypal` 1.0.0 accetta pagamenti su PayPal con ritorno all’o
 
 Per passare in produzione termina le operazioni Sandbox e disattiva il metodo al checkout. Usa **Aggiorna credenziali**, scegli Produzione e ripeti la configurazione con dati live e URL HTTPS. Conserva separatamente le credenziali di ogni ambiente. Durante il salvataggio il centrale controlla l’unicità del conto nello stesso ambiente sui nodi configurati. Un nodo irraggiungibile impedisce di completare il controllo. Verifica con PayPal le condizioni commerciali per l’utilizzo SaaS prima dell’attivazione live.
 
+### Collaudo locale con tunnel temporaneo
+
+Per una preview su `http://localhost:8000`, imposta nel servizio web del centrale
+`SHOPS_PAYPAL_SANDBOX_TUNNEL=negozio1.localhost=nome-assegnato.trycloudflare.com`
+sostituendo entrambi i nomi con quelli del test. Riavvia il servizio. Il controllo
+del webhook usa l'host HTTPS indicato solo in Sandbox e per il negozio specificato.
+Il checkout e il ritorno del cliente continuano a usare l'indirizzo locale.
+
+In **Gestisci moduli** seleziona Sandbox e copia l’indirizzo visualizzato, ad esempio
+`https://nome-assegnato.trycloudflare.com/api/payments/payment-paypal/webhook`.
+Usa un filtro su loopback che accetti solo POST a quel percorso esatto, senza
+query, con destinazione fissa sul negozio di prova. Preserva corpo e intestazioni
+di firma PayPal. Evita di collegare il tunnel direttamente alla porta 8000.
+
+Prima di chiudere verifica incassi, rimborsi e consegne. Disattiva il metodo
+nel checkout, scollega il webhook temporaneo, ferma il tunnel e rimuovi il
+parametro dal servizio. Per ripetere la prova verifica sempre l'URL e il Webhook ID.
+
 ### Eventi richiesti
 
 - `CHECKOUT.ORDER.APPROVED` e `CHECKOUT.PAYMENT-APPROVAL.REVERSED`
