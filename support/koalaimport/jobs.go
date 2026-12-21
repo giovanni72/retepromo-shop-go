@@ -142,11 +142,9 @@ func readPage(ctx context.Context, jobID int64) (bool, error) {
 	lease := importLease{requests, "job_id", reserved.job.ID}
 	return true, lease.run(ctx, reserved.token, func() error {
 		page, sourceErr := reserved.source.Page(ctx, reserved.request.BrandID, reserved.request.Cursor, reserved.job.ImportsMedia)
-		var colors []catalog.BrandColor
+		var colors productPalette
 		if sourceErr == nil && reserved.readColors && len(page.Rows) > 0 {
-			rows, err := reserved.source.BrandColors(ctx)
-			sourceErr = err
-			colors = brandColors(rows)[reserved.request.BrandID]
+			colors, sourceErr = readProductPalette(ctx, reserved.source, reserved.request.BrandID, page.Rows)
 		}
 		items := make([]catalogimport.ExternalItem, 0, len(page.Rows))
 		for _, raw := range page.Rows {
@@ -191,11 +189,10 @@ func claimPage(ctx context.Context, jobID int64) (claim, error) {
 		if reason != "" {
 			return current, catalogimport.PauseJob(ctx, job, reason)
 		}
-		if current.request.Cursor == 0 {
-			current.readColors, err = catalogimport.CanImportBrandColors(ctx, job)
-			if err != nil {
-				return current, err
-			}
+
+		current.readColors, err = catalogimport.CanImportBrandColors(ctx, job)
+		if err != nil {
+			return current, err
 		}
 		current.source, current.token = source, rand.Text()
 		_, err = requests.WhereEq("job_id", job.ID).Update(ctx, db.Values{"lease_token": current.token, "lease_until": now.Add(90 * time.Second)})
@@ -203,7 +200,7 @@ func claimPage(ctx context.Context, jobID int64) (claim, error) {
 	})
 }
 
-func commitPage(ctx context.Context, reserved claim, items []catalogimport.ExternalItem, colors []catalog.BrandColor, cursor int64, more bool, sourceErr error) error {
+func commitPage(ctx context.Context, reserved claim, items []catalogimport.ExternalItem, colors productPalette, cursor int64, more bool, sourceErr error) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		operationlog.Observe(ctx, "koala.page", reserved.job.ID)
 		if _, err := adminaccess.Roles.LockForUpdate().Find[adminaccess.Role](ctx, models.OwnerRoleID); err != nil {
@@ -232,13 +229,16 @@ func commitPage(ctx context.Context, reserved claim, items []catalogimport.Exter
 			}
 			return catalogimport.PauseJob(ctx, job, "source_read")
 		}
-		if len(colors) > 0 {
+		if len(colors.brand)+len(colors.general) > 0 {
 			allowed, err := catalogimport.CanImportBrandColors(ctx, job)
 			if err != nil {
 				return err
 			}
 			if allowed {
-				if _, err := catalog.SaveBrandColors(ctx, &reserved.request.TargetBrandID, colors); err != nil {
+				if _, err := catalog.SaveBrandColors(ctx, nil, colors.general); err != nil {
+					return err
+				}
+				if _, err := catalog.SaveBrandColors(ctx, &reserved.request.TargetBrandID, colors.brand); err != nil {
 					return err
 				}
 			}
