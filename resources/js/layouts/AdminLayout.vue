@@ -316,9 +316,19 @@ watch(
             </div>
 
             <nav
-                class="flex grow flex-col gap-[3px] overflow-y-auto px-3 py-4"
+                class="flex grow flex-col gap-[3px] overflow-y-auto px-3 pt-7 pb-4"
                 :aria-label="t('Navigazione amministrazione', 'Admin navigation')"
             >
+                <div class="px-2.5 pb-4">
+                    <p class="text-[15px] font-semibold">{{ t('Pannello di controllo', 'Control panel') }}</p>
+                    <p class="mt-0.5 text-xs text-zinc-400">
+                        {{
+                            page.props.shopNetwork && page.props.admin?.owner
+                                ? t('Gestisci la tua rete di negozi', 'Manage your store network')
+                                : t('Gestisci il tuo negozio', 'Manage your store')
+                        }}
+                    </p>
+                </div>
                 <AdminNavItems :items="navigation" />
                 <div class="mt-auto flex flex-col gap-[3px] border-t border-white/15 pt-4">
                     <a
