@@ -11,9 +11,26 @@ import (
 	"app/support/shoplocale"
 )
 
+type CatalogOperator struct {
+	Name    string `json:"name"`
+	CanEdit bool   `json:"canEdit"`
+	Panel   string `json:"panel"`
+}
+
+type operatorKey struct{}
+
+func WithCatalogOperator(ctx context.Context, operator CatalogOperator) context.Context {
+	return context.WithValue(ctx, operatorKey{}, &operator)
+}
+
+func CurrentCatalogOperator(ctx context.Context) *CatalogOperator {
+	op, _ := ctx.Value(operatorKey{}).(*CatalogOperator)
+	return op
+}
+
 type CatalogGate struct {
 	Cookie string
-	Check  func(context.Context, string) bool
+	Check  func(context.Context, string) *CatalogOperator
 	mu     sync.Mutex
 	grants map[string]catalogGrant
 }
@@ -65,7 +82,7 @@ func (s *centralSites) openCatalog(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/login", 302)
 		return
 	}
-	if !s.gate.Check(r.Context(), c.Value) {
+	if s.gate.Check(r.Context(), c.Value) == nil {
 		http.Error(w, "Accesso al catalogo non autorizzato", 403)
 		return
 	}
@@ -82,7 +99,7 @@ func (s *centralSites) catalog(w http.ResponseWriter, r *http.Request, next http
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	if r.URL.Path == "/access" && r.Method == "GET" {
 		token := s.gate.consume(r.URL.Query().Get("grant"))
-		if token == "" || !s.gate.Check(r.Context(), token) {
+		if token == "" || s.gate.Check(r.Context(), token) == nil {
 			http.Error(w, "Accesso scaduto", 403)
 			return
 		}
@@ -91,7 +108,11 @@ func (s *centralSites) catalog(w http.ResponseWriter, r *http.Request, next http
 		return
 	}
 	c, err := r.Cookie(s.gate.Cookie)
-	if err != nil || !s.gate.Check(r.Context(), c.Value) {
+	var operator *CatalogOperator
+	if err == nil {
+		operator = s.gate.Check(r.Context(), c.Value)
+	}
+	if operator == nil {
 		if r.Method == "GET" && (r.URL.Path == "/" || r.Header.Get("Sec-Fetch-Mode") == "navigate") {
 			http.Redirect(w, r, s.scheme+"admin."+s.base+"/admin/open-catalog", 302)
 		} else {
@@ -111,7 +132,9 @@ func (s *centralSites) catalog(w http.ResponseWriter, r *http.Request, next http
 		http.NotFound(w, r)
 		return
 	}
-	t.serve(&privateCatalogResponse{w}, r, next)
+	current := *operator
+	current.Panel = s.scheme + "admin." + s.base + "/admin"
+	t.serve(&privateCatalogResponse{w}, r.WithContext(WithCatalogOperator(r.Context(), current)), next)
 }
 
 type privateCatalogResponse struct{ http.ResponseWriter }

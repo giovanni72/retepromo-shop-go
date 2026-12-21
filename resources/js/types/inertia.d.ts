@@ -24,6 +24,7 @@ declare module '@inertiajs/core' {
             managedShop?: boolean;
             shopNetwork?: boolean;
             centralSite?: string;
+            catalogOperator?: { name: string; panel: string; canEdit: boolean };
             configuratorViews?: { digest: string; version: string } | null;
             configuratorState?: 'absent' | 'disabled' | 'ready' | 'incompatible' | 'unreachable';
             errorJournalEnabled?: boolean;

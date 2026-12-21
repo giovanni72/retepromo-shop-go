@@ -98,6 +98,9 @@ func ShopOptions() laravel.Options {
 	}
 	configureMiddleware := inertiaMiddleware[models.Customer](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
+		if op := shops.CurrentCatalogOperator(r); op != nil {
+			props["catalogOperator"] = op
+		}
 		props["storeBuildVersion"] = inertia.Lazy(func(context.Context) (string, error) {
 			build, err := buildidentity.Current()
 			if err != nil {

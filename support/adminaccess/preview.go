@@ -90,9 +90,14 @@ func checkPanel(ctx context.Context, token string, authorize func(*web.Request, 
 	return allowed
 }
 
-func CanViewCatalog(ctx context.Context, token string) bool {
-	return checkPanel(ctx, cookie.Unescape(token), func(r *web.Request, user *models.User) bool {
+func CatalogAccess(ctx context.Context, token string) (name string, edit, allowed bool) {
+	allowed = checkPanel(ctx, cookie.Unescape(token), func(r *web.Request, user *models.User) bool {
 		role, err := Load(r, user)
-		return err == nil && role.Has(ProductsRead)
+		if err != nil || !role.Has(ProductsRead) {
+			return false
+		}
+		name, edit = user.Name, role.Has(ProductsWrite)
+		return true
 	})
+	return
 }

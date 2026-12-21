@@ -7,6 +7,7 @@ import AppLogo from '../components/AppLogo.vue';
 import Button from '../components/Button.vue';
 import StoreCatalogMobileMenu from '../components/catalog/StoreCatalogMobileMenu.vue';
 import StoreCatalogNavigation from '../components/catalog/StoreCatalogNavigation.vue';
+import CatalogOperatorBar from '../components/catalog/CatalogOperatorBar.vue';
 import MiniCart from '../components/cart/MiniCart.vue';
 import Toaster from '../components/Toaster.vue';
 import Icon from '../components/Icon.vue';
@@ -111,8 +112,9 @@ watch(
         :data-density="style?.density"
         class="store-shell flex min-h-screen flex-col font-sans text-zinc-700"
     >
-        <StorePopups />
+        <StorePopups v-if="!page.props.catalogOperator" />
         <header class="store-header sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur">
+            <CatalogOperatorBar v-if="page.props.catalogOperator" :operator="page.props.catalogOperator" />
             <div v-if="page.props.assistance" class="bg-amber-100 text-amber-950 print:hidden">
                 <div class="mx-auto flex max-w-storefront items-center justify-between gap-3 px-4 py-2 text-sm sm:px-6">
                     <p class="min-w-0 wrap-anywhere">
@@ -216,12 +218,13 @@ watch(
                         >{{ text('EN', 'IT') }}</Link
                     >
                     <Link
+                        v-if="!page.props.catalogOperator"
                         :href="accountLink.href"
                         class="hidden rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 sm:inline-flex"
                     >
                         {{ accountLink.label }}
                     </Link>
-                    <MiniCart />
+                    <MiniCart v-if="!page.props.catalogOperator" />
                     <details
                         ref="mobileMenu"
                         name="store-header-controls"
@@ -244,7 +247,7 @@ watch(
                         >
                             <StoreCatalogMobileMenu />
                             <NavLink v-for="item in headerPages" :key="item.href" :item="item" />
-                            <NavLink :item="accountLink" />
+                            <NavLink v-if="!page.props.catalogOperator" :item="accountLink" />
                         </nav>
                     </details>
                 </div>
@@ -293,7 +296,11 @@ watch(
                         {{ item.label }}
                     </Link>
                 </div>
-                <nav class="flex flex-col gap-2 text-sm" aria-labelledby="store-footer-purchases">
+                <nav
+                    v-if="!page.props.catalogOperator"
+                    class="flex flex-col gap-2 text-sm"
+                    aria-labelledby="store-footer-purchases"
+                >
                     <h2 id="store-footer-purchases" class="font-semibold text-zinc-900">
                         {{ text('Acquisti', 'Purchases') }}
                     </h2>

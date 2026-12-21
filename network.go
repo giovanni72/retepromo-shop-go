@@ -50,8 +50,12 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 		return err
 	}
 	defer network.Close()
-	if err := network.SplitCentral(&shops.CatalogGate{Cookie: adminaccess.PreviewCookie, Check: func(ctx context.Context, token string) bool {
-		return adminaccess.CanViewCatalog(admin.Context(ctx), token)
+	if err := network.SplitCentral(&shops.CatalogGate{Cookie: adminaccess.PreviewCookie, Check: func(ctx context.Context, token string) *shops.CatalogOperator {
+		name, edit, ok := adminaccess.CatalogAccess(admin.Context(ctx), token)
+		if !ok {
+			return nil
+		}
+		return &shops.CatalogOperator{Name: name, CanEdit: edit}
 	}}); err != nil {
 		return err
 	}

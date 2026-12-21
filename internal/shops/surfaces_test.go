@@ -36,11 +36,20 @@ func TestCatalogAccess(t *testing.T) {
 	base, _ := url.Parse("https://retepromo.com")
 	n := &Network{central: base}
 	live := true
-	gate := &CatalogGate{Cookie: "preview", Check: func(_ context.Context, v string) bool { return live && v == "valid" }}
+	gate := &CatalogGate{Cookie: "preview", Check: func(_ context.Context, v string) *CatalogOperator {
+		if live && v == "valid" {
+			return &CatalogOperator{Name: "Test"}
+		}
+		return nil
+	}}
 	if err := n.SplitCentral(gate); err != nil {
 		t.Fatal(err)
 	}
 	h := n.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		op := CurrentCatalogOperator(r.Context())
+		if op == nil || op.Panel != "https://admin.retepromo.com/admin" || op.CanEdit || op.Name != "Test" {
+			t.Fatal("invalid operator")
+		}
 		w.Header().Set("Cache-Control", "public")
 		w.WriteHeader(204)
 	}))

@@ -1,10 +1,12 @@
 package feature_test
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"testing"
 
+	"app/internal/shops"
 	"app/support/media"
 	"app/tests"
 	"go.laravel.com/date"
@@ -43,11 +45,18 @@ func TestShopProductVisibilityAndVariantMedia(t *testing.T) {
 	original := fmt.Sprintf("/catalog-media/%d/original", file)
 	thumb := fmt.Sprintf("/catalog-media/%d/thumbnail", file)
 	shop.Get("/products/polo").AssertNotFound()
-	shop.Get("/products").AssertProp("products.total", 0)
+	shop.Get("/products").AssertProp("products.total", 0).AssertPropMissing("catalogOperator")
+	operator := shop.NewBrowser().WithContext(func(ctx context.Context) context.Context {
+		return shops.WithCatalogOperator(ctx, shops.CatalogOperator{Name: "Operatore", Panel: "https://admin.retepromo.com/admin", CanEdit: true})
+	})
+	operator.Get("/products?q=polo").AssertProp("catalogOperator.canEdit", true).AssertProp("products.total", 0)
+	operator.Get("/products/polo").AssertNotFound()
+	operator.Get(original).AssertNotFound()
 	shop.Get(original).AssertNotFound()
 	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"status": "published"}); err != nil {
 		t.Fatal(err)
 	}
+	operator.Get("/products/polo").AssertProp("catalogOperator.panel", "https://admin.retepromo.com/admin").AssertProp("product.id", id)
 	shop.Get("/products").AssertProp("products.total", 1)
 	shop.Get("/products/polo").AssertInertia("Shop/Products/Show").AssertProp("axes.0.values.0.name", "Nero").AssertProp("variants.0.value_ids.0", val).AssertProp("variants.0.image", original).AssertProp("product.available", true).AssertProp("variants.0.available", true).AssertProp("variants.0.totals.gross", 1200).AssertProp("variants.0.totals.net", 984).AssertProp("variants.0.totals.tax", 216)
 	shop.Get(fmt.Sprintf("/products/polo?value_1=%d&quantity=12", val)).

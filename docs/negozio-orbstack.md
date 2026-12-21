@@ -362,3 +362,11 @@ Il passaggio usa un codice monouso valido 30 secondi, conservato in memoria dal 
 
 Sono disponibili navigazione, ricerca, schede, prezzi e configurazione prodotto secondo i moduli attivi. Registrazione, checkout, carrello, pagamenti e sitemap restano esclusi. Servire le risorse private tramite l’applicazione, senza cache o alias statici sul proxy.
 Dal pannello centrale anche **Vai al sito** e la scheda **Vetrina** aprono il sito pubblico in una nuova scheda. Il catalogo mostra i prodotti pubblicati.
+
+### Barra operatore del catalogo centrale
+
+La barra compare soltanto nella vetrina privata dopo la verifica della sessione amministrativa. **Pannello** e **Gestisci prodotti** aprono il centrale in una nuova scheda. Sul dettaglio, **Modifica prodotto** porta alla scheda esatta per chi dispone di `products.write`. Con il solo permesso `products.read` compare **Apri scheda**. Il pannello verifica nuovamente i permessi.
+
+**Verifica dati** mostra codice, numero di immagini distinte, varianti e presenza della descrizione nella lingua visualizzata. Conta gli indirizzi delle immagini disponibili nella scheda, senza verificarne il download. I comandi cliente di account e carrello, il pulsante di acquisto standard e i popup sono nascosti nel catalogo interno.
+
+Anche il proprietario vede soltanto i prodotti abilitati che soddisfano i criteri di pubblicazione del negozio. Se tutti i prodotti sono disabilitati la lista è vuota. Per lavorare sulle bozze usare **Gestisci prodotti**. Dopo una modifica nel pannello ricaricare la vetrina.

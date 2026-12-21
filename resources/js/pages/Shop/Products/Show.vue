@@ -260,7 +260,7 @@ const canAdd = computed(
 function addToCart(event: SubmitEvent) {
     if (event.submitter?.hasAttribute('formaction')) return;
     event.preventDefault();
-    if (!(event.currentTarget as HTMLFormElement).checkValidity()) return;
+    if (page.props.catalogOperator || !(event.currentTarget as HTMLFormElement).checkValidity()) return;
     cartForm.variant_id = variant.value?.id ?? 0;
     cartForm.country = props.tariff.country;
     cartForm.post(path('/cart/items'), { preserveScroll: true });
@@ -582,6 +582,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                         @change="rememberQuantity"
                     >
                         <Button
+                            v-if="!page.props.catalogOperator"
                             type="submit"
                             :variant="configuratorViews && configurator ? 'secondary' : 'primary'"
                             icon="cart"
