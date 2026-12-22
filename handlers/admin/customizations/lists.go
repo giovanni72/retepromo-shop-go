@@ -20,7 +20,7 @@ import (
 
 func listProps(ctx context.Context, props inertia.Props) error {
 	rows, err := db.Select[struct{ Data db.JSON[map[string]any] }](ctx, `
- SELECT to_jsonb(l) || jsonb_build_object(
+ SELECT (to_jsonb(l)-'localized_text') || jsonb_build_object(
  'prices',coalesce((SELECT jsonb_agg(r ORDER BY tier_id) FROM print_list_prices r WHERE list_id=l.id),'[]'),
  'links',coalesce((SELECT jsonb_agg(jsonb_build_object('id',b.id,'label',concat_ws(' · ',c.code,t.name,s.name)) ORDER BY c.code,t.name,s.name)
  FROM print_combinations b JOIN print_types t ON t.id=b.type_id JOIN print_positions s ON s.id=b.position_id JOIN print_codes c ON c.id=b.code_id WHERE b.list_id=l.id),'[]')

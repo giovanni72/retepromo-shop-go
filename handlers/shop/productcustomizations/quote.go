@@ -259,6 +259,9 @@ func price(r *web.Request, input quoteInput, page *NativeQuote, draft *checkout.
 		}
 		return configuredDocument(r, input, p.ID, in.Variants, credits)
 	}
+	if err := customization.Translate(r, &result); err != nil {
+		return web.Fail(err)
+	}
 	offers := result.Offers
 	options := make([]selectionPrice, 0, len(offers))
 	for _, o := range offers {

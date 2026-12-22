@@ -184,3 +184,9 @@ La conferma registra confirmed_locale. Il campo locale conserva la convenzione p
 Le impostazioni delle notifiche, le anteprime e le prove SMTP accettano le lingue del registro. La migrazione 156 estende il codice senza riscrivere i messaggi in coda. Verifica e recupero password portano la lingua esplicita e leggono ancora English dai payload precedenti. Le frasi pubblicate in emails hanno precedenza. La grafica resta quella configurata.
 
 Il PDF ordine usa la lingua registrata anche dopo la disattivazione. I PDF di preventivo e carrello usano il contesto della richiesta. Le etichette sono in storefront. Restano separati i documenti fiscali prodotti da servizi esterni e i testi liberi. Audit con anteprime dei modelli nelle cinque lingue integrate, test di coda, notifiche e importi PDF. La disponibilità delle frasi dipende dalla copertura del dizionario.
+
+### Fase 21 — Configuratore
+
+La migrazione 157 aggiunge i testi di tecniche, posizioni, codici e listini. Si modificano in Traduzioni → Voci con accesso prodotti. L’editor delle assegnazioni legge le etichette tradotte. I nomi originali restano nei campi di modifica anagrafica. Preventivi, esempi e carrello applicano le etichette dopo i calcoli.
+
+Il modulo dichiara lingue e dizionario su GET /languages del socket autenticato. Il rendering HTML riceve le frasi configurator solo dopo negoziazione. Se manca il supporto invia il formato precedente con fallback IT/EN. Il test su socket e PostgreSQL confronta la revisione della stessa selezione prima e dopo la traduzione francese. Verificati anche escape nel template, controlli Vue, SSR e regressioni di stampa.

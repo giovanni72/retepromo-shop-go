@@ -181,6 +181,14 @@ func (s Snapshot) Digest() (string, error) {
 			s.Lines[i].Name = s.Lines[i].BaseName
 		}
 		s.Lines[i].NameEN = ""
+		prints := slices.Clone(s.Lines[i].Prints)
+		for j := range prints {
+			v := &prints[j]
+			if v.BaseTechnique != "" {
+				v.Technique, v.Position = v.BaseTechnique, v.BasePosition
+			}
+		}
+		s.Lines[i].Prints = prints
 		values := slices.Clone(s.Lines[i].VariantValues)
 		for j := range values {
 			if values[j].BaseName != "" {

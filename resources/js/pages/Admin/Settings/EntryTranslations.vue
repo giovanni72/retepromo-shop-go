@@ -31,6 +31,10 @@ const base = '/admin/settings/translations';
 const path = base + '/entries';
 const labels: Record<string, string> = {
     home: 'Home',
+    print_types: t('Tecniche', 'Techniques'),
+    print_positions: t('Posizioni', 'Positions'),
+    print_codes: t('Codici stampa', 'Print codes'),
+    print_lists: t('Listini stampa', 'Print lists'),
     shipping: t('Spedizioni', 'Shipping'),
     payments: t('Pagamenti', 'Payments'),
     statuses: t('Stati ordine', 'Order statuses'),

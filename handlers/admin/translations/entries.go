@@ -27,20 +27,24 @@ type directory struct {
 }
 
 var directories = map[string]directory{
-	"shipping":       {"shop_checkout_methods", "name", "id", "", adminaccess.ShippingRead, adminaccess.ShippingWrite, true},
-	"payments":       {"shop_checkout_methods", "name", "id", "", adminaccess.PaymentMethodsRead, adminaccess.PaymentMethodsWrite, true},
-	"statuses":       {"shop_order_statuses", "name_it", "id", "", adminaccess.StatusesRead, adminaccess.StatusesWrite, false},
-	"home":           {"store_identity", "heading", "id", "", adminaccess.SettingsRead, adminaccess.SettingsWrite, true},
-	"pages":          {"store_pages", "name", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
-	"banners":        {"store_home_banners", "alt", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
-	"popups":         {"store_popups", "title", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
-	"categories":     {"catalog_categories", "name", "id", "", adminaccess.CategoriesRead, adminaccess.CategoriesWrite, true},
-	"brands":         {"catalog_brands", "name", "id", "", adminaccess.BrandsRead, adminaccess.BrandsWrite, true},
-	"options":        {"catalog_options", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
-	"values":         {"catalog_option_values", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
-	"groups":         {"catalog_attribute_groups", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
-	"attributes":     {"catalog_attributes", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
-	"specifications": {"catalog_product_attributes", "value", "product_id", "attribute_id", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
+	"print_types":     {"print_types", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
+	"print_positions": {"print_positions", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
+	"print_codes":     {"print_codes", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
+	"print_lists":     {"print_lists", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
+	"shipping":        {"shop_checkout_methods", "name", "id", "", adminaccess.ShippingRead, adminaccess.ShippingWrite, true},
+	"payments":        {"shop_checkout_methods", "name", "id", "", adminaccess.PaymentMethodsRead, adminaccess.PaymentMethodsWrite, true},
+	"statuses":        {"shop_order_statuses", "name_it", "id", "", adminaccess.StatusesRead, adminaccess.StatusesWrite, false},
+	"home":            {"store_identity", "heading", "id", "", adminaccess.SettingsRead, adminaccess.SettingsWrite, true},
+	"pages":           {"store_pages", "name", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
+	"banners":         {"store_home_banners", "alt", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
+	"popups":          {"store_popups", "title", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
+	"categories":      {"catalog_categories", "name", "id", "", adminaccess.CategoriesRead, adminaccess.CategoriesWrite, true},
+	"brands":          {"catalog_brands", "name", "id", "", adminaccess.BrandsRead, adminaccess.BrandsWrite, true},
+	"options":         {"catalog_options", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
+	"values":          {"catalog_option_values", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
+	"groups":          {"catalog_attribute_groups", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
+	"attributes":      {"catalog_attributes", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
+	"specifications":  {"catalog_product_attributes", "value", "product_id", "attribute_id", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
 }
 
 type EntrySelection struct {

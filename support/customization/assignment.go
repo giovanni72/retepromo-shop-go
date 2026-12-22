@@ -1,6 +1,8 @@
 package customization
 
 import (
+	"app/support/adminaccess"
+	"app/support/shoplocale"
 	"context"
 	"database/sql"
 	"errors"
@@ -49,11 +51,12 @@ func LoadPrintEditor(ctx context.Context, id int64) (PrintEditor, error) {
 			return editor, err
 		}
 	}
-	editor.Codes, err = db.Select[printCode](ctx, `SELECT id,code,name,active FROM print_codes WHERE active OR id=? ORDER BY code,id`, a.CodeID)
+	locale := adminaccess.Locale(ctx)
+	editor.Codes, err = db.Select[printCode](ctx, `SELECT id,code,`+shoplocale.Column("print_codes", "name", "name", locale)+` AS name,active FROM print_codes WHERE active OR id=? ORDER BY code,id`, a.CodeID)
 	if err != nil {
 		return editor, err
 	}
-	editor.Choices, err = db.Select[printChoice](ctx, `SELECT b.id,b.code_id,b.position_id,pos.name AS position,t.name AS technique,
+	editor.Choices, err = db.Select[printChoice](ctx, `SELECT b.id,b.code_id,b.position_id,`+shoplocale.Column("pos", "name", "pos.name", locale)+` AS position,`+shoplocale.Column("t", "name", "t.name", locale)+` AS technique,
  (NOT EXISTS (SELECT FROM print_tiers WHERE active) OR EXISTS (
    SELECT FROM print_tiers tier WHERE tier.active AND NOT EXISTS (
      SELECT FROM print_prices price WHERE price.combination_id=b.id AND price.tier_id=tier.id

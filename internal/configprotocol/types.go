@@ -123,6 +123,7 @@ type NativeExample struct {
 	Printed                *int64
 }
 type NativePage struct {
+	Phrases                                                                map[string]string `json:",omitempty"`
 	PriceDisplay                                                           string
 	GoodsNet                                                               int64
 	Step, Layout, Model, Image, AssetURL                                   string

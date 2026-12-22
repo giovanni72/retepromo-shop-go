@@ -851,6 +851,10 @@
   "Articles in draft": [
     "resources/js/pages/Admin/Orders/Editor.vue"
   ],
+  "Artwork and confirmation": [
+    "modules/product-configurator/rules/native.go",
+    "modules/product-configurator/ui/useConfiguratorSteps.ts"
+  ],
   "Artwork is required. Remove this configuration and add it again with the file.": [
     "support/cart/cart.go"
   ],
@@ -1704,6 +1708,9 @@
   "Choose images": [
     "resources/js/components/media/MediaPicker.vue"
   ],
+  "Choose one technique per position.": [
+    "modules/product-configurator/rules/native.go"
+  ],
   "Choose the list and press": [
     "modules/product-configurator/ui/Customizations.vue"
   ],
@@ -1861,6 +1868,10 @@
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Catalog/Colors.vue",
     "resources/js/pages/Admin/Catalog/Options.vue"
+  ],
+  "Colours and quantities": [
+    "modules/product-configurator/rules/native.go",
+    "modules/product-configurator/ui/useConfiguratorSteps.ts"
   ],
   "Columns": [
     "resources/js/pages/Admin/Catalog/Products.vue"
@@ -6564,7 +6575,8 @@
   ],
   "Positions": [
     "modules/product-configurator/ui/PrintDirectory.vue",
-    "resources/js/layouts/AdminLayout.vue"
+    "resources/js/layouts/AdminLayout.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Positions and printing techniques": [
     "modules/product-configurator/ui/PrintAssignment.vue",
@@ -6770,7 +6782,8 @@
     "modules/product-configurator/ui/Customizations.vue"
   ],
   "Print codes": [
-    "resources/js/layouts/AdminLayout.vue"
+    "resources/js/layouts/AdminLayout.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Print included": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
@@ -6820,6 +6833,9 @@
   ],
   "Printing on all pieces, included in the total": [
     "resources/js/components/orders/OrderItems.vue"
+  ],
+  "Printing unavailable for these quantities.": [
+    "modules/product-configurator/rules/native.go"
   ],
   "Privacy Policy": [
     "resources/js/components/admin/EmailTemplate.vue"
@@ -7633,6 +7649,9 @@
   ],
   "Review first steps": [
     "resources/js/components/admin/ShopWelcome.vue"
+  ],
+  "Review print techniques.": [
+    "modules/product-configurator/rules/native.go"
   ],
   "Revision": [
     "resources/js/components/admin/ShopContract.vue",
@@ -8870,6 +8889,10 @@
   "Supplier Code": [
     "resources/js/pages/Admin/Catalog/Colors.vue"
   ],
+  "Supply": [
+    "modules/product-configurator/rules/native.go",
+    "modules/product-configurator/ui/useConfiguratorSteps.ts"
+  ],
   "Supply type": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
   ],
@@ -9030,7 +9053,8 @@
   ],
   "Techniques": [
     "modules/product-configurator/ui/PrintDirectory.vue",
-    "resources/js/layouts/AdminLayout.vue"
+    "resources/js/layouts/AdminLayout.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Temporarily unavailable space. Try again shortly.": [
     "resources/js/components/dashboard/MediaSpace.vue"
@@ -11283,6 +11307,7 @@
     "handlers/shop/informationpages/pages.go",
     "handlers/shop/passwordresetlinks/passwordresetlinks.go",
     "handlers/shop/products/draft.go",
+    "handlers/shop/products/native.go",
     "handlers/shop/products/products.go",
     "handlers/shop/verification/verification.go",
     "mails/admin_password_reset.go",
@@ -11335,6 +11360,7 @@
     "support/checkout/quote.go",
     "support/checkout/statuses.go",
     "support/customerfields/policy.go",
+    "support/customization/labels.go",
     "support/documents/lines.go",
     "support/paymentgateways/paypal/orders.go",
     "support/paymentgateways/stripe/stripe.go",
@@ -11514,6 +11540,7 @@
     "support/checkout/online.go",
     "support/checkout/order.go",
     "support/checkout/receipts.go",
+    "support/customization/labels.go",
     "support/paymentgateways/stripe/stripe.go",
     "support/shoplocale/locale.go",
     "support/storecontent/identity.go",

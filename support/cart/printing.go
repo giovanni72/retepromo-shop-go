@@ -2,6 +2,7 @@ package cart
 
 import (
 	texts "app/resources/translations"
+	"app/support/customization"
 	"context"
 
 	protocol "app/internal/configprotocol"
@@ -12,8 +13,9 @@ import (
 
 type PrintChoice = protocol.PrintChoice
 type PrintLine struct {
-	SetupGross *int64 `json:"setup_gross,string,omitempty"`
-	Filename   string `json:"filename,omitempty"`
+	BaseTechnique, BasePosition string `json:"-"`
+	SetupGross                  *int64 `json:"setup_gross,string,omitempty"`
+	Filename                    string `json:"filename,omitempty"`
 	PrintChoice
 	Position  string `json:"position"`
 	Technique string `json:"technique"`
@@ -160,6 +162,30 @@ func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tar
 				line.printFee.Net += nets[j]
 				line.printFee.Tax += taxes[j]
 				line.printFee.Gross += gross
+			}
+		}
+	}
+	var ids []int64
+	for _, line := range lines {
+		if len(previous[line.ConfigurationID]) == 0 {
+			for _, v := range line.Prints {
+				ids = append(ids, v.CombinationID)
+			}
+		}
+	}
+	labels, err := customization.Labels(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, line := range lines {
+		if len(previous[line.ConfigurationID]) > 0 {
+			continue
+		}
+		for j := range line.Prints {
+			v := &line.Prints[j]
+			if l, ok := labels[v.CombinationID]; ok {
+				v.BaseTechnique, v.BasePosition = v.Technique, v.Position
+				v.Technique, v.Position = l.Technique, l.Position
 			}
 		}
 	}

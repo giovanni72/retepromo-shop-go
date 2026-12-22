@@ -45,6 +45,9 @@ type nativeView struct {
 }
 
 func (v nativeView) Text(it, en string) string {
+	if s := v.Phrases[en]; s != "" {
+		return s
+	}
 	if v.Locale == "en" {
 		return en
 	}

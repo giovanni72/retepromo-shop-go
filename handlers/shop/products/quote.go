@@ -75,6 +75,9 @@ func quoteExamples(ctx context.Context, promo catalog.Promotion, p product, vari
 	if err != nil {
 		return nil, err
 	}
+	if err := customization.Translate(ctx, &result); err != nil {
+		return nil, err
+	}
 	data := &configuratorData{Native: result.NativeSupported, QuantityLayout: settings.QuantityLayout, Minimum: result.Minimum, SampleSKU: sample.SKU, Examples: []priceExample{}}
 	if p.ManageStock {
 		data.InCartByVariant = inCart

@@ -88,6 +88,9 @@ func ServeConfigurator(ctx context.Context, socket, token, digest string, contra
 			_ = json.NewEncoder(w).Encode(result)
 		})
 	}
+	mux.HandleFunc("GET /languages", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"locales": []string{"it", "en", "fr", "de", "es"}, "dictionary": "configurator", "custom": true})
+	})
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { _ = json.NewEncoder(w).Encode(contract) })
 	mux.HandleFunc("GET /pilot.js", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(js) })
 	mux.HandleFunc("GET /pilot.css", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(css) })
@@ -253,6 +256,24 @@ func (c *ConfiguratorClient) RulesReady(ctx context.Context) error {
 }
 
 func (c *ConfiguratorClient) Evaluate(ctx context.Context, in p.Request) (p.Result, error) {
+	if in.Native != nil && len(in.Native.Phrases) > 0 {
+		// Older modules reject unknown fields. Only send the dictionary after negotiation.
+		body, err := c.get(ctx, "languages")
+		var support struct {
+			Locales    []string
+			Dictionary string
+			Custom     bool
+		}
+		if err == nil {
+			err = decodeJSON(body, 4096, &support)
+			body.Close()
+		}
+		if err != nil || support.Dictionary != "configurator" || !support.Custom {
+			page := *in.Native
+			page.Phrases = nil
+			in.Native = &page
+		}
+	}
 	data, err := json.Marshal(in)
 	if err != nil || len(data) > maxMessage {
 		return p.Result{}, ErrContract

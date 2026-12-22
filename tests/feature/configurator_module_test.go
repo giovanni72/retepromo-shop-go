@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"app/support/shoplocale"
 	"context"
 	"fmt"
 	"os"
@@ -150,6 +151,16 @@ func TestConfiguratorModuleMatchesCatalog(t *testing.T) {
 		codeID := catalogID(t, admin, "print_codes", "code", code)
 		admin.PutJSON(path, map[string]any{"code_id": codeID, "minimum": 3, "revision": admin.Get(path).Prop[int64]("revision")}).AssertRedirect(path)
 		c = compare()
+	}
+	calls.Store(0)
+	originalRevision := quote()
+	if _, err := db.Exec(ctx, `UPDATE print_types SET localized_text='{"fr":{"name":"Broderie"}}'`); err != nil {
+		t.Fatal(err)
+	}
+	admin.PutJSON(presentationPath+"/languages", map[string]any{"order": "it,en,fr", "primary": "it", "italian": true, "english": true, "revision": 0}).AssertRedirect(presentationPath)
+	shop.PostJSON("/fr"+product+"/quote", map[string]any{"lines": lines}).AssertOK().AssertJSONPath("options.0.technique", "Broderie").AssertJSONPath("revision", originalRevision)
+	if shoplocale.Current(ctx) != "it" {
+		t.Fatal("request locale leaked")
 	}
 	calls.Store(0)
 	nativeCalls.Store(0)

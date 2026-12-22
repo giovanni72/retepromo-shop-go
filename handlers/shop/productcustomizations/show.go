@@ -33,6 +33,9 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(503)
 	}
+	if err := customization.Translate(r, &result); err != nil {
+		return web.Fail(err)
+	}
 	minimum, offers := result.Minimum, result.Offers
 	settings, err := fiscal.Load(r)
 	if err != nil {
