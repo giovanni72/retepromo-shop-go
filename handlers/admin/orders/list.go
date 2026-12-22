@@ -259,10 +259,13 @@ func readOrderArchive(ctx context.Context, f orderFilters, page pagination.Page)
 	})
 }
 
+// Orders placed while mockups were disabled have no proposal row.
+const currentMockupState = "COALESCE((SELECT state FROM order_mockups WHERE order_id=shop_orders.id AND revision=shop_orders.commercial_revision), 'none')"
+
 func (f orderFilters) orders() *db.Query {
 	query := checkout.WorkOrders(checkout.Orders, f.Work)
 	if f.Mockup != "" {
-		query = query.WhereRaw("EXISTS (SELECT 1 FROM order_mockups WHERE order_id=shop_orders.id AND revision=shop_orders.commercial_revision AND state=?)", f.Mockup)
+		query = query.WhereRaw(currentMockupState+" = ?", f.Mockup)
 	}
 	if f.Search != "" {
 		query = checkout.OrderByReference(query, f.Search)
@@ -311,7 +314,7 @@ func (f orderFilters) pageRows(ctx context.Context, query *db.Query, page pagina
             WHEN guest_token IS NOT NULL THEN 'guest'
             ELSE 'unlinked' END AS account_type`)
 	if f.mockupEnabled {
-		query = query.SelectRaw("(SELECT state FROM order_mockups WHERE order_id=shop_orders.id AND revision=shop_orders.commercial_revision) AS mockup_state")
+		query = query.SelectRaw(currentMockupState + " AS mockup_state")
 	}
 	for _, column := range orderSorts[f.Sort] {
 		query = query.OrderByRaw(column + " " + f.Direction + " NULLS LAST")

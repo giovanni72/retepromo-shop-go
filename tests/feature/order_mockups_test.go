@@ -201,6 +201,8 @@ func TestOrderMockupReview(t *testing.T) {
 	admin.AssertDatabaseCount("order_mockups", 2)
 	toggle(true)
 	admin.Get(paused).AssertOK().AssertProp("mockup", nil)
+	admin.Get("/admin/orders?mockup=none").AssertOK().AssertProp("orders.total", 2).
+		AssertProp("orders.data.0.mockup_state", "none").AssertProp("orders.data.1.mockup_state", "none")
 	state("awaiting_confirmation")
 	shop.Get(download).AssertOK()
 	pending := db.Table("order_mockups").WhereEq("state", "awaiting_confirmation")

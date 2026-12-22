@@ -115,27 +115,25 @@ const comparisons = [
     { value: 'gt', label: 'Maggiore di' },
     { value: 'lt', label: 'Minore di' },
 ];
-const columns: ReadonlyArray<{ key: Sort; field: keyof Entry; label: string }> = [
-    { key: 'reference', field: 'reference', label: 'Riferimento' },
-    { key: 'created', field: 'created_at', label: 'Data' },
-    { key: 'customer', field: 'customer_name', label: 'Cliente' },
-    { key: 'state', field: 'status', label: 'Stato ordine' },
-    { key: 'payment', field: 'payment_status', label: 'Pagamento' },
+function sortableColumn(key: keyof Entry, label: string, sort: Sort): DataTableColumn<Entry> {
+    return {
+        key,
+        label,
+        rowHeader: sort === 'reference',
+        align: sort === 'total' ? 'right' : 'left',
+        sort: { href: sortHref(sort), direction: sortDirection(sort) },
+    };
+}
 
-    { key: 'total', field: 'gross_cents', label: 'Totale' },
-];
-
+const showMockups = computed(() => props.mockupEnabled && !!modulePage.props.configuratorViews);
 const tableColumns = computed<DataTableColumn<Entry>[]>(() => [
-    ...columns.map((column): DataTableColumn<Entry> => ({
-        key: column.field,
-        label: column.label,
-        rowHeader: column.key === 'reference',
-        align: column.key === 'total' ? 'right' : 'left',
-        sort: { href: sortHref(column.key), direction: sortDirection(column.key) },
-    })),
-    ...(props.mockupEnabled && modulePage.props.configuratorViews
-        ? [{ key: 'mockup_state' as const, label: 'Mockup' }]
-        : []),
+    sortableColumn('reference', 'Riferimento', 'reference'),
+    sortableColumn('created_at', 'Data', 'created'),
+    sortableColumn('customer_name', 'Cliente', 'customer'),
+    sortableColumn('status', 'Stato ordine', 'state'),
+    sortableColumn('payment_status', 'Pagamento', 'payment'),
+    ...(showMockups.value ? [{ key: 'mockup_state' as const, label: 'Stato mockup' }] : []),
+    sortableColumn('gross_cents', 'Totale', 'total'),
 ]);
 
 function applyFilters(event: SubmitEvent) {
@@ -160,11 +158,13 @@ function sortDirection(column: Sort) {
     if (props.filters.sort !== column) return undefined;
     return props.filters.dir === 'asc' ? 'ascending' : 'descending';
 }
-const tones = {
-    to_prepare: 'bg-amber-100 text-amber-900',
-    revision: 'bg-red-100 text-red-900',
-    awaiting_confirmation: 'bg-blue-100 text-blue-900',
-    confirmed: 'bg-emerald-100 text-emerald-900',
+const mockupStatusLabels = { ...mockupLabels, none: 'Nessun mockup' };
+const mockupTones: Record<Mockup['state'], string> = {
+    none: 'bg-zinc-100 text-zinc-700 ring-zinc-500/20',
+    to_prepare: 'bg-red-100 text-red-900 ring-red-600/20',
+    revision: 'bg-orange-100 text-orange-900 ring-orange-600/25',
+    awaiting_confirmation: 'bg-blue-100 text-blue-900 ring-blue-600/20',
+    confirmed: 'bg-emerald-100 text-emerald-900 ring-emerald-600/20',
 };
 const dialog = ref<InstanceType<typeof OrderStatusDialog>>();
 const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'payments.refund');
@@ -249,11 +249,11 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 :error="filterIssues.payment?.[0]"
             />
             <FormSelect
-                v-if="mockupEnabled && modulePage.props.configuratorViews"
+                v-if="showMockups"
                 id="order-mockup"
                 name="mockup"
                 label="Stato mockup"
-                :options="[all, ...Object.entries(mockupLabels).map(([value, label]) => ({ value, label }))]"
+                :options="[all, ...Object.entries(mockupStatusLabels).map(([value, label]) => ({ value, label }))]"
                 v-model="mockupStatus"
                 :error="filterIssues.mockup?.[0]"
             />
@@ -350,15 +350,14 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 /><span v-if="canChange">▾</span>
             </button>
         </template>
-        <template #cell-mockup_state="{ row: order }"
-            ><span
-                v-if="order.mockup_state && order.mockup_state !== 'none'"
-                class="rounded-md px-2 py-1 text-xs font-medium"
-                :class="tones[order.mockup_state]"
-                >{{ mockupLabels[order.mockup_state] }}</span
-            ><span v-else>—</span></template
-        >
         <template #cell-payment_status="{ row: order }">{{ adminPaymentLabel(order, order.payment_kind) }}</template>
+        <template #cell-mockup_state="{ row: order }">
+            <span
+                class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset"
+                :class="mockupTones[order.mockup_state ?? 'none']"
+                >{{ mockupStatusLabels[order.mockup_state ?? 'none'] }}</span
+            >
+        </template>
         <template #cell-gross_cents="{ row: order }">
             {{ minorMoney(order.gross_cents, order.currency) }}
         </template>
