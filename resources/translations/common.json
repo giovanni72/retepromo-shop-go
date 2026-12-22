@@ -1,0 +1,14 @@
+{
+    ":count products": {
+        "en": {
+            "one": ":count product",
+            "other": ":count products"
+        },
+        "it": {
+            "one": ":count prodotto",
+            "other": ":count prodotti"
+        }
+    },
+    "Save changes": "Salva modifiche",
+    "Welcome, :name!": "Ciao, :name!"
+}

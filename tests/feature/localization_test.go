@@ -80,3 +80,21 @@ func TestActivationResendValidationLanguage(t *testing.T) {
 		shop.PostJSON(item.path, map[string]string{"email": "invalid"}).AssertUnprocessable().AssertJSONPath("errors.email.0", item.invalid)
 	}
 }
+
+func TestSharedTranslationCatalog(t *testing.T) {
+	ctx := tests.New(t).Context()
+	for _, tc := range []struct{ locale, greeting, singular, plural, login string }{
+		{"it", "Ciao, Ada!", "1 prodotto", "2 prodotti", "Accedi"},
+		{"en", "Welcome, Ada!", "1 product", "2 products", "Sign in"},
+	} {
+		localized := lang.WithLocale(ctx, tc.locale)
+		if lang.Get(localized, "Welcome, :name!", "name", "Ada") != tc.greeting || lang.Get(localized, "Sign in") != tc.login {
+			t.Errorf("wrong shared messages for %s", tc.locale)
+		}
+		for count, want := range map[int]string{1: tc.singular, 2: tc.plural} {
+			if got := lang.Choice(localized, count, ":count product", ":count products"); got != want {
+				t.Errorf("%s: got %q, want %q", tc.locale, got, want)
+			}
+		}
+	}
+}

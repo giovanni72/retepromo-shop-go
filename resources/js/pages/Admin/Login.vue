@@ -4,22 +4,23 @@ import { Head, Link } from '@inertiajs/vue3';
 import AuthForm from '../../components/AuthForm.vue';
 import Button from '../../components/Button.vue';
 import FormInput from '../../components/FormInput.vue';
+import loginMessages from '../../../translations/login.json';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
 
 defineProps<{ csrfToken: string; oldEmail: string }>();
-const { t } = useAdminLanguage();
+const { t } = useAdminLanguage(loginMessages);
 </script>
 
 <template>
-    <Head :title="t('Accesso amministrazione', 'Admin sign-in')" />
+    <Head :title="t('Admin sign-in')" />
 
     <AdminAuthLayout
         access-target="login"
         :csrf-token="csrfToken"
-        :title="t('Accedi al pannello', 'Sign in to the admin panel')"
-        :description="t('Usa il tuo account amministratore.', 'Use your administrator account.')"
-        :return-link="{ label: t('Torna al sito', 'Back to the store'), href: '/', icon: 'home' }"
+        :title="t('Sign in to the admin panel')"
+        :description="t('Use your administrator account.')"
+        :return-link="{ label: t('Back to the store'), href: '/', icon: 'home' }"
     >
         <AuthForm
             action="/admin/login"
@@ -51,13 +52,13 @@ const { t } = useAdminLanguage();
             >
                 <template #action>
                     <Link href="/admin/forgot-password" class="text-sm font-medium text-mare-800 hover:underline">
-                        {{ t('Password dimenticata?', 'Forgot your password?') }}
+                        {{ t('Forgot your password?') }}
                     </Link>
                 </template>
             </FormInput>
 
             <Button type="submit" icon="login" :disabled="processing" :aria-busy="processing">
-                {{ processing ? t('Accesso in corso…', 'Signing in…') : t('Accedi', 'Sign in') }}
+                {{ processing ? t('Signing in…') : t('Sign in') }}
             </Button>
         </AuthForm>
     </AdminAuthLayout>

@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { translator, type Dictionary } from './translator';
 
 export type StoreLocale = 'it' | 'en';
 export type StoreLanguages = { primary: StoreLocale; italian: boolean; english: boolean; revision: number };
@@ -9,7 +10,7 @@ export function withoutLanguage(path: string) {
     return local.startsWith('/') ? local : '/' + local;
 }
 
-export function useStoreLanguage() {
+export function useStoreLanguage<A extends Dictionary = Record<never, never>>(area?: A) {
     const page = usePage();
     const locale = computed(() => page.props.storeLocale ?? 'it');
     const policy = computed<StoreLanguages>(
@@ -20,7 +21,7 @@ export function useStoreLanguage() {
         ...(policy.value.italian ? ['it' as const] : []),
         ...(policy.value.english ? ['en' as const] : []),
     ]);
-    const text = (italian: string, english: string) => (locale.value === 'en' ? english : italian);
+    const { text, choice } = translator(() => locale.value, area);
     const path = (value: string, language = locale.value) => {
         const local = withoutLanguage(value);
         const code = enabled.value.includes(language) ? language : primary.value;
@@ -36,5 +37,5 @@ export function useStoreLanguage() {
             ? path(href)
             : href;
     };
-    return { locale, primary, enabled, text, path, bannerPath };
+    return { locale, primary, enabled, text, choice, path, bannerPath };
 }

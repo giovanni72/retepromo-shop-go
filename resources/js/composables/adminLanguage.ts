@@ -1,9 +1,10 @@
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { translator, type Dictionary } from './translator';
 
-export function useAdminLanguage() {
+export function useAdminLanguage<A extends Dictionary = Record<never, never>>(area?: A) {
     const page = usePage();
     const locale = computed(() => page.props.adminLocale ?? 'it');
-    const t = (italian: string, english: string) => (locale.value === 'en' ? english : italian);
-    return { locale, t };
+    const { text, choice } = translator(() => locale.value, area);
+    return { locale, t: text, choice };
 }

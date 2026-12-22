@@ -39,3 +39,35 @@ Il catalogo italiano include i 152 messaggi pubblicati con `go run . lang:publis
 L’accesso cliente e amministratore, il recupero assistito, la registrazione, la verifica e il cambio credenziali usano il dizionario. Il reinvio di attivazione ora traduce anche email assente o non valida. Un modulo Inertia scaduto riceve un redirect 303 con messaggio nella lingua della vetrina o del cookie amministrativo, disponibile prima della sessione autenticata. Senza Inertia permane il 403.
 
 Per il collaudo aggiungere al filtro di fase 1 i casi ActivationResend, ExpiredInertia, AdminAccount, Assisted e CustomerChanges. Verificare che Precognition non crei utenti e che gli errori rimangano associati ai campi originali. I testi dei template email e i contenuti del negozio sono indipendenti.
+
+## Fase 4 — Dizionari condivisi
+
+Modificare i JSON in `resources/translations/`. Ogni chiave è il testo inglese, il valore è il testo italiano. Per un plurale usare la chiave inglese plurale e le forme one e other di entrambe le lingue, come in common.json. Il catalogo iniziale comprende 226 voci per lingua. common raccoglie i testi comuni, login i due accessi, account e validation i messaggi del backend. Non inserire dati dei negozi nei file distribuiti.
+
+```sh
+npm run translations
+npm run check
+npm run types:check
+python3 -B scripts/test_translations.py
+node --test tests/*.test.mjs
+npm run build:ssr
+go test ./...
+```
+
+La generazione usa Python 3 senza dipendenze esterne. Salvare su Git anche lang/it.json e lang/en.json generati, incorporati da Go. Le build client e SSR li aggiornano prima di Vite. Con il solo backend o in sviluppo, rigenerare e riavviare Go quando si modificano i dizionari. Dopo un aggiornamento Laravel eseguire lang:publish it su un checkout pulito e trasferire le nuove chiavi nelle sorgenti di area prima di rigenerare.
+
+Il controllo translations:check verifica allineamento, duplicati anche tra aree, traduzioni vuote, segnaposto, plurali e chiavi letterali delle chiamate lang.Get nelle cartelle bootstrap, handlers, support e mails. Restano da esaminare manualmente chiavi dinamiche e stringhe precedenti a due argomenti. Il controllo dei tipi Vue verifica le chiavi del dizionario importato.
+
+Vue importa common e solo le aree richieste dal componente. Le due pagine di login passano loginMessages a useAdminLanguage o useStoreLanguage. Il traduttore legge la lingua reattiva per ogni chiamata, senza stato SSR globale o nuovi dati Inertia. Esempi con il composable vetrina:
+
+```ts
+const { text, choice } = useStoreLanguage(loginMessages);
+text('Sign in');
+text('Welcome, :name!', { name: 'Ada' });
+choice(':count products', 2);
+text('Consegna', 'Shipping');
+```
+
+Usare parametri con nomi identici e nella stessa grafia in entrambi i testi. Per Go usare lang.Get e lang.Choice. Il supporto Vue copre i conteggi interi non negativi IT/EN. Il vecchio formato resta valido anche quando due contesti usano la stessa frase inglese. I moduli autonomi conservano i propri asset.
+
+Dimensioni locali dopo la build SSR con du -sk, 2824 KiB per public/build e 15856 KiB per bootstrap/ssr. I test Vue verificano cambio lingua, compatibilità, interpolazione e rendering concorrente. Ripetere sulla preview le richieste alla home e ai login con verifica della lingua e degli asset caricati.

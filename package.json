@@ -7,12 +7,14 @@
         "dev:queue": "nodemon --quiet --watch . --watch .env --ext go,mod,sum,env --delay 300ms --signal SIGTERM --exec \"go run . queue:work --queue=default,koala --concurrency=3\"",
         "dev:schedule": "nodemon --quiet --watch . --watch .env --ext go,mod,sum,env --delay 300ms --signal SIGTERM --exec \"go run . schedule:work\"",
         "dev:vite": "vp dev",
-        "build": "vp build",
+        "translations": "python3 scripts/translations.py",
+        "translations:check": "python3 scripts/translations.py --check",
+        "build": "npm run translations && vp build",
         "build:configurator": "vp build --config modules/product-configurator/vite.config.ts && if [ \"$PILOT_ONLY\" != true ]; then vp build --config modules/product-configurator/vite.config.ts --mode admin; fi",
-        "build:ssr": "vp build && vp build --ssr",
+        "build:ssr": "npm run translations && vp build && vp build --ssr",
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "vue-tsc --noEmit",
-        "check": "vp check",
+        "check": "npm run translations:check && vp check",
         "check:fix": "vp check --fix"
     },
     "dependencies": {

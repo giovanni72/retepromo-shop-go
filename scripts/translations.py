@@ -1,0 +1,78 @@
+"""Compile area dictionaries for the Laravel Go binary. English keys are the source text."""
+import argparse
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def unique(pairs):
+    values = {}
+    for key, value in pairs:
+        if key in values:
+            raise ValueError(f"Chiave duplicata: {key}")
+        values[key] = value
+    return values
+
+
+def placeholders(text):
+    return sorted(re.findall(r":[A-Za-z_][A-Za-z_0-9]*", text))
+
+
+def catalogs(source):
+    result = {"it": {}, "en": {}}
+    for path in sorted(source.glob("*.json")):
+        messages = json.loads(path.read_text(encoding="utf8"), object_pairs_hook=unique)
+        for key, entry in messages.items():
+            if not key.strip() or key in result["it"]:
+                raise ValueError(f"{path}: chiave vuota o già definita: {key}")
+            plural = isinstance(entry, dict)
+            if plural and (set(entry) != set(result) or ":count" not in placeholders(key)):
+                raise ValueError(f"{path}: plurale incompleto: {key}")
+            for locale, messages_out in result.items():
+                if plural:
+                    value = entry[locale]
+                    if not isinstance(value, dict) or set(value) != {"one", "other"}:
+                        raise ValueError(f"{path}: forme mancanti per {locale}: {key}")
+                else:
+                    value = entry if locale == "it" else key
+                for text in value.values() if plural else [value]:
+                    if not isinstance(text, str) or not text.strip() or placeholders(text) != placeholders(key):
+                        raise ValueError(f"{path}: testo o parametri non validi per {locale}: {key}")
+                messages_out[key] = value
+    if not result["it"]:
+        raise ValueError("Dizionari assenti")
+    return result
+
+
+def check_handlers(messages):
+    # Direct literal calls in HTTP handlers are the application translation boundary.
+    lookup = re.compile(r'\blang\.Get\(\s*[^,]+,\s*("(?:[^"\\]|\\.)*")')
+    for folder in ("bootstrap", "handlers", "support", "mails"):
+        for path in (ROOT / folder).rglob("*.go"):
+            if path.name.endswith("_test.go"):
+                continue
+            for match in lookup.finditer(path.read_text(encoding="utf8")):
+                key = json.loads(match[1])
+                if key not in messages:
+                    raise ValueError(f"{path}: traduzione assente: {key}")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    messages = catalogs(ROOT / "resources/translations")
+    check_handlers(messages["it"])
+    for locale, data in messages.items():
+        target = ROOT / "lang" / f"{locale}.json"
+        if target.exists() and json.loads(target.read_text(encoding="utf8"), object_pairs_hook=unique) == data:
+            continue
+        if args.check:
+            raise SystemExit(f"{target} non aggiornato. Eseguire npm run translations")
+        target.write_text(json.dumps(data, ensure_ascii=False, sort_keys=True, indent=4) + "\n", encoding="utf8")
+
+
+if __name__ == "__main__":
+    main()
