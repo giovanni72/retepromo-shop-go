@@ -96,7 +96,8 @@ try {
                 'overflow ' + width,
             );
         await page.goto('https://shop.test/admin/plans');
-        await click(/^Pro ·/);
+        await checkWidth();
+        await click('Usa modello Pro');
         await checkWidth();
         await click('Prezzi e prova');
         await page.getByLabel('Canone mensile').fill('119.50');
@@ -119,25 +120,36 @@ try {
         await page.getByText(/Aggiornamento del sito pubblico in attesa/).waitFor();
         await click('Duplica');
         assert.equal(await page.getByLabel('Codice univoco').inputValue(), '');
-        await click('Torna al listino');
+        await click('Apri Pro · pro');
         await click('Storico');
         await page.locator('summary').filter({ hasText: 'Versione 1' }).click();
         await checkWidth();
-        await click('Torna al listino');
         await click('Impostazioni');
         await page.getByLabel('Piano predefinito').selectOption('1');
         await page.getByLabel('Password del centrale').fill('test');
         await click('Salva impostazioni');
-        await page.getByText('Impostazioni salvate.').waitFor();
+        await page.getByText('Impostazioni salvate.', { exact: true }).waitFor();
         assert.equal(posts[2].settings.defaultPlan, 1);
+        await click('Apri Pro · pro');
+        await checkWidth();
         await click('Archivia');
         await page.getByLabel('Password del centrale').fill('test');
         await click('Conferma archiviazione');
-        await page.getByText('Piano archiviato.').waitFor();
+        await page.getByText('Piano archiviato.', { exact: true }).waitFor();
         assert.deepEqual(
             posts.map((p) => p.action),
             ['draft', 'publish', 'settings', 'archive'],
         );
+        if (width === 1440) {
+            const sidebar = page.locator('aside.admin-sidebar-surface');
+            await click('Nascondi menu');
+            await sidebar.waitFor({ state: 'hidden' });
+            await page.reload();
+            await page.getByRole('button', { name: 'Apri menu' }).waitFor();
+            await sidebar.waitFor({ state: 'hidden' });
+            await click('Apri menu');
+            await sidebar.waitFor();
+        }
         assert.deepEqual(errors, []);
         await page.close();
         console.log('Piani verificati a', width);

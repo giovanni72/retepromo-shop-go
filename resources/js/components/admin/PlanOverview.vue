@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import {
+    planFilters,
+    planIssues,
+    price,
+    shownDraft,
+    type Draft,
+    type Plan,
+    type PlanFilter,
+} from '../../composables/subscriptionPlans';
+import Button from '../Button.vue';
+import PropertyGroup from '../PropertyGroup.vue';
+import PropertyRow from '../PropertyRow.vue';
+
+const props = defineProps<{
+    plans: Plan[];
+    visible: Plan[];
+    templates: Record<string, Draft>;
+    labels: Record<string, string>;
+    available: Record<string, boolean>;
+}>();
+const emit = defineEmits<{ open: [plan: Plan]; template: [key: string]; filter: [value: PlanFilter] }>();
+
+const tiles = computed(() =>
+    (
+        [
+            ['active', 'In gestione'],
+            ['published', 'Pubblicati'],
+            ['draft', 'Con bozza'],
+            ['archived', 'Archiviati'],
+        ] as const
+    ).map(([filter, label]) => ({ filter, label, value: props.plans.filter(planFilters[filter]).length })),
+);
+const tones = { error: 'text-red-700', warning: 'text-amber-800', info: 'text-mare-800', ok: '' };
+
+function state(plan: Plan) {
+    if (!plan.current) return 'Mai pubblicato';
+    return 'Versione ' + plan.published + ' · ' + (plan.current.visible ? 'Pubblico' : 'Privato');
+}
+</script>
+
+<template>
+    <div class="pb-6">
+        <h2 class="sr-only">Panoramica</h2>
+        <div class="grid grid-cols-2 gap-px border-b border-zinc-300 bg-zinc-200 xl:grid-cols-4">
+            <button
+                v-for="tile in tiles"
+                :key="tile.filter"
+                type="button"
+                class="flex items-baseline gap-2 bg-white px-4 py-3 text-left hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mare-600"
+                @click="emit('filter', tile.filter)"
+            >
+                <span class="font-mono text-lg font-semibold text-zinc-950 tabular-nums">{{ tile.value }}</span>
+                <span class="text-zinc-700">{{ tile.label }}</span>
+            </button>
+        </div>
+
+        <PropertyGroup title="Piani">
+            <PropertyRow v-for="plan in visible" :key="plan.id" :label="shownDraft(plan).terms.name">
+                {{ price(shownDraft(plan).terms.rates.monthly) }} al mese ·
+                {{ price(shownDraft(plan).terms.rates.annual) }} all’anno
+                <p class="font-sans text-zinc-600">{{ state(plan) }}</p>
+                <p
+                    v-for="issue in planIssues(plan, labels, available)"
+                    :key="issue.text"
+                    class="font-sans"
+                    :class="tones[issue.tone]"
+                >
+                    {{ issue.text }}
+                </p>
+                <template #actions>
+                    <Button
+                        size="sm"
+                        variant="secondary"
+                        :aria-label="'Apri piano ' + plan.code"
+                        @click="emit('open', plan)"
+                        >Apri</Button
+                    >
+                </template>
+            </PropertyRow>
+        </PropertyGroup>
+        <p v-if="!visible.length" class="px-4 text-zinc-600">
+            {{ plans.length ? 'Nessun piano corrisponde ai filtri.' : 'Il listino è vuoto.' }}
+        </p>
+
+        <PropertyGroup title="Modelli di partenza">
+            <PropertyRow v-for="(draft, key) in templates" :key="key" :label="draft.terms.name">
+                {{ price(draft.terms.rates.monthly) }} al mese
+                <template #actions>
+                    <Button
+                        size="sm"
+                        variant="secondary"
+                        :aria-label="'Usa modello ' + draft.terms.name"
+                        @click="emit('template', key)"
+                        >Usa modello</Button
+                    >
+                </template>
+            </PropertyRow>
+        </PropertyGroup>
+    </div>
+</template>

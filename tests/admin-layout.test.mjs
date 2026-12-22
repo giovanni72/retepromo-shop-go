@@ -20,7 +20,7 @@ const moduleViews = ['Catalog/Customizations', 'Catalog/ProductCustomizations'];
 // Partials rendered inside another admin page.
 const partials = ['Taxes/TaxNav', 'Taxes/Zones', 'Taxes/Coverage'];
 // Full-height consoles carry their title in their own toolbar.
-const consoles = ['Shops'];
+const consoles = ['Plans', 'Shops'];
 
 function vueFiles(dir) {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
