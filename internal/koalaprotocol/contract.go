@@ -144,3 +144,16 @@ func ValidPath(value string) bool {
 	}
 	return true
 }
+
+type Language struct {
+	ID   int64  `json:"id"`
+	Code string `json:"code"`
+}
+type ProductText struct {
+	ID int64
+	Translation
+}
+type TextConnector interface {
+	Languages(context.Context, Database) ([]Language, error)
+	Texts(context.Context, Database, int64, int64) ([]ProductText, error)
+}

@@ -116,13 +116,14 @@ type paymentResponse struct {
 }
 
 type PaymentClient struct {
-	eventAt        atomic.Int64
-	tenantSocket   string
-	packageBlocked atomic.Bool
-	token          string
-	expect         Health
-	client         *http.Client
-	checkoutLocale atomic.Bool
+	eventAt         atomic.Int64
+	tenantSocket    string
+	packageBlocked  atomic.Bool
+	token           string
+	expect          Health
+	client          *http.Client
+	checkoutLocale  atomic.Bool
+	extendedLocales atomic.Bool
 }
 
 func NewPaymentClient(root string, entry Entry) (*PaymentClient, error) {
@@ -165,7 +166,8 @@ func (c *PaymentClient) SupportsCurrency(currency string) bool {
 	return c.expect.Policy.amountRange(currency).Valid()
 }
 
-func (c *PaymentClient) SupportsCheckoutLocale() bool { return c.checkoutLocale.Load() }
+func (c *PaymentClient) SupportsExtendedLocales() bool { return c.extendedLocales.Load() }
+func (c *PaymentClient) SupportsCheckoutLocale() bool  { return c.checkoutLocale.Load() }
 
 func (c *PaymentClient) AllowsReturnURL(raw string) bool {
 	origin, err := url.Parse(raw)
@@ -183,9 +185,11 @@ func (c *PaymentClient) Ready(ctx context.Context) error {
 	var health Health
 	headers, err := c.call(ctx, http.MethodGet, "/health", nil, &health)
 	if err != nil || !reflect.DeepEqual(health, c.expect) {
+		c.extendedLocales.Store(false)
 		c.checkoutLocale.Store(false)
 		return ErrUnavailable
 	}
+	c.extendedLocales.Store(headers.Get("X-RetePromo-Extra-Locales") == "fr,de,es")
 	c.checkoutLocale.Store(headers.Get(checkoutLocaleHeader) == "1")
 	return nil
 }

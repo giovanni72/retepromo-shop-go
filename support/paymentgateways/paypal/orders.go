@@ -54,7 +54,14 @@ func (g *Gateway) Create(ctx context.Context, c pg.Charge) (pg.Session, error) {
 		return pg.Session{}, invalid
 	}
 	locale := "it-IT"
-	if c.Locale == "en" {
+	switch c.Locale {
+	case "fr":
+		locale = "fr-FR"
+	case "de":
+		locale = "de-DE"
+	case "es":
+		locale = "es-ES"
+	case "en":
 		locale = "en-US"
 	}
 	exp := object{"return_url": c.ReturnURL, "cancel_url": c.ReturnURL, "locale": locale, "user_action": "PAY_NOW", "shipping_preference": "NO_SHIPPING"}

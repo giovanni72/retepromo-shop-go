@@ -140,6 +140,16 @@ func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 	admin.Get(batch).AssertProp("job.state", "completed").AssertProp("job.source_pending", false).
 		AssertProp("totals.imported", 22).AssertProp("totals.failed", 1).AssertProp("totals.pending", 0)
 	id := catalogID(t, admin, "catalog_products", "model", "K-SINGLE")
+	admin.Get(path+"/languages").AssertOK().AssertJSONPath("languages.0.code", "fr-fr")
+	textInput := map[string]any{"language": 3, "locale": "fr", "cursor": 0, "revision": 3}
+	admin.PostJSON(path+"/texts", textInput).AssertOK().AssertJSONPath("updated", 1)
+	admin.AssertDatabaseHas("catalog_products_translations", db.Values{"entity_id": id, "locale": "fr", "name": "Veste"})
+	admin.PostJSON(path+"/texts", textInput).AssertOK().AssertJSONPath("updated", 0)
+	if _, err = db.Table("catalog_products_translations").WhereEq("entity_id", id).WhereEq("locale", "fr").Update(shop.Context(), db.Values{"name": "Locale"}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(path+"/texts", textInput).AssertOK().AssertJSONPath("updated", 0)
+	admin.AssertDatabaseHas("catalog_products_translations", db.Values{"entity_id": id, "locale": "fr", "name": "Locale"})
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "name": "Giacca & dettagli", "status": "draft", "brand_id": localBrand, "minimum_quantity": 2, "packs": 3})
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"product_id": id, "sku": "K-SINGLE", "price_cents": 610, "stock": 7, "active": true})
 	admin.AssertDatabaseHas("catalog_brand_colors", db.Values{"brand_id": localBrand, "code": "R1"})

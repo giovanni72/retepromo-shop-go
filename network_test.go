@@ -1193,9 +1193,12 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000155_customer_languages",
 		"2026_12_22_000156_email_languages",
 		"2026_12_22_000157_print_languages",
+		"2026_12_22_000158_provider_languages",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TABLE koala_translation_baselines;
+ALTER TABLE shop_payment_attempts DROP CONSTRAINT shop_payment_checkout_locale, ADD CONSTRAINT shop_payment_checkout_locale CHECK(checkout_locale IN ('','it','en'));
 ALTER TABLE print_types DROP COLUMN localized_text;
 ALTER TABLE print_positions DROP COLUMN localized_text;
 ALTER TABLE print_codes DROP COLUMN localized_text;

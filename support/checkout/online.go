@@ -95,7 +95,8 @@ func reserveOnlinePayment(ctx context.Context, order Order, guest bool) error {
 	// An existing attempt must keep the original provider parameters on retries.
 	var checkoutLocale string
 	if localized, ok := gateway.(paymentgateways.CheckoutLocaleSupport); ok && localized.SupportsCheckoutLocale() {
-		checkoutLocale = shoplocale.Base(snapshot.CustomerLocale("it"))
+		code := snapshot.CustomerLocale("it")
+		checkoutLocale = paymentgateways.ProviderLocale(gateway, code, shoplocale.For(ctx).Definitions()[code].Fallback)
 	}
 	return PaymentAttempts.Insert(ctx, db.Values{"order_id": order.ID, "provider_id": snapshot.Payment.ProviderID, "provider_scope": gateway.Scope(),
 		"reference": "retepromo-" + rand.Text(), "return_url": origin + shoplocale.For(ctx).Path(snapshot.Locale, path+order.Reference), "label": label + " " + order.Reference,

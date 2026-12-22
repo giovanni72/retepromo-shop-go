@@ -49,8 +49,9 @@ func New(mode, merchant, client, secret, webhook string) *Gateway {
 	}
 	return g
 }
-func (g *Gateway) Scope() string                { return g.merchant + ":" + g.mode }
-func (g *Gateway) SupportsCheckoutLocale() bool { return true }
+func (g *Gateway) Scope() string                 { return g.merchant + ":" + g.mode }
+func (g *Gateway) SupportsExtendedLocales() bool { return true }
+func (g *Gateway) SupportsCheckoutLocale() bool  { return true }
 func AmountLimits() map[string]pg.AmountRange {
 	m := map[string]pg.AmountRange{}
 	for _, c := range strings.Fields("AUD CAD CHF CZK DKK EUR GBP NOK NZD PLN SEK USD") {

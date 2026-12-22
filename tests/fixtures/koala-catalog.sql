@@ -7,7 +7,7 @@ CREATE TABLE ko_product_configurable(product_configurable_id BIGINT PRIMARY KEY,
 INSERT INTO ko_language VALUES (91,'it-IT'),(12,'en_GB'),(3,'fr-fr');
 INSERT INTO ko_manufacturer VALUES (1,'Marchio sorgente'),(2,'Altro marchio');
 INSERT INTO ko_product VALUES (1,1,'K-SINGLE','K-SINGLE',4.9960,0,2,3,'configurable'),(2,1,'K-BUNDLE','K-BUNDLE',5.0000,1,1,1,'bundle'),(900,2,'K-OTHER','K-OTHER',1.0000,1,1,1,'simple');
-INSERT INTO ko_product_description VALUES (1,91,'Giacca &amp; dettagli','&lt;table&gt;&lt;tr&gt;&lt;td&gt;50&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;script&gt;evil()&lt;/script&gt;&lt;img src="https://source.example/a.jpg"&gt;'),(1,12,'Jacket','Note in English'),(2,91,'Kit prodotto',''),(900,91,'Non importare','');
+INSERT INTO ko_product_description VALUES (1,91,'Giacca &amp; dettagli','&lt;table&gt;&lt;tr&gt;&lt;td&gt;50&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;script&gt;evil()&lt;/script&gt;&lt;img src="https://source.example/a.jpg"&gt;'),(1,12,'Jacket','Note in English'),(1,3,'Veste','Fiche en français'),(2,91,'Kit prodotto',''),(900,91,'Non importare','');
 INSERT INTO ko_product_configurable VALUES (1,1,'K-SINGLE','Rosso','S',4.9960,7,1);
 
 INSERT INTO ko_product VALUES

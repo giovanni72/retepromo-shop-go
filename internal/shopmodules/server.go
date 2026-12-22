@@ -78,6 +78,9 @@ func paymentHandler(token string, health Health, gateway paymentgateways.Gateway
 		w.Header().Set("Content-Type", "application/json")
 		if supportsCheckoutLocale {
 			w.Header().Set(checkoutLocaleHeader, "1")
+			if ext, ok := gateway.(paymentgateways.ExtendedLocales); ok && ext.SupportsExtendedLocales() {
+				w.Header().Set("X-RetePromo-Extra-Locales", "fr,de,es")
+			}
 		}
 		_ = json.NewEncoder(w).Encode(health)
 	})

@@ -338,6 +338,21 @@ func queueStatusChange(ctx context.Context, order Order, target OrderStatus, cha
 	if locale == "en" {
 		name, subject, body = target.NameEN, target.SubjectEn, target.BodyEn
 	}
+	if locale != "it" && locale != "en" {
+		fields, err := OrderStatuses.WhereEq("id", target.ID).SelectRaw("COALESCE(localized_text->?->>'name','') AS name,COALESCE(localized_text->?->>'subject','') AS subject,COALESCE(localized_text->?->>'description','') AS body", locale, locale, locale).First[struct{ Name, Subject, Body string }](ctx)
+		if err != nil {
+			return err
+		}
+		if fields.Name != "" {
+			name = fields.Name
+		}
+		if fields.Subject != "" {
+			subject = fields.Subject
+		}
+		if fields.Body != "" {
+			body = fields.Body
+		}
+	}
 	if strings.TrimSpace(subject) == "" {
 		subject = "{ordine} · {stato}"
 	}

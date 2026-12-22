@@ -105,7 +105,8 @@ func (g *Gateway) SupportsCurrency(currency string) bool {
 	return amountLimits[currency].Valid()
 }
 
-func (g *Gateway) SupportsCheckoutLocale() bool { return true }
+func (g *Gateway) SupportsExtendedLocales() bool { return true }
+func (g *Gateway) SupportsCheckoutLocale() bool  { return true }
 
 func (g *Gateway) AllowsReturnURL(raw string) bool {
 	origin, err := url.Parse(raw)
@@ -149,7 +150,7 @@ func (g *Gateway) Create(ctx context.Context, charge paymentgateways.Charge) (pa
 	}
 	switch charge.Locale {
 	case "":
-	case "it", "en":
+	case "it", "en", "fr", "de", "es":
 		data.Set("locale", charge.Locale)
 	default:
 		return paymentgateways.Session{}, errors.New("invalid Stripe Checkout locale")

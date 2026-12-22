@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"go.laravel.com/db"
@@ -33,7 +34,7 @@ var directories = map[string]directory{
 	"print_lists":     {"print_lists", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
 	"shipping":        {"shop_checkout_methods", "name", "id", "", adminaccess.ShippingRead, adminaccess.ShippingWrite, true},
 	"payments":        {"shop_checkout_methods", "name", "id", "", adminaccess.PaymentMethodsRead, adminaccess.PaymentMethodsWrite, true},
-	"statuses":        {"shop_order_statuses", "name_it", "id", "", adminaccess.StatusesRead, adminaccess.StatusesWrite, false},
+	"statuses":        {"shop_order_statuses", "name_it", "id", "", adminaccess.StatusesRead, adminaccess.StatusesWrite, true},
 	"home":            {"store_identity", "heading", "id", "", adminaccess.SettingsRead, adminaccess.SettingsWrite, true},
 	"pages":           {"store_pages", "name", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
 	"banners":         {"store_home_banners", "alt", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
@@ -54,6 +55,7 @@ type EntrySelection struct {
 	Page   int    `json:"page"`
 }
 type LocalizedEntry struct {
+	Subject        string `json:"subject"`
 	Rich           bool   `json:"rich"`
 	SEOTitle       string `json:"seoTitle" db:"seo_title"`
 	SEODescription string `json:"seoDescription" db:"seo_description"`
@@ -106,6 +108,8 @@ func (Entries) Index(r *web.Request) *web.Response {
 		original = "description"
 	}
 	switch s.Kind {
+	case "statuses":
+		original = "concat_ws(chr(10),subject_it,body_it)"
 	case "home":
 		original = "introduction"
 	case "shipping", "payments":
@@ -116,6 +120,11 @@ func (Entries) Index(r *web.Request) *web.Response {
 		original = "href"
 	}
 	q := db.Table(d.table).SelectRaw(d.id+" AS id,"+secondary+" AS secondary,xmin::text AS version,"+d.source+" AS source,"+original+" AS original,COALESCE(localized_text->?->>'name','') AS name,COALESCE(localized_text->?->>'description','') AS description", s.Locale, s.Locale)
+	if s.Kind == "statuses" {
+		q = q.SelectRaw("COALESCE(localized_text->?->>'subject','') AS subject", s.Locale)
+	} else {
+		q = q.SelectRaw("'' AS subject")
+	}
 	if s.Kind == "pages" || s.Kind == "home" {
 		q = q.SelectRaw("COALESCE((localized_text->?->>'rich')::boolean,false) AS rich,COALESCE(localized_text->?->>'seoTitle','') AS seo_title,COALESCE(localized_text->?->>'seoDescription','') AS seo_description", s.Locale, s.Locale, s.Locale)
 	}
@@ -147,7 +156,15 @@ func (Entries) Update(r *web.Request) *web.Response {
 		return web.Abort(403)
 	}
 	maxName, maxBody := 500, 4000
+	if in.Kind != "statuses" && in.Subject != "" {
+		return web.Abort(422)
+	}
 	switch in.Kind {
+	case "statuses":
+		maxName, maxBody = 120, 3000
+		if utf8.RuneCountInString(in.Subject) > 160 || strings.ContainsAny(in.Name+in.Subject, "\r\n") {
+			return web.Invalid("name", "Verifica il nome e l’oggetto della notifica.")
+		}
 	case "home":
 		maxName, maxBody = 120, 500
 	case "pages":
@@ -191,7 +208,13 @@ func (Entries) Update(r *web.Request) *web.Response {
 			}
 			in.Description = page.Body
 		}
-		if in.Name != "" || in.Description != "" || in.SEOTitle != "" || in.SEODescription != "" {
+		if in.Kind == "statuses" && (in.Name != "" || in.Description != "" || in.Subject != "") {
+			raw, err := json.Marshal(map[string]string{"name": in.Name, "description": in.Description, "subject": in.Subject})
+			if err != nil {
+				return err
+			}
+			data["localized_text"] = db.Raw("localized_text || jsonb_build_object(?::text,?::jsonb)", in.Locale, string(raw))
+		} else if in.Name != "" || in.Description != "" || in.SEOTitle != "" || in.SEODescription != "" {
 			raw, err := json.Marshal(storecontent.PageText{Name: in.Name, Body: in.Description, Rich: in.Rich, SEOTitle: in.SEOTitle, SEODescription: in.SEODescription})
 			if err != nil {
 				return err

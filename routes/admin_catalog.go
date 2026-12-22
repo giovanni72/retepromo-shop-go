@@ -76,6 +76,8 @@ func adminCatalog(route *routing.Router) {
 		route.Post("/products/import/preview", products.ImportPreview).Middleware(adminaccess.RequireAny(adminaccess.ProductsImport)).Limits(web.Limits{Body: 8 * products.ImportLimit})
 		route.Post("/products/import", products.ImportStore).Middleware(adminaccess.RequireAny(adminaccess.ProductsImport)).Limits(web.Limits{Body: 8 * products.ImportLimit})
 		route.Get("/products/import/koala", koalaimports.Create).Middleware(web.MiddlewareFunc(requireKoala), adminaccess.RequireAny(adminaccess.ProductsImport))
+		route.Get("/products/import/koala/languages", koalaimports.Texts{}.Index).Middleware(web.MiddlewareFunc(requireKoala), adminaccess.RequireAny(adminaccess.ProductsImport))
+		route.Post("/products/import/koala/texts", koalaimports.Texts{}.Store).Middleware(web.MiddlewareFunc(requireKoala), adminaccess.RequireAny(adminaccess.ProductsImport))
 		route.Post("/products/import/koala/brands", koalaimports.Brands).
 			Middleware(web.MiddlewareFunc(requireKoala), adminaccess.RequireAny(adminaccess.ProductsImport), middleware.ThrottlePerMinute(8).WithBucket("koala-source-brands"))
 		route.Post("/products/import/koala", koalaimports.Store).

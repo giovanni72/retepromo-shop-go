@@ -1,6 +1,8 @@
 package catalogimport
 
 import (
+	"app/support/adminaccess"
+	"app/support/shoplocale"
 	"context"
 	"errors"
 	"fmt"
@@ -69,6 +71,12 @@ func (s CentralSource) export(ctx context.Context, id int64, sync *SyncOptions) 
 	}
 	if len(translations) > 0 {
 		item.English = &translations[0]
+	}
+	if sync == nil || sync.Translations {
+		item.Related, err = exportRelated(ctx, id)
+		if err != nil {
+			return result, err
+		}
 	}
 	seen := map[int64]*string{}
 	publish := func(ref media.Reference) (*string, error) {
@@ -192,13 +200,29 @@ func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
 		if err = p.preparePrices(tx, settings, nil); err != nil {
 			return err
 		}
+		if len(p.Item.Translations) > 0 {
+			registry, e := shoplocale.Load(tx)
+			if e != nil {
+				return e
+			}
+			available := map[string]catalog.Translation{}
+			for k, v := range p.Item.Translations {
+				if registry.Available(k) {
+					available[k] = v
+				}
+			}
+			p.Item.Translations = available
+		}
 		item := p.Item
 		item.TaxClassID, err = p.TaxClass.localID(tx)
 		if err != nil {
 			return err
 		}
+		canWriteBrand := false
 		if p.Brand != nil {
 			brandID, e := p.Brand.resolve(tx)
+			_, permission := adminaccess.CheckActor(tx, adminaccess.BrandsWrite)
+			canWriteBrand = permission == nil
 			if e != nil {
 				return e
 			}
@@ -218,6 +242,12 @@ func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
 			return err
 		}
 		created = true
+		if len(item.Related) > 0 {
+			p.Item.Related = nil
+			if err = syncRelated(tx, id, &p.Item.Related, item.Related, SyncOptions{Brands: canWriteBrand}); err != nil {
+				return err
+			}
+		}
 		if err = links.Insert(tx, db.Values{"product_id": id, "central_id": p.ID, "baseline": db.NewJSON(p.Item)}); err != nil {
 			return err
 		}

@@ -24,7 +24,8 @@ var products = db.Table("catalog_products")
 var variants = db.Table("catalog_variants")
 
 type Product struct {
-	SourceID string `json:"source_id,omitempty"`
+	Related  RelatedTexts `json:"related_texts,omitempty"`
+	SourceID string       `json:"source_id,omitempty"`
 	catalog.Translation
 	Model           string                         `json:"model"`
 	Slug            string                         `json:"slug"`

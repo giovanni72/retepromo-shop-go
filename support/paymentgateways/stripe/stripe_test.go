@@ -112,7 +112,7 @@ func TestStripeHostedSessionValidatesAccountAndProviderResponse(t *testing.T) {
 }
 
 func TestStripeHostedCheckoutUsesStoredLocale(t *testing.T) {
-	for _, locale := range []string{"it", "en"} {
+	for _, locale := range []string{"it", "en", "fr", "de", "es"} {
 		t.Run(locale, func(t *testing.T) {
 			gateway := New("acct_fixture", "sk_test_fixture", "whsec_fixture")
 			gateway.checked.Store(true)

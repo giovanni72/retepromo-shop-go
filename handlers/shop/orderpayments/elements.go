@@ -26,7 +26,7 @@ func (audience Audience) Create(r *web.Request) *web.Response {
 	}
 	return inertia.Render("Shop/Orders/Payment", inertia.Props{
 		"reference": order.Reference, "currency": order.Snapshot.V.Currency, "amount": strconv.FormatInt(order.GrossCents, 10),
-		"revision": order.StatusRevision, "elementsKey": checkout.ElementsKey(r, *attempt),
+		"revision": order.StatusRevision, "checkoutLocale": attempt.CheckoutLocale, "elementsKey": checkout.ElementsKey(r, *attempt),
 		"csrfToken": r.Session().Token(), "guest": audience == Guest,
 	})
 }

@@ -128,8 +128,13 @@ func TestCustomersRegisterVerifyLogInAndOut(t *testing.T) {
 		AssertInertia("Shop/Account").AssertProp("profile.firstName", "Ada").
 		AssertProp("profile.email", email).AssertPropMissing("profile.password")
 	client.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
+	if _, err := db.Table("customers").WhereEq("email", email).Update(client.Context(), db.Values{"preferred_locale": "en"}); err != nil {
+		t.Fatal(err)
+	}
 	client.Get("/account").AssertRedirect("/login")
 	client.Post("/login", credentials(email, password)).AssertRedirect("/account").AssertAuthenticated()
+	client.Post("/logout", nil).AssertGuest()
+	client.Post("/login", credentials(email, password)).AssertRedirect("/en/account").AssertAuthenticated()
 	client.Post("/logout", nil).AssertGuest()
 	client.From("/register").Post("/register", registration).AssertRedirectBackWithErrors("email").AssertGuest()
 }

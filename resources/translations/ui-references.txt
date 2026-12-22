@@ -8612,7 +8612,8 @@
     "resources/js/components/admin/NetworkNodes.vue"
   ],
   "Skipped": [
-    "resources/js/components/dashboard/FirstSteps.vue"
+    "resources/js/components/dashboard/FirstSteps.vue",
+    "resources/js/pages/Admin/Catalog/KoalaImport.vue"
   ],
   "Sky and sand": [
     "resources/js/pages/Admin/Components.vue"
@@ -10013,7 +10014,8 @@
     "resources/js/pages/Admin/Catalog/Central.vue"
   ],
   "Updated": [
-    "resources/js/components/admin/ShopOverview.vue"
+    "resources/js/components/admin/ShopOverview.vue",
+    "resources/js/pages/Admin/Catalog/KoalaImport.vue"
   ],
   "Updated Tracking": [
     "resources/js/pages/Admin/Settings/Email.vue"
@@ -11339,6 +11341,7 @@
     "resources/js/pages/Admin/Shops.vue",
     "resources/js/pages/Error.vue",
     "resources/js/pages/Shop/Content/Page.vue",
+    "resources/js/pages/Shop/Orders/Payment.vue",
     "resources/js/pages/Shop/Orders/Show.vue",
     "resources/js/pages/Shop/Products/Show.vue",
     "resources/js/pages/errorText.ts",
@@ -11353,7 +11356,9 @@
     "support/catalog/references.go",
     "support/catalogimport/central.go",
     "support/catalogimport/central_brand.go",
+    "support/catalogimport/central_sync.go",
     "support/catalogimport/intake.go",
+    "support/catalogimport/related_texts.go",
     "support/checkout/customer_history.go",
     "support/checkout/notifications.go",
     "support/checkout/online.go",
@@ -11362,6 +11367,7 @@
     "support/customerfields/policy.go",
     "support/customization/labels.go",
     "support/documents/lines.go",
+    "support/paymentgateways/gateway.go",
     "support/paymentgateways/paypal/orders.go",
     "support/paymentgateways/stripe/stripe.go",
     "support/shoplocale/locale.go",
@@ -11492,6 +11498,7 @@
     "handlers/admin/emailsettings/notifications.go",
     "handlers/admin/informationpages/editor.go",
     "handlers/admin/informationpages/picker.go",
+    "handlers/admin/koalaimports/texts.go",
     "handlers/admin/seo/seo.go",
     "handlers/admin/setup/setup.go",
     "handlers/admin/shops/shops.go",
@@ -11512,6 +11519,8 @@
     "resources/js/composables/interfaceLanguage.ts",
     "resources/js/composables/storeLanguage.ts",
     "resources/js/composables/translator.ts",
+    "resources/js/pages/Admin/Catalog/Central.vue",
+    "resources/js/pages/Admin/Catalog/KoalaImport.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Content/Identity.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
@@ -11529,18 +11538,22 @@
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Preferences.vue",
     "resources/js/pages/Admin/Taxes/Preview.vue",
+    "resources/js/pages/Shop/Orders/Payment.vue",
     "resources/js/pages/errorText.ts",
     "resources/js/types/catalog.ts",
     "resources/js/types/checkout-methods.ts",
     "support/adminaccess/locale.go",
     "support/adminlocale/locale.go",
     "support/catalog/product_fields.go",
+    "support/catalogimport/related_texts.go",
     "support/checkout/customer_history.go",
     "support/checkout/notifications.go",
     "support/checkout/online.go",
     "support/checkout/order.go",
     "support/checkout/receipts.go",
+    "support/checkout/statuses.go",
     "support/customization/labels.go",
+    "support/paymentgateways/gateway.go",
     "support/paymentgateways/stripe/stripe.go",
     "support/shoplocale/locale.go",
     "support/storecontent/identity.go",

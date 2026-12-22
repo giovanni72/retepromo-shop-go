@@ -1,6 +1,7 @@
 package catalogimport
 
 import (
+	"app/support/shoplocale"
 	"context"
 	"errors"
 	"reflect"
@@ -17,12 +18,17 @@ import (
 )
 
 type SyncOptions struct {
-	Translations bool
-	Colors       bool
-	Images       bool
-	Restore      bool
-	Stock        bool
-	Prices       bool
+	Brands, Categories bool
+
+	Translations        bool
+	TranslationLocale   string
+	RestoreTranslations bool
+	Conflicts           *[]string `json:"-"`
+	Colors              bool
+	Images              bool
+	Restore             bool
+	Stock               bool
+	Prices              bool
 }
 
 func (o SyncOptions) ColorsOnly() bool {
@@ -132,21 +138,63 @@ func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
 			return catalog.Invalid("variants", "Sincronizzazione annullata. Opzioni locali modificate.")
 		}
 		if opts.Translations {
+			if err = syncRelated(tx, current.ID, &base.Related, next.Related, opts); err != nil {
+				return err
+			}
 			local, e := catalog.ExtraTranslations(tx, current.ID)
 			if e != nil {
 				return e
 			}
-			for code, value := range next.Translations {
+			if base.Translations == nil {
+				base.Translations = map[string]catalog.Translation{}
+			}
+			incoming := map[string]catalog.Translation{}
+			for code, v := range next.Translations {
+				incoming[code] = v
+			}
+			if next.English != nil {
+				incoming["en"] = *next.English
+			}
+			if _, ok := incoming["en"]; ok {
+				existing, e := db.Table("catalog_products_translations").WhereEq("entity_id", current.ID).WhereEq("locale", "en").Get[catalog.Translation](tx)
+				if e != nil {
+					return e
+				}
+				if len(existing) > 0 {
+					local["en"] = existing[0]
+				}
+			}
+			registry, e := shoplocale.Load(tx)
+			if e != nil {
+				return e
+			}
+			for code, value := range incoming {
+				if !registry.Available(code) {
+					continue
+				}
+				if opts.TranslationLocale != "" && code != opts.TranslationLocale {
+					continue
+				}
 				old, tracked := base.Translations[code]
+				if code == "en" && base.English != nil {
+					old, tracked = *base.English, true
+				}
 				present, exists := local[code]
-				if exists != tracked || !reflect.DeepEqual(old, present) {
+				if !opts.RestoreTranslations && (exists != tracked || !reflect.DeepEqual(old, present)) {
+					if opts.Conflicts != nil {
+						*opts.Conflicts = append(*opts.Conflicts, code)
+					}
 					continue
 				}
 				if err = catalog.SaveTranslation(tx, current.ID, code, &value); err != nil {
 					return err
 				}
+				if code == "en" {
+					base.English = &value
+				} else {
+					base.Translations[code] = value
+				}
 			}
-			base.Translations = next.Translations
 		}
 		if opts.Colors {
 			if err = p.saveColors(tx, current.ID, true); err != nil {

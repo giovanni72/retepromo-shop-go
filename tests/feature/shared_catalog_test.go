@@ -183,6 +183,36 @@ func TestCentralImportOptionsAndVisibility(t *testing.T) {
 	shop.AssertDatabaseHas("catalog_product_images", db.Values{"product_id": local, "image_key": img})
 	shop.AssertDatabaseHas("catalog_product_options", db.Values{"product_id": local, "option_id": catalogID(t, shop, "catalog_options", "name", "Taglia")})
 	shop.AssertDatabaseCount("catalog_variant_values", 1)
+	if _, err = db.Exec(central.Context(), `UPDATE catalog_options SET localized_text='{"fr":{"name":"Taille"}}' WHERE name='Taglia'`); err != nil {
+		t.Fatal(err)
+	}
+	offer, err = source.Export(central.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer.Item.Translations = map[string]catalog.Translation{"fr": {Name: "Chemise"}, "es": {Name: "Camisa"}}
+	var conflicts []string
+	opt := catalogimport.SyncOptions{Translations: true, TranslationLocale: "fr", Conflicts: &conflicts}
+	if err = offer.Sync(shop.Context(), opt); err != nil {
+		t.Fatal(err)
+	}
+	name, err := db.Table("catalog_options").WhereEq("name", "Taglia").SelectRaw("localized_text->'fr'->>'name'").First[string](shop.Context())
+	if err != nil || name != "Taille" {
+		t.Fatalf("option %q %v", name, err)
+	}
+	shop.AssertDatabaseMissing("catalog_products_translations", db.Values{"entity_id": local, "locale": "es"})
+	if err = catalog.SaveTranslation(shop.Context(), local, "fr", &catalog.Translation{Name: "Locale"}); err != nil {
+		t.Fatal(err)
+	}
+	if err = offer.Sync(shop.Context(), opt); err != nil || len(conflicts) != 1 {
+		t.Fatalf("expected conflict %v %v", conflicts, err)
+	}
+	shop.AssertDatabaseHas("catalog_products_translations", db.Values{"entity_id": local, "locale": "fr", "name": "Locale"})
+	opt.RestoreTranslations = true
+	if err = offer.Sync(shop.Context(), opt); err != nil {
+		t.Fatal(err)
+	}
+	shop.AssertDatabaseHas("catalog_products_translations", db.Values{"entity_id": local, "locale": "fr", "name": "Chemise"})
 	offer.Item.Variants[0].Price = "17.00"
 	offer.Item.Variants[0].Stock = 12
 	replacement := "https://example.test/other.png"

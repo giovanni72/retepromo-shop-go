@@ -27,6 +27,7 @@ type KoalaClient struct {
 }
 
 type koalaCatalogRequest struct {
+	Language   int64                  `json:"language,omitempty"`
 	Database   koalaprotocol.Database `json:"database"`
 	BrandID    int64                  `json:"brand_id,omitempty"`
 	Cursor     int64                  `json:"cursor,omitempty"`
@@ -238,6 +239,17 @@ func koalaHandler(token string, descriptor Descriptor, connector koalaprotocol.C
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(descriptor)
 	})
+	if texts, ok := connector.(koalaprotocol.TextConnector); ok {
+		mux.HandleFunc("POST /languages", serveKoalaRows(func(ctx context.Context, q koalaCatalogRequest) ([]koalaprotocol.Language, error) {
+			return texts.Languages(ctx, q.Database)
+		}))
+		mux.HandleFunc("POST /texts", serveKoalaRows(func(ctx context.Context, q koalaCatalogRequest) ([]koalaprotocol.ProductText, error) {
+			if q.Language <= 0 || q.Cursor < 0 {
+				return nil, koalaprotocol.ErrLanguages
+			}
+			return texts.Texts(ctx, q.Database, q.Language, q.Cursor)
+		}))
+	}
 	mux.HandleFunc("POST /brands", serveKoalaRows(func(ctx context.Context, request koalaCatalogRequest) ([]koalaprotocol.Brand, error) {
 		return connector.BrandRows(ctx, request.Database, request.WithImages)
 	}))
@@ -325,4 +337,11 @@ func writeKoalaError(w http.ResponseWriter, err error) {
 		}
 	}
 	w.WriteHeader(http.StatusBadGateway)
+}
+
+func (c *KoalaClient) Languages(ctx context.Context, d koalaprotocol.Database) ([]koalaprotocol.Language, error) {
+	return koalaRows[koalaprotocol.Language](ctx, c, "/languages", koalaCatalogRequest{Database: d}, 100)
+}
+func (c *KoalaClient) Texts(ctx context.Context, d koalaprotocol.Database, language, cursor int64) ([]koalaprotocol.ProductText, error) {
+	return koalaRows[koalaprotocol.ProductText](ctx, c, "/texts", koalaCatalogRequest{Database: d, Language: language, Cursor: cursor}, koalaprotocol.PageSize)
 }

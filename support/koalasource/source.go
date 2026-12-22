@@ -114,3 +114,16 @@ func (f FTP) Download(ctx context.Context, sourcePath string) ([]byte, error) {
 		TimeoutSeconds: f.TimeoutSeconds,
 	}, sourcePath)
 }
+
+func (s Source) Languages(ctx context.Context) ([]koalaprotocol.Language, error) {
+	if c, ok := s.connector.(koalaprotocol.TextConnector); ok {
+		return c.Languages(ctx, s.database())
+	}
+	return nil, ErrUnavailable
+}
+func (s Source) Texts(ctx context.Context, language, cursor int64) ([]koalaprotocol.ProductText, error) {
+	if c, ok := s.connector.(koalaprotocol.TextConnector); ok {
+		return c.Texts(ctx, s.database(), language, cursor)
+	}
+	return nil, ErrUnavailable
+}

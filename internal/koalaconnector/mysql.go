@@ -377,3 +377,41 @@ func (c *Connector) BrandColors(ctx context.Context, s koalaprotocol.Database) (
 		return result, nil
 	})
 }
+
+func (c *Connector) Languages(ctx context.Context, s koalaprotocol.Database) ([]koalaprotocol.Language, error) {
+	return readOnly(ctx, c, s, func(ctx context.Context, tx *sql.Tx) ([]koalaprotocol.Language, error) {
+		rows, err := tx.QueryContext(ctx, "SELECT language_id,code FROM ko_language ORDER BY language_id LIMIT 101")
+		if err != nil {
+			return nil, koalaprotocol.ErrUnavailable
+		}
+		defer rows.Close()
+		list := []koalaprotocol.Language{}
+		for rows.Next() {
+			var l koalaprotocol.Language
+			if rows.Scan(&l.ID, &l.Code) != nil || l.ID <= 0 || len(list) >= 100 {
+				return nil, koalaprotocol.ErrLanguages
+			}
+			list = append(list, l)
+		}
+		return list, rows.Err()
+	})
+}
+func (c *Connector) Texts(ctx context.Context, s koalaprotocol.Database, language, cursor int64) ([]koalaprotocol.ProductText, error) {
+	return readOnly(ctx, c, s, func(ctx context.Context, tx *sql.Tx) ([]koalaprotocol.ProductText, error) {
+		rows, err := tx.QueryContext(ctx, `SELECT product_id,LEFT(COALESCE(name,''),121),LEFT(COALESCE(description,''),16001) FROM ko_product_description WHERE language_id=? AND product_id>? ORDER BY product_id LIMIT ?`, language, cursor, koalaprotocol.PageSize)
+		if err != nil {
+			return nil, koalaprotocol.ErrUnavailable
+		}
+		defer rows.Close()
+		list := []koalaprotocol.ProductText{}
+		for rows.Next() {
+			var v koalaprotocol.ProductText
+			if rows.Scan(&v.ID, &v.Name, &v.Description) != nil || v.ID <= cursor {
+				return nil, koalaprotocol.ErrUnavailable
+			}
+			list = append(list, v)
+			cursor = v.ID
+		}
+		return list, rows.Err()
+	})
+}

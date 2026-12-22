@@ -40,6 +40,7 @@ const props = defineProps<{
     currency: string;
     amount: string;
     elementsKey: string;
+    checkoutLocale?: string;
     guest: boolean;
     csrfToken: string;
     revision: number;
@@ -108,7 +109,10 @@ onMounted(async () => {
             window.location.replace(receipt.value);
             return;
         }
-        const checkout = stripe(props.elementsKey, { locale: locale.value }).initCheckoutElementsSdk({
+        const checkout = stripe(props.elementsKey, {
+            locale:
+                props.checkoutLocale || (['it', 'en', 'fr', 'de', 'es'].includes(locale.value) ? locale.value : 'it'),
+        }).initCheckoutElementsSdk({
             clientSecret: secret,
         });
         const loaded = await checkout.loadActions();

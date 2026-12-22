@@ -230,17 +230,19 @@ type TenantConnection struct {
 	Socket, Token string
 	Expect        Health
 	Locale        bool
+	Extended      bool
 }
 
 func (c *PaymentClient) TenantConnection() *TenantConnection {
 	if c.tenantSocket == "" {
 		return nil
 	}
-	return &TenantConnection{c.tenantSocket, c.token, c.expect, c.checkoutLocale.Load()}
+	return &TenantConnection{c.tenantSocket, c.token, c.expect, c.checkoutLocale.Load(), c.extendedLocales.Load()}
 }
 
 func (s *TenantConnection) Client() *PaymentClient {
 	c := &PaymentClient{token: s.Token, client: unixClient(s.Socket, 45*time.Second), expect: s.Expect}
+	c.extendedLocales.Store(s.Extended)
 	c.checkoutLocale.Store(s.Locale)
 	return c
 }

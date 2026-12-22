@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegistry } from '../../../composables/storeLanguage';
 import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
@@ -74,6 +75,9 @@ function localPrice(row: Row) {
 }
 const images = ref(true);
 const colors = ref(false);
+const { languageNames, codes } = useRegistry();
+const translationLocale = ref('');
+const restoreTexts = ref(false);
 const translations = ref(false);
 const stock = ref(false);
 const prices = ref(false);
@@ -120,6 +124,7 @@ function visit(after = 0, status = props.importStatus) {
                 selected.value = [];
                 batch.value = null;
                 restore.value = false;
+                restoreTexts.value = false;
             },
             onFinish: () => (busy.value = false),
         },
@@ -128,6 +133,14 @@ function visit(after = 0, status = props.importStatus) {
 async function submit() {
     if (disabled.value) return;
     const sync = action.value === 'sync';
+    const replaceTexts = sync && translations.value && !!translationLocale.value && restoreTexts.value;
+    if (
+        replaceTexts &&
+        !window.confirm(
+            tr('Sostituire anche le traduzioni locali selezionate?', 'Replace selected local translations too?'),
+        )
+    )
+        return;
     const replace = sync && images.value && restore.value;
     if (
         sync &&
@@ -146,7 +159,11 @@ async function submit() {
     for (const row of list) {
         batch.value.current = row;
         try {
-            const result = await jsonRequest<{ created: boolean; missing_colors: string[] | null }>(path, 'post', {
+            const result = await jsonRequest<{
+                created: boolean;
+                translation_conflicts?: string[];
+                missing_colors: string[] | null;
+            }>(path, 'post', {
                 id: row.id,
                 action: action.value,
                 markup: !sync || prices.value ? markup.value : 0,
@@ -154,11 +171,21 @@ async function submit() {
                 images: images.value,
                 colors: sync && colors.value,
                 translations: sync && translations.value,
+                translation_locale: translationLocale.value,
+                restore_translations: replaceTexts,
                 prices: prices.value,
                 restore: replace,
             });
             if (sync || result.created) batch.value.completed++;
             else batch.value.skipped++;
+            if (result.translation_conflicts?.length)
+                batch.value.warnings.push(
+                    row.model +
+                        ' · ' +
+                        tr('Traduzioni locali conservate', 'Local translations kept') +
+                        ': ' +
+                        result.translation_conflicts.join(', '),
+                );
             if (result.missing_colors?.length) {
                 batch.value.warnings.push(row.model + ' · Colori senza campione: ' + result.missing_colors.join(', '));
             }
@@ -170,6 +197,7 @@ async function submit() {
     }
     selected.value = [];
     restore.value = false;
+    restoreTexts.value = false;
     batch.value.current = null;
     router.reload({ only: ['items', 'more'], onFinish: () => (busy.value = false) });
 }
@@ -293,6 +321,17 @@ async function submit() {
                             )
                         }}</label
                     >
+                    <div v-if="translations" class="grid gap-2">
+                        <select v-model="translationLocale" class="rounded border p-2" @change="restoreTexts = false">
+                            <option value="">{{ tr('Tutte le traduzioni', 'All translations') }}</option>
+                            <option v-for="code in codes.filter((c) => c !== 'it')" :key="code" :value="code">
+                                {{ languageNames[code] }}
+                            </option></select
+                        ><label v-if="translationLocale"
+                            ><input type="checkbox" v-model="restoreTexts" />
+                            {{ tr('Ripristina dal centrale', 'Restore from central catalog') }}</label
+                        >
+                    </div>
                     <label><input v-model="prices" type="checkbox" /> {{ tr('Replace sales prices') }}</label>
                 </div>
                 <form class="grid gap-3" @submit.prevent="submit">

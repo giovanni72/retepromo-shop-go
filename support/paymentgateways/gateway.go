@@ -37,6 +37,24 @@ type CurrencySupport interface {
 	SupportsCurrency(string) bool
 }
 
+type ExtendedLocales interface{ SupportsExtendedLocales() bool }
+
+func ProviderLocale(g any, code, fallback string) string {
+	if code == "en" || code == "it" {
+		return code
+	}
+	if ext, ok := g.(ExtendedLocales); ok && ext.SupportsExtendedLocales() {
+		switch code {
+		case "fr", "de", "es":
+			return code
+		}
+	}
+	if fallback == "en" {
+		return "en"
+	}
+	return "it"
+}
+
 type CheckoutLocaleSupport interface {
 	SupportsCheckoutLocale() bool
 }

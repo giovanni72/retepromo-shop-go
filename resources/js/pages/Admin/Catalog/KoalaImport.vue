@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegistry } from '../../../composables/storeLanguage';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
@@ -18,6 +19,60 @@ import { koalaImportRoutes } from '../../../types/catalog-import';
 import type { CatalogReferences } from '../../../types/catalog';
 import { jsonRequest } from '../../../types/requests';
 
+const { languageNames, codes } = useRegistry();
+const sourceLanguages = ref<{ id: number; code: string }[]>([]);
+const sourceRevision = ref(0),
+    sourceLanguage = ref(0),
+    target = ref(''),
+    syncing = ref(false),
+    textStatus = ref('');
+async function discover() {
+    syncing.value = true;
+    sourceLanguage.value = 0;
+    sourceLanguages.value = [];
+    textStatus.value = '';
+    try {
+        const response = await fetch(path + '/languages', { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        sourceLanguages.value = data.languages;
+        sourceRevision.value = data.revision;
+    } catch {
+        textStatus.value = tr(
+            'Lingue non disponibili. Verifica il modulo Koala.',
+            'Languages unavailable. Check the Koala module.',
+        );
+    } finally {
+        syncing.value = false;
+    }
+}
+async function syncTexts() {
+    if (!sourceLanguage.value || !target.value || syncing.value) return;
+    syncing.value = true;
+    let cursor = 0,
+        total = 0,
+        skipped = 0;
+    try {
+        for (;;) {
+            const page: { updated: number; skipped: number; cursor: number; more: boolean } = await jsonRequest(
+                path + '/texts',
+                'post',
+                { revision: sourceRevision.value, language: sourceLanguage.value, locale: target.value, cursor },
+            );
+            total += page.updated;
+            skipped += page.skipped;
+            textStatus.value =
+                tr('Aggiornati', 'Updated') + ' ' + total + ' · ' + tr('Ignorati', 'Skipped') + ' ' + skipped;
+            if (!page.more) break;
+            if (page.cursor <= cursor) throw new Error();
+            cursor = page.cursor;
+        }
+    } catch {
+        textStatus.value += ' · ' + tr('Importazione interrotta', 'Import interrupted');
+    } finally {
+        syncing.value = false;
+    }
+}
 const tr = useInterfaceLanguage(messagesIT);
 type SourceBrand = { id: number; name: string };
 const props = defineProps<{
@@ -111,6 +166,32 @@ function start() {
             />
         </template>
     </PageHeader>
+    <Card
+        v-if="configured && moduleEnabled"
+        :title="tr('Solo traduzioni dei prodotti collegati', 'Linked product translations only')"
+        icon="box"
+    >
+        <div class="flex flex-wrap gap-3 items-center">
+            <Button :disabled="syncing" @click="discover">{{
+                tr('Leggi lingue Koala', 'Read Koala languages')
+            }}</Button>
+            <template v-if="sourceLanguages.length"
+                ><select v-model="sourceLanguage" :disabled="syncing" class="rounded border p-2">
+                    <option :value="0">{{ tr('Lingua sorgente', 'Source language') }}</option>
+                    <option v-for="l in sourceLanguages" :key="l.id" :value="l.id">{{ l.code }} (#{{ l.id }})</option>
+                </select>
+                <select v-model="target" :disabled="syncing" class="rounded border p-2">
+                    <option value="">{{ tr('Lingua destinazione', 'Target language') }}</option>
+                    <option v-for="code in codes.filter((c) => c !== 'it')" :key="code" :value="code">
+                        {{ languageNames[code] }}
+                    </option>
+                </select>
+                <Button :disabled="syncing || !sourceLanguage || !target" @click="syncTexts">{{
+                    tr('Importa solo testi', 'Import text only')
+                }}</Button></template
+            ><span role="status">{{ textStatus }}</span>
+        </div></Card
+    >
     <Card :title="tr('Imports the products of a trademark')" icon="box">
         <p v-if="!moduleEnabled" class="text-sm text-zinc-700">
             {{ tr('Enable the Koala Import module to read the source.') }}

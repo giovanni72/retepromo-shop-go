@@ -9,6 +9,7 @@ import { useRegistry } from '../../../composables/storeLanguage';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 type Row = {
     rich: boolean;
+    subject: string;
     seoTitle: string;
     seoDescription: string;
     id: number;
@@ -58,6 +59,7 @@ const form = useForm({
     name: '',
     description: '',
     rich: false,
+    subject: '',
     seoTitle: '',
     seoDescription: '',
 });
@@ -71,6 +73,7 @@ function edit(row: Row) {
     form.name = row.name;
     form.description = row.description;
     form.rich = row.rich;
+    form.subject = row.subject;
     form.seoTitle = row.seoTitle;
     form.seoDescription = row.seoDescription;
 }
@@ -131,12 +134,28 @@ function save() {
                 class="grid gap-2"
                 @submit.prevent="save"
             >
+                <label v-if="filters.kind === 'statuses'"
+                    >{{ t('Oggetto email', 'Email subject') }}
+                    <input
+                        class="w-full rounded border p-2"
+                        maxlength="160"
+                        v-model="form.subject"
+                        :lang="filters.locale" /> <small v-text="'{ordine} · {stato} · {cliente}'"
+                /></label>
                 <input v-model="form.name" aria-label="Traduzione" class="rounded border p-2" :lang="filters.locale" />
                 <textarea
                     v-if="
-                        ['home', 'brands', 'categories', 'pages', 'popups', 'shipping', 'payments', 'banners'].includes(
-                            filters.kind,
-                        )
+                        [
+                            'statuses',
+                            'home',
+                            'brands',
+                            'categories',
+                            'pages',
+                            'popups',
+                            'shipping',
+                            'payments',
+                            'banners',
+                        ].includes(filters.kind)
                     "
                     v-model="form.description"
                     :placeholder="filters.kind === 'banners' ? 'URL' : 'Testo'"

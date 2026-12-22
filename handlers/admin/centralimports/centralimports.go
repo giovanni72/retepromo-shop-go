@@ -1,6 +1,7 @@
 package centralimports
 
 import (
+	"app/support/shoplocale"
 	"context"
 	"errors"
 	"net/http"
@@ -35,15 +36,17 @@ type filters struct {
 }
 
 type input struct {
-	ID           int64  `json:"id"`
-	Action       string `json:"action"`
-	Markup       int    `json:"markup"`
-	Stock        bool   `json:"stock"`
-	Translations bool   `json:"translations"`
-	Colors       bool   `json:"colors"`
-	Images       bool   `json:"images"`
-	Prices       bool   `json:"prices"`
-	Restore      bool   `json:"restore"`
+	ID                  int64  `json:"id"`
+	Action              string `json:"action"`
+	Markup              int    `json:"markup"`
+	Stock               bool   `json:"stock"`
+	TranslationLocale   string `json:"translation_locale"`
+	RestoreTranslations bool   `json:"restore_translations"`
+	Translations        bool   `json:"translations"`
+	Colors              bool   `json:"colors"`
+	Images              bool   `json:"images"`
+	Prices              bool   `json:"prices"`
+	Restore             bool   `json:"restore"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -134,9 +137,13 @@ func Store(r *web.Request) *web.Response {
 	if svc.ModuleCentral.Ready(r) != nil {
 		return web.Abort(503)
 	}
+	if (f.TranslationLocale != "" && (!shoplocale.Known(f.TranslationLocale) || f.TranslationLocale == "it")) || f.RestoreTranslations && (!f.Translations || f.Action != "sync" || f.TranslationLocale == "") {
+		return web.Abort(422)
+	}
+	var conflicts []string
 	var sync *catalogimport.SyncOptions
 	if f.Action == "sync" {
-		sync = &catalogimport.SyncOptions{Translations: f.Translations, Images: f.Images, Stock: f.Stock, Prices: f.Prices, Restore: f.Restore, Colors: f.Colors}
+		sync = &catalogimport.SyncOptions{TranslationLocale: f.TranslationLocale, RestoreTranslations: f.RestoreTranslations, Conflicts: &conflicts, Translations: f.Translations, Images: f.Images, Stock: f.Stock, Prices: f.Prices, Restore: f.Restore, Colors: f.Colors}
 	}
 	p, err := svc.Offer(r, f.ID, f.Markup, sync)
 	if errors.Is(err, services.ErrCatalogBusy) {
@@ -155,10 +162,15 @@ func Store(r *web.Request) *web.Response {
 		if e != nil {
 			return e
 		}
+		if f.RestoreTranslations && !role.Has(adminaccess.ProductsWrite) {
+			return catalog.Invalid("restore_translations", "Permessi insufficienti.")
+		}
 		if f.Restore && !role.Has(adminaccess.MediaRead) {
 			return catalog.Invalid("restore", lang.Get(r, "Media read permission is required."))
 		}
 		if sync != nil {
+			sync.Brands = role.Has(adminaccess.BrandsWrite)
+			sync.Categories = role.Has(adminaccess.CategoriesWrite)
 			e = p.Sync(ctx, *sync)
 		} else {
 			_, created, e = p.Import(ctx)
@@ -186,7 +198,7 @@ func Store(r *web.Request) *web.Response {
 		}
 		return web.Invalid("id", lang.Get(r, "If the problem persists, send the product code to support."))
 	}
-	return web.JSON(map[string]any{"created": created, "missing_colors": missing}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"created": created, "missing_colors": missing, "translation_conflicts": conflicts}).WithHeader("Cache-Control", "no-store")
 }
 
 func catalogBusy() *web.Response {
