@@ -1,10 +1,20 @@
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite-plus';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import * as runtime from 'vue';
 import * as inertia from '@inertiajs/vue3';
+
+// Only bundle the dictionaries used by the configurator and its shared shop controls.
+const moduleKeys = new Set<string>();
+for (const filename of ['common', 'ui/shop', 'ui/configurator', 'locales/pairs']) {
+    const source = new URL('../../resources/translations/' + filename + '.json', import.meta.url);
+    const entries = JSON.parse(readFileSync(source, 'utf8'));
+    for (const [key, entry] of Object.entries(entries)) {
+        moduleKeys.add((entry as { id?: string }).id ?? key);
+    }
+}
 
 const pilot = process.env.PILOT_ONLY === 'true';
 // Vue and Inertia must share the shop's reactivity, router and injection context.
@@ -31,6 +41,12 @@ export default defineConfig(({ mode }) => ({
                       if (shared.has(id)) return '\0shop:' + id;
                   },
                   load(id) {
+                      if (/\/resources\/translations\/locales\/(fr|de|es)\.json$/.test(id)) {
+                          const entries = JSON.parse(readFileSync(id, 'utf8'));
+                          return JSON.stringify(
+                              Object.fromEntries(Object.entries(entries).filter(([key]) => moduleKeys.has(key))),
+                          );
+                      }
                       if (!id.startsWith('\0shop:')) return;
                       const key = id.slice(6);
                       const names = Object.keys(shared.get(key)!).filter(

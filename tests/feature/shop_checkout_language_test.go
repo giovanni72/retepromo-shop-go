@@ -116,6 +116,8 @@ func TestEnglishCheckoutKeepsGuestCartAndPaymentReturn(t *testing.T) {
 	}
 	shop.Get(receipt).AssertProp("order.payment_status", "paid")
 	shop.GetJSON(statusPath).AssertJSONPath("attempt", "paid")
+	// The worker must honour the language recorded before English was disabled.
+	admin.PutJSON(presentationPath+"/languages", map[string]any{"order": "it", "primary": "it", "italian": true, "revision": 1}).AssertRedirect(presentationPath)
 	if err := checkout.SendReceipts(shop.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +126,7 @@ func TestEnglishCheckoutKeepsGuestCartAndPaymentReturn(t *testing.T) {
 		len(sent[0].Mailable.Items) != 1 || sent[0].Mailable.Items[0].Name != "Canvas bag" {
 		t.Fatal("attesa una conferma in inglese con il metodo di pagamento e il prodotto tradotti")
 	}
-	admin.PutJSON(presentationPath+"/languages", map[string]any{"primary": "en", "english": true, "italian": true, "revision": 1}).
+	admin.PutJSON(presentationPath+"/languages", map[string]any{"primary": "en", "english": true, "italian": true, "revision": 2}).
 		AssertRedirect(presentationPath)
 	canonical := strings.TrimPrefix(receipt, "/en")
 	shop.WithoutRedirects().Get(receipt).AssertStatus(301).AssertRedirect(canonical)

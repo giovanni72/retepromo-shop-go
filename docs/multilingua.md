@@ -222,3 +222,16 @@ Le tre lingue aggiuntive includono 4.112 voci ciascuna. Le traduzioni sono bozze
 Per aggiungere una voce aggiornare i dizionari, eseguire `python3 -B scripts/translations.py` e verificare con `python3 -B -m unittest discover -s scripts -p test_translations.py`. Il conteggio considera gli ID contestuali e i plurali espliciti. La copertura delle chiavi è completa nei cataloghi censiti. La revisione editoriale dei testi lunghi e dei contenuti liberi rimane distinta da questa misura.
 
 Audit superato per copertura, segnaposto ordinati, isolamento degli override, test Go mirati, 63 test Node, controllo tipi, lint, SSR e build delle due interfacce del configuratore. Individuati e corretti errori nei simboli di percentuale e nelle unità.
+
+### Fase 26 — Collaudo del multilingua
+
+| Caso | Verifica automatizzata |
+| --- | --- |
+| A–F | `TestMultilingualStoreAndAdminMatrix` usa lo stesso negozio e una sessione amministrativa autenticata. Prova IT/IT, EN/IT, IT+EN/FR, FR+EN/EN, DE+IT/IT e cinque lingue/ES. Controlla login, catalogo, carrello, intestazione HTTP e preferenza dell’amministratore. |
+| G | `TestEnglishCheckoutKeepsGuestCartAndPaymentReturn` disattiva EN tra pagamento e invio della ricevuta. Verifica lingua, articolo e metodo registrati prima di cambiare la lingua principale. |
+| H | `TestLanguageRegistryRegional` aggiunge, pubblica e sospende una lingua regionale in un negozio esistente. |
+| I | I test del catalogo condiviso controllano la conservazione delle personalizzazioni locali e il ripristino delle traduzioni centrali. |
+
+Eseguiti `go vet ./...`, elenco rotte, `go test ./...` (33 pacchetti con test, compresa la rete SaaS), moduli isolati central-catalog e Koala con FTPS, 63 test Node, 3 test Python, controlli Vue/TypeScript e build SSR. Ripetuti i test mirati dopo la correzione dei saluti e il controllo dei plurali in tutte e cinque le lingue. Le prove di pagamento e posta usano servizi di test.
+
+Il configuratore include solo voci comuni, di vetrina, delle coppie statiche e del modulo. Il bundle pubblico è sceso da 994 a 280 kB (89 kB gzip) e quello amministrativo da 1.353 a 639 kB (203 kB gzip). Per confrontare le preview misurare il JSON Inertia incorporato nelle pagine SSR, la memoria dei servizi e il caricamento del modulo. Sulla dev.318 il login IT occupava 2.013 byte, EN 2.016, il login amministrativo 865 e la scheda prodotto di prova 69.974. Sono misure puntuali.

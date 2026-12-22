@@ -3795,7 +3795,7 @@
     "We set up your store %s. Choose a personal password to access the admin panel.": "Nous avons installé votre magasin %s. Choisissez un mot de passe personnel pour accéder au panneau d'administration.",
     "Weight (kg)": "Poids (kg)",
     "Welcome to your new store!": "Bienvenue dans votre nouveau magasin!",
-    "Welcome, :name!": "Bienvenue :name!",
+    "Welcome, :name!": "Bienvenue, :name !",
     "We’ll fill them in for you at checkout.": "Nous allons les remplir pour vous à la caisse.",
     "What payments do you accept?": "Quels paiements acceptez-vous ?",
     "When do shipments leave?": "Quand les envois partent-ils ?",

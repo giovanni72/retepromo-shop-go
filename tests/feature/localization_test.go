@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -86,6 +88,9 @@ func TestSharedTranslationCatalog(t *testing.T) {
 	for _, tc := range []struct{ locale, greeting, singular, plural, login string }{
 		{"it", "Ciao, Ada!", "1 prodotto", "2 prodotti", "Accedi"},
 		{"en", "Welcome, Ada!", "1 product", "2 products", "Sign in"},
+		{"fr", "Bienvenue, Ada !", "1 produit", "2 produits", "Se connecter"},
+		{"de", "Willkommen, Ada!", "1 Produkt", "2 Produkte", "Anmelden"},
+		{"es", "¡Hola, Ada!", "1 producto", "2 productos", "Iniciar sesión"},
 	} {
 		localized := lang.WithLocale(ctx, tc.locale)
 		if lang.Get(localized, "Welcome, :name!", "name", "Ada") != tc.greeting || lang.Get(localized, "Sign in") != tc.login {
@@ -108,4 +113,31 @@ func TestAdminLanguageValidationFollowsProfile(t *testing.T) {
 	owner.PutJSON(presentationPath+"/languages", invalid).AssertUnprocessable().AssertJSONPath("errors.primary.0", "Abilita almeno una lingua.")
 	owner.PutJSON(adminAccount+"/language", map[string]string{"locale": "en"}).AssertRedirect(adminAccount)
 	owner.PutJSON(presentationPath+"/languages", invalid).AssertUnprocessable().AssertJSONPath("errors.primary.0", "Enable at least one language.")
+}
+
+func TestMultilingualStoreAndAdminMatrix(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	user := admin.Create(factories.User.State(factories.Admin))
+	owner := admin.NewBrowser()
+	owner.Post("/admin/login", credentials(user.Email, "password")).AssertRedirect("/admin")
+	for revision, policy := range []struct{ order, panel string }{
+		{"it", "it"}, {"en", "it"}, {"it,en", "fr"}, {"fr,en", "en"}, {"de,it", "it"}, {"it,en,fr,de,es", "es"},
+	} {
+		codes := strings.Split(policy.order, ",")
+		owner.PutJSON(presentationPath+"/languages", map[string]any{
+			"order": policy.order, "primary": codes[0], "italian": slices.Contains(codes, "it"), "english": slices.Contains(codes, "en"), "revision": revision,
+		}).AssertRedirect(presentationPath)
+		owner.PutJSON(adminAccount+"/language", map[string]string{"locale": policy.panel}).AssertRedirect(adminAccount)
+		for index, code := range codes {
+			prefix := ""
+			if index > 0 {
+				prefix = "/" + code
+			}
+			for _, page := range []string{"/login", "/products", "/cart"} {
+				shop.Get(prefix+page).AssertProp("storeLocale", code).AssertHeader("Content-Language", code)
+			}
+			owner.Get(adminAccount).AssertProp("adminLocale", policy.panel)
+		}
+	}
 }
