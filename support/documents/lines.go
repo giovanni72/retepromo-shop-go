@@ -16,8 +16,9 @@ import (
 func Lines(ctx context.Context, title, currency string, lines []cart.Line, totals cart.Totals) shopdoc.Document {
 	d := shopdoc.Document{Title: title, Currency: currency, English: shoplocale.Current(ctx) == "en", Net: totals.Net, Tax: totals.Tax, Gross: totals.Gross}
 	d.Labels = map[string]string{}
+	labels := texts.Localized(ctx, "storefront", shoplocale.Current(ctx))
 	for _, key := range []string{"Description", "Qty", "Gross", "Net", "Total", "Discount already applied", "VAT included", "VAT excluded", "VAT", "Unit incl. VAT", "Unit excl. VAT", "Printing and setup", "Printing", "Setup"} {
-		if s := texts.From(ctx)["storefront"][key]; s != "" {
+		if s := labels[key]; s != "" {
 			d.Labels[key] = s
 		}
 	}

@@ -214,3 +214,11 @@ La guida SaaS, i passi iniziali e la guida delle directory di stampa seguono la 
 Il sito RetePromo accetta ?lang=en, fr, de, es e mantiene italiano su /. Le versioni sono preparate con il listino pubblicato e con la variante di emergenza senza piani. Il simulatore mantiene i codici di calcolo e localizza le etichette. Le descrizioni editoriali personalizzate rimangono nella lingua di inserimento. La manutenzione del negozio affianca alla versione inglese un testo nella lingua integrata richiesta. La pagina tecnica del proxy resta bilingue.
 
 Collaudo con test Go del sito e del setup, guida interattiva in Chrome, controlli Vue e SSR. Le traduzioni delle guide e del sito sono state inizialmente generate in locale e richiedono revisione editoriale madrelingua.
+
+### Fase 25 — Dizionari e terminologia
+
+Le tre lingue aggiuntive includono 4.112 voci ciascuna. Le traduzioni sono bozze automatiche locali con revisione mirata di termini commerciali, comandi e messaggi di validazione. Consultare `resources/translations/locales/glossary.json` per il glossario nelle cinque lingue e `pairs.json` per le coppie statiche. Le coppie sconosciute mantengono il comportamento bilingue. Le varianti del negozio hanno precedenza sui testi integrati anche nei titoli di colonna dei PDF e nel configuratore nativo.
+
+Per aggiungere una voce aggiornare i dizionari, eseguire `python3 -B scripts/translations.py` e verificare con `python3 -B -m unittest discover -s scripts -p test_translations.py`. Il conteggio considera gli ID contestuali e i plurali espliciti. La copertura delle chiavi è completa nei cataloghi censiti. La revisione editoriale dei testi lunghi e dei contenuti liberi rimane distinta da questa misura.
+
+Audit superato per copertura, segnaposto ordinati, isolamento degli override, test Go mirati, 63 test Node, controllo tipi, lint, SSR e build delle due interfacce del configuratore. Individuati e corretti errori nei simboli di percentuale e nelle unità.

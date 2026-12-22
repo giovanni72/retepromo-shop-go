@@ -116,12 +116,22 @@ def main():
     check_ui(ROOT / "resources/translations/ui")
     check_handlers(messages["it"])
     folder = ROOT / "resources/translations/locales"
+    glossary = json.loads((folder / "glossary.json").read_text(), object_pairs_hook=unique)
+    pairs = json.loads((folder / "pairs.json").read_text(), object_pairs_hook=unique)
     for code in json.loads((folder / "registry.json").read_text(), object_pairs_hook=unique):
         if not re.fullmatch("[a-z]{2}", code):
             raise ValueError(f"Codice lingua non valido {code}")
         if code in messages:
             continue
         additions = json.loads((folder / f"{code}.json").read_text(), object_pairs_hook=unique)
+        if code in {"fr", "de", "es"}:
+            for term, translations in glossary.items():
+                if additions.get(term) != translations[code]:
+                    raise ValueError(f"Termine incoerente {code} {term}")
+            required = {key for key, text in messages["it"].items() if isinstance(text, str)}
+            missing = (required | pairs.keys()) - additions.keys()
+            if missing:
+                raise ValueError(f"Traduzioni mancanti {code} {sorted(missing)}")
         messages[code] = messages["it"].copy()
         for key, value in additions.items():
             if not isinstance(value, str) or not value.strip() or placeholders(key) != placeholders(value):

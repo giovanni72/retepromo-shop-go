@@ -1,0 +1,51 @@
+{
+    "Artwork proof": {
+        "de": "Korrekturabzug",
+        "en": "Artwork proof",
+        "es": "Prueba gráfica",
+        "fr": "Bon à tirer",
+        "it": "Bozza grafica"
+    },
+    "Guaranteed minimum": {
+        "de": "Garantierter Mindestbetrag",
+        "en": "Guaranteed minimum",
+        "es": "Mínimo garantizado",
+        "fr": "Minimum garanti",
+        "it": "Minimo garantito"
+    },
+    "Price list": {
+        "de": "Preisliste",
+        "en": "Price list",
+        "es": "Tarifa",
+        "fr": "Tarif",
+        "it": "Listino"
+    },
+    "Print operation": {
+        "de": "Druckvorgang",
+        "en": "Print operation",
+        "es": "Operación de marcaje",
+        "fr": "Opération de marquage",
+        "it": "Lavorazione"
+    },
+    "Quantity tier": {
+        "de": "Mengenstaffel",
+        "en": "Quantity tier",
+        "es": "Tramo de cantidad",
+        "fr": "Palier de quantité",
+        "it": "Scaglione"
+    },
+    "Setup fee": {
+        "de": "Einrichtungskosten",
+        "en": "Setup fee",
+        "es": "Gastos de preparación",
+        "fr": "Frais de mise en route",
+        "it": "Impianto"
+    },
+    "Unprinted goods": {
+        "de": "Unbedruckte Ware",
+        "en": "Unprinted goods",
+        "es": "Productos sin personalizar",
+        "fr": "Produits sans marquage",
+        "it": "Merce neutra"
+    }
+}

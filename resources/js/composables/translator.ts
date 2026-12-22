@@ -1,3 +1,5 @@
+import pairs from '../../translations/locales/pairs.json' with { type: 'json' };
+const bilingual: Record<string, string> = pairs;
 import common from '../../translations/common.json' with { type: 'json' };
 
 import type { StoreLocale } from './storeLanguage';
@@ -36,7 +38,13 @@ export function translator<A extends Dictionary>(
     function text(italian: string, english: string): string;
     function text(key: Keys<A, Phrase> | Keys<typeof common, string>, values?: Parameters): string;
     function text(key: string, values: Parameters | string = {}): string {
-        if (typeof values === 'string') return base() === 'en' ? values : key;
+        if (typeof values === 'string') {
+            if (bilingual[values] === key) {
+                const translated = overrides?.()?.[values] ?? extra[locale()]?.[values];
+                if (typeof translated === 'string') return translated;
+            }
+            return base() === 'en' ? values : key;
+        }
         const entry = line(key);
         const id = typeof entry === 'object' && 'id' in entry && entry.id ? entry.id : key;
         const custom = overrides?.()?.[id] ?? extra[locale()]?.[id];

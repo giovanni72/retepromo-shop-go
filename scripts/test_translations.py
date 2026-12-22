@@ -44,5 +44,7 @@ class InventoryTest(unittest.TestCase):
         self.assertNotIn('Cart', result['possibly_unused']['ui/shop'])
         shop = result['coverage']['ui/shop']
         self.assertEqual(shop['it']['inherited'], 0)
-        self.assertNotIn('Cart', shop['fr']['missing'])
+        for area, data in result['coverage'].items():
+            for code in ('fr', 'es', 'de'):
+                self.assertEqual(data[code]['missing'], [], (area, code))
         self.assertEqual(shop['fr']['total'], shop['fr']['explicit'] + shop['fr']['inherited'])

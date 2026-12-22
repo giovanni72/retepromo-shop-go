@@ -4,6 +4,7 @@ import { createSSRApp, h, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { mergeRows } from '../resources/js/composables/translationFiles.ts';
 import { translator } from '../resources/js/composables/translator.ts';
+import fr from '../resources/translations/locales/fr.json' with { type: 'json' };
 import login from '../resources/translations/login.json' with { type: 'json' };
 
 test('Changing locale keeps legacy translations and substitutes values once', () => {
@@ -108,7 +109,10 @@ test('Store translations are scoped to the current render with Italian fallback'
     assert.equal(second.text('Cart'), 'Panier');
     values.value = {};
     assert.equal(first.text('Cart'), 'Panier');
-    assert.equal(first.text(':value0 cart lines', { value0: 2 }), '2 righe nel carrello');
+    assert.equal(first.text(':value0 cart lines', { value0: 2 }), '2 lignes dans le panier');
+    assert.equal(first.text('Lingue attive e ordine', 'Active languages and order'), fr['Active languages and order']);
+    assert.equal(first.text('Nome fornito dal negozio', 'Order'), 'Nome fornito dal negozio');
+    assert.equal(translator(() => 'fr', { Unknown: 'Sconosciuto' }).text('Unknown'), 'Sconosciuto');
 });
 
 test('Contextual overrides do not cross areas and plural rules apply during SSR', () => {

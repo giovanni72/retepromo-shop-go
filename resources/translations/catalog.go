@@ -97,6 +97,43 @@ func Additions(code string) (map[string]string, error) {
 }
 
 type Lines map[string]string
+
+var defaults = sync.OnceValue(func() map[string]Lines {
+	result := map[string]Lines{}
+	for _, code := range []string{"fr", "de", "es"} {
+		d, err := Additions(code)
+		if err != nil {
+			panic(err)
+		}
+		result[code] = d
+	}
+	return result
+})
+
+// Localized isolates request overrides from the shared dictionaries.
+func Localized(ctx context.Context, area, code string) Lines {
+	custom := From(ctx)[area]
+	if code == "it" || code == "en" {
+		return custom
+	}
+	dict := defaults()[code]
+	if dict == nil {
+		return custom
+	}
+	out := Lines{}
+	for key := range Standard()[area] {
+		if v := dict[key]; v != "" {
+			out[key] = v
+		}
+	}
+	for k, v := range custom {
+		if v != "" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 type Edition struct {
 	Locale   string         `json:"locale"`
 	Area     string         `json:"area"`

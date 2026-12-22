@@ -44,7 +44,7 @@
     "Attributes": "Attributi",
     "Automatic conversion from VAT": "Conversione automatica da IVA",
     "Availability is checked for each combination.": "La disponibilità si verifica per singola combinazione.",
-    "Azzera research": "Azzera ricerca",
+    "Azzera research": { "it": "Azzera ricerca", "en": "Clear search" },
     "Brand": "Marchio",
     "Brand Koala": "Marchio Koala",
     "Brand and category": "Marchio e categoria",
