@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/mail"
 
 	"app/internal/shopmodules"
+	texts "app/resources/translations"
 	"app/services"
 	"app/support/catalog"
 	"app/support/coupons"
@@ -77,7 +78,7 @@ func reserveOnlinePayment(ctx context.Context, order Order, guest bool) error {
 	origin := storefront.Origin(ctx)
 	if gateway == nil || gateway.Scope() != snapshot.Payment.ProviderScope ||
 		!gateway.Allows(snapshot.Currency, snapshot.Totals.Gross) {
-		return catalog.Invalid("review", "Il metodo di pagamento online non è disponibile. Aggiorna il preventivo.")
+		return catalog.Invalid("review", texts.Get(ctx, "The online payment method is unavailable. Refresh the quote."))
 	}
 	path := "/account/orders/"
 	if guest {

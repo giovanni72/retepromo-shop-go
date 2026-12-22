@@ -32,9 +32,9 @@
     "Cancel payment": "Annulla pagamento",
     "Cancellation is being verified.": "Annullamento in verifica.",
     "Cancelled": {
-        "it": "Annullati",
         "en": "Cancelled",
-        "id": "adminOrders.cancelled"
+        "id": "adminOrders.cancelled",
+        "it": "Annullati"
     },
     "Cancelled [2]": {
         "en": "Cancelled",
@@ -88,9 +88,9 @@
     "Description interna": "Descrizione interna",
     "Destinatario and shipping address.": "Destinatario e indirizzo di spedizione.",
     "Details": {
-        "it": "Dettagli",
         "en": "Details",
-        "id": "adminOrders.details"
+        "id": "adminOrders.details",
+        "it": "Dettagli"
     },
     "Disable for new status changes": "Disattiva per i nuovi cambi di stato",
     "Download": "Scarica",
@@ -134,9 +134,9 @@
     "Livestock movements": "Movimenti di giacenza",
     "Look for an article above and add it to your order.": "Cerca un articolo qui sopra e aggiungilo all’ordine.",
     "Major": {
-        "it": "Maggiore di",
         "en": "Major",
-        "id": "adminOrders.major"
+        "id": "adminOrders.major",
+        "it": "Maggiore di"
     },
     "Manage →": "Gestisci →",
     "Manual creation": "Creazione manuale",
@@ -197,9 +197,9 @@
     "Provider session ID": "ID sessione del provider",
     "Quantity": "Quantità",
     "Reason for annulment": {
-        "it": "Motivo dell’annullamento",
         "en": "Reason for annulment",
-        "id": "adminOrders.reason_for_annulment"
+        "id": "adminOrders.reason_for_annulment",
+        "it": "Motivo dell’annullamento"
     },
     "Reason for reimbursement": "Motivo del rimborso",
     "Reason or origin of the order": "Motivo o origine dell’ordine",
@@ -232,14 +232,14 @@
     "Send the summary to the customer": "Invia il riepilogo al cliente",
     "Session": "Sessione",
     "Shipping": {
-        "it": "Consegna",
         "en": "Shipping",
-        "id": "adminOrders.shipping"
+        "id": "adminOrders.shipping",
+        "it": "Consegna"
     },
     "Shipping and payment": {
-        "it": "Consegna e pagamento",
         "en": "Shipping and payment",
-        "id": "adminOrders.shipping_and_payment"
+        "id": "adminOrders.shipping_and_payment",
+        "it": "Consegna e pagamento"
     },
     "Sign up": "Registra pagamento",
     "Sign up [2]": {
@@ -272,17 +272,17 @@
     "The verification calculates totals, discounts and availability.": "La verifica calcola totali, sconti e disponibilità.",
     "To be confirmed": "Da confermare",
     "Total": {
-        "it": "Totale",
         "en": "Total",
-        "id": "adminOrders.total"
+        "id": "adminOrders.total",
+        "it": "Totale"
     },
     "Track shipment": "Segui la spedizione",
     "Tracking": "Tracciamento",
     "Tracking Links": "Link di tracciamento",
     "Tracking code": {
-        "it": "Codice di tracciamento",
         "en": "Tracking code",
-        "id": "adminOrders.tracking_code"
+        "id": "adminOrders.tracking_code",
+        "it": "Codice di tracciamento"
     },
     "Transaction": "Transazione",
     "Type of customer": "Tipologia cliente",
@@ -291,16 +291,19 @@
     "Update tracking": "Aggiorna tracciamento",
     "Use and elimination": "Utilizzo ed eliminazione",
     "Use of the state": "Utilizzo dello stato",
-    "Use {client}, {order} and {state} in the texts.": "Usa {cliente}, {ordine} e {stato} nei testi.",
+    "Use {client}, {order} and {state} in the texts.": {
+        "en": "Use {cliente}, {ordine} and {stato} in the text.",
+        "it": "Usa {cliente}, {ordine} e {stato} nei testi."
+    },
     "Variant": "Variante",
     "Variation": "Variazione",
     "Verification and colleague session": "Verifica e collega sessione",
     "Visible state": "Stato visibile",
     "pcs": "pz",
     "· Disabled": {
-        "it": "· Disattivato",
         "en": "· Disabled",
-        "id": "adminOrders.inline_disabled"
+        "id": "adminOrders.inline_disabled",
+        "it": "· Disattivato"
     },
     "· Internal": "· Interno",
     "· Original Riga #": "· Riga originale #",

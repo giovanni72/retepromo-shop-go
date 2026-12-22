@@ -375,9 +375,7 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 			return "", staleReview(ctx)
 		}
 		snapshot.ConfirmedLocale = shoplocale.Current(ctx)
-		if snapshot.ConfirmedLocale != "it" || shoplocale.For(ctx).Primary != "it" {
-			snapshot.Locale = snapshot.ConfirmedLocale
-		}
+		snapshot.Locale = customerNotificationLocale(ctx, snapshot.Locale)
 		_, movements, err := applyOrderStock(ctx, nil, snapshot.Lines, 0, stockConfirmed)
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", staleReview(ctx)

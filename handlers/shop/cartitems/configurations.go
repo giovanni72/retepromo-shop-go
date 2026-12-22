@@ -63,7 +63,7 @@ func StoreConfiguration(r *web.Request) *web.Response {
 	if pending {
 		return web.Invalid("cart", texts.Get(r, "Resolve the pending cart merge first."))
 	}
-	files, err := checkout.ReadArtwork(uploads.positions, uploads.files)
+	files, err := checkout.ReadArtwork(r, uploads.positions, uploads.files)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -83,6 +83,13 @@ func QueueEmailTest(ctx context.Context, key, recipient, locale string, revision
 	return Receipts.WhereEq("test_key", key).Value[int64](ctx, "id")
 }
 
+func customerNotificationLocale(ctx context.Context, fallback string) string {
+	if locale := shoplocale.Current(ctx); locale != "it" || shoplocale.For(ctx).Primary != "it" {
+		return locale
+	}
+	return fallback
+}
+
 func QueueConfirmation(ctx context.Context, customer models.Customer, link, digest string) error {
 	settings, err := LoadNotificationSettings(ctx)
 	if err != nil {
@@ -93,10 +100,7 @@ func QueueConfirmation(ctx context.Context, customer models.Customer, link, dige
 		return err
 	}
 	now := date.Now(ctx)
-	locale := settings.Locale
-	if shoplocale.Current(ctx) != "it" || shoplocale.For(ctx).Primary == "en" {
-		locale = shoplocale.Current(ctx)
-	}
+	locale := customerNotificationLocale(ctx, settings.Locale)
 	payload := notificationPayload{Recipient: customer.MailAddress(), Locale: locale,
 		ConfirmationCiphertext: ciphertext, ConfirmationDigest: digest}
 	return Receipts.Insert(ctx, db.Values{"confirmation_customer_id": customer.ID, "kind": ConfirmationKind,

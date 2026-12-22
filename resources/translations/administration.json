@@ -211,6 +211,7 @@
     "Order confirmed.": "Ordine confermato.",
     "Order states or payment methods have changed. Open the card before saving.": "Gli stati ordine o i metodi di pagamento sono cambiati. Riapri la scheda prima di salvare.",
     "Order up to date.": "Ordine aggiornato.",
+    "Order {ordine} · {stato}": "Ordine {ordine} · {stato}",
     "Owner name": "Nome del proprietario",
     "Package supervisor is not available.": "Il supervisore dei pacchetti non è disponibile.",
     "Page saved.": "Pagina salvata.",

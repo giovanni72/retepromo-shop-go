@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -323,6 +324,11 @@ func ValidStatusColor(color string) bool {
 	})
 }
 
+func statusReplacer(reference, status, customer string) *strings.Replacer {
+	customer = strings.Join(strings.Fields(customer), " ")
+	return strings.NewReplacer("{ordine}", reference, "{order}", reference, "{stato}", status, "{state}", status, "{cliente}", customer, "{client}", customer)
+}
+
 func queueStatusChange(ctx context.Context, order Order, target OrderStatus, change StatusChange) error {
 	settings, err := LoadNotificationSettings(ctx)
 	if err != nil {
@@ -357,12 +363,9 @@ func queueStatusChange(ctx context.Context, order Order, target OrderStatus, cha
 		subject = "{ordine} · {stato}"
 	}
 	if strings.TrimSpace(body) == "" {
-		body = "Ordine {ordine} · {stato}"
-		if locale == "en" {
-			body = "Order {ordine} · {stato}"
-		}
+		body = lang.Get(shoplocale.Recorded(ctx, shoplocale.For(ctx), locale), "Order {ordine} · {stato}")
 	}
-	replace := strings.NewReplacer("{ordine}", order.Reference, "{stato}", name, "{cliente}", strings.Join(strings.Fields(snapshot.Name), " "))
+	replace := statusReplacer(order.Reference, name, snapshot.Name)
 	n := payload.Notice
 	n.StatusSubject = strings.TrimSpace(target.Icon + " " + replace.Replace(subject))
 	n.StatusBody = replace.Replace(body)

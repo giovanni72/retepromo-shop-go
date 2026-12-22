@@ -235,3 +235,7 @@ Audit superato per copertura, segnaposto ordinati, isolamento degli override, te
 Eseguiti `go vet ./...`, elenco rotte, `go test ./...` (33 pacchetti con test, compresa la rete SaaS), moduli isolati central-catalog e Koala con FTPS, 63 test Node, 3 test Python, controlli Vue/TypeScript e build SSR. Ripetuti i test mirati dopo la correzione dei saluti e il controllo dei plurali in tutte e cinque le lingue. Le prove di pagamento e posta usano servizi di test.
 
 Il configuratore include solo voci comuni, di vetrina, delle coppie statiche e del modulo. Il bundle pubblico è sceso da 994 a 280 kB (89 kB gzip) e quello amministrativo da 1.353 a 639 kB (203 kB gzip). Per confrontare le preview misurare il JSON Inertia incorporato nelle pagine SSR, la memoria dei servizi e il caricamento del modulo. Sulla dev.318 il login IT occupava 2.013 byte, EN 2.016, il login amministrativo 865 e la scheda prodotto di prova 69.974. Sono misure puntuali.
+
+### Audit multilingua 1/6 — Checkout e notifiche
+
+Il modello di stato usa {cliente}, {ordine}, {stato}. Sono accettati anche {client}, {order}, {state}, in un solo passaggio. Per la conferma di registrazione e l'ordine vale la lingua del cliente, mantenendo la preferenza storica del negozio se lingua primaria e lingua corrente sono entrambe italiane. Gli errori di caricamento delle grafiche e di indisponibilità del pagamento online usano il dizionario della vetrina. Verifiche mirate in support/checkout/localization_test.go e nei test delle notifiche, del checkout e degli allegati.

@@ -931,6 +931,9 @@
   "Attach file": [
     "modules/product-configurator/ui/OrderMockup.vue"
   ],
+  "Attach the file for %s.": [
+    "support/checkout/artwork.go"
+  ],
   "Attach the selected file before sending.": [
     "modules/product-configurator/ui/OrderMockup.vue"
   ],
@@ -1681,6 +1684,9 @@
   ],
   "Choose a smaller file.": [
     "resources/js/pages/errorText.ts"
+  ],
+  "Choose a valid PDF, PNG or JPEG file.": [
+    "support/checkout/artwork.go"
   ],
   "Choose an enabled language.": [
     "handlers/admin/emailsettings/settings.go",
@@ -4535,8 +4541,17 @@
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue"
   ],
+  "Invalid attachment configuration.": [
+    "support/checkout/artwork.go"
+  ],
   "Invalid data": [
     "resources/js/pages/errorText.ts"
+  ],
+  "Invalid file position.": [
+    "support/checkout/artwork.go"
+  ],
+  "Invalid file. Maximum 10 MB per file and 25 MB in total.": [
+    "support/checkout/artwork.go"
   ],
   "Invalid password reset link": [
     "resources/js/pages/Shop/Auth/ResetPassword.vue"
@@ -5846,6 +5861,9 @@
   "Online payment confirmed before production": [
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
+  "Only attach files to the selected print options.": [
+    "support/checkout/artwork.go"
+  ],
   "Only completed orders": [
     "resources/js/pages/Admin/Components.vue"
   ],
@@ -6786,6 +6804,9 @@
   ],
   "Print included": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
+  ],
+  "Print option unavailable.": [
+    "support/checkout/artwork.go"
   ],
   "Print options": [
     "modules/product-configurator/ui/Customizations.vue"
@@ -9322,6 +9343,9 @@
   "The number of shops associated with each version is in the historical.": [
     "resources/js/pages/Admin/Plans.vue"
   ],
+  "The online payment method is unavailable. Refresh the quote.": [
+    "support/checkout/online.go"
+  ],
   "The operation failed.": [
     "resources/js/components/admin/NetworkBackup.vue",
     "resources/js/components/admin/PaymentConnections.vue",
@@ -9567,6 +9591,9 @@
   ],
   "This personal link can be used once within 24 hours. If it expires, request another invitation.": [
     "mails/shop_invitation.go"
+  ],
+  "This position does not accept files.": [
+    "support/checkout/artwork.go"
   ],
   "This tier applies from this quantity upwards.": [
     "modules/product-configurator/ui/PrintDirectory.vue"
@@ -11551,7 +11578,6 @@
     "support/checkout/customer_history.go",
     "support/checkout/notifications.go",
     "support/checkout/online.go",
-    "support/checkout/order.go",
     "support/checkout/receipts.go",
     "support/checkout/statuses.go",
     "support/customization/labels.go",

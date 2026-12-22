@@ -32,7 +32,7 @@ func Store(r *web.Request) *web.Response {
 	if json.Unmarshal([]byte(form.Payload), &input) != nil || input.Revision == nil {
 		return web.Invalid("configuration", lang.Get(r, "Check the draft data."))
 	}
-	input.Configuration.Files, err = checkout.ReadArtwork(input.Positions, form.Files)
+	input.Configuration.Files, err = checkout.ReadArtwork(r, input.Positions, form.Files)
 	if err != nil {
 		return web.Fail(err)
 	}
