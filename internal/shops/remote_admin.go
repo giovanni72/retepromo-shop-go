@@ -165,6 +165,10 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 		_, err = n.ChangeCentralModules(ctx, d, ref, ModuleChange{Add: a.Add, Remove: a.Remove, Revision: &a.Revision, Actor: actor, Stripe: a.Stripe, PayPal: a.PayPal})
 	case "backup":
 		out.Code, err = n.Snapshot(ctx, d, ref, actor)
+		if err == ErrRestart {
+			out.Message = "Backup creato. Il negozio non è ripartito. Consulta lo storico."
+			return out, nil
+		}
 	case "setup", "handover":
 		if a.SendInvite {
 			var target Store

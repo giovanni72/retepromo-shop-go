@@ -62,6 +62,12 @@ func (g *Gateway) Switch(ctx context.Context, domain, source, target string) err
 	if !filepath.IsAbs(g.Path) || !filepath.IsAbs(g.Reload) || source == target || source != "" && g.Addresses[source] == "" {
 		return errRoute
 	}
+	if target == "" {
+		if d, e := Domain(domain); e != nil || d != domain || source == "" {
+			return errRoute
+		}
+		return g.update(domain, g.Addresses[source], "")
+	}
 	if e := g.Check(ctx, domain, target); e != nil {
 		return e
 	}
@@ -83,6 +89,14 @@ func (g *Gateway) update(domain, old, next string) error {
 	current := key + old + ";\n"
 	replacement := key + next + ";\n"
 	switch {
+	case next == "" && old != "":
+		if !strings.Contains(conf, "\n"+key) {
+			return g.reload()
+		}
+		if !strings.Contains(conf, "\n"+current) {
+			return errRoute
+		}
+		conf = strings.Replace(conf, "\n"+current, "\n", 1)
 	case strings.Contains(conf, "\n"+replacement):
 		return g.reload()
 	case old == "" && !strings.Contains(conf, "\n"+key) && strings.Count(conf, "\n}\nserver {") == 1:

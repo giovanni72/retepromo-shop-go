@@ -75,13 +75,21 @@ func (n *Network) Snapshot(ctx context.Context, domain, ref string, actor int64)
 		return "", err
 	}
 	defer conn.Close(context.Background())
-	if s.Removal != "" || !n.stopStore(domain) {
+	if s.Removal != "" {
 		return "", ErrDomain
 	}
-	defer n.resume(s)
+	if stopped, e := n.stopStore(ctx, domain); e != nil {
+		return "", e
+	} else if !stopped {
+		return "", ErrDomain
+	}
 	name, err := n.archive(ctx, s, "full")
+	restartErr := n.resume(s)
 	if err == nil {
 		n.Record(domain, actor, "Backup completo", name)
+	}
+	if err == nil && restartErr != nil {
+		return name, ErrRestart
 	}
 	return name, err
 }
@@ -93,7 +101,11 @@ func (n *Network) restoreFrom(ctx context.Context, domain, name string, actor in
 	if len(parts) != 4 || !identifier.MatchString(parts[0]) || parts[1] != "full" || !digestPattern.MatchString(parts[3]) || !hmac.Equal([]byte(parts[2]), []byte(signer.signature(parts[0], parts[3]))) {
 		return ErrDamagedArchive
 	}
-	dir := filepath.Join(n.root, "deleted-backups", name)
+	root := "deleted-backups"
+	if op != "" {
+		root = transferDir
+	}
+	dir := filepath.Join(n.root, root, name)
 	digest, err := archiveDigest(ctx, dir)
 	if err != nil || digest != parts[3] {
 		return ErrDamagedArchive

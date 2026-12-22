@@ -80,10 +80,10 @@ const data = {
         nodes: [node('local', 'VPS centrale', 3), node('vps2', 'VPS due', 1, { domains: ['sole.test'] })],
         moves: [],
         creations: [],
-        available: ['central-catalog', 'koala-import'],
+        available: ['central-catalog'],
         stripeAvailable: true,
         paypalAvailable: false,
-        labels: { 'koala-import': 'Importazione Koala', stripe: 'Stripe', 'central-catalog': 'Catalogo centrale' },
+        labels: { stripe: 'Stripe', 'central-catalog': 'Catalogo centrale' },
         today: '2026-12-22',
         defaultPlan: 1,
         subscriptions: [1, 2].map((id) => ({
@@ -96,7 +96,7 @@ const data = {
                     support: 'Standard',
                     trialDays: 0,
                     rates: { monthly: { mode: 'fixed', cents: 9900 }, annual: { mode: 'fixed', cents: 99000 } },
-                    modules: { stripe: { mode: 'included' }, 'koala-import': { mode: 'included' } },
+                    modules: { stripe: { mode: 'included' } },
                     limits: {
                         products: { value: 20, warningPercent: 90, blocking: true },
                         mediaMiB: { value: 20480, warningPercent: 90, blocking: true },
@@ -169,7 +169,11 @@ try {
                     status: 422,
                     json: { errors: { domain: ['Test interrotto dopo la conferma'] } },
                 });
-            if (url.pathname === '/admin/shops') return route.fulfill({ contentType: 'text/html', body: html(data) });
+            if (url.pathname === '/admin/shops')
+                return route.fulfill({
+                    contentType: 'text/html',
+                    body: html({ ...data, url: url.pathname + url.search }),
+                });
             if (url.pathname === '/admin/shops/directory') return route.fulfill({ json: [remote] });
             if (url.pathname === '/admin/shops/health') return route.fulfill({ json: stores[0] });
             if (url.pathname === '/admin/shops/storefront') return route.fulfill({ json: { storefront: 'suspended' } });
@@ -197,7 +201,7 @@ try {
         assert.equal(await plans.inputValue(), '1');
         await page.getByLabel('Server di destinazione').selectOption('vps2');
         await page.getByText(/Totale · 99/).waitFor();
-        await page.getByText('Consenti importazioni Koala', { exact: true }).click();
+        assert.equal(await page.getByText(/Consenti importazioni Koala/).count(), 0);
         await page.getByRole('button', { name: 'Modifica Spazio privato (MiB)' }).click();
         await page.getByLabel('Spazio privato (MiB)', { exact: true }).fill('35840');
         await page.getByRole('combobox', { name: /Canone/ }).selectOption('total');
@@ -215,7 +219,7 @@ try {
         const payload = posts.find(([url]) => url === '/admin/shops')[1];
         assert.equal(payload.node, 'vps2');
         assert.equal(payload.offer.planId, 2);
-        assert.equal(payload.offer.selection.features.koalaImport, false);
+        assert.equal(payload.offer.selection.features?.koalaImport, undefined);
         assert.equal(payload.offer.expected, 19900);
         assert.equal(payload.offer.selection.limits.mediaMiB.value, 35840);
         await page.goto('https://shop.test/admin/shops');
@@ -232,7 +236,7 @@ try {
         await page.getByText(/Un posto riservato/).waitFor();
         await page.getByText('Consumo non disponibile').waitFor();
         await plans.selectOption('1');
-        await page.getByText(/Da attivare · Importazione Koala/).waitFor();
+        assert.equal(await page.getByText(/Importazione Koala/).count(), 0);
         await page.getByText(/assegnazione manuale/).waitFor();
         await page.getByRole('button', { name: 'Mantieni Catalogo centrale' }).click();
         assert.equal(await page.getByLabel(/Confermo la rimozione/).count(), 0);
@@ -330,6 +334,42 @@ try {
         await log.getByText('sole.test: trasferimento avviato').waitFor();
         const move = posts.find(([path]) => path === '/admin/shops/transfers')[1];
         assert.deepEqual([move.Source, move.Target, move.Domain], ['vps2', 'local', 'sole.test']);
+
+        data.props.moves = ['copy', 'route'].map((step) => ({
+            id: 'test-' + step,
+            step,
+            paused: true,
+            source: 'vps2',
+            target: 'local',
+            domain: 'sole.test',
+            elapsedMs: 2000,
+        }));
+        await page.goto('https://shop.test/admin/shops?tab=infrastruttura');
+        const cancel = page.getByRole('button', { name: 'Annulla trasferimento', exact: true });
+        await cancel.click();
+        await page.getByLabel('Password del proprietario').fill('prova');
+        await fits();
+        await page.getByRole('button', { name: 'Conferma annullamento' }).click();
+        await log.getByText('sole.test: trasferimento in annullamento').waitFor();
+        const abort = posts.filter(([url]) => url === '/admin/shops/transfers').at(-1)[1];
+        assert.equal(abort.ID, 'test-copy');
+        assert.equal(abort.cancel, true);
+        data.props.moves = [
+            { ...data.props.moves[0], step: 'done', paused: false, cancelled: true, cleanupPending: true },
+        ];
+        await page.goto('https://shop.test/admin/shops?tab=infrastruttura');
+        await page.getByText(/Pulizia della destinazione in attesa/).waitFor();
+        assert.equal(await cancel.count(), 0);
+        await fits();
+        data.props.moves = [];
+        await page.goto('https://shop.test/admin/shops?tab=infrastruttura');
+        await page.getByRole('button', { name: 'Verifica assegnazione' }).click();
+        await page.getByLabel('Dominio del negozio').fill('sole.test');
+        await page.getByLabel('Password del proprietario').fill('prova');
+        await fits();
+        await page.getByRole('button', { name: 'Verifica e correggi' }).click();
+        await log.getByText(/Assegnazione verificata per sole.test/).waitFor();
+        assert.equal(posts.find(([url]) => url === '/admin/shops/placement-checks')[1].domain, 'sole.test');
 
         await page.goto('https://shop.test/admin/shops?tab=attivita');
         await log.getByText('demo.test: vetrina sospesa').waitFor();

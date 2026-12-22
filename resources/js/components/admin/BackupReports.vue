@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { backupOutcome } from '../../composables/shopNetwork';
+import { computed } from 'vue';
+import { backupOutcome, overdueFullBackups } from '../../composables/shopNetwork';
 import type { Move, NodeInfo } from './NetworkNodes.vue';
 import NodeArchives from './NodeArchives.vue';
 import Card from '../Card.vue';
 
-defineProps<{ nodes: NodeInfo[]; fleet: boolean; moves: Move[] }>();
+const props = defineProps<{ nodes: NodeInfo[]; fleet: boolean; moves: Move[]; local: string[] }>();
+const overdue = computed(() =>
+    Object.fromEntries(
+        props.nodes.map((node) => [
+            node.id,
+            overdueFullBackups(node.id === 'local' ? props.local : node.domains, node.backups),
+        ]),
+    ),
+);
 
 const decimal = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
 const kinds: Record<string, string> = {
@@ -36,6 +45,9 @@ const when = (value: string) => new Date(value).toLocaleString('it-IT', { dateSt
                 >{{ node.online ? 'Raggiungibile' : 'Irraggiungibile' }}</span
             >
         </template>
+        <p v-if="overdue[node.id]?.length" class="mb-3 rounded-lg bg-amber-50 p-3 text-amber-900">
+            Nessun backup completo verificato nelle ultime 26 ore per {{ overdue[node.id].join(', ') }}.
+        </p>
         <p v-if="!node.backups?.length" class="rounded-lg bg-zinc-50 p-4 text-zinc-600">Nessun rapporto disponibile.</p>
         <ul v-else class="divide-y divide-zinc-200">
             <li v-for="b in node.backups" :key="b.domain + b.kind" class="grid min-w-0 gap-3 py-4 first:pt-0 last:pb-0">

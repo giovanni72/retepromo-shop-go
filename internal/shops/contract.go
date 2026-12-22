@@ -337,7 +337,9 @@ func (n *Network) reconcileContract(ctx context.Context, conn *pgx.Conn, s Store
 		if !advanced || next.Revision != s.Revision+1 || intervention == 0 || !sameModules(next.Modules, next.Contract.Included) {
 			return Store{}, ErrContractPending
 		}
-		n.stopStore(s.Domain)
+		if _, drainErr := n.stopStore(ctx, s.Domain); drainErr != nil {
+			return Store{}, drainErr
+		}
 		n.resume(next)
 		_, err = n.resumeRegistered(ctx, conn, next, ContractChange{Action: "retry", RetryID: intervention})
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -56,18 +57,62 @@ func (n *Network) lockManaged(ctx context.Context, domain, reference string, rec
 	return s, conn, nil
 }
 
-// Remove the instance from routing before waiting for requests and stopping its workers.
-func (n *Network) stopStore(domain string) bool {
+// One completion channel per busy period. A timed-out drain can safely resume
+// routing while old requests still hold references to the same instance.
+type requestGroup struct {
+	mu    sync.Mutex
+	count int
+	done  chan struct{}
+}
+
+func (g *requestGroup) begin() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.count == 0 {
+		g.done = make(chan struct{})
+	}
+	g.count++
+}
+func (g *requestGroup) Done() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.count--
+	if g.count == 0 {
+		close(g.done)
+	}
+}
+func (g *requestGroup) idle() <-chan struct{} {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.done == nil {
+		g.done = make(chan struct{})
+		close(g.done)
+	}
+	return g.done
+}
+
+var ErrDraining = errors.New("richieste ancora attive, operazione annullata")
+
+func (n *Network) stopStore(ctx context.Context, domain string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
 	n.mu.Lock()
 	site := n.sites[domain]
 	delete(n.sites, domain)
 	n.mu.Unlock()
 	if site == nil {
-		return false
+		return false, nil
 	}
-	site.requests.Wait()
-	site.Close()
-	return true
+	select {
+	case <-site.requests.idle():
+		site.Close()
+		return true, nil
+	case <-ctx.Done():
+		n.mu.Lock()
+		n.sites[domain] = site
+		n.mu.Unlock()
+		return false, ErrDraining
+	}
 }
 
 func (n *Network) publish(s Store, site *Instance) {
@@ -82,11 +127,11 @@ func (n *Network) publish(s Store, site *Instance) {
 	}
 }
 
-func (n *Network) resume(s Store) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	site, _ := n.initialize(ctx, &s, false)
-	n.publish(s, site)
+var ErrRestart = errors.New("backup creato, riavvio del negozio fallito")
+
+func (n *Network) resume(s Store) error {
+	site, err := n.reopen(n.life, n.registry, &s)
+	return n.finishOpening(s, site, err)
 }
 
 func (n *Network) ModuleAssigned(id string) bool {
@@ -274,7 +319,10 @@ func (n *Network) changeModulesLocked(ctx context.Context, s Store, conn *pgx.Co
 			return Store{}, err
 		}
 	}
-	live := n.stopStore(domain)
+	live, drainErr := n.stopStore(ctx, domain)
+	if drainErr != nil {
+		return Store{}, drainErr
+	}
 	var next *Instance
 	committed := false
 	defer func() {

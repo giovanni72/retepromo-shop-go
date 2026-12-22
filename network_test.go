@@ -1407,7 +1407,15 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	}
 	older, err := n.History(ctx, "", "", entries.Before)
 	check(err)
-	if len(older.Entries) != 2 || older.Entries[0].ID >= entries.Before || older.Before != 0 {
+	var expectedIDs []int64
+	check(db.QueryRow(ctx, "SELECT array_agg(id ORDER BY id DESC) FROM managed_shop_history").Scan(&expectedIDs))
+	var pageIDs []int64
+	for _, page := range []shops.HistoryPage{entries, older} {
+		for _, entry := range page.Entries {
+			pageIDs = append(pageIDs, entry.ID)
+		}
+	}
+	if !slices.Equal(pageIDs, expectedIDs) || len(older.Entries) == 0 || older.Entries[0].ID >= entries.Before || older.Before != 0 {
 		t.Fatal("paginazione storico", older)
 	}
 	errorsPage, err := n.History(ctx, assisted, "failed", 0)

@@ -194,15 +194,36 @@ func (n *Network) restart(ctx context.Context, domain, reference string, manual 
 		ctx = n.life
 	}
 	if running {
-		n.stopStore(domain)
+		if _, drainErr := n.stopStore(ctx, domain); drainErr != nil {
+			return drainErr
+		}
 	}
 	site, err := n.reopen(ctx, n.registry, &s)
+	return n.finishOpening(s, site, err)
+}
+
+func (n *Network) finishOpening(s Store, site *Instance, err error) error {
+	if err != nil && site != nil {
+		site.Close()
+		site = nil
+	}
 	n.publish(s, site)
-	if err != nil && !errors.Is(err, context.Canceled) && !s.Database.ManualOnly && s.Database.Next == "" && s.Database.Backup == "" {
+	if err == nil {
+		n.mu.Lock()
+		delete(n.retries, s.Domain)
+		n.mu.Unlock()
+		return nil
+	}
+	domain := s.Domain
+	detail := "Verifica manuale necessaria."
+	if n.life.Err() == nil && s.hold == "" && s.Removal == "" && !s.Database.ManualOnly && s.Database.Next == "" && s.Database.Backup == "" {
 		n.mu.Lock()
 		n.retries[domain] = time.Now().Add(30 * time.Second)
 		n.mu.Unlock()
+		detail = "Nuovo tentativo tra 30 secondi."
 	}
+	slog.Error("Riavvio negozio fallito", "domain", domain, "esito", detail)
+	n.Record(domain, 0, "Riavvio fallito", detail)
 	return err
 }
 

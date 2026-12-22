@@ -237,6 +237,16 @@ export function groupByNode(entries: ShopEntry[], nodes: { id: string; name: str
     return groups;
 }
 
+export function overdueFullBackups(domains: string[], reports: (Backup & { domain: string })[], now = Date.now()) {
+    if (!reports?.length) return [];
+    const current = new Set(
+        reports
+            .filter((b) => b.kind === 'full' && b.verified && Date.parse(b.verified) >= now - 26 * 3600000)
+            .map((b) => b.domain),
+    );
+    return (domains ?? []).filter((domain) => !current.has(domain));
+}
+
 export function latestBackup(backups: (Backup & { domain: string })[], domain: string) {
     return backups
         .filter((backup) => backup.domain === domain && backup.finished && backupOutcome(backup) === 'ok')

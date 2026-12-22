@@ -157,3 +157,21 @@ func TestOpeningPanicIsIsolated(t *testing.T) {
 		t.Fatal("apertura interrotta senza isolamento")
 	}
 }
+
+func TestDrainTimeoutPreservesRunningInstance(t *testing.T) {
+	closed := false
+	site := &Instance{Close: func() { closed = true }}
+	n := Network{sites: map[string]*Instance{"slow.test": site}}
+	site.requests.begin()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if stopped, err := n.stopStore(ctx, "slow.test"); err != ErrDraining || stopped || closed || n.sites["slow.test"] != site {
+		t.Fatal("istanza chiusa con richieste in corso")
+	}
+	site.requests.begin()
+	site.requests.Done()
+	site.requests.Done()
+	if stopped, err := n.stopStore(t.Context(), "slow.test"); err != nil || !stopped || !closed || n.sites["slow.test"] != nil {
+		t.Fatal("arresto non completato")
+	}
+}

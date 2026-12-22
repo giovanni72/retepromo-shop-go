@@ -19,7 +19,7 @@ func (n *Network) Refresh(ctx context.Context, s Store) (Store, error) {
 		n.mu.RUnlock()
 		return Store{}, ErrDomain
 	}
-	site.requests.Add(1)
+	site.requests.begin()
 	n.mu.RUnlock()
 	defer site.requests.Done()
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)

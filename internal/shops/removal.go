@@ -32,6 +32,12 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 		return "", err
 	}
 	defer conn.Close(context.Background())
+	if n.FleetEnabled() {
+		var unsafe bool
+		if !lockArchiveDomain(ctx, conn, domain) || conn.QueryRow(ctx, `SELECT EXISTS(SELECT FROM public.managed_transfers WHERE domain=$1 AND step<>'done') OR EXISTS(SELECT FROM public.managed_placements WHERE domain=$1 AND node_id<>'local')`, domain).Scan(&unsafe) != nil || unsafe || !n.gateway.Assigned(domain, "") && !n.gateway.Assigned(domain, "local") {
+			return "", ErrDomain
+		}
+	}
 	if s.Removal != "" && mode != "resume" || s.Removal == "" && mode != "none" && mode != "database" && mode != "full" {
 		return "", ErrDomain
 	}
@@ -57,7 +63,10 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 	}
 	if s.Removal == "" {
 		original := s
-		live := n.stopStore(domain)
+		live, drainErr := n.stopStore(ctx, domain)
+		if drainErr != nil {
+			return "", drainErr
+		}
 		s.Removal = "none"
 		if mode != "none" {
 			s.Removal, err = n.archive(ctx, s, mode)
@@ -89,12 +98,22 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 		}
 		n.publish(s, nil)
 	}
+	if n.FleetEnabled() {
+		// Keep the remaining gateway work discoverable even for pre-fleet shops.
+		if _, err = conn.Exec(ctx, "INSERT INTO managed_placements(domain,node_id) VALUES($1,'local') ON CONFLICT(domain) DO NOTHING", domain); err != nil {
+			return "", ErrPending
+		}
+	}
 	if err = finishRemoval(ctx, conn, s, dir); err != nil {
 		return "", ErrPending
 	}
 	n.mu.Lock()
 	delete(n.stores, domain)
+	delete(n.retries, domain)
 	n.mu.Unlock()
+	if n.FleetEnabled() && n.releasePlacement(ctx, conn, domain, "local") != nil {
+		return "", ErrPlacement
+	}
 	if s.Removal == "none" {
 		return "", nil
 	}

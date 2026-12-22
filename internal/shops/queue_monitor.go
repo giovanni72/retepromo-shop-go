@@ -49,7 +49,7 @@ func (n *Network) sampleQueue(domain string) {
 		n.mu.RUnlock()
 		return
 	}
-	site.requests.Add(1)
+	site.requests.begin()
 	n.mu.RUnlock()
 	defer site.requests.Done()
 	ctx, cancel := context.WithTimeout(n.life, 2*time.Second)

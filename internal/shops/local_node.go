@@ -89,6 +89,13 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	if !locked {
 		return Store{}, "", ErrTaken
 	}
+	attempt := s.placementAttempt
+	if restore != nil {
+		attempt = restore.Hold
+	}
+	if attempt != "" && blockedOperation(ctx, conn, attempt) {
+		return Store{}, "", ErrDomain
+	}
 	if restore == nil || restore.Hold == "" {
 		var retained bool
 		if err = conn.QueryRow(ctx, `SELECT EXISTS(SELECT FROM public.managed_retained WHERE record->>'domain'=$1)`, domain).Scan(&retained); err != nil {
@@ -308,6 +315,9 @@ func (n LocalNode) Hold(ctx context.Context, domain, ref, op string, actor int64
 	if s.Removal != "" || s.limitsPending {
 		return ErrDomain
 	}
+	if blockedOperation(ctx, conn, op) {
+		return ErrDomain
+	}
 	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 		if _, e := tx.Exec(ctx, `INSERT INTO public.managed_operations(operation,shop_id,generation,actor) VALUES($1,$2,$3,$4)`, op, s.ID, s.Generation, actor); e != nil {
 			return e
@@ -319,7 +329,9 @@ func (n LocalNode) Hold(ctx context.Context, domain, ref, op string, actor int64
 		if tag.RowsAffected() != 1 {
 			return ErrDomain
 		}
-		if !n.stopStore(domain) {
+		if stopped, e := n.stopStore(ctx, domain); e != nil {
+			return e
+		} else if !stopped {
 			return ErrDomain
 		}
 		// A lost commit response must leave the runtime stopped until the registry is reread.
@@ -330,6 +342,10 @@ func (n LocalNode) Hold(ctx context.Context, domain, ref, op string, actor int64
 }
 
 func (n LocalNode) Release(ctx context.Context, domain, op string) error {
+	return n.releaseHold(ctx, domain, op, false)
+}
+
+func (n LocalNode) releaseHold(ctx context.Context, domain, op string, imported bool) error {
 	n.management.RLock()
 	defer n.management.RUnlock()
 	defer n.lockDomain(domain)()
@@ -344,8 +360,10 @@ func (n LocalNode) Release(ctx context.Context, domain, op string) error {
 		return err
 	}
 	defer conn.Close(context.Background())
+	generation := s.Generation
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		tag, e := tx.Exec(ctx, `UPDATE public.managed_operations SET finished_at=now() WHERE operation=$1 AND shop_id=$2 AND generation=$3 AND finished_at IS NULL AND NOT sealed`, op, s.ID, s.Generation)
+		tag, e := tx.Exec(ctx, `UPDATE public.managed_operations SET finished_at=now() WHERE operation=$1 AND shop_id=$2 AND generation=$3 AND finished_at IS NULL AND NOT sealed AND (actor=0)=$4
+ AND (actor>0 OR NOT EXISTS(SELECT FROM managed_aborted_operations WHERE operation=$1))`, op, s.ID, s.Generation, imported)
 		if e != nil {
 			return e
 		}
@@ -356,10 +374,17 @@ func (n LocalNode) Release(ctx context.Context, domain, op string) error {
 		return e
 	})
 	if err != nil {
-		return err
+		// A commit acknowledgement can be lost. Only accept the exact completed
+		// operation and its successor generation, never a sealed or replaced shop.
+		verify, cancel := context.WithTimeout(n.life, 5*time.Second)
+		defer cancel()
+		if n.registry.QueryRow(verify, `SELECT s.assignment_generation FROM public.managed_shops s
+ JOIN public.managed_operations o ON o.shop_id=s.id AND o.generation=s.assignment_generation-1
+ WHERE s.domain=$1 AND s.id=$2 AND s.hold='' AND s.removal='' AND s.node_id='local'
+ AND o.operation=$3 AND o.generation=$4 AND o.finished_at IS NOT NULL AND NOT o.sealed AND (o.actor=0)=$5`, domain, s.ID, op, generation, imported).Scan(&s.Generation) != nil {
+			return err
+		}
 	}
 	s.hold = ""
-	site, err := n.initialize(ctx, &s, false)
-	n.publish(s, site)
-	return err
+	return n.resume(s)
 }

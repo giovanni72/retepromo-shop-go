@@ -39,18 +39,26 @@ export type Move = {
     target: string;
     step: string;
     paused: boolean;
+    cancelled?: boolean;
+    cleanupPending?: boolean;
     elapsedMs: number;
     estimateMiB: number;
     archiveBytes: number;
 };
-const props = defineProps<{ nodes: NodeInfo[]; moves: Move[]; fleet: boolean; local: string[]; selected: string }>();
+const props = defineProps<{
+    nodes: NodeInfo[];
+    moves: Move[];
+    fleet: boolean;
+    local: string[];
+    selected: string;
+}>();
 const shownNodes = computed(() => props.nodes.filter((node) => !props.selected || node.id === props.selected));
 const shownMoves = computed(() =>
     props.moves.filter((move) => !props.selected || [move.source, move.target].includes(props.selected)),
 );
 const approval = ref<{ version: string; sequence: number; digest: string }>();
 const notice = ref('');
-const action = ref<'update' | 'node' | 'move' | 'resume'>();
+const action = ref<'update' | 'node' | 'move' | 'resume' | 'cancel' | 'placement'>();
 const draft = ref({ source: '', target: '', domain: '', id: '', status: 'active', cents: 0 });
 const password = ref(''),
     error = ref(''),
@@ -74,7 +82,14 @@ const decimal = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
 function edit(n: NodeInfo, domain = '') {
     password.value = '';
     error.value = '';
-    draft.value = { source: n.id, target: '', domain, id: '', status: n.status, cents: n.monthlyCents };
+    draft.value = {
+        source: n.id,
+        target: '',
+        domain,
+        id: '',
+        status: n.status,
+        cents: n.monthlyCents,
+    };
     action.value = domain ? 'move' : 'node';
 }
 const editor = ref<HTMLFormElement>();
@@ -198,12 +213,24 @@ async function submit() {
     error.value = '';
     const d = draft.value;
     try {
-        if (action.value === 'update') {
-            const result = await jsonRequest<{ approval?: { version: string; sequence: number; digest: string } }>(
-                '/admin/shops/node-updates',
-                'post',
-                { id: d.source, password: password.value, approval: approval.value },
-            );
+        if (action.value === 'placement') {
+            await jsonRequest('/admin/shops/placement-checks', 'post', {
+                domain: d.domain,
+                password: password.value,
+            });
+            notice.value = 'Assegnazione verificata per ' + d.domain + '. Elenco aggiornato.';
+            logLine('ok', notice.value);
+            action.value = undefined;
+            refresh();
+            return;
+        } else if (action.value === 'update') {
+            const result = await jsonRequest<{
+                approval?: { version: string; sequence: number; digest: string };
+            }>('/admin/shops/node-updates', 'post', {
+                id: d.source,
+                password: password.value,
+                approval: approval.value,
+            });
             if (result.approval) {
                 approval.value = result.approval;
                 return;
@@ -221,6 +248,7 @@ async function submit() {
         else
             await jsonRequest('/admin/shops/transfers', 'post', {
                 ID: d.id,
+                cancel: action.value === 'cancel',
                 Source: d.source,
                 Target: d.target,
                 Domain: d.domain,
@@ -232,7 +260,9 @@ async function submit() {
                 ? d.source + ': ' + notice.value
                 : action.value === 'node'
                   ? d.source + ': impostazioni salvate'
-                  : d.domain + ': trasferimento ' + (action.value === 'resume' ? 'ripreso' : 'avviato'),
+                  : d.domain +
+                    ': trasferimento ' +
+                    (action.value === 'cancel' ? 'in annullamento' : action.value === 'resume' ? 'ripreso' : 'avviato'),
         );
         pending.value = true;
         action.value = undefined;
@@ -251,6 +281,19 @@ async function submit() {
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p>{{ nodes.length }} nodi · Canoni registrati {{ euro(total) }}/mese</p>
             <span v-if="tracking" role="status">Aggiornamento automatico ogni 2 secondi</span>
+            <Button
+                v-if="fleet"
+                variant="secondary"
+                size="sm"
+                :disabled="saving || !!action"
+                @click="
+                    action = 'placement';
+                    draft.domain = '';
+                    password = '';
+                    error = '';
+                "
+                >Verifica assegnazione</Button
+            >
             <Button variant="secondary" size="sm" :disabled="refreshing" @click="refresh()">Aggiorna</Button>
         </div>
         <div v-if="proposal && !blocked" class="my-3 rounded bg-sky-50 p-3">
@@ -366,11 +409,15 @@ async function submit() {
         >
             <strong class="wrap-anywhere">{{ move.domain }}</strong
             ><span
-                >{{ move.source }} → {{ move.target }} · {{ labels[move.step] }}
+                >{{ move.source }} → {{ move.target }} ·
+                {{ move.cancelled ? (move.step === 'done' ? 'Annullato' : 'Annullamento') : labels[move.step] }}
                 {{ move.paused ? '· Sospeso' : '' }}</span
             >
+            <span v-if="move.cleanupPending" class="text-sm text-amber-800">
+                Origine riattivata · Pulizia della destinazione in attesa. Il centrale riproverà automaticamente.
+            </span>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-600 tabular-nums">
-                <template v-if="steps.includes(move.step)">
+                <template v-if="!move.cancelled && steps.includes(move.step)">
                     <progress
                         class="h-1.5 w-24 overflow-hidden rounded-full accent-mare-700"
                         :aria-label="'Fasi completate per ' + move.domain"
@@ -387,7 +434,7 @@ async function submit() {
                 <span v-else>Dimensione non disponibile</span>
             </div>
             <Button
-                v-if="move.paused"
+                v-if="move.paused && !move.cancelled"
                 size="sm"
                 :disabled="saving"
                 @click="
@@ -399,6 +446,20 @@ async function submit() {
                 "
                 >Riprendi</Button
             >
+            <Button
+                v-if="move.paused && ['check', 'freeze', 'copy', 'seal'].includes(move.step)"
+                size="sm"
+                variant="secondary"
+                :disabled="saving"
+                @click="
+                    action = 'cancel';
+                    password = '';
+                    draft.id = move.id;
+                    draft.domain = move.domain;
+                    error = '';
+                "
+                >{{ move.cancelled ? 'Riprendi annullamento' : 'Annulla trasferimento' }}</Button
+            >
         </div>
         <form v-if="action" ref="editor" class="grid gap-3 rounded-lg bg-zinc-50 p-4" @submit.prevent="submit">
             <strong>{{
@@ -406,9 +467,31 @@ async function submit() {
                     ? (approval ? 'Approva ' + approval.version + ' su ' : 'Controlla aggiornamenti su ') + draft.source
                     : action === 'node'
                       ? 'Impostazioni di ' + draft.source
-                      : (action === 'resume' ? 'Riprendi il trasferimento di ' : 'Trasferisci ') + draft.domain
+                      : action === 'placement'
+                        ? 'Verifica assegnazione del dominio'
+                        : action === 'cancel'
+                          ? 'Annulla il trasferimento di ' + draft.domain
+                          : (action === 'resume' ? 'Riprendi il trasferimento di ' : 'Trasferisci ') + draft.domain
             }}</strong>
             <p v-if="action === 'update'" class="break-all">{{ approval?.digest }}</p>
+            <template v-else-if="action === 'placement'"
+                ><label
+                    >Dominio del negozio<input
+                        v-model.trim="draft.domain"
+                        required
+                        maxlength="253"
+                        placeholder="negozio.esempio.it"
+                        class="form-field"
+                /></label>
+                <p>
+                    Se il negozio è attivo sul nodo assegnato, il centrale ripristina il collegamento. Se tutti i nodi
+                    confermano che è assente, libera il dominio.
+                </p></template
+            >
+            <p v-else-if="action === 'cancel'">
+                Prima dell’esclusione definitiva, il centrale riattiva l’origine e rimuove la copia provvisoria appena
+                possibile. Dopo l’esclusione puoi solo completare il trasferimento.
+            </p>
             <template v-else-if="action === 'node'">
                 <label
                     >Stato<select v-model="draft.status" class="form-field">
@@ -462,7 +545,11 @@ async function submit() {
                                 : 'Controlla'
                             : action === 'node'
                               ? 'Salva'
-                              : 'Conferma trasferimento'
+                              : action === 'placement'
+                                ? 'Verifica e correggi'
+                                : action === 'cancel'
+                                  ? 'Conferma annullamento'
+                                  : 'Conferma trasferimento'
                     }}</button
                 ><Button
                     variant="secondary"

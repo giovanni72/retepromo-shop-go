@@ -46,21 +46,24 @@ func TestCompatibleMove(t *testing.T) {
 	src := Reply{Release: "r", Packages: map[string]string{"module": "v"}, SizeMiB: 10}
 	dst := src
 	dst.FreeMiB = 30
-	if !compatibleMove(src, dst) {
+	if compatibleMove("older", src, dst) {
+		t.Fatal("protocollo del centrale non allineato")
+	}
+	if !compatibleMove("r", src, dst) {
 		t.Fatal("spazio sufficiente")
 	}
 	dst.FreeMiB--
-	if compatibleMove(src, dst) {
+	if compatibleMove("r", src, dst) {
 		t.Fatal("spazio insufficiente")
 	}
 	dst.FreeMiB++
 	dst.Release = "s"
-	if compatibleMove(src, dst) {
+	if compatibleMove("r", src, dst) {
 		t.Fatal("release diverse")
 	}
 	dst.Release = "r"
 	dst.Packages = nil
-	if compatibleMove(src, dst) {
+	if compatibleMove("r", src, dst) {
 		t.Fatal("modulo assente")
 	}
 }

@@ -57,6 +57,8 @@ func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store, task st
 	_, err := conn.Exec(ctx, `WITH created AS (
  INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id,assisted_secret,stripe_credentials,previous_keys,storefront,contract,created_at,delivered_at,hold,assignment_generation,paypal_credentials,module_revision)
  VALUES($1,$2,$3,$4,$5,$6,$10,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id,domain,modules,hold,assignment_generation
+ ), reset_reports AS (
+ DELETE FROM public.managed_backups b USING created WHERE b.domain=created.domain AND b.kind IN ('database','full')
  ), contract_log AS (
  INSERT INTO public.managed_contract_history(shop_id,recorded_at,contract)
  SELECT id,at,contract FROM created CROSS JOIN LATERAL (

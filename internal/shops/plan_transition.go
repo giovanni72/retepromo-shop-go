@@ -160,7 +160,9 @@ func (n *Network) resumeRegistered(ctx context.Context, conn *pgx.Conn, s Store,
 		site := n.sites[s.Domain]
 		n.mu.RUnlock()
 		if !verifiedRuntime(ctx, site, s, true) {
-			n.stopStore(s.Domain)
+			if _, drainErr := n.stopStore(ctx, s.Domain); drainErr != nil {
+				return true, drainErr
+			}
 			n.resume(s)
 			n.mu.RLock()
 			site = n.sites[s.Domain]

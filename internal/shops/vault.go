@@ -1,13 +1,16 @@
 package shops
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -119,22 +122,33 @@ func (n *Network) prepareCopy(ctx context.Context, s Store, kind, dir string) er
 		_, err = BackupDatabase(ctx, n.environment(live).String("DATABASE_URL"), dir)
 		return err
 	}
-	if kind != "full" || !n.stopStore(s.Domain) {
+	if kind != "full" {
 		return ErrDomain
 	}
-	defer n.resume(live)
+	if stopped, e := n.stopStore(ctx, s.Domain); e != nil {
+		return e
+	} else if !stopped {
+		return ErrDomain
+	}
 	_, err = n.writeArchiveAt(ctx, live, "full", nil, dir)
+	// Keep shipping a valid snapshot even if reopening needs a retry.
+	_ = n.resume(live)
 	return err
 }
 func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration) error {
 	ctx, cancel := context.WithTimeout(n.life, 2*time.Hour)
 	defer cancel()
-	tag, err := n.registry.Exec(ctx, `INSERT INTO managed_backups(domain,kind,started_at) VALUES($1,$2,now())
+	var started time.Time
+	err := n.registry.QueryRow(ctx, `INSERT INTO managed_backups(domain,kind,started_at)
+ SELECT $1,$2,now() WHERE $2='registry' OR EXISTS(SELECT FROM managed_shops WHERE domain=$1 AND id=$4 AND assignment_generation=$5 AND hold='' AND removal='')
  ON CONFLICT(domain,kind) DO UPDATE SET started_at=now(),finished_at=NULL
  WHERE managed_backups.started_at<now()-$3*interval '1 second'
  OR (managed_backups.finished_at IS NOT NULL AND managed_backups.finished_at<now()-interval '15 minutes'
- AND (managed_backups.verified_at IS NULL OR managed_backups.verified_at<managed_backups.started_at))`, s.Domain, kind, interval.Seconds())
-	if err != nil || tag.RowsAffected() == 0 {
+ AND (managed_backups.verified_at IS NULL OR managed_backups.verified_at<managed_backups.started_at)) RETURNING started_at`, s.Domain, kind, interval.Seconds(), s.ID, s.Generation).Scan(&started)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	dir, err := os.MkdirTemp(n.root, ".vault-")
@@ -150,8 +164,10 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	if err != nil {
 		action = "Backup non verificato"
 	}
-	n.Record(s.Domain, 0, action, kind+" · "+id)
-	_, e := n.registry.Exec(ctx, `UPDATE managed_backups SET finished_at=now(),verified_at=CASE WHEN $3 THEN now() ELSE verified_at END,bytes=CASE WHEN $3 THEN $4 ELSE bytes END,snapshot=CASE WHEN $3 THEN $5 ELSE snapshot END WHERE domain=$1 AND kind=$2`, s.Domain, kind, err == nil, size, id)
+	tag, e := n.registry.Exec(ctx, `UPDATE managed_backups SET finished_at=now(),verified_at=CASE WHEN $3 THEN now() ELSE verified_at END,bytes=CASE WHEN $3 THEN $4 ELSE bytes END,snapshot=CASE WHEN $3 THEN $5 ELSE snapshot END WHERE domain=$1 AND kind=$2 AND started_at=$6`, s.Domain, kind, err == nil, size, id, started)
+	if e == nil && tag.RowsAffected() == 1 {
+		n.Record(s.Domain, 0, action, kind+" · "+id)
+	}
 	if err != nil {
 		return err
 	}
@@ -165,6 +181,30 @@ func (n *Network) missingFull(domain string) bool {
 	return err == nil && missing
 }
 
+// A failed attempt must not take precedence over other unverified shops forever.
+func orderFullBackups(stores []Store, reports []BackupReport) {
+	byDomain := make(map[string]BackupReport)
+	for _, r := range reports {
+		if r.Kind == "full" {
+			byDomain[r.Domain] = r
+		}
+	}
+	slices.SortFunc(stores, func(a, b Store) int {
+		x, y := byDomain[a.Domain], byDomain[b.Domain]
+		if x.Verified == nil && y.Verified != nil {
+			return -1
+		}
+		if y.Verified == nil && x.Verified != nil {
+			return 1
+		}
+		if x.Verified != nil && y.Verified != nil {
+			if c := x.Verified.Compare(*y.Verified); c != 0 {
+				return c
+			}
+		}
+		return cmp.Or(x.Started.Compare(y.Started), strings.Compare(a.Domain, b.Domain))
+	})
+}
 func (n *Network) monitorVault(v vault, initial bool) {
 	if !v.valid() {
 		slog.Error("Configurazione backup di rete non valida")
@@ -195,7 +235,16 @@ func (n *Network) monitorVault(v vault, initial bool) {
 				}
 			}
 			run(Store{Domain: "@registry"}, "registry", time.Hour)
-			for _, s := range n.Panel() {
+			stores := n.Panel()
+			if now.UTC().Hour() == 2 {
+				rows, err := n.backupReports(n.life)
+				if err == nil {
+					orderFullBackups(stores, rows)
+				} else {
+					slog.Error("Priorità dei backup non disponibile")
+				}
+			}
+			for _, s := range stores {
 				if s.Status == "unavailable" || s.Removal != "" {
 					continue
 				}

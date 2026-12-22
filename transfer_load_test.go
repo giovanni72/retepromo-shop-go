@@ -20,13 +20,17 @@ import (
 // The synthetic endpoint exists only in this test factory. The real tenant
 // dispatcher must drain these requests before exporting its PostgreSQL dump.
 type moveLoad struct {
-	openings atomic.Int64
-	budget   atomic.Int64
-	entered  chan struct{}
-	release  chan struct{}
+	failOpening atomic.Bool
+	openings    atomic.Int64
+	budget      atomic.Int64
+	entered     chan struct{}
+	release     chan struct{}
 }
 
 func (l *moveLoad) open(ctx context.Context, env *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
+	if env.String("APP_URL") == "http://recovery.test" && l.failOpening.Load() {
+		return nil, fmt.Errorf("guasto simulato")
+	}
 	if env.String("APP_URL") == "http://plan.test" {
 		l.openings.Add(1)
 		if deadline, ok := ctx.Deadline(); ok {

@@ -80,6 +80,11 @@ var registryMigrations = []string{
 	// A table-only registry dump would omit the function referenced by this trigger.
 	`DROP TRIGGER IF EXISTS managed_contract_log ON public.managed_shops;
  DROP FUNCTION IF EXISTS public.managed_log_contract();`,
+	`ALTER TABLE public.managed_placements ADD COLUMN attempt text NOT NULL DEFAULT '';
+ ALTER TABLE public.managed_transfers ADD COLUMN cancelled boolean NOT NULL DEFAULT false;
+ CREATE TABLE public.managed_aborted_operations(operation text PRIMARY KEY,domain text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());`,
+	`ALTER TABLE public.managed_transfers ADD COLUMN cleanup_at timestamptz;
+ CREATE INDEX managed_transfer_cleanup ON public.managed_transfers(cleanup_at) WHERE cleanup_at IS NOT NULL;`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

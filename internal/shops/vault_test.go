@@ -121,3 +121,20 @@ func TestRegistryVault(t *testing.T) {
 		t.Fatal(count)
 	}
 }
+
+func TestFullBackupPriority(t *testing.T) {
+	stores := []Store{{Domain: "a.test"}, {Domain: "b.test"}, {Domain: "c.test"}, {Domain: "z.test"}}
+	now := time.Now()
+	old := now.Add(-48 * time.Hour)
+	orderFullBackups(stores, []BackupReport{
+		{Domain: "a.test", Kind: "full", Verified: &now},
+		{Domain: "b.test", Kind: "full", Verified: &old},
+		{Domain: "c.test", Kind: "full", Started: now},
+		{Domain: "z.test", Kind: "database", Verified: &now},
+	})
+	for i, d := range []string{"z.test", "c.test", "b.test", "a.test"} {
+		if stores[i].Domain != d {
+			t.Fatal("precedenza backup non rispettata", i, stores[i].Domain)
+		}
+	}
+}

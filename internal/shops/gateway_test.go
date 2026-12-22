@@ -36,4 +36,18 @@ func TestGatewaySwitch(t *testing.T) {
 	if data, _ := os.ReadFile(path); !strings.Contains(string(data), "a.test 10.1.1.2:443;\n    b.test 10.1.1.1:443;") {
 		t.Fatal(string(data))
 	}
+
+	if g.Switch(t.Context(), "a.test", "local", "") == nil {
+		t.Fatal("rimozione nodo errato")
+	}
+	g.Reload = "/usr/bin/false"
+	if g.Switch(t.Context(), "a.test", "second", "") == nil || !g.Assigned("a.test", "second") {
+		t.Fatal("rollback eliminazione")
+	}
+	g.Reload = "/usr/bin/true"
+	for range 2 {
+		if err := g.Switch(t.Context(), "a.test", "second", ""); err != nil || !g.Assigned("a.test", "") || !g.Assigned("b.test", "local") {
+			t.Fatal("rimozione", err)
+		}
+	}
 }

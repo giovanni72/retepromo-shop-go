@@ -47,7 +47,7 @@ type Reply struct {
 	Packages                     map[string]string
 	SizeMiB                      uint64
 	Created                      Store
-	Known                        bool
+	Known, Sealed                bool
 	Hold                         string
 	Active                       bool
 	Budget, MaxShops             int
@@ -133,6 +133,8 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 	}
 	var err error
 	switch q.Action {
+	case "placement":
+		result, err = n.placementState(ctx, q)
 	case "plan-create":
 		result.Created, result.Code, err = n.createApproved(ctx, q)
 	case "plan-admin":
@@ -245,13 +247,28 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 		}
 	case "create":
 		s := q.Store
-		result.Created, result.Code, err = n.Create(ctx, Store{SendInvite: s.SendInvite, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules}, q.Assistance)
+		result.Created, result.Code, err = n.Create(ctx, Store{placementAttempt: q.Operation, SendInvite: s.SendInvite, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules}, q.Assistance)
 	case "hold":
 		err = n.Hold(ctx, q.Domain, q.Reference, q.Operation, q.Actor)
 	case "export":
 		result.Ticket, err = n.Export(ctx, q.Domain, q.Operation)
+		if err == nil {
+			defer n.removeTransport(result.Ticket.Archive)
+		}
 	case "stage":
 		err = n.receive(ctx, q.Ticket, q.Actor, r)
+	case "fence-move":
+		result, err = n.fenceMove(ctx, q)
+	case "discard-stage":
+		err = n.discardStage(ctx, q)
+	case "recover-release":
+		err = n.recoverRelease(ctx, q)
+	case "sealed":
+		err = n.registry.QueryRow(ctx, `SELECT EXISTS(SELECT FROM managed_operations o JOIN managed_shops s ON s.id=o.shop_id
+ WHERE o.operation=$1 AND s.domain=$2 AND s.hold=o.operation AND s.assignment_generation=o.generation
+ AND o.actor>0 AND o.sealed AND o.finished_at IS NULL AND s.removal='')`, q.Operation, q.Domain).Scan(&result.Sealed)
+	case "activate-stage":
+		err = n.releaseHold(ctx, q.Domain, q.Operation, true)
 	case "seal":
 		err = n.Seal(ctx, q.Domain, q.Operation)
 	case "retain":
@@ -298,9 +315,10 @@ func (n LocalNode) receive(ctx context.Context, t Ticket, actor int64, in io.Rea
 	if err != nil || !strings.HasSuffix(t.Archive, "-"+digest) {
 		return ErrBackup
 	}
-	if e = diskatomic.RenameNew(tmp, dst); e != nil && !os.IsExist(e) {
+	if e = diskatomic.RenameNew(tmp, dst); e != nil {
 		return e
 	}
+	defer n.removeTransport(t.Archive)
 	return n.Stage(ctx, t, actor)
 }
 
@@ -436,6 +454,9 @@ func (n *Network) MonitorAgents(peers map[string]Remote) error {
 		}
 	}
 	n.peers = peers
+	if len(peers) > 0 {
+		n.tasks.Go(n.retryMoveCleanup)
+	}
 	for _, peer := range peers {
 		n.tasks.Go(func() {
 			ticker := time.NewTicker(30 * time.Second)

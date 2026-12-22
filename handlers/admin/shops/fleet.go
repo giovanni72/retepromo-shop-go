@@ -14,7 +14,14 @@ type Transfers struct{}
 type Nodes struct{}
 
 func (Transfers) Store(r *web.Request) *web.Response {
-	input, e := r.Bind[struct{ Password, Domain, Source, Target, ID string }]()
+	input, e := r.Bind[struct {
+		Password string `json:"password"`
+		Domain   string `json:"domain"`
+		Source   string `json:"source"`
+		Target   string `json:"target"`
+		ID       string `json:"id"`
+		Cancel   bool   `json:"cancel"`
+	}]()
 	if e != nil {
 		return web.Fail(e)
 	}
@@ -23,10 +30,31 @@ func (Transfers) Store(r *web.Request) *web.Response {
 		return web.Fail(e)
 	}
 	n := services.From(r).Network
-	if n == nil || n.ScheduleMove(r, shops.Move{Domain: input.Domain, Source: input.Source, Target: input.Target, ID: input.ID, Actor: user.ID}) != nil {
+	if n == nil || n.ScheduleMove(r, shops.Move{Cancelled: input.Cancel, Domain: input.Domain, Source: input.Source, Target: input.Target, ID: input.ID, Actor: user.ID}) != nil {
 		return web.Invalid("domain", "Verifica nodo, certificato, dominio e operazioni in corso.")
 	}
 	return web.JSON(true).WithStatus(202)
+}
+
+type PlacementChecks struct{}
+
+func (PlacementChecks) Store(r *web.Request) *web.Response {
+	input, e := r.Bind[struct {
+		Password string `json:"password"`
+		Domain   string `json:"domain"`
+	}]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	user := models.CurrentUser(r)
+	if e = adminaccess.ConfirmOwner(r, user, input.Password); e != nil {
+		return web.Fail(e)
+	}
+	n := services.From(r).Network
+	if n == nil || n.ReconcilePlacement(r, input.Domain, user.ID) != nil {
+		return web.Invalid("domain", "Verifica non completata. Controlla dominio, assegnazione, disponibilità dei nodi e trasferimenti in corso.")
+	}
+	return web.JSON(true)
 }
 func (Nodes) Update(r *web.Request) *web.Response {
 	input, e := r.Bind[struct {

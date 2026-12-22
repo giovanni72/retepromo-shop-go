@@ -144,7 +144,11 @@ func TestTransferNodes(t *testing.T) {
 	if a.Local().Release(ctx, s.Domain, op) == nil {
 		t.Fatal("origine riattivata")
 	}
-	check(b.Local().Release(ctx, s.Domain, op))
+	if b.Local().Release(ctx, s.Domain, op) == nil {
+		t.Fatal("attivazione con sblocco generico")
+	}
+	_, e = target.Call(ctx, shops.Command{Action: "activate-stage", Domain: s.Domain, Operation: op}, nil, nil)
+	check(e)
 	if b.Panel()[0].Generation != 2 || b.Panel()[0].Status == "unavailable" || a.Panel()[0].Status != "unavailable" {
 		t.Fatal("assegnazione errata")
 	}
@@ -281,6 +285,9 @@ func TestTransferNodes(t *testing.T) {
 		rows, e := a.Moves(ctx)
 		check(e)
 		if len(rows) == 1 && rows[0].Paused && rows[0].Step == "route" && router.fail.CompareAndSwap(true, false) {
+			if a.ScheduleMove(ctx, shops.Move{ID: rows[0].ID, Actor: 1, Cancelled: true}) == nil {
+				t.Fatal("annullamento dopo seal")
+			}
 			closeA()
 			closeA = nil
 			a.Close()
@@ -828,9 +835,33 @@ func TestTransferNodes(t *testing.T) {
 			t.Fatal("scheda obsoleta non riallineata", e)
 		}
 	}
+	t.Run("Recovery", func(t *testing.T) {
+		testLegacyPlacement(t, a, db, router)
+		testRecovery(t, a, b, db, roots, &load, source, target, dsn, func(beforeStart func()) *shops.Network {
+			closeA()
+			closeA = nil
+			a.Close()
+			beforeStart()
+			var err error
+			a, err = shops.New(ctx, configs[0], load.open)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.UseRouter(router)
+			closeA, err = a.Local().ListenAgent(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = a.MonitorAgents(map[string]shops.Remote{"second": target}); err != nil {
+				t.Fatal(err)
+			}
+			return a
+		})
+	})
+
 }
 
-type testRouter struct{ fail, recovered atomic.Bool }
+type testRouter struct{ fail, recovered, legacy atomic.Bool }
 
 func (*testRouter) Has(string) bool                             { return true }
 func (*testRouter) Check(context.Context, string, string) error { return nil }
@@ -838,10 +869,248 @@ func (r *testRouter) Switch(_ context.Context, domain, source, target string) er
 	if r.fail.Load() {
 		return errors.New("reload simulato")
 	}
+	if domain == "legacy-off.test" && source == "local" && target == "" {
+		r.legacy.Store(false)
+	}
 	if domain == "lost-plan.test" && source == "" && target == "second" {
 		r.recovered.Store(true)
 	}
 	return nil
 }
 
-func (*testRouter) Assigned(string, string) bool { return true }
+func (r *testRouter) Assigned(domain, id string) bool {
+	if domain != "legacy-off.test" {
+		return true
+	}
+	return id == "local" && r.legacy.Load() || id == "" && !r.legacy.Load()
+}
+
+func testLegacyPlacement(t *testing.T, a *shops.Network, db *pgx.Conn, r *testRouter) {
+	t.Helper()
+	ctx := t.Context()
+	s, _, err := a.Create(ctx, shops.Store{Domain: "legacy-off.test", Name: "Prova", Email: "a@legacy-off.test"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.legacy.Store(true)
+	if a.ReconcilePlacement(ctx, s.Domain, 1) == nil || !r.legacy.Load() {
+		t.Fatal("rimossa rotta attiva")
+	}
+	r.fail.Store(true)
+	_, err = a.Remove(ctx, s.Domain, s.Reference, "none")
+	r.fail.Store(false)
+	if !errors.Is(err, shops.ErrPlacement) || !r.legacy.Load() {
+		t.Fatal("guasto gateway ignorato", err)
+	}
+	// Also cover failures left behind by releases predating the reservation fix.
+	tag, err := db.Exec(ctx, "DELETE FROM managed_placements WHERE domain=$1", s.Domain)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatal("prenotazione non conservata", err)
+	}
+	_, err = db.Exec(ctx, "INSERT INTO managed_nodes(id,name) VALUES('missing','Offline')")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.ReconcilePlacement(ctx, s.Domain, 1) == nil || !r.legacy.Load() {
+		t.Fatal("rotta rimossa con nodo non verificato")
+	}
+	if _, err = db.Exec(ctx, "DELETE FROM managed_nodes WHERE id='missing'"); err != nil {
+		t.Fatal(err)
+	}
+	if err = a.ReconcilePlacement(ctx, s.Domain, 1); err != nil || r.legacy.Load() {
+		t.Fatal("rotta orfana", err)
+	}
+	created, err := a.Place(ctx, shops.Store{Domain: s.Domain, Name: "Nuovo", Email: s.Email}, "local", nil, 1)
+	if err != nil {
+		t.Fatal("dominio non riutilizzabile", err)
+	}
+	if _, err = a.Remove(ctx, s.Domain, created.Store.Reference, "none"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func testRecovery(t *testing.T, a, b *shops.Network, db *pgx.Conn, roots []string, load *moveLoad, source, target shops.Remote, dsn string, restart func(func()) *shops.Network) {
+	t.Helper()
+	ctx := t.Context()
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	s := shops.Store{Domain: "recovery.test", Name: "Prova", Email: "a@recovery.test"}
+	place := func() shops.Store {
+		out, e := a.Place(ctx, s, "local", nil, 1)
+		check(e)
+		return *out.Store
+	}
+	load.failOpening.Store(true)
+	if _, e := a.Place(ctx, s, "local", nil, 1); e == nil {
+		t.Fatal("errore di apertura ignorato")
+	}
+	load.failOpening.Store(false)
+	shop := place()
+	check(a.ReconcilePlacement(ctx, s.Domain, 1))
+	_, err := db.Exec(ctx, "INSERT INTO managed_backups(domain,kind,started_at,verified_at) VALUES($1,'full',now(),now())", s.Domain)
+	check(err)
+	_, e := a.Remove(ctx, s.Domain, shop.Reference, "none")
+	check(e)
+	shop = place()
+	var stale bool
+	check(db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM managed_backups WHERE domain=$1)", s.Domain).Scan(&stale))
+	if stale {
+		t.Fatal("il nuovo negozio eredita i backup del precedente")
+	}
+	const lost = "release-lost-ack-001"
+	check(a.Local().Hold(ctx, s.Domain, shop.Reference, lost, 1))
+	_, e = db.Exec(ctx, `WITH released AS (UPDATE managed_operations SET finished_at=now() WHERE operation=$1 RETURNING shop_id)
+ UPDATE managed_shops SET hold='',assignment_generation=assignment_generation+1 FROM released WHERE id=shop_id AND hold=$1`, lost)
+	check(e)
+	check(a.Local().Release(ctx, s.Domain, lost))
+	if readiness(a, s.Domain) != 200 {
+		t.Fatal("sblocco confermato nel registro non recuperato")
+	}
+	move := shops.Move{Source: "local", Target: "second", Actor: 1, Domain: s.Domain}
+	check(a.SetNode(ctx, "second", "draining", 1899))
+	if a.ScheduleMove(ctx, move) == nil {
+		t.Fatal("destinazione in svuotamento")
+	}
+	var count int
+	check(db.QueryRow(ctx, "SELECT count(*) FROM managed_transfers WHERE domain=$1", s.Domain).Scan(&count))
+	if count != 0 {
+		t.Fatal("prenotazione prima dei controlli")
+	}
+	check(a.SetNode(ctx, "second", "active", 1899))
+	const op = "cancel-staged-001"
+	check(a.Local().Hold(ctx, s.Domain, shop.Reference, op, 1))
+	var data bytes.Buffer
+	ticket, e := source.Call(ctx, shops.Command{Action: "export", Domain: s.Domain, Operation: op}, nil, &data)
+	check(e)
+	raw := bytes.Clone(data.Bytes())
+	_, e = target.Call(ctx, shops.Command{Action: "stage", Ticket: ticket.Ticket, Actor: 1}, &data, nil)
+	check(e)
+	for _, root := range roots {
+		for _, dir := range []string{"deleted-backups", ".move-archives"} {
+			if _, e := os.Stat(filepath.Join(root, dir, ticket.Ticket.Archive)); !os.IsNotExist(e) {
+				t.Fatal("archivio residuo", dir, e)
+			}
+		}
+	}
+	_, e = db.Exec(ctx, "INSERT INTO managed_transfers(id,domain,source,target,actor,step,paused) VALUES($1,$2,'local','second',1,'copy',true)", op, s.Domain)
+	check(e)
+	if a.ReconcilePlacement(ctx, s.Domain, 1) == nil {
+		t.Fatal("assegnazione modificata durante il trasferimento")
+	}
+	sock := filepath.Join(roots[1], "control.sock")
+	check(os.Rename(sock, sock+".offline"))
+	check(a.ScheduleMove(ctx, shops.Move{ID: op, Actor: 1, Cancelled: true}))
+	waitCleanup := func(pending bool) {
+		t.Helper()
+		for limit := time.Now().Add(20 * time.Second); ; {
+			moves, err := a.Moves(ctx)
+			check(err)
+			for _, m := range moves {
+				if m.ID != op {
+					continue
+				}
+				if m.Paused {
+					t.Fatal("annullamento sospeso", m)
+				}
+				if m.Step == "done" && m.Cancelled && m.CleanupPending == pending {
+					return
+				}
+			}
+			if time.Now().After(limit) {
+				t.Fatal("pulizia copia", pending, moves)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	waitCleanup(true)
+	if readiness(a, s.Domain) != 200 || readiness(b, s.Domain) != 503 || a.Local().Seal(ctx, s.Domain, op) == nil || b.Local().Release(ctx, s.Domain, op) == nil {
+		t.Fatal("annullamento con destinazione fuori linea")
+	}
+	var blocked bool
+	check(db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM managed_aborted_operations WHERE operation=$1)", op).Scan(&blocked))
+	if !blocked {
+		t.Fatal("annullamento non persistito")
+	}
+	a = restart(func() {
+		check(os.Rename(sock+".offline", sock))
+		// Advance the persisted retry deadline while the coordinator is stopped.
+		tag, err := db.Exec(ctx, "UPDATE managed_transfers SET cleanup_at=now() WHERE id=$1 AND cleanup_at IS NOT NULL", op)
+		check(err)
+		if tag.RowsAffected() != 1 {
+			t.Fatal("richiesta di pulizia persa al riavvio")
+		}
+	})
+	waitCleanup(false)
+	for _, row := range a.Panel() {
+		if row.Domain == s.Domain {
+			shop = row
+		}
+	}
+	if readiness(a, s.Domain) != 200 || slices.ContainsFunc(b.Panel(), func(row shops.Store) bool { return row.Domain == s.Domain }) {
+		t.Fatal("copia rimasta o origine non attiva")
+	}
+	if _, err := target.Call(ctx, shops.Command{Action: "stage", Ticket: ticket.Ticket, Actor: 1}, bytes.NewReader(raw), nil); err == nil {
+		t.Fatal("accettata copia tardiva")
+	}
+	const release = "recover-release-01"
+	check(a.Local().Hold(ctx, s.Domain, shop.Reference, release, 1))
+	// Reproduce the pre-upgrade layout with one unexpired transport archive.
+	legacy, e := a.Local().Export(ctx, s.Domain, release)
+	check(e)
+	path, e := a.Local().ArchiveDir(legacy.Archive)
+	check(e)
+	dir := filepath.Join(roots[0], "deleted-backups")
+	check(os.MkdirAll(dir, 0700))
+	check(os.Rename(path, filepath.Join(dir, legacy.Archive)))
+	load.failOpening.Store(true)
+	if a.Local().Release(ctx, s.Domain, release) == nil {
+		t.Fatal("errore di attivazione ignorato")
+	}
+	load.failOpening.Store(false)
+	_, e = source.Call(ctx, shops.Command{Action: "recover-release", Domain: s.Domain, Operation: release}, nil, nil)
+	check(e)
+	if readiness(a, s.Domain) != 200 {
+		t.Fatal("ripresa attivazione fallita")
+	}
+	load.failOpening.Store(true)
+	name, e := a.Snapshot(ctx, s.Domain, shop.Reference, 1)
+	load.failOpening.Store(false)
+	if name == "" || !errors.Is(e, shops.ErrRestart) || readiness(a, s.Domain) != 503 {
+		t.Fatal("guasto dopo backup non segnalato", e)
+	}
+	for deadline := time.Now().Add(48 * time.Second); readiness(a, s.Domain) != 200; {
+		if time.Now().After(deadline) {
+			t.Fatal("riavvio automatico assente")
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if _, e = shops.TransferRetention(ctx, dsn, roots[0], 30, legacy.Archive); e == nil {
+		t.Fatal("archivio recente rimosso")
+	}
+	_, e = db.Exec(ctx, "UPDATE managed_operations SET finished_at=now()-interval '31 days' WHERE operation=$1", release)
+	check(e)
+	names, e := shops.TransferRetention(ctx, dsn, roots[0], 30, "")
+	check(e)
+	if !slices.Equal(names, []string{legacy.Archive}) {
+		t.Fatal("anteprima archivi temporanei", names)
+	}
+	if _, e = shops.TransferRetention(ctx, dsn, roots[0], 30, name); e == nil {
+		t.Fatal("backup volontario accettato")
+	}
+	check(a.PruneTransferArchives(ctx, 32))
+	if _, err := os.Stat(filepath.Join(dir, legacy.Archive)); err != nil {
+		t.Fatal("soglia personalizzata ignorata", err)
+	}
+	check(a.PruneTransferArchives(ctx, 30))
+	check(a.PruneTransferArchives(ctx, 30))
+	if _, e = os.Stat(filepath.Join(dir, legacy.Archive)); !os.IsNotExist(e) {
+		t.Fatal("archivio ancora presente")
+	}
+	if _, e = os.Stat(filepath.Join(roots[0], "deleted-backups", name)); e != nil {
+		t.Fatal("backup volontario rimosso", e)
+	}
+}

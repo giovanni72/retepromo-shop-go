@@ -17,6 +17,10 @@ La [guida all’architettura](docs/architettura.md) indica dove
 aggiungere funzioni di base, moduli opzionali e operazioni della rete SaaS.
 La [guida operativa di rete](docs/rete-operativa.md) descrive il dimensionamento
 dei pool, la distribuzione dei domini e il backup e ripristino di un nodo.
+Per recuperare un dominio usa [Verifica assegnazione](docs/rete-operativa.md#verifica-assegnazione).
+Prima dell’esclusione definitiva dell’origine puoi usare [Annulla trasferimento](docs/rete-operativa.md#trasferimento-e-annullamento).
+La [pulizia degli archivi precedenti](docs/rete-operativa.md#archivi-temporanei-dei-trasferimenti)
+è automatica dopo 30 giorni e si può controllare con `shop-retention --transfers`.
 
 Il [Catalogo centrale](docs/catalogo-condiviso.md) importa i dati nel database
 del negozio e condivide le immagini identiche. Funziona anche senza configuratore

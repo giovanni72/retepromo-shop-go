@@ -71,8 +71,8 @@ func (limits thresholds) weightedPairs(nodes []Node, loads workloads) []placemen
 	return pairs
 }
 
-func compatibleMove(src, dest Reply) bool {
-	return dest.Release == src.Release && maps.Equal(dest.Packages, src.Packages) && src.SizeMiB <= dest.FreeMiB/3
+func compatibleMove(coordinator string, src, dest Reply) bool {
+	return coordinator == src.Release && dest.Release == src.Release && maps.Equal(dest.Packages, src.Packages) && src.SizeMiB <= dest.FreeMiB/3
 }
 
 func (n *Network) Suggest(ctx context.Context) (*Suggestion, error) {
@@ -136,7 +136,7 @@ func (n *Network) Suggest(ctx context.Context) (*Suggestion, error) {
 				continue
 			}
 			dest, err := b.Call(ctx, Command{Action: "capacity", Domain: d, Store: Store{Modules: src.Created.Modules}}, nil, nil)
-			if err != nil || !compatibleMove(src, dest) {
+			if err != nil || !compatibleMove(n.release, src, dest) {
 				continue
 			}
 			projected := pair.to

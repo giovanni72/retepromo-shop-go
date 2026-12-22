@@ -29,7 +29,10 @@ func (n LocalNode) Export(ctx context.Context, domain, op string) (Ticket, error
 		return Ticket{}, ErrDomain
 	}
 	key := rand.Text()
-	name, err := n.writeArchive(ctx, s, "full", &Network{key: key})
+	if !n.diskReady() {
+		return Ticket{}, ErrCapacity
+	}
+	name, err := n.writeArchiveAt(ctx, s, "full", &Network{key: key}, filepath.Join(n.root, transferDir))
 	if err != nil {
 		return Ticket{}, err
 	}
@@ -43,11 +46,15 @@ func (n LocalNode) Stage(ctx context.Context, t Ticket, actor int64) error {
 	return n.restoreFrom(ctx, t.Domain, t.Archive, actor, &Network{key: t.Transport}, t.Operation)
 }
 
+const transferDir = ".move-archives"
+
+var transferName = regexp.MustCompile("^shop_[0-9a-f]{24}-full-[0-9a-f]{64}-[0-9a-f]{64}$")
+
 func (n LocalNode) ArchiveDir(name string) (string, error) {
-	if !regexp.MustCompile("^shop_[0-9a-f]{24}-full-[0-9a-f]{64}-[0-9a-f]{64}$").MatchString(name) {
+	if !transferName.MatchString(name) {
 		return "", ErrBackup
 	}
-	return filepath.Join(n.root, "deleted-backups", name), nil
+	return filepath.Join(n.root, transferDir, name), nil
 }
 
 // Seal permanently excludes this local copy before enabling writes elsewhere.
@@ -67,6 +74,9 @@ func (n LocalNode) Seal(ctx context.Context, domain, op string) error {
 		return err
 	}
 	defer conn.Close(context.Background())
+	if blockedOperation(ctx, conn, op) {
+		return ErrDomain
+	}
 	tag, err := conn.Exec(ctx, `UPDATE public.managed_operations SET sealed=true WHERE operation=$1 AND shop_id=$2 AND generation=$3 AND finished_at IS NULL`, op, s.ID, s.Generation)
 	if err != nil {
 		return err

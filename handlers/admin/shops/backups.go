@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"app/internal/shops"
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
@@ -33,6 +34,9 @@ func (Backups) Store(r *web.Request) *web.Response {
 		err = n.Restore(r, input.Domain, name, user.ID)
 	} else {
 		name, err = n.Snapshot(r, input.Domain, input.Reference, user.ID)
+	}
+	if err == shops.ErrRestart {
+		return web.Invalid("archive", "Backup creato in deleted-backups/"+name+". Il negozio non è ripartito. Consulta lo storico.")
 	}
 	if err != nil {
 		return web.Invalid("archive", "Operazione non completata. Verifica dominio, destinazione libera, archivio, chiave e versioni dei moduli.")

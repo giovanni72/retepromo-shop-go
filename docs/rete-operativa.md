@@ -305,11 +305,28 @@ La creazione distribuita controlla la presenza del dominio su tutti gli agenti
 e richiede che siano raggiungibili. La modalità automatica considera solo
 nodi operativi compatibili con release, moduli e limiti locali, privilegiando
 il minore rapporto tra negozi previsti e limite configurato. Imposta limiti
-positivi e confrontabili. La creazione distribuita è sincrona. Se si interrompe,
-controlla sul nodo la registrazione e sul gateway l'instradamento prima di
-rimuovere eventuali prenotazioni residue. Il flusso a nodo singolo resta asincrono.
+positivi e confrontabili. La creazione distribuita è sincrona. Il flusso a
+nodo singolo resta asincrono.
 
-Da **Domini sul nodo** seleziona Trasferisci, destinazione e password del
+### Verifica assegnazione
+
+Se la creazione si interrompe o il gateway fallisce dopo l’eliminazione, apri
+**Negozi → Infrastruttura → Nodi e trasferimenti → Verifica assegnazione**.
+Inserisci il dominio senza protocollo o porta e conferma con la password del
+proprietario. Il centrale interroga i nodi e confronta stato, release e registro.
+
+- Se il negozio è operativo sul nodo prenotato, il centrale ripristina la rotta.
+- Se il negozio è assente ovunque, il centrale rimuove la rotta corrispondente
+  e libera la prenotazione. Per i vecchi negozi senza prenotazione può rimuovere
+  solo una rotta residua verso il nodo locale.
+- Con nodi irraggiungibili, dati discordanti o trasferimenti aperti la verifica
+  si ferma. Ripristina la connettività, controlla il gateway e ripeti la verifica.
+  Evita modifiche manuali al registro.
+
+### Trasferimento e annullamento
+
+Per avviare un trasferimento il centrale, l’origine e la destinazione devono
+avere la stessa release. Da **Domini sul nodo** seleziona Trasferisci, destinazione e password del
 proprietario. La procedura registra ogni passaggio e continua a browser chiuso.
 Stima lo spazio con database e media privati, esclusi archivio condiviso,
 crescita durante la copia e file temporanei del coordinatore. Prevedi spazio
@@ -319,6 +336,23 @@ lo stato dei due nodi e correggi la causa prima di scegliere Riprendi. Dopo un
 riavvio del coordinatore le operazioni incomplete restano sospese. La modifica
 del gateway precede l'apertura della destinazione. Le funzioni di amministrazione
 locale di dettaglio restano nel registro tecnico che ospita il processo.
+
+Se il trasferimento è sospeso prima dell’esclusione definitiva, puoi scegliere
+**Annulla trasferimento** e confermare con la password del proprietario.
+Il centrale verifica la rotta, registra l’annullamento sull’origine, la riapre e
+ne controlla la disponibilità. Se il trasferimento era ancora nei controlli
+preliminari, il negozio è rimasto aperto. Se il centrale non può verificare
+l’origine, correggi il guasto e usa **Riprendi annullamento**.
+Dopo l’esclusione definitiva puoi solo proseguire con **Riprendi**, anche se
+il centrale aveva perso la risposta dell’origine.
+
+Quando compare **Pulizia della destinazione in attesa**, l’origine è già stata
+riattivata. Il centrale conserva nel registro la richiesta di rimozione della
+copia provvisoria e la riprova automaticamente anche dopo un riavvio.
+Il controllo avviene ogni 30 secondi e dopo un tentativo fallito trascorre
+almeno un minuto prima del successivo. Ripristina il collegamento al nodo e
+controlla lo storico per la voce **Copia provvisoria rimossa**. Evita di
+avviare o cancellare manualmente la copia.
 
 ## Conservazione e rientro
 
@@ -374,6 +408,27 @@ Il riavvio simulato durante il guasto riporta due negozi bloccati, come
 previsto. Per il flusso di importazione dal feed eseguire anche
 `bash scripts/test-shop-network.sh`. Le prove non installano moduli sulla 8000.
 
+### Archivi temporanei dei trasferimenti
+
+Il servizio web di ciascun nodo elimina i nuovi archivi di trasporto dopo
+l’uso e recupera i residui in `.move-archives` all’avvio. Per quelli delle
+versioni precedenti in `deleted-backups`, esegue un controllo all’avvio e
+ogni 24 ore. La soglia predefinita è di 30 giorni dalla conclusione
+dell’operazione. Imposta `SHOPS_TRANSFER_RETENTION_DAYS` nell’ambiente del
+singolo nodo prima di riavviare il servizio. Sono ammessi da 7 a 3650 giorni
+oppure 0 per disattivare la pulizia automatica degli archivi precedenti.
+
+La cancellazione è irreversibile. Il servizio verifica identificativo, generazione,
+integrità e stato dell’operazione nel registro locale, escludendo le copie ancora
+necessarie, i backup volontari e le copie sigillate. Il log del servizio riporta
+il nome di ogni archivio eliminato. Per un controllo manuale compila il comando
+come indicato sotto e usa sul nodo le sue variabili `SHOPS_ROOT` e
+`SHOPS_PROVISION_URL`. Indica la stessa soglia del servizio con `--days`.
+
+- `shop-retention --transfers --days 30` elenca i candidati senza eliminarli.
+- `shop-retention --transfers --days 30 --purge NOME_ESATTO` ricontrolla ed
+  elimina soltanto l’archivio selezionato.
+
 ### Pulizia delle copie sigillate
 
 Compila con `go build -o shop-retention ./cmd/shop-retention`. Sul singolo
@@ -392,7 +447,7 @@ backup indipendente. Pianifica una revisione settimanale su ogni VPS.
   Rimangono il dominio riservato e la traccia dell'operazione. I dati privati
   del record vengono rimossi. Archivio condiviso e backup restano separati.
 
-La pulizia è manuale e non si attiva con l'aggiornamento dell'applicazione.
+La pulizia delle copie sigillate resta manuale.
 
 ### Aggiornamento durante lo spostamento
 

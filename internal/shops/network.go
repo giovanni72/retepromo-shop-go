@@ -54,24 +54,25 @@ type DatabaseReport struct {
 }
 
 type Store struct {
-	contractPending bool
-	limitsPending   bool
-	OverLimit       bool       `json:"overLimit,omitempty"`
-	PlanAnomaly     string     `json:"planAnomaly,omitempty"`
-	SendInvite      bool       `json:"sendInvite,omitempty"`
-	InviteExpiry    *time.Time `json:"inviteExpiry,omitempty"`
-	hold            string
-	NodeID          string     `json:"nodeId"`
-	Generation      int64      `json:"generation"`
-	Contract        Contract   `json:"contract"`
-	Commercial      string     `json:"commercial"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	DeliveredAt     *time.Time `json:"deliveredAt,omitempty"`
-	Storefront      string     `json:"storefront"`
-	previousKeys    []byte
-	assistedSecret  []byte
-	HealthAt        string `json:"healthAt,omitempty"`
-	SMTPReady       bool   `json:"smtpReady"`
+	contractPending  bool
+	limitsPending    bool
+	OverLimit        bool       `json:"overLimit,omitempty"`
+	PlanAnomaly      string     `json:"planAnomaly,omitempty"`
+	SendInvite       bool       `json:"sendInvite,omitempty"`
+	InviteExpiry     *time.Time `json:"inviteExpiry,omitempty"`
+	hold             string
+	placementAttempt string
+	NodeID           string     `json:"nodeId"`
+	Generation       int64      `json:"generation"`
+	Contract         Contract   `json:"contract"`
+	Commercial       string     `json:"commercial"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	DeliveredAt      *time.Time `json:"deliveredAt,omitempty"`
+	Storefront       string     `json:"storefront"`
+	previousKeys     []byte
+	assistedSecret   []byte
+	HealthAt         string `json:"healthAt,omitempty"`
+	SMTPReady        bool   `json:"smtpReady"`
 
 	PayPalSandboxWebhook string `json:"paypalSandboxWebhook,omitempty"`
 	paypal               []byte
@@ -108,7 +109,7 @@ type Instance struct {
 	ChildStats    func() map[string]sql.DBStats
 	SetInitial    func(int64, time.Time)
 	SMTPReady     func(context.Context) bool
-	requests      sync.WaitGroup
+	requests      requestGroup
 	Pools         Pools
 	traffic       *traffic
 	SetPayPal     func(*shopmodules.PaymentClient)
@@ -132,6 +133,7 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	cleanupWake         chan struct{}
 	SendInvitation      func(ctx context.Context, email, name, link string, handover bool) error
 	thresholds          thresholds
 	cpu                 cpuMonitor
@@ -215,6 +217,10 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if err != nil {
 		return nil, err
 	}
+	days, err := strconv.Atoi(env.String("SHOPS_TRANSFER_RETENTION_DAYS", "30"))
+	if err != nil || days != 0 && (days < 7 || days > 3650) {
+		return nil, errors.New("SHOPS_TRANSFER_RETENTION_DAYS deve essere 0 o compreso tra 7 e 3650")
+	}
 	limit, err := strconv.Atoi(env.String("SHOPS_CENTRAL_CONCURRENCY", "24"))
 	if err != nil || limit < 0 || limit > 10000 {
 		return nil, errors.New("SHOPS_CENTRAL_CONCURRENCY non valido")
@@ -278,6 +284,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		central:             origin, settings: settings, limits: limits,
 		ssrURL:         env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"),
 		centralTraffic: newTraffic(limit),
+		cleanupWake:    make(chan struct{}, 1),
 		provision:      provision, root: root, key: key,
 		moduleRoot: env.String("SHOP_MODULE_ROOT"), open: open,
 		stores: map[string]Store{}, sites: map[string]*Instance{},
@@ -323,6 +330,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if maintenance != nil {
 		return nil, maintenance(ctx, n)
 	}
+	n.Local().cleanTransport()
 	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,paypal_credentials,module_revision,assisted_secret,previous_keys,storefront,contract,created_at,delivered_at,node_id,assignment_generation,hold FROM public.managed_shops WHERE node_id='local'")
 	if err != nil {
 		return nil, err
@@ -369,6 +377,9 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	n.tasks.Go(n.monitorHealth)
 	if async {
 		n.tasks.Go(boot)
+		if days != 0 {
+			n.tasks.Go(func() { n.monitorTransferArchives(days) })
+		}
 		n.tasks.Go(n.monitorQueues)
 	} else {
 		boot()
@@ -532,7 +543,7 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 		site := n.sites[host]
 		store, known := n.stores[host]
 		if site != nil {
-			site.requests.Add(1)
+			site.requests.begin()
 			defer site.requests.Done()
 		}
 		n.mu.RUnlock()
@@ -586,7 +597,7 @@ func (n *Network) Close() {
 	n.mu.Unlock()
 	var closing sync.WaitGroup
 	for _, site := range sites {
-		closing.Go(func() { site.requests.Wait(); site.Close() })
+		closing.Go(func() { <-site.requests.idle(); site.Close() })
 	}
 	closing.Wait()
 }

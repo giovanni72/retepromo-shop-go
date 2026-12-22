@@ -36,7 +36,7 @@ func (n LocalNode) createApproved(ctx context.Context, q Command) (Store, string
 	if err != nil || approved.Starts > today || approved.Ends < today || !sameModules(approved.Included, s.Modules) {
 		return Store{}, "", ErrSubscription
 	}
-	return n.Create(ctx, Store{Domain: s.Domain, Email: s.Email, Name: s.Name, SendInvite: s.SendInvite, Contract: approved, Modules: approved.Included}, q.Assistance)
+	return n.Create(ctx, Store{placementAttempt: q.Operation, Domain: s.Domain, Email: s.Email, Name: s.Name, SendInvite: s.SendInvite, Contract: approved, Modules: approved.Included}, q.Assistance)
 }
 
 func (n *Network) remotePlan(ctx context.Context, peer Remote, a Administration, actor int64) (AdminResult, error) {

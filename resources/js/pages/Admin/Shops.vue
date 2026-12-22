@@ -948,7 +948,12 @@ async function submit() {
 
                     <div v-if="visited.has('backup')" v-show="view === 'backup'" class="grid gap-4 p-4">
                         <NetworkBackup :stores="stores" :preferred="backupReference" />
-                        <BackupReports :nodes="nodes ?? []" :fleet="fleet" :moves="moves ?? []" />
+                        <BackupReports
+                            :local="stores.map((s) => s.domain)"
+                            :nodes="nodes ?? []"
+                            :fleet="fleet"
+                            :moves="moves ?? []"
+                        />
                     </div>
 
                     <div v-if="visited.has('attivita')" v-show="view === 'attivita'" class="grid gap-4 p-4">

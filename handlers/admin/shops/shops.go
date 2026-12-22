@@ -238,6 +238,12 @@ func Store(r *web.Request) *web.Response {
 	store.SendInvite = input.SendInvite && !input.Assisted
 	if svc.Network.FleetEnabled() {
 		result, e := svc.Network.Place(r, store, input.Node, assistance, models.CurrentUser(r).ID)
+		if errors.Is(e, shops.ErrTaken) {
+			return web.Invalid("domain", "Dominio già assegnato o in uso. Verifica l’assegnazione nella gestione dei nodi.")
+		}
+		if errors.Is(e, shops.ErrCapacity) {
+			return web.Invalid("node", "Nessun nodo disponibile con capacità, moduli e versione compatibili.")
+		}
 		if e != nil {
 			return web.Invalid("domain", "Assegnazione non confermata. Verifica dominio, certificato, capacità e registro prima di riprovare.")
 		}

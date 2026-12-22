@@ -93,6 +93,9 @@ func (Deletions) Store(r *web.Request) *web.Response {
 	if errors.Is(err, shops.ErrDamagedArchive) {
 		return web.Invalid("backup", "Backup mancante o modificato. Ripristina la copia originale prima di proseguire.")
 	}
+	if errors.Is(err, shops.ErrPlacement) {
+		return web.Invalid("domain", "Negozio eliminato. Verifica l’assegnazione del dominio nella gestione dei nodi.")
+	}
 	if errors.Is(err, shops.ErrPending) {
 		return web.Invalid("domain", "Eliminazione in sospeso. Ricarica l’elenco e riprendi l’operazione.")
 	}

@@ -111,7 +111,7 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 	network.ConfigureCentralPools(pools)
 	go network.LogTraffic(ctx, pools)
 	cfg := central.Config().Server
-	server := http.Server{Addr: net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)), Handler: network.Handler(central), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	server := http.Server{Addr: net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)), Handler: network.Handler(central), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 15 * time.Minute, WriteTimeout: 35 * time.Minute, IdleTimeout: 2 * time.Minute}
 	done := make(chan error, 1)
 	go func() { done <- server.ListenAndServe() }()
 	select {

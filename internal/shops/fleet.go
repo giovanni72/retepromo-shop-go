@@ -14,16 +14,18 @@ import (
 )
 
 type Move struct {
-	ID           string `json:"id"`
-	Domain       string `json:"domain"`
-	Source       string `json:"source"`
-	Target       string `json:"target"`
-	Step         string `json:"step"`
-	Paused       bool   `json:"paused"`
-	EstimateMiB  int64  `json:"estimateMiB"`
-	ArchiveBytes int64  `json:"archiveBytes"`
-	ElapsedMS    int64  `json:"elapsedMs"`
-	Actor        int64  `json:"-"`
+	CleanupPending bool   `json:"cleanupPending"`
+	Cancelled      bool   `json:"cancelled"`
+	ID             string `json:"id"`
+	Domain         string `json:"domain"`
+	Source         string `json:"source"`
+	Target         string `json:"target"`
+	Step           string `json:"step"`
+	Paused         bool   `json:"paused"`
+	EstimateMiB    int64  `json:"estimateMiB"`
+	ArchiveBytes   int64  `json:"archiveBytes"`
+	ElapsedMS      int64  `json:"elapsedMs"`
+	Actor          int64  `json:"-"`
 }
 
 func (n *Network) FleetEnabled() bool { return n.gateway != nil && len(n.peers) > 0 }
@@ -38,8 +40,8 @@ func (n *Network) peer(id string) (Remote, error) {
 	return p, nil
 }
 func (n *Network) Moves(ctx context.Context) ([]Move, error) {
-	rows, e := n.registry.Query(ctx, `SELECT id,domain,source,target,step,paused,estimate_mib,archive_bytes,
- greatest(0,extract(epoch from ((case when paused or step='done' then updated_at else now() end)-started_at))*1000)::bigint,actor FROM public.managed_transfers ORDER BY (step<>'done') DESC,started_at DESC LIMIT 50`)
+	rows, e := n.registry.Query(ctx, `SELECT cleanup_at IS NOT NULL,cancelled,id,domain,source,target,step,paused,estimate_mib,archive_bytes,
+ greatest(0,extract(epoch from ((case when paused or step='done' then updated_at else now() end)-started_at))*1000)::bigint,actor FROM public.managed_transfers ORDER BY (step<>'done') DESC,(cleanup_at IS NOT NULL) DESC,started_at DESC LIMIT 50`)
 	if e != nil {
 		return nil, e
 	}
@@ -70,23 +72,23 @@ func (n *Network) ScheduleMove(ctx context.Context, m Move) error {
 	}
 	defer c.Close(context.Background())
 	if m.ID == "" {
+		if m.Cancelled {
+			return ErrDomain
+		}
 		if d, e := Domain(m.Domain); e != nil || d != m.Domain || m.Source == m.Target || !n.gateway.Has(m.Source) || !n.gateway.Has(m.Target) {
 			return ErrDomain
 		}
 		if !lockArchiveDomain(ctx, c, m.Domain) {
 			return ErrNode
 		}
-		if !n.gateway.Assigned(m.Domain, m.Source) {
-			return ErrDomain
-		}
-		if e = n.gateway.Check(ctx, m.Domain, m.Target); e != nil {
+		if _, e = n.checkMove(ctx, m); e != nil {
 			return e
 		}
 		m.ID = rand.Text()
 		m.Step = "check"
 		_, e = c.Exec(ctx, `INSERT INTO public.managed_transfers(id,domain,source,target,actor,step) VALUES($1,$2,$3,$4,$5,'check')`, m.ID, m.Domain, m.Source, m.Target, m.Actor)
 	} else {
-		e = c.QueryRow(ctx, `UPDATE public.managed_transfers SET paused=false WHERE id=$1 AND paused AND step<>'done' RETURNING domain,source,target,step,actor`, m.ID).Scan(&m.Domain, &m.Source, &m.Target, &m.Step, &m.Actor)
+		e = c.QueryRow(ctx, `UPDATE public.managed_transfers SET paused=false,cancelled=cancelled OR $2 WHERE id=$1 AND paused AND step<>'done' AND (NOT $2 OR step IN ('check','freeze','copy','seal')) RETURNING domain,source,target,step,cancelled`, m.ID, m.Cancelled).Scan(&m.Domain, &m.Source, &m.Target, &m.Step, &m.Cancelled)
 	}
 	if e != nil {
 		return e
@@ -112,12 +114,21 @@ func (n *Network) runMove(m Move) {
 			_, _ = c.Exec(ctx, `UPDATE public.managed_transfers SET paused=true,updated_at=now() WHERE id=$1 AND step<>'done'`, m.ID)
 		}
 		n.Record(m.Domain, m.Actor, "Trasferimento sospeso", m.ID)
+	} else if m.Cancelled {
+		n.Record(m.Domain, m.Actor, "Trasferimento annullato", m.ID)
+		select {
+		case n.cleanupWake <- struct{}{}:
+		default:
+		}
 	} else {
 		n.Record(m.Domain, m.Actor, "Trasferimento completato", m.ID)
 	}
 }
 
 func (n *Network) advance(ctx context.Context, m Move) error {
+	if m.Cancelled {
+		return n.undoMove(ctx, m)
+	}
 	a, e := n.peer(m.Source)
 	if e != nil {
 		return e
@@ -136,26 +147,7 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 		next := ""
 		switch m.Step {
 		case "check":
-			var ok bool
-			if e = n.registry.QueryRow(ctx, "SELECT status='active' FROM public.managed_nodes WHERE id=$1", m.Target).Scan(&ok); e != nil || !ok {
-				return ErrCapacity
-			}
-			src, err := call(a, "inspect")
-			if err != nil {
-				return err
-			}
-			q.Store.Modules = src.Created.Modules
-			dest, err := call(b, "capacity")
-			if err != nil || !compatibleMove(src, dest) || (src.Created.Contract.Subscription != nil || src.Created.Contract.Pending != nil) && (n.remotePlansDisabled || src.PlanProtocol != planProtocol || dest.PlanProtocol != planProtocol) {
-				return ErrCapacity
-			}
-			if !n.gateway.Assigned(m.Domain, m.Source) {
-				return ErrDomain
-			}
-			if e = n.gateway.Check(ctx, m.Domain, m.Target); e != nil {
-				return e
-			}
-			m.EstimateMiB = int64(src.SizeMiB)
+			m.EstimateMiB, e = n.checkMove(ctx, m)
 			next = "freeze"
 		case "freeze":
 			_, e = call(a, "freeze")
@@ -185,9 +177,14 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 				return err
 			}
 			if state.Hold == m.ID {
-				_, e = call(b, "release")
+				// Even on resume, confirm the source exclusion before authorizing an import.
+				proof, err := call(a, "sealed")
+				if err != nil || !proof.Sealed {
+					return ErrDomain
+				}
+				_, e = call(b, "activate-stage")
 			} else if !state.Active {
-				return ErrNode
+				_, e = call(b, "recover-release")
 			}
 			next = "verify"
 		case "verify":
@@ -203,7 +200,7 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 			if e != nil {
 				return e
 			}
-			_, e = c.Exec(ctx, `INSERT INTO public.managed_placements(domain,node_id) VALUES($1,$2) ON CONFLICT(domain) DO UPDATE SET node_id=excluded.node_id`, m.Domain, m.Target)
+			_, e = c.Exec(ctx, `INSERT INTO public.managed_placements(domain,node_id) VALUES($1,$2) ON CONFLICT(domain) DO UPDATE SET node_id=excluded.node_id,attempt=''`, m.Domain, m.Target)
 			c.Close(context.Background())
 			if e != nil {
 				return e
@@ -352,6 +349,9 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 		return result, e
 	}
 	defer c.Close(context.Background())
+	if !lockArchiveDomain(ctx, c, d) {
+		return result, ErrTaken
+	}
 	var locked bool
 	if e = c.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('placement:'||$1,0))`, d).Scan(&locked); e != nil || !locked {
 		return result, ErrTaken
@@ -389,14 +389,25 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 			return result, ErrNode
 		}
 	}
-	_, e = c.Exec(ctx, "INSERT INTO public.managed_placements(domain,node_id) VALUES($1,$2)", d, id)
+	s.placementAttempt = rand.Text()
+	_, e = c.Exec(ctx, "INSERT INTO public.managed_placements(domain,node_id,attempt) VALUES($1,$2,$3)", d, id, s.placementAttempt)
 	if e != nil {
 		return result, ErrTaken
 	}
+	completed := false
+	defer func() {
+		if !completed {
+			repair, stop := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+			defer stop()
+			if err := n.reconcilePlacement(repair, c, d); err != nil {
+				n.Record(d, actor, "Assegnazione da verificare", id)
+			}
+		}
+	}()
 	var res Reply
 	if s.Contract.Subscription != nil && id != "local" {
 		s.Contract.Operation = rand.Text()
-		res, e = node.Call(ctx, Command{Action: "plan-create", PlanRelease: n.release, Store: s, Actor: actor, Assistance: assistance}, nil, nil)
+		res, e = node.Call(ctx, Command{Action: "plan-create", Operation: s.placementAttempt, PlanRelease: n.release, Store: s, Actor: actor, Assistance: assistance}, nil, nil)
 		if e != nil {
 			read, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 			defer cancel()
@@ -417,7 +428,7 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	} else if s.Contract.Subscription != nil {
 		res.Created, res.Code, e = n.Create(ctx, s, assistance)
 	} else {
-		res, e = node.Call(ctx, Command{Action: "create", Store: s, Assistance: assistance, Actor: actor}, nil, nil)
+		res, e = node.Call(ctx, Command{Action: "create", Operation: s.placementAttempt, Store: s, Assistance: assistance, Actor: actor}, nil, nil)
 	}
 	if e != nil {
 		return result, e
@@ -425,6 +436,7 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	if e = n.gateway.Switch(ctx, d, "", id); e != nil {
 		return result, e
 	}
+	completed = true
 	res.Created.NodeID = id
 	result.Store = &res.Created
 	result.State = "completed"

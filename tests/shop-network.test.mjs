@@ -5,6 +5,7 @@ import {
     filterEntries,
     groupByNode,
     latestBackup,
+    overdueFullBackups,
     nodeIssues,
     readShopsUrl,
     shopEntries,
@@ -187,4 +188,22 @@ test('L’ultimo backup considera solo le copie verificate del negozio', () => {
     ];
     assert.equal(latestBackup(backups, 'uno.test'), '2026-12-20T02:00:00Z');
     assert.equal(latestBackup(backups, 'tre.test'), '');
+});
+
+test('Segnala completi mancanti o oltre 26 ore anche con database recente', () => {
+    const now = Date.parse('2026-12-22T12:00:00Z');
+    const domains = ['a.test', 'b.test', 'c.test'];
+    assert.deepEqual(overdueFullBackups(domains, [], now), []);
+    assert.deepEqual(
+        overdueFullBackups(
+            domains,
+            [
+                { domain: 'a.test', kind: 'full', verified: '2026-12-21T10:00:00Z' },
+                { domain: 'b.test', kind: 'full', verified: '2026-12-21T09:59:59Z' },
+                { domain: 'c.test', kind: 'database', verified: '2026-12-22T11:00:00Z' },
+            ],
+            now,
+        ),
+        ['b.test', 'c.test'],
+    );
 });
