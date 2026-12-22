@@ -265,7 +265,7 @@ watch(
                 :class="footerPages.length ? 'lg:grid-cols-4' : 'lg:grid-cols-3'"
             >
                 <div class="flex flex-col gap-3">
-                    <AppLogo :href="path('/')" />
+                    <AppLogo header :href="path('/')" />
                     <address
                         v-if="
                             contact &&
