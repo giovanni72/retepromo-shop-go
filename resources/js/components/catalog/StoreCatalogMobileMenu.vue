@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Link } from '@inertiajs/vue3';
 import { useId } from 'vue';
 
@@ -6,13 +9,14 @@ import { useStoreLanguage } from '../../composables/storeLanguage';
 import Icon from '../Icon.vue';
 import { useCatalogMenu } from './catalogMenu';
 
-const { text, path } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+const { path } = useStoreLanguage();
 const { groups, brandPage, categoryHref, isCurrent, selected } = useCatalogMenu();
 const accordion = useId();
 </script>
 
 <template>
-    <ul class="grid divide-y divide-zinc-100" :aria-label="text('Categorie', 'Categories')">
+    <ul class="grid divide-y divide-zinc-100" :aria-label="tr('Categories')">
         <li v-for="group in groups" :key="group.category.slug">
             <Link
                 v-if="!group.columns.length"
@@ -37,7 +41,7 @@ const accordion = useId();
                             :aria-current="isCurrent(categoryHref(group.category.slug))"
                             class="block py-2 text-sm font-semibold text-brand-800"
                         >
-                            {{ text('Vedi tutti i prodotti', 'See all products') }} →
+                            {{ tr('See all products') }} →
                         </Link>
                     </li>
                     <li v-for="{ category, descendants } in group.columns" :key="category.slug">
@@ -71,7 +75,7 @@ const accordion = useId();
                 :aria-current="brandPage ? 'page' : undefined"
                 class="flex min-h-11 items-center px-3 text-sm font-semibold text-zinc-800 aria-[current=page]:text-brand-800"
             >
-                {{ text('Marchi', 'Brands') }}
+                {{ tr('Brands') }}
             </Link>
         </li>
     </ul>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import Alert from '../../../components/Alert.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
@@ -7,25 +10,21 @@ import FormInput from '../../../components/FormInput.vue';
 import AuthForm from '../../../components/AuthForm.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
-const { path, text } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+const { path } = useStoreLanguage();
 defineProps<{ csrfToken: string; email: string; oldEmail: string; revision: number }>();
 </script>
 
 <template>
     <AccountPage
         section="email"
-        :title="text('Cambia indirizzo email', 'Change email address')"
-        :description="
-            text(
-                'Dopo il cambio dovrai accedere con il nuovo indirizzo e confermarlo.',
-                'After the change, sign in with the new address and verify it.',
-            )
-        "
+        :title="tr('Change email address')"
+        :description="tr('After the change, sign in with the new address and verify it.')"
         :csrf-token="csrfToken"
     >
         <Card class="w-full max-w-2xl">
             <p class="text-sm text-zinc-700">
-                {{ text('Indirizzo attuale', 'Current email address') }}
+                {{ tr('Current email address') }}
                 <strong class="block break-words">{{ email }}</strong>
             </p>
             <AuthForm
@@ -40,7 +39,7 @@ defineProps<{ csrfToken: string; email: string; oldEmail: string; revision: numb
                 <FormInput
                     id="email"
                     name="email"
-                    :label="text('Nuovo indirizzo email', 'New email address')"
+                    :label="tr('New email address')"
                     type="email"
                     autocomplete="email"
                     autocapitalize="none"
@@ -52,7 +51,7 @@ defineProps<{ csrfToken: string; email: string; oldEmail: string; revision: numb
                 <FormInput
                     id="current_password"
                     name="current_password"
-                    :label="text('Password attuale', 'Current password')"
+                    :label="tr('Current password')"
                     type="password"
                     autocomplete="current-password"
                     maxlength="1024"
@@ -60,7 +59,7 @@ defineProps<{ csrfToken: string; email: string; oldEmail: string; revision: numb
                     required
                 />
                 <Button type="submit" class="justify-self-start" :disabled="processing">
-                    {{ text('Salva nuovo indirizzo', 'Save new email address') }}
+                    {{ tr('Save new email address') }}
                 </Button>
             </AuthForm>
         </Card>

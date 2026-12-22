@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import PrintBreakdown from '../cart/PrintBreakdown.vue';
 import { computed } from 'vue';
 import ConfigurationDetails from '../cart/ConfigurationDetails.vue';
@@ -10,6 +13,7 @@ import { minorMoney } from '../../types/catalog';
 import type { OrderSnapshot } from '../../types/orders';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     snapshot: OrderSnapshot;
     trackingCode?: string;
@@ -27,7 +31,7 @@ const money = (value: string | number) =>
 </script>
 <template>
     <div class="commercial-summary grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(16rem,1fr)]">
-        <Card :title="text('Articoli', 'Items')" class="print:shadow-none">
+        <Card :title="tr('Items')" class="print:shadow-none">
             <ul class="divide-y divide-zinc-100">
                 <li
                     v-for="group in groups"
@@ -40,16 +44,12 @@ const money = (value: string | number) =>
                                 {{ text(group.first.name, group.first.name_en || group.first.name) }}
                             </p>
                             <p class="text-sm">
-                                {{ group.code }} · {{ group.quantity }} {{ text('pz', 'pcs') }}
+                                {{ group.code }} · {{ group.quantity }} {{ tr('pcs') }}
                                 <span v-if="group.unit !== null">
                                     ·
-                                    {{
-                                        group.first.configuration_id
-                                            ? text('Prezzo medio unitario', 'Average unit price')
-                                            : text('Prezzo unitario', 'Unit price')
-                                    }}
+                                    {{ group.first.configuration_id ? tr('Average unit price') : tr('Unit price') }}
                                     {{ money(group.unit) }}
-                                    <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span></span
+                                    <span class="price-tax">{{ tr('including VAT') }}</span></span
                                 >
                             </p>
                         </div>
@@ -70,17 +70,17 @@ const money = (value: string | number) =>
                             "
                             class="scroll-mt-24 text-sm text-zinc-600 target:bg-brand-50 data-selected:bg-brand-50"
                         >
-                            <span v-if="lineIds?.[index]">{{ text('Riga', 'Line') }} #{{ lineIds[index] }} · </span>
+                            <span v-if="lineIds?.[index]">{{ tr('Line') }} #{{ lineIds[index] }} · </span>
                             <span v-if="line.rate_name"
-                                >{{ line.rate_name }} · {{ text('IVA', 'VAT') }} {{ money(line.totals.tax) }}</span
+                                >{{ line.rate_name }} · {{ tr('VAT') }} {{ money(line.totals.tax) }}</span
                             >
                         </div>
                         <details v-else-if="lineIds" class="text-xs text-zinc-600">
                             <summary class="cursor-pointer">
-                                {{ text('Importi variante', 'Variant amounts') }}
+                                {{ tr('Variant amounts') }}
                             </summary>
-                            {{ text('Prezzo base unitario', 'Base unit price') }} {{ money(line.unit_cents) }} ·
-                            <span v-if="line.rate_name">{{ line.rate_name }} · </span>{{ text('IVA', 'VAT') }}
+                            {{ tr('Base unit price') }} {{ money(line.unit_cents) }} ·
+                            <span v-if="line.rate_name">{{ line.rate_name }} · </span>{{ tr('VAT') }}
                             {{ money(line.totals.tax) }}
                             <PrintBreakdown :prints="line.prints" :order-currency="snapshot.currency" />
                         </details>
@@ -105,9 +105,9 @@ const money = (value: string | number) =>
                             rel="noreferrer"
                             class="font-medium text-brand-800 underline"
                         >
-                            {{ text('Segui la spedizione', 'Track shipment') }} · {{ trackingCode }}
+                            {{ tr('Track shipment') }} · {{ trackingCode }}
                         </a>
-                        <span v-else>{{ text('Tracciamento', 'Tracking') }} {{ trackingCode }}</span>
+                        <span v-else>{{ tr('Tracking') }} {{ trackingCode }}</span>
                     </p>
                     <p class="whitespace-pre-line text-sm">
                         {{
@@ -140,7 +140,7 @@ const money = (value: string | number) =>
                 </section>
             </div>
             <section v-if="snapshot.billing" class="border-t border-zinc-200 pt-4 text-sm">
-                <h2 class="font-semibold">{{ text('Fatturazione', 'Billing') }}</h2>
+                <h2 class="font-semibold">{{ tr('Billing') }}</h2>
                 <p>
                     {{
                         snapshot.billing.billing_company ||
@@ -152,13 +152,13 @@ const money = (value: string | number) =>
                     {{ snapshot.billing.billing_postal }} {{ snapshot.billing.billing_city }} ·
                     {{ snapshot.billing.billing_country }}
                 </p>
-                <p v-if="snapshot.billing.vat_id">Partita {{ text('IVA', 'VAT') }} {{ snapshot.billing.vat_id }}</p>
+                <p v-if="snapshot.billing.vat_id">{{ tr('VAT number') }} {{ snapshot.billing.vat_id }}</p>
                 <p v-if="snapshot.billing.tax_id">
-                    {{ text('Codice fiscale', 'Tax identification number') }} {{ snapshot.billing.tax_id }}
+                    {{ tr('Tax identification number') }} {{ snapshot.billing.tax_id }}
                 </p>
             </section>
         </Card>
-        <Card :title="text('Totale ordine', 'Order total')" class="print:break-inside-avoid print:shadow-none">
+        <Card :title="tr('Order total')" class="print:break-inside-avoid print:shadow-none">
             <OrderTotals :snapshot="snapshot" />
         </Card>
     </div>

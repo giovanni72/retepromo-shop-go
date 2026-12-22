@@ -79,3 +79,9 @@ La lingua del profilo o del cookie guida le etichette del pannello centrale e de
 Il passaggio riguarda testi e validazioni. I valori dei form, le autorizzazioni e le rotte rimangono invariati. I contenuti editoriali, inclusi i capitoli della guida operativa, conservano il testo originale. La prima stesura inglese delle stringhe prima disponibili solo in italiano è stata assistita da un modello locale, con correzioni terminologiche su ordini, piani, imposte e operazioni sui moduli. Resta utile una revisione editoriale dei testi lunghi e dei messaggi dinamici.
 
 Per verificare le autorizzazioni e il cambio lingua usare i test AdminAccessForms, AdminAccount, AdminModule e AdminLanguageValidationFollowsProfile. Quest’ultimo effettua il login prima di cambiare lingua per rileggere il profilo aggiornato a ogni richiesta. Controllare anche tests/translations.test.mjs per le omonimie. Eseguiti suite Go breve, test mirati, controlli Vue, test Node e build SSR.
+
+## Fase 6 — Vetrina
+
+Le pagine pubbliche, l’area cliente, gli errori, il carrello e il checkout usano storefront.json sul server e ui/shop.json e ui/errors.json nei componenti. Il traduttore legge la lingua della richiesta anche in SSR. Gli URL pubblicati, le regole fiscali, le traduzioni dei contenuti inseriti dal negozio e la scelta della lingua dell’ordine seguono i flussi già presenti.
+
+La generazione autonoma dei PDF mantiene shoplocale.Text perché può essere invocata senza un’app Laravel. Anche i messaggi dinamici del configuratore mantengono la coppia di testi del modulo. Per verificare eseguire TestCommercialAmounts, la suite feature e tests/translations.test.mjs. L’audit ha corretto il passaggio del traduttore alla validazione dell’indirizzo e ripristinato la compatibilità dei PDF.

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { Head, Link, usePage } from '@inertiajs/vue3';
 
 import Alert from '../../../components/Alert.vue';
@@ -8,18 +11,19 @@ import Button from '../../../components/Button.vue';
 import FormInput from '../../../components/FormInput.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
-const { path, text } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+const { path } = useStoreLanguage();
 const page = usePage();
 defineProps<{ csrfToken: string; oldEmail: string }>();
 </script>
 
 <template>
-    <Head :title="text('Recupera password', 'Forgot password')" />
+    <Head :title="tr('Forgot password')" />
 
     <AuthCard
         icon="envelope"
-        :title="text('Recupera password', 'Forgot password')"
-        :description="text('Inserisci l’indirizzo email del tuo account.', 'Enter the email address for your account.')"
+        :title="tr('Forgot password')"
+        :description="tr('Enter the email address for your account.')"
     >
         <Alert v-if="page.props.status" role="status">{{ page.props.status }}</Alert>
         <AuthForm
@@ -41,20 +45,16 @@ defineProps<{ csrfToken: string; oldEmail: string }>();
                 autofocus
             />
             <Button type="submit" icon="envelope" class="min-h-11 w-full" :disabled="processing">
-                {{
-                    processing
-                        ? text('Richiesta in corso…', 'Sending…')
-                        : text('Invia link di recupero', 'Send password reset link')
-                }}
+                {{ processing ? tr('Sending…') : tr('Send password reset link') }}
             </Button>
         </AuthForm>
 
         <template #links>
             <Link :href="path('/account/reset')" class="hover:underline">
-                {{ text('Usa un codice di recupero', 'Use a recovery code') }}
+                {{ tr('Use a recovery code') }}
             </Link>
             <Link :href="path('/login')" class="hover:underline">
-                {{ text('Torna all’accesso', 'Back to sign in') }}
+                {{ tr('Back to sign in') }}
             </Link>
         </template>
     </AuthCard>

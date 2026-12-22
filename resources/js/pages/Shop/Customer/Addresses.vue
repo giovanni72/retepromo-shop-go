@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { Link, usePage } from '@inertiajs/vue3';
 
 import Alert from '../../../components/Alert.vue';
@@ -12,7 +15,8 @@ import AddressRemoval from '../../../components/customer/AddressRemoval.vue';
 import { addressLines } from '../../../composables/customerSummary';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
-const { path, text } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+const { path } = useStoreLanguage();
 
 defineProps<{
     addresses: { id: number; revision: number; label: string; isDefault: boolean; values: Record<string, string> }[];
@@ -27,14 +31,12 @@ const page = usePage();
 <template>
     <AccountPage
         section="addresses"
-        :title="text('Indirizzi di spedizione', 'Shipping addresses')"
-        :description="text('Salvali una volta e sceglili nel checkout.', 'Save them once and pick them at checkout.')"
+        :title="tr('Shipping addresses')"
+        :description="tr('Save them once and pick them at checkout.')"
         :csrf-token="csrfToken"
     >
         <template v-if="addresses.length && addresses.length < limit" #actions>
-            <ButtonLink :href="path('/account/addresses/create')" icon="plus">{{
-                text('Nuovo indirizzo', 'New address')
-            }}</ButtonLink>
+            <ButtonLink :href="path('/account/addresses/create')" icon="plus">{{ tr('New address') }}</ButtonLink>
         </template>
         <Alert
             v-if="page.props.errors?.cart || page.props.errors?.address || page.props.errors?.revision"
@@ -42,37 +44,25 @@ const page = usePage();
             >{{ page.props.errors.cart || page.props.errors.address || page.props.errors.revision }}</Alert
         >
         <Alert v-if="mergePending" tone="warning">
-            {{
-                text(
-                    'Unisci i carrelli per usare un indirizzo nel checkout.',
-                    'Merge the carts to use an address at checkout.',
-                )
-            }}
+            {{ tr('Merge the carts to use an address at checkout.') }}
             <Link :href="path('/cart#unione-carrelli')" class="w-fit font-semibold underline">
-                {{ text('Completa l’unione dei carrelli', 'Resolve the cart merge') }}
+                {{ tr('Resolve the cart merge [2]') }}
             </Link>
         </Alert>
         <EmptyState
             v-if="!addresses.length"
             icon="home"
-            :title="text('Non hai ancora salvato indirizzi.', 'You haven’t saved any addresses yet.')"
-            :description="
-                text(
-                    'Salva un indirizzo per completare più in fretta i prossimi ordini.',
-                    'Save an address to check out faster next time.',
-                )
-            "
+            :title="tr('You haven’t saved any addresses yet.')"
+            :description="tr('Save an address to check out faster next time.')"
         >
-            <ButtonLink :href="path('/account/addresses/create')">{{
-                text('Aggiungi indirizzo', 'Add address')
-            }}</ButtonLink>
+            <ButtonLink :href="path('/account/addresses/create')">{{ tr('Add address') }}</ButtonLink>
         </EmptyState>
         <ul v-else class="grid gap-4 md:grid-cols-2">
             <li v-for="address in addresses" :key="address.id" class="surface-frame flex flex-col gap-4 p-5">
                 <div class="grid gap-0.5 text-sm">
                     <div class="mb-1 flex flex-wrap items-center gap-2">
                         <h2 class="text-base font-semibold wrap-anywhere text-zinc-900">{{ address.label }}</h2>
-                        <Badge v-if="address.isDefault">{{ text('Predefinito', 'Default') }}</Badge>
+                        <Badge v-if="address.isDefault">{{ tr('Default') }}</Badge>
                     </div>
                     <p v-for="line in addressLines(address.values)" :key="line" class="wrap-anywhere">{{ line }}</p>
                 </div>
@@ -90,17 +80,17 @@ const page = usePage();
                             variant="secondary"
                             class="w-full"
                             :disabled="processing"
-                            :aria-label="text(`Usa ${address.label} nel checkout`, `Use ${address.label} at checkout`)"
+                            :aria-label="tr('Use :value0 at checkout', { value0: address.label })"
                         >
-                            {{ text('Usa nel checkout', 'Use at checkout') }}
+                            {{ tr('Use at checkout') }}
                         </Button>
                     </AuthForm>
                     <Link
                         :href="path(`/account/addresses/${address.id}/edit`)"
-                        :aria-label="text(`Modifica l’indirizzo ${address.label}`, `Edit the address ${address.label}`)"
+                        :aria-label="tr('Edit the address :value0', { value0: address.label })"
                         class="text-sm font-medium text-brand-800 hover:underline"
                     >
-                        {{ text('Modifica', 'Edit') }}
+                        {{ tr('Edit') }}
                     </Link>
                     <AddressRemoval
                         :action="path(`/account/addresses/${address.id}`)"

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/cart"
@@ -24,9 +25,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Country != "" && !fiscal.ValidCountry(input.Country) {
-		return web.Invalid("merge", shoplocale.Text(r, "Scegli un paese esistente.", "Select a valid country."))
+		return web.Invalid("merge", lang.Get(r, "Select a valid country."))
 	}
-	changed := shoplocale.Text(r, "Il carrello ospite è cambiato. Ricarica il carrello e riprova.", "The guest cart has changed. Reload the cart and try again.")
+	changed := lang.Get(r, "The guest cart has changed. Reload the cart and try again.")
 	if input.GuestRevision == nil || *input.GuestRevision < 0 {
 		return web.Invalid("merge", changed)
 	}
@@ -35,16 +36,14 @@ func Store(r *web.Request) *web.Response {
 	case errors.Is(err, cart.ErrMergeChanged):
 		return web.Invalid("merge", changed)
 	case errors.Is(err, cart.ErrMergeLimit):
-		return web.Invalid("merge", shoplocale.Text(r,
-			"Riduci le quantità o rimuovi qualche articolo da uno dei carrelli, poi riprova.",
-			"Reduce quantities or remove some items from either cart, then try again."))
+		return web.Invalid("merge", lang.Get(r, "Reduce quantities or remove some items from either cart, then try again."))
 	case err != nil:
 		return web.Fail(err)
 	}
 	cart.ForgetGuest(r)
 	if merged {
 		inertia.Flash(r, "toast", map[string]string{
-			"type": "success", "message": shoplocale.Text(r, "Unione dei carrelli completata.", "Cart merge complete."),
+			"type": "success", "message": lang.Get(r, "Cart merge complete."),
 		})
 	}
 	if input.Country == "" {

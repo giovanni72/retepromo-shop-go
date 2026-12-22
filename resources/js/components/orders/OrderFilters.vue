@@ -1,6 +1,11 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Link } from '@inertiajs/vue3';
 import { useStoreLanguage } from '../../composables/storeLanguage';
+
+const tr = useInterfaceLanguage(messagesIT);
 export type OrderCounts = { payment: number; proof: number; processing: number };
 defineProps<{ counts: OrderCounts; filter?: string }>();
 const { text, path } = useStoreLanguage();
@@ -14,7 +19,7 @@ const labels = {
 <template>
     <nav
         v-if="filter || keys.some((k) => counts[k])"
-        :aria-label="text('Filtra ordini', 'Filter orders')"
+        :aria-label="tr('Filter orders')"
         class="flex flex-wrap gap-2 text-sm"
     >
         <Link
@@ -22,7 +27,7 @@ const labels = {
             :href="path('/account/orders')"
             :aria-current="!filter ? 'page' : undefined"
             class="rounded-lg border border-zinc-200 bg-white px-4 py-3 hover:border-brand-500 aria-[current=page]:bg-brand-700 aria-[current=page]:text-white"
-            >{{ text('Tutti', 'All') }}</Link
+            >{{ tr('All') }}</Link
         >
         <template v-for="k in keys" :key="k">
             <Link

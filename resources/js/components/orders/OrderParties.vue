@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { computed } from 'vue';
 import Card from '../Card.vue';
 import type { OrderSnapshot } from '../../types/orders';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ snapshot: OrderSnapshot; showGroup?: boolean }>();
 const { text } = useStoreLanguage();
 const phone = computed(() => props.snapshot.checkout_details?.contact?.account_phone || props.snapshot.address.phone);
@@ -24,7 +28,7 @@ const delivery = computed(() => {
         address.shipping_company ?? '',
         joined(address.recipient_first_name, address.recipient_last_name),
         ...addressLines(address, 'shipping'),
-        address.phone && address.phone !== phone.value ? text('Tel. ', 'Phone ') + address.phone : '',
+        address.phone && address.phone !== phone.value ? tr('Phone ') + address.phone : '',
     ].filter(Boolean);
 });
 const billing = computed(() => {
@@ -33,9 +37,9 @@ const billing = computed(() => {
         data.billing_company ?? '',
         joined(data.billing_first_name, data.billing_last_name),
         ...addressLines(data, 'billing'),
-        data.vat_id ? text('Partita IVA ', 'VAT number ') + data.vat_id : '',
-        data.tax_id ? text('Codice fiscale ', 'Tax identification number ') + data.tax_id : '',
-        data.recipient_code ? text('Codice destinatario ', 'Recipient code ') + data.recipient_code : '',
+        data.vat_id ? tr('VAT number ') + data.vat_id : '',
+        data.tax_id ? tr('Tax identification number ') + data.tax_id : '',
+        data.recipient_code ? tr('Recipient code ') + data.recipient_code : '',
         data.pec ? 'PEC ' + data.pec : '',
     ].filter(Boolean);
 });
@@ -43,22 +47,24 @@ const billing = computed(() => {
 
 <template>
     <div class="grid items-start gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-3">
-        <Card :title="text('Cliente', 'Customer')" icon="users">
+        <Card :title="tr('Customer')" icon="users">
             <div class="grid gap-1 text-sm">
                 <p class="font-semibold text-zinc-900">{{ snapshot.name }}</p>
                 <a :href="'mailto:' + snapshot.email" class="w-fit wrap-anywhere text-brand-800 hover:underline">{{
                     snapshot.email
                 }}</a>
                 <a v-if="phone" :href="'tel:' + phone" class="w-fit text-brand-800 hover:underline">{{ phone }}</a>
-                <p v-if="showGroup && snapshot.group_name" class="text-zinc-600">Gruppo {{ snapshot.group_name }}</p>
+                <p v-if="showGroup && snapshot.group_name" class="text-zinc-600">
+                    {{ tr('Group') }} {{ snapshot.group_name }}
+                </p>
             </div>
             <section v-if="billing.length" class="grid gap-1 border-t border-zinc-100 pt-3 text-sm">
-                <h3 class="font-semibold text-zinc-900">{{ text('Fatturazione', 'Billing') }}</h3>
+                <h3 class="font-semibold text-zinc-900">{{ tr('Billing') }}</h3>
                 <p v-for="line in billing" :key="line" class="wrap-anywhere">{{ line }}</p>
             </section>
             <slot name="customer" />
         </Card>
-        <Card :title="text('Consegna', 'Delivery')" icon="home">
+        <Card :title="tr('Delivery')" icon="home">
             <div class="grid gap-1 text-sm">
                 <p class="font-semibold text-zinc-900">
                     {{ text(snapshot.shipping.name, snapshot.shipping.name_en || snapshot.shipping.name) }}
@@ -74,7 +80,7 @@ const billing = computed(() => {
                 </p>
             </div>
             <div v-if="snapshot.address.delivery_notes" class="rounded-lg bg-sabbia-200/50 px-3 py-2 text-sm">
-                <p class="text-xs font-medium text-zinc-600">{{ text('Note per la consegna', 'Delivery notes') }}</p>
+                <p class="text-xs font-medium text-zinc-600">{{ tr('Delivery notes') }}</p>
                 <p class="wrap-anywhere whitespace-pre-wrap">{{ snapshot.address.delivery_notes }}</p>
             </div>
             <slot name="delivery" />

@@ -3,6 +3,7 @@ package customeraddresses
 import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -101,7 +102,7 @@ func save(r *web.Request, id int64) *web.Response {
 	if err := editor(r).SaveAddress(r, id, form); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", shoplocale.Text(r, "Indirizzo salvato.", "Address saved."))
+	inertia.Flash(r, "toast", lang.Get(r, "Address saved."))
 	if id == 0 && r.URL.Query().Get("checkout") == "1" {
 		return shoplocale.Redirect(r, "checkout")
 	}
@@ -122,7 +123,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := editor(r).DeleteAddress(r, id, input.Revision); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", shoplocale.Text(r, "Indirizzo rimosso.", "Address removed."))
+	inertia.Flash(r, "toast", lang.Get(r, "Address removed."))
 	return shoplocale.Redirect(r, "customer.addresses")
 }
 

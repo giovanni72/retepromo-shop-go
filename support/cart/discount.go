@@ -2,10 +2,10 @@ package cart
 
 import (
 	"context"
+	"go.laravel.com/lang"
 
 	"app/support/coupons"
 	"app/support/fiscal"
-	"app/support/shoplocale"
 )
 
 func applyCoupon(ctx context.Context, quote *Quote, coupon coupons.Coupon, rates map[int64]fiscal.Tariff, retained bool) {
@@ -20,7 +20,7 @@ func applyCoupon(ctx context.Context, quote *Quote, coupon coupons.Coupon, rates
 	}
 	discount := coupon.Discount(base)
 	if discount == 0 && !retained {
-		quote.CouponError = shoplocale.Text(ctx, "Il coupon non dà diritto a uno sconto su questi articoli.", "This coupon does not apply to these items.")
+		quote.CouponError = lang.Get(ctx, "This coupon does not apply to these items.")
 		return
 	}
 	shares := coupons.Allocate(amounts, base, discount)

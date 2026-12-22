@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { computed, onMounted, shallowRef, watch } from 'vue';
-import { useStoreLanguage } from '../../composables/storeLanguage';
 import FormInput from '../FormInput.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     id: string;
     minimumQuantity: number;
@@ -14,16 +17,14 @@ const props = defineProps<{
 }>();
 const quantity = defineModel<number | null>({ required: true });
 const emit = defineEmits<{ change: [] }>();
-const { text } = useStoreLanguage();
+
 const limited = shallowRef(false);
 const quantityError = shallowRef('');
 const quantityRules = computed(() => {
     const rules = [];
-    if (props.cart && props.maximum != null)
-        rules.push(text(`Disponibili ${props.maximum}`, `Available ${props.maximum}`));
-    if (props.minimumQuantity > 1)
-        rules.push(text(`Minimo ${props.minimumQuantity} pezzi`, `Minimum ${props.minimumQuantity} pieces`));
-    if (props.packs > 1) rules.push(text(`Confezioni da ${props.packs} pezzi`, `Packs of ${props.packs}`));
+    if (props.cart && props.maximum != null) rules.push(tr('Available :value0', { value0: props.maximum }));
+    if (props.minimumQuantity > 1) rules.push(tr('Minimum :value0 pieces', { value0: props.minimumQuantity }));
+    if (props.packs > 1) rules.push(tr('Packs of :value0', { value0: props.packs }));
     return rules.join(' · ');
 });
 
@@ -39,17 +40,14 @@ function updateQuantity(event: Event) {
 function showQuantityError(event: Event) {
     const field = event.target as HTMLInputElement;
     if (field.validity.rangeOverflow) {
-        quantityError.value = text(`Inserisci al massimo ${field.max} pezzi.`, `Enter at most ${field.max} pieces.`);
+        quantityError.value = tr('Enter at most :value0 pieces.', { value0: field.max });
     } else if (props.packs > 1) {
-        quantityError.value = text(
-            `Inserisci almeno ${props.firstQuantity} pezzi, in multipli di ${props.packs}.`,
-            `Enter at least ${props.firstQuantity} pieces in multiples of ${props.packs}.`,
-        );
+        quantityError.value = tr('Enter at least :value0 pieces in multiples of :value1.', {
+            value0: props.firstQuantity,
+            value1: props.packs,
+        });
     } else {
-        quantityError.value = text(
-            `Inserisci un numero intero di almeno ${props.firstQuantity}.`,
-            `Enter a whole number of at least ${props.firstQuantity}.`,
-        );
+        quantityError.value = tr('Enter a whole number of at least :value0.', { value0: props.firstQuantity });
     }
     field.focus();
 }
@@ -71,7 +69,7 @@ watch(() => props.maximum, refreshLimit);
         name="quantity"
         :value="quantity ?? ''"
         @input="updateQuantity"
-        :label="text('Quantità', 'Quantity')"
+        :label="tr('Quantity')"
         type="number"
         :min="firstQuantity"
         :step="packs"
@@ -86,6 +84,6 @@ watch(() => props.maximum, refreshLimit);
     <slot />
     <p v-if="quantityRules" class="basis-full text-sm text-zinc-600">{{ quantityRules }}</p>
     <p v-if="limited && quantity === maximum" role="status" class="basis-full text-sm font-medium text-amber-800">
-        {{ text('Limite raggiunto', 'Limit reached') }} · {{ maximum }}
+        {{ tr('Limit reached') }} · {{ maximum }}
     </p>
 </template>

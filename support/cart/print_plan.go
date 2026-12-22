@@ -6,12 +6,12 @@ import (
 	"slices"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	protocol "app/internal/configprotocol"
 	"app/services"
 
 	"app/support/customization"
-	"app/support/shoplocale"
 )
 
 // PrintPlan is scoped to one operation. Only immutable module decisions are
@@ -138,7 +138,7 @@ func (p PrintPlan) verify(ctx context.Context, lines []Line, runs []*printRun) e
 		}
 		if !same {
 			for _, i := range run.indices {
-				lines[i].Issue = shoplocale.Text(ctx, "Il listino è cambiato. Ricalcola il preventivo e riprova.", "The price list changed. Refresh the quote and try again.")
+				lines[i].Issue = lang.Get(ctx, "The price list changed. Refresh the quote and try again.")
 			}
 			continue
 		}

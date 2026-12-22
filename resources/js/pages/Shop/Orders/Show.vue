@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import CustomerProof, { type Proof, type CustomerEvent } from '../../../components/orders/CustomerProof.vue';
 import OrderDocuments, { type OrderDocument } from '../../../components/orders/OrderDocuments.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
@@ -30,6 +33,7 @@ import { useStoreLanguage } from '../../../composables/storeLanguage';
 import { useRegionalDate } from '../../../composables/regionalDate';
 import { useOrderPaymentStatus } from '../../../composables/orderPaymentStatus';
 
+const tr = useInterfaceLanguage(messagesIT);
 const { path, text } = useStoreLanguage();
 const label = ([it, en]: readonly [string, string]) => text(it, en);
 const regionalDate = useRegionalDate();
@@ -83,20 +87,17 @@ const payable = computed(
 const pickup = computed(() => props.order.snapshot.shipping.kind === 'pickup');
 const summary = computed(() => {
     const o = props.order;
-    if (o.payment_status === 'refunded') return text('Il pagamento è stato rimborsato.', 'Your payment was refunded.');
-    if (o.status === 'cancelled') return text('Questo ordine è stato annullato.', 'This order was cancelled.');
-    if (o.display_status?.role === 'completed')
-        return text('Ordine completato. Grazie per il tuo acquisto!', 'Order complete. Thank you for your purchase!');
-    if (pickup.value && o.fulfillment_status === 'shipped')
-        return text('Contatta il negozio per il ritiro.', 'Contact the store for collection.');
-    if (o.customer_proof === 'expired')
-        return text('Contatta il negozio per ricevere una nuova bozza.', 'Contact the store for a new proof.');
+    if (o.payment_status === 'refunded') return tr('Your payment was refunded.');
+    if (o.status === 'cancelled') return tr('This order was cancelled.');
+    if (o.display_status?.role === 'completed') return tr('Order complete. Thank you for your purchase!');
+    if (pickup.value && o.fulfillment_status === 'shipped') return tr('Contact the store for collection.');
+    if (o.customer_proof === 'expired') return tr('Contact the store for a new proof.');
     return '';
 });
 const orderLabel = computed(() => {
     const o = props.order;
-    if (pickup.value && o.display_status?.role === 'shipped') return text('Ritiro in sede', 'Collection');
-    if (pickup.value && o.display_status?.role === 'delivered') return text('Ritirato', 'Collected');
+    if (pickup.value && o.display_status?.role === 'shipped') return tr('Collection');
+    if (pickup.value && o.display_status?.role === 'delivered') return tr('Collected');
     return text(
         o.display_status?.name_it || orderStatus[o.status],
         o.display_status?.name_en || englishOrderStatus[o.status],
@@ -133,9 +134,7 @@ function printReceipt() {
                     class="mb-1 flex w-fit items-center gap-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900 print:hidden"
                 >
                     <Icon name="arrow-left" size="sm" />
-                    {{
-                        guest ? text('Continua nel catalogo', 'Continue shopping') : text('I miei ordini', 'My orders')
-                    }}
+                    {{ guest ? tr('Continue shopping') : tr('My orders') }}
                 </Link>
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <h1 class="text-3xl font-semibold tracking-tight wrap-anywhere text-zinc-900">
@@ -144,7 +143,7 @@ function printReceipt() {
                 </div>
                 <p v-if="summary">{{ summary }}</p>
                 <p class="text-sm text-zinc-600">
-                    {{ text('Ordine del', 'Ordered on') }}
+                    {{ tr('Ordered on') }}
                     <time :datetime="order.created_at">{{ regionalDate(order.created_at) }}</time>
                 </p>
             </div>
@@ -152,23 +151,23 @@ function printReceipt() {
                 class="font-medium text-mare-800 underline print:hidden"
                 :href="receiptPath + '/pdf?version=' + order.commercial_revision"
                 download
-                >{{ text('Scarica ordine PDF', 'Download order PDF') }}</a
+                >{{ tr('Download order PDF') }}</a
             >
             <Button class="print:hidden" variant="secondary" icon="document" @click="printReceipt">{{
-                text('Stampa riepilogo', 'Print order summary')
+                tr('Print order summary')
             }}</Button>
         </header>
         <div class="grid gap-3" :class="order.customer_proof ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
             <div class="grid justify-items-start gap-2 rounded-xl border border-zinc-200 bg-white p-4">
-                <span class="text-sm text-zinc-600">{{ text('Stato ordine', 'Order status') }}</span
+                <span class="text-sm text-zinc-600">{{ tr('Order status') }}</span
                 ><StatusLabel :name="orderLabel" :color="order.display_status?.color" />
             </div>
             <div class="grid gap-2 rounded-xl border border-zinc-200 bg-white p-4">
-                <span class="text-sm text-zinc-600">{{ text('Pagamento', 'Payment') }}</span
+                <span class="text-sm text-zinc-600">{{ tr('Payment') }}</span
                 ><strong>{{ label(payments[order.customer_payment]) }}</strong>
             </div>
             <div v-if="order.customer_proof" class="grid gap-2 rounded-xl border border-zinc-200 bg-white p-4">
-                <span class="text-sm text-zinc-600">{{ text('Bozza grafica', 'Artwork proof') }}</span
+                <span class="text-sm text-zinc-600">{{ tr('Artwork proof') }}</span
                 ><strong>{{ label(proofs[order.customer_proof]) }}</strong>
             </div>
         </div>
@@ -180,35 +179,31 @@ function printReceipt() {
                 v-if="proof && order.customer_proof === 'awaiting_confirmation'"
                 href="#proof"
                 class="rounded-lg bg-amber-100 px-4 py-3 font-semibold text-amber-950"
-                >{{ text('Visualizza e approva la bozza', 'Review and approve proof') }}</a
+                >{{ tr('Review and approve proof') }}</a
             >
             <a
                 v-if="payable || (unpaid && method.bank) || (unpaid && onlinePayment?.state === 'expired')"
                 href="#payment"
                 class="rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white"
-                >{{
-                    method.bank
-                        ? text('Visualizza coordinate bancarie', 'View bank details')
-                        : text('Completa il pagamento', 'Complete payment')
-                }}</a
+                >{{ method.bank ? tr('View bank details') : tr('Complete payment') }}</a
             >
             <a
                 v-if="order.fulfillment_status === 'shipped' && pickup"
                 href="#delivery"
                 class="font-semibold text-brand-800 underline"
-                >{{ text('Indicazioni per il ritiro', 'Collection details') }}</a
+                >{{ tr('Collection details') }}</a
             >
             <a
                 v-else-if="order.fulfillment_status === 'shipped' && order.tracking_url"
                 :href="order.tracking_url"
                 rel="noreferrer"
                 class="font-semibold text-brand-800 underline"
-                >{{ text('Traccia spedizione', 'Track shipment') }}</a
+                >{{ tr('Track shipment [2]') }}</a
             >
         </div>
         <OrderDocuments
             :files="documents"
-            :english="text('it', 'en') === 'en'"
+            :english="tr('en') === 'en'"
             :revision="order.commercial_revision"
             :endpoint="receiptPath + '/documents'"
         />
@@ -221,8 +216,8 @@ function printReceipt() {
         <div class="receipt-columns grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div class="grid min-w-0 gap-6">
                 <Card
-                    :title="text('Articoli', 'Items')"
-                    :description="pieces + ' ' + (pieces === 1 ? text('pezzo', 'piece') : text('pezzi', 'pieces'))"
+                    :title="tr('Items')"
+                    :description="pieces + ' ' + (pieces === 1 ? tr('piece') : tr('pieces'))"
                     icon="cart"
                     class="print:shadow-none"
                 >
@@ -239,7 +234,7 @@ function printReceipt() {
                 <OrderParties id="delivery" :snapshot="order.snapshot" class="scroll-mt-36 print:break-inside-avoid">
                     <template v-if="order.tracking_carrier || order.tracking_code || order.tracking_url" #delivery>
                         <div class="grid gap-2 border-t border-zinc-100 pt-3 text-sm">
-                            <h3 class="font-semibold text-zinc-900">{{ text('Tracciamento', 'Tracking') }}</h3>
+                            <h3 class="font-semibold text-zinc-900">{{ tr('Tracking') }}</h3>
                             <p class="wrap-anywhere">
                                 {{ [order.tracking_carrier, order.tracking_code].filter(Boolean).join(' · ') }}
                             </p>
@@ -248,7 +243,7 @@ function printReceipt() {
                                 :href="order.tracking_url"
                                 rel="noreferrer"
                                 class="w-fit font-medium text-brand-800 hover:underline"
-                                >{{ text('Segui la spedizione', 'Track shipment') }}</a
+                                >{{ tr('Track shipment') }}</a
                             >
                         </div>
                     </template>
@@ -260,7 +255,7 @@ function printReceipt() {
                 :class="{ 'max-lg:order-first': unpaid && (onlinePayment || method.bank) }"
             >
                 <Card
-                    :title="text('Totale ordine', 'Order total')"
+                    :title="tr('Order total')"
                     icon="document"
                     class="scroll-mt-36 print:break-inside-avoid print:shadow-none"
                 >
@@ -268,7 +263,7 @@ function printReceipt() {
                 </Card>
                 <Card
                     id="payment"
-                    :title="text('Pagamento', 'Payment')"
+                    :title="tr('Payment')"
                     icon="card"
                     class="scroll-mt-36 print:break-inside-avoid print:shadow-none"
                 >
@@ -290,7 +285,7 @@ function printReceipt() {
                         </Badge>
                     </div>
                     <p v-if="order.payment_status === 'paid' && order.paid_at" class="text-sm text-zinc-600">
-                        {{ text('Pagato il', 'Paid on') }}
+                        {{ tr('Paid on') }}
                         <time :datetime="order.paid_at">{{ regionalDate(order.paid_at) }}</time>
                     </p>
                     <BankCoordinates
@@ -322,17 +317,10 @@ function printReceipt() {
                         <p v-if="statusCheck !== 'idle'" class="text-sm text-zinc-700" role="status">
                             {{
                                 statusCheck === 'checking'
-                                    ? text(
-                                          'Lo stato del pagamento si aggiorna automaticamente.',
-                                          'The payment status updates automatically.',
-                                      )
+                                    ? tr('The payment status updates automatically.')
                                     : statusCheck === 'time-limit'
-                                      ? text(
-                                            'Il controllo automatico è terminato. Ricarica la pagina per aggiornare lo stato.',
-                                            'Automatic checks have ended. Reload the page to see the latest status.',
-                                        )
-                                      : text(
-                                            'Il controllo automatico è indisponibile. Ricarica la pagina per aggiornare lo stato.',
+                                      ? tr('Automatic checks have ended. Reload the page to see the latest status.')
+                                      : tr(
                                             'Automatic checks are unavailable. Reload the page to see the latest status.',
                                         )
                             }}
@@ -346,7 +334,7 @@ function printReceipt() {
                             class="text-sm"
                             role="status"
                         >
-                            {{ text('Annullamento in verifica.', 'Cancellation is being verified.') }}
+                            {{ tr('Cancellation is being verified.') }}
                         </p>
                         <form
                             v-if="order.status === 'placed' && order.payment_status === 'pending'"
@@ -364,8 +352,8 @@ function printReceipt() {
                                 :disabled="payment.processing"
                                 >{{
                                     onlinePayment.provider_id === 'payment-paypal'
-                                        ? text('Paga con PayPal', 'Pay with PayPal')
-                                        : text('Paga online', 'Pay online')
+                                        ? tr('Pay with PayPal')
+                                        : tr('Pay online')
                                 }}</Button
                             >
                             <Button
@@ -375,7 +363,7 @@ function printReceipt() {
                                 value="true"
                                 variant="secondary"
                                 :disabled="payment.processing"
-                                >{{ text('Aggiorna pagamento', 'Refresh payment') }}</Button
+                                >{{ tr('Refresh payment') }}</Button
                             >
                         </form>
                         <p v-if="paymentError" class="text-sm text-red-700" role="alert">{{ paymentError }}</p>
@@ -384,7 +372,7 @@ function printReceipt() {
             </aside>
         </div>
         <details class="rounded-xl border border-zinc-200 bg-white p-5 print:hidden">
-            <summary class="cursor-pointer font-semibold">{{ text('Cronologia ordine', 'Order history') }}</summary>
+            <summary class="cursor-pointer font-semibold">{{ tr('Order history') }}</summary>
             <ol class="mt-4 divide-y divide-zinc-100 text-sm">
                 <li v-for="(event, i) in timeline" :key="i" class="grid gap-1 py-3 sm:grid-cols-[12rem_1fr]">
                     <time :datetime="event.at" class="text-zinc-600">{{ regionalDate(event.at) }}</time>

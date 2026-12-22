@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import CartRemoveButton from './CartRemoveButton.vue';
 import ConfigurationDetails from './ConfigurationDetails.vue';
 import { Link, router, useHttp, usePage } from '@inertiajs/vue3';
@@ -12,6 +15,7 @@ import PriceAmount from '../../components/PriceAmount.vue';
 import { useStoreMoney } from '../../composables/storeMoney';
 import { groupCartLines, cartProductPath, type CartLine, type CartQuote } from '../../types/cart';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Summary = {
     quote: CartQuote;
     quantity: number;
@@ -24,7 +28,7 @@ const page = usePage<{
     tariff?: { country: string };
     quote?: { country?: string; cart?: { country: string } };
 }>();
-const { path, text, locale } = useStoreLanguage();
+const { path, locale } = useStoreLanguage();
 const { money, priceParts } = useStoreMoney();
 const summary = shallowRef<Summary>();
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
@@ -40,9 +44,7 @@ const removal = useHttp<{ country: string; revision: number }, Summary>({
 });
 const lineCount = computed(() => page.props.cartLineCount ?? 0);
 function lineDescription(count: number) {
-    return count === 1
-        ? text('1 riga nel carrello', '1 cart line')
-        : text(`${count} righe nel carrello`, `${count} cart lines`);
+    return count === 1 ? tr('1 cart line') : tr(':value0 cart lines', { value0: count });
 }
 const groups = computed(() => groupCartLines(summary.value?.quote.lines ?? []));
 const changedPrices = computed(() => new Set(summary.value?.quote.changed_price_ids));
@@ -82,7 +84,7 @@ async function load() {
     try {
         receive(await reader.get(path('/cart?' + query)));
     } catch {
-        error.value = text('Impossibile caricare il carrello.', 'Unable to load the cart.');
+        error.value = tr('Unable to load the cart.');
     }
 }
 
@@ -165,8 +167,7 @@ async function remove(line: CartLine, index: number) {
     try {
         receive(await removal.delete(path('/cart/items/' + line.id + '?view=minicart&configuration=true')));
     } catch {
-        const message =
-            removal.errors.revision || text('Impossibile rimuovere l’articolo.', 'Unable to remove the item.');
+        const message = removal.errors.revision || tr('Unable to remove the item.');
         await load();
         error.value = message;
     } finally {
@@ -187,7 +188,7 @@ async function remove(line: CartLine, index: number) {
     <a
         ref="trigger"
         :href="cartHref"
-        :aria-label="text('Carrello', 'Shopping cart')"
+        :aria-label="tr('Shopping cart')"
         :aria-description="lineCount ? lineDescription(lineCount) : undefined"
         aria-haspopup="dialog"
         :aria-controls="dialogId"
@@ -215,15 +216,9 @@ async function remove(line: CartLine, index: number) {
         <div class="flex max-h-[92dvh] flex-col sm:h-dvh sm:max-h-none">
             <header class="flex items-center justify-between gap-4 border-b border-zinc-200 p-4 sm:px-6">
                 <h2 :id="dialogId + '-title'" class="store-display text-xl font-semibold text-zinc-900">
-                    {{ text('Il tuo carrello', 'Your cart') }}
+                    {{ tr('Your cart') }}
                 </h2>
-                <Button
-                    variant="sabbia"
-                    icon="close"
-                    autofocus
-                    :aria-label="text('Chiudi carrello', 'Close cart')"
-                    @click="close"
-                />
+                <Button variant="sabbia" icon="close" autofocus :aria-label="tr('Close cart')" @click="close" />
             </header>
             <div
                 class="grow overflow-y-auto overscroll-contain px-4 py-4 sm:px-6"
@@ -236,25 +231,20 @@ async function remove(line: CartLine, index: number) {
                     {{ error }}
                 </p>
                 <Button v-if="error && !summary" variant="sabbia" class="mt-3" @click="load">
-                    {{ text('Riprova', 'Retry') }}
+                    {{ tr('Retry') }}
                 </Button>
                 <p v-else-if="!summary" role="status" class="text-sm text-zinc-600">
-                    {{ text('Caricamento…', 'Loading…') }}
+                    {{ tr('Loading…') }}
                 </p>
                 <template v-if="summary">
                     <p v-if="summary.mergePending" class="mb-3 text-sm text-red-800" role="status">
-                        {{
-                            text(
-                                'Completa l’unione dei carrelli prima di proseguire.',
-                                'Finish merging the carts before continuing.',
-                            )
-                        }}
+                        {{ tr('Finish merging the carts before continuing.') }}
                     </p>
                     <p v-if="summary.quote.coupon_error" class="mb-3 text-sm text-red-800">
                         {{ summary.quote.coupon_error }}
                     </p>
                     <p v-if="!summary.quote.lines.length" class="py-3 text-sm text-zinc-600">
-                        {{ text('Il tuo carrello è vuoto.', 'Your cart is empty.') }}
+                        {{ tr('Your cart is empty.') }}
                     </p>
                     <ul v-else class="divide-y divide-zinc-200">
                         <li
@@ -284,11 +274,11 @@ async function remove(line: CartLine, index: number) {
                                 >
                                 <p v-else class="break-words font-semibold leading-tight">{{ name(line) }}</p>
                                 <p class="break-words text-xs text-zinc-600">
-                                    {{ group.code }} · {{ text('Qtà', 'Qty') }} {{ group.quantity }}
+                                    {{ group.code }} · {{ tr('Qty') }} {{ group.quantity }}
                                 </p>
                                 <p v-if="group.unit !== null" class="text-xs">
                                     <PriceAmount :parts="priceParts(group.unitNet!, group.unit)" /> /
-                                    {{ text('pz', 'pc') }}
+                                    {{ tr('pc') }}
                                 </p>
                                 <ConfigurationDetails :members="group.members" />
                                 <p v-if="group.issue" class="text-xs text-red-800">{{ group.issue }}</p>
@@ -296,7 +286,7 @@ async function remove(line: CartLine, index: number) {
                                     v-if="group.members.some(({ line: member }) => changedPrices.has(member.id))"
                                     class="text-xs font-medium text-cielo-900"
                                 >
-                                    {{ text('Prezzo o IVA aggiornati', 'Price or VAT updated') }}
+                                    {{ tr('Price or VAT updated') }}
                                 </p>
                             </div>
                             <div class="grid justify-items-end gap-1 text-right">
@@ -311,12 +301,7 @@ async function remove(line: CartLine, index: number) {
                                     data-remove-line
                                     :busy="removing === line.id"
                                     :disabled="removing !== undefined"
-                                    :label="
-                                        text(
-                                            `Rimuovi ${name(line)} · ${group.code}`,
-                                            `Remove ${name(line)} · ${group.code}`,
-                                        )
-                                    "
+                                    :label="tr('Remove :value0 · :value1', { value0: name(line), value1: group.code })"
                                     @click="remove(line, index)"
                                 />
                             </div>
@@ -327,11 +312,11 @@ async function remove(line: CartLine, index: number) {
             <footer class="grid shrink-0 gap-4 border-t border-zinc-200 bg-white px-4 py-4 sm:px-6">
                 <dl v-if="summary?.quote.lines.length" class="grid gap-1 text-sm tabular-nums">
                     <div class="flex justify-between gap-3 text-zinc-600">
-                        <dt>{{ text('IVA inclusa', 'VAT included') }}</dt>
+                        <dt>{{ tr('VAT included') }}</dt>
                         <dd>{{ money(summary.quote.totals.tax) }}</dd>
                     </div>
                     <div class="flex justify-between gap-3 font-semibold text-zinc-900">
-                        <dt>{{ text('Subtotale articoli', 'Item subtotal') }}</dt>
+                        <dt>{{ tr('Item subtotal') }}</dt>
                         <dd>{{ money(summary.quote.totals.gross) }}</dd>
                     </div>
                 </dl>
@@ -341,14 +326,14 @@ async function remove(line: CartLine, index: number) {
                         class="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-zinc-300 px-3 text-center text-sm font-semibold text-zinc-800 hover:bg-zinc-100"
                         @start="leave"
                     >
-                        {{ text('Apri carrello', 'View cart') }}
+                        {{ tr('View cart') }}
                     </Link>
                     <Link
                         v-if="summary?.canCheckout && removing === undefined"
                         :href="destination('/checkout', summary.quote.country)"
                         class="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-mare-600 px-3 text-center text-sm font-semibold text-white hover:bg-mare-800"
                         @start="leave"
-                        >{{ text('Vai al checkout', 'Continue to checkout') }}</Link
+                        >{{ tr('Continue to checkout') }}</Link
                     >
                 </div>
             </footer>

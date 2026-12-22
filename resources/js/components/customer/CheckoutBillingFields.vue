@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import FormCheckbox from '../FormCheckbox.vue';
 import { computed, watch } from 'vue';
 
 import CustomerFields from './CustomerFields.vue';
-import { useStoreLanguage } from '../../composables/storeLanguage';
 import type { CustomerFieldModes, CustomerFieldSettings } from '../../types/customer-fields';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     settings: CustomerFieldSettings;
     shipping: Record<string, string>;
@@ -18,7 +21,7 @@ const props = defineProps<{
 }>();
 const billing = defineModel<Record<string, string>>({ required: true });
 const same = defineModel<boolean>('same', { required: true });
-const { text } = useStoreLanguage();
+
 const addressParts = ['country', 'street', 'number', 'extra', 'postal', 'city', 'region'];
 const postalFields = new Set(addressParts.map((part) => 'billing_' + part));
 const visibleFields = computed(() =>
@@ -51,7 +54,7 @@ watch(
             value="true"
             class="mt-1"
         />
-        {{ text('Usa l’indirizzo di consegna per la fatturazione', 'Use the shipping address for billing') }}
+        {{ tr('Use the shipping address for billing') }}
     </label>
     <p v-if="separationError" role="alert" class="text-sm text-red-700">{{ separationError }}</p>
     <CustomerFields

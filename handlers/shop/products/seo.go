@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/head"
 	"go.laravel.com/head/jsonld"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/catalog"
@@ -61,6 +62,6 @@ func productHead(r *web.Request, p product, brand string, variants []variant, ph
 		}
 		schema.Offers = &jsonld.Offer{URL: absolute(local), Price: fmt.Sprintf("%d.%02d", cents/100, cents%100), Currency: currency, Availability: availability}
 	}
-	h.Schemas = []head.Schema{schema, jsonld.Breadcrumbs{{Name: "Home", URL: absolute("/")}, {Name: shoplocale.Text(r, "Prodotti", "Products"), URL: absolute("/products")}, {Name: p.Name, URL: absolute(local)}}}
+	h.Schemas = []head.Schema{schema, jsonld.Breadcrumbs{{Name: "Home", URL: absolute("/")}, {Name: lang.Get(r, "Products"), URL: absolute("/products")}, {Name: p.Name, URL: absolute(local)}}}
 	head.Merge(r, h)
 }

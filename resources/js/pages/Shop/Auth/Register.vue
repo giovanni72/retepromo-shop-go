@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { emailError, passwordError } from '../../../composables/formValidation';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
@@ -18,6 +21,7 @@ import {
 } from '../../../types/customer-fields';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 const { path, text } = useStoreLanguage();
 
 const props = defineProps<{
@@ -61,16 +65,11 @@ function validateCredentials(event: Event) {
 </script>
 
 <template>
-    <Head :title="text('Crea un account', 'Create an account')" />
+    <Head :title="tr('Create an account')" />
 
-    <AuthCard icon="users" wide :title="text('Crea un account', 'Create an account')">
+    <AuthCard icon="users" wide :title="tr('Create an account')">
         <Alert v-if="registrationMode === 'confirmation'">
-            {{
-                text(
-                    'Dopo la registrazione riceverai un link per attivare l’account prima di accedere.',
-                    'After registering, we’ll email you a link to activate your account before you sign in.',
-                )
-            }}
+            {{ tr('After registering, we’ll email you a link to activate your account before you sign in.') }}
         </Alert>
         <AuthForm
             :action="path('/register')"
@@ -85,7 +84,7 @@ function validateCredentials(event: Event) {
             <div class="grid gap-1.5">
                 <SegmentedControl
                     name="customer_type"
-                    :label="text('Tipo di cliente', 'Customer type')"
+                    :label="tr('Customer type')"
                     :model-value="customerType"
                     :options="options"
                     @update:model-value="customerType = $event === 'business' ? 'business' : 'private'"
@@ -104,11 +103,7 @@ function validateCredentials(event: Event) {
             <Alert v-if="errors.registration" tone="error">{{ errors.registration }}</Alert>
 
             <Button type="submit" class="min-h-11 w-full" :disabled="processing" :aria-busy="processing">
-                {{
-                    processing
-                        ? text('Creazione in corso…', 'Creating account…')
-                        : text('Crea account', 'Create account')
-                }}
+                {{ processing ? tr('Creating account…') : tr('Create account') }}
             </Button>
             <Button
                 v-if="!enhanced"
@@ -117,13 +112,11 @@ function validateCredentials(event: Event) {
                 :formaction="path('/register/fields')"
                 formnovalidate
                 @click.prevent
-                >{{ text('Aggiorna campi', 'Update fields') }}</Button
+                >{{ tr('Update fields') }}</Button
             >
         </AuthForm>
         <template #links>
-            <Link :href="path('/login')" class="hover:underline">{{
-                text('Hai già un account? Accedi', 'Already have an account? Sign in')
-            }}</Link>
+            <Link :href="path('/login')" class="hover:underline">{{ tr('Already have an account? Sign in') }}</Link>
         </template>
     </AuthCard>
 </template>

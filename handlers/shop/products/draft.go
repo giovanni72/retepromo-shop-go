@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/adminaccess"
@@ -65,7 +66,7 @@ func DraftConfigurator(r *web.Request) *web.Response {
 		}
 	}
 	if selected == nil {
-		return web.Invalid("lines", "Seleziona una variante disponibile.")
+		return web.Invalid("lines", lang.Get(r, "Select a available variant."))
 	}
 	if err := axisValues(r, id, english, axes, variants); err != nil {
 		return web.Fail(err)
@@ -99,7 +100,7 @@ func DraftConfigurator(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if data == nil {
-		return web.Invalid("lines", "Configurazione non disponibile. Controlla la disponibilità delle varianti.")
+		return web.Invalid("lines", lang.Get(r, "Configuration not available. Check availability of variants."))
 	}
 	return web.JSON(map[string]any{
 		"productId": id, "productName": p.Name, "productCode": p.Model, "productImage": p.Image,

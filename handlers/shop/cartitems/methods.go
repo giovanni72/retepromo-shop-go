@@ -1,6 +1,7 @@
 package cartitems
 
 import (
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/cart"
@@ -18,14 +19,14 @@ func SaveMethods(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.ShippingID < 0 || input.PaymentID < 0 {
-		return web.Invalid("methods", shoplocale.Text(r, "Scegli metodi di consegna e pagamento validi.", "Choose valid shipping and payment methods."))
+		return web.Invalid("methods", lang.Get(r, "Choose valid shipping and payment methods."))
 	}
 	currentOwner, pending, err := cart.ResolveRequestOwner(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if pending {
-		return web.Invalid("cart", shoplocale.Text(r, "Completa l’unione dei carrelli prima di proseguire.", "Finish merging the carts before continuing."))
+		return web.Invalid("cart", lang.Get(r, "Finish merging the carts before continuing."))
 	}
 	changed, err := checkout.SaveMethods(r, currentOwner, checkout.Selection{ShippingID: input.ShippingID, PaymentID: input.PaymentID}, input.Revision)
 	if err != nil {

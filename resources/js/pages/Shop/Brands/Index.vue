@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -7,9 +10,10 @@ import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 import type { Page, PublicBrand } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ brands: Page<PublicBrand>; publicOrigin: string }>();
-const { path, text, locale } = useStoreLanguage();
-const title = computed(() => text('Marchi', 'Brands'));
+const { path, locale } = useStoreLanguage();
+const title = computed(() => tr('Brands'));
 </script>
 
 <template>
@@ -32,11 +36,11 @@ const title = computed(() => text('Marchi', 'Brands'));
             </Link>
         </li>
     </ul>
-    <p v-else>{{ text('Nessun marchio disponibile.', 'No brands available.') }}</p>
+    <p v-else>{{ tr('No brands available.') }}</p>
     <CatalogPager
         v-if="brands.last_page > 1"
         :page="brands"
-        :label="text('Pagine dei marchi', 'Brand pages')"
+        :label="tr('Brand pages')"
         :locale="locale"
         :preserve-scroll="false"
     />

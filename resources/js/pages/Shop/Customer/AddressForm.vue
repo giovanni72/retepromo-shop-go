@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -9,7 +12,8 @@ import type { CustomerFieldSettings } from '../../../types/customer-fields';
 import { recipientFirst } from '../../../composables/customerSummary';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
-const { path, text } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+const { path } = useStoreLanguage();
 
 const props = defineProps<{
     address: { id: number; revision: number; label: string; isDefault: boolean };
@@ -19,9 +23,7 @@ const props = defineProps<{
     csrfToken: string;
     draft: { revision: number | null; label: string; isDefault: boolean };
 }>();
-const title = computed(() =>
-    props.address.id ? text('Modifica indirizzo', 'Edit address') : text('Nuovo indirizzo', 'New address'),
-);
+const title = computed(() => (props.address.id ? tr('Edit address') : tr('New address')));
 </script>
 
 <template>
@@ -32,11 +34,7 @@ const title = computed(() =>
                 class="flex w-fit items-center gap-1.5 text-sm font-medium text-brand-800 hover:underline"
             >
                 <Icon name="arrow-left" size="sm" />
-                {{
-                    fromCheckout
-                        ? text('Torna al checkout', 'Back to checkout')
-                        : text('Torna agli indirizzi', 'Back to addresses')
-                }}
+                {{ fromCheckout ? tr('Back to checkout') : tr('Back to addresses') }}
             </Link>
         </template>
         <AddressEditor

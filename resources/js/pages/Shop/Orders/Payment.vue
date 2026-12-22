@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
@@ -9,6 +12,7 @@ import Icon from '../../../components/Icon.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 import { minorMoney } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type CheckoutSession = { canConfirm: boolean };
 type CheckoutActions = {
     getSession(): CheckoutSession;
@@ -39,8 +43,8 @@ const props = defineProps<{
     csrfToken: string;
     revision: number;
 }>();
-const { path, text, locale } = useStoreLanguage();
-const title = computed(() => text('Paga con carta', 'Pay by card'));
+const { path, locale } = useStoreLanguage();
+const title = computed(() => tr('Pay by card'));
 const receipt = computed(() => path((props.guest ? '/checkout/receipt/' : '/account/orders/') + props.reference));
 const amount = computed(() => minorMoney(props.amount, props.currency, locale.value === 'en' ? 'en-GB' : 'it-IT'));
 const target = ref<HTMLElement>();
@@ -152,32 +156,23 @@ async function pay() {
             class="flex w-fit items-center gap-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900"
         >
             <Icon name="arrow-left" size="sm" />
-            {{ text('Riepilogo ordine', 'Order summary') }}
+            {{ tr('Order summary') }}
         </Link>
         <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
-        <Card :title="text('Ordine', 'Order') + ' ' + reference" icon="card">
+        <Card :title="tr('Order') + ' ' + reference" icon="card">
             <template #actions>
                 <p class="text-xl font-semibold tabular-nums text-zinc-900">{{ amount }}</p>
             </template>
             <p v-if="!enhanced" class="text-sm">
-                {{ text('Il modulo della carta richiede JavaScript.', 'The card form requires JavaScript.') }}
+                {{ tr('The card form requires JavaScript.') }}
             </p>
             <form v-if="elementsKey" v-show="enhanced" class="grid gap-4" @submit.prevent="pay">
                 <div ref="target" :aria-busy="state === 'loading' || state === 'paying'"></div>
                 <p v-if="state === 'loading' || state === 'paying'" role="status" class="text-sm text-zinc-700">
-                    {{
-                        state === 'paying'
-                            ? text('Conferma in corso…', 'Confirming payment…')
-                            : text('Caricamento del modulo…', 'Loading payment form…')
-                    }}
+                    {{ state === 'paying' ? tr('Confirming payment…') : tr('Loading payment form…') }}
                 </p>
                 <Alert v-if="paymentError" tone="error">
-                    {{
-                        text(
-                            'Pagamento non confermato. Controlla i dati della carta e riprova.',
-                            'Payment could not be confirmed. Check your card details and try again.',
-                        )
-                    }}
+                    {{ tr('Payment could not be confirmed. Check your card details and try again.') }}
                 </Alert>
                 <Button
                     v-if="state === 'ready' || state === 'paying'"
@@ -185,25 +180,15 @@ async function pay() {
                     class="min-h-12 w-full text-base"
                     :disabled="!canConfirm || state !== 'ready'"
                 >
-                    {{ text('Paga', 'Pay') }} {{ amount }}
+                    {{ tr('Pay') }} {{ amount }}
                 </Button>
             </form>
             <Alert v-if="state === 'failed'" tone="error">
-                {{
-                    text(
-                        'Il modulo di pagamento non è disponibile. Torna al riepilogo per riprovare.',
-                        'The payment form is unavailable. Return to the order summary to try again.',
-                    )
-                }}
+                {{ tr('The payment form is unavailable. Return to the order summary to try again.') }}
             </Alert>
         </Card>
         <p v-if="state !== 'failed'" class="text-center text-xs text-zinc-600">
-            {{
-                text(
-                    'I dati della carta sono gestiti da Stripe e non passano dal negozio.',
-                    'Your card details are handled by Stripe and never reach the store.',
-                )
-            }}
+            {{ tr('Your card details are handled by Stripe and never reach the store.') }}
         </p>
     </section>
 </template>

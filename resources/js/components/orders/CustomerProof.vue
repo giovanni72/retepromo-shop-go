@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
-import { useStoreLanguage } from '../../composables/storeLanguage';
 import { useRegionalDate } from '../../composables/regionalDate';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import type { CustomerStatus } from './customerStatus';
 
+const tr = useInterfaceLanguage(messagesIT);
 export type CustomerEvent = { at: string; it: string; en: string; production?: boolean };
 export type Proof = {
     events?: CustomerEvent[];
@@ -22,7 +25,7 @@ const props = defineProps<{
     endpoint: string;
     revision: number;
 }>();
-const { text } = useStoreLanguage();
+
 const date = useRegionalDate();
 const changes = ref(false);
 const form = useForm({
@@ -41,15 +44,13 @@ function submit() {
 }
 </script>
 <template>
-    <Card id="proof" :title="text('Bozza grafica', 'Artwork proof')" class="scroll-mt-36">
+    <Card id="proof" :title="tr('Artwork proof')" class="scroll-mt-36">
         <div class="grid gap-4 text-sm">
-            <p v-if="proof.answered_at">{{ text('Approvata il', 'Approved on') }} {{ date(proof.answered_at) }}</p>
+            <p v-if="proof.answered_at">{{ tr('Approved on') }} {{ date(proof.answered_at) }}</p>
             <p v-if="proof.notes" class="whitespace-pre-line wrap-anywhere">
-                {{ text('Modifiche richieste', 'Requested changes') }} · {{ proof.notes }}
+                {{ tr('Requested changes') }} · {{ proof.notes }}
             </p>
-            <p v-if="active && proof.expires_at">
-                {{ text('Verifica tutti i file entro il', 'Review all files by') }} {{ date(proof.expires_at) }}
-            </p>
+            <p v-if="active && proof.expires_at">{{ tr('Review all files by') }} {{ date(proof.expires_at) }}</p>
             <details
                 v-for="(version, i) in versions"
                 :key="version"
@@ -57,12 +58,8 @@ function submit() {
                 class="rounded-lg border border-zinc-200 p-3"
             >
                 <summary class="cursor-pointer font-semibold">
-                    {{ text('Versione', 'Version') }} {{ version }} ·
-                    {{
-                        i === 0 && (active || state === 'confirmed')
-                            ? text('Corrente', 'Current')
-                            : text('Archivio', 'Archive')
-                    }}
+                    {{ tr('Version') }} {{ version }} ·
+                    {{ i === 0 && (active || state === 'confirmed') ? tr('Current') : tr('Archive') }}
                 </summary>
                 <div
                     v-for="file in proof.files?.filter((f) => f.version === version)"
@@ -78,16 +75,16 @@ function submit() {
                         target="_blank"
                         rel="noopener noreferrer"
                         class="font-semibold text-brand-800 underline"
-                        >{{ text('Anteprima', 'Preview') }} ↗</a
+                        >{{ tr('Preview') }} ↗</a
                     >
                     <a :href="endpoint + '/' + file.id" download class="font-semibold text-brand-800 underline">{{
-                        text('Scarica', 'Download')
+                        tr('Download')
                     }}</a>
                 </div>
             </details>
             <form v-if="active" class="grid gap-3 print:hidden" @submit.prevent="submit">
                 <label v-if="changes" class="grid gap-2"
-                    >{{ text('Descrivi le modifiche richieste', 'Describe the requested changes')
+                    >{{ tr('Describe the requested changes')
                     }}<textarea
                         v-model="form.notes"
                         required
@@ -98,10 +95,7 @@ function submit() {
                 </label>
                 <label v-else class="flex items-start gap-2"
                     ><input v-model="form.confirm" type="checkbox" required class="mt-1" />{{
-                        text(
-                            'Ho verificato la bozza e autorizzo la produzione.',
-                            'I have checked the proof and authorize production.',
-                        )
+                        tr('I have checked the proof and authorize production.')
                     }}</label
                 >
                 <p v-for="error in form.errors" :key="error" role="alert" class="text-red-700">{{ error }}</p>
@@ -109,9 +103,7 @@ function submit() {
                     <Button
                         type="submit"
                         :disabled="form.processing || (changes ? !form.notes.trim() : !form.confirm)"
-                        >{{
-                            changes ? text('Invia richiesta', 'Send request') : text('Approva bozza', 'Approve proof')
-                        }}</Button
+                        >{{ changes ? tr('Send request') : tr('Approve proof') }}</Button
                     >
                     <Button
                         variant="secondary"
@@ -121,9 +113,7 @@ function submit() {
                             form.confirm = false;
                             form.clearErrors();
                         "
-                        >{{
-                            changes ? text('Annulla', 'Cancel') : text('Richiedi modifiche', 'Request changes')
-                        }}</Button
+                        >{{ changes ? tr('Cancel') : tr('Request changes') }}</Button
                     >
                 </div>
             </form>

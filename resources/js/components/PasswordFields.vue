@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import FormInput from './FormInput.vue';
-import { useStoreLanguage } from '../composables/storeLanguage';
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
+import messagesIT from '../../translations/ui/shop.json';
 
+import FormInput from './FormInput.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 withDefaults(defineProps<{ label?: string; error?: string }>(), { label: 'Password' });
-const { text } = useStoreLanguage();
 </script>
 
 <template>
@@ -13,14 +15,14 @@ const { text } = useStoreLanguage();
         name="password"
         type="password"
         autocomplete="new-password"
-        :hint="text('Usa almeno 12 caratteri.', 'Use at least 12 characters.')"
+        :hint="tr('Use at least 12 characters.')"
         :error="error"
         minlength="12"
         required
     />
     <FormInput
         id="password_confirmation"
-        :label="text('Conferma password', 'Confirm password')"
+        :label="tr('Confirm password')"
         name="password_confirmation"
         type="password"
         autocomplete="new-password"

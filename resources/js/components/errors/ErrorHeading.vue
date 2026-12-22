@@ -32,10 +32,7 @@ defineProps<{ status: number; copy: ReturnType<typeof errorText>; method?: strin
     <p class="mx-auto mt-3 max-w-md text-pretty leading-6 text-zinc-600">
         {{
             status >= 500 && method !== 'GET'
-                ? copy.t(
-                      'Verifica l’esito dell’operazione prima di ripeterla.',
-                      'Check the outcome before repeating the operation.',
-                  )
+                ? copy.t('Check the outcome before repeating the operation.')
                 : copy.description
         }}
     </p>

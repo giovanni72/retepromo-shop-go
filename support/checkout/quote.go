@@ -6,12 +6,12 @@ import (
 	"math"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/fiscal"
 	"app/support/paymentgateways"
-	"app/support/shoplocale"
 )
 
 type Option struct {
@@ -118,12 +118,12 @@ func priceMethods(ctx context.Context, quote *Quote, settings fiscal.Settings, p
 	quote.Currency = settings.Currency
 	country := quote.Cart.Country
 	if len(quote.Cart.Lines) == 0 {
-		quote.Issue = shoplocale.Text(ctx, "Il carrello è vuoto.", "Your cart is empty.")
+		quote.Issue = lang.Get(ctx, "Your cart is empty.")
 		return nil
 	}
 	for _, line := range quote.Cart.Lines {
 		if line.Issue != "" {
-			quote.Issue = shoplocale.Text(ctx, "Aggiorna gli articoli non disponibili prima di proseguire.", "Update unavailable items before continuing.")
+			quote.Issue = lang.Get(ctx, "Update unavailable items before continuing.")
 			return nil
 		}
 	}
@@ -132,7 +132,7 @@ func priceMethods(ctx context.Context, quote *Quote, settings fiscal.Settings, p
 		return err
 	}
 	if !allowed {
-		quote.Issue = shoplocale.Text(ctx, "Il negozio non accetta ordini per questo paese.", "The store does not take orders for this country.")
+		quote.Issue = lang.Get(ctx, "The store does not take orders for this country.")
 		return nil
 	}
 	if quote.Cart.CouponError != "" {
@@ -163,7 +163,7 @@ func priceMethods(ctx context.Context, quote *Quote, settings fiscal.Settings, p
 	}
 	quote.MethodsChanged = pricing.ShippingID != 0 && shipping == nil
 	if len(quote.Shipping) == 0 {
-		quote.Issue = shoplocale.Text(ctx, "Non ci sono metodi di consegna disponibili per questo paese.", "No shipping methods are available for this country.")
+		quote.Issue = lang.Get(ctx, "No shipping methods are available for this country.")
 		return nil
 	}
 	if shipping == nil && pricing.defaults {
@@ -174,7 +174,7 @@ func priceMethods(ctx context.Context, quote *Quote, settings fiscal.Settings, p
 	}
 	quote.Selection.ShippingID = shipping.ID
 	if math.MaxInt64-goods < shipping.Fee.Gross {
-		quote.Issue = shoplocale.Text(ctx, "Il totale supera il limite supportato.", "The total exceeds the supported limit.")
+		quote.Issue = lang.Get(ctx, "The total exceeds the supported limit.")
 		return nil
 	}
 	paymentBase := goods + shipping.Fee.Gross
@@ -212,7 +212,7 @@ func priceMethods(ctx context.Context, quote *Quote, settings fiscal.Settings, p
 	}
 	quote.MethodsChanged = quote.MethodsChanged || (pricing.PaymentID != 0 && payment == nil)
 	if len(quote.Payment) == 0 {
-		quote.Issue = shoplocale.Text(ctx, "Non ci sono metodi di pagamento disponibili per questo carrello.", "No payment methods are available for this cart.")
+		quote.Issue = lang.Get(ctx, "No payment methods are available for this cart.")
 		return nil
 	}
 	if payment == nil && pricing.defaults && len(quote.Payment) == 1 {

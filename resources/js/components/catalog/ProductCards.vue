@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Link } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
 
@@ -10,6 +13,8 @@ import { type CardColor, type CatalogCard } from '../../types/catalog';
 import ProductBadges from './ProductBadges.vue';
 import CatalogImage from './CatalogImage.vue';
 import ColorSwatch from './ColorSwatch.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const { priceParts } = useStoreMoney();
 const { text, path } = useStoreLanguage();
 
@@ -144,12 +149,7 @@ function cardPrice(product: CatalogCard) {
                 <ul
                     v-if="product.colors?.length"
                     class="relative z-10 mt-auto flex flex-wrap items-center gap-0.5 pt-1"
-                    :aria-label="
-                        text(
-                            `${product.name}: ${product.color_count} colori`,
-                            `${product.name}: ${product.color_count} colours`,
-                        )
-                    "
+                    :aria-label="tr(':value0: :value1 colours', { value0: product.name, value1: product.color_count })"
                 >
                     <li v-for="color in shownColors(product)" :key="color.value_id">
                         <Link
@@ -174,10 +174,9 @@ function cardPrice(product: CatalogCard) {
                             :href="productUrl(product)"
                             class="px-1 text-sm font-semibold text-zinc-600 hover:underline"
                             :aria-label="
-                                text(
-                                    `Altri ${product.color_count - shownColors(product).length} colori`,
-                                    `${product.color_count - shownColors(product).length} more colours`,
-                                )
+                                tr(':value0 more colours', {
+                                    value0: product.color_count - shownColors(product).length,
+                                })
                             "
                             >+{{ product.color_count - shownColors(product).length }}</Link
                         >
@@ -186,7 +185,7 @@ function cardPrice(product: CatalogCard) {
                 <div v-if="view === 'grid'" class="grid gap-3 pt-2" :class="{ 'mt-auto': !product.colors?.length }">
                     <p class="grid">
                         <span v-if="product.configured || bestTier(product)" class="text-sm text-zinc-600">{{
-                            text('a partire da', 'from')
+                            tr('from')
                         }}</span>
                         <span class="text-zinc-600">
                             <del
@@ -198,17 +197,15 @@ function cardPrice(product: CatalogCard) {
                                 ><PriceAmount :parts="cardPrice(product)"
                             /></strong>
                             <span v-if="bestTier(product)" class="ml-1 inline-block text-sm whitespace-nowrap">
-                                · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</span
+                                · {{ bestTier(product)!.quantity }} {{ tr('pcs') }}</span
                             >
                         </span>
-                        <span v-if="!product.available" class="text-xs text-zinc-600">{{
-                            text('Esaurito', 'Out of stock')
-                        }}</span>
+                        <span v-if="!product.available" class="text-xs text-zinc-600">{{ tr('Out of stock') }}</span>
                     </p>
                     <span
                         aria-hidden="true"
                         class="flex min-h-11 items-center justify-center gap-2 rounded-full border border-zinc-900 px-4 text-sm font-bold tracking-wide text-zinc-900 uppercase transition-colors group-hover:bg-zinc-900 group-hover:text-white"
-                        >{{ text('Vedi dettagli', 'View details') }} <span>→</span></span
+                        >{{ tr('View details') }} <span>→</span></span
                     >
                 </div>
             </div>
@@ -218,7 +215,7 @@ function cardPrice(product: CatalogCard) {
             >
                 <p class="grid">
                     <span v-if="product.configured || bestTier(product)" class="text-sm text-zinc-600">{{
-                        text('a partire da', 'from')
+                        tr('from')
                     }}</span>
                     <span class="text-zinc-600">
                         <del v-if="product.original > product.price_cents && !bestTier(product)" class="block text-sm"
@@ -228,12 +225,10 @@ function cardPrice(product: CatalogCard) {
                             ><PriceAmount :parts="cardPrice(product)"
                         /></strong>
                         <span v-if="bestTier(product)" class="ml-1 inline-block text-sm whitespace-nowrap">
-                            · {{ bestTier(product)!.quantity }} {{ text('pz', 'pcs') }}</span
+                            · {{ bestTier(product)!.quantity }} {{ tr('pcs') }}</span
                         >
                     </span>
-                    <span v-if="!product.available" class="text-xs text-zinc-600">{{
-                        text('Esaurito', 'Out of stock')
-                    }}</span>
+                    <span v-if="!product.available" class="text-xs text-zinc-600">{{ tr('Out of stock') }}</span>
                 </p>
                 <dl v-if="product.tiers?.length" class="grid grid-cols-2 gap-2">
                     <div
@@ -246,7 +241,7 @@ function cardPrice(product: CatalogCard) {
                                 : 'border-zinc-200'
                         "
                     >
-                        <dt class="text-xs text-zinc-600">{{ tier.quantity }} {{ text('pz', 'pcs') }}</dt>
+                        <dt class="text-xs text-zinc-600">{{ tier.quantity }} {{ tr('pcs') }}</dt>
                         <dd class="text-sm font-bold">
                             <PriceAmount :parts="priceParts(tier.net_cents, tier.price_cents)" />
                         </dd>
@@ -255,7 +250,7 @@ function cardPrice(product: CatalogCard) {
                 <span
                     aria-hidden="true"
                     class="mt-auto flex min-h-11 items-center justify-center gap-2 rounded-full border border-zinc-900 bg-white px-4 text-sm font-bold tracking-wide text-zinc-900 uppercase transition-colors group-hover:bg-zinc-900 group-hover:text-white"
-                    >{{ text('Vedi dettagli', 'View details') }} <span>→</span></span
+                    >{{ tr('View details') }} <span>→</span></span
                 >
             </div>
         </li>

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/catalog"
@@ -37,7 +38,7 @@ func configurationWithArtwork(r *web.Request) (configurationInput, artworkUpload
 			return input, artworkUploads{}, err
 		}
 		if json.Unmarshal([]byte(form.Configuration), &input) != nil {
-			return input, artworkUploads{}, catalog.Invalid("configuration", "Configurazione non valida.")
+			return input, artworkUploads{}, catalog.Invalid("configuration", lang.Get(r, "Configuration not valid."))
 		}
 		var uploads artworkUploads
 		for _, row := range form.Artwork {
@@ -58,7 +59,7 @@ func configurationWithArtwork(r *web.Request) (configurationInput, artworkUpload
 	}
 	var ids []int64
 	if json.Unmarshal([]byte(form.Configuration), &input) != nil || json.Unmarshal([]byte(form.IDs), &ids) != nil || len(ids) != len(form.Files) {
-		return input, artworkUploads{}, catalog.Invalid("artwork", "Configurazione degli allegati non valida.")
+		return input, artworkUploads{}, catalog.Invalid("artwork", lang.Get(r, "Configuration of invalid attachments."))
 	}
 	return input, artworkUploads{positions: ids, files: form.Files}, nil
 }
@@ -71,7 +72,7 @@ func checkArtworkRetry(ctx context.Context, cartID int64, group string, files ma
 	if err != nil {
 		return err
 	}
-	changed := catalog.Invalid("artwork", "I file di questa configurazione sono cambiati. Riapri il carrello.")
+	changed := catalog.Invalid("artwork", lang.Get(ctx, "The files of this configuration have changed. Open the cart."))
 	if len(rows) != len(files) {
 		return changed
 	}

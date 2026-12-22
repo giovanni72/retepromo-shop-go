@@ -1,24 +1,27 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import Icon from '../Icon.vue';
-import { useStoreLanguage } from '../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 const steps = ['cart', 'details', 'methods', 'done'] as const;
 const props = defineProps<{ current: (typeof steps)[number]; cartHref?: string }>();
-const { text } = useStoreLanguage();
+
 const active = computed(() => steps.indexOf(props.current));
 const labels = computed(() => ({
-    cart: text('Carrello', 'Cart'),
-    details: text('I tuoi dati', 'Your details'),
-    methods: text('Consegna e pagamento', 'Shipping and payment'),
-    done: text('Ordine inviato', 'Order placed'),
+    cart: tr('Cart'),
+    details: tr('Your details'),
+    methods: tr('Shipping and payment'),
+    done: tr('Order placed'),
 }));
 </script>
 
 <template>
-    <ol class="grid grid-cols-4" :aria-label="text('Fasi dell’acquisto', 'Checkout steps')">
+    <ol class="grid grid-cols-4" :aria-label="tr('Checkout steps')">
         <li
             v-for="(step, index) in steps"
             :key="step"

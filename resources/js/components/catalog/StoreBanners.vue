@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Link } from '@inertiajs/vue3';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 
@@ -7,6 +10,7 @@ import type { PhotoPresentation } from './photos';
 import Icon from '../Icon.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 export type Slide = {
     id: number;
     image: string;
@@ -17,7 +21,7 @@ export type Slide = {
     photo: PhotoPresentation;
 };
 const props = defineProps<{ slides: Slide[] }>();
-const { text, bannerPath } = useStoreLanguage();
+const { bannerPath } = useStoreLanguage();
 const current = ref(0);
 const backwards = ref(false);
 const paused = ref(false);
@@ -58,7 +62,7 @@ function move(step: number) {
 }
 </script>
 <template>
-    <section v-if="slide" :aria-label="text('Banner in evidenza', 'Featured banners')" class="grid min-w-0 gap-3">
+    <section v-if="slide" :aria-label="tr('Featured banners')" class="grid min-w-0 gap-3">
         <div class="relative overflow-hidden rounded-xl border border-zinc-200 bg-white">
             <Transition :name="backwards ? 'back' : 'forward'">
                 <component
@@ -81,19 +85,19 @@ function move(step: number) {
             </Transition>
         </div>
         <div v-if="slides.length > 1" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-            <button type="button" class="banner-control" :aria-label="text('Precedente', 'Previous')" @click="move(-1)">
+            <button type="button" class="banner-control" :aria-label="tr('Previous')" @click="move(-1)">
                 <Icon name="arrow-right" size="md" class="rotate-180" />
             </button>
             <p class="text-sm tabular-nums text-zinc-600" :aria-live="playing ? 'off' : 'polite'">
                 {{ current + 1 }} / {{ slides.length }}
             </p>
-            <button type="button" class="banner-control" :aria-label="text('Successivo', 'Next')" @click="move(1)">
+            <button type="button" class="banner-control" :aria-label="tr('Next')" @click="move(1)">
                 <Icon name="arrow-right" size="md" />
             </button>
             <button
                 type="button"
                 class="banner-control"
-                :aria-label="paused ? text('Riprendi', 'Resume') : text('Pausa', 'Pause')"
+                :aria-label="paused ? tr('Resume') : tr('Pause')"
                 @click="paused = !paused"
             >
                 <Icon :name="paused ? 'play' : 'pause'" size="md" class="fill-current" />

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import CartRemoveButton from './CartRemoveButton.vue';
 import ConfigurationDetails from './ConfigurationDetails.vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
@@ -11,8 +14,9 @@ import ModelInput from '../catalog/ModelInput.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 import { groupCartLines, cartProductPath, type CartLine, type PendingGuestCart } from '../../types/cart';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ cart: PendingGuestCart; country: string; csrfToken: string }>();
-const { locale, path, text } = useStoreLanguage();
+const { locale, path } = useStoreLanguage();
 const groups = computed(() => groupCartLines(props.cart.lines));
 const page = usePage();
 const quantities = ref<Record<number, number | null>>({});
@@ -59,16 +63,10 @@ function merge() {
 </script>
 
 <template>
-    <Card
-        id="unione-carrelli"
-        class="scroll-mt-32"
-        icon="cart"
-        :title="text('Articoli ospite da unire', 'Guest items waiting to be merged')"
-    >
+    <Card id="unione-carrelli" class="scroll-mt-32" icon="cart" :title="tr('Guest items waiting to be merged')">
         <p class="text-sm text-zinc-700">
             {{
-                text(
-                    'Insieme, i carrelli superano il limite di 100 righe o 999.999 pezzi per riga. Puoi modificare entrambi i carrelli per completare l’unione.',
+                tr(
                     'Together, the carts exceed the limit of 100 lines or 999,999 units per line. You can edit either cart to complete the merge.',
                 )
             }}
@@ -93,7 +91,7 @@ function merge() {
                     >
                     <p v-else class="break-words font-semibold text-zinc-900">{{ line.name }}</p>
                     <p class="break-words text-sm text-zinc-600">
-                        {{ group.code }} · {{ text('Qtà', 'Qty') }} {{ group.quantity }}
+                        {{ group.code }} · {{ tr('Qty') }} {{ group.quantity }}
                     </p>
 
                     <p v-if="!line.configuration_id && line.issue" class="text-sm text-red-800">
@@ -117,7 +115,7 @@ function merge() {
                                 :id="'guest-quantity-' + member.id"
                                 v-model="quantities[member.id]"
                                 name="quantity"
-                                :label="text('Quantità ospite', 'Guest quantity')"
+                                :label="tr('Guest quantity')"
                                 type="number"
                                 :min="member.first_quantity"
                                 :step="member.packs"
@@ -126,7 +124,7 @@ function merge() {
                                 required
                             />
                             <Button variant="secondary" type="submit" :disabled="item.processing || merger.processing">
-                                {{ text('Aggiorna', 'Update') }}
+                                {{ tr('Update') }}
                             </Button>
                         </form>
                         <form
@@ -143,9 +141,7 @@ function merge() {
                                 type="submit"
                                 :disabled="item.processing || merger.processing"
                                 :label="
-                                    (member.configuration_locked
-                                        ? text('Rimuovi configurazione', 'Remove configuration')
-                                        : text('Rimuovi', 'Remove')) +
+                                    (member.configuration_locked ? tr('Remove configuration') : tr('Remove')) +
                                     ' · ' +
                                     member.code
                                 "
@@ -160,7 +156,7 @@ function merge() {
             <input type="hidden" name="guest_revision" :value="cart.revision" />
             <input type="hidden" name="country" :value="country" />
             <Button type="submit" :disabled="item.processing || merger.processing">
-                {{ text('Riprova unione', 'Retry merge') }}
+                {{ tr('Retry merge') }}
             </Button>
         </form>
     </Card>

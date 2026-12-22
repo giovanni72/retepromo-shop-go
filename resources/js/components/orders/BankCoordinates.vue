@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { useStoreLanguage } from '../../composables/storeLanguage';
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import type { BankDetails } from '../../types/orders';
 
-const { text } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+
 defineProps<{ bank: BankDetails; orderID?: number; orderReference?: string }>();
 </script>
 <template>
     <dl class="grid gap-1 text-sm">
         <div class="flex flex-wrap gap-x-2">
-            <dt class="font-semibold">{{ text('Beneficiario', 'Beneficiary') }}</dt>
+            <dt class="font-semibold">{{ tr('Beneficiary') }}</dt>
             <dd>{{ bank.beneficiary }}</dd>
         </div>
         <div class="flex flex-wrap gap-x-2">
@@ -20,8 +23,8 @@ defineProps<{ bank: BankDetails; orderID?: number; orderReference?: string }>();
             <dd class="break-all">{{ bank.bic }}</dd>
         </div>
         <div v-if="orderReference || orderID" class="flex flex-wrap gap-x-2">
-            <dt class="font-semibold">{{ text('Causale', 'Payment reference') }}</dt>
-            <dd>{{ text('Ordine', 'Order') }} {{ orderReference || '#' + orderID }}</dd>
+            <dt class="font-semibold">{{ tr('Payment reference') }}</dt>
+            <dd>{{ tr('Order') }} {{ orderReference || '#' + orderID }}</dd>
         </div>
     </dl>
 </template>

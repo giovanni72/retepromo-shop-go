@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import CatalogImage from './CatalogImage.vue';
 import { useCatalogMenu } from './catalogMenu';
 import Icon from '../Icon.vue';
-import { useStoreLanguage } from '../../composables/storeLanguage';
 import type { TaxonomyChoice } from '../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 const visible = 12;
 const props = defineProps<{ title: string; items: TaxonomyChoice[]; categories: TaxonomyChoice[] }>();
-const { text } = useStoreLanguage();
+
 const { photos, categoryHref } = useCatalogMenu();
 
 const counts = computed(() => {
@@ -37,9 +40,9 @@ const groups = computed(() => {
                     class="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 [&::-webkit-details-marker]:hidden"
                 >
                     <span class="group-open/more:hidden">
-                        {{ text(`Mostra altre ${group.length}`, `Show ${group.length} more`) }}
+                        {{ tr('Show :value0 more', { value0: group.length }) }}
                     </span>
-                    <span class="hidden group-open/more:inline">{{ text('Mostra meno', 'Show less') }}</span>
+                    <span class="hidden group-open/more:inline">{{ tr('Show less') }}</span>
                     <Icon name="chevron-down" size="sm" class="transition-transform group-open/more:rotate-180" />
                 </summary>
                 <ul class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6" :class="{ 'mt-3': name === 'rest' }">
@@ -65,11 +68,7 @@ const groups = computed(() => {
                                 >
                                 <span v-if="counts.get(item.slug)" class="text-xs text-zinc-600">
                                     {{ counts.get(item.slug) }}
-                                    {{
-                                        counts.get(item.slug) === 1
-                                            ? text('categoria', 'category')
-                                            : text('categorie', 'categories')
-                                    }}
+                                    {{ counts.get(item.slug) === 1 ? tr('category') : tr('categories') }}
                                 </span>
                             </span>
                             <Icon

@@ -9,6 +9,9 @@ export type OrderSummary = CustomerStatus & { pickup_order?: boolean } & Pick<
 </script>
 
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Link } from '@inertiajs/vue3';
 
 import Icon from '../Icon.vue';
@@ -18,6 +21,7 @@ import { useStoreLanguage } from '../../composables/storeLanguage';
 import { minorMoney } from '../../types/catalog';
 import { englishOrderStatus, orderStatus } from '../../types/orders';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ orders: OrderSummary[] }>();
 const { path, text, locale } = useStoreLanguage();
 const regionalDate = useRegionalDate();
@@ -48,9 +52,9 @@ const regionalDate = useRegionalDate();
                         class="w-fit"
                         :name="
                             order.pickup_order && order.display_status?.role === 'shipped'
-                                ? text('Ritiro in sede', 'Collection')
+                                ? tr('Collection')
                                 : order.pickup_order && order.display_status?.role === 'delivered'
-                                  ? text('Ritirato', 'Collected')
+                                  ? tr('Collected')
                                   : text(
                                         order.display_status?.name_it || orderStatus[order.status],
                                         order.display_status?.name_en || englishOrderStatus[order.status],
@@ -60,7 +64,7 @@ const regionalDate = useRegionalDate();
                     />
                     <span class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-zinc-600 sm:col-span-2">
                         <span
-                            >{{ text('Pagamento', 'Payment') }} ·
+                            >{{ tr('Payment') }} ·
                             <strong>{{
                                 text(payments[order.customer_payment][0], payments[order.customer_payment][1])
                             }}</strong></span
@@ -71,7 +75,7 @@ const regionalDate = useRegionalDate();
                                 'rounded bg-amber-100 px-2 text-amber-950':
                                     order.customer_proof === 'awaiting_confirmation',
                             }"
-                            >{{ text('Bozza', 'Proof') }} ·
+                            >{{ tr('Proof') }} ·
                             <strong>{{
                                 text(proofs[order.customer_proof][0], proofs[order.customer_proof][1])
                             }}</strong></span

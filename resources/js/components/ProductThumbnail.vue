@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
+import messagesIT from '../../translations/ui/shop.json';
+
 import { useId, watch } from 'vue';
-import { useStoreLanguage } from '../composables/storeLanguage';
 import { useImagePreview } from './useImagePreview';
 import Icon from './Icon.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ src: string; name: string; large?: boolean }>();
 const id = useId();
-const { text } = useStoreLanguage();
+
 const { position, show, hide } = useImagePreview(320);
 watch(() => props.src, hide);
 </script>
@@ -17,7 +20,7 @@ watch(() => props.src, hide);
         :class="large ? 'size-12' : 'size-10'"
         type="button"
         class="block shrink-0 cursor-zoom-in rounded-md border border-zinc-200 bg-white p-0.5 focus-visible:outline-2 focus-visible:outline-brand-600"
-        :aria-label="text('Ingrandisci immagine di ', 'Enlarge image of ') + name"
+        :aria-label="tr('Enlarge image of ') + name"
         :aria-describedby="position ? id : undefined"
         @mouseenter="show"
         @mouseleave="hide"

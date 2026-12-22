@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { computed } from 'vue';
 
 import FormTextarea from '../FormTextarea.vue';
@@ -7,6 +10,7 @@ import FormSelect from '../FormSelect.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 import type { CustomerFieldModes, CustomerField } from '../../types/customer-fields';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     fields: CustomerField[];
     modes: CustomerFieldModes;
@@ -25,7 +29,7 @@ const countryOptions = computed(() => {
     const options = (props.countries ?? [])
         .map((code) => ({ value: code, label: names.of(code) ?? code }))
         .sort((a, b) => a.label.localeCompare(b.label, locale.value));
-    return [{ value: '', label: text('Seleziona un paese', 'Select a country') }, ...options];
+    return [{ value: '', label: tr('Select a country') }, ...options];
 });
 
 function required(name: string) {
@@ -35,7 +39,7 @@ function required(name: string) {
 
 function label(field: CustomerField) {
     const name = text(field.label, field.label_en || field.label);
-    return required(field.name) ? name : `${name} ${text('(facoltativo)', '(optional)')}`;
+    return required(field.name) ? name : `${name} ${tr('(optional)')}`;
 }
 
 function setValue(name: string, value: string) {

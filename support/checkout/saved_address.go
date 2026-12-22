@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -12,7 +13,6 @@ import (
 	"app/support/catalog"
 	"app/support/customerfields"
 	"app/support/fiscal"
-	"app/support/shoplocale"
 )
 
 func UseSavedAddress(ctx context.Context, actor models.Customer, addressID int64, revision *int64) error {
@@ -44,14 +44,14 @@ func UseSavedAddress(ctx context.Context, actor models.Customer, addressID int64
 			return err
 		}
 		if !allowed {
-			return catalog.Invalid("address", shoplocale.Text(ctx, "La destinazione di questo indirizzo non è abilitata.", "This address is in an unavailable shipping country."))
+			return catalog.Invalid("address", lang.Get(ctx, "This address is in an unavailable shipping country."))
 		}
 		hasItems, err := cart.Items.WhereEq("cart_id", current.ID).Exists(ctx)
 		if err != nil {
 			return err
 		}
 		if !hasItems {
-			return catalog.Invalid("cart", shoplocale.Text(ctx, "Il carrello è vuoto.", "Your cart is empty."))
+			return catalog.Invalid("cart", lang.Get(ctx, "Your cart is empty."))
 		}
 		policy, err := customerfields.Load(ctx)
 		if err != nil {

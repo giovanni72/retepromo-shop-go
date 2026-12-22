@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { computed } from 'vue';
 import Icon from '../Icon.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 import type { Order } from '../../types/orders';
 import { progress } from './customerStatus';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ order: Order; produced: boolean }>();
 const { text } = useStoreLanguage();
 const steps = computed(() => progress(props.order, props.produced));
@@ -12,7 +16,7 @@ const steps = computed(() => progress(props.order, props.produced));
 <template>
     <ol
         v-if="steps.length"
-        :aria-label="text('Avanzamento ordine', 'Order progress')"
+        :aria-label="tr('Order progress')"
         class="grid rounded-xl border border-zinc-200 bg-white p-5 shadow-xs sm:grid-flow-col sm:auto-cols-fr"
     >
         <li
@@ -35,7 +39,7 @@ const steps = computed(() => progress(props.order, props.produced));
             >
             <span
                 >{{ text(step.label[0]!, step.label[1]!)
-                }}<span v-if="step.reached" class="sr-only"> {{ text('fase raggiunta', 'stage reached') }}</span></span
+                }}<span v-if="step.reached" class="sr-only"> {{ tr('stage reached') }}</span></span
             >
         </li>
     </ol>

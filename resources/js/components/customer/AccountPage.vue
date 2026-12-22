@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, onMounted, useTemplateRef } from 'vue';
 
@@ -7,16 +10,17 @@ import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Section = 'overview' | 'orders' | 'addresses' | 'billing' | 'profile' | 'email' | 'password';
 const props = defineProps<{ section: Section; title: string; description?: string; csrfToken: string }>();
-const { path, text } = useStoreLanguage();
+const { path } = useStoreLanguage();
 
 const links = computed<{ section: Section; href: string; icon: IconName; label: string }[]>(() => [
-    { section: 'overview', href: '/account', icon: 'dashboard', label: text('Panoramica', 'Overview') },
-    { section: 'orders', href: '/account/orders', icon: 'box', label: text('Ordini', 'Orders') },
-    { section: 'addresses', href: '/account/addresses', icon: 'home', label: text('Indirizzi', 'Addresses') },
-    { section: 'billing', href: '/account/billing', icon: 'document', label: text('Fatturazione', 'Billing') },
-    { section: 'profile', href: '/account/profile', icon: 'users', label: text('Profilo', 'Profile') },
+    { section: 'overview', href: '/account', icon: 'dashboard', label: tr('Overview') },
+    { section: 'orders', href: '/account/orders', icon: 'box', label: tr('Orders') },
+    { section: 'addresses', href: '/account/addresses', icon: 'home', label: tr('Addresses') },
+    { section: 'billing', href: '/account/billing', icon: 'document', label: tr('Billing') },
+    { section: 'profile', href: '/account/profile', icon: 'users', label: tr('Profile') },
     { section: 'email', href: '/account/email', icon: 'envelope', label: 'Email' },
     { section: 'password', href: '/account/password', icon: 'settings', label: 'Password' },
 ]);
@@ -40,7 +44,7 @@ onMounted(() => {
         <nav
             ref="menu"
             class="surface-frame relative flex min-w-0 gap-1 overflow-x-auto p-2 lg:sticky lg:top-32 lg:flex-col"
-            :aria-label="text('Il mio account', 'My account')"
+            :aria-label="tr('My account')"
         >
             <Link
                 v-for="link in links.filter(
@@ -72,7 +76,7 @@ onMounted(() => {
                     :class="item"
                 >
                     <Icon name="logout" size="md" />
-                    {{ text('Esci', 'Sign out') }}
+                    {{ tr('Sign out') }}
                 </button>
             </AuthForm>
         </nav>

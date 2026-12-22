@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/internal/shopmodules"
@@ -64,7 +65,7 @@ func (audience Audience) progress(r *web.Request, order checkout.Order, refresh 
 		if order.Snapshot.V.Payment.ProviderID == shopmodules.PayPal {
 			return shoplocale.Redirect(r, string(audience), "order", order.Reference)
 		}
-		return web.Invalid("payment", shoplocale.Text(r, "Il servizio di pagamento è temporaneamente indisponibile. Riprova tra poco.", "The payment service is temporarily unavailable. Try again shortly."))
+		return web.Invalid("payment", lang.Get(r, "The payment service is temporarily unavailable. Try again shortly."))
 	}
 	if attempt == nil {
 		return web.Abort(404)

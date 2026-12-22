@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 
@@ -11,7 +14,8 @@ import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import { type CustomerField, type CustomerFieldChoices, type CustomerType } from '../../../types/customer-fields';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
-const { path, text } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+const { path } = useStoreLanguage();
 
 const props = defineProps<{
     customerType: CustomerType;
@@ -45,7 +49,7 @@ function save(event: SubmitEvent) {
 </script>
 
 <template>
-    <AccountPage section="profile" :title="text('Dati del profilo', 'Profile details')" :csrf-token="csrfToken">
+    <AccountPage section="profile" :title="tr('Profile details')" :csrf-token="csrfToken">
         <Card class="w-full max-w-2xl">
             <form
                 :action="path('/account/profile')"
@@ -61,11 +65,11 @@ function save(event: SubmitEvent) {
                 <div class="grid gap-1.5">
                     <SegmentedControl
                         name="customer_type"
-                        :label="text('Tipo di cliente', 'Customer type')"
+                        :label="tr('Customer type')"
                         :model-value="kind"
                         :options="[
-                            { value: 'private', label: text('Privato', 'Individual') },
-                            { value: 'business', label: text('Azienda', 'Business') },
+                            { value: 'private', label: tr('Individual') },
+                            { value: 'business', label: tr('Business') },
                         ]"
                         @update:model-value="kind = $event === 'business' ? 'business' : 'private'"
                     />
@@ -82,12 +86,10 @@ function save(event: SubmitEvent) {
                         v-if="!$page.props.assistance"
                         :href="path('/account/email')"
                         class="font-medium text-brand-800 hover:underline"
-                        >{{ text('Cambia email', 'Change email') }}</Link
+                        >{{ tr('Change email') }}</Link
                     >
                 </div>
-                <Button type="submit" class="self-start" :disabled="form.processing">{{
-                    text('Salva profilo', 'Save profile')
-                }}</Button>
+                <Button type="submit" class="self-start" :disabled="form.processing">{{ tr('Save profile') }}</Button>
                 <Button
                     v-if="!enhanced"
                     type="submit"
@@ -95,7 +97,7 @@ function save(event: SubmitEvent) {
                     class="self-start"
                     :formaction="path('/account/profile/fields')"
                     formnovalidate
-                    >{{ text('Aggiorna campi', 'Update fields') }}</Button
+                    >{{ tr('Update fields') }}</Button
                 >
             </form>
         </Card>

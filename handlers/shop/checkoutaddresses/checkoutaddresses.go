@@ -3,6 +3,7 @@ package checkoutaddresses
 import (
 	"net/http"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -27,7 +28,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if pending {
-		return web.Invalid("cart", shoplocale.Text(r, "Completa l’unione dei carrelli prima di proseguire.", "Finish merging the carts before continuing."))
+		return web.Invalid("cart", lang.Get(r, "Finish merging the carts before continuing."))
 	}
 	if err := checkout.UseSavedAddress(r, *models.CurrentCustomer(r), id, form.CartRevision); err != nil {
 		return web.Fail(err)

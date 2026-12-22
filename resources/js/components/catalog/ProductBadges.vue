@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { useStoreLanguage } from '../../composables/storeLanguage';
-const { text } = useStoreLanguage();
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
+const tr = useInterfaceLanguage(messagesIT);
+
 defineProps<{ saleBp?: number; range?: boolean; bestSeller: boolean; promo: boolean; detail?: boolean }>();
 const star = 'm12 1 3.4 7 7.6 1.1-5.5 5.4 1.3 7.5-6.8-3.6L5.2 22l1.3-7.5L1 9.1 8.6 8z';
 </script>
@@ -30,9 +33,7 @@ const star = 'm12 1 3.4 7 7.6 1.1-5.5 5.4 1.3 7.5-6.8-3.6L5.2 22l1.3-7.5L1 9.1 8
                 <path :d="star" />
             </svg>
             <template v-if="saleBp"
-                >{{ range ? text('Fino al ', 'Up to ') : '' }}−{{
-                    (saleBp / 100).toLocaleString(text('it-IT', 'en-US'))
-                }}%</template
+                >{{ range ? tr('Up to ') : '' }}−{{ (saleBp / 100).toLocaleString(tr('en-US')) }}%</template
             ><template v-else>Promo</template>
         </span>
     </div>

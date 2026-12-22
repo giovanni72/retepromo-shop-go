@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import type { Totals } from '../../types/orders';
 import BankCoordinates from '../orders/BankCoordinates.vue';
 import type { BankDetails } from '../../types/orders';
@@ -6,6 +9,7 @@ import { useStoreLanguage } from '../../composables/storeLanguage';
 import PriceAmount from '../../components/PriceAmount.vue';
 import { useStoreMoney } from '../../composables/storeMoney';
 
+const tr = useInterfaceLanguage(messagesIT);
 export type MethodOption = {
     id: number;
     provider_id?: string;
@@ -56,20 +60,17 @@ const instructions = (method: MethodOption) => text(method.instructions, method.
                         text(method.name, method.name_en || method.name)
                     }}</span>
                     <span class="font-medium tabular-nums text-zinc-900"
-                        ><template v-if="method.fee.gross === '0'">{{ text('Gratis', 'Free') }}</template
+                        ><template v-if="method.fee.gross === '0'">{{ tr('Free') }}</template
                         ><PriceAmount v-else :parts="priceParts(method.fee.net, method.fee.gross, currency)"
                     /></span>
                 </span>
                 <span v-if="method.delivery_days !== null" class="text-zinc-600">
-                    {{ text('Consegna in', 'Delivery in') }} {{ method.delivery_days }}
-                    {{ method.delivery_days === 1 ? text('giorno', 'day') : text('giorni', 'days') }}
+                    {{ tr('Delivery in') }} {{ method.delivery_days }}
+                    {{ method.delivery_days === 1 ? tr('day') : tr('days') }}
                 </span>
                 <template v-if="model === method.id">
                     <span v-if="method.provider_id === 'payment-paypal'" class="text-zinc-600">{{
-                        text(
-                            'Completa il pagamento su PayPal e ritorna al negozio.',
-                            'Complete payment on PayPal and return to the store.',
-                        )
+                        tr('Complete payment on PayPal and return to the store.')
                     }}</span>
                     <span v-if="instructions(method)" class="whitespace-pre-line text-zinc-600">{{
                         instructions(method)

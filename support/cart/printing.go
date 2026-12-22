@@ -2,12 +2,12 @@ package cart
 
 import (
 	"context"
+	"go.laravel.com/lang"
 
 	protocol "app/internal/configprotocol"
 	"app/support/catalog"
 	"app/support/coupons"
 	"app/support/fiscal"
-	"app/support/shoplocale"
 )
 
 type PrintChoice = protocol.PrintChoice
@@ -129,7 +129,7 @@ func pricePrinting(ctx context.Context, lines []Line, rates map[int64]fiscal.Tar
 		if charges == nil {
 			for _, index := range indices {
 				if lines[index].Issue == "" {
-					lines[index].Issue = shoplocale.Text(ctx, "Stampa non disponibile per questa configurazione. Controlla quantità e lavorazioni.", "Printing is unavailable for this configuration. Check quantities and print options.")
+					lines[index].Issue = lang.Get(ctx, "Printing is unavailable for this configuration. Check quantities and print options.")
 				}
 			}
 			continue

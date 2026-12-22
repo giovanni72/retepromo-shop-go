@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 
@@ -11,7 +14,8 @@ import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import type { CustomerFieldSettings, CustomerType } from '../../../types/customer-fields';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
-const { path, text } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+const { path } = useStoreLanguage();
 
 const props = defineProps<{
     billing: { revision: number | null; invoiceRequested: boolean };
@@ -35,8 +39,8 @@ onMounted(() => (enhanced.value = true));
 <template>
     <AccountPage
         section="billing"
-        :title="text('Dati di fatturazione', 'Billing details')"
-        :description="text('Li proponiamo già compilati nel checkout.', 'We’ll fill them in for you at checkout.')"
+        :title="tr('Billing details')"
+        :description="tr('We’ll fill them in for you at checkout.')"
         :csrf-token="csrfToken"
     >
         <Card class="w-full max-w-2xl">
@@ -57,10 +61,10 @@ onMounted(() => (enhanced.value = true));
                     class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-zinc-200 px-4 py-3 text-sm font-medium text-zinc-900"
                 >
                     <FormCheckbox v-model="form.invoice_requested" name="invoice_requested" value="true" />
-                    {{ text('Richiedi sempre la fattura', 'Always request an invoice') }}
+                    {{ tr('Always request an invoice') }}
                 </label>
                 <Button type="submit" class="self-start" :disabled="form.processing">{{
-                    text('Salva dati di fatturazione', 'Save billing details')
+                    tr('Save billing details')
                 }}</Button>
             </form>
         </Card>

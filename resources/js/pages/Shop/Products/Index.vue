@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
 import { Form, Link, router, usePage } from '@inertiajs/vue3';
@@ -24,6 +27,8 @@ import type {
     PublicTaxonomy,
     TaxonomyChoice,
 } from '../../../types/catalog';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     products: Page<CatalogCard>;
     filters: CatalogFilters;
@@ -50,8 +55,8 @@ onUnmounted(() => unsubscribe?.());
 const heading = computed(() => props.selectedCategory ?? props.selectedBrand);
 const title = computed(() =>
     props.scope === 'search'
-        ? text(`Risultati per «${props.filters.q}»`, `Results for “${props.filters.q}”`)
-        : heading.value?.name || text('Prodotti', 'Products'),
+        ? tr('Results for “:value0”', { value0: props.filters.q })
+        : heading.value?.name || tr('Products'),
 );
 const shared = usePage();
 const navigation = computed(() => shared.props.catalogNavigation);
@@ -100,7 +105,7 @@ function choose(changes: Partial<CatalogFilters>) {
 }
 function choiceName(items: TaxonomyChoice[], slug: string) {
     if (!slug) return '';
-    return items.find((item) => item.slug === slug)?.name ?? text('Selezione non disponibile', 'Unavailable selection');
+    return items.find((item) => item.slug === slug)?.name ?? tr('Unavailable selection');
 }
 const chosenCategory = computed(() => choiceName(props.categories, props.filters.category));
 const chosenBrand = computed(() => choiceName(brandChoices.value, props.filters.brand));
@@ -113,12 +118,11 @@ const activeFilters = computed(() => {
     }
     if (props.scope !== 'brand' && brand) active.push({ label: chosenBrand.value, clear: { brand: '' } });
     if (color) active.push({ label: familyName(color), clear: { color: '' } });
-    if (available) active.push({ label: text('Solo disponibili', 'In stock only'), clear: { available: false } });
+    if (available) active.push({ label: tr('In stock only'), clear: { available: false } });
     return active;
 });
 const productCount = computed(
-    () =>
-        `${props.products.total} ${props.products.total === 1 ? text('prodotto', 'product') : text('prodotti', 'products')}`,
+    () => `${props.products.total} ${props.products.total === 1 ? tr('product') : tr('products')}`,
 );
 const families: Record<string, { label: [string, string]; background: string }> = {
     white: { label: ['Bianco', 'White'], background: '#ffffff' },
@@ -149,19 +153,11 @@ const views = [
 ] as const;
 </script>
 <template>
-    <nav
-        v-if="scope"
-        :aria-label="text('Percorso di navigazione', 'Breadcrumb')"
-        class="flex flex-wrap gap-2 text-sm text-zinc-600"
-    >
-        <Link :href="path('/products')" class="font-medium text-brand-800 hover:underline">{{
-            text('Prodotti', 'Products')
-        }}</Link>
+    <nav v-if="scope" :aria-label="tr('Breadcrumb')" class="flex flex-wrap gap-2 text-sm text-zinc-600">
+        <Link :href="path('/products')" class="font-medium text-brand-800 hover:underline">{{ tr('Products') }}</Link>
         <template v-if="scope === 'brand'">
             <span aria-hidden="true">/</span>
-            <Link :href="path('/brands')" class="font-medium text-brand-800 hover:underline">{{
-                text('Marchi', 'Brands')
-            }}</Link>
+            <Link :href="path('/brands')" class="font-medium text-brand-800 hover:underline">{{ tr('Brands') }}</Link>
         </template>
         <template v-if="scope === 'category'">
             <template v-for="item in categoryTrail.slice(0, -1)" :key="item.slug">
@@ -174,7 +170,7 @@ const views = [
             </template>
         </template>
         <span aria-hidden="true">/</span>
-        <span aria-current="page">{{ scope === 'search' ? text('Ricerca', 'Search') : heading?.name }}</span>
+        <span aria-current="page">{{ scope === 'search' ? tr('Search [2]') : heading?.name }}</span>
     </nav>
     <header class="flex flex-wrap items-center gap-4">
         <CatalogImage
@@ -196,7 +192,7 @@ const views = [
     </header>
     <CategoryBrowser
         v-if="subcategories.length"
-        :title="text('Sottocategorie', 'Subcategories')"
+        :title="tr('Subcategories')"
         :items="subcategories"
         :categories="categories"
     />
@@ -204,7 +200,7 @@ const views = [
         <!-- top-32 clears the sticky store header and its category bar. -->
         <form
             class="surface-frame min-w-0 lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:[scrollbar-width:thin]"
-            :aria-label="text('Filtri del catalogo', 'Catalogue filters')"
+            :aria-label="tr('Catalogue filters')"
             method="get"
             :action="path('/search')"
             @submit.prevent="apply(true)"
@@ -219,7 +215,7 @@ const views = [
                     class="flex grow items-center gap-2.5 max-lg:cursor-pointer lg:pointer-events-none"
                 >
                     <Icon name="sliders" size="md" class="text-brand-800" />
-                    <span class="text-sm font-semibold text-zinc-900">{{ text('Filtri', 'Filters') }}</span>
+                    <span class="text-sm font-semibold text-zinc-900">{{ tr('Filters') }}</span>
                     <span
                         v-if="activeFilters.length"
                         class="grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white tabular-nums"
@@ -231,7 +227,7 @@ const views = [
                     v-if="activeFilters.length"
                     :href="path(basePath)"
                     class="text-sm font-medium text-brand-800 hover:underline"
-                    >{{ text('Azzera', 'Clear') }}</Link
+                    >{{ tr('Clear') }}</Link
                 >
             </header>
             <div class="hidden peer-checked:block lg:block">
@@ -247,41 +243,38 @@ const views = [
                         v-model="filters.q"
                         :hint="
                             enhanced && shortTerm
-                                ? text(
-                                      'Premi Invio per cercare con meno di 3 caratteri.',
-                                      'Press Enter to search with fewer than 3 characters.',
-                                  )
+                                ? tr('Press Enter to search with fewer than 3 characters.')
                                 : undefined
                         "
                         @update:model-value="search"
-                        :label="text('Cerca prodotti', 'Search products')"
-                        :placeholder="text('Nome o codice', 'Name or code')"
+                        :label="tr('Search products')"
+                        :placeholder="tr('Name or code')"
                         name="q"
                         type="search"
                         maxlength="120"
                     />
                     <label class="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-800">
                         <FormCheckbox v-model="filters.available" name="available" value="true" @change="apply()" />
-                        {{ text('Solo disponibili', 'In stock only') }}
+                        {{ tr('In stock only') }}
                     </label>
-                    <Button v-if="!enhanced" type="submit">{{ text('Filtra', 'Filter') }}</Button>
+                    <Button v-if="!enhanced" type="submit">{{ tr('Filter') }}</Button>
                 </div>
-                <FilterSection v-if="categories.length" :title="text('Categoria', 'Category')" :value="chosenCategory">
+                <FilterSection v-if="categories.length" :title="tr('Category')" :value="chosenCategory">
                     <FilterList
                         :items="visibleCategories"
                         :selected="filters.category"
-                        :empty-label="text('Tutte le categorie', 'All categories')"
+                        :empty-label="tr('All categories')"
                         :href="categoryUrl"
                         :navigate="scope === 'category'"
                         @select="choose({ category: $event })"
                     />
                 </FilterSection>
-                <FilterSection v-if="brandChoices.length" :title="text('Marchio', 'Brand')" :value="chosenBrand">
+                <FilterSection v-if="brandChoices.length" :title="tr('Brand')" :value="chosenBrand">
                     <FilterList
                         :items="brandChoices"
                         :selected="filters.brand"
-                        :empty-label="text('Tutti i marchi', 'All brands')"
-                        :search-label="brandChoices.length > 10 ? text('Trova un marchio', 'Find a brand') : undefined"
+                        :empty-label="tr('All brands')"
+                        :search-label="brandChoices.length > 10 ? tr('Find a brand') : undefined"
                         :href="brandUrl"
                         :navigate="scope === 'brand'"
                         @select="choose({ brand: $event })"
@@ -289,7 +282,7 @@ const views = [
                 </FilterSection>
                 <FilterSection
                     v-if="colors.length"
-                    :title="text('Colore', 'Colour')"
+                    :title="tr('Colour')"
                     :value="props.filters.color && familyName(props.filters.color)"
                     open
                 >
@@ -322,7 +315,7 @@ const views = [
                     <label
                         for="catalog-filters-toggle"
                         class="flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-mare-600 px-4 text-sm font-medium text-white"
-                        >{{ text('Mostra', 'Show') }} {{ productCount }}</label
+                        >{{ tr('Show') }} {{ productCount }}</label
                     >
                 </div>
             </div>
@@ -334,10 +327,7 @@ const views = [
                     <template v-if="products.last_page > 1"> · {{ products.from }}–{{ products.to }}</template>
                 </p>
                 <div class="flex items-center gap-3">
-                    <nav
-                        class="flex rounded-lg border border-zinc-200 bg-white p-0.5"
-                        :aria-label="text('Visualizzazione dei prodotti', 'Product view')"
-                    >
+                    <nav class="flex rounded-lg border border-zinc-200 bg-white p-0.5" :aria-label="tr('Product view')">
                         <Link
                             v-for="option in views"
                             :key="option.value"
@@ -369,7 +359,7 @@ const views = [
                             :name="key"
                             :value="value"
                         />
-                        <label for="catalog-page-size">{{ text('Per pagina', 'Per page') }}</label>
+                        <label for="catalog-page-size">{{ tr('Per page') }}</label>
                         <select
                             id="catalog-page-size"
                             name="per_page"
@@ -385,21 +375,19 @@ const views = [
                                 {{ size }}
                             </option>
                         </select>
-                        <Button v-if="!enhanced" type="submit" variant="secondary">{{
-                            text('Applica', 'Apply')
-                        }}</Button>
+                        <Button v-if="!enhanced" type="submit" variant="secondary">{{ tr('Apply') }}</Button>
                     </Form>
                 </div>
             </div>
             <ul
                 v-if="activeFilters.length"
                 class="flex flex-wrap items-center gap-2"
-                :aria-label="text('Filtri attivi', 'Active filters')"
+                :aria-label="tr('Active filters')"
             >
                 <li v-for="filter in activeFilters" :key="filter.label">
                     <a
                         :href="listingUrl(filter.clear)"
-                        :aria-label="text(`Rimuovi il filtro ${filter.label}`, `Remove the ${filter.label} filter`)"
+                        :aria-label="tr('Remove the :value0 filter', { value0: filter.label })"
                         class="flex min-h-9 items-center gap-1.5 rounded-full border border-brand-600/20 bg-brand-50 py-1 pr-2.5 pl-3.5 text-sm font-medium wrap-anywhere text-brand-800 hover:border-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
                         @click.exact.prevent="choose(filter.clear)"
                     >
@@ -409,7 +397,7 @@ const views = [
                 </li>
                 <li v-if="activeFilters.length > 1">
                     <Link :href="path(basePath)" class="px-1 text-sm font-medium text-brand-800 hover:underline">{{
-                        text('Azzera tutti', 'Clear all')
+                        tr('Clear all')
                     }}</Link>
                 </li>
             </ul>
@@ -417,32 +405,20 @@ const views = [
             <EmptyState
                 v-else
                 icon="search"
-                :title="
-                    scope === 'search'
-                        ? text('Nessun prodotto corrisponde alla ricerca.', 'No products match your search.')
-                        : text('Nessun prodotto disponibile.', 'No products available.')
-                "
-                :description="
-                    activeFilters.length
-                        ? text('Prova a togliere qualche filtro.', 'Try removing some filters.')
-                        : undefined
-                "
+                :title="scope === 'search' ? tr('No products match your search.') : tr('No products available.')"
+                :description="activeFilters.length ? tr('Try removing some filters.') : undefined"
             >
                 <ButtonLink
                     v-if="activeFilters.length || scope"
                     :href="path(activeFilters.length ? basePath : '/products')"
                     variant="secondary"
-                    >{{
-                        activeFilters.length
-                            ? text('Azzera filtri', 'Clear filters')
-                            : text('Vedi tutti i prodotti', 'See all products')
-                    }}</ButtonLink
+                    >{{ activeFilters.length ? tr('Clear filters') : tr('See all products') }}</ButtonLink
                 >
             </EmptyState>
             <CatalogPager
                 v-if="products.last_page > 1"
                 :page="products"
-                :label="text('Pagine del catalogo', 'Catalogue pages')"
+                :label="tr('Catalogue pages')"
                 :locale="locale"
                 :preserve-scroll="false"
             />

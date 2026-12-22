@@ -5,12 +5,12 @@ import (
 	"errors"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/fiscal"
-	"app/support/shoplocale"
 )
 
 func SaveMethods(ctx context.Context, owner cart.Owner, selection Selection, revision *int64) (bool, error) {
@@ -83,5 +83,5 @@ func SaveMethods(ctx context.Context, owner cart.Owner, selection Selection, rev
 }
 
 func incompleteDetails(ctx context.Context) error {
-	return catalog.Invalid("methods", shoplocale.Text(ctx, "Verifica e salva i dati dell’ordine prima di scegliere i metodi.", "Check and save the order details before choosing shipping and payment."))
+	return catalog.Invalid("methods", lang.Get(ctx, "Check and save the order details before choosing shipping and payment."))
 }

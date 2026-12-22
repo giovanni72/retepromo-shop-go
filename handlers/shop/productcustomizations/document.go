@@ -6,9 +6,10 @@ import (
 	"app/support/catalog"
 	"app/support/documents"
 	"app/support/fiscal"
-	"app/support/shoplocale"
+
 	"errors"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 	"strconv"
 )
@@ -111,7 +112,7 @@ func download(r *web.Request, country, currency, expected string, items []cart.I
 	if expected != strconv.FormatInt(q.Totals.Gross, 10) {
 		return web.Abort(409)
 	}
-	d := documents.Lines(r, shoplocale.Text(r, "Preventivo", "Quotation"), currency, q.Lines, q.Totals)
-	d.Notes = []string{shoplocale.Text(r, "Spedizione e costi di pagamento esclusi.", "Shipping and payment fees excluded.")}
+	d := documents.Lines(r, lang.Get(r, "Quotation"), currency, q.Lines, q.Totals)
+	d.Notes = []string{lang.Get(r, "Shipping and payment fees excluded.")}
 	return documents.Download(r, d, "quote.pdf")
 }

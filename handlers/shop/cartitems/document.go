@@ -4,10 +4,11 @@ import (
 	"app/support/cart"
 	"app/support/documents"
 	"app/support/fiscal"
-	"app/support/shoplocale"
+
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 )
 
@@ -59,8 +60,8 @@ func Document(r *web.Request) *web.Response {
 			return web.Abort(422)
 		}
 	}
-	d := documents.Lines(r, shoplocale.Text(r, "Riepilogo carrello", "Cart summary"), settings.Currency, quote.Lines, quote.Totals)
-	d.Notes = append(d.Notes, shoplocale.Text(r, "Spedizione e costi di pagamento esclusi.", "Shipping and payment fees excluded."))
+	d := documents.Lines(r, lang.Get(r, "Cart summary"), settings.Currency, quote.Lines, quote.Totals)
+	d.Notes = append(d.Notes, lang.Get(r, "Shipping and payment fees excluded."))
 	documents.AddCoupon(&d, quote.Coupon, settings.PriceMode)
 	return documents.Download(r, d, "cart.pdf")
 }

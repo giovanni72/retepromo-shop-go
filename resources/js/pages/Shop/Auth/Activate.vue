@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 
 import Alert from '../../../components/Alert.vue';
@@ -7,22 +10,18 @@ import AuthForm from '../../../components/AuthForm.vue';
 import Button from '../../../components/Button.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
-const { path, text } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+const { path } = useStoreLanguage();
 
 defineProps<{ valid: boolean; token?: string; csrfToken: string }>();
 </script>
 
 <template>
-    <Head :title="text('Attiva il tuo account', 'Activate your account')" />
-    <AuthCard icon="check" :title="text('Attiva il tuo account', 'Activate your account')">
+    <Head :title="tr('Activate your account')" />
+    <AuthCard icon="check" :title="tr('Activate your account')">
         <template v-if="valid">
             <p class="text-sm text-zinc-600">
-                {{
-                    text(
-                        'Conferma l’attivazione. Potrai quindi accedere con email e password.',
-                        'Confirm activation to sign in with your email and password.',
-                    )
-                }}
+                {{ tr('Confirm activation to sign in with your email and password.') }}
             </p>
             <AuthForm
                 :action="path('/register/activation')"
@@ -33,16 +32,16 @@ defineProps<{ valid: boolean; token?: string; csrfToken: string }>();
                 <input type="hidden" name="token" :value="token" />
                 <Alert v-if="errors.token" tone="error">{{ errors.token }}</Alert>
                 <Button type="submit" class="min-h-11 w-full" :disabled="processing">{{
-                    text('Attiva account', 'Activate account')
+                    tr('Activate account')
                 }}</Button>
             </AuthForm>
         </template>
         <p v-else class="text-sm text-zinc-600">
-            {{ text('Il link è scaduto o non è più valido.', 'The link has expired or is no longer valid.') }}
+            {{ tr('The link has expired or is no longer valid.') }}
         </p>
         <template #links>
             <Link :href="path('/register/confirmation')" class="hover:underline">
-                {{ text('Richiedi un nuovo link', 'Request a new link') }}
+                {{ tr('Request a new link') }}
             </Link>
         </template>
     </AuthCard>

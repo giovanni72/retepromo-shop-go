@@ -44,3 +44,13 @@ test('Contextual keys preserve two Italian labels for the same English phrase', 
     assert.equal(it.text('Shipping [2]'), 'Consegna');
     assert.equal(en.text('Shipping [2]'), 'Shipping');
 });
+
+import shop from '../resources/translations/ui/shop.json' with { type: 'json' };
+
+test('Cart messages use the active storefront language and count', () => {
+    const locale = ref('it');
+    const { text } = translator(() => locale.value, shop);
+    assert.equal(text(':value0 cart lines', { value0: 3 }), '3 righe nel carrello');
+    locale.value = 'en';
+    assert.equal(text(':value0 cart lines', { value0: 3 }), '3 cart lines');
+});

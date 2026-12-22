@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Link, usePage } from '@inertiajs/vue3';
 import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 
@@ -7,8 +10,9 @@ import Icon from '../Icon.vue';
 import CatalogImage from './CatalogImage.vue';
 import { type CategoryGroup, useCatalogMenu } from './catalogMenu';
 
+const tr = useInterfaceLanguage(messagesIT);
 const page = usePage();
-const { locale, text, path } = useStoreLanguage();
+const { locale, path } = useStoreLanguage();
 const { groups, brands, moreBrands, photos, brandPage, categoryHref, brandHref, isCurrent, selected } =
     useCatalogMenu();
 const menu = useTemplateRef<HTMLElement>('menu');
@@ -85,7 +89,7 @@ onUnmounted(() => {
 <template>
     <nav
         ref="menu"
-        :aria-label="text('Navigazione catalogo', 'Catalogue navigation')"
+        :aria-label="tr('Catalogue navigation')"
         class="hidden border-t border-zinc-200/75 bg-white/70 md:block"
         @click="followLink"
         @keydown.esc="closeFocusedPanel"
@@ -118,18 +122,14 @@ onUnmounted(() => {
                                 <h2 class="text-xl font-semibold text-zinc-900">{{ group.category.name }}</h2>
                                 <span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600">
                                     {{ group.columns.length }}
-                                    {{
-                                        group.columns.length === 1
-                                            ? text('categoria', 'category')
-                                            : text('categorie', 'categories')
-                                    }}
+                                    {{ group.columns.length === 1 ? tr('category') : tr('categories') }}
                                 </span>
                                 <Link
                                     :href="categoryHref(group.category.slug)"
                                     :aria-current="isCurrent(categoryHref(group.category.slug))"
                                     class="ml-auto text-sm font-semibold text-brand-800 underline-offset-4 hover:underline"
                                 >
-                                    {{ text('Vedi tutti i prodotti', 'See all products') }} →
+                                    {{ tr('See all products') }} →
                                 </Link>
                             </header>
                             <ul v-if="group.nested" class="gap-x-8 sm:columns-2 lg:columns-4">
@@ -215,19 +215,19 @@ onUnmounted(() => {
                         :class="brandPage ? 'text-brand-800' : 'text-zinc-700'"
                         @click="keepHoverPanel"
                     >
-                        {{ text('Marchi', 'Brands') }}
+                        {{ tr('Brands') }}
                         <Icon name="chevron-down" size="sm" class="group-open/panel:rotate-180" />
                     </summary>
                     <div class="store-mega-panel">
                         <div class="mx-auto grid max-w-storefront gap-5 px-4 py-6 sm:px-6">
                             <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-200 pb-4">
-                                <h2 class="text-xl font-semibold text-zinc-900">{{ text('Marchi', 'Brands') }}</h2>
+                                <h2 class="text-xl font-semibold text-zinc-900">{{ tr('Brands') }}</h2>
                                 <Link
                                     :href="path('/brands')"
                                     :aria-current="isCurrent(path('/brands'))"
                                     class="ml-auto text-sm font-semibold text-brand-800 underline-offset-4 hover:underline"
                                 >
-                                    {{ text('Tutti i marchi', 'All brands') }} →
+                                    {{ tr('All brands') }} →
                                 </Link>
                             </header>
                             <ul class="grid grid-cols-3 gap-2 lg:grid-cols-5">
@@ -265,7 +265,7 @@ onUnmounted(() => {
                                 :href="path('/brands?page=2')"
                                 class="w-fit text-sm font-semibold text-brand-800 underline-offset-4 hover:underline"
                             >
-                                {{ text('Altri marchi', 'More brands') }}
+                                {{ tr('More brands') }}
                             </Link>
                         </div>
                     </div>
@@ -277,7 +277,7 @@ onUnmounted(() => {
                     class="store-menu-item"
                     :class="brandPage ? 'text-brand-800' : 'text-zinc-700'"
                 >
-                    {{ text('Marchi', 'Brands') }}
+                    {{ tr('Brands') }}
                 </Link>
             </li>
         </ul>

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -93,9 +94,7 @@ func (details Details) Validated(ctx context.Context) (Details, error) {
 		}
 		details.Billing = clean(customerfields.Billing, details.Billing, "billing")
 		if details.BillingSame && billingNeedsSeparateAddress(policy, details, invalid) {
-			invalid.Add("billing_same", shoplocale.Text(ctx,
-				"Completa separatamente l’indirizzo di fatturazione.",
-				"Complete the billing address separately."))
+			invalid.Add("billing_same", lang.Get(ctx, "Complete the billing address separately."))
 		}
 	} else {
 		details.Billing = nil
@@ -108,7 +107,7 @@ func (details Details) Validated(ctx context.Context) (Details, error) {
 		return Details{}, err
 	}
 	if !valid {
-		return Details{}, catalog.Invalid("shipping.shipping_country", shoplocale.Text(ctx, "La destinazione non è abilitata.", "The destination is unavailable."))
+		return Details{}, catalog.Invalid("shipping.shipping_country", lang.Get(ctx, "The destination is unavailable."))
 	}
 	return details, nil
 }
@@ -197,7 +196,7 @@ func SaveDetails(ctx context.Context, owner cart.Owner, input Details, revision 
 			return err
 		}
 		if !hasItems {
-			return catalog.Invalid("cart", shoplocale.Text(ctx, "Il carrello è vuoto.", "Your cart is empty."))
+			return catalog.Invalid("cart", lang.Get(ctx, "Your cart is empty."))
 		}
 		return saveCartDetails(ctx, current, clean)
 	})
@@ -226,7 +225,7 @@ func requireGuestCheckout(ctx context.Context, customerID int64) error {
 
 func requireCartRevision(ctx context.Context, current cart.Cart, revision *int64) error {
 	if revision == nil || *revision != current.Revision {
-		return catalog.Invalid("cart", shoplocale.Text(ctx, "Il carrello o i dati d’ordine sono cambiati. Aggiorna la pagina e riprova.", "The cart or order details changed. Reload the page and try again."))
+		return catalog.Invalid("cart", lang.Get(ctx, "The cart or order details changed. Reload the page and try again."))
 	}
 	return nil
 }

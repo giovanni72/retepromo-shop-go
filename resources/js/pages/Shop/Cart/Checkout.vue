@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
@@ -24,6 +27,7 @@ import PriceAmount from '../../../components/PriceAmount.vue';
 import { useStoreMoney } from '../../../composables/storeMoney';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 const { path, text, locale } = useStoreLanguage();
 const page = usePage();
 const enhanced = ref(false);
@@ -173,8 +177,8 @@ async function showMethods() {
 const missing = computed(() => {
     if (!props.detailsSaved || hasReview.value || methods.processing || props.quote.issue) return '';
     if (methodsDisabled.value) return '';
-    if (!methods.shipping) return text('Scegli la consegna per continuare.', 'Choose a shipping method to continue.');
-    if (!methods.payment) return text('Scegli il pagamento per continuare.', 'Choose a payment method to continue.');
+    if (!methods.shipping) return tr('Choose a shipping method to continue.');
+    if (!methods.payment) return tr('Choose a payment method to continue.');
     return '';
 });
 const cartHref = computed(() =>
@@ -188,16 +192,14 @@ function changeCountry(value: string | undefined) {
 </script>
 
 <template>
-    <Head :title="text('Completa l’ordine', 'Checkout')" />
+    <Head :title="tr('Checkout')" />
     <CheckoutSteps :current="detailsSaved ? 'methods' : 'details'" :cart-href="cartHref" />
     <h1 class="text-3xl font-semibold tracking-tight text-zinc-900">
-        {{ text('Completa l’ordine', 'Checkout') }}
+        {{ tr('Checkout') }}
     </h1>
     <Alert v-if="mergePending" tone="warning">
-        {{ text('Completa l’unione dei carrelli prima di proseguire.', 'Finish merging the carts before continuing.') }}
-        <Link :href="cartHref" class="w-fit font-semibold underline">{{
-            text('Gestisci i carrelli da unire', 'Resolve the cart merge')
-        }}</Link>
+        {{ tr('Finish merging the carts before continuing.') }}
+        <Link :href="cartHref" class="w-fit font-semibold underline">{{ tr('Resolve the cart merge') }}</Link>
     </Alert>
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div class="grid min-w-0 gap-6">
@@ -229,35 +231,22 @@ function changeCountry(value: string | undefined) {
                     <input type="hidden" name="_token" :value="csrfToken" />
                     <input type="hidden" name="cart_revision" :value="cartRevision" />
                     <Alert v-if="detailsDirty">
-                        {{
-                            text(
-                                'Salva le modifiche ai tuoi dati per scegliere consegna e pagamento.',
-                                'Save the changes to your details to choose shipping and payment.',
-                            )
-                        }}
+                        {{ tr('Save the changes to your details to choose shipping and payment.') }}
                     </Alert>
                     <Alert v-if="quote.methods_changed" tone="warning">
-                        {{
-                            text(
-                                'Alcuni metodi scelti sono cambiati. Controlla le opzioni e il totale.',
-                                'Some selected methods have changed. Check the options and total.',
-                            )
-                        }}
+                        {{ tr('Some selected methods have changed. Check the options and total.') }}
                     </Alert>
                     <Alert v-if="methodsError || methodsFailed" tone="error">
-                        {{
-                            methodsError ||
-                            text('Impossibile aggiornare il totale. Riprova.', 'Unable to update the total. Try again.')
-                        }}
+                        {{ methodsError || tr('Unable to update the total. Try again.') }}
                         <Link v-if="cartChanged" :href="path('/checkout')" class="w-fit font-semibold underline">
-                            {{ text('Ricarica il checkout', 'Reload checkout') }}
+                            {{ tr('Reload checkout') }}
                         </Link>
                     </Alert>
                     <Alert v-if="quote.issue" tone="warning">{{ quote.issue }}</Alert>
-                    <Card v-if="quote.shipping.length" :title="text('Consegna', 'Shipping')" icon="home">
+                    <Card v-if="quote.shipping.length" :title="tr('Shipping')" icon="home">
                         <MethodChoices
                             name="shipping"
-                            :label="text('Consegna', 'Shipping')"
+                            :label="tr('Shipping')"
                             :options="quote.shipping"
                             :currency="quote.currency"
                             :disabled="controlsDisabled"
@@ -265,10 +254,10 @@ function changeCountry(value: string | undefined) {
                             @update:model-value="changeMethod('shipping', $event)"
                         />
                     </Card>
-                    <Card v-if="quote.payment.length" :title="text('Pagamento', 'Payment')" icon="card">
+                    <Card v-if="quote.payment.length" :title="tr('Payment')" icon="card">
                         <MethodChoices
                             name="payment"
-                            :label="text('Pagamento', 'Payment')"
+                            :label="tr('Payment')"
                             :options="quote.payment"
                             :currency="quote.currency"
                             :disabled="controlsDisabled"
@@ -281,26 +270,21 @@ function changeCountry(value: string | undefined) {
                         type="submit"
                         class="justify-self-start"
                         :disabled="controlsDisabled"
-                        >{{ text('Aggiorna totale', 'Update total') }}</Button
+                        >{{ tr('Update total') }}</Button
                     >
                 </form>
             </section>
         </div>
         <!-- top-32 keeps the sticky aside clear of the store header and category bar. -->
         <aside class="grid min-w-0 gap-6 lg:sticky lg:top-32">
-            <Card :title="text('Riepilogo', 'Summary')" icon="cart">
+            <Card :title="tr('Summary')" icon="cart">
                 <template #actions>
                     <Link :href="cartHref" class="text-sm font-medium text-brand-800 hover:underline">{{
-                        text('Modifica', 'Edit')
+                        tr('Edit')
                     }}</Link>
                 </template>
                 <Alert v-if="quote.cart.changed_price_ids?.length">
-                    {{
-                        text(
-                            'Il prezzo o l’IVA di alcuni articoli sono cambiati. Controlla il totale prima di confermare.',
-                            'The price or VAT of some items has changed. Check the total before placing your order.',
-                        )
-                    }}
+                    {{ tr('The price or VAT of some items has changed. Check the total before placing your order.') }}
                 </Alert>
                 <ul class="grid max-h-80 gap-4 overflow-y-auto">
                     <li v-for="group in groups" :key="group.first.id" class="flex items-start gap-3 text-sm">
@@ -314,7 +298,7 @@ function changeCountry(value: string | undefined) {
                             </p>
                             <div class="flex flex-wrap justify-between gap-x-2 tabular-nums">
                                 <span class="text-zinc-600"
-                                    >{{ group.quantity }} {{ text('pz', 'pcs') }}
+                                    >{{ group.quantity }} {{ tr('pcs') }}
                                     <template v-if="group.unit !== null"
                                         >× <PriceAmount :parts="priceParts(group.unitNet!, group.unit)" /></template
                                 ></span>
@@ -332,23 +316,23 @@ function changeCountry(value: string | undefined) {
                 >
                     <div class="flex justify-between gap-3">
                         <dt>
-                            {{ text('Articoli', 'Items') }}
-                            <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
+                            {{ tr('Items') }}
+                            <span class="price-tax">{{ tr('including VAT') }}</span>
                         </dt>
                         <dd>{{ money(quote.cart.totals.gross) }}</dd>
                     </div>
                     <div class="flex justify-between gap-3">
                         <dt>
-                            {{ text('Consegna', 'Shipping') }}
-                            <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
+                            {{ tr('Shipping') }}
+                            <span class="price-tax">{{ tr('including VAT') }}</span>
                         </dt>
                         <dd v-if="quotedShipping">{{ money(quotedShipping.fee.gross) }}</dd>
-                        <dd v-else class="text-zinc-600">{{ text('Da scegliere', 'To be chosen') }}</dd>
+                        <dd v-else class="text-zinc-600">{{ tr('To be chosen') }}</dd>
                     </div>
                     <div v-if="quotedPayment && quotedPayment.fee.gross !== '0'" class="flex justify-between gap-3">
                         <dt>
-                            {{ text('Commissione', 'Fee') }}
-                            <span class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
+                            {{ tr('Fee') }}
+                            <span class="price-tax">{{ tr('including VAT') }}</span>
                         </dt>
                         <dd>{{ money(quotedPayment.fee.gross) }}</dd>
                     </div>
@@ -356,27 +340,27 @@ function changeCountry(value: string | undefined) {
                         <div
                             class="flex items-baseline justify-between gap-3 border-t border-zinc-200 pt-3 font-semibold text-zinc-900"
                         >
-                            <dt class="text-base">{{ text('Totale', 'Total') }}</dt>
+                            <dt class="text-base">{{ tr('Total') }}</dt>
                             <dd class="text-xl">{{ money(quote.totals.gross) }}</dd>
                         </div>
                         <div class="flex justify-between gap-3 text-xs text-zinc-600">
-                            <dt>{{ text('Imponibile', 'Subtotal before tax') }}</dt>
+                            <dt>{{ tr('Subtotal before tax') }}</dt>
                             <dd>{{ money(quote.totals.net) }}</dd>
                         </div>
                         <div class="flex justify-between gap-3 text-xs text-zinc-600">
-                            <dt>{{ text('IVA', 'VAT') }}</dt>
+                            <dt>{{ tr('VAT') }}</dt>
                             <dd>{{ money(quote.totals.tax) }}</dd>
                         </div>
                     </template>
                 </dl>
                 <p v-if="methods.processing" class="text-sm text-zinc-700" role="status">
-                    {{ text('Aggiornamento del totale…', 'Updating your total…') }}
+                    {{ tr('Updating your total…') }}
                 </p>
                 <Alert v-if="reviewError" tone="error">{{ reviewError }}</Alert>
                 <p v-if="missing" class="rounded-lg bg-zinc-50 px-3 py-2 text-sm">{{ missing }}</p>
                 <p v-if="signedIn && !verified" class="text-sm">
                     <Link :href="path('/verify-email')" class="font-semibold text-brand-800 hover:underline">{{
-                        text('Verifica il tuo indirizzo email', 'Verify your email address')
+                        tr('Verify your email address [2]')
                     }}</Link>
                 </p>
                 <form
@@ -396,7 +380,7 @@ function changeCountry(value: string | undefined) {
                             class="mt-0.5 shrink-0"
                             required
                         />
-                        {{ text('Confermo articoli, indirizzo e totale', 'I confirm the items, address and total') }}
+                        {{ tr('I confirm the items, address and total') }}
                     </label>
                     <Alert v-if="confirmation.hasErrors" tone="error">
                         {{ Object.values(confirmation.errors)[0] }}
@@ -407,10 +391,10 @@ function changeCountry(value: string | undefined) {
                         :disabled="confirmation.processing || (enhanced && !confirmation.confirm)"
                         >{{
                             confirmation.processing
-                                ? text('Invio in corso…', 'Placing order…')
+                                ? tr('Placing order…')
                                 : quotedPayment?.provider_id === 'payment-paypal'
-                                  ? text('Conferma e paga con PayPal', 'Confirm and pay with PayPal')
-                                  : text('Effettua ordine', 'Place order')
+                                  ? tr('Confirm and pay with PayPal')
+                                  : tr('Place order')
                         }}</Button
                     >
                 </form>
@@ -423,7 +407,7 @@ function changeCountry(value: string | undefined) {
                 <summary
                     class="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-zinc-900 [&::-webkit-details-marker]:hidden"
                 >
-                    {{ text('Quanto costa la consegna?', 'How much is shipping?') }}
+                    {{ tr('How much is shipping?') }}
                     <Icon name="chevron-down" size="sm" class="transition-transform group-open:rotate-180" />
                 </summary>
                 <form class="mt-4 grid gap-4" :action="path('/checkout')" method="get" @submit.prevent="updateTotal">
@@ -435,7 +419,7 @@ function changeCountry(value: string | undefined) {
                         v-else-if="countries.length"
                         id="checkout-country"
                         name="country"
-                        :label="text('Paese di consegna', 'Shipping country')"
+                        :label="tr('Shipping country')"
                         :options="destinations"
                         :model-value="methods.country"
                         :disabled="controlsDisabled"
@@ -444,7 +428,7 @@ function changeCountry(value: string | undefined) {
                     <MethodChoices
                         v-if="quote.shipping.length"
                         name="shipping"
-                        :label="text('Consegna', 'Shipping')"
+                        :label="tr('Shipping')"
                         :options="quote.shipping"
                         :currency="quote.currency"
                         :disabled="controlsDisabled"
@@ -453,10 +437,10 @@ function changeCountry(value: string | undefined) {
                         @update:model-value="changeMethod('shipping', $event)"
                     />
                     <div v-if="quote.payment.length" class="grid gap-2">
-                        <h3 class="font-medium text-zinc-900">{{ text('Pagamento', 'Payment') }}</h3>
+                        <h3 class="font-medium text-zinc-900">{{ tr('Payment') }}</h3>
                         <MethodChoices
                             name="payment"
-                            :label="text('Pagamento', 'Payment')"
+                            :label="tr('Payment')"
                             :options="quote.payment"
                             :currency="quote.currency"
                             :disabled="controlsDisabled"
@@ -470,7 +454,7 @@ function changeCountry(value: string | undefined) {
                         type="submit"
                         variant="secondary"
                         class="justify-self-start"
-                        >{{ text('Aggiorna totale', 'Update total') }}</Button
+                        >{{ tr('Update total') }}</Button
                     >
                 </form>
             </details>

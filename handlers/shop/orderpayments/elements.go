@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/checkout"
@@ -44,7 +45,7 @@ func (audience Audience) Session(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Revision == nil {
-		return web.Invalid("revision", shoplocale.Text(r, "Ricarica la pagina per pagare.", "Reload the page to pay."))
+		return web.Invalid("revision", lang.Get(r, "Reload the page to pay."))
 	}
 	if *input.Revision != order.StatusRevision || !attempt.CanStart(r, order) {
 		return web.JSON(checkout.ElementsSession{})
@@ -52,8 +53,7 @@ func (audience Audience) Session(r *web.Request) *web.Response {
 	session, err := checkout.OpenElementsSession(r, order, *attempt)
 	if err != nil {
 		r.Report(err)
-		return web.JSON(map[string]string{"message": shoplocale.Text(r,
-			"Il servizio di pagamento è temporaneamente indisponibile.", "The payment service is temporarily unavailable.")}).
+		return web.JSON(map[string]string{"message": lang.Get(r, "The payment service is temporarily unavailable.")}).
 			WithStatus(http.StatusServiceUnavailable)
 	}
 	if session.Pending {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -41,7 +42,7 @@ func SubmitDetailsForm(r *web.Request) *web.Response {
 			return web.Abort(http.StatusForbidden)
 		}
 		if view.SavedAddressID < 1 {
-			view.Errors.Add("address", shoplocale.Text(r, "Scegli un indirizzo dalla rubrica.", "Select a saved address."))
+			view.Errors.Add("address", lang.Get(r, "Select a saved address."))
 			return renderCheckout(r, &view)
 		}
 		shipping, err := checkout.AddressDetails(r, *customer, view.SavedAddressID)
@@ -61,7 +62,7 @@ func SubmitDetailsForm(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if pending {
-			view.Errors.Add("cart", shoplocale.Text(r, "Completa l’unione dei carrelli prima di proseguire.", "Finish merging the carts before continuing."))
+			view.Errors.Add("cart", lang.Get(r, "Finish merging the carts before continuing."))
 			return renderCheckout(r, &view)
 		}
 		if err := checkout.SaveDetails(r, currentOwner, view.Details, input.Revision); err != nil {

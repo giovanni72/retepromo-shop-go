@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { addressLabelError } from '../../composables/formValidation';
 import FormCheckbox from '../FormCheckbox.vue';
 import { useForm, usePage } from '@inertiajs/vue3';
@@ -7,11 +10,11 @@ import { computed, onMounted, ref } from 'vue';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import FormInput from '../FormInput.vue';
-import { useStoreLanguage } from '../../composables/storeLanguage';
 import AddressRemoval from './AddressRemoval.vue';
 import CustomerFields from './CustomerFields.vue';
 import type { CustomerFieldSettings } from '../../types/customer-fields';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     address: { id: number; revision: number; label: string; isDefault: boolean };
     values: Record<string, string>;
@@ -22,7 +25,6 @@ const props = defineProps<{
     draft?: { revision: number | null; label: string; isDefault: boolean };
 }>();
 
-const { text } = useStoreLanguage();
 const editing = props.address.id !== 0;
 const addressUrl = `${props.basePath}/${props.address.id}`;
 const initial = props.draft ?? props.address;
@@ -42,7 +44,7 @@ const deletion = useForm({ revision: props.address.revision });
 const page = usePage();
 const errors = computed(() => ({
     ...(props.csrfToken ? page.props.errors : {}),
-    ...(labelEdited.value ? { label: addressLabelError(form.label, text) } : {}),
+    ...(labelEdited.value ? { label: addressLabelError(form.label, tr) } : {}),
     ...form.errors,
 }));
 const enhanced = ref(false);
@@ -57,11 +59,7 @@ function save() {
 }
 
 function remove() {
-    if (
-        window.confirm(
-            text(`Rimuovere l’indirizzo «${props.address.label}»?`, `Remove the address “${props.address.label}”?`),
-        )
-    ) {
+    if (window.confirm(tr('Remove the address “:value0”?', { value0: props.address.label }))) {
         deletion.delete(addressUrl);
     }
 }
@@ -87,10 +85,10 @@ function remove() {
                 <FormInput
                     id="label"
                     name="label"
-                    :label="text('Nome dell’indirizzo', 'Address label')"
+                    :label="tr('Address label')"
                     :value="form.label"
                     :error="errors.label"
-                    :placeholder="text('Es. Casa o Ufficio', 'E.g. Home or Office')"
+                    :placeholder="tr('E.g. Home or Office')"
                     maxlength="80"
                     required
                     @input="changeLabel"
@@ -98,11 +96,11 @@ function remove() {
                 <CustomerFields v-model="form.values" v-bind="fieldSettings" name-scope="values" :errors="errors" />
                 <label class="flex w-fit items-center gap-2 text-sm text-zinc-900">
                     <FormCheckbox v-model="form.is_default" name="is_default" value="true" />
-                    {{ text('Usa come indirizzo predefinito', 'Use as default address') }}
+                    {{ tr('Use as default address') }}
                 </label>
                 <div v-if="!readOnly" class="flex flex-wrap items-center gap-4 pt-2">
                     <Button type="submit" :disabled="form.processing || deletion.processing">{{
-                        text('Salva indirizzo', 'Save address')
+                        tr('Save address')
                     }}</Button>
                     <Button
                         v-if="editing && !csrfToken"
@@ -110,7 +108,7 @@ function remove() {
                         :disabled="deletion.processing || form.processing"
                         @click="remove"
                     >
-                        {{ text('Rimuovi indirizzo', 'Remove address') }}
+                        {{ tr('Remove address') }}
                     </Button>
                 </div>
             </fieldset>

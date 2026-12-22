@@ -1,18 +1,22 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 
 import CatalogImage from '../../components/catalog/CatalogImage.vue';
 import type { Slide } from '../../components/catalog/StoreBanners.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ promotions: Slide[] }>();
-const { text, path, bannerPath } = useStoreLanguage();
+const { path, bannerPath } = useStoreLanguage();
 </script>
 
 <template>
-    <Head :title="text('Promozioni', 'Promotions')" />
+    <Head :title="tr('Promotions')" />
     <h1 class="store-display text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl">
-        {{ text('Promozioni', 'Promotions') }}
+        {{ tr('Promotions') }}
     </h1>
     <ul v-if="promotions.length" class="grid gap-5 md:grid-cols-2">
         <li v-for="promotion in promotions" :key="promotion.id">
@@ -34,15 +38,10 @@ const { text, path, bannerPath } = useStoreLanguage();
     </ul>
     <div v-else class="grid justify-items-start gap-4">
         <p class="text-zinc-600">
-            {{
-                text(
-                    'Al momento non ci sono promozioni pubblicate.',
-                    'There are no published promotions at the moment.',
-                )
-            }}
+            {{ tr('There are no published promotions at the moment.') }}
         </p>
         <Link :href="path('/products')" class="font-semibold text-brand-800 hover:underline">
-            {{ text('Sfoglia il catalogo', 'Browse the catalogue') }}
+            {{ tr('Browse the catalogue') }}
         </Link>
     </div>
 </template>

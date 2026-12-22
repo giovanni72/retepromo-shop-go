@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import FormCheckbox from '../FormCheckbox.vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
@@ -14,7 +17,8 @@ import type { CustomerFieldSettings, CustomerType } from '../../types/customer-f
 import { addressLines, billingLines, recipientFirst } from '../../composables/customerSummary';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 
-const { path, text } = useStoreLanguage();
+const tr = useInterfaceLanguage(messagesIT);
+const { path } = useStoreLanguage();
 
 type Scope = 'contact' | 'shipping' | 'billing';
 export type DetailsFields = Record<CustomerType, Record<Scope, CustomerFieldSettings>>;
@@ -54,10 +58,10 @@ const addressId = ref(props.detailsAddress ? String(props.detailsAddress) : '');
 const applyingAddress = ref(false);
 const addressError = ref('');
 const addressOptions = computed(() => [
-    { value: '', label: text('Scegli un indirizzo', 'Select an address') },
+    { value: '', label: tr('Select an address') },
     ...props.addresses.map((address) => ({
         value: String(address.id),
-        label: [address.label, address.street, address.city, address.is_default ? text('Predefinito', 'Default') : '']
+        label: [address.label, address.street, address.city, address.is_default ? tr('Default') : '']
             .filter(Boolean)
             .join(' · '),
     })),
@@ -126,17 +130,17 @@ const recap = computed(() => {
     const line = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' ');
     return [
         {
-            title: text('Contatti', 'Contact details'),
+            title: tr('Contact details'),
             lines: [line(contact.first_name, contact.last_name), contact.email, contact.account_phone],
         },
         {
-            title: text('Consegna', 'Delivery'),
+            title: tr('Delivery'),
             lines: [...addressLines(shipping), shipping.delivery_notes],
         },
         ...(billing && (props.details?.invoice_requested || props.details?.kind === 'business')
             ? [
                   {
-                      title: text('Fatturazione', 'Billing'),
+                      title: tr('Billing'),
                       lines: billingLines(billing),
                   },
               ]
@@ -184,10 +188,7 @@ async function applyAddress() {
         );
         form.clearErrors(...shippingErrors, 'contact.account_phone');
     } catch {
-        addressError.value = text(
-            'Impossibile caricare l’indirizzo. Riprova.',
-            'Unable to load the address. Try again.',
-        );
+        addressError.value = tr('Unable to load the address. Try again.');
     } finally {
         applyingAddress.value = false;
     }
@@ -214,17 +215,10 @@ function save() {
 
 <template>
     <section ref="root">
-        <Card :title="text('I tuoi dati', 'Your details')" icon="users">
+        <Card :title="tr('Your details')" icon="users">
             <p v-if="!signedIn && !saved" class="text-sm text-zinc-600">
-                {{
-                    text(
-                        'Non serve registrarsi. Hai già un account?',
-                        'No registration needed. Already have an account?',
-                    )
-                }}
-                <Link :href="path('/login')" class="font-medium text-brand-800 underline">{{
-                    text('Accedi', 'Sign in')
-                }}</Link>
+                {{ tr('No registration needed. Already have an account?') }}
+                <Link :href="path('/login')" class="font-medium text-brand-800 underline">{{ tr('Sign in') }}</Link>
             </p>
             <div v-if="saved && !editing" class="grid gap-4 text-sm sm:grid-cols-2">
                 <div v-for="section in recap" :key="section.title" class="grid content-start gap-0.5">
@@ -238,9 +232,7 @@ function save() {
                     class="w-fit cursor-pointer list-none rounded text-sm font-medium text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 [&::-webkit-details-marker]:hidden"
                     :class="{ 'mb-5': editing }"
                 >
-                    {{
-                        editing ? text('Annulla modifiche', 'Discard changes') : text('Modifica i dati', 'Edit details')
-                    }}
+                    {{ editing ? tr('Discard changes') : tr('Edit details') }}
                 </summary>
                 <form class="grid gap-6" :action="path('/checkout')" method="post" @submit.prevent="save">
                     <input type="hidden" name="_token" :value="csrfToken" />
@@ -256,11 +248,11 @@ function save() {
                     <div v-if="!signedIn" class="grid gap-1.5">
                         <SegmentedControl
                             name="kind"
-                            :label="text('Acquisti come', 'You are buying as')"
+                            :label="tr('You are buying as')"
                             :model-value="form.kind"
                             :options="[
-                                { value: 'private', label: text('Privato', 'Individual') },
-                                { value: 'business', label: text('Azienda', 'Business') },
+                                { value: 'private', label: tr('Individual') },
+                                { value: 'business', label: tr('Business') },
                             ]"
                             @update:model-value="form.kind = $event === 'business' ? 'business' : 'private'"
                         />
@@ -275,7 +267,7 @@ function save() {
                                     id="checkout-address-book"
                                     name="address_id"
                                     v-model="addressId"
-                                    :label="text('Indirizzi in rubrica', 'Saved addresses')"
+                                    :label="tr('Saved addresses')"
                                     :options="addressOptions"
                                     :disabled="applyingAddress || form.processing || busy"
                                 />
@@ -289,18 +281,14 @@ function save() {
                                 :disabled="(enhanced && !addressId) || applyingAddress || form.processing || busy"
                                 @click.prevent="applyAddress"
                             >
-                                {{
-                                    applyingAddress
-                                        ? text('Caricamento…', 'Loading…')
-                                        : text('Usa indirizzo', 'Use address')
-                                }}
+                                {{ applyingAddress ? tr('Loading…') : tr('Use address') }}
                             </Button>
                         </div>
                         <Link
                             :href="path('/account/addresses')"
                             class="w-fit text-sm font-medium text-brand-800 hover:underline"
                         >
-                            {{ text('Gestisci la rubrica', 'Manage saved addresses') }}
+                            {{ tr('Manage saved addresses') }}
                         </Link>
                         <p v-if="addressError || savedErrors?.address" role="alert" class="text-sm text-red-700">
                             {{ addressError || savedErrors?.address }}
@@ -308,7 +296,7 @@ function save() {
                     </div>
                     <fieldset class="grid gap-2 border-t border-zinc-100 pt-5">
                         <legend class="float-left pb-2 text-base font-semibold text-zinc-900">
-                            {{ text('Contatti', 'Contact details') }}
+                            {{ tr('Contact details') }}
                         </legend>
                         <CustomerFields
                             :model-value="form.contact"
@@ -320,7 +308,7 @@ function save() {
                     </fieldset>
                     <fieldset class="grid gap-2 border-t border-zinc-100 pt-5">
                         <legend class="float-left pb-2 text-base font-semibold text-zinc-900">
-                            {{ text('Indirizzo di consegna', 'Shipping address') }}
+                            {{ tr('Shipping address') }}
                         </legend>
                         <CustomerFields
                             v-model="form.shipping"
@@ -333,14 +321,14 @@ function save() {
                         v-if="form.kind === 'private'"
                         class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-zinc-200 px-4 py-3 text-sm font-medium text-zinc-900"
                         ><FormCheckbox v-model="form.invoice_requested" name="invoice_requested" value="true" />
-                        {{ text('Richiedo fattura', 'I need an invoice') }}</label
+                        {{ tr('I need an invoice') }}</label
                     >
                     <fieldset
                         v-if="form.invoice_requested || form.kind === 'business'"
                         class="grid gap-2 border-t border-zinc-100 pt-5"
                     >
                         <legend class="float-left pb-2 text-base font-semibold text-zinc-900">
-                            {{ text('Dati di fatturazione', 'Billing details') }}
+                            {{ tr('Billing details') }}
                         </legend>
                         <CheckoutBillingFields
                             v-model="form.billing"
@@ -360,11 +348,7 @@ function save() {
                             name="action"
                             value="continue"
                             :disabled="form.processing || applyingAddress || busy"
-                            >{{
-                                saved
-                                    ? text('Salva modifiche', 'Save changes')
-                                    : text('Continua con consegna e pagamento', 'Continue to shipping and payment')
-                            }}</Button
+                            >{{ saved ? tr('Save changes') : tr('Continue to shipping and payment') }}</Button
                         >
                         <Button
                             v-if="!enhanced"
@@ -374,7 +358,7 @@ function save() {
                             formnovalidate
                             variant="secondary"
                         >
-                            {{ text('Aggiorna campi', 'Update fields') }}
+                            {{ tr('Update fields') }}
                         </Button>
                     </div>
                 </form>

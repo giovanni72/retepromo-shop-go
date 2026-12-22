@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import Button from '../../../components/Button.vue';
@@ -20,6 +23,7 @@ import ModuleView from '../../../components/ModuleView.vue';
 import ModuleMount, { type ModuleExtension } from '../../../components/ModuleMount.vue';
 import ProductCards from '../../../components/catalog/ProductCards.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Totals = { net: number; tax: number; gross: number };
 type Offer = {
     original_net: number;
@@ -210,7 +214,7 @@ const taxDestinations = computed(() => {
     const names = new Intl.DisplayNames(locale.value, { type: 'region' });
     return [...new Set([props.defaultTaxCountry, ...props.taxCountries, props.tariff.country])].map((value) => ({
         value,
-        label: value ? (names.of(value) ?? value) : text('Aliquota base', 'Base tax rate'),
+        label: value ? (names.of(value) ?? value) : tr('Base tax rate'),
     }));
 });
 
@@ -247,13 +251,13 @@ function changeCountry(country: string | undefined) {
 
 const availability = computed(() => {
     if (props.axes.length && !variant.value) {
-        if (!props.variants.length) return text('Non disponibile', 'Unavailable');
-        if (props.product.available) return text('Seleziona una variante', 'Select a variant');
+        if (!props.variants.length) return tr('Unavailable');
+        if (props.product.available) return tr('Select a variant');
     }
-    if (!(variant.value?.available ?? props.product.available)) return text('Esaurito', 'Out of stock');
-    if (maximum.value === 0) return text('Non puoi aggiungere altri pezzi', 'No more pieces can be added');
-    if (maximum.value != null) return text(`Disponibili ${maximum.value}`, `Available ${maximum.value}`);
-    return text('Disponibile', 'In stock');
+    if (!(variant.value?.available ?? props.product.available)) return tr('Out of stock');
+    if (maximum.value === 0) return tr('No more pieces can be added');
+    if (maximum.value != null) return tr('Available :value0', { value0: maximum.value });
+    return tr('In stock');
 });
 const canAdd = computed(
     () => maximum.value !== 0 && (props.axes.length ? variant.value?.available : props.product.available),
@@ -356,22 +360,19 @@ function choosePhoto(event: MouseEvent, url: string) {
 }
 </script>
 <template>
-    <nav class="text-sm" :aria-label="text('Percorso', 'Breadcrumb')">
+    <nav class="text-sm" :aria-label="tr('Breadcrumb [2]')">
         <ol class="flex flex-wrap items-center gap-1.5 text-zinc-500">
             <li><Link :href="path('/')" class="hover:text-zinc-900">{{ text('Home', 'Home') }}</Link></li>
             <li aria-hidden="true">›</li>
             <li>
-                <Link :href="path('/products')" class="hover:text-zinc-900">{{ text('Prodotti', 'Products') }}</Link>
+                <Link :href="path('/products')" class="hover:text-zinc-900">{{ tr('Products') }}</Link>
             </li>
             <li aria-hidden="true">›</li>
             <li class="font-medium text-zinc-900" aria-current="page">{{ product.name }}</li>
         </ol>
     </nav>
     <div class="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
-        <section
-            class="grid min-w-0 gap-3 md:sticky md:top-32"
-            :aria-label="text('Galleria del prodotto', 'Product gallery')"
-        >
+        <section class="grid min-w-0 gap-3 md:sticky md:top-32" :aria-label="tr('Product gallery')">
             <div
                 class="relative grid aspect-square grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-3xl border border-zinc-200 bg-white p-4"
             >
@@ -385,7 +386,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                     fetchpriority="high"
                 />
                 <div v-else class="grid justify-items-center gap-2 text-sm text-zinc-500">
-                    <Icon name="image" />{{ text('Immagine non disponibile', 'Image unavailable') }}
+                    <Icon name="image" />{{ tr('Image unavailable') }}
                 </div>
                 <ProductBadges
                     :best-seller="product.best_seller"
@@ -398,7 +399,7 @@ function choosePhoto(event: MouseEvent, url: string) {
             <nav
                 v-if="photos.length > 1"
                 class="-m-1 flex gap-2 overflow-x-auto p-1"
-                :aria-label="text('Immagini prodotto', 'Product photos')"
+                :aria-label="tr('Product photos')"
             >
                 <a
                     v-for="(url, i) in photos"
@@ -407,7 +408,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                     class="flex w-16 shrink-0 flex-col items-center gap-1 rounded-xl sm:w-20"
                     :aria-label="
                         colorNames.get(url) ||
-                        text(`Mostra foto ${i + 1} di ${photos.length}`, `Show photo ${i + 1} of ${photos.length}`)
+                        tr('Show photo :value0 of :value1', { value0: i + 1, value1: photos.length })
                     "
                     :aria-current="url === photo ? 'true' : undefined"
                     @click="choosePhoto($event, url)"
@@ -452,7 +453,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                         {{ brand.name }}
                     </Link>
                     <span class="rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-600"
-                        >{{ text('Cod.', 'Code') }} {{ product.model }}</span
+                        >{{ tr('Code [2]') }} {{ product.model }}</span
                     >
                 </div>
                 <h1 class="store-display text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">
@@ -461,7 +462,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                 <p v-if="excerpt" class="text-sm leading-relaxed text-zinc-600">
                     {{ excerpt }}
                     <a href="#product-details" class="font-semibold whitespace-nowrap text-mare-600 hover:underline">{{
-                        text('Leggi tutto', 'Read more')
+                        tr('Read more')
                     }}</a>
                 </p>
             </header>
@@ -498,27 +499,25 @@ function choosePhoto(event: MouseEvent, url: string) {
                     v-if="taxDestinations.length > 1"
                     id="tax-destination"
                     name="country"
-                    :label="text('Paese per il calcolo IVA', 'Country for VAT')"
+                    :label="tr('Country for VAT')"
                     :options="taxDestinations"
                     :model-value="tariff.country"
                     @update:model-value="changeCountry"
                 />
                 <Button v-if="!enhanced" type="submit" variant="sabbia" class="justify-self-start">{{
-                    text('Aggiorna selezione', 'Update selection')
+                    tr('Update selection')
                 }}</Button>
             </form>
             <div class="grid gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 sm:p-5">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" aria-live="polite">
                     <p v-if="price !== undefined" class="text-xl font-semibold text-zinc-950 tabular-nums">
-                        <span v-if="axes.length && !variant" class="text-sm font-normal">{{
-                            text('Da ', 'From ')
-                        }}</span
+                        <span v-if="axes.length && !variant" class="text-sm font-normal">{{ tr('From ') }}</span
                         ><del v-if="original > price && !quantityUnit" class="mr-2 text-sm font-normal text-zinc-500"
                             ><PriceAmount
                                 :parts="priceParts(variant?.original_net ?? product.original_net, original)" /></del
                         ><PriceAmount :parts="priceParts(details.net, price)" />
                         <span v-if="!variant && product.from_quantity" class="text-sm font-normal">
-                            {{ text('per', 'for') }} {{ product.from_quantity }} {{ text('pz', 'pcs') }}
+                            {{ tr('for') }} {{ product.from_quantity }} {{ tr('pcs') }}
                         </span>
                     </p>
                     <p class="flex items-center gap-1.5 text-sm font-medium">
@@ -529,10 +528,10 @@ function choosePhoto(event: MouseEvent, url: string) {
                         />{{ availability }}
                     </p>
                     <p v-if="price !== undefined" class="basis-full text-xs text-zinc-600">
-                        {{ text(`IVA ${rate}%`, `VAT ${rate}%`) }}<span v-if="variant"> · SKU {{ variant.sku }}</span>
+                        {{ tr('VAT :value0%', { value0: rate }) }}<span v-if="variant"> · SKU {{ variant.sku }}</span>
                     </p>
                     <p v-if="quantityUnit" class="basis-full text-xs font-medium text-mare-800">
-                        {{ text('Prezzo unitario per quantità', 'Unit price for this quantity') }}
+                        {{ tr('Unit price for this quantity') }}
                     </p>
                 </div>
                 <form
@@ -563,14 +562,14 @@ function choosePhoto(event: MouseEvent, url: string) {
                             :variant="configuratorViews && configurator ? 'secondary' : 'primary'"
                             icon="cart"
                             :disabled="cartForm.processing"
-                            >{{ text('Aggiungi al carrello', 'Add to cart') }}</Button
+                            >{{ tr('Add to cart') }}</Button
                         >
                         <Button
                             v-if="quantityPricing && !enhanced"
                             type="submit"
                             variant="sabbia"
                             :formaction="path(productPath + '/price' + viewQuery(selection))"
-                            >{{ text('Aggiorna prezzo', 'Update price') }}</Button
+                            >{{ tr('Update price') }}</Button
                         >
                         <DocumentDownload
                             :endpoint="path(productPath + '/quote.pdf')"
@@ -585,7 +584,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                                 unit_gross: String(price),
                             }"
                         >
-                            {{ text('Preventivo PDF', 'Quote PDF') }}
+                            {{ tr('Quote PDF') }}
                         </DocumentDownload>
                     </PurchaseQuantity>
                 </form>
@@ -610,18 +609,18 @@ function choosePhoto(event: MouseEvent, url: string) {
         class="grid scroll-mt-32 gap-6 rounded-3xl border border-zinc-200 bg-white p-5 sm:p-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10"
     >
         <div v-if="product.description" class="grid content-start gap-3">
-            <h2 class="text-xl font-semibold text-zinc-950">{{ text('Descrizione', 'Description') }}</h2>
+            <h2 class="text-xl font-semibold text-zinc-950">{{ tr('Description') }}</h2>
             <RichContent :body="product.description" :rich="product.description_rich" />
         </div>
         <div class="grid content-start gap-3">
-            <h2 class="text-xl font-semibold text-zinc-950">{{ text('Scheda tecnica', 'Specifications') }}</h2>
+            <h2 class="text-xl font-semibold text-zinc-950">{{ tr('Specifications') }}</h2>
             <dl class="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 text-sm">
                 <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-2.5">
-                    <dt class="text-zinc-600">{{ text('Codice articolo', 'Item code') }}</dt>
+                    <dt class="text-zinc-600">{{ tr('Item code') }}</dt>
                     <dd class="font-medium break-words">{{ product.model }}</dd>
                 </div>
                 <div v-if="brand" class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-2.5">
-                    <dt class="text-zinc-600">{{ text('Produttore', 'Manufacturer') }}</dt>
+                    <dt class="text-zinc-600">{{ tr('Manufacturer') }}</dt>
                     <dd class="font-medium break-words">{{ brand.name }}</dd>
                 </div>
                 <div
@@ -696,7 +695,7 @@ function choosePhoto(event: MouseEvent, url: string) {
     />
 
     <section v-if="related.length" class="grid gap-3">
-        <h2 class="text-xl font-semibold text-zinc-900">{{ text('Prodotti correlati', 'Related products') }}</h2>
+        <h2 class="text-xl font-semibold text-zinc-900">{{ tr('Related products') }}</h2>
         <ProductCards :cards="related" :country="tariff.country" />
     </section>
 </template>

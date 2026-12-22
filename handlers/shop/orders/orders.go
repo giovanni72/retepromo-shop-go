@@ -6,6 +6,7 @@ import (
 	"app/handlers/shop/orderpayments"
 	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 	"net/url"
 
@@ -13,7 +14,6 @@ import (
 	"app/services"
 	"app/support/cart"
 	"app/support/checkout"
-	"app/support/shoplocale"
 )
 
 func Store(r *web.Request) *web.Response {
@@ -25,11 +25,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !input.Confirm {
-		return web.Invalid("confirm", shoplocale.Text(r, "Conferma di voler effettuare l’ordine.", "Confirm that you want to place the order."))
+		return web.Invalid("confirm", lang.Get(r, "Confirm that you want to place the order."))
 	}
 	review, err := crypt.Decrypt[checkout.Review](r, input.ReviewToken)
 	if err != nil {
-		return web.Invalid("review", shoplocale.Text(r, "Ricalcola il preventivo prima di confermare.", "Update the total before confirming the order."))
+		return web.Invalid("review", lang.Get(r, "Update the total before confirming the order."))
 	}
 	if review.CustomerID != models.CurrentCustomer(r).ID {
 		return web.Abort(404)

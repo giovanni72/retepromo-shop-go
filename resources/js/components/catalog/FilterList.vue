@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { Link } from '@inertiajs/vue3';
 import { computed, onMounted, ref, useTemplateRef } from 'vue';
 
 import Icon from '../Icon.vue';
-import { useStoreLanguage } from '../../composables/storeLanguage';
 import type { TaxonomyChoice } from '../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     items: TaxonomyChoice[];
     selected: string;
@@ -17,7 +20,6 @@ const props = defineProps<{
     navigate?: boolean;
 }>();
 const emit = defineEmits<{ select: [slug: string] }>();
-const { text } = useStoreLanguage();
 
 const enhanced = ref(false);
 const term = ref('');
@@ -27,9 +29,7 @@ const choices = computed(() => {
     const known = !props.selected || props.items.some((item) => item.slug === props.selected);
     return [
         { slug: '', name: props.emptyLabel, depth: 0 },
-        ...(known
-            ? []
-            : [{ slug: props.selected, name: text('Selezione non disponibile', 'Unavailable selection'), depth: 0 }]),
+        ...(known ? [] : [{ slug: props.selected, name: tr('Unavailable selection'), depth: 0 }]),
         ...props.items,
     ].filter((item) => !needle || fold(item.name).includes(needle));
 });
@@ -78,6 +78,6 @@ function choose(event: MouseEvent, slug: string) {
         </li>
     </ul>
     <p v-if="!choices.length" class="text-sm text-zinc-600" role="status">
-        {{ text('Nessun risultato.', 'No results.') }}
+        {{ tr('No results.') }}
     </p>
 </template>

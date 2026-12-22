@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/shop.json';
+
 import { computed } from 'vue';
 import ProductThumbnail from '../ProductThumbnail.vue';
 import { groupCartLines, variantDescription, type CartPrint } from '../../types/cart';
@@ -6,6 +9,7 @@ import { minorMoney } from '../../types/catalog';
 import type { OrderSnapshot } from '../../types/orders';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = withDefaults(defineProps<{ snapshot: OrderSnapshot; lineIds?: number[] | null; amounts?: boolean }>(), {
     amounts: true,
 });
@@ -43,15 +47,11 @@ function mergePrints(prints: CartPrint[]) {
                 <div class="min-w-0 grow">
                     <p class="font-semibold wrap-anywhere text-zinc-900">{{ productName(group.first) }}</p>
                     <p class="text-sm text-zinc-600">
-                        {{ group.code }} · {{ group.quantity }} {{ text('pz', 'pcs') }}
+                        {{ group.code }} · {{ group.quantity }} {{ tr('pcs') }}
                         <template v-if="group.unit !== null">
                             · {{ money(group.unit) }}
-                            {{
-                                group.first.configuration_id
-                                    ? text('in media al pezzo', 'average per piece')
-                                    : text('al pezzo', 'per piece')
-                            }}
-                            <span v-if="!amounts" class="price-tax">{{ text('IVA inclusa', 'including VAT') }}</span>
+                            {{ group.first.configuration_id ? tr('average per piece') : tr('per piece') }}
+                            <span v-if="!amounts" class="price-tax">{{ tr('including VAT') }}</span>
                         </template>
                     </p>
                 </div>
@@ -67,10 +67,10 @@ function mergePrints(prints: CartPrint[]) {
                     class="order-line hidden rounded-t-lg bg-zinc-50 py-2 text-xs font-medium text-zinc-600 sm:grid"
                     aria-hidden="true"
                 >
-                    <span>{{ text('Variante', 'Variant') }}</span>
-                    <span v-if="amounts" class="text-right">{{ text('Prezzo base', 'Base price') }}</span>
-                    <span class="text-right">{{ text('Quantità', 'Quantity') }}</span>
-                    <span v-if="amounts" class="text-right">{{ text('Totale', 'Total') }}</span>
+                    <span>{{ tr('Variant') }}</span>
+                    <span v-if="amounts" class="text-right">{{ tr('Base price') }}</span>
+                    <span class="text-right">{{ tr('Quantity') }}</span>
+                    <span v-if="amounts" class="text-right">{{ tr('Total') }}</span>
                 </div>
                 <ul v-if="group.listed" class="divide-y divide-zinc-100 sm:border-t sm:border-zinc-200">
                     <li
@@ -81,13 +81,11 @@ function mergePrints(prints: CartPrint[]) {
                     >
                         <div class="min-w-0 wrap-anywhere" :class="{ 'max-sm:col-span-3': amounts }">
                             <p class="font-medium text-zinc-900">
-                                {{ variantDescription(line, locale) || text('Articolo singolo', 'Single item') }}
+                                {{ variantDescription(line, locale) || tr('Single item') }}
                             </p>
                             <p class="text-xs text-zinc-600">
                                 {{ line.code }}
-                                <template v-if="lineIds?.[index]">
-                                    · {{ text('Riga', 'Line') }} #{{ lineIds[index] }}</template
-                                >
+                                <template v-if="lineIds?.[index]"> · {{ tr('Line') }} #{{ lineIds[index] }}</template>
                                 <template v-if="amounts && line.rate_name">
                                     · {{ line.rate_name }} {{ money(line.totals.tax) }}
                                 </template>
@@ -95,16 +93,14 @@ function mergePrints(prints: CartPrint[]) {
                             <p v-if="line.issue" class="text-red-700">{{ line.issue }}</p>
                         </div>
                         <span v-if="amounts" class="text-zinc-600 tabular-nums sm:text-right">
-                            <span class="sr-only">{{ text('Prezzo base', 'Base price') }}&nbsp;</span
-                            >{{ money(line.unit_cents) }}
+                            <span class="sr-only">{{ tr('Base price') }}&nbsp;</span>{{ money(line.unit_cents) }}
                         </span>
                         <span class="text-center font-medium tabular-nums sm:text-right">
-                            <span class="sr-only">{{ text('Quantità', 'Quantity') }}&nbsp;</span>{{ line.quantity }}
-                            {{ text('pz', 'pcs') }}
+                            <span class="sr-only">{{ tr('Quantity') }}&nbsp;</span>{{ line.quantity }}
+                            {{ tr('pcs') }}
                         </span>
                         <span v-if="amounts" class="text-right font-medium tabular-nums">
-                            <span class="sr-only">{{ text('Totale', 'Total') }}&nbsp;</span
-                            >{{ money(line.totals.gross) }}
+                            <span class="sr-only">{{ tr('Total') }}&nbsp;</span>{{ money(line.totals.gross) }}
                         </span>
                     </li>
                 </ul>
@@ -114,12 +110,7 @@ function mergePrints(prints: CartPrint[]) {
                     :class="{ 'border-t border-zinc-200': group.listed }"
                 >
                     <p class="text-xs font-medium text-zinc-600">
-                        {{
-                            text(
-                                'Lavorazioni su tutti i pezzi, incluse nel totale',
-                                'Printing on all pieces, included in the total',
-                            )
-                        }}
+                        {{ tr('Printing on all pieces, included in the total') }}
                     </p>
                     <div
                         v-for="print in group.prints"

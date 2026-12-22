@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -172,9 +173,9 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if updated == 0 {
-		return web.Invalid("revision", "I tuoi dati sono cambiati. Ricarica la pagina prima di riprovare.")
+		return web.Invalid("revision", lang.Get(r, "Your data has changed. Reload the page before retrying."))
 	}
-	inertia.Flash(r, "toast", "Dati del profilo salvati.")
+	inertia.Flash(r, "toast", lang.Get(r, "Profile data saved."))
 	return shoplocale.Redirect(r, "dashboard")
 }
 

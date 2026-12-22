@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/shop.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 
 import AuthCard from '../../../components/AuthCard.vue';
@@ -7,21 +10,17 @@ import Button from '../../../components/Button.vue';
 import FormInput from '../../../components/FormInput.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ csrfToken: string; codeLength: number }>();
-const { path, text } = useStoreLanguage();
+const { path } = useStoreLanguage();
 </script>
 
 <template>
-    <Head :title="text('Recupero con codice', 'Recovery with a code')" />
+    <Head :title="tr('Recovery with a code')" />
     <AuthCard
         icon="settings"
-        :title="text('Recupero con codice', 'Recovery with a code')"
-        :description="
-            text(
-                'Usa il codice monouso che ti ha fornito il negozio. È valido per 30 minuti.',
-                'Use the one-time code provided by the store. It is valid for 30 minutes.',
-            )
-        "
+        :title="tr('Recovery with a code')"
+        :description="tr('Use the one-time code provided by the store. It is valid for 30 minutes.')"
     >
         <AuthForm
             :action="path('/account/reset')"
@@ -33,7 +32,7 @@ const { path, text } = useStoreLanguage();
             <FormInput
                 id="customer-reset-code"
                 name="token"
-                :label="text('Codice di recupero', 'Recovery code')"
+                :label="tr('Recovery code')"
                 type="password"
                 autocomplete="off"
                 autocapitalize="none"
@@ -46,10 +45,10 @@ const { path, text } = useStoreLanguage();
             <FormInput
                 id="password"
                 name="password"
-                :label="text('Nuova password', 'New password')"
+                :label="tr('New password')"
                 type="password"
                 autocomplete="new-password"
-                :hint="text('Usa almeno 12 caratteri.', 'Use at least 12 characters.')"
+                :hint="tr('Use at least 12 characters.')"
                 :error="errors.password"
                 minlength="12"
                 required
@@ -57,19 +56,19 @@ const { path, text } = useStoreLanguage();
             <FormInput
                 id="password_confirmation"
                 name="password_confirmation"
-                :label="text('Conferma nuova password', 'Confirm new password')"
+                :label="tr('Confirm new password')"
                 type="password"
                 autocomplete="new-password"
                 minlength="12"
                 required
             />
             <Button type="submit" class="min-h-11 w-full" :disabled="processing" :aria-busy="processing">
-                {{ text('Salva nuova password', 'Save new password') }}
+                {{ tr('Save new password') }}
             </Button>
         </AuthForm>
         <template #links>
             <Link :href="path('/forgot-password')" class="hover:underline">
-                {{ text('Torna al recupero via email', 'Back to email recovery') }}
+                {{ tr('Back to email recovery') }}
             </Link>
         </template>
     </AuthCard>
