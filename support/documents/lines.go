@@ -2,6 +2,7 @@ package documents
 
 import (
 	"app/internal/shopdoc"
+	texts "app/resources/translations"
 	"app/support/cart"
 	"app/support/coupons"
 	"app/support/fiscal"
@@ -14,6 +15,12 @@ import (
 
 func Lines(ctx context.Context, title, currency string, lines []cart.Line, totals cart.Totals) shopdoc.Document {
 	d := shopdoc.Document{Title: title, Currency: currency, English: shoplocale.Current(ctx) == "en", Net: totals.Net, Tax: totals.Tax, Gross: totals.Gross}
+	d.Labels = map[string]string{}
+	for _, key := range []string{"Description", "Qty", "Gross", "Net", "Total", "Discount already applied", "VAT included", "VAT excluded", "VAT", "Unit incl. VAT", "Unit excl. VAT", "Printing and setup", "Printing", "Setup"} {
+		if s := texts.From(ctx)["storefront"][key]; s != "" {
+			d.Labels[key] = s
+		}
+	}
 	images := map[string][]byte{}
 	for _, l := range lines {
 		name := l.Name
@@ -28,10 +35,10 @@ func Lines(ctx context.Context, title, currency string, lines []cart.Line, total
 			}
 			parts = append(parts, value)
 		}
-		parts = append(parts, fmt.Sprintf("%s %g%%", shoplocale.Text(ctx, "IVA", "VAT"), float64(l.BasisPoints)/100))
-		unitLabel := shoplocale.Text(ctx, "Unitario IVA inclusa", "Unit incl. VAT")
+		parts = append(parts, fmt.Sprintf("%s %g%%", d.Text("IVA", "VAT"), float64(l.BasisPoints)/100))
+		unitLabel := d.Text("Unitario IVA inclusa", "Unit incl. VAT")
 		if l.PriceMode == fiscal.Exclusive {
-			unitLabel = shoplocale.Text(ctx, "Unitario IVA esclusa", "Unit excl. VAT")
+			unitLabel = d.Text("Unitario IVA esclusa", "Unit excl. VAT")
 		}
 		parts = append(parts, unitLabel+" "+d.Amount(l.UnitCents))
 		if l.Discount > 0 {
@@ -48,12 +55,12 @@ func Lines(ctx context.Context, title, currency string, lines []cart.Line, total
 		for _, p := range l.Prints {
 			detail := strings.TrimSpace(p.Position + " · " + p.Technique + " " + p.Format)
 			if p.SetupGross == nil {
-				d.Rows = append(d.Rows, shopdoc.Row{Name: shoplocale.Text(ctx, "Stampa e impianto", "Printing and setup"), Detail: detail, Gross: p.Gross})
+				d.Rows = append(d.Rows, shopdoc.Row{Name: d.Text("Stampa e impianto", "Printing and setup"), Detail: detail, Gross: p.Gross})
 				continue
 			}
-			d.Rows = append(d.Rows, shopdoc.Row{Name: shoplocale.Text(ctx, "Stampa", "Printing"), Detail: detail, Gross: p.Gross - *p.SetupGross})
+			d.Rows = append(d.Rows, shopdoc.Row{Name: d.Text("Stampa", "Printing"), Detail: detail, Gross: p.Gross - *p.SetupGross})
 			if *p.SetupGross > 0 {
-				d.Rows = append(d.Rows, shopdoc.Row{Name: shoplocale.Text(ctx, "Impianto", "Setup"), Detail: detail, Gross: *p.SetupGross})
+				d.Rows = append(d.Rows, shopdoc.Row{Name: d.Text("Impianto", "Setup"), Detail: detail, Gross: *p.SetupGross})
 			}
 		}
 	}
@@ -64,17 +71,10 @@ func AddCoupon(d *shopdoc.Document, c *coupons.Applied, mode string) {
 	if c == nil {
 		return
 	}
-	tax := "IVA inclusa"
+	tax := d.Text("IVA inclusa", "VAT included")
 	if mode == fiscal.Exclusive {
-		tax = "IVA esclusa"
+		tax = d.Text("IVA esclusa", "VAT excluded")
 	}
-	title := "Sconto già applicato"
-	if d.English {
-		title = "Discount already applied"
-		tax = "VAT included"
-		if mode == fiscal.Exclusive {
-			tax = "VAT excluded"
-		}
-	}
+	title := d.Text("Sconto già applicato", "Discount already applied")
 	d.Notes = append(d.Notes, fmt.Sprintf("Coupon %s · %s %s %s (%s)", c.Code, title, d.Currency, d.Amount(c.Discount), tax))
 }

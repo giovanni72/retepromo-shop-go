@@ -1,6 +1,7 @@
 package emailsettings
 
 import (
+	"app/support/shoplocale"
 	"context"
 	"crypto/rand"
 	_ "embed"
@@ -120,8 +121,8 @@ func Index(r *web.Request) *web.Response {
 	if validTemplate(filter.Template) {
 		kind = filter.Template
 	}
-	if filter.Locale == "en" {
-		locale = "en"
+	if validLanguage(r, filter.Locale) {
+		locale = filter.Locale
 	}
 	design, err := mails.LoadSettings(r)
 	if err != nil {
@@ -182,13 +183,13 @@ func sample(ctx context.Context, kind, locale string, layout mails.Layout) mail.
 	en := locale == "en"
 	switch kind {
 	case "verification":
-		return (mails.CustomerVerification{Layout: layout, URL: link, English: en}).Build(ctx)
+		return (mails.CustomerVerification{Layout: layout, URL: link, Locale: locale, English: en}).Build(ctx)
 	case "activation":
 		return (mails.CustomerActivation{Layout: layout, URL: link, Locale: locale}).Build(ctx)
 	case "reset":
-		return (mails.CustomerPasswordReset{Layout: layout, URL: link, English: en}).Build(ctx)
+		return (mails.CustomerPasswordReset{Layout: layout, URL: link, Locale: locale, English: en}).Build(ctx)
 	case "admin_reset":
-		return (mails.AdminPasswordReset{Layout: layout, URL: link, English: en}).Build(ctx)
+		return (mails.AdminPasswordReset{Layout: layout, URL: link, Locale: locale, English: en}).Build(ctx)
 	case "mockup":
 		if en {
 			return layout.Action(ctx, locale, "Order mockup ORD-2026-1001", "Review the print files within 7 days.", "View mockup", link, "")
@@ -219,4 +220,9 @@ func sample(ctx context.Context, kind, locale string, layout mails.Layout) mail.
 			TrackingCode: "DEMO123", TrackingCarrier: "Corriere demo", TrackingURL: "https://example.test/DEMO123",
 			GrossCents: summary.GrossCents, Currency: summary.Currency, Summary: &summary}).Build(ctx)
 	}
+}
+
+func validLanguage(ctx context.Context, code string) bool {
+	l, err := shoplocale.Load(ctx)
+	return err == nil && l.Selectable(code)
 }

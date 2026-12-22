@@ -9,12 +9,13 @@ import (
 type AdminPasswordReset struct {
 	Layout  Layout `json:"-"`
 	URL     string
+	Locale  string `json:",omitempty"`
 	English bool
 }
 
 func (m AdminPasswordReset) Build(ctx context.Context) mail.Message {
-	locale := "it"
-	if m.English {
+	locale := mailLocale(m.Locale)
+	if m.Locale == "" && m.English {
 		locale = "en"
 	}
 	ctx = m.Layout.localizedContext(ctx, locale)

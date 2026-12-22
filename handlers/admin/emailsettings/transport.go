@@ -143,8 +143,8 @@ func SendTest(r *web.Request) *web.Response {
 	if !validTemplate(input.Template) {
 		invalid.Add("template", lang.Get(r, "Choose a test model."))
 	}
-	if input.Locale != "it" && input.Locale != "en" {
-		invalid.Add("locale", lang.Get(r, "Choose Italian or English."))
+	if !validLanguage(r, input.Locale) {
+		invalid.Add("locale", lang.Get(r, "Choose an enabled language."))
 	}
 	if !smtpTestKey.MatchString(input.Key) {
 		invalid.Add("key", lang.Get(r, "Reload the page and try again."))

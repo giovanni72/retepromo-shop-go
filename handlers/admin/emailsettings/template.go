@@ -133,7 +133,7 @@ func (Preview) Store(r *web.Request) *web.Response {
 	if err := i.validate(); err != nil {
 		return web.Fail(err)
 	}
-	if !validTemplate(i.Kind) || (i.Locale != "it" && i.Locale != "en") {
+	if !validTemplate(i.Kind) || (!validLanguage(r, i.Locale)) {
 		return web.Invalid("kind", lang.Get(r, "Choose a message and language available."))
 	}
 	if i.LogoMediaID != nil && !adminaccess.Current(r).Has(adminaccess.MediaRead) {

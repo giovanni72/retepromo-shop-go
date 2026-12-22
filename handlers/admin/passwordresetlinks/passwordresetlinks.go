@@ -51,6 +51,6 @@ func queueResetEmail(ctx context.Context, user *models.User, link string) error 
 	if err != nil {
 		return err
 	}
-	message := mails.AdminPasswordReset{Layout: layout, URL: link, English: user.AdminLocale == "en"}
+	message := mails.AdminPasswordReset{Layout: layout, URL: link, Locale: user.AdminLocale, English: user.AdminLocale == "en"}
 	return mail.To(mail.Address{Name: user.Name, Email: user.Email}).Queue(ctx, message)
 }

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useRegistry } from '../../composables/storeLanguage';
+const { codes, languageNames } = useRegistry();
+const languages = codes.map((value) => ({ value, label: languageNames[value] }));
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -326,15 +329,7 @@ function restore() {
                     :label="tr('Message')"
                     :options="templates.map((t) => ({ value: t.kind, label: t.label }))"
                 />
-                <FormSelect
-                    id="design-language"
-                    v-model="locale"
-                    :label="tr('Language')"
-                    :options="[
-                        { value: 'it', label: 'Italiano' },
-                        { value: 'en', label: 'Inglese' },
-                    ]"
-                />
+                <FormSelect id="design-language" v-model="locale" :label="tr('Language')" :options="languages" />
                 <div class="flex gap-1">
                     <Button
                         :variant="mobile ? 'secondary' : 'primary'"

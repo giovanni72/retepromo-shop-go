@@ -43,5 +43,5 @@ func queueResetEmail(ctx context.Context, user *models.Customer, link string) er
 	if err != nil {
 		return err
 	}
-	return mail.To(user).Queue(ctx, mails.CustomerPasswordReset{Layout: layout, URL: link, English: shoplocale.Current(ctx) == "en"})
+	return mail.To(user).Queue(ctx, mails.CustomerPasswordReset{Layout: layout, URL: link, Locale: shoplocale.Current(ctx), English: shoplocale.Current(ctx) == "en"})
 }

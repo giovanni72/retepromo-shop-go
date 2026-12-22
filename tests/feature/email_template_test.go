@@ -144,7 +144,7 @@ func TestAllEmailPreviewsUseSameStoreLayout(t *testing.T) {
 	design.Name = "Stampa Alfa"
 	design.Contact = "stampa@example.test"
 	for _, kind := range types {
-		for _, locale := range []string{"it", "en"} {
+		for _, locale := range []string{"it", "en", "fr", "de", "es"} {
 			body := map[string]any{"revision": 0, "kind": kind["kind"], "locale": locale, "design": design}
 			preview := admin.PostJSON(path+"/template/preview", body).AssertOK().JSON[map[string]string]()
 			html := emailLayoutMarkup(preview["html"])

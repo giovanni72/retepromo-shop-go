@@ -2,7 +2,7 @@ package mails
 
 import (
 	texts "app/resources/translations"
-	"app/resources/translations/locales"
+	"app/support/shoplocale"
 	"bytes"
 	"context"
 	_ "embed"
@@ -179,7 +179,7 @@ func (l Layout) order(ctx context.Context, c content, reference, detail, trackin
 }
 
 func mailLocale(locale string) string {
-	if locales.Known(locale) {
+	if shoplocale.Known(locale) {
 		return locale
 	}
 	return "it"
@@ -190,9 +190,13 @@ func mailContext(ctx context.Context, locale string) context.Context {
 }
 
 func (l Layout) localizedContext(ctx context.Context, locale string) context.Context {
-	return texts.With(mailContext(ctx, locale), l.phrases)
+	return texts.With(shoplocale.Recorded(ctx, l.languages, locale), l.phrases)
 }
+
 func mailText(ctx context.Context, key string) string {
+	if v := texts.From(ctx)[shoplocale.Current(ctx)][key]; v != "" {
+		return v
+	}
 	if v := texts.From(ctx)[lang.Locale(ctx)][key]; v != "" {
 		return v
 	}

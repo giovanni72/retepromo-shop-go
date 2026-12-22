@@ -74,6 +74,6 @@ func SendLink(r *web.Request, customer *models.Customer) error {
 		if err != nil {
 			return err
 		}
-		return mail.To(customer).Queue(ctx, mails.CustomerVerification{Layout: layout, URL: link, English: shoplocale.Current(ctx) == "en"})
+		return mail.To(customer).Queue(ctx, mails.CustomerVerification{Layout: layout, URL: link, Locale: shoplocale.Current(ctx), English: shoplocale.Current(ctx) == "en"})
 	})
 }

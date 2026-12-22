@@ -2,6 +2,7 @@ package mails
 
 import (
 	texts "app/resources/translations"
+	"app/support/shoplocale"
 	"context"
 	"strconv"
 	"strings"
@@ -59,7 +60,8 @@ func LoadSettings(ctx context.Context) (TemplateSettings, error) {
 }
 
 type Layout struct {
-	phrases texts.Overrides
+	phrases   texts.Overrides
+	languages shoplocale.Languages
 	Design
 	TestNotice string
 	Logo       []byte
@@ -79,7 +81,11 @@ func (s TemplateSettings) Layout(ctx context.Context) (Layout, error) {
 	if err != nil {
 		return Layout{}, err
 	}
-	l := Layout{Design: s.Design.V, phrases: texts.Overrides{}}
+	languages, err := shoplocale.Load(ctx)
+	if err != nil {
+		return Layout{}, err
+	}
+	l := Layout{languages: languages, Design: s.Design.V, phrases: texts.Overrides{}}
 	rows, err := db.Select[texts.Edition](ctx, `SELECT DISTINCT ON(locale) area,locale,revision,phrases FROM translation_revisions WHERE area='emails' ORDER BY locale,revision DESC`)
 	if err != nil {
 		return Layout{}, err

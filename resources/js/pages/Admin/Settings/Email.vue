@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useRegistry } from '../../../composables/storeLanguage';
+const { codes, languageNames } = useRegistry();
+const languages = codes.map((value) => ({ value, label: languageNames[value] }));
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminSettings.json';
 
@@ -78,10 +81,6 @@ const tabs = [
     { id: 'template', label: tr('Graphical Template') },
     { id: 'preview', label: tr('Previews') },
     { id: 'log', label: tr('Register sends') },
-];
-const languages = [
-    { value: 'it', label: 'Italiano' },
-    { value: 'en', label: tr('English') },
 ];
 const labels: Record<State | Outcome, string> = {
     accepted: 'Accettata dal server',

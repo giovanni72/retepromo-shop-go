@@ -92,10 +92,17 @@ type requestLanguage struct {
 
 func With(ctx context.Context, languages Languages, path string) context.Context {
 	prefix, _ := Split(path)
-	code := languages.Locale(prefix)
+	return Recorded(ctx, languages, languages.Locale(prefix))
+}
+
+// Recorded preserves a historical language even after it was removed from navigation.
+func Recorded(ctx context.Context, languages Languages, code string) context.Context {
+	if !Known(code) {
+		code = "it"
+	}
 	fallback := code
 	if Dynamic(code) {
-		fallback = languages.Definitions()[code].Fallback
+		fallback = Base(languages.Definitions()[code].Fallback)
 	}
 	return context.WithValue(lang.WithLocale(ctx, fallback), localeKey{}, requestLanguage{languages: languages, code: code})
 }

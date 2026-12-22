@@ -3,10 +3,12 @@ package orderdocuments
 import (
 	"app/internal/shopdoc"
 	"app/models"
+	texts "app/resources/translations"
 	"app/support/checkout"
 	"app/support/documents"
 	"app/support/shoplocale"
 	"fmt"
+
 	"go.laravel.com/web"
 	"strings"
 )
@@ -71,7 +73,23 @@ func (a access) PDF(r *web.Request) *web.Response {
 			return web.Abort(409)
 		}
 	}
-	d := documents.Lines(r, shoplocale.Text(r, "Ordine", "Order"), snapshot.Currency, snapshot.Lines, snapshot.Totals)
+	code := snapshot.ConfirmedLocale
+	if code == "" {
+		code = snapshot.Locale
+	}
+	if shoplocale.Known(code) {
+		languages, err := shoplocale.Load(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		phrases, err := texts.Load(r, code, "storefront")
+		if err != nil {
+			return web.Fail(err)
+		}
+		ctx := shoplocale.Recorded(r.Context(), languages, code)
+		r = r.WithContext(texts.With(ctx, phrases))
+	}
+	d := documents.Lines(r, texts.Get(r, "Order"), snapshot.Currency, snapshot.Lines, snapshot.Totals)
 	d.Reference = fmt.Sprintf("%s  ·  Rev. %d  ·  %s", order.Reference, rev, order.CreatedAt.Format("02/01/2006"))
 	address := snapshot.Address
 	recipient := strings.TrimSpace(address["recipient_first_name"] + " " + address["recipient_last_name"])
@@ -84,9 +102,9 @@ func (a access) PDF(r *web.Request) *web.Response {
 		d.Recipient += " · " + delivery
 	}
 	for i, o := range []checkout.Option{snapshot.Shipping, snapshot.Payment} {
-		label := shoplocale.Text(r, "Spedizione", "Shipping")
+		label := texts.Get(r, "Shipping")
 		if i == 1 {
-			label = shoplocale.Text(r, "Pagamento", "Payment")
+			label = texts.Get(r, "Payment method")
 		}
 		name := o.Name
 		if d.English && o.NameEN != "" {

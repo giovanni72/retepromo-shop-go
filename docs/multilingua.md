@@ -178,3 +178,9 @@ L’importo in centesimi resta intero anche oltre il limite di precisione JavaSc
 Il profilo permette di salvare la lingua preferita per l'accesso diretto. I percorsi di ritorno del checkout hanno precedenza. Le etichette dei campi cliente sono nel dizionario shop. In Traduzioni → Voci si gestiscono nomi e istruzioni di consegna e pagamento e nomi degli stati con i permessi delle rispettive sezioni. La migrazione 155 conserva i valori precedenti.
 
 La conferma registra confirmed_locale. Il campo locale conserva la convenzione precedente per le notifiche in italiano principale. Il controllo del preventivo confronta i valori originali dei testi variabili insieme a prezzi e quantità. Il test TestEnglishCheckoutKeepsGuestCartAndPaymentReturn verifica carrello condiviso, ritiro e prodotto francesi, conferma in inglese, isolamento tra browser e ritorno dal pagamento simulato.
+
+### Fase 20 — Email e documenti commerciali
+
+Le impostazioni delle notifiche, le anteprime e le prove SMTP accettano le lingue del registro. La migrazione 156 estende il codice senza riscrivere i messaggi in coda. Verifica e recupero password portano la lingua esplicita e leggono ancora English dai payload precedenti. Le frasi pubblicate in emails hanno precedenza. La grafica resta quella configurata.
+
+Il PDF ordine usa la lingua registrata anche dopo la disattivazione. I PDF di preventivo e carrello usano il contesto della richiesta. Le etichette sono in storefront. Restano separati i documenti fiscali prodotti da servizi esterni e i testi liberi. Audit con anteprime dei modelli nelle cinque lingue integrate, test di coda, notifiche e importi PDF. La disponibilità delle frasi dipende dalla copertura del dizionario.

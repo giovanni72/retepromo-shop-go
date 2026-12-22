@@ -12,6 +12,7 @@ import (
 )
 
 type Document struct {
+	Labels                                                map[string]string `json:",omitempty"`
 	Store, Contact, Title, Reference, Recipient, Currency string
 	English                                               bool
 	Logo                                                  []byte
@@ -25,7 +26,10 @@ type Row struct {
 	Gross                  int64
 }
 
-func (d Document) text(it, en string) string {
+func (d Document) Text(it, en string) string {
+	if s := d.Labels[strings.TrimSpace(en)]; s != "" {
+		return s + strings.TrimPrefix(en, strings.TrimSpace(en))
+	}
 	if d.English {
 		return en
 	}
@@ -37,7 +41,7 @@ func (d Document) Amount(cents int64) string {
 		sign = "-"
 		cents = -cents
 	}
-	return fmt.Sprintf("%s%d%s%02d", sign, cents/100, d.text(",", "."), cents%100)
+	return fmt.Sprintf("%s%d%s%02d", sign, cents/100, d.Text(",", "."), cents%100)
 }
 
 func clean(s string) string {
@@ -127,9 +131,9 @@ func (d Document) PDF() ([]byte, error) {
 		p.Rect(16, y, 178, 10, "F")
 		p.SetTextColor(15, 79, 77)
 		p.SetFont("Go", "B", 9)
-		cell(19, y+2.5, 100, d.text("Descrizione", "Description"), false)
-		cell(124, y+2.5, 19, d.text("Qtà", "Qty"), true)
-		cell(144, y+2.5, 47, d.text("Lordo ", "Gross ")+d.Currency, true)
+		cell(19, y+2.5, 100, d.Text("Descrizione", "Description"), false)
+		cell(124, y+2.5, 19, d.Text("Qtà", "Qty"), true)
+		cell(144, y+2.5, 47, d.Text("Lordo ", "Gross ")+d.Currency, true)
 		y += 13
 	}
 	if y > 237 {
@@ -186,7 +190,7 @@ func (d Document) PDF() ([]byte, error) {
 	for _, v := range []struct {
 		label  string
 		amount int64
-	}{{d.text("Imponibile", "Net"), d.Net}, {d.text("IVA", "VAT"), d.Tax}} {
+	}{{d.Text("Imponibile", "Net"), d.Net}, {d.Text("IVA", "VAT"), d.Tax}} {
 		cell(101, y, 40, v.label, false)
 		cell(143, y, 48, d.Amount(v.amount), true)
 		y += 7
@@ -195,7 +199,7 @@ func (d Document) PDF() ([]byte, error) {
 	p.Rect(98, y, 96, 12, "F")
 	p.SetFont("Go", "B", 11)
 	p.SetTextColor(255, 255, 255)
-	cell(101, y+3, 40, d.text("Totale ", "Total ")+d.Currency, false)
+	cell(101, y+3, 40, d.Text("Totale ", "Total ")+d.Currency, false)
 	cell(142, y+3, 49, d.Amount(d.Gross), true)
 	y += 18
 	p.SetFont("Go", "", 9)

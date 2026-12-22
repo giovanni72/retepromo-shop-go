@@ -1679,6 +1679,8 @@
     "resources/js/pages/errorText.ts"
   ],
   "Choose an enabled language.": [
+    "handlers/admin/emailsettings/settings.go",
+    "handlers/admin/emailsettings/transport.go",
     "handlers/shop/customers/profile.go"
   ],
   "Choose an image": [
@@ -2745,7 +2747,8 @@
     "resources/js/pages/Admin/Taxes/EntryForm.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue",
-    "resources/js/pages/Shop/Products/Show.vue"
+    "resources/js/pages/Shop/Products/Show.vue",
+    "support/documents/lines.go"
   ],
   "Description for the customer (optional)": [
     "modules/product-configurator/ui/OrderMockup.vue"
@@ -2839,6 +2842,9 @@
   ],
   "Discount (%)": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
+  ],
+  "Discount already applied": [
+    "support/documents/lines.go"
   ],
   "Discount codes that can be used by customers at checkout.": [
     "resources/js/pages/Admin/Coupons/Index.vue"
@@ -3155,7 +3161,6 @@
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/SEO.vue",
-    "resources/js/pages/Admin/Settings/Email.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue",
     "resources/js/pages/Admin/Setup.vue",
@@ -3741,6 +3746,9 @@
   ],
   "Grey numbers show how many pieces are in stock.": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
+  ],
+  "Gross": [
+    "support/documents/lines.go"
   ],
   "Group": [
     "resources/js/components/orders/OrderParties.vue",
@@ -5241,6 +5249,9 @@
   "Need help? Contact us": [
     "resources/js/components/errors/ErrorShop.vue"
   ],
+  "Net": [
+    "support/documents/lines.go"
+  ],
   "Network Integrity Check": [
     "resources/js/pages/Admin/Shops.vue"
   ],
@@ -6357,7 +6368,6 @@
     "resources/js/components/admin/PayPalSettings.vue"
   ],
   "Payment": [
-    "handlers/orderdocuments/pdf.go",
     "mails/order_summary.go",
     "resources/js/components/orders/OrderList.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
@@ -6384,6 +6394,9 @@
   ],
   "Payment for your order %s was confirmed.": [
     "mails/order_receipt.go"
+  ],
+  "Payment method": [
+    "handlers/orderdocuments/pdf.go"
   ],
   "Payment methods offered at checkout.": [
     "resources/js/pages/Admin/Checkout/MethodDirectory.vue"
@@ -7011,7 +7024,8 @@
   ],
   "Qty": [
     "resources/js/components/cart/MiniCart.vue",
-    "resources/js/components/cart/PendingGuestCart.vue"
+    "resources/js/components/cart/PendingGuestCart.vue",
+    "support/documents/lines.go"
   ],
   "Quantities by colour and size": [
     "modules/product-configurator/ui/QuantityTable.vue"
@@ -9650,7 +9664,8 @@
     "resources/js/components/orders/OrderTotals.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Shop/Cart/Checkout.vue",
-    "resources/js/pages/Shop/Cart/Index.vue"
+    "resources/js/pages/Shop/Cart/Index.vue",
+    "support/documents/lines.go"
   ],
   "Total [2]": [
     "resources/js/components/admin/ShopOffer.vue",
@@ -10207,6 +10222,9 @@
   ],
   "VAT classes": [
     "resources/js/pages/Admin/Catalog/Import.vue"
+  ],
+  "VAT excluded": [
+    "support/documents/lines.go"
   ],
   "VAT included": [
     "resources/js/components/cart/MiniCart.vue",
@@ -10973,7 +10991,8 @@
     "resources/js/components/orders/OrderTotals.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Shop/Cart/Checkout.vue",
-    "resources/js/pages/Shop/Cart/Index.vue"
+    "resources/js/pages/Shop/Cart/Index.vue",
+    "support/documents/lines.go"
   ],
   "adminOrders.tracking_code": [
     "resources/js/components/orders/OrderStatusDialog.vue",
@@ -11111,7 +11130,8 @@
     "resources/js/components/orders/OrderTotals.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Shop/Cart/Checkout.vue",
-    "resources/js/pages/Shop/Cart/Index.vue"
+    "resources/js/pages/Shop/Cart/Index.vue",
+    "support/documents/lines.go"
   ],
   "adminPanel.tracking_code": [
     "resources/js/components/orders/OrderStatusDialog.vue",
@@ -11247,8 +11267,6 @@
     "handlers/admin/catalogreferences/editor.go",
     "handlers/admin/customerdirectory/list.go",
     "handlers/admin/emailsettings/notifications.go",
-    "handlers/admin/emailsettings/settings.go",
-    "handlers/admin/emailsettings/template.go",
     "handlers/admin/emailsettings/transport.go",
     "handlers/admin/informationpages/editor.go",
     "handlers/admin/informationpages/pages.go",
@@ -11274,7 +11292,6 @@
     "resources/js/components/FormFile.vue",
     "resources/js/components/ModuleView.vue",
     "resources/js/components/StorePopups.vue",
-    "resources/js/components/admin/EmailTemplate.vue",
     "resources/js/components/cart/MiniCart.vue",
     "resources/js/components/cart/PendingGuestCart.vue",
     "resources/js/components/catalog/CatalogPager.vue",
@@ -11290,7 +11307,6 @@
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Orders/StatusEditor.vue",
     "resources/js/pages/Admin/SEO.vue",
-    "resources/js/pages/Admin/Settings/Email.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
@@ -11448,9 +11464,6 @@
   ],
   "it": [
     "handlers/admin/emailsettings/notifications.go",
-    "handlers/admin/emailsettings/settings.go",
-    "handlers/admin/emailsettings/template.go",
-    "handlers/admin/emailsettings/transport.go",
     "handlers/admin/informationpages/editor.go",
     "handlers/admin/informationpages/picker.go",
     "handlers/admin/seo/seo.go",
@@ -11463,15 +11476,12 @@
     "handlers/shop/informationpages/pages.go",
     "handlers/shop/popupviews/views.go",
     "handlers/shop/products/products.go",
-    "mails/admin_password_reset.go",
-    "mails/customer_auth.go",
     "mails/layout.go",
     "mails/shop_invitation.go",
     "modules/product-configurator/pilot.ts",
     "resources/js/components/FormFile.vue",
     "resources/js/components/LanguageRegistry.vue",
     "resources/js/components/ModuleMount.vue",
-    "resources/js/components/admin/EmailTemplate.vue",
     "resources/js/composables/adminLanguage.ts",
     "resources/js/composables/interfaceLanguage.ts",
     "resources/js/composables/storeLanguage.ts",
@@ -11482,7 +11492,6 @@
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Orders/StatusEditor.vue",
     "resources/js/pages/Admin/SEO.vue",
-    "resources/js/pages/Admin/Settings/Email.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",

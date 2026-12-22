@@ -1191,9 +1191,11 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000153_catalog_texts",
 		"2026_12_22_000154_content_texts",
 		"2026_12_22_000155_customer_languages",
+		"2026_12_22_000156_email_languages",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+ALTER TABLE shop_checkout_settings DROP CONSTRAINT shop_checkout_settings_notification_locale_check, ALTER COLUMN notification_locale TYPE varchar(2), ADD CHECK(notification_locale IN ('it','en'));
 ALTER TABLE customers DROP COLUMN preferred_locale;
 ALTER TABLE shop_checkout_methods DROP COLUMN localized_text;
 ALTER TABLE shop_order_statuses DROP COLUMN localized_text;

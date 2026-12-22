@@ -42,8 +42,8 @@ func Update(r *web.Request) *web.Response {
 	if input.Revision == nil || *input.Revision < 0 {
 		invalid.Add("revision", lang.Get(r, "Reload the settings and try again."))
 	}
-	if input.Locale != "it" && input.Locale != "en" {
-		invalid.Add("locale", lang.Get(r, "Choose Italian or English."))
+	if !validLanguage(r, input.Locale) {
+		invalid.Add("locale", lang.Get(r, "Choose an enabled language."))
 	}
 	recipients, valid := notificationRecipients(input.Recipients)
 	if !valid {
