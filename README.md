@@ -2,6 +2,8 @@
 
 ## Retepromo Go SaaS
 
+[Multilingua IT/EN, inventario e collaudo](docs/multilingua.md)
+
 Il negozio esistente può gestire altri negozi dal pannello del proprietario.
 Ogni dominio o sottodominio riceve un database nuovo e un setup indipendente.
 La [guida ai negozi](docs/negozi.md) descrive il setup assistito, la consegna
