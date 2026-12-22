@@ -31,12 +31,31 @@ if [[ -n "${CONFIGURATOR_PILOT_DIR:-}" ]]; then
     node tests/configurator-pilot.mjs "$CONFIGURATOR_PILOT_DIR"
     shasum -a 256 -c "$w/host.sha" --quiet
 fi
+# Rolldown creates random asset handles in virtual sources even on identical builds.
+asset_fingerprints() {
+    python3 - <<'PYTHON'
+import hashlib
+from pathlib import Path
+import re
+
+for root in ('public/build', 'bootstrap/ssr'):
+    for path in sorted(Path(root).rglob('*')):
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if path.suffix == '.map':
+            data = re.sub(rb'"export default import\.meta\.ROLLDOWN_FILE_URL_[A-Za-z0-9_$-]{22}"',
+                          b'"export default import.meta.ROLLDOWN_FILE_URL"', data)
+        print(hashlib.sha256(data).hexdigest(), path)
+PYTHON
+}
+
 if [[ -d "$original/modules/product-configurator" ]]; then
-    find public/build bootstrap/ssr -type f -exec shasum -a 256 {} + | LC_ALL=C sort > "$w/base.sha"
+    asset_fingerprints > "$w/base.sha"
     mkdir -p modules
     cp -R "$original/modules/product-configurator" modules/
     npm run build:ssr > "$w/comparison.log" 2>&1 || { tail -13 "$w/comparison.log"; exit 1; }
-    find public/build bootstrap/ssr -type f -exec shasum -a 256 {} + | LC_ALL=C sort > "$w/comparison.sha"
+    asset_fingerprints > "$w/comparison.sha"
     diff -q "$w/base.sha" "$w/comparison.sha"
 fi
 echo 'Base without configurator OK'

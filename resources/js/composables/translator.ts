@@ -3,10 +3,7 @@ const bilingual: Record<string, string> = pairs;
 import common from '../../translations/common.json' with { type: 'json' };
 
 import type { StoreLocale } from './storeLanguage';
-import fr from '../../translations/locales/fr.json' with { type: 'json' };
-import de from '../../translations/locales/de.json' with { type: 'json' };
-import es from '../../translations/locales/es.json' with { type: 'json' };
-const extra: Partial<Record<StoreLocale, Record<string, string>>> = { fr, de, es };
+import { phrase as builtin } from './bundledPhrases.ts';
 type Locale = 'it' | 'en';
 type Phrase = string | (Record<Locale, string> & { id?: string });
 import plurals from '../../translations/locales/plurals.json' with { type: 'json' };
@@ -40,14 +37,14 @@ export function translator<A extends Dictionary>(
     function text(key: string, values: Parameters | string = {}): string {
         if (typeof values === 'string') {
             if (bilingual[values] === key) {
-                const translated = overrides?.()?.[values] ?? extra[locale()]?.[values];
+                const translated = overrides?.()?.[values] ?? builtin(locale(), values);
                 if (typeof translated === 'string') return translated;
             }
             return base() === 'en' ? values : key;
         }
         const entry = line(key);
         const id = typeof entry === 'object' && 'id' in entry && entry.id ? entry.id : key;
-        const custom = overrides?.()?.[id] ?? extra[locale()]?.[id];
+        const custom = overrides?.()?.[id] ?? builtin(locale(), id);
         if (typeof custom === 'string') return interpolate(custom, values);
         if (typeof entry === 'object') {
             const phrase = entry[base()];

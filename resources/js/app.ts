@@ -3,6 +3,7 @@ import { installRecovery, pageFailure } from './recovery';
 import { createInertiaApp } from '@inertiajs/vue3';
 
 import type { DefineComponent } from 'vue';
+import { preparePhrases } from './composables/pagePhrases';
 import { prepareGuide } from './composables/guideCatalog';
 import PublicLayout from './layouts/PublicLayout.vue';
 
@@ -32,6 +33,14 @@ void createInertiaApp({
         const needsGuide = name === 'Admin/ShopGuide' || name === 'Admin/Dashboard' || (admin && props?.firstSteps);
         const [component] = await Promise.all([
             load(),
+            preparePhrases(
+                props?.adminLocale ?? props?.storeLocale ?? 'it',
+                name.startsWith('Admin/') || !!props?.adminLocale,
+            ),
+            props?.storeLocale &&
+                props.adminLocale &&
+                props.storeLocale !== props.adminLocale &&
+                preparePhrases(props.storeLocale, false),
             admin && prepareAdminLayout(),
             needsGuide && prepareGuide(props?.adminLocale ?? 'it', props?.languageFallback),
         ]);
