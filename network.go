@@ -279,7 +279,7 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 		Handover: func(ctx context.Context, s shops.Store) (string, error) {
 			return adminaccess.IssueHandover(admin.Context(ctx), s.Email, s.AssistedOwnerID)
 		},
-		Start: proc.start, Prepare: proc.prepare, Available: proc.online.Load, ChildStats: proc.stats,
+		Matches: proc.matches, Start: proc.start, Prepare: proc.prepare, Available: proc.online.Load, ChildStats: proc.stats,
 	}, nil
 }
 

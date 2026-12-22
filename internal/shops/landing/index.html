@@ -143,6 +143,15 @@
         <a class="more" href="#demo">{{.Text.proposal}} <span aria-hidden="true">↓</span></a>
     </div>
     <div class="modules">
+        {{range .Offers}}
+        <article>
+            <h3>{{.Name}}</h3>
+            <p><strong>{{.Monthly}}{{if and .Monthly .Annual}} · {{end}}{{.Annual}}</strong></p>
+            {{if .Description}}
+            <p>{{.Description}}</p>
+            {{end}}
+        </article>
+        {{end}}
         <h3>{{.Text.baseTitle}}</h3>
         <p>{{.Text.baseBody}}</p>
         <h3>{{.Text.modulesTitle}}</h3>

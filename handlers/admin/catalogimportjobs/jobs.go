@@ -6,6 +6,7 @@ import (
 
 	"app/jobs"
 	"app/models"
+	"app/services"
 	"app/support/catalogimport"
 )
 
@@ -77,7 +78,7 @@ func Show(r *web.Request) *web.Response {
 			}
 		}
 	}
-	return inertia.Render("Admin/Catalog/ImportJob", inertia.Props{"job": job, "items": page.WithQueryString(),
+	return inertia.Render("Admin/Catalog/ImportJob", inertia.Props{"resumeBlocked": catalogimport.IsKoala(job) && services.From(r).Managed && !services.From(r).Koala.ModuleEnabled(), "job": job, "items": page.WithQueryString(),
 		"totals": totals, "mediaTotals": mediaTotals, "itemMedia": itemMedia}).
 		WithHeader("Cache-Control", "no-store")
 }
@@ -96,6 +97,15 @@ func Update(r *web.Request) *web.Response {
 	}
 	if input.Generation == nil || *input.Generation < 0 || input.Paused == nil {
 		return web.Invalid("generation", "Ricarica il lotto prima di riprovare.")
+	}
+	if svc := services.From(r); !*input.Paused && svc.Managed && !svc.Koala.ModuleEnabled() {
+		job, err := catalogimport.VisibleJobs(r, models.CurrentUser(r).ID).Find[catalogimport.Job](r, id)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if catalogimport.IsKoala(job) {
+			return web.Invalid("generation", "Le importazioni Koala non sono abilitate nel contratto.")
+		}
 	}
 	if err := catalogimport.SetPaused(r, models.CurrentUser(r), id, *input.Generation, *input.Paused); err != nil {
 		return web.Fail(err)

@@ -53,10 +53,17 @@ type HistoryPage struct {
 	Before  int64          `json:"before"`
 }
 
-func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store, task string) error {
+func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store, task string, history []ContractRecord) error {
 	_, err := conn.Exec(ctx, `WITH created AS (
- INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id,assisted_secret,stripe_credentials,previous_keys,storefront,contract,created_at,delivered_at,hold,assignment_generation,paypal_credentials)
- VALUES($1,$2,$3,$4,$5,$6,$10,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING id,domain,modules,hold,assignment_generation
+ INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id,assisted_secret,stripe_credentials,previous_keys,storefront,contract,created_at,delivered_at,hold,assignment_generation,paypal_credentials,module_revision)
+ VALUES($1,$2,$3,$4,$5,$6,$10,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id,domain,modules,hold,assignment_generation
+ ), contract_log AS (
+ INSERT INTO public.managed_contract_history(shop_id,recorded_at,contract)
+ SELECT id,at,contract FROM created CROSS JOIN LATERAL (
+ SELECT at,contract FROM jsonb_to_recordset(coalesce($22::jsonb,'[]')) AS h(at timestamptz, contract jsonb)
+ WHERE NOT EXISTS(SELECT FROM public.managed_contract_history old WHERE old.shop_id=created.id AND old.recorded_at=h.at AND old.contract=h.contract)
+ UNION ALL SELECT now(),$15 WHERE coalesce(($15::jsonb->>'version')::bigint,0)>0 AND (coalesce(jsonb_array_length($22::jsonb),0)=0 OR (created.hold='' AND EXISTS(SELECT FROM public.managed_contract_history old WHERE old.shop_id=created.id)))
+ ) records ORDER BY at
  ), held AS (INSERT INTO public.managed_operations(operation,shop_id,generation,actor) SELECT hold,id,assignment_generation,0 FROM created WHERE hold<>''
  ), assigned AS (INSERT INTO public.managed_module_history(shop_id,actor,added,removed)
  SELECT id,coalesce((SELECT actor FROM public.managed_provisioning WHERE token_hash=$11),0),modules,'{}' FROM created WHERE cardinality(modules)>0),
@@ -64,7 +71,7 @@ func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store, task st
  SELECT domain,coalesce((SELECT actor FROM public.managed_provisioning WHERE token_hash=$11),0),'Negozio creato',array_to_string(modules,', ') FROM created)
  INSERT INTO public.managed_shop_history(shop_id,domain,release,target,outcome,report)
  SELECT id,domain,$7,$8,'created',$9 FROM created`,
-		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database, s.assistedSecret, task, s.stripe, s.previousKeys, s.Storefront, s.Contract, s.CreatedAt, s.DeliveredAt, s.hold, s.Generation, s.paypal)
+		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database, s.assistedSecret, task, s.stripe, s.previousKeys, s.Storefront, s.Contract, s.CreatedAt, s.DeliveredAt, s.hold, s.Generation, s.paypal, s.Revision, history)
 	return err
 }
 

@@ -146,7 +146,7 @@ func (n *Network) advance(ctx context.Context, m Move) error {
 			}
 			q.Store.Modules = src.Created.Modules
 			dest, err := call(b, "capacity")
-			if err != nil || !compatibleMove(src, dest) {
+			if err != nil || !compatibleMove(src, dest) || (src.Created.Contract.Subscription != nil || src.Created.Contract.Pending != nil) && (n.remotePlansDisabled || src.PlanProtocol != planProtocol || dest.PlanProtocol != planProtocol) {
 				return ErrCapacity
 			}
 			if !n.gateway.Assigned(m.Domain, m.Source) {
@@ -340,6 +340,9 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	if !n.FleetEnabled() || e != nil || n.reserved(d) {
 		return result, ErrDomain
 	}
+	if s.Contract.Subscription == nil && hasBundle(s.Modules) {
+		return result, ErrPlanMinimum
+	}
 	s.Domain = d
 	if want == "" {
 		want = "auto"
@@ -366,6 +369,7 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	if e != nil {
 		return result, e
 	}
+
 	if !n.gateway.Assigned(d, "") {
 		return result, ErrTaken
 	}
@@ -376,11 +380,45 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	if e != nil {
 		return result, e
 	}
+	if s.Contract.Subscription != nil && id != "local" {
+		if n.remotePlansDisabled {
+			return result, ErrNode
+		}
+		state, err := node.Call(ctx, Command{Action: "state", Domain: d}, nil, nil)
+		if err != nil || state.PlanProtocol != planProtocol || state.Known {
+			return result, ErrNode
+		}
+	}
 	_, e = c.Exec(ctx, "INSERT INTO public.managed_placements(domain,node_id) VALUES($1,$2)", d, id)
 	if e != nil {
 		return result, ErrTaken
 	}
-	res, e := node.Call(ctx, Command{Action: "create", Store: s, Assistance: assistance, Actor: actor}, nil, nil)
+	var res Reply
+	if s.Contract.Subscription != nil && id != "local" {
+		s.Contract.Operation = rand.Text()
+		res, e = node.Call(ctx, Command{Action: "plan-create", PlanRelease: n.release, Store: s, Actor: actor, Assistance: assistance}, nil, nil)
+		if e != nil {
+			read, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			state, readErr := node.Call(read, Command{Action: "inspect", Domain: d}, nil, nil)
+			if readErr != nil || state.PlanProtocol != planProtocol || state.Created.Domain != d || state.Created.Contract.Operation != s.Contract.Operation {
+				return result, ErrNode
+			}
+			// The node committed the creation. Finish routing even if the
+			// original request expired, without replaying it or returning a code.
+			ctx = read
+			res = Reply{Created: state.Created}
+			e = nil
+			result.Invitation = "Negozio registrato. Genera un nuovo accesso dalla scheda del negozio."
+		}
+		if res.Created.Contract.Operation != s.Contract.Operation {
+			return result, ErrNode
+		}
+	} else if s.Contract.Subscription != nil {
+		res.Created, res.Code, e = n.Create(ctx, s, assistance)
+	} else {
+		res, e = node.Call(ctx, Command{Action: "create", Store: s, Assistance: assistance, Actor: actor}, nil, nil)
+	}
 	if e != nil {
 		return result, e
 	}
@@ -390,6 +428,10 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	res.Created.NodeID = id
 	result.Store = &res.Created
 	result.State = "completed"
+	n.Record(d, actor, "Negozio assegnato", id)
+	if res.Code == "" && result.Invitation != "" {
+		return result, nil
+	}
 	if assistance != nil {
 		result.InitialPassword = res.Code
 	} else if s.SendInvite {
@@ -397,7 +439,6 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	} else {
 		result.Code = res.Code
 	}
-	n.Record(d, actor, "Negozio assegnato", id)
 	return result, nil
 }
 

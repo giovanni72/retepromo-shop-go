@@ -19,6 +19,7 @@ import {
 import type { Page } from '../../../types/catalog';
 
 const props = defineProps<{
+    resumeBlocked?: boolean;
     job: ImportJob;
     items: Page<ImportItem>;
     totals: Record<ItemState, number>;
@@ -38,6 +39,8 @@ const mediaStates: Record<MediaState, string> = {
     failed: 'Errori',
 };
 const pauseMessages: Record<string, string> = {
+    product_limit:
+        'Limite prodotti raggiunto. Libera un posto o aumenta la quota e riprendi questo lotto. La riga in attesa è stata conservata.',
     pricing: 'Le impostazioni fiscali del lotto sono cambiate.',
     permission: 'L’operatore che ha avviato il lotto ha perso l’accesso all’importazione.',
     source: 'La sorgente è cambiata. Ripristina la configurazione usata per il lotto.',
@@ -82,6 +85,7 @@ function changeState(paused: boolean) {
             >
                 Sospendi
             </Button>
+            <span v-else-if="resumeBlocked && job.state === 'paused'">Importazioni Koala disabilitate</span>
             <Button
                 v-else-if="job.state === 'paused'"
                 :disabled="form.processing"

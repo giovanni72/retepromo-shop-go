@@ -42,4 +42,4 @@ for id in "${containers[@]}"; do
  for i in {1..60}; do if docker exec "$id" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi; sleep 0.5; done
 done
 go test -count=1 -run '^TestTransferNodes$' -v .
-go test -count=1 -run '^(TestAlertTransitions|TestRegistryVault)$' -v ./internal/shops
+PLAN_TEST_POSTGRES="$NETWORK_SOURCE_URL" go test -count=1 -run '^(TestPlanRegistry|TestAlertTransitions|TestRegistryVault)$' -v ./internal/shops

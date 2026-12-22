@@ -127,7 +127,7 @@ func (n *Network) Enqueue(ctx context.Context, s Store, a *Assistance, actor int
 	if err = n.reserve(domain, actor, key); err != nil {
 		return "", err
 	}
-	_, err = n.registry.Exec(ctx, `INSERT INTO public.managed_provisioning(token_hash,domain,actor,state) VALUES($1,$2,$3,'queued')`, key, domain, actor)
+	_, err = n.registry.Exec(ctx, `INSERT INTO public.managed_provisioning(token_hash,domain,actor,state,agreed_contract) VALUES($1,$2,$3,'queued',$4)`, key, domain, actor, s.Contract)
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if err != nil || n.life.Err() != nil {

@@ -16,6 +16,7 @@ import (
 	"app/services"
 	"app/support/adminaccess"
 	"app/support/adminsetup"
+	"app/support/catalog"
 	"app/support/media"
 	"app/support/shoplocale"
 	"app/support/storecontent"
@@ -119,6 +120,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("token", adminaccess.Text(r, "Il codice di configurazione non è valido.", "The setup code is invalid."))
 	case errors.Is(err, adminsetup.ErrEmail):
 		return web.Invalid("email", adminaccess.Text(r, "Esiste già un account con questo indirizzo email.", "An account already uses this email address."))
+	case catalog.Constraint(err) == "shop_limit_products":
+		return web.Invalid("demo", adminaccess.Text(r, "Il catalogo dimostrativo supera il limite prodotti. Prosegui senza dati dimostrativi.", "The sample catalog exceeds your product limit. Continue without sample data."))
 	case errors.Is(err, adminsetup.ErrDemoCatalog):
 		return web.Invalid("demo", adminaccess.Text(r, "Il catalogo dimostrativo richiede un catalogo vuoto.", "The demo catalogue requires an empty catalogue."))
 	case err != nil:

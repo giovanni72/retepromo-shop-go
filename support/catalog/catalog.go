@@ -84,6 +84,8 @@ func Invalid(field, message string) error {
 	return &web.InputError{Fields: invalid}
 }
 
+const ProductLimitMessage = "Limite prodotti del piano raggiunto. Elimina una scheda o richiedi più spazio per il catalogo."
+
 func Constraint(err error) string {
 	if failure, ok := errors.AsType[*pgconn.PgError](err); ok {
 		return failure.ConstraintName

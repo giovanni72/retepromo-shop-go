@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { planVersion } from '../../composables/shopNetwork';
 import { computed } from 'vue';
 import { groupByNode, nodeIssues, type ShopEntry, type ShopTab, type ShopView } from '../../composables/shopNetwork';
 import type { NodeInfo } from './NetworkNodes.vue';
@@ -22,6 +23,14 @@ const props = defineProps<{
 const emit = defineEmits<{ view: [tab: ShopTab]; shop: [domain: string]; node: [id: string]; reload: [] }>();
 const filter = defineModel<string>('filter', { default: '' });
 
+const versions = computed(
+    () =>
+        new Map(
+            props.entries
+                .filter((e) => planVersion(e))
+                .map((e) => [planVersion(e), e.plan + ' · rev. ' + planVersion(e).split(':')[2]]),
+        ),
+);
 const filtering = computed(() => props.visible.length !== props.entries.length);
 const groups = computed(() =>
     groupByNode(props.visible, props.nodes).filter((group) => !filtering.value || group.entries.length),
@@ -84,6 +93,11 @@ function move(event: KeyboardEvent) {
                 <option value="">Tutti gli stati</option>
                 <option value="attention">Richiedono attenzione</option>
                 <option value="errors">Con errori</option>
+                <option value="trial">In prova</option>
+                <option value="renewal">Cambio al rinnovo</option>
+                <option value="excess">Limiti superati</option>
+                <option value="anomaly">Anomalie abbonamento</option>
+                <option v-for="[key, label] in versions" :key="key" :value="key">{{ label }}</option>
                 <option value="due">Contratti in scadenza</option>
                 <option v-for="status in statuses" :key="status" :value="'status:' + status">{{ status }}</option>
             </select>

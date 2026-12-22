@@ -60,7 +60,7 @@ func (Modules) Store(r *web.Request) *web.Response {
 		}
 	}
 	shop, err := svc.Network.ChangeCentralModules(r, f.Domain, f.Reference, shops.ModuleChange{Add: f.Modules, Remove: f.Remove, Revision: f.Revision, Stripe: f.Stripe, PayPal: f.PayPal, Actor: models.CurrentUser(r).ID})
-	for _, known := range []error{shops.ErrHandover, shops.ErrRevision, shops.ErrStripe, shops.ErrPayPal, shops.ErrPayments, shops.ErrCarts, shops.ErrImports} {
+	for _, known := range []error{shops.ErrPlanMinimum, shops.ErrOrders, shops.ErrPlanRuntime, shops.ErrSubscriptionModules, shops.ErrRevision, shops.ErrImports, shops.ErrPayments, shops.ErrCarts, shops.ErrStripe, shops.ErrPayPal, shops.ErrHandover} {
 		if errors.Is(err, known) {
 			return web.Invalid("modules", known.Error())
 		}

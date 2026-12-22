@@ -166,6 +166,9 @@ func Store(r *web.Request) *web.Response {
 		}
 		return e
 	})
+	if errors.Is(err, catalogimport.ErrProductLimit) {
+		return web.Invalid("id", catalogimport.ErrProductLimit.Error())
+	}
 	if errors.Is(err, catalogimport.ErrTaxClassMatch) {
 		return web.Invalid("tax_class_id", p.TaxClass.ImportWarning())
 	}

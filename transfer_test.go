@@ -36,7 +36,7 @@ func TestTransferNodes(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	load := moveLoad{make(chan struct{}, loadCount), make(chan struct{})}
+	load := moveLoad{entered: make(chan struct{}, loadCount), release: make(chan struct{})}
 	var roots []string
 	var configs []*config.Env
 	start := func(side string) *shops.Network {
@@ -160,7 +160,7 @@ func TestTransferNodes(t *testing.T) {
 		t.Fatal("media")
 	}
 
-	transferSSH(t, target.Socket)
+	dropCreateReply := transferSSH(t, target.Socket)
 	target = shops.Remote{Alias: "second"}
 	check(a.MonitorAgents(map[string]shops.Remote{"second": target}))
 	router := &testRouter{}
@@ -183,7 +183,14 @@ func TestTransferNodes(t *testing.T) {
 	}
 	check(a.SetNode(ctx, "second", "active", 1899))
 	modules := []string{"product-configurator", "central-catalog"}
-	result, e := a.Place(ctx, shops.Store{Domain: "other.test", Name: "Altro", Modules: modules, Email: "info@other.test"}, "local", nil, 1)
+	other := shops.Store{Domain: "other.test", Name: "Altro", Modules: modules, Email: "info@other.test"}
+	if _, err := a.Place(ctx, other, "local", nil, 1); !errors.Is(err, shops.ErrPlanMinimum) {
+		t.Fatal("coppia senza prezzo", err)
+	}
+	price := int64(19900)
+	other.Contract, e = a.AgreeOffer(ctx, shops.Contract{Customer: other.Name, Contact: other.Email, Version: 1}, shops.Offer{Expected: &price, Selection: shops.PlanSelection{Starts: time.Now().UTC().Format(time.DateOnly), Period: shops.Monthly, Modules: map[string]bool{shopmodules.Configurator: true, shopmodules.CentralCatalog: true}, ModulePrices: map[string]int64{shopmodules.Configurator: 0, shopmodules.CentralCatalog: 0}, TotalCents: &price}}, 1)
+	check(e)
+	result, e := a.Place(ctx, other, "local", nil, 1)
 	check(e)
 	if result.Code == "" || result.Store.NodeID != "local" {
 		t.Fatal("creazione")
@@ -541,15 +548,298 @@ func TestTransferNodes(t *testing.T) {
 	if !clean || fixture("SOURCE", false, false) != updated {
 		t.Fatal("pulizia non isolata")
 	}
+	{
+		// The target has no plan catalogue. It must apply the controller's approved quote.
+		pro := shops.InitialPlanDrafts()["pro"]
+		planID, e := a.SavePlanDraft(ctx, "pro", 0, pro, 1)
+		check(e)
+		check(a.PublishPlan(ctx, planID, 1, 1))
+		expected := int64(9900)
+		offer := shops.Offer{PlanID: planID, Revision: 1, Expected: &expected, Selection: shops.PlanSelection{Starts: time.Now().UTC().Format(time.DateOnly), Period: shops.Monthly}}
+		agreement, e := a.AgreeOffer(ctx, shops.Contract{Customer: "Piano", Contact: "pro@plan.test", Version: 1}, offer, 1)
+		check(e)
+		original, _, e := b.Create(ctx, shops.Store{Domain: "restore-plan.test", Name: "Backup", Email: "pro@plan.test", Modules: agreement.Included, Contract: agreement}, nil)
+		check(e)
+		backupName, e := b.Snapshot(ctx, original.Domain, original.Reference, 1)
+		check(e)
+		_, e = b.Remove(ctx, original.Domain, original.Reference, "none")
+		check(e)
+		check(b.Restore(ctx, original.Domain, backupName, 1))
+		if !slices.ContainsFunc(b.CommercialPanel(ctx), func(s shops.Store) bool {
+			return s.Domain == original.Domain && s.Contract.Subscription != nil && s.Contract.Subscription.Quote.TotalCents == 9900 && s.PlanAnomaly == "Revisione assente nel listino centrale" && s.Generation > original.Generation
+		}) {
+			t.Fatal("ripristino senza listino")
+		}
+		dropCreateReply.Store(true)
+		recovered, e := a.Place(ctx, shops.Store{Domain: "lost-plan.test", Name: "Recupero", Email: "pro@plan.test", Modules: agreement.Included, Contract: agreement}, "second", nil, 1)
+		check(e)
+		if dropCreateReply.Load() || !router.recovered.Load() || recovered.Store == nil || recovered.Store.Contract.Operation == "" || recovered.State != "completed" || recovered.Code != "" || recovered.Invitation == "" {
+			t.Fatal("creazione remota non riconciliata")
+		}
+		created, e := a.Place(ctx, shops.Store{Domain: "plan.test", Name: "Piano", Email: "pro@plan.test", Modules: agreement.Included, Contract: agreement}, "second", nil, 1)
+		check(e)
+		if created.Store == nil || created.Store.Contract.Subscription == nil || created.Store.NodeID != "second" {
+			t.Fatal("contratto remoto mancante")
+		}
+		op := shops.Administration{Action: "resources", Domain: "plan.test", Node: "second", Reference: created.Store.Reference, Generation: created.Store.Generation, Contract: agreement}
+		res, e := a.Administer(ctx, op, 1)
+		check(e)
+		if res.Usage == nil || res.Usage.Version != 1 {
+			t.Fatal("consumi remoti", res)
+		}
+		lookup := func(n *shops.Network) shops.Store {
+			t.Helper()
+			for _, s := range n.Panel() {
+				if s.Domain == op.Domain {
+					return s
+				}
+			}
+			t.Fatal("negozio mancante")
+			return shops.Store{}
+		}
+		shopDB := func(side string, s shops.Store) *pgx.Conn {
+			u, e := url.Parse(os.Getenv("NETWORK_" + side + "_URL"))
+			check(e)
+			u.Path = "/" + s.ID
+			c, e := pgx.Connect(ctx, u.String())
+			check(e)
+			return c
+		}
+		// Hold only the tenant counters while a real remote read is in flight.
+		targetDB := shopDB("TARGET", lookup(b))
+		tx, e := targetDB.Begin(ctx)
+		check(e)
+		defer tx.Rollback(ctx)
+		_, e = tx.Exec(ctx, "LOCK TABLE shop_resource_limits IN ACCESS EXCLUSIVE MODE")
+		check(e)
+		done := make(chan error, 1)
+		go func(cmd shops.Administration) { _, e := a.Administer(ctx, cmd, 1); done <- e }(op)
+		for limit := time.Now().Add(5 * time.Second); ; {
+			var blocked bool
+			check(tx.QueryRow(ctx, "select exists(select from pg_locks where relation='shop_resource_limits'::regclass and not granted)").Scan(&blocked))
+			if blocked {
+				break
+			}
+			if time.Now().After(limit) {
+				t.Fatal("lettura non avviata")
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		read := op
+		read.Action = "records"
+		history, e := a.Administer(ctx, read, 1)
+		check(e)
+		if len(history.Records) != 1 {
+			t.Fatal(history)
+		}
+		check(tx.Rollback(ctx))
+		check(<-done)
+		check(targetDB.Close(ctx))
+		op.Action = "subscription"
+		expected = 9500
+		offer.Selection.TotalCents = &expected
+		op.Change = shops.ContractChange{Action: "assign", Offer: &offer}
+		res, e = a.Administer(ctx, op, 1)
+		check(e)
+		if res.Contract == nil || res.Contract.Subscription.Quote.TotalCents != 9500 || res.Contract.Version != 2 {
+			t.Fatal(res)
+		}
+		if _, e = a.Administer(ctx, op, 1); e == nil {
+			t.Fatal("doppia applicazione")
+		}
+		op.Contract = *res.Contract
+		end, _ := time.Parse(time.DateOnly, op.Contract.Ends)
+		offer.Selection.Starts = end.AddDate(0, 0, 1).Format(time.DateOnly)
+		startID, e := a.SavePlanDraft(ctx, "start", 0, shops.InitialPlanDrafts()["start"], 1)
+		check(e)
+		check(a.PublishPlan(ctx, startID, 1, 1))
+		expected = 2900
+		offer.PlanID = startID
+		op.Change.Action = "schedule"
+		rev := lookup(b).Revision
+		op.Change.ModuleRevision = &rev
+		op.Change.ConfirmRemoval = true
+		res, e = a.Administer(ctx, op, 1)
+		check(e)
+		if res.Contract.Pending == nil {
+			t.Fatal("cambio remoto perso")
+		}
+		op.Action = "records"
+		res, e = a.Administer(ctx, op, 1)
+		check(e)
+		if len(res.Records) != 3 {
+			t.Fatal("storico", len(res.Records))
+		}
+		check(a.ScheduleMove(ctx, shops.Move{Source: "second", Target: "local", Actor: 1, Domain: op.Domain}))
+		deadline := time.Now().Add(time.Minute)
+		for {
+			moves, e := a.Moves(ctx)
+			check(e)
+			if slices.ContainsFunc(moves, func(m shops.Move) bool { return m.Domain == op.Domain && m.Step == "done" }) {
+				break
+			}
+			if time.Now().After(deadline) || slices.ContainsFunc(moves, func(m shops.Move) bool { return m.Domain == op.Domain && m.Paused }) {
+				t.Fatal(moves)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if !slices.ContainsFunc(a.Panel(), func(s shops.Store) bool {
+			return s.Domain == op.Domain && s.Contract.Pending != nil && s.Contract.Version == 3 && s.Generation > op.Generation
+		}) {
+			t.Fatal("contratto perso nel trasferimento")
+		}
+		for _, s := range a.CommercialPanel(ctx) {
+			if s.Domain == op.Domain {
+				records, e := a.ContractHistory(ctx, s.Domain, s.Reference)
+				check(e)
+				if len(records) != 3 || s.PlanAnomaly != "" {
+					t.Fatal("storico contratto trasferito", len(records), s.PlanAnomaly)
+				}
+			}
+		}
+		if _, e = a.Administer(ctx, op, 1); e == nil {
+			t.Fatal("origine ancora amministrabile")
+		}
+		shop := lookup(a)
+		c := shopDB("SOURCE", shop)
+		defer c.Close(ctx)
+		_, e = c.Exec(ctx, `WITH cart AS (INSERT INTO shop_carts(guest_token,updated_at,expires_at) VALUES('fixture',now(),now()+interval '1 day') RETURNING id)
+ INSERT INTO shop_cart_items(cart_id,product_id,quantity,name,code,configuration_id) SELECT id,1,1,'test','test','config' FROM cart`)
+		check(e)
+		due, e := time.Parse(time.DateOnly, offer.Selection.Starts)
+		check(e)
+		before := load.openings.Load()
+		a.ProcessDueContracts(ctx, due)
+		usage, e := a.ResourceUsage(ctx, shop.Domain, shop.Reference)
+		check(e)
+		if usage.Recovery != nil || lookup(a).Contract.Pending == nil || load.openings.Load() != before {
+			t.Fatal("carrello bloccante ha fermato il negozio o aperto un intervento")
+		}
+		const moveID = "blocked-plan-move-test"
+		check(a.Local().Hold(ctx, shop.Domain, shop.Reference, moveID, 1))
+		check(a.Local().Release(ctx, shop.Domain, moveID))
+		before = load.openings.Load()
+		_, e = c.Exec(ctx, "DELETE FROM shop_cart_items WHERE configuration_id='config'")
+		check(e)
+		a.ProcessDueContracts(ctx, due.Add(time.Minute))
+		if lookup(a).Contract.Pending == nil {
+			t.Fatal("attesa tra tentativi ignorata")
+		}
+		a.ProcessDueContracts(ctx, due.Add(6*time.Minute))
+		a.ProcessDueContracts(ctx, due.Add(7*time.Minute))
+		active := lookup(a)
+		if active.Contract.Pending != nil || active.Contract.Version != 4 || slices.Contains(active.Modules, shopmodules.Configurator) || load.openings.Load() != before+1 || time.Duration(load.budget.Load()) < time.Minute {
+			t.Fatal("cambio automatico", active.Contract.Plan, active.Contract.Version, load.openings.Load()-before, load.budget.Load())
+		}
+		// Fail the tenant commit and immediate repair after the registry has committed.
+		_, e = c.Exec(ctx, `CREATE FUNCTION audit_refuse_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test deferred fail'; END $$;
+ CREATE CONSTRAINT TRIGGER audit_fail AFTER UPDATE ON shop_resource_limits DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION audit_refuse_commit()`)
+		check(e)
+		offer.Selection.Starts = time.Now().UTC().Format(time.DateOnly)
+		expected = 9100
+		assign := shops.ContractChange{Action: "assign", Offer: &offer}
+		_, e = a.SaveSubscription(ctx, active.Domain, active.Reference, active.Contract, assign, 1)
+		if !errors.Is(e, shops.ErrLimitsPending) {
+			t.Fatal("esito del commit", e)
+		}
+		if !slices.ContainsFunc(a.CommercialPanel(ctx), func(s shops.Store) bool {
+			return s.Domain == active.Domain && s.PlanAnomaly == "Quote del contratto da riallineare"
+		}) {
+			t.Fatal("quote in attesa non segnalate")
+		}
+		_, e = c.Exec(ctx, "DROP TRIGGER audit_fail ON shop_resource_limits")
+		check(e)
+		expected = 9200
+		if _, e = a.SaveSubscription(ctx, active.Domain, active.Reference, active.Contract, assign, 1); !errors.Is(e, shops.ErrDomain) {
+			t.Fatal("secondo prezzo accettato", e)
+		}
+		a.ProcessDueContracts(ctx, time.Now())
+		current := lookup(a)
+		usage, e = a.ResourceUsage(ctx, current.Domain, current.Reference)
+		check(e)
+		records, e := a.ContractHistory(ctx, current.Domain, current.Reference)
+		check(e)
+		if len(records) != 5 || records[0].Contract.Operation == "" || records[0].Contract.Operation != current.Contract.Operation || records[0].Contract.Subscription.Quote.TotalCents != 9100 || current.Contract.Subscription.Quote.TotalCents != 9100 || usage.Version != 5 {
+			t.Fatal("contratto divergente")
+		}
+		var id int64
+		check(db.QueryRow(ctx, `INSERT INTO managed_plan_changes(shop_id,version,revision,actor,target,request,step)
+ SELECT id,5,module_revision,1,contract,'{}','requested' FROM managed_shops WHERE id=$1 RETURNING id`, current.ID).Scan(&id))
+		discard := shops.ContractChange{Action: "discard", RetryID: id}
+		_, e = a.SaveSubscription(ctx, current.Domain, current.Reference, current.Contract, discard, 1)
+		check(e)
+		if _, e = a.SaveSubscription(ctx, current.Domain, current.Reference, current.Contract, discard, 1); !errors.Is(e, shops.ErrRevision) {
+			t.Fatal("intervento già abbandonato", e)
+		}
+
+		// Hold the authoritative write past both the request deadline and the
+		// independent five-second verification. Only the registry advances.
+		savedContract, e := a.AgreeOffer(ctx, current.Contract, offer, 1)
+		check(e)
+		savedContract.Version++
+		savedContract.Operation = "delayed-registry-commit"
+		tx, e = db.Begin(ctx)
+		check(e)
+		defer tx.Rollback(ctx)
+		_, e = tx.Exec(ctx, `WITH changed AS (
+ UPDATE managed_shops SET contract=$1 WHERE id=$2 AND contract->>'version'='5' RETURNING id,contract)
+ INSERT INTO managed_contract_history(shop_id,contract) SELECT id,contract FROM changed`, savedContract, current.ID)
+		check(e)
+		expected = 9300
+		attempt, cancel := context.WithTimeout(ctx, 2*time.Second)
+		_, e = a.SaveSubscription(attempt, current.Domain, current.Reference, current.Contract, assign, 1)
+		cancel()
+		if !errors.Is(e, shops.ErrContractPending) {
+			t.Fatal("verifica del registro non scaduta", e)
+		}
+		check(tx.Commit(ctx))
+		if !slices.ContainsFunc(a.CommercialPanel(ctx), func(s shops.Store) bool {
+			return s.Domain == current.Domain && s.PlanAnomaly == "Salvataggio del contratto in verifica"
+		}) {
+			t.Fatal("contratto con esito incerto non segnalato")
+		}
+		a.ProcessDueContracts(ctx, time.Now())
+		fresh := lookup(a)
+		usage, e = a.ResourceUsage(ctx, fresh.Domain, fresh.Reference)
+		check(e)
+		if fresh.Contract.Operation != savedContract.Operation || fresh.Contract.Version != 6 || fresh.Contract.Subscription.Quote.TotalCents != 9200 || usage.Version != 6 {
+			t.Fatal("contratto o quote non riallineati", fresh.Contract.Version, usage.Version)
+		}
+		if _, e = a.SaveSubscription(ctx, current.Domain, current.Reference, current.Contract, assign, 1); !errors.Is(e, shops.ErrDomain) {
+			t.Fatal("scheda obsoleta accettata", e)
+		}
+		next, e := a.SaveSubscription(ctx, fresh.Domain, fresh.Reference, fresh.Contract, assign, 1)
+		check(e)
+		records, e = a.ContractHistory(ctx, fresh.Domain, fresh.Reference)
+		check(e)
+		if next.Version != 7 || next.Subscription.Quote.TotalCents != 9300 || len(records) != 7 || records[1].Contract.Operation != savedContract.Operation || records[0].Contract.Operation != next.Operation {
+			t.Fatal("storico incoerente dopo il recupero")
+		}
+		// A version mismatch alone must also repair a stale cache at the first
+		// write, even when no background recovery was scheduled.
+		savedContract.Version = 8
+		savedContract.Operation = "newer-registry-contract"
+		_, e = db.Exec(ctx, `WITH changed AS (
+ UPDATE managed_shops SET contract=$1 WHERE id=$2 AND contract->>'version'='7' RETURNING id,contract)
+ INSERT INTO managed_contract_history(shop_id,contract) SELECT id,contract FROM changed`, savedContract, current.ID)
+		check(e)
+		_, e = a.SaveSubscription(ctx, fresh.Domain, fresh.Reference, next, assign, 1)
+		if !errors.Is(e, shops.ErrDomain) || lookup(a).Contract.Operation != savedContract.Operation {
+			t.Fatal("scheda obsoleta non riallineata", e)
+		}
+	}
 }
 
-type testRouter struct{ fail atomic.Bool }
+type testRouter struct{ fail, recovered atomic.Bool }
 
 func (*testRouter) Has(string) bool                             { return true }
 func (*testRouter) Check(context.Context, string, string) error { return nil }
-func (r *testRouter) Switch(context.Context, string, string, string) error {
+func (r *testRouter) Switch(_ context.Context, domain, source, target string) error {
 	if r.fail.Load() {
 		return errors.New("reload simulato")
+	}
+	if domain == "lost-plan.test" && source == "" && target == "second" {
+		r.recovered.Store(true)
 	}
 	return nil
 }

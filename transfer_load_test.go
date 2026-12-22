@@ -7,22 +7,50 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"app/internal/shopmodules"
 	"app/internal/shops"
+	"app/services"
 	"go.laravel.com/config"
 )
 
 // The synthetic endpoint exists only in this test factory. The real tenant
 // dispatcher must drain these requests before exporting its PostgreSQL dump.
 type moveLoad struct {
-	entered chan struct{}
-	release chan struct{}
+	openings atomic.Int64
+	budget   atomic.Int64
+	entered  chan struct{}
+	release  chan struct{}
 }
 
 func (l *moveLoad) open(ctx context.Context, env *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
-	site, err := openShop(ctx, env, first, report)
+	if env.String("APP_URL") == "http://plan.test" {
+		l.openings.Add(1)
+		if deadline, ok := ctx.Deadline(); ok {
+			l.budget.Store(int64(time.Until(deadline)))
+		}
+	}
+	// Exercise the real catalog socket and module capability checks on both nodes.
+	var catalog *services.CentralCatalog
+	if root := env.String("SHOP_MODULE_ROOT"); root != "" {
+		entries, err := shopmodules.Load(root)
+		if err != nil {
+			return nil, err
+		}
+		for _, entry := range entries {
+			if entry.ID == shopmodules.CentralCatalog && entry.Enabled {
+				client, e := shopmodules.NewCentralClient(root, entry)
+				if e != nil {
+					return nil, e
+				}
+				catalog = &services.CentralCatalog{Client: client, Context: func(ctx context.Context) context.Context { return ctx }}
+			}
+		}
+	}
+	site, err := openShopWithCatalog(ctx, env, first, report, catalog)
 	if err != nil {
 		return nil, err
 	}

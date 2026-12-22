@@ -3,7 +3,12 @@ import type { Contract } from './shopProvisioning';
 import { jsonRequest } from '../types/requests';
 
 export type FleetRow = {
+    createdAt: string;
+    deliveredAt?: string;
     url?: string;
+    stripeConfigured?: boolean;
+    stripeUnavailable?: boolean;
+    stripePackageBlocked?: boolean;
     paypalConfigured?: boolean;
     paypalUnavailable?: boolean;
     paypalPackageBlocked?: boolean;
@@ -12,6 +17,8 @@ export type FleetRow = {
     name: string;
     email: string;
     generation: number;
+    overLimit?: boolean;
+    planAnomaly?: string;
     reference: string;
     release: string;
     status: string;

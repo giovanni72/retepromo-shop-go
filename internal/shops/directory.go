@@ -10,6 +10,11 @@ import (
 )
 
 type Listing struct {
+	CreatedAt            time.Time         `json:"createdAt"`
+	DeliveredAt          *time.Time        `json:"deliveredAt,omitempty"`
+	StripePackageBlocked bool              `json:"stripePackageBlocked,omitempty"`
+	OverLimit            bool              `json:"overLimit,omitempty"`
+	PlanAnomaly          string            `json:"planAnomaly,omitempty"`
 	StripeConfigured     bool              `json:"stripeConfigured,omitempty"`
 	StripeUnavailable    bool              `json:"stripeUnavailable,omitempty"`
 	PayPalSandboxWebhook string            `json:"paypalSandboxWebhook,omitempty"`
@@ -58,9 +63,10 @@ func (n *Network) listings(ctx context.Context, stores []Store) []Listing {
 		rows.Close()
 	}
 	spaces := n.MediaSpaces(ctx, refs)
+	n.measureContracts(ctx, stores, spaces)
 	list := make([]Listing, 0, len(stores))
 	for _, s := range stores {
-		l := Listing{URL: s.URL, StripeConfigured: s.StripeConfigured, StripeUnavailable: s.StripeUnavailable, PayPalSandboxWebhook: s.PayPalSandboxWebhook, PayPalConfigured: s.PayPalConfigured, PayPalUnavailable: s.PayPalUnavailable, PayPalPackageBlocked: s.PayPalPackageBlocked, Revision: s.Revision, Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
+		l := Listing{CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, StripePackageBlocked: s.StripePackageBlocked, OverLimit: s.OverLimit, PlanAnomaly: s.PlanAnomaly, URL: s.URL, StripeConfigured: s.StripeConfigured, StripeUnavailable: s.StripeUnavailable, PayPalSandboxWebhook: s.PayPalSandboxWebhook, PayPalConfigured: s.PayPalConfigured, PayPalUnavailable: s.PayPalUnavailable, PayPalPackageBlocked: s.PayPalPackageBlocked, Revision: s.Revision, Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
 		if b, ok := last[s.Domain]; ok {
 			l.Backup = &b
 		}
@@ -122,7 +128,13 @@ func (n *Network) Directory(ctx context.Context) ([]Listing, error) {
 	if err = positions.Err(); err != nil {
 		return nil, err
 	}
-	return mergeListings(byNode, online, assignments, moving), nil
+	list := mergeListings(byNode, online, assignments, moving)
+	versions := n.planVersions(ctx)
+	for i := range list {
+		l := &list[i]
+		l.PlanAnomaly = versions.check(l.Contract, l.PlanAnomaly)
+	}
+	return list, nil
 }
 
 func mergeListings(byNode map[string][]Listing, online map[string]bool, assignments map[string]string, moving map[string]bool) []Listing {

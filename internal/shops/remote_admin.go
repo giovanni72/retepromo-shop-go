@@ -10,6 +10,7 @@ import (
 )
 
 type Administration struct {
+	Change                                                  ContractChange
 	SendInvite                                              bool
 	Stripe                                                  *shopmodules.TenantStripe `json:"stripe,omitempty"`
 	PayPal                                                  *shopmodules.TenantPayPal `json:"paypal,omitempty"`
@@ -21,17 +22,21 @@ type Administration struct {
 	Add, Remove                                             []string
 }
 type AdminResult struct {
-	Recipient    string       `json:"recipient,omitempty"`
-	StoreName    string       `json:"storeName,omitempty"`
-	InviteExpiry *time.Time   `json:"inviteExpiry,omitempty"`
-	Message      string       `json:"message"`
-	Target       string       `json:"target,omitempty"`
-	Code         string       `json:"code,omitempty"`
-	Activity     []Activity   `json:"activity,omitempty"`
-	History      *HistoryPage `json:"history,omitempty"`
+	Contract     *Contract        `json:"contract,omitempty"`
+	Usage        *ResourceUsage   `json:"usage,omitempty"`
+	Records      []ContractRecord `json:"records,omitempty"`
+	Failure      string           `json:"failure,omitempty"`
+	Recipient    string           `json:"recipient,omitempty"`
+	StoreName    string           `json:"storeName,omitempty"`
+	InviteExpiry *time.Time       `json:"inviteExpiry,omitempty"`
+	Message      string           `json:"message"`
+	Target       string           `json:"target,omitempty"`
+	Code         string           `json:"code,omitempty"`
+	Activity     []Activity       `json:"activity,omitempty"`
+	History      *HistoryPage     `json:"history,omitempty"`
 }
 
-var adminActions = map[string]string{"check": "Verifica servizi", "restart": "Riavvio", "support": "Assistenza", "revoke": "Revoca assistenza", "contract": "Contratto", "modules": "Moduli", "storefront": "Vetrina", "backup": "Backup", "handover": "Consegna", "setup": "Codice iniziale", "history": "Storico"}
+var adminActions = map[string]string{"subscription": "Piano", "resources": "Consumi", "records": "Storico contratto", "check": "Verifica servizi", "restart": "Riavvio", "support": "Assistenza", "revoke": "Revoca assistenza", "contract": "Contratto", "modules": "Moduli", "storefront": "Vetrina", "backup": "Backup", "handover": "Consegna", "setup": "Codice iniziale", "history": "Storico"}
 
 func (n *Network) Administer(ctx context.Context, a Administration, actor int64) (AdminResult, error) {
 	var empty AdminResult
@@ -54,7 +59,8 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 	if _, e = conn.Exec(ctx, "SET idle_session_timeout=0"); e != nil {
 		return empty, e
 	}
-	if !lockArchiveDomain(ctx, conn, d) || !n.gateway.Assigned(d, a.Node) {
+	readOnly := a.Action == "records" || a.Action == "resources"
+	if (!readOnly && !lockArchiveDomain(ctx, conn, d)) || !n.gateway.Assigned(d, a.Node) {
 		return empty, ErrDomain
 	}
 	var ok bool
@@ -62,7 +68,11 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 	if e != nil || !ok {
 		return empty, ErrDomain
 	}
-	ctx, cancel := context.WithTimeout(ctx, 25*time.Minute)
+	timeout := 25 * time.Minute
+	if readOnly {
+		timeout = 30 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if a.Action == "modules" && (a.PayPal != nil || a.Stripe != nil) {
 		n.paymentMu.Lock()
@@ -73,6 +83,9 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 		if a.Stripe != nil && n.checkStripePeers(ctx, d, a.Node, *a.Stripe) != nil {
 			return empty, ErrStripe
 		}
+	}
+	if a.Action == "subscription" || a.Action == "resources" || a.Action == "records" {
+		return n.remotePlan(ctx, peer, a, actor)
 	}
 	reply, e := peer.Call(ctx, Command{Action: "admin", Admin: &a, Actor: actor, Operation: n.origin(n.central.Hostname()) + "/admin/shops"}, nil, nil)
 	detail := a.Node
@@ -138,7 +151,7 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 	case "storefront":
 		err = n.SetStorefront(ctx, d, ref, a.Previous, a.Next, actor)
 	case "contract":
-		_, err = n.SaveContract(ctx, d, ref, a.Contract, a.Renew, actor)
+		_, err = n.SaveContract(ctx, d, ref, a.Contract, a.Renew, false, actor)
 	case "modules":
 		if !shopmodules.ValidSelection(a.Add, a.Remove) {
 			return nil, ErrDomain

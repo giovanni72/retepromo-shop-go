@@ -169,6 +169,9 @@ func assignable(ctx context.Context, actor adminaccess.Role, id int64) error {
 }
 
 func saved(r *web.Request, err error) *web.Response {
+	if catalog.Constraint(err) == "shop_limit_admins" {
+		return web.Invalid("role_id", "Limite amministratori del piano raggiunto. Disattiva un altro account o richiedi un posto aggiuntivo.")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
@@ -19,8 +20,9 @@ import (
 
 // Run the real OpenSSH client and forced command against an isolated
 // session server. The test never reads the operator's aliases or credentials.
-func transferSSH(t *testing.T, socket string) {
+func transferSSH(t *testing.T, socket string) *atomic.Bool {
 	t.Helper()
+	var dropCreateReply atomic.Bool
 	bin, e := exec.LookPath("ssh")
 	if e != nil {
 		t.Fatal(e)
@@ -110,12 +112,15 @@ func transferSSH(t *testing.T, socket string) {
 						req.Reply(true, nil)
 						cmd := exec.Command(command, socket)
 						cmd.Stdin, cmd.Stdout = ch, ch
-						if os.Getenv("ORB_FAULT_DIR") != "" {
+						if os.Getenv("ORB_FAULT_DIR") != "" || dropCreateReply.Load() {
 							reader := bufio.NewReader(ch)
 							line, err := reader.ReadBytes('\n')
 							if err != nil {
 								ch.Close()
 								return
+							}
+							if bytes.Contains(line, []byte(`"Action":"plan-create"`)) && dropCreateReply.Swap(false) {
+								cmd.Stdout = io.Discard
 							}
 							if bytes.Contains(line, []byte(`"Action":"stage"`)) && os.Rename(filepath.Join(dir, "disconnect"), filepath.Join(dir, "interrupted")) == nil {
 								_, _ = io.CopyN(io.Discard, reader, 4096)
@@ -136,4 +141,5 @@ func transferSSH(t *testing.T, socket string) {
 			}()
 		}
 	}()
+	return &dropCreateReply
 }

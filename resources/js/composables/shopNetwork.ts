@@ -104,6 +104,8 @@ export function storeIssues(store: Store): Issue[] {
     if (store.stripePackageBlocked || store.stripeUnavailable)
         issues.push({ tone: 'error', text: 'Stripe non operativo' });
     issues.push(...contractIssue(store.commercial));
+    if (store.planAnomaly) issues.push({ tone: 'warning', text: store.planAnomaly });
+    if (store.overLimit) issues.push({ tone: 'warning', text: 'Limite contrattuale superato' });
     if (['active', 'assisted'].includes(store.status) && store.healthAt && !store.smtpReady)
         issues.push({ tone: 'warning', text: 'Invio email da configurare' });
     if (store.status === 'assisted') issues.push({ tone: 'info', text: 'Da consegnare al cliente' });
@@ -118,6 +120,8 @@ export function rowIssues(row: FleetRow): Issue[] {
     else if (row.stale) issues.push({ tone: 'warning', text: 'Dati del nodo non aggiornati' });
     if (row.status === 'unavailable') issues.push({ tone: 'error', text: 'Negozio non disponibile' });
     issues.push(...contractIssue(row.commercial));
+    if (row.planAnomaly) issues.push({ tone: 'warning', text: row.planAnomaly });
+    if (row.overLimit) issues.push({ tone: 'warning', text: 'Limite contrattuale superato' });
     if (row.space?.limit && row.space.used >= row.space.limit)
         issues.push({ tone: 'warning', text: 'Quota media esaurita' });
     if (row.status === 'assisted') issues.push({ tone: 'info', text: 'Assistenza in corso' });
@@ -185,9 +189,20 @@ export function shopEntries(stores: Store[], rows: FleetRow[]): ShopEntry[] {
     return [...stores.filter((store) => !listed.has(store.domain)).map(fromStore), ...entries];
 }
 
+export function planVersion(entry: ShopEntry) {
+    const sub = (entry.remote ?? entry.local)?.contract.subscription;
+    return sub ? 'revision:' + sub.offer.planId + ':' + sub.offer.revision : '';
+}
+
 export function filterEntries(entries: ShopEntry[], filter: string, search: string, labels: Record<string, string>) {
     const needle = search.trim().toLowerCase();
     return entries.filter((entry) => {
+        const source = entry.remote ?? entry.local;
+        if (filter === 'trial' && !source?.contract.trial) return false;
+        if (filter === 'renewal' && !source?.contract.pending) return false;
+        if (filter === 'excess' && !source?.overLimit) return false;
+        if (filter === 'anomaly' && !source?.planAnomaly && !entry.remote?.stale) return false;
+        if (filter.startsWith('revision:') && planVersion(entry) !== filter) return false;
         if (filter === 'attention' && !entry.issues.some((issue) => issue.tone !== 'info')) return false;
         if (filter === 'errors' && entry.tone !== 'error') return false;
         if (filter === 'due' && !['Scaduto', 'In scadenza'].includes(entry.commercial)) return false;

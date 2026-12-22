@@ -16,6 +16,7 @@ type centralSites struct {
 	landing              atomic.Pointer[landingSnapshot]
 	branding             atomic.Pointer[centralBranding]
 	publish              sync.Mutex
+	plansPending         atomic.Bool
 }
 
 func (n *Network) SplitCentral(gate *CatalogGate) error {
@@ -32,11 +33,14 @@ func (n *Network) SplitCentral(gate *CatalogGate) error {
 		}
 		content = state.Published
 	}
-	snapshot, err := content.render(n.PublicSiteURL(), false)
+	snapshot, err := n.renderLanding(n.life, content, false)
 	if err != nil {
 		return err
 	}
 	n.surfaces.landing.Store(snapshot)
+	if n.registry != nil && n.life != nil {
+		n.tasks.Go(n.retryPublicPlans)
+	}
 	for domain := range n.stores {
 		if n.reserved(domain) {
 			return errors.New("dominio negozio riservato al centrale: " + domain)

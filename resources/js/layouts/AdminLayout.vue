@@ -31,6 +31,12 @@ watchEffect(() => {
 const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     ...(page.props.shopNetwork
         ? [
+              {
+                  label: t('Piani di abbonamento', 'Subscription plans'),
+                  href: '/admin/plans',
+                  icon: 'tag' as const,
+                  owner: true,
+              },
               { label: t('Negozi', 'Stores'), href: '/admin/shops', icon: 'box' as const, owner: true },
               {
                   label: t('Sito RetePromo', 'RetePromo website'),

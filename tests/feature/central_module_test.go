@@ -170,7 +170,14 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	admin.AssertDatabaseCount("catalog_central_brands", 0)
 	admin.AssertDatabaseCount("catalog_brands", 1)
 	admin.PostJSON(centralPath, data).AssertOK().AssertJSONPath("created", true)
+	if _, err = db.Exec(admin.Context(), "INSERT INTO shop_resource_limits SELECT 'products',1,count(*),count(*),true,90 FROM catalog_products"); err != nil {
+		t.Fatal(err)
+	}
 	admin.PostJSON(centralPath, data).AssertOK().AssertJSONPath("created", false)
+	admin.PostJSON(centralPath, map[string]any{"id": second, "action": "import"}).AssertUnprocessable().AssertJSONPath("errors.id.0", catalog.ProductLimitMessage)
+	if _, err = db.Exec(admin.Context(), "UPDATE shop_resource_limits SET capacity=NULL WHERE resource='products'"); err != nil {
+		t.Fatal(err)
+	}
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-A", "price_cents": 1559, "status": "draft"})
 	localBrand := catalogID(t, admin, "catalog_brands", "slug", "polo-club")
 	admin.AssertDatabaseHas("catalog_brands", db.Values{"id": localBrand, "description": "Abbigliamento", "logo_key": "https://example.test/logo.png"})

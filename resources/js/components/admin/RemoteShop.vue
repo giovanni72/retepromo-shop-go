@@ -5,7 +5,6 @@ export type RemoteAction =
     | 'support'
     | 'revoke'
     | 'storefront'
-    | 'contract'
     | 'modules'
     | 'restart'
     | 'backup'
@@ -17,7 +16,6 @@ export type RemoteAction =
 import ShopInvitations from './ShopInvitations.vue';
 import { ref, watch } from 'vue';
 import { logLine } from '../../composables/shopConsole';
-import type { Contract } from '../../composables/shopProvisioning';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import PayPalSettings from './PayPalSettings.vue';
@@ -36,7 +34,6 @@ type Shop = {
     reference: string;
     generation: number;
     revision: number;
-    contract: Contract;
     modules: string[] | null;
     storefront: string;
     status: string;
@@ -50,7 +47,6 @@ const actions: Record<RemoteAction, string> = {
     support: 'Assistenza in nuova scheda',
     revoke: 'Revoca assistenza',
     storefront: 'Stato vetrina',
-    contract: 'Contratto, rinnovo e quota',
     modules: 'Gestisci moduli',
     restart: 'Riavvia negozio',
     backup: 'Backup locale con fermo',
@@ -62,8 +58,6 @@ const password = ref(''),
     busy = ref(false),
     error = ref(''),
     next = ref(props.shop.storefront),
-    renew = ref(false),
-    contract = ref({ ...props.shop.contract }),
     modules = ref([...(props.shop.modules ?? [])]);
 type Result = {
     message: string;
@@ -87,13 +81,6 @@ function clear() {
     result.value = undefined;
 }
 watch(action, clear);
-watch(
-    () => props.shop.contract.version,
-    () => {
-        contract.value = { ...props.shop.contract };
-        renew.value = false;
-    },
-);
 watch(
     () => props.shop.revision,
     () => {
@@ -143,8 +130,6 @@ async function submit(verify = false) {
                 Reason: reason.value,
                 Previous: s.storefront,
                 Next: next.value,
-                Contract: contract.value,
-                Renew: renew.value,
                 Add: modules.value.filter((m) => !old.includes(m)),
                 Remove: old.filter((m) => !modules.value.includes(m)),
             },
@@ -197,26 +182,6 @@ async function submit(verify = false) {
                         <option value="suspended">Sospesa</option>
                     </select></label
                 >
-                <template v-if="action === 'contract'">
-                    <label>Cliente<input v-model.trim="contract.customer" required class="form-field" /></label>
-                    <label
-                        >Email<input v-model.trim="contract.contact" type="email" required class="form-field"
-                    /></label>
-                    <label>Codice<input v-model.trim="contract.code" class="form-field" /></label>
-                    <label>Piano<input v-model.trim="contract.plan" required class="form-field" /></label>
-                    <label>Inizio<input v-model="contract.starts" type="date" required class="form-field" /></label>
-                    <label>Scadenza<input v-model="contract.ends" type="date" class="form-field" /></label>
-                    <label
-                        >Quota MiB (0 illimitata)<input
-                            v-model.number="contract.quotaMiB"
-                            required
-                            min="0"
-                            type="number"
-                            class="form-field"
-                    /></label>
-                    <label><input v-model="contract.trial" type="checkbox" /> Prova</label>
-                    <label><input v-model="renew" type="checkbox" /> Rinnovo</label>
-                </template>
                 <template v-if="action === 'modules'">
                     <label v-for="id in new Set([...available, ...(shop.modules ?? [])])" :key="id"
                         ><input type="checkbox" v-model="modules" :value="id" /> {{ labels[id] || id }}</label

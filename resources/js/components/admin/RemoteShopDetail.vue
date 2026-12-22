@@ -2,7 +2,8 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { FleetRow } from '../../composables/fleetDirectory';
 import { fleetStatus, rowIssues } from '../../composables/shopNetwork';
-import RemoteShop, { type RemoteAction } from './RemoteShop.vue';
+import RemoteShop, { type RemoteAction as CommandAction } from './RemoteShop.vue';
+import ShopContract from './ShopContract.vue';
 import ShopHeader from './ShopHeader.vue';
 import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
@@ -17,6 +18,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ changed: []; transfer: [] }>();
 
+type RemoteAction = CommandAction | 'contract';
 const action = ref<RemoteAction>();
 const panel = ref<HTMLElement>();
 watch(
@@ -73,7 +75,23 @@ const traffic = computed(() => {
             }}
         </p>
         <div v-else-if="action" ref="panel" class="border-b border-zinc-200 bg-zinc-50 p-4">
+            <template v-if="action === 'contract'">
+                <Button size="sm" variant="secondary" @click="action = undefined">Chiudi contratto</Button>
+                <ShopContract
+                    :key="row.node + row.reference + row.generation + '-' + row.contract.version"
+                    :store="{
+                        ...row,
+                        nodeId: row.node,
+                        modules: row.modules ?? [],
+                        stripeConfigured: !!row.stripeConfigured,
+                    }"
+                    :labels="labels"
+                    :plans="[]"
+                    :available="available"
+                />
+            </template>
             <RemoteShop
+                v-else
                 :key="row.node + row.reference + row.generation"
                 v-model:action="action"
                 :shop="row"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ShopOffer from '../../components/admin/ShopOffer.vue';
 import Icon from '../../components/Icon.vue';
 import { buttonBase, buttonClasses } from '../../components/buttonStyles';
 import NetworkNodes, { type NodeInfo, type Move } from '../../components/admin/NetworkNodes.vue';
@@ -222,6 +223,9 @@ const blank = () => ({
     demo: false,
 });
 const form = ref(blank());
+const proposal = ref<InstanceType<typeof ShopOffer>>();
+const planned = ref(false);
+
 const password = ref('');
 const restarting = ref(false);
 const { progress, waitForStore } = useShopProvisioning();
@@ -339,6 +343,7 @@ function choose(shop?: Store, access = false, restart = false) {
     if (shop) reveal();
 }
 function create() {
+    planned.value = false;
     choose();
     tab.value = 'negozi';
     selected.value = '';
@@ -423,6 +428,8 @@ async function submit() {
                 { token: string } | { store: Store; invitation?: string; code?: string; initialPassword?: string }
             >('/admin/shops', 'post', {
                 ...form.value,
+                offer: proposal.value?.confirmed(),
+                modules: planned.value ? [] : form.value.modules,
                 sendInvite: sendInvite.value && !form.value.assisted,
                 password: password.value,
             });
@@ -613,7 +620,13 @@ async function submit() {
                                                         maxlength="255"
                                                         class="form-field font-normal"
                                                 /></label>
+                                                <ShopOffer
+                                                    ref="proposal"
+                                                    v-model="planned"
+                                                    :available="assignableModules"
+                                                />
                                                 <fieldset
+                                                    v-if="!planned"
                                                     class="grid gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4"
                                                 >
                                                     <legend class="sr-only">Moduli</legend>

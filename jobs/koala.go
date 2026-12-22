@@ -41,6 +41,10 @@ func (job KoalaImport) JobOptions() queue.Options {
 }
 
 func (job KoalaImport) Handle(ctx context.Context) (err error) {
+	svc := services.From(ctx)
+	if svc.Managed && (!svc.Koala.ModuleEnabled() || job.ShopID != "" && job.ShopID != svc.ManagedShopID) {
+		return nil
+	}
 	// A retry may outlive UniqueFor. Keep the execution lock for overlapping deliveries.
 	lock := cache.Lock(fmt.Sprintf("koala:import:%d:%d", job.JobID, job.MediaSlot), job.JobOptions().UniqueFor)
 	held, err := lock.Acquire(ctx)
@@ -118,6 +122,9 @@ func WakeKoala(ctx context.Context, jobID int64) error {
 		return err
 	}
 	svc := services.From(ctx)
+	if svc.Managed && !svc.Koala.ModuleEnabled() {
+		return nil
+	}
 	q := svc.KoalaQueue
 	if q == nil {
 		q = queue.From(ctx)
@@ -127,6 +134,9 @@ func WakeKoala(ctx context.Context, jobID int64) error {
 }
 
 func RecoverKoala(ctx context.Context) error {
+	if svc := services.From(ctx); svc.Managed && !svc.Koala.ModuleEnabled() {
+		return nil
+	}
 	ids, err := catalogimport.Jobs.WhereLike("source", "k:%", true).WhereIn("state", []string{"queued", "running"}).
 		Where("updated_at", "<", date.Now(ctx).Add(-30*time.Second)).OrderBy("updated_at").Limit(50).Pluck[int64](db.Writer(ctx), "id")
 	if err != nil {

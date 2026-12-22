@@ -14,6 +14,10 @@ import (
 )
 
 func (n *Network) managed(ctx context.Context, domain, reference string) (Store, *pgx.Conn, error) {
+	return n.lockManaged(ctx, domain, reference, false)
+}
+
+func (n *Network) lockManaged(ctx context.Context, domain, reference string, recoverContract bool) (Store, *pgx.Conn, error) {
 	n.mu.RLock()
 	s, ok := n.stores[domain]
 	n.mu.RUnlock()
@@ -29,10 +33,25 @@ func (n *Network) managed(ctx context.Context, domain, reference string) (Store,
 		return Store{}, nil, err
 	}
 	var matched bool
-	err = conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('shop:'||domain,0)) FROM public.managed_shops WHERE domain=$1 AND id=$2 AND modules=$3 AND removal=$4 AND module_revision=$5 AND node_id='local' AND hold='' AND assignment_generation=$6`, domain, s.ID, s.Modules, s.Removal, s.Revision, s.Generation).Scan(&matched)
+	var version int64
+	err = conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('shop:'||domain,0)),
+ coalesce((contract->>'version')::bigint,0) FROM public.managed_shops
+ WHERE domain=$1 AND id=$2 AND ((modules=$3 AND module_revision=$5) OR ($7 AND module_revision=$5+1))
+ AND removal=$4 AND node_id='local' AND hold='' AND assignment_generation=$6`, domain, s.ID, s.Modules, s.Removal, s.Revision, s.Generation, s.contractPending).Scan(&matched, &version)
 	if err != nil || !matched {
 		conn.Close(context.Background())
 		return Store{}, nil, ErrDomain
+	}
+	if s.contractPending || version != s.Contract.Version {
+		if !recoverContract {
+			conn.Close(context.Background())
+			return Store{}, nil, ErrContractPending
+		}
+		s, err = n.reconcileContract(ctx, conn, s)
+		if err != nil {
+			conn.Close(context.Background())
+			return Store{}, nil, err
+		}
 	}
 	return s, conn, nil
 }
@@ -116,6 +135,7 @@ type ModuleChange struct {
 var ErrRevision = errors.New("I moduli sono cambiati. Ricarica l’elenco dei negozi prima di salvare.")
 var ErrImports = errors.New("Completa o metti in pausa le importazioni Koala prima di disattivare il modulo.")
 var ErrCarts = errors.New("Ci sono carrelli attivi con configurazioni di stampa. Attendi che vengano completati o svuotati.")
+var ErrOrders = errors.New("Completa prima gli ordini configurati e le bozze con grafiche. I dati restano disponibili.")
 var ErrPayments = errors.New("Verifica e completa i pagamenti e i rimborsi online prima di procedere.")
 
 func (n *Network) checkWork(ctx context.Context, s Store, ids []string) error {
@@ -145,6 +165,9 @@ func (n *Network) checkWork(ctx context.Context, s Store, ids []string) error {
 		}
 		var busy bool
 		err = db.QueryRow(ctx, query).Scan(&busy)
+		if err == nil && !busy && id == shopmodules.Configurator {
+			err = checkPrintOrders(ctx, db)
+		}
 		db.Close(context.Background())
 		if err != nil {
 			return err
@@ -165,6 +188,12 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		return Store{}, err
 	}
 	defer conn.Close(context.Background())
+	return n.changeModulesLocked(ctx, s, conn, change, nil)
+}
+
+func (n *Network) changeModulesLocked(ctx context.Context, s Store, conn *pgx.Conn, change ModuleChange, plan *planTransition) (Store, error) {
+	domain := s.Domain
+	var err error
 	if change.Stripe != nil || change.PayPal != nil {
 		if change.owner != nil && (!n.currentPaymentInstance(change.owner) || !n.paymentOwner(ctx, s, change.owner)) {
 			return Store{}, ErrHandover
@@ -178,7 +207,7 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	if change.Revision == nil || *change.Revision != s.Revision {
 		return Store{}, ErrRevision
 	}
-	if s.Removal != "" || len(change.Add)+len(change.Remove) == 0 && change.Stripe == nil && change.PayPal == nil {
+	if s.Removal != "" || plan == nil && len(change.Add)+len(change.Remove) == 0 && change.Stripe == nil && change.PayPal == nil {
 		return Store{}, ErrDomain
 	}
 	updated := s
@@ -201,6 +230,12 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 			return Store{}, ErrPayPal
 		}
 		updated.Modules = append(updated.Modules, id)
+	}
+	if plan == nil && (s.Contract.Subscription != nil || s.Contract.Pending != nil) && !sameModules(updated.Modules, s.Modules) {
+		return Store{}, ErrSubscriptionModules
+	}
+	if plan == nil && !hasBundle(s.Modules) && hasBundle(updated.Modules) {
+		return Store{}, ErrPlanMinimum
 	}
 	if err = n.confirmReplacement(s, change); err != nil {
 		return Store{}, err
@@ -230,6 +265,15 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 			return Store{}, ErrPayPal
 		}
 	}
+	if plan != nil {
+		updated.Contract = plan.target
+		if !sameModules(updated.Modules, updated.Contract.Included) {
+			return Store{}, ErrSubscriptionModules
+		}
+		if err = n.checkPackages(ctx, updated); err != nil {
+			return Store{}, err
+		}
+	}
 	live := n.stopStore(domain)
 	var next *Instance
 	committed := false
@@ -240,7 +284,10 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		if next != nil {
 			next.Close()
 		}
-		if live {
+		if plan != nil && plan.committed {
+			updated.Revision++
+			n.resume(updated)
+		} else if live {
 			n.resume(s)
 		}
 	}()
@@ -251,6 +298,12 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 		return Store{}, ErrHandover
 	}
 	checks := slices.Clone(change.Remove)
+	if plan != nil {
+		if !live {
+			return Store{}, ErrPlanRuntime
+		}
+		checks = difference(effectiveModules(s), effectiveModules(updated))
+	}
 	if change.Stripe != nil && s.StripeConfigured {
 		checks = append(checks, shopmodules.Stripe)
 	}
@@ -268,7 +321,7 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	updated.StripeUnavailable = false
 	updated.PayPalUnavailable = false
 	if live {
-		next, err = n.initialize(ctx, &updated, false)
+		next, err = n.initializeWithPolicy(ctx, &updated, false, s.Contract)
 		if err != nil {
 			return Store{}, err
 		}
@@ -299,6 +352,24 @@ func (n *Network) ChangeModules(ctx context.Context, domain, reference string, c
 	}
 	if updated.StripeUnavailable && (!s.StripeUnavailable || change.Stripe != nil) {
 		return Store{}, ErrStripe
+	}
+	if plan != nil {
+		if !verifiedRuntime(ctx, next, updated, false) {
+			return Store{}, ErrPlanRuntime
+		}
+		if err = n.persistContract(ctx, conn, s, updated, change, plan); err != nil {
+			return Store{}, err
+		}
+		updated.Revision++
+		committed = true
+		n.publish(updated, next)
+		if !verifiedRuntime(n.life, next, updated, true) {
+			return Store{}, ErrPlanRuntime
+		}
+		if err = plan.step(n.life, conn, "complete"); err != nil {
+			return Store{}, err
+		}
+		return updated, nil
 	}
 	tag, err := conn.Exec(ctx, `WITH changed AS (
  UPDATE public.managed_shops SET modules=$1,stripe_credentials=$2,paypal_credentials=$9,module_revision=module_revision+1

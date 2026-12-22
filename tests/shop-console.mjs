@@ -31,7 +31,7 @@ const store = (i, domain, name, patch = {}) => ({
 const stores = [
     store(1, 'demo.test', 'Demo'),
     store(2, 'luna.test', 'Moda Luna', {
-        modules: ['stripe'],
+        modules: ['stripe', 'central-catalog'],
         stripeConfigured: true,
         database: { checkedAt: '2026-12-21T07:00:00Z', applied: 141, added: 0, failure: 'Migrazione non riuscita' },
     }),
@@ -40,6 +40,7 @@ const stores = [
 const remote = {
     ...store(4, 'sole.test', 'Ceramiche Sole'),
     node: 'vps2',
+    overLimit: true,
     release: '0.4.0',
     space: { used: 5242880, limit: 10485760 },
     backup: '2026-12-21T02:00:00Z',
@@ -79,10 +80,30 @@ const data = {
         nodes: [node('local', 'VPS centrale', 3), node('vps2', 'VPS due', 1, { domains: ['sole.test'] })],
         moves: [],
         creations: [],
-        available: [],
+        available: ['central-catalog', 'koala-import'],
         stripeAvailable: true,
         paypalAvailable: false,
-        labels: { stripe: 'Stripe' },
+        labels: { 'koala-import': 'Importazione Koala', stripe: 'Stripe', 'central-catalog': 'Catalogo centrale' },
+        today: '2026-12-22',
+        defaultPlan: 1,
+        subscriptions: [1, 2].map((id) => ({
+            id,
+            published: 1,
+            code: 'pro' + id,
+            current: {
+                terms: {
+                    name: 'Pro ' + id,
+                    support: 'Standard',
+                    trialDays: 0,
+                    rates: { monthly: { mode: 'fixed', cents: 9900 }, annual: { mode: 'fixed', cents: 99000 } },
+                    modules: { stripe: { mode: 'included' }, 'koala-import': { mode: 'included' } },
+                    limits: {
+                        products: { value: 20, warningPercent: 90, blocking: true },
+                        mediaMiB: { value: 20480, warningPercent: 90, blocking: true },
+                    },
+                },
+            },
+        })),
         release: '0.4.0',
         target: 142,
         centralReady: true,
@@ -102,6 +123,52 @@ try {
             if (url.origin !== 'https://shop.test') return route.abort();
             if (url.pathname.startsWith('/build/assets/')) return route.fulfill({ path: 'public' + url.pathname });
             if (req.method() !== 'GET') posts.push([url.pathname, req.postDataJSON()]);
+            if (url.pathname === '/admin/shops/resources')
+                return route.fulfill({
+                    json: {
+                        version: 1,
+                        measured: '2026-12-22T10:00:00Z',
+                        products: 18,
+                        admins: 1,
+                        reserved: true,
+                        mediaBytes: null,
+                        recovery:
+                            url.searchParams.get('domain') === 'luna.test' &&
+                            posts.some(([u]) => u === '/admin/shops/contracts')
+                                ? {
+                                      id: 14,
+                                      step: 'prepared',
+                                      target: {
+                                          plan: 'Pro',
+                                          included: ['stripe'],
+                                          subscription: { quote: { totalCents: 9900, limits: {} } },
+                                      },
+                                  }
+                                : undefined,
+                    },
+                });
+            if (url.pathname === '/admin/shops/offer') {
+                const offer = req.postDataJSON();
+                const selection = offer.selection;
+                const total = selection.totalCents ?? (selection.period === 'annual' ? 99000 : 9900);
+                return route.fulfill({
+                    json: {
+                        offer: { ...offer, ends: '2027-01-21' },
+                        quote: {
+                            included: ['stripe'],
+                            limits: selection.limits,
+                            extrasCents: 0,
+                            calculatedCents: total,
+                            totalCents: total,
+                        },
+                    },
+                });
+            }
+            if (['/admin/shops', '/admin/shops/contracts'].includes(url.pathname) && req.method() === 'POST')
+                return route.fulfill({
+                    status: 422,
+                    json: { errors: { domain: ['Test interrotto dopo la conferma'] } },
+                });
             if (url.pathname === '/admin/shops') return route.fulfill({ contentType: 'text/html', body: html(data) });
             if (url.pathname === '/admin/shops/directory') return route.fulfill({ json: [remote] });
             if (url.pathname === '/admin/shops/health') return route.fulfill({ json: stores[0] });
@@ -125,6 +192,34 @@ try {
         await shot('panoramica');
         await fits();
 
+        await page.getByRole('button', { name: 'Nuovo negozio' }).click();
+        const plans = page.getByLabel('Piano di abbonamento');
+        assert.equal(await plans.inputValue(), '1');
+        await page.getByLabel('Server di destinazione').selectOption('vps2');
+        await page.getByText(/Totale · 99/).waitFor();
+        await page.getByText('Consenti importazioni Koala', { exact: true }).click();
+        await page.getByRole('button', { name: 'Modifica Spazio privato (MiB)' }).click();
+        await page.getByLabel('Spazio privato (MiB)', { exact: true }).fill('35840');
+        await page.getByRole('combobox', { name: /Canone/ }).selectOption('total');
+        await page.getByLabel('Totale concordato (€)').fill('199');
+        await plans.selectOption('2');
+        await page.getByRole('button', { name: 'Mantieni personalizzazioni compatibili' }).click();
+        await page.getByText(/Totale · 199/).waitFor();
+        await fits();
+        await page.getByLabel('Nome del negozio').fill('Cliente personalizzato');
+        await page.getByLabel('Dominio o sottodominio').fill('personalizzato.test');
+        await page.getByLabel('Email del proprietario').fill('cliente@personalizzato.test');
+        await page.getByLabel('La tua password di amministratore').fill('test');
+        await page.getByRole('button', { name: 'Crea negozio', exact: true }).click();
+        await page.getByRole('alert').filter({ hasText: 'Test interrotto dopo la conferma' }).first().waitFor();
+        const payload = posts.find(([url]) => url === '/admin/shops')[1];
+        assert.equal(payload.node, 'vps2');
+        assert.equal(payload.offer.planId, 2);
+        assert.equal(payload.offer.selection.features.koalaImport, false);
+        assert.equal(payload.offer.expected, 19900);
+        assert.equal(payload.offer.selection.limits.mediaMiB.value, 35840);
+        await page.goto('https://shop.test/admin/shops');
+        await tree.getByRole('button', { name: /sole.test/ }).waitFor();
         const search = page.getByRole('searchbox', { name: 'Cerca negozi' });
         await search.fill('moda');
         assert.equal(await tree.getByRole('button', { name: /^Apri / }).count(), 1);
@@ -133,6 +228,54 @@ try {
         assert.match(page.url(), /negozio=luna\.test/);
         await shot('negozio');
         await fits();
+        await page.getByRole('button', { name: 'Contratto e quota' }).click();
+        await page.getByText(/Un posto riservato/).waitFor();
+        await page.getByText('Consumo non disponibile').waitFor();
+        await plans.selectOption('1');
+        await page.getByText(/Da attivare · Importazione Koala/).waitFor();
+        await page.getByText(/assegnazione manuale/).waitFor();
+        await page.getByRole('button', { name: 'Mantieni Catalogo centrale' }).click();
+        assert.equal(await page.getByLabel(/Confermo la rimozione/).count(), 0);
+        await page.getByText('Catalogo centrale', { exact: true }).filter({ visible: true }).last().click();
+        await page.getByLabel(/Confermo la rimozione/).check();
+        await page.getByLabel('Applica al rinnovo').check();
+        await page.getByLabel('Cliente o ragione sociale').fill('Cliente esistente');
+        await page.getByLabel('Email commerciale').fill('cliente@luna.test');
+        await page.getByRole('button', { name: 'Modifica Prodotti', exact: true }).click();
+        await page.getByLabel('Prodotti', { exact: true }).fill('10');
+        await page.getByText('Oltre il nuovo limite di 8').waitFor();
+        const confirmation = page.getByLabel(/Confermo la riduzione/);
+        await confirmation.check();
+        await page.getByLabel('Prodotti', { exact: true }).fill('9');
+        await page.getByText('Oltre il nuovo limite di 9').waitFor();
+        assert.equal(await confirmation.isChecked(), false);
+        await confirmation.check();
+        await page.getByLabel('Password centrale').fill('test');
+        await page.getByText(/Totale · 99/).waitFor();
+        await fits();
+        await page.getByRole('button', { name: 'Programma cambio' }).click();
+        await page.getByRole('alert').filter({ hasText: 'Test interrotto dopo la conferma' }).first().waitFor();
+        const change = posts.find(([url]) => url === '/admin/shops/contracts')[1].change;
+        assert.equal(change.confirmExcess, true);
+        assert.equal(change.confirmRemoval, true);
+        assert.equal(change.moduleRevision, 1);
+        assert.equal(change.action, 'schedule');
+        assert.equal(change.offer.selection.starts, '2027-02-01');
+        await page.getByText(/Da riallineare · Pro/).waitFor();
+        await page.getByLabel('Riprendi lo stesso intervento').check();
+        await page.getByLabel('Password centrale').fill('test');
+        await page.getByRole('button', { name: 'Riprendi cambio' }).click();
+        await page.getByRole('alert').filter({ hasText: 'Test interrotto dopo la conferma' }).first().waitFor();
+        const resumed = posts.filter(([url]) => url === '/admin/shops/contracts').at(-1)[1].change;
+        assert.equal(resumed.action, 'retry');
+        assert.equal(resumed.retryId, 14);
+        await page.getByLabel('Password centrale').fill('test');
+        await page.getByRole('button', { name: 'Abbandona intervento' }).click();
+        await page.getByRole('alert').filter({ hasText: 'Test interrotto dopo la conferma' }).first().waitFor();
+        const discarded = posts.filter(([url]) => url === '/admin/shops/contracts').at(-1)[1].change;
+        assert.equal(discarded.action, 'discard');
+        assert.equal(discarded.retryId, 14);
+        await page.getByRole('button', { name: 'Contratto e quota' }).click();
         await page.getByRole('button', { name: 'Gestisci moduli' }).click();
         await page.getByText('Moduli di luna.test').waitFor();
         await shot('moduli');
@@ -157,7 +300,19 @@ try {
         await page.getByRole('button', { name: 'Crea backup' }).click();
         assert.equal(await page.getByRole('combobox', { name: /^Negozio/ }).inputValue(), stores[0].reference);
 
+        await tree.getByLabel('Filtra per stato').selectOption('excess');
+        assert.equal(await tree.getByRole('button', { name: /^Apri / }).count(), 1);
         await tree.getByRole('button', { name: /sole.test/ }).click();
+        const usageRequest = page.waitForRequest((req) => req.url().includes('/admin/shops/resources?'));
+        await page.getByRole('button', { name: 'Contratto e quota' }).click();
+        const query = new URL((await usageRequest).url()).searchParams;
+        assert.equal(query.get('node'), 'vps2');
+        assert.equal(query.get('generation'), '1');
+        await page.getByText(/Un posto riservato/).waitFor();
+        await plans.selectOption('1');
+        await page.getByText(/Totale · 99/).waitFor();
+        await page.getByRole('button', { name: 'Chiudi contratto' }).click();
+        await tree.getByLabel('Filtra per stato').selectOption('');
         await page.getByRole('button', { name: 'Verifica servizi' }).click();
         await page.getByLabel('Password del proprietario').fill('prova');
         await shot('remoto');
@@ -179,6 +334,18 @@ try {
         await page.goto('https://shop.test/admin/shops?tab=attivita');
         await log.getByText('demo.test: vetrina sospesa').waitFor();
         assert.doesNotMatch(await page.evaluate(() => sessionStorage.getItem('shop-console')), /prova/);
+        stores[2].contract.pending = {
+            id: 'due',
+            next: { plan: 'Start', starts: '2026-12-22', subscription: { quote: { totalCents: 2900, limits: {} } } },
+        };
+        await page.goto('https://shop.test/admin/shops');
+        await tree.getByRole('button', { name: /bassi.test/ }).click();
+        await page.getByRole('button', { name: 'Contratto e quota' }).click();
+        await page.getByLabel('Password centrale').fill('test');
+        await page.getByRole('button', { name: 'Annulla cambio in attesa' }).click();
+        await page.getByRole('alert').filter({ hasText: 'Test interrotto dopo la conferma' }).first().waitFor();
+        assert.equal(posts.filter(([url]) => url === '/admin/shops/contracts').at(-1)[1].change.action, 'cancel');
+        delete stores[2].contract.pending;
         assert.deepEqual(errors, []);
         await page.close();
         console.log('Shop console OK', width);

@@ -24,6 +24,8 @@ import (
 )
 
 type Command struct {
+	PlanTerms                            *PlanTerms
+	PlanRelease                          string
 	Admin                                *Administration
 	Approval                             *releaseagent.Proposal
 	Assistance                           *Assistance
@@ -33,6 +35,7 @@ type Command struct {
 	Store                                Store
 }
 type Reply struct {
+	PlanProtocol                 int
 	Claims                       []PaymentClaim `json:",omitempty"`
 	Connections, ConnectionLimit int
 	Backups                      []BackupReport
@@ -120,9 +123,20 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 	if readFrame(r, &q) != nil {
 		return
 	}
-	var result Reply
+	result := Reply{PlanProtocol: planProtocol}
+	if n.remotePlansDisabled {
+		result.PlanProtocol = 0
+		if q.Action == "plan-create" || q.Action == "plan-admin" {
+			_ = json.NewEncoder(out).Encode(result)
+			return
+		}
+	}
 	var err error
 	switch q.Action {
+	case "plan-create":
+		result.Created, result.Code, err = n.createApproved(ctx, q)
+	case "plan-admin":
+		result.Admin, err = n.applyPlanCommand(ctx, q)
 	case "admin":
 		result.Admin, err = n.applyAdmin(ctx, q.Admin, q.Actor, q.Operation)
 	case "archives":

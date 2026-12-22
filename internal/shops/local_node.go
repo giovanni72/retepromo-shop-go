@@ -23,6 +23,9 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	if err != nil || n.reserved(domain) {
 		return Store{}, "", ErrDomain
 	}
+	if restore == nil && s.Contract.Subscription == nil && hasBundle(s.Modules) {
+		return Store{}, "", ErrPlanMinimum
+	}
 	defer n.lockDomain(domain)()
 	s.CreatedAt = time.Now().UTC()
 	s.AssistedOwnerID = 0
@@ -36,6 +39,7 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	if restore != nil {
 		s.ID = restore.ID
 		s.Contract = restore.Contract
+		s.Revision = restore.Revision
 		if !restore.CreatedAt.IsZero() {
 			s.CreatedAt = restore.CreatedAt
 		}
@@ -113,6 +117,10 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 		return nil
 	}
 	s.NodeID, s.Generation = "local", 1
+	if restore != nil {
+		// Reusing an older backup must also invalidate forms from previous restores.
+		s.Generation = max(restore.Generation+1, time.Now().UnixMilli())
+	}
 	if restore != nil && restore.Hold != "" {
 		s.hold = restore.Hold
 		s.Generation = restore.Generation
@@ -194,9 +202,20 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 			return Store{}, "", err
 		}
 	}
+	if s.Contract.Subscription != nil {
+		if !sameModules(s.Modules, s.Contract.Included) {
+			return Store{}, "", ErrSubscriptionModules
+		}
+		if err = n.checkPackages(ctx, s); err != nil {
+			return Store{}, "", err
+		}
+	}
 	site, err = n.initialize(ctx, &s, restore == nil)
 	if err != nil {
 		return Store{}, "", err
+	}
+	if s.Contract.Subscription != nil && !verifiedRuntime(ctx, site, s, false) {
+		return Store{}, "", ErrPlanRuntime
 	}
 	if err = step("configuring"); err != nil {
 		return Store{}, "", err
@@ -238,7 +257,11 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	if err = step("registering"); err != nil {
 		return Store{}, "", err
 	}
-	if err = n.register(ctx, conn, s, task); err != nil {
+	var history []ContractRecord
+	if restore != nil {
+		history = restore.History
+	}
+	if err = n.register(ctx, conn, s, task, history); err != nil {
 		// A timeout can hide a successful commit. Never compensate an unknown outcome.
 		verify, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
@@ -280,14 +303,14 @@ func (n LocalNode) Hold(ctx context.Context, domain, ref, op string, actor int64
 		return err
 	}
 	defer conn.Close(context.Background())
-	if s.Removal != "" {
+	if s.Removal != "" || s.limitsPending {
 		return ErrDomain
 	}
 	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 		if _, e := tx.Exec(ctx, `INSERT INTO public.managed_operations(operation,shop_id,generation,actor) VALUES($1,$2,$3,$4)`, op, s.ID, s.Generation, actor); e != nil {
 			return e
 		}
-		tag, e := tx.Exec(ctx, `UPDATE public.managed_shops SET hold=$1 WHERE id=$2 AND assignment_generation=$3 AND node_id='local' AND hold=''`, op, s.ID, s.Generation)
+		tag, e := tx.Exec(ctx, `UPDATE public.managed_shops s SET hold=$1 WHERE NOT `+incompleteChange+` AND id=$2 AND assignment_generation=$3 AND node_id='local' AND hold=''`, op, s.ID, s.Generation)
 		if e != nil {
 			return e
 		}

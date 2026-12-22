@@ -44,6 +44,7 @@ type shopProcess struct {
 	proxy      *httputil.ReverseProxy
 	transport  *http.Transport
 	online     atomic.Bool
+	report     atomic.Pointer[runtimeReport]
 	pools      atomic.Pointer[map[string]sql.DBStats]
 	started    chan struct{}
 	done       chan struct{}
@@ -206,6 +207,31 @@ func (p *shopProcess) prepare(ctx context.Context) error {
 	}
 }
 
+func (p *shopProcess) matches(ctx context.Context, expected []string, running bool) bool {
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	for p.online.Load() {
+		report := p.report.Load()
+		if report == nil || len(report.Modules) != len(expected) {
+			return false
+		}
+		for _, id := range expected {
+			if !slices.Contains(report.Modules, id) {
+				return false
+			}
+		}
+		if !running || report.Running {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-tick.C:
+		}
+	}
+	return false
+}
+
 func (p *shopProcess) start() { close(p.started) }
 func (p *shopProcess) wait() {
 	if p.done != nil {
@@ -256,14 +282,15 @@ func (p *shopProcess) run(ready chan<- struct{}) {
 	}
 	decoder := json.NewDecoder(stdout)
 	for first := true; ; first = false {
-		var stats map[string]sql.DBStats
-		if err = decoder.Decode(&stats); err != nil {
+		var report runtimeReport
+		if err = decoder.Decode(&report); err != nil {
 			if err != io.EOF {
 				_ = cmd.Process.Kill()
 			}
 			return
 		}
-		p.pools.Store(&stats)
+		p.pools.Store(&report.Pools)
+		p.report.Store(&report)
 		if first {
 			timer.Stop()
 			p.online.Store(true)

@@ -432,6 +432,8 @@ func save(r *web.Request, id int64) *web.Response {
 	})
 	if err != nil {
 		switch catalog.Constraint(err) {
+		case "shop_limit_products":
+			err = catalog.Invalid("model", catalog.ProductLimitMessage)
 		case "catalog_products_model_unique":
 			err = catalog.Invalid("model", duplicateModel)
 		case "catalog_products_slug_unique":

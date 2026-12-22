@@ -50,6 +50,17 @@ func TestAdminModuleInventoryRequiresOperationsAccess(t *testing.T) {
 	catalog := client.NewBrowser().ActingAs(&operator)
 	catalog.Get(path).AssertForbidden()
 	catalog.Get("/admin/shops").AssertForbidden()
+	for _, url := range []string{"/admin/plans", "/admin/plans/history", "/admin/shops/contract-history", "/admin/shops/resources"} {
+		client.Get(url).AssertRedirect("/admin/login")
+		catalog.Get(url).AssertForbidden()
+		admin.Get(url).AssertNotFound()
+	}
+	for _, url := range []string{"/admin/shops/offer", "/admin/shops/contracts"} {
+		catalog.PostJSON(url, map[string]any{}).AssertForbidden()
+		admin.PostJSON(url, map[string]any{}).AssertNotFound()
+	}
+	catalog.PostJSON("/admin/plans", map[string]any{}).AssertForbidden()
+	admin.PostJSON("/admin/plans", map[string]any{}).AssertNotFound()
 	catalog.Get("/admin/landing").AssertForbidden()
 	catalog.PostJSON("/admin/landing", map[string]any{}).AssertForbidden()
 	catalog.Get("/admin/shops/guide").AssertForbidden()

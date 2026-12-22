@@ -20,8 +20,10 @@ import (
 )
 
 type snapshot struct {
+	History                   []ContractRecord `json:",omitempty"`
 	Hold                      string
 	Generation                int64
+	Revision                  int64
 	Contract                  Contract
 	CreatedAt                 time.Time
 	DeliveredAt               *time.Time

@@ -54,20 +54,24 @@ type DatabaseReport struct {
 }
 
 type Store struct {
-	SendInvite     bool       `json:"sendInvite,omitempty"`
-	InviteExpiry   *time.Time `json:"inviteExpiry,omitempty"`
-	hold           string
-	NodeID         string     `json:"nodeId"`
-	Generation     int64      `json:"generation"`
-	Contract       Contract   `json:"contract"`
-	Commercial     string     `json:"commercial"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	DeliveredAt    *time.Time `json:"deliveredAt,omitempty"`
-	Storefront     string     `json:"storefront"`
-	previousKeys   []byte
-	assistedSecret []byte
-	HealthAt       string `json:"healthAt,omitempty"`
-	SMTPReady      bool   `json:"smtpReady"`
+	contractPending bool
+	limitsPending   bool
+	OverLimit       bool       `json:"overLimit,omitempty"`
+	PlanAnomaly     string     `json:"planAnomaly,omitempty"`
+	SendInvite      bool       `json:"sendInvite,omitempty"`
+	InviteExpiry    *time.Time `json:"inviteExpiry,omitempty"`
+	hold            string
+	NodeID          string     `json:"nodeId"`
+	Generation      int64      `json:"generation"`
+	Contract        Contract   `json:"contract"`
+	Commercial      string     `json:"commercial"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	DeliveredAt     *time.Time `json:"deliveredAt,omitempty"`
+	Storefront      string     `json:"storefront"`
+	previousKeys    []byte
+	assistedSecret  []byte
+	HealthAt        string `json:"healthAt,omitempty"`
+	SMTPReady       bool   `json:"smtpReady"`
 
 	PayPalSandboxWebhook string `json:"paypalSandboxWebhook,omitempty"`
 	paypal               []byte
@@ -93,6 +97,7 @@ type Store struct {
 }
 
 type Instance struct {
+	Matches       func(context.Context, []string, bool) bool
 	Invite        func(context.Context, Store) (string, error)
 	paymentBridge string
 	load          *ShopLoad
@@ -127,26 +132,27 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
-	SendInvitation   func(ctx context.Context, email, name, link string, handover bool) error
-	thresholds       thresholds
-	cpu              cpuMonitor
-	UpdateNode       func(context.Context, *releaseagent.Proposal) (*releaseagent.Proposal, error)
-	gateway          DomainRouter
-	peers            map[string]Remote
-	life             context.Context
-	cancel           context.CancelFunc
-	lost             chan struct{}
-	tasks            sync.WaitGroup
-	lease, guard     *pgx.Conn
-	registry         *pgxpool.Pool
-	openings         chan struct{}
-	locks            map[string]*domainLock
-	retries          map[string]time.Time
-	paymentMu        sync.Mutex
-	connections      paymentQueue
-	satellite        bool
-	paymentsDisabled bool
-	paymentPilots    []string
+	SendInvitation      func(ctx context.Context, email, name, link string, handover bool) error
+	thresholds          thresholds
+	cpu                 cpuMonitor
+	UpdateNode          func(context.Context, *releaseagent.Proposal) (*releaseagent.Proposal, error)
+	gateway             DomainRouter
+	peers               map[string]Remote
+	life                context.Context
+	cancel              context.CancelFunc
+	lost                chan struct{}
+	tasks               sync.WaitGroup
+	lease, guard        *pgx.Conn
+	registry            *pgxpool.Pool
+	openings            chan struct{}
+	locks               map[string]*domainLock
+	retries             map[string]time.Time
+	paymentMu           sync.Mutex
+	connections         paymentQueue
+	satellite           bool
+	remotePlansDisabled bool
+	paymentsDisabled    bool
+	paymentPilots       []string
 
 	isolate                                                bool
 	trustedProxy, secureCookie, skipBackup, disableJournal bool
@@ -168,6 +174,8 @@ type Network struct {
 	root, key, moduleRoot string
 	open                  Factory
 	mu                    sync.RWMutex
+	dueMu                 sync.Mutex
+	dueRetries            map[string]dueRetry
 	stores                map[string]Store
 	sites                 map[string]*Instance
 }
@@ -264,6 +272,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		ssrTimeout:          env.String("SHOPS_SSR_TIMEOUT_MS", "1200"),
 		satellite:           env.Bool("SHOPS_NODE_AGENT", false) && env.String("SHOPS_GATEWAY_MAP") == "",
 		paymentPilots:       env.List("SHOPS_OWNER_PAYMENTS_DOMAINS"),
+		remotePlansDisabled: env.Bool("SHOPS_DISABLE_REMOTE_PLANS", false),
 		paymentsDisabled:    env.Bool("SHOPS_DISABLE_OWNER_PAYMENTS", false),
 		paypalSandboxTunnel: env.String("SHOPS_PAYPAL_SANDBOX_TUNNEL"),
 		central:             origin, settings: settings, limits: limits,
@@ -354,6 +363,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	n.tasks.Go(n.monitor)
 	n.tasks.Go(n.retryFailed)
 	n.tasks.Go(n.trackDeliveries)
+	n.tasks.Go(n.applyDueContracts)
 	n.connections.init()
 	n.tasks.Go(n.processPayments)
 	n.tasks.Go(n.monitorHealth)
@@ -381,6 +391,10 @@ func (n *Network) ownerPayments(domain string) bool {
 }
 
 func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instance, error) {
+	return n.initializeWithPolicy(ctx, s, first, s.Contract)
+}
+
+func (n *Network) initializeWithPolicy(ctx context.Context, s *Store, first bool, policy Contract) (*Instance, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	s.Database = DatabaseReport{}
@@ -435,7 +449,12 @@ func (n *Network) initialize(ctx context.Context, s *Store, first bool) (*Instan
 		s.StripeUnavailable = n.connectStripe(ctx, *s, site) != nil
 	}
 	if err == nil && site != nil && site.Prepare != nil {
-		err = mediaquota.Init(ctx, env.String("CATALOG_MEDIA_ROOT"), s.Contract.QuotaMiB)
+		before := *s
+		before.Contract = policy
+		err = n.initResourceLimits(ctx, before)
+		if err == nil {
+			err = mediaquota.Init(ctx, env.String("CATALOG_MEDIA_ROOT"), policy.QuotaMiB)
+		}
 		if err == nil {
 			err = site.Prepare(ctx)
 		}
@@ -596,7 +615,7 @@ func (n *Network) environment(s Store) *config.Env {
 		"SHOP_BACKGROUND_POOL": strconv.Itoa(opts.BackgroundPool),
 		"CATALOG_MEDIA_ROOT":   filepath.Join(n.root, s.ID, "media"),
 		"MANAGED_SHOP":         s.ID, "SHOP_OWNER_EMAIL": s.Email,
-		"SHOP_ALLOWED_MODULES": strings.Join(s.Modules, ","),
+		"SHOP_ALLOWED_MODULES": strings.Join(effectiveModules(s), ","),
 		"SESSION_DRIVER":       "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
 		"MAIL_MAILER": "log", "INERTIA_SSR": strconv.FormatBool(ssr), "OTEL_SDK_DISABLED": "true",
 	}

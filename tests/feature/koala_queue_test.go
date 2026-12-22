@@ -16,6 +16,7 @@ import (
 	"app/bootstrap"
 	"app/database/factories"
 	"app/jobs"
+	"app/services"
 	"app/support/catalog"
 	"app/support/catalogimport"
 	"app/support/fiscal"
@@ -112,6 +113,16 @@ func TestKoalaQueuePauseAndRecovery(t *testing.T) {
 	if err := catalogimport.AppendExternal(ctx, catalogimport.Job{ID: id, Source: "k:queue"}, items, false); err != nil {
 		t.Fatal(err)
 	}
+	svc := services.From(ctx)
+	svc.Managed = true
+	if err := jobs.WakeKoala(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := (jobs.KoalaImport{JobID: id}).Handle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	shop.AssertDatabaseCount("jobs", 0).AssertDatabaseCount("catalog_products", 0)
+	svc.Managed = false
 	if worked, err := catalogimport.Advance(ctx, id); err != nil || !worked {
 		t.Fatalf("first item: %v, %v", worked, err)
 	}
@@ -131,6 +142,12 @@ func TestKoalaQueuePauseAndRecovery(t *testing.T) {
 	}
 	drain()
 	admin.Get(path).AssertProp("job.state", "paused").AssertProp("totals.imported", 1).AssertProp("totals.pending", 1)
+	adminSvc := services.From(admin.Context())
+	adminSvc.Managed = true
+	admin.Get(path).AssertProp("resumeBlocked", true)
+	admin.PutJSON(path, map[string]any{"generation": 1, "paused": false}).AssertUnprocessable()
+	admin.Get(path).AssertProp("job.state", "paused")
+	adminSvc.Managed = false
 	admin.PutJSON(path, map[string]any{"generation": 1, "paused": false}).AssertRedirect(path)
 	shop.AssertDatabaseCount("jobs", 1)
 	// Simulate a missing payload with its dispatch lock still held.

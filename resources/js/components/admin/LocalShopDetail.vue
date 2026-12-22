@@ -141,6 +141,7 @@ function dateTime(value?: string) {
                 </template>
                 <template #panel>
                     <ShopContract
+                        :available="available"
                         :key="store.reference + store.contract.version"
                         :store="store"
                         :labels="labels"

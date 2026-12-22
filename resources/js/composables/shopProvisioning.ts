@@ -1,6 +1,10 @@
 import { ref, onUnmounted } from 'vue';
 import { jsonRequest } from '../types/requests';
+import type { Subscription } from '../types/subscription';
 export type Contract = {
+    subscription?: Subscription;
+    pending?: { id: string; next: Contract };
+
     customer: string;
     code: string;
     contact: string;
@@ -12,9 +16,30 @@ export type Contract = {
     included: string[] | null;
     trial: boolean;
 };
+export type ContractStore = Pick<
+    Store,
+    | 'createdAt'
+    | 'deliveredAt'
+    | 'domain'
+    | 'reference'
+    | 'nodeId'
+    | 'generation'
+    | 'contract'
+    | 'modules'
+    | 'revision'
+    | 'commercial'
+    | 'stripeConfigured'
+    | 'stripeUnavailable'
+    | 'stripePackageBlocked'
+    | 'paypalConfigured'
+    | 'paypalUnavailable'
+    | 'paypalPackageBlocked'
+>;
 export type Store = {
     nodeId: string;
     generation: number;
+    overLimit?: boolean;
+    planAnomaly?: string;
     contract: Contract;
     commercial: string;
     createdAt: string;

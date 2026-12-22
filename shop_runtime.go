@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -34,6 +35,12 @@ import (
 
 const ownerHeader = "X-Retepromo-Internal-Owner"
 const expiryHeader = "X-Retepromo-Internal-Expiry"
+
+type runtimeReport struct {
+	Pools   map[string]sql.DBStats
+	Modules []string
+	Running bool
+}
 
 type runtimeConfig struct {
 	Catalog string
@@ -114,12 +121,30 @@ func runShopRuntime() error {
 	}
 	defer listener.Close()
 	out := json.NewEncoder(os.Stdout)
+	adminServices := services.From(admin.Context(life))
+	workerServices := services.From(worker.Context(life))
+	webServices := services.From(shop.Context(life))
+	state := runtimeReport{}
+	var active atomic.Int32
+	var started sync.WaitGroup
+	if adminServices.CentralEnabled() {
+		state.Modules = append(state.Modules, shopmodules.CentralCatalog)
+	}
+	if workerServices.Koala.ModuleEnabled() && adminServices.Koala.ModuleEnabled() {
+		state.Modules = append(state.Modules, shopmodules.Koala)
+	}
+	if webServices.Configurator.External() && adminServices.ModuleConfigurator != nil {
+		state.Modules = append(state.Modules, shopmodules.Configurator)
+	}
+	state.Modules = append(state.Modules, webServices.PaymentModules()...)
 	report := func() error {
 		stats := make(map[string]sql.DBStats, len(pools))
 		for name, pool := range pools {
 			stats[name] = pool.Stats()
 		}
-		return out.Encode(stats)
+		state.Pools = stats
+		state.Running = active.Load() == 2
+		return out.Encode(state)
 	}
 	if err = report(); err != nil {
 		return err
@@ -132,9 +157,17 @@ func runShopRuntime() error {
 	go func() { var stop bool; _ = in.Decode(&stop); cancel() }()
 	var tasks sync.WaitGroup
 	run := func(app *laravel.App, args ...string) {
+		started.Add(1)
 		tasks.Go(func() {
-			for life.Err() == nil {
+			first := true
+			for {
+				active.Add(1)
+				if first {
+					started.Done()
+					first = false
+				}
 				err := runService(func() error { return app.Call(life, console.New(nil, io.Discard, io.Discard), args...) })
+				active.Add(-1)
 				if err != nil && life.Err() == nil {
 					laravel.Report(app.Context(life), err)
 				}
@@ -180,6 +213,10 @@ func runShopRuntime() error {
 	})}
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.Serve(listener) }()
+	started.Wait()
+	if err = report(); err != nil {
+		cancel()
+	}
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	for life.Err() == nil {

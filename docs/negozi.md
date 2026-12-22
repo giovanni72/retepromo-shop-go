@@ -516,23 +516,190 @@ Le richieste già ammesse possono terminare. Rimangono attivi amministrazione,
 asset compilati, health/live, webhook Stripe e PayPal, scheduler e worker.
 Il backup conserva anche la modalità della vetrina.
 
+### Piani di abbonamento
+
+Come proprietario del centrale apri **Piani di abbonamento** (`/admin/plans`).
+Scegli Start, Pro o Business per precompilare una bozza privata, oppure usa
+**Nuovo piano**. Imposta un codice univoco in minuscolo. Il codice non cambia
+dopo il primo salvataggio. Gli importi sono in euro IVA esclusa e il canone
+annuale copre dodici mesi. Le quote media sono espresse in MiB.
+
+Con **Salva bozza** conservi le modifiche senza sostituire la versione pubblicata.
+Usa **Verifica e pubblica** per confrontare le condizioni e confermare con la
+password del centrale. Per i piani che includono Configuratore e Catalogo centrale
+anche le promozioni devono rispettare il minimo mensile e dodici volte tale
+importo sull'annuale. In **Impostazioni** puoi aumentare la soglia e scegliere
+il piano predefinito tra quelli pubblicati. In **Storico** puoi duplicare una
+vecchia versione. L'archiviazione toglie l'eventuale preselezione.
+
+La pubblicazione lascia invariati i contratti esistenti. Lo storico conta le
+assegnazioni per revisione nel registro locale. Nella sezione **Piani** della
+pagina pubblica, se attiva, appaiono nome, descrizione e tariffe di base della
+sola revisione corrente visibile. Bozze, piani privati, archiviati, sconti
+individuali, recapiti e note commerciali restano nel centrale.
+
+### Creare un negozio con condizioni personalizzate
+
+1. Apri **Negozi → Nuovo negozio**. Con più server scegli il nodo attivo
+   desiderato oppure **Automatico**. Il piano predefinito si seleziona
+   all'apertura. Puoi scegliere un altro piano, un accordo **Personalizzato**
+   senza listino oppure la gestione manuale senza contratto.
+2. Imposta periodicità, prova, date e assistenza. La decorrenza e la scadenza
+   comprendono il giorno indicato in UTC. Il primo periodo deve comprendere oggi.
+   Per una prova la durata determina la scadenza. Per un periodo a pagamento
+   la scadenza vuota viene calcolata automaticamente. Puoi anticiparla, senza
+   conguaglio. La nota commerciale consente di motivare le eccezioni.
+3. Controlla i moduli inclusi, attiva o disattiva le singole voci e imposta gli
+   eventuali extra. Un modulo fuori offerta aggiunto manualmente parte da zero.
+   I moduli non disponibili vanno rimossi prima della creazione. Le credenziali
+   di pagamento richiedono la configurazione del commerciante.
+4. Modifica i limiti e i pacchetti. Una soglia personalizzata sostituisce il
+   valore comprensivo dei pacchetti. Per prodotti, amministratori e media privati
+   scegli una quota informativa, bloccante o illimitata. Imposta la percentuale
+   di avviso nella scheda centrale. Zero disattiva il preavviso.
+5. Scegli il canone di piano, una base personalizzata più extra o un totale
+   concordato che comprende già gli extra. Verifica il riepilogo, in particolare
+   la tariffa dopo la prova o la promozione. Per vendere Configuratore e Catalogo
+   centrale insieme occorre un accordo con prezzo, anche fuori listino.
+6. Se cambi piano, scegli se usare tutti i nuovi valori o mantenere le eccezioni
+   compatibili. Il comando **Aggiorna listino** recupera una revisione pubblicata
+   durante la compilazione. Conferma con la password centrale. Il server ricontrolla
+   revisione, prezzo e moduli prima di avviare la creazione.
+
+### Consumi e riduzioni di quota
+
+In **Negozi → Contratto e quota** controlla i consumi, la data della misura,
+lo spazio o i posti rimasti e le eventuali eccedenze. **Aggiorna consumi**
+ripete la lettura. Una misura indisponibile resta esplicita. Se la versione
+del contratto è cambiata, riapri la scheda.
+
+- Ogni scheda prodotto occupa un posto, comprese le bozze e le schede
+  disattivate. Le varianti non occupano posti aggiuntivi. Al limite, Koala
+  mette in pausa il lotto prima della scheda in eccedenza. Libera un posto
+  o aumenta il limite, poi riprendi lo stesso lotto.
+- Il proprietario e gli altri amministratori attivi occupano un posto ciascuno.
+  L’invito iniziale valido riserva il posto del primo proprietario fino
+  all’attivazione o alla scadenza. L’assistenza temporanea usa l’account
+  esistente. Disattivare un amministratore libera il posto.
+- Lo spazio privato si misura in MiB secondo le [regole della quota media](#quota-media-per-negozio).
+  Le immagini condivise restano escluse.
+
+Se il nuovo limite bloccante è inferiore al consumo, puoi rinviare la modifica
+o confermare la riduzione. Il negozio conserva i dati e può continuare a vendere,
+modificare e ridurre i contenuti. Si bloccano solo gli aumenti oltre quota.
+Senza conferma, un cambio programmato che alla decorrenza trova un’eccedenza
+rimane in attesa. Riduci il consumo o conferma nella scheda.
+
 ### Scheda commerciale
 
-In **Cliente e piano** registra cliente, codice, email di contatto, piano,
-moduli inclusi, attivazione, eventuale scadenza e quota media in MiB.
-La scheda è specifica del negozio. I nomi dei piani esistenti sono proposti
-come suggerimenti. Il piano non modifica i moduli attivi. La quota media è bloccante dal salvataggio, con zero senza limite.
-Le date sono inclusive e lo stato è calcolato alla lettura in UTC.
-La prova richiede una scadenza. Il filtro dei rinnovi include scaduti e contratti
-in scadenza entro 30 giorni. Per un rinnovo seleziona la casella e prolunga
-la scadenza mantenendo la data di attivazione. Conferma con la password centrale.
-La scadenza non blocca la vendita e non genera fatture o email.
-Il backup completo include la scheda. Trattalo come dato riservato.
+Apri **Negozi → Contratto e quota**. La voce **Storico contratto** mostra
+le ultime 50 registrazioni per identificativo del negozio. Le vecchie schede
+senza riferimento al listino conservano il nome libero e il prezzo sconosciuto.
+Un nome uguale a quello di un'offerta non crea un'associazione automatica.
+
+- **Rinnova alle condizioni attuali** prolunga di un periodo il contratto
+  concordato, anche se il listino è cambiato. Il primo rinnovo dopo una prova
+  avvia il primo periodo a pagamento. Le promozioni terminano dopo il numero di
+  periodi concordato. Il rinnovo richiede conferma manuale.
+- **Assegna piano** applica subito le nuove condizioni. Per conservare le
+  personalizzazioni sul listino attuale usa il pulsante dedicato e verifica il
+  riepilogo. Se cambiano i moduli, il centrale riavvia il singolo negozio.
+  Prevedi una breve interruzione per quel dominio.
+- **Applica al rinnovo** prepara il nuovo contratto per il giorno successivo
+  alla scadenza. La quota resta invariata fino alla decorrenza. Puoi annullare
+  il cambio finché è in attesa, anche dopo la decorrenza. Il nodo controlla
+  ogni minuto e verifica i possibili impedimenti prima di fermare il negozio.
+  Ogni tentativo dispone di 15 minuti. Dopo un errore il nodo riprova dopo
+  5 minuti e raddoppia l’attesa fino a un’ora. Il riavvio azzera l’attesa.
+
+La scadenza non sospende la vetrina e non genera incassi o fatture. Lo storico
+e le copie delle condizioni commerciali contengono dati riservati. Consulta il
+[piano di implementazione](piano-abbonamenti.md) per i limiti delle singole fasi.
+
+### Contratti su più server e ripristino
+
+In **Negozi** usa i filtri per revisione, prova, cambio al rinnovo, limiti
+superati e anomalie. La scheda distingue canone corrente e prossimo rinnovo.
+Gli importi rappresentano le condizioni del contratto. Per verificare gli
+incassi consulta il sistema di pagamento. Se un nodo è irraggiungibile,
+l’elenco può mostrare l’ultima rilevazione disponibile.
+
+- Prima di salvare, verifica dominio e nodo. Il centrale invia le condizioni
+  approvate e il nodo ricalcola l’offerta. Entrambi devono usare una release
+  compatibile. Se la conferma si perde, il centrale rilegge l’esito. Se resta
+  incerto, aggiorna l’elenco, controlla contratto e storico prima di riprovare.
+  Se la creazione remota è confermata dalla rilettura, il centrale completa
+  il collegamento del dominio. Genera un nuovo accesso dalla scheda del
+  negozio perché il codice originale non è recuperabile.
+- Se compare **Esito del salvataggio incerto**, attendi il controllo del nodo
+  e aggiorna la scheda. Quando il registro torna disponibile, il nodo rilegge
+  il contratto al controllo periodico o prima del prossimo salvataggio.
+  Ripristina le quote e verifica eventuali cambi dei moduli senza ripetere
+  la vendita. Se la versione è cambiata, riapri la scheda e controlla lo
+  storico prima di confermare altre modifiche. Il filtro **Anomalie abbonamento**
+  mostra anche i contratti in verifica e le quote in attesa di riallineamento.
+- Se il contratto è registrato ma le quote sono in attesa, il nodo riprova
+  il riallineamento al controllo successivo. Verifica lo storico prima di
+  inserire altre modifiche.
+- Prima di trasferire, completa eventuali interventi interrotti. Puoi usare
+  **Abbandona intervento** solo prima della registrazione. Per revocare anche
+  un cambio programmato ancora in attesa, annullalo separatamente. Il cambio al rinnovo
+  segue il negozio e resta sospeso mentre la copia è bloccata. Dopo il passaggio
+  verifica nodo assegnato, scadenza, moduli e consumi.
+- Il backup del registro di ciascun nodo contiene listino, revisioni e storico
+  completo del nodo. Il backup completo di un negozio conserva condizioni, cambio
+  programmato e fino a 50 registrazioni contrattuali. Un ripristino usa i dati
+  della copia anche se la revisione manca dal listino. In tal caso la console
+  segnala l’anomalia. Riapri la scheda prima di ogni modifica.
+- Per sospendere i comandi di abbonamento tra server imposta
+  `SHOPS_DISABLE_REMOTE_PLANS=true` e riavvia il servizio interessato. Sul
+  centrale blocca invio e trasferimenti di negozi con piano, sugli agenti
+  disabilita il protocollo. Restano operativi i contratti e i cambi al rinnovo
+  già approvati sul nodo attivo. Per riabilitare il protocollo rimuovi il flag
+  e riavvia dopo aver allineato le release.
+
+### Moduli e funzioni del contratto
+
+Per abbinare **Configuratore prodotti** e **Catalogo centrale** su un negozio
+senza piano, apri **Contratto e quota** e scegli un piano o un accordo
+**Personalizzato**. Il minimo è 199 € al mese o 2.388 € all’anno, salvo
+una soglia superiore impostata dal centrale. Anche se uno dei due moduli
+è già attivo, l’aggiunta manuale del secondo richiede il passaggio dal
+contratto. I negozi che avevano già entrambi i moduli conservano le condizioni
+in essere.
+
+In **Negozi → Contratto e quota** seleziona il piano e controlla i moduli
+da attivare e rimuovere. Se il negozio aveva assegnazioni manuali, usa
+**Mantieni** accanto a ciascun modulo da conservare. Controlla il prezzo
+dell’extra e il totale. Conferma esplicitamente le rimozioni rimaste.
+Per un negozio con abbonamento o cambio programmato, effettua i cambi di
+composizione da questa scheda. La gestione dei moduli continua a permettere
+la configurazione delle credenziali secondo i permessi del negozio.
+
+- Per **Koala**, puoi lasciare il modulo incluso e spegnere le importazioni
+  nel piano o nella singola offerta. Si disabilitano anche le impostazioni
+  della sorgente e la ripresa dei lotti. Lo storico resta disponibile.
+  Per ripristinare il valore del piano usa **Ripristina funzione**.
+- Per **Stripe** e **PayPal**, l’inclusione dà diritto a configurare il servizio.
+  Le credenziali restano separate dal piano. L’operatività richiede un servizio
+  configurato e raggiungibile. Il cambio di piano non cancella le credenziali.
+- Prima della rimozione termina o sospendi gli import Koala. Per il configuratore
+  verifica carrelli attivi, bozze con grafiche, allegati e ordini configurati
+  ancora aperti. Per i pagamenti risolvi anche i rimborsi pendenti.
+  Il centrale non elimina ordini, allegati o configurazioni per forzare il cambio.
+
+Se compare **Da riallineare**, verifica il contratto e il motivo del blocco.
+Dopo aver risolto il problema, riapri la scheda, scegli **Riprendi lo stesso
+intervento** e conferma con la password. Se la registrazione è già riuscita,
+il centrale verifica i processi senza registrare un secondo cambio. Se la
+registrazione è stata interrotta prima della conferma, il centrale ricontrolla
+la proposta e le revisioni. Un’offerta superata richiede una nuova proposta.
 
 ### Quota media per negozio
 
-In **Cliente e piano** usa **Calcola spazio media** per confrontare l'occupazione
-con la quota salvata (1 MiB = 1.048.576 byte). Al 90% compare un avviso.
+In **Contratto e quota** usa **Aggiorna consumi** per confrontare l'occupazione
+con la quota salvata (1 MiB = 1.048.576 byte). La soglia di avviso nella scheda
+è quella del contratto, con il 90% come valore iniziale nei modelli standard.
 Si sommano le dimensioni logiche dei file privati sotto `media`, inclusi originali,
 miniature, formati responsive, libreria locale, file orfani e cestino. Restano
 esclusi database, backup e archivio condiviso. Le foto collegate dal catalogo
@@ -565,7 +732,7 @@ quota, pulizia degli orfani o avvio di un’acquisizione dalla libreria, il prim
 aumento utile ricalcola il totale. Lo stesso avviene se cambia la data di modifica
 della directory principale o è passata un’ora dalla scansione.
 Le modifiche manuali nelle sottocartelle possono passare inosservate fino al
-ricalcolo. Dopo interventi esterni usa **Calcola spazio media** prima di riaprire
+ricalcolo. Dopo interventi esterni usa **Aggiorna consumi** prima di riaprire
 le scritture. Il comando del pannello forza sempre una verifica completa e
 riallinea il contatore.
 
@@ -596,8 +763,8 @@ La pagina legge i contatori a gruppi di 20, con al massimo quattro letture
 contemporanee per richiesta e cinque secondi per singolo negozio. Se la lettura
 fallisce o il negozio è in eliminazione, la riga indica **Non disponibile**.
 Usa **Aggiorna consumi** per rileggere i contatori della lista. Per forzare
-una scansione di un singolo archivio usa **Calcola spazio media** nella sua
-scheda **Cliente e piano**, poi aggiorna i consumi.
+una scansione di un singolo archivio usa **Aggiorna consumi** nella sua
+scheda **Contratto e quota**, poi aggiorna i consumi.
 
 ### Profilo del pilota
 

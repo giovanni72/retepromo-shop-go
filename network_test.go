@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
@@ -295,6 +296,34 @@ func TestShopNetwork(t *testing.T) {
 	code, err := adminsetup.IssueCode(admin.Context(ctx))
 	check(err)
 	setup("central.test", code, "admin@central.test")
+	t.Run("subscription plans", func(t *testing.T) {
+		const path = "/admin/plans"
+		request("central.test", path, nil, 200)
+		d := shops.InitialPlanDrafts()["pro"]
+		draft := map[string]any{"action": "draft", "version": 0, "code": "pro", "draft": d}
+		var result struct {
+			ID int64 `json:"id"`
+		}
+		check(json.Unmarshal([]byte(request("central.test", path, draft, 200)), &result))
+		request("central.test", path, draft, 422)
+		publish := map[string]any{"action": "publish", "version": 1, "id": result.ID, "password": "wrong"}
+		request("central.test", path, publish, 422)
+		publish["password"] = password
+		request("central.test", path, publish, 200)
+		request("central.test", path, publish, 422)
+		plans, err := n.Plans(ctx)
+		check(err)
+		if len(plans) != 1 || plans[0].Current == nil || plans[0].Current.Terms.Name != "Pro" || plans[0].Draft != nil {
+			t.Fatal(plans)
+		}
+		request("central.test", path, nil, 200)
+		history := request("central.test", fmt.Sprintf("%s/history?id=%d", path, result.ID), nil, 200)
+		if !strings.Contains(history, "9900") {
+			t.Fatal(history)
+		}
+		request("central.test", path, map[string]any{"action": "settings", "password": password, "version": 1, "settings": map[string]any{"minimumCents": 19900, "defaultPlan": result.ID}}, 200)
+		request("central.test", path, map[string]any{"action": "archive", "password": password, "id": result.ID, "version": 2}, 200)
+	})
 	t.Run("central landing", func(t *testing.T) {
 		request("central.test", "/admin/landing", nil, 200)
 		content := shops.LandingDefaults()
@@ -418,10 +447,26 @@ func TestShopNetwork(t *testing.T) {
 	n.SendInvitation = capture
 	refs := map[string]string{}
 	data["modules"] = []string{}
+	startPlan := shops.InitialPlanDrafts()["start"]
+	startID, err := n.SavePlanDraft(ctx, "start", 0, startPlan, 1)
+	check(err)
+	check(n.PublishPlan(ctx, startID, 1, 1))
+	expected := int64(2450)
+	offer := shops.Offer{PlanID: startID, Revision: 1, Selection: shops.PlanSelection{Starts: time.Now().UTC().Format(time.DateOnly), Period: shops.Monthly, Modules: map[string]bool{shopmodules.Koala: true}, ModulePrices: map[string]int64{shopmodules.Koala: 0}, TotalCents: &expected}, Expected: &expected, Reason: "Convenzione"}
+	manual := map[string]any{"selection": map[string]any{"starts": offer.Selection.Starts, "period": "monthly", "modules": map[string]bool{shopmodules.CentralCatalog: true, shopmodules.Configurator: true}, "modulePrices": map[string]int64{shopmodules.CentralCatalog: 0, shopmodules.Configurator: 0}, "totalCents": 19899}}
+	request("central.test", "/admin/shops/offer", manual, 422)
+	manual["selection"].(map[string]any)["totalCents"] = 19900
+	request("central.test", "/admin/shops/offer", manual, 200)
+	var preview shops.Subscription
+	check(json.Unmarshal([]byte(request("central.test", "/admin/shops/offer", map[string]any{"planId": startID, "revision": 1, "selection": offer.Selection}, 200)), &preview))
+	if preview.Quote.TotalCents != 2450 {
+		t.Fatal(preview)
+	}
 	for _, host := range []string{"uno.central.test", "secondo.test"} {
 		data["domain"] = host
 		if host == "secondo.test" {
-			data["modules"] = []string{"koala-import", shopmodules.Stripe, shopmodules.PayPal}
+			data["offer"] = offer
+			data["modules"] = []string{"stripe"}
 		}
 		data["sendInvite"] = host == "secondo.test"
 		result := createShop()
@@ -431,6 +476,60 @@ func TestShopNetwork(t *testing.T) {
 		}
 		check(json.Unmarshal([]byte(result), &created))
 		if host == "secondo.test" {
+			delete(data, "offer")
+			c := created.Store.Contract
+			if c.Subscription == nil || c.Version != 1 || c.Subscription.Quote.TotalCents != 2450 || c.QuotaMiB != 5120 {
+				t.Fatal(c)
+			}
+			startPlan.Terms.Rates[shops.Monthly] = shops.PlanRate{Mode: "fixed", Cents: 3900}
+			_, err = n.SavePlanDraft(ctx, "start", 2, startPlan, 1)
+			check(err)
+			check(n.PublishPlan(ctx, startID, 3, 1))
+			change := map[string]any{"domain": host, "reference": created.Store.Reference, "password": password, "contract": c}
+			const cp = "/admin/shops/contracts"
+			request("central.test", cp, change, 422)
+			change["change"] = shops.ContractChange{Action: "renew"}
+			check(json.Unmarshal([]byte(request("central.test", cp, change, 200)), &c))
+			if c.Subscription.Quote.TotalCents != 2450 || c.Subscription.Offer.Revision != 1 || c.Version != 2 {
+				t.Fatal(c)
+			}
+			change["contract"] = c
+
+			end, _ := time.Parse(time.DateOnly, c.Ends)
+			offer.Selection.Starts = end.AddDate(0, 0, 1).Format(time.DateOnly)
+			change["change"] = shops.ContractChange{Action: "schedule", Offer: &offer}
+			request("central.test", cp, change, 422)
+			offer.Revision = 2
+			check(json.Unmarshal([]byte(request("central.test", cp, change, 200)), &c))
+			if c.Pending == nil || c.Pending.Next.Subscription.Offer.Revision != 2 || c.Subscription.Offer.Revision != 1 {
+				t.Fatal(c)
+			}
+			change["contract"] = c
+			change["change"] = shops.ContractChange{Action: "cancel"}
+			var cancelled shops.Contract
+			check(json.Unmarshal([]byte(request("central.test", cp, change, 200)), &cancelled))
+			if cancelled.Pending != nil {
+				t.Fatal("cambio non annullato")
+			}
+			change["contract"] = cancelled
+			offer.Selection.Starts = time.Now().UTC().Format(time.DateOnly)
+			offer.Selection.TotalCents = nil
+			expected = 3900
+			change["change"] = shops.ContractChange{Action: "assign", Offer: &offer}
+			var assigned shops.Contract
+			check(json.Unmarshal([]byte(request("central.test", cp, change, 200)), &assigned))
+			if assigned.Subscription.Quote.TotalCents != 3900 || assigned.Subscription.Offer.Revision != 2 {
+				t.Fatal(assigned)
+			}
+			revisions, e := n.PlanHistory(ctx, startID)
+			check(e)
+			if len(revisions) != 2 || revisions[0].Stores != 1 || revisions[1].Stores != 0 {
+				t.Fatal(revisions)
+			}
+			records := request("central.test", "/admin/shops/contract-history?domain="+host+"&reference="+created.Store.Reference, nil, 200)
+			if !strings.Contains(records, "Convenzione") {
+				t.Fatal("storico contratto assente")
+			}
 			if created.Code != "" || !strings.Contains(result, "Email di configurazione inviata") {
 				t.Fatal("invito mancante o codice esposto")
 			}
@@ -462,6 +561,14 @@ func TestShopNetwork(t *testing.T) {
 		dest.Path = "/" + database
 		tenant, err := pgx.Connect(ctx, dest.String())
 		check(err)
+		if host == "secondo.test" {
+			var usage shops.ResourceUsage
+			check(json.Unmarshal([]byte(request("central.test", "/admin/shops/resources?domain="+host+"&reference="+refs[host], nil, 200)), &usage))
+			if usage.Admins != 1 || !usage.Reserved || usage.Products != 0 || usage.MediaBytes == nil {
+				t.Fatal("consumi prima della consegna", usage)
+			}
+			assertShopResourceLimits(t, ctx, n, tenant, dest.String(), host, refs[host], offer)
+		}
 		if host == "secondo.test" {
 			var valid bool
 			check(tenant.QueryRow(ctx, "SELECT expires_at BETWEEN now()+interval '23 hours 59 minutes' AND now()+interval '24 hours 1 minute' FROM admin_setup").Scan(&valid))
@@ -671,6 +778,91 @@ func TestShopNetwork(t *testing.T) {
 		}
 		request(host, "/admin/settings/koala", nil, koalaStatus)
 		request(host, "/admin/catalog/import/koala", nil, koalaStatus)
+		if host == "secondo.test" {
+			current := func() shops.Store {
+				for _, store := range n.Panel() {
+					if store.Domain == host {
+						return store
+					}
+				}
+				t.Fatal("negozio mancante")
+				return shops.Store{}
+			}
+			save := func(ch shops.ContractChange) (shops.Contract, error) {
+				shop := current()
+				return n.SaveSubscription(ctx, host, shop.Reference, shop.Contract, ch, 1)
+			}
+			assign := func(o shops.Offer, confirm bool) shops.ContractChange {
+				revision := current().Revision
+				return shops.ContractChange{Offer: &o, Action: "assign", ModuleRevision: &revision, ConfirmRemoval: confirm}
+			}
+			disabled := offer
+			disabled.Selection.Features = map[string]bool{shops.KoalaImport: false}
+			_, err = save(assign(disabled, false))
+			check(err)
+			request(host, "/admin/catalog/import/koala", nil, 404)
+			request(host, "/admin/settings/koala", nil, 404)
+			// Simulate interruption between the registry write and the final acknowledgement.
+			var unfinished int64
+			check(db.QueryRow(ctx, "UPDATE managed_plan_changes SET step='registered' WHERE shop_id=$1 AND version=$2 RETURNING id", current().ID, current().Contract.Version-1).Scan(&unfinished))
+			before := current()
+			_, err = save(shops.ContractChange{Action: "retry", RetryID: unfinished})
+			check(err)
+			if current().Revision != before.Revision || current().Contract.Version != before.Contract.Version {
+				t.Fatal("doppia applicazione del contratto")
+			}
+			_, err = save(assign(offer, false))
+			check(err)
+			request(host, "/admin/catalog/import/koala", nil, 200)
+			for _, key := range []string{"pro", "business"} {
+				draft := shops.InitialPlanDrafts()[key]
+				id, e := n.SavePlanDraft(ctx, "test-"+key, 0, draft, 1)
+				check(e)
+				check(n.PublishPlan(ctx, id, 1, 1))
+				expectedPrice := draft.Terms.Rates[shops.Monthly].Cents
+				next := shops.Offer{PlanID: id, Revision: 1, Selection: shops.PlanSelection{Period: shops.Monthly, Starts: offer.Selection.Starts}, Expected: &expectedPrice}
+				if key == "pro" {
+					if _, e = save(assign(next, false)); !errors.Is(e, shops.ErrSubscriptionModules) {
+						t.Fatal("rimozione non confermata", e)
+					}
+					old := current()
+					_, e = db.Exec(ctx, `ALTER TABLE managed_shops ADD CONSTRAINT test_fail_plan CHECK (contract->>'plan'<>'Pro')`)
+					check(e)
+					if _, e = save(assign(next, true)); e == nil {
+						t.Fatal("modifica parziale confermata")
+					}
+					_, e = db.Exec(ctx, "ALTER TABLE managed_shops DROP CONSTRAINT test_fail_plan")
+					check(e)
+					if current().Revision != old.Revision || current().Contract.Version != old.Contract.Version {
+						t.Fatal("versione avanzata dopo errore")
+					}
+					request(host, "/admin/catalog/import/koala", nil, 200)
+					usage, e := n.ResourceUsage(ctx, host, old.Reference)
+					check(e)
+					if usage.Recovery == nil || usage.Recovery.Step != "prepared" {
+						t.Fatal("intervento non riprendibile", usage.Recovery)
+					}
+					_, e = save(shops.ContractChange{Action: "retry", RetryID: usage.Recovery.ID})
+					check(e)
+					if _, e = save(shops.ContractChange{Action: "retry", RetryID: usage.Recovery.ID}); !errors.Is(e, shops.ErrRevision) {
+						t.Fatal("ripresa duplicata", e)
+					}
+				} else {
+					_, e = save(assign(next, true))
+					check(e)
+					request(host, "/admin/catalog/central", nil, 200)
+				}
+				if current().Contract.Plan != draft.Terms.Name || !slices.Contains(current().Modules, shopmodules.Configurator) {
+					t.Fatal("piano e moduli divergenti")
+				}
+				request(host, "/admin/catalog/import/koala", nil, 404)
+			}
+			_, err = save(assign(offer, true))
+			check(err)
+			request(host, "/admin/catalog/central", nil, 404)
+			request(host, "/admin/catalog/import/koala", nil, 200)
+		}
+
 		request(host, "/products", nil, 200)
 	}
 	if _, _, err := n.Create(ctx, shops.Store{Domain: "secondo.test"}, nil); !errors.Is(err, shops.ErrTaken) {
@@ -678,7 +870,7 @@ func TestShopNetwork(t *testing.T) {
 	}
 	const assisted = "assistito.test"
 	data["domain"] = assisted
-	data["modules"] = []string{"koala-import", "product-configurator"}
+	data["modules"] = []string{"koala-import"}
 	data["assisted"] = true
 	data["owner_name"] = "Mario Rossi"
 	data["primary"] = "en"
@@ -752,6 +944,11 @@ func TestShopNetwork(t *testing.T) {
 	assignment["revision"] = 0
 	request("central.test", "/admin/shops/modules", assignment, 200)
 	request("central.test", "/admin/shops/modules", assignment, 422)
+	assignment["revision"] = 1
+	assignment["modules"] = []string{shopmodules.Configurator}
+	if !strings.Contains(request("central.test", "/admin/shops/modules", assignment, 422), "minimo") {
+		t.Fatal("coppia senza canone accettata")
+	}
 	request(assisted, "/admin/catalog/central", nil, 200)
 	request(assisted, "/admin/settings/koala", nil, 200)
 	request(assisted, accessPath, map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
@@ -824,7 +1021,13 @@ func TestShopNetwork(t *testing.T) {
 	if shared {
 		t.Fatal("un ruolo può accedere al database di un altro negozio")
 	}
+	var restartID int64
+	check(db.QueryRow(ctx, `UPDATE managed_plan_changes p SET step='registered' FROM managed_shops s
+ WHERE s.domain='secondo.test' AND s.id=p.shop_id AND p.version=(s.contract->>'version')::bigint-1 RETURNING p.id`).Scan(&restartID))
 	n.Close()
+	// Exercise retirement of a legacy bundle already present before the pricing rule.
+	_, err = db.Exec(ctx, `UPDATE managed_shops SET modules=array_append(modules,'product-configurator') WHERE domain=$1`, assisted)
+	check(err)
 	n, err = shops.New(ctx, env, func(ctx context.Context, cfg *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
 		site, err := openShop(ctx, cfg, first, report)
 		if err == nil && cfg.String("MANAGED_SHOP") == database {
@@ -839,6 +1042,14 @@ func TestShopNetwork(t *testing.T) {
 	check(err)
 	svc.Network = n
 	handler = n.Handler(app)
+	var interruptedPlan shops.ResourceUsage
+	check(json.Unmarshal([]byte(request("central.test", "/admin/shops/resources?domain=secondo.test&reference="+refs["secondo.test"], nil, 200)), &interruptedPlan))
+	if interruptedPlan.Recovery == nil || interruptedPlan.Recovery.ID != restartID || interruptedPlan.Recovery.Step != "registered" {
+		t.Fatal("cambio perso al riavvio", interruptedPlan)
+	}
+	resumePlan := map[string]any{"domain": "secondo.test", "reference": refs["secondo.test"], "password": password, "contract": map[string]any{"version": interruptedPlan.Version}, "change": shops.ContractChange{Action: "retry", RetryID: restartID}}
+	request("central.test", "/admin/shops/contracts", resumePlan, 200)
+	request("central.test", "/admin/shops/contracts", resumePlan, 422)
 	if n.List(ctx)[0].Status != "assisted" {
 		t.Fatal("consegna persa al riavvio")
 	}
@@ -983,9 +1194,16 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000142_complete_orders",
 		"2026_12_22_000143_customer_proofs",
 		"2026_12_22_000144_mockup_permissions",
+		"2026_12_22_000145_shop_resource_limits",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TRIGGER quota_products ON catalog_products;
+DROP TRIGGER reset_quota_products ON catalog_products;
+DROP TRIGGER quota_admins ON users;
+DROP TRIGGER reset_quota_admins ON users;
+DROP FUNCTION track_shop_resource();
+DROP TABLE shop_resource_limits;
 CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plpgsql AS $$
 		DECLARE row_key text;
 		BEGIN
@@ -1067,6 +1285,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	updated := reports[0].Database
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
+	}
+	var countsMatch bool
+	check(tenant.QueryRow(ctx, "SELECT used=(SELECT count(*) FROM catalog_products) FROM shop_resource_limits WHERE resource='products'").Scan(&countsMatch))
+	if !countsMatch {
+		t.Fatal("conteggio prodotti errato dopo la migrazione")
 	}
 	var hasDraftArtwork bool
 	check(tenant.QueryRow(ctx, "SELECT to_regclass('public.draft_artworks') IS NOT NULL").Scan(&hasDraftArtwork))
@@ -1543,8 +1766,8 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	request("central.test", spacesPath+"invalid", nil, 422)
 	request("central.test", spacesPath+firstStore.Reference+","+firstStore.Reference, nil, 422)
 	var spaces map[string]*struct{ Used, Limit int64 }
-	check(json.Unmarshal([]byte(request("central.test", spacesPath+firstStore.Reference+","+stores[1].Reference, nil, 200)), &spaces))
-	if len(spaces) != 2 || spaces[firstStore.Reference] == nil || spaces[firstStore.Reference].Used < 1<<20 || spaces[firstStore.Reference].Limit != 1<<20 || spaces[stores[1].Reference] == nil || spaces[stores[1].Reference].Limit != 0 {
+	check(json.Unmarshal([]byte(request("central.test", spacesPath+firstStore.Reference+","+refs["secondo.test"]+","+refs["uno.central.test"], nil, 200)), &spaces))
+	if len(spaces) != 3 || spaces[firstStore.Reference] == nil || spaces[firstStore.Reference].Used < 1<<20 || spaces[firstStore.Reference].Limit != 1<<20 || spaces[refs["secondo.test"]] == nil || spaces[refs["secondo.test"]].Limit != 5<<30 || spaces[refs["uno.central.test"]] == nil || spaces[refs["uno.central.test"]].Limit != 0 {
 		t.Fatal("spazio negozi non coerente", spaces)
 	}
 	login(chosen, 302)
@@ -1644,6 +1867,8 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	duplicate(201)
 	terms["version"] = 3
 	terms["quotaMiB"] = 1
+	request("central.test", "/admin/shops/contracts", contract, 422)
+	contract["change"] = map[string]any{"confirmExcess": true}
 	request("central.test", "/admin/shops/contracts", contract, 200)
 	duplicate(422)
 	check(os.WriteFile(private, []byte("private"), 0600))
@@ -1707,12 +1932,19 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatal("sovrascrittura accettata")
 	}
 	request(assisted, "/", nil, 200)
-	if nodes, e := n.Nodes(ctx); e != nil || len(nodes) != 1 || nodes[0].ID != "local" || nodes[0].Shops < 1 || n.Panel()[0].Generation != 1 {
+	if nodes, e := n.Nodes(ctx); e != nil || len(nodes) != 1 || nodes[0].ID != "local" || nodes[0].Shops < 1 || n.Panel()[0].Generation <= firstStore.Generation {
 		t.Fatalf("registro nodi %v %v", nodes, e)
 	}
 	if restored := n.Panel()[0]; !restored.PayPalConfigured || !restored.StripeConfigured || restored.PayPalUnavailable || restored.StripeUnavailable || restored.Contract.Version != 4 || restored.Contract.QuotaMiB != 1 || restored.Contract.Ends != "2027-12-31" {
 		t.Fatal("contratto perso")
 	}
+	_, err = n.SaveAssignedContract(ctx, shops.Administration{Domain: assisted, Reference: firstStore.Reference, Generation: firstStore.Generation, Contract: n.Panel()[0].Contract}, 1)
+	if !errors.Is(err, shops.ErrDomain) {
+		t.Fatal("scheda precedente al ripristino accettata", err)
+	}
+	terms["version"] = 4
+	contract["renew"] = false
+	request("central.test", "/admin/shops/contracts", contract, 422)
 	const transfer = "integration-hold-01"
 	check(n.Local().Hold(ctx, assisted, firstStore.Reference, transfer, 1))
 	if n.Restart(ctx, assisted, firstStore.Reference) == nil || n.Local().Release(ctx, assisted, "wrong") == nil {
@@ -1849,4 +2081,76 @@ func TestInitialAccessExpiry(t *testing.T) {
 	if !access.allowed(user) {
 		t.Fatal("altro utente bloccato")
 	}
+}
+
+func assertShopResourceLimits(t *testing.T, ctx context.Context, n *shops.Network, db *pgx.Conn, dsn, domain, ref string, offer shops.Offer) {
+	t.Helper()
+	var contract shops.Contract
+	for _, s := range n.Panel() {
+		if s.Domain == domain {
+			contract = s.Contract
+		}
+	}
+	assign := func(maximum *int64, confirm bool) error {
+		offer.Selection.Limits = map[string]shops.PlanLimit{"products": {Value: maximum, Blocking: true, WarningPercent: 80}}
+		c, err := n.SaveSubscription(ctx, domain, ref, contract, shops.ContractChange{Action: "assign", Offer: &offer, ConfirmExcess: confirm}, 1)
+		if err == nil {
+			contract = c
+		}
+		return err
+	}
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(assign(new(int64(2)), false))
+	const insert = "INSERT INTO catalog_products(name,model,slug,created_at,updated_at) VALUES($1,$1,$1,now(),now())"
+	_, err := db.Exec(ctx, insert, "limit-first")
+	check(err)
+	second, err := pgx.Connect(ctx, dsn)
+	check(err)
+	defer second.Close(ctx)
+	start := make(chan struct{})
+	result := make(chan error, 2)
+	for i, c := range []*pgx.Conn{db, second} {
+		go func() { <-start; _, e := c.Exec(ctx, insert, fmt.Sprintf("limit-%d", i)); result <- e }()
+	}
+	close(start)
+	a, b := <-result, <-result
+	if a != nil {
+		a, b = b, a
+	}
+	var failure *pgconn.PgError
+	if a != nil || !errors.As(b, &failure) || failure.ConstraintName != "shop_limit_products" {
+		t.Fatal(a, b)
+	}
+	if err = assign(new(int64(1)), false); !errors.Is(err, shops.ErrExcess) {
+		t.Fatal("manca conferma", err)
+	}
+	check(assign(new(int64(1)), true))
+	_, err = db.Exec(ctx, "UPDATE catalog_products SET name='Updated' WHERE model='limit-first'")
+	check(err)
+	usage, err := n.ResourceUsage(ctx, domain, ref)
+	check(err)
+	if !slices.ContainsFunc(n.CommercialPanel(ctx), func(s shops.Store) bool { return s.Domain == domain && s.OverLimit }) {
+		t.Fatal("superamento soglia assente dalla console")
+	}
+	if usage.Products != 2 || usage.Version != contract.Version {
+		t.Fatal(usage)
+	}
+	_, err = db.Exec(ctx, insert, "limit-refused")
+	if !errors.As(err, &failure) || failure.ConstraintName != "shop_limit_products" {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(ctx, "DELETE FROM catalog_products WHERE model LIKE 'limit-%'")
+	check(err)
+	_, err = db.Exec(ctx, insert, "limit-again")
+	check(err)
+	check(assign(nil, false))
+	_, err = db.Exec(ctx, insert, "limit-unlimited")
+	check(err)
+	_, err = db.Exec(ctx, "DELETE FROM catalog_products WHERE model LIKE 'limit-%'")
+	check(err)
 }

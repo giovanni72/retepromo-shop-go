@@ -1,7 +1,9 @@
 package shops
 
 import (
+	"app/internal/deploymentdb"
 	"context"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"net/url"
 	"os"
@@ -76,6 +78,34 @@ func TestRegistryVault(t *testing.T) {
 	check(err)
 	if len(rows) != 1 || rows[0].Verified == nil || rows[0].Bytes <= 0 {
 		t.Fatal(rows)
+	}
+	restoreDir := t.TempDir()
+	check(v.command(ctx, root, "restore", rows[0].Snapshot, "--target", restoreDir, "--verify").Run())
+	dumps, err := filepath.Glob(filepath.Join(restoreDir, "*.dump"))
+	check(err)
+	if len(dumps) != 1 {
+		t.Fatal(dumps)
+	}
+	file, err := os.Open(dumps[0])
+	check(err)
+	defer file.Close()
+	admin, err := pgx.Connect(ctx, dsn)
+	check(err)
+	defer admin.Close(ctx)
+	_, err = admin.Exec(ctx, "CREATE DATABASE registry_check")
+	check(err)
+	defer admin.Exec(ctx, "DROP DATABASE registry_check")
+	dest, err := url.Parse(dsn)
+	check(err)
+	dest.Path = "/registry_check"
+	check(deploymentdb.PostgresCommand(ctx, dest, file, nil, "pg_restore", "--dbname=registry_check", "--no-owner", "--exit-on-error"))
+	restored, err := pgx.Connect(ctx, dest.String())
+	check(err)
+	defer restored.Close(ctx)
+	var valid bool
+	check(restored.QueryRow(ctx, `SELECT EXISTS(SELECT FROM managed_plans p JOIN managed_plan_revisions r ON r.plan_id=p.id AND p.published=r.revision WHERE p.code='pro') AND EXISTS(SELECT FROM managed_contract_history WHERE contract#>>'{subscription,quote,totalCents}'='9500')`).Scan(&valid))
+	if !valid {
+		t.Fatal("listino o storico assente dal registro ripristinato")
 	}
 	if !n.missingFull("solo.test") {
 		t.Fatal("primo completo assente")

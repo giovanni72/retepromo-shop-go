@@ -40,7 +40,7 @@ type LandingState struct {
 }
 type LandingInputError struct{ error }
 
-type landingSnapshot struct{ html, photo []byte }
+type landingSnapshot struct{ html, photo, withoutPlans []byte }
 
 var ErrLandingConflict = errors.New("La pagina è stata aggiornata in un’altra scheda. Ricarica prima di salvare.")
 
@@ -103,7 +103,43 @@ func (c LandingContent) validate() error {
 	return nil
 }
 
-func (c LandingContent) render(origin string, preview bool) (*landingSnapshot, error) {
+type publicPlan struct{ Name, Description, Monthly, Annual string }
+
+func publicPrice(r PlanRate, period string) string {
+	switch r.Mode {
+	case "free":
+		return "Gratuito"
+	case "quote":
+		return "Su preventivo"
+	case "fixed":
+		return fmt.Sprintf("%d,%02d € / %s", r.Cents/100, r.Cents%100, period)
+	}
+	return ""
+}
+
+func (n *Network) renderLanding(ctx context.Context, c LandingContent, preview bool) (*landingSnapshot, error) {
+	var offers []publicPlan
+	if n.registry != nil {
+		rows, err := n.registry.Query(ctx, `SELECT r.terms FROM public.managed_plans p JOIN public.managed_plan_revisions r ON r.plan_id=p.id AND r.revision=p.published WHERE NOT p.archived AND r.visible ORDER BY r.position,p.code`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var t PlanTerms
+			if err = rows.Scan(&t); err != nil {
+				return nil, err
+			}
+			offers = append(offers, publicPlan{t.Name, t.Description, publicPrice(t.Rates[Monthly], "mese"), publicPrice(t.Rates[Annual], "anno")})
+		}
+		if err = rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return c.render(n.PublicSiteURL(), preview, offers...)
+}
+
+func (c LandingContent) render(origin string, preview bool, offers ...publicPlan) (*landingSnapshot, error) {
 	if err := c.validate(); err != nil {
 		return nil, err
 	}
@@ -136,12 +172,13 @@ func (c LandingContent) render(origin string, preview bool) (*landingSnapshot, e
 	goods, ink, setup := 100*c.Prices[1], 100*c.Prices[3], c.Prices[4]
 	prices, _ := json.Marshal(c.Prices)
 	view := struct {
+		Offers []publicPlan
 		LandingContent
 		Origin, AssetBase, SocialImage, Mail, Goods, Ink, Setup, Total, Prices string
 		Image                                                                  template.URL
 		ShowExample                                                            bool
 	}{
-		LandingContent: c, Origin: origin, AssetBase: assetBase, SocialImage: origin + imagePath, Image: image,
+		Offers: offers, LandingContent: c, Origin: origin, AssetBase: assetBase, SocialImage: origin + imagePath, Image: image,
 		Mail:  "mailto:" + c.Text["email"] + "?subject=Richiesta%20demo%20RetePromo",
 		Goods: money(goods), Ink: money(ink), Setup: money(setup), Total: money(goods + ink + setup), Prices: string(prices),
 	}
@@ -154,7 +191,16 @@ func (c LandingContent) render(origin string, preview bool) (*landingSnapshot, e
 	if err := landingPage.Execute(&buf, view); err != nil {
 		return nil, err
 	}
-	return &landingSnapshot{html: buf.Bytes(), photo: photo}, nil
+	snapshot := &landingSnapshot{html: buf.Bytes(), photo: photo}
+	if len(offers) > 0 && !preview {
+		view.Offers = nil
+		var fallback bytes.Buffer
+		if err := landingPage.Execute(&fallback, view); err != nil {
+			return nil, err
+		}
+		snapshot.withoutPlans = fallback.Bytes()
+	}
+	return snapshot, nil
 }
 
 func (n *Network) Landing(ctx context.Context) (LandingState, error) {
@@ -182,7 +228,7 @@ func (n *Network) Landing(ctx context.Context) (LandingState, error) {
 }
 
 func (n *Network) PreviewLanding(c LandingContent) (string, error) {
-	snapshot, err := c.render(n.PublicSiteURL(), true)
+	snapshot, err := n.renderLanding(n.life, c, true)
 	if err != nil {
 		return "", err
 	}
@@ -193,7 +239,11 @@ func (n *Network) SaveLanding(ctx context.Context, c LandingContent, revision, a
 	if c.FAQ == nil {
 		c.FAQ = []LandingFAQ{}
 	}
-	snapshot, err := c.render(n.PublicSiteURL(), false)
+	if n.surfaces != nil {
+		n.surfaces.publish.Lock()
+		defer n.surfaces.publish.Unlock()
+	}
+	snapshot, err := n.renderLanding(ctx, c, false)
 	if err != nil {
 		return LandingInputError{err}
 	}
@@ -201,10 +251,7 @@ func (n *Network) SaveLanding(ctx context.Context, c LandingContent, revision, a
 	if err != nil {
 		return err
 	}
-	if n.surfaces != nil {
-		n.surfaces.publish.Lock()
-		defer n.surfaces.publish.Unlock()
-	}
+
 	tag, err := n.registry.Exec(ctx, `UPDATE public.managed_landing SET draft=$1::jsonb,
  published=CASE WHEN $2 THEN $1::jsonb ELSE published END,
  published_at=CASE WHEN $2 THEN now() ELSE published_at END,
@@ -217,6 +264,7 @@ func (n *Network) SaveLanding(ctx context.Context, c LandingContent, revision, a
 	}
 	if publish && n.surfaces != nil {
 		n.surfaces.landing.Store(snapshot)
+		n.surfaces.plansPending.Store(false)
 	}
 	return nil
 }

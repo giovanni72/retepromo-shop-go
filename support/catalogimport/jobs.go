@@ -299,6 +299,9 @@ func advance(ctx context.Context, jobs *db.Query) (bool, error) {
 			return false, err
 		}
 		if err := processItem(ctx, job, item, item.Payload.V, role.Has(adminaccess.MediaRead)); err != nil {
+			if errors.Is(err, ErrProductLimit) {
+				return true, PauseJob(ctx, job, "product_limit")
+			}
 			var denied *auth.Denial
 			if errors.As(err, &denied) {
 				return true, PauseJob(ctx, job, "permission")

@@ -3,7 +3,9 @@ package shops
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
+	"time"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -30,18 +32,19 @@ type credentials struct {
 }
 
 type form struct {
-	SendInvite bool     `json:"sendInvite"`
-	Node       string   `json:"node"`
-	Assisted   bool     `json:"assisted"`
-	OwnerName  string   `json:"owner_name"`
-	Primary    string   `json:"primary"`
-	Bilingual  bool     `json:"bilingual"`
-	Demo       bool     `json:"demo"`
-	Domain     string   `json:"domain"`
-	Password   string   `json:"password"`
-	Name       string   `json:"name"`
-	Email      string   `json:"email" transform:"lowercase"`
-	Modules    []string `json:"modules"`
+	Offer      *shops.Offer `json:"offer"`
+	SendInvite bool         `json:"sendInvite"`
+	Node       string       `json:"node"`
+	Assisted   bool         `json:"assisted"`
+	OwnerName  string       `json:"owner_name"`
+	Primary    string       `json:"primary"`
+	Bilingual  bool         `json:"bilingual"`
+	Demo       bool         `json:"demo"`
+	Domain     string       `json:"domain"`
+	Password   string       `json:"password"`
+	Name       string       `json:"name"`
+	Email      string       `json:"email" transform:"lowercase"`
+	Modules    []string     `json:"modules"`
 }
 
 func (f *form) Rules() validation.Rules {
@@ -144,12 +147,28 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	plan, planErr := operations.PlanUpgrade(r)
+	plans, err := svc.Network.Plans(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	settings, err := svc.Network.PlanSettings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	availablePlans := []shops.SubscriptionPlan{}
+	for _, p := range plans {
+		if !p.Archived && p.Current != nil {
+			p.Draft = nil
+			availablePlans = append(availablePlans, p)
+		}
+	}
 	return inertia.Render("Admin/Shops", inertia.Props{
+		"subscriptions": availablePlans, "customTerms": shops.CustomTerms(), "defaultPlan": settings.DefaultPlan, "today": time.Now().UTC().Format(time.DateOnly),
 		"stripeAvailable": svc.Network.StripeAvailable(),
 		"paypalAvailable": svc.Network.PayPalAvailable(),
 		"moves":           moves, "fleet": svc.Network.FleetEnabled(),
 		"nodes":     nodes,
-		"stores":    svc.Network.Panel(),
+		"stores":    svc.Network.CommercialPanel(r),
 		"available": svc.AvailableModules(r),
 		"labels":    shopmodules.Labels(),
 		"release":   build.DisplayVersion(), "target": len(migrations.All),
@@ -181,6 +200,22 @@ func Store(r *web.Request) *web.Response {
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
 		return web.Fail(err)
 	}
+	var contract shops.Contract
+	if input.Offer != nil {
+
+		contract, err = svc.Network.AgreeOffer(r, shops.Contract{Customer: input.Name, Contact: input.Email, Version: 1}, *input.Offer, models.CurrentUser(r).ID)
+		if err != nil {
+			return offerError(err)
+		}
+		today := time.Now().UTC().Format(time.DateOnly)
+		if contract.Starts > today || contract.Ends < today {
+			return web.Invalid("offer", "Il primo periodo deve comprendere la data odierna.")
+		}
+		input.Modules = contract.Included
+	}
+	if input.Offer == nil && slices.Contains(input.Modules, shopmodules.CentralCatalog) && slices.Contains(input.Modules, shopmodules.Configurator) {
+		return web.Invalid("offer", "Per Configuratore e Catalogo centrale insieme seleziona un piano o un accordo personalizzato con prezzo.")
+	}
 	if !shopmodules.ValidSelection(input.Modules, nil) {
 		return web.Invalid("modules", "Controlla i moduli selezionati.")
 	}
@@ -199,7 +234,7 @@ func Store(r *web.Request) *web.Response {
 		}
 		assistance = &shops.Assistance{OwnerName: strings.TrimSpace(input.OwnerName), Primary: input.Primary, Bilingual: input.Bilingual, Demo: input.Demo}
 	}
-	store := shops.Store{Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}
+	store := shops.Store{Contract: contract, Domain: input.Domain, Name: strings.TrimSpace(input.Name), Email: strings.ToLower(input.Email), Modules: input.Modules}
 	store.SendInvite = input.SendInvite && !input.Assisted
 	if svc.Network.FleetEnabled() {
 		result, e := svc.Network.Place(r, store, input.Node, assistance, models.CurrentUser(r).ID)

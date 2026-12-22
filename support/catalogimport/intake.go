@@ -132,9 +132,14 @@ func Review(ctx context.Context, payload, source string, canReadMedia bool) ([]R
 	return result, nil
 }
 
+var ErrProductLimit = errors.New(catalog.ProductLimitMessage)
+
 func CreateReviewed(ctx context.Context, rows []ReviewRow) error {
 	for _, row := range rows {
 		if _, err := createProduct(ctx, row.plan); err != nil {
+			if errors.Is(err, ErrProductLimit) {
+				return catalog.Invalid("payload", catalog.ProductLimitMessage)
+			}
 			return err
 		}
 	}
@@ -145,6 +150,9 @@ func createProduct(ctx context.Context, plan productPlan) (int64, error) {
 	now := date.Now(ctx)
 	plan.Values["created_at"], plan.Values["updated_at"] = now, now
 	id, err := products.InsertGetID(ctx, plan.Values)
+	if catalog.Constraint(err) == "shop_limit_products" {
+		return 0, ErrProductLimit
+	}
 	if err != nil {
 		return 0, err
 	}
