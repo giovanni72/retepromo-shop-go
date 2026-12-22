@@ -126,6 +126,7 @@ const confirmation = ref('');
 const password = ref('');
 const error = ref('');
 const busy = ref(false);
+const canDelete = computed(() => !busy.value && confirmation.value === props.store.domain && !!password.value);
 const choices = [
     ['full', 'Completo', 'Database, configurazione del negozio, media privati e immagini condivise associate.'],
     ['database', 'Solo database', 'Conserva i dati senza i file del sito.'],
@@ -139,6 +140,7 @@ function close() {
     emit('close');
 }
 async function submit() {
+    if (props.action === 'deletions' && !canDelete.value) return;
     if (busy.value || (props.action === 'modules' && (!keysReady.value || !paypalReady.value))) return;
     busy.value = true;
     error.value = '';
@@ -358,15 +360,15 @@ async function submit() {
                 </fieldset>
                 <label class="grid gap-1 break-all"
                     >Digita {{ store.domain }} per confermare
-                    <textarea
-                        rows="1"
+                    <input
+                        type="text"
                         spellcheck="false"
                         autocapitalize="none"
                         v-model="confirmation"
                         required
                         autocomplete="off"
                         :disabled="busy"
-                        class="form-field"
+                        class="form-field max-w-sm"
                     />
                 </label>
             </template>
@@ -395,13 +397,7 @@ async function submit() {
                     "
                     >{{ busy ? 'Salvataggio…' : 'Salva modifiche' }}</Button
                 >
-                <Button
-                    v-else
-                    type="submit"
-                    size="sm"
-                    variant="danger"
-                    :disabled="busy || confirmation !== store.domain || !password"
-                >
+                <Button v-else type="submit" size="sm" variant="danger" :disabled="!canDelete">
                     {{
                         busy
                             ? 'Operazione in corso…'
