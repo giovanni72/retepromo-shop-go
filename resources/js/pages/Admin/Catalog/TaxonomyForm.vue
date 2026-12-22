@@ -6,6 +6,7 @@ import PageNotices from '../../../components/PageNotices.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
 
+import ImagePickerButton from '../../../components/media/ImagePickerButton.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormTextarea from '../../../components/FormTextarea.vue';
@@ -13,7 +14,7 @@ import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import NativeImagePicker from '../../../components/media/NativeImagePicker.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import { previewUrl } from '../../../types/media';
+import { mediaRef, previewUrl } from '../../../types/media';
 
 const props = defineProps<{
     kind: 'categories' | 'brands';
@@ -50,7 +51,8 @@ const parentChoices = computed(() => [
     { value: '', label: 'Nessuna' },
     ...(props.parents ?? []).map(({ id, name }) => ({ value: String(id), label: name })),
 ]);
-const fromLibrary = computed(() => props.entry.logo_key?.startsWith('media:') ?? false);
+const logo = ref(props.entry.logo_key ?? '');
+const fromLibrary = computed(() => logo.value.startsWith('media:'));
 const error = (name: string) => props.issues?.[name]?.[0];
 </script>
 
@@ -158,10 +160,10 @@ const error = (name: string) => props.issues?.[name]?.[0];
         <Card v-if="!category" title="Logo" icon="image">
             <fieldset :disabled="!canWrite" class="grid gap-3">
                 <div v-if="fromLibrary" class="flex flex-wrap items-center gap-3">
-                    <input type="hidden" name="logo_key" :value="entry.logo_key" />
+                    <input type="hidden" name="logo_key" :value="logo" />
                     <img
-                        v-if="entry.logo_key && can('media.read')"
-                        :src="previewUrl(entry.logo_key)"
+                        v-if="logo && can('media.read')"
+                        :src="previewUrl(logo)"
                         alt=""
                         class="size-14 rounded-md border border-zinc-200 object-contain p-1"
                     />
@@ -173,12 +175,12 @@ const error = (name: string) => props.issues?.[name]?.[0];
                     id="logo_key"
                     name="logo_key"
                     label="Indirizzo del logo"
-                    :value="entry.logo_key ?? ''"
+                    :value="logo"
                     maxlength="2048"
                     :error="error('logo_key')"
                 />
                 <Button
-                    v-if="canWrite && entry.logo_key"
+                    v-if="canWrite && logo"
                     class="justify-self-start"
                     type="submit"
                     variant="secondary"
@@ -187,13 +189,16 @@ const error = (name: string) => props.issues?.[name]?.[0];
                     formnovalidate
                     >Rimuovi logo</Button
                 >
-                <NativeImagePicker
-                    v-if="canBrowse"
-                    :search="imageSearch"
-                    :candidates="imageCandidates"
-                    :primary="entry.logo_key ?? ''"
-                    choose-label="Usa come logo"
-                />
+                <ImagePickerButton v-if="canBrowse" :replace="!!logo" @select="logo = mediaRef($event.id)">
+                    <template #native>
+                        <NativeImagePicker
+                            :search="imageSearch"
+                            :candidates="imageCandidates"
+                            :primary="logo"
+                            choose-label="Usa come logo"
+                        />
+                    </template>
+                </ImagePickerButton>
             </fieldset>
         </Card>
         <Button v-if="canWrite" class="justify-self-start" type="submit">

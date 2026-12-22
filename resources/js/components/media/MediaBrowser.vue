@@ -34,7 +34,7 @@ const props = defineProps<{
     initialListing?: MediaListing;
     initialFilter?: MediaFilter;
 }>();
-const emit = defineEmits<{ select: [files: string[]] }>();
+const emit = defineEmits<{ select: [files: MediaFile[]] }>();
 const uid = useId();
 const { t } = useAdminLanguage();
 const mediaPath = props.personal ? personalMediaPath : sharedMediaPath;
@@ -62,7 +62,8 @@ const busy = ref(false);
 const loading = ref(!props.initialListing);
 const error = ref('');
 const notice = ref('');
-const selection = ref<number[]>([]);
+const selectedFiles = ref<MediaFile[]>([]);
+const selection = computed(() => selectedFiles.value.map((file) => file.id));
 const detail = ref<{ file: MediaFile; uses: MediaUsage[]; in_use: boolean }>();
 const fileName = ref('');
 const fileFolder = ref(root.value);
@@ -240,9 +241,9 @@ function upload(event: Event) {
                   : t(`${uploaded.length} file caricati.`, `${uploaded.length} files uploaded.`);
             page.value = 1;
             resetFilters();
-            if (props.selectionLimit === 1) selection.value = [uploaded[0]!.id];
+            if (props.selectionLimit === 1) selectedFiles.value = uploaded.slice(0, 1);
             else if (props.selectionLimit)
-                selection.value = [...selection.value, ...uploaded.map(({ id }) => id)].slice(0, props.selectionLimit);
+                selectedFiles.value = [...selectedFiles.value, ...uploaded].slice(0, props.selectionLimit);
         }
     });
 }
@@ -274,11 +275,11 @@ function toggle(file: MediaFile) {
         return;
     }
     if (selection.value.includes(file.id)) {
-        selection.value = selection.value.filter((id) => id !== file.id);
+        selectedFiles.value = selectedFiles.value.filter(({ id }) => id !== file.id);
     } else if (props.selectionLimit === 1) {
-        selection.value = [file.id];
+        selectedFiles.value = [file];
     } else if (selection.value.length < (props.selectionLimit ?? 0)) {
-        selection.value = [...selection.value, file.id];
+        selectedFiles.value.push(file);
     }
 }
 
@@ -817,7 +818,7 @@ const canWrite = () => props.personal || allowed('media.write');
                     ? t('1 immagine selezionata', '1 image selected')
                     : t(`${selection.length} immagini selezionate`, `${selection.length} images selected`)
             }}</span>
-            <Button :disabled="!selection.length || busy" @click="emit('select', selection.map(mediaRef))">{{
+            <Button :disabled="!selection.length || busy" @click="emit('select', selectedFiles)">{{
                 selectionLimit === 1 ? t('Usa immagine', 'Use image') : t('Aggiungi alla galleria', 'Add to gallery')
             }}</Button>
         </div>

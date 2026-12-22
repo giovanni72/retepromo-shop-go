@@ -2,14 +2,23 @@
 import { onBeforeUnmount, onMounted, useId, useTemplateRef } from 'vue';
 
 import { useAdminLanguage } from '../../composables/adminLanguage';
+import { mediaRef, type MediaFile } from '../../types/media';
 import Button from '../Button.vue';
 import MediaBrowser from './MediaBrowser.vue';
 
 defineProps<{ limit: number; excluded?: string[]; personal?: boolean }>();
-const emit = defineEmits<{ close: []; select: [files: string[]] }>();
+const emit = defineEmits<{ close: []; select: [refs: string[], files: MediaFile[]] }>();
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const title = useId();
 const { t } = useAdminLanguage();
+
+function select(files: MediaFile[]) {
+    emit(
+        'select',
+        files.map((file) => mediaRef(file.id)),
+        files,
+    );
+}
 
 onMounted(() => dialog.value?.showModal());
 onBeforeUnmount(() => dialog.value?.close());
@@ -35,12 +44,7 @@ onBeforeUnmount(() => dialog.value?.close());
                     t('Chiudi', 'Close')
                 }}</Button>
             </header>
-            <MediaBrowser
-                :selection-limit="limit"
-                :excluded="excluded"
-                :personal="personal"
-                @select="emit('select', $event)"
-            />
+            <MediaBrowser :selection-limit="limit" :excluded="excluded" :personal="personal" @select="select" />
         </dialog>
     </Teleport>
 </template>

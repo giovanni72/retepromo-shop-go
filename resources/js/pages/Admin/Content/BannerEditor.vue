@@ -6,8 +6,9 @@ import PageNotices from '../../../components/PageNotices.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 
 import Alert from '../../../components/Alert.vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
+import ImagePickerButton from '../../../components/media/ImagePickerButton.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
@@ -46,6 +47,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useAdminLanguage();
+const image = ref(props.selectedImage);
 const title = computed(() => props.banner.label || t('Nuovo banner', 'New banner'));
 const error = (key: string) => props.issues?.[key]?.[0];
 const stale = computed(() => error('revision'));
@@ -86,7 +88,7 @@ const folderOptions = computed(() => {
         <form id="banner-editor" :action="action" method="post" class="grid gap-5">
             <input type="hidden" name="_token" :value="csrfToken" />
             <input v-if="banner.id" type="hidden" name="revision" :value="form.revision" />
-            <input type="hidden" name="media_id" :value="form.media_id" />
+            <input type="hidden" name="media_id" :value="image?.id ?? form.media_id" />
             <fieldset :disabled="!canWrite || !!stale" class="grid gap-5">
                 <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
                     <FormInput
@@ -171,31 +173,38 @@ const folderOptions = computed(() => {
                 <Alert v-if="error('active')" tone="error">{{ error('active') }}</Alert>
                 <section class="grid gap-3 border-t border-zinc-200 pt-4">
                     <h2 class="text-sm font-semibold">{{ t('Immagine del banner', 'Banner image') }}</h2>
-                    <figure v-if="selectedImage" class="grid max-w-lg gap-1">
+                    <figure v-if="image && canReadMedia" class="grid max-w-lg gap-1">
                         <img
-                            :src="previewUrl(mediaRef(selectedImage.id))"
+                            :src="previewUrl(mediaRef(image.id))"
                             alt=""
                             class="aspect-[3/1] w-full rounded-md bg-sabbia-100 object-contain"
                         />
                         <figcaption class="text-sm break-words text-zinc-700">
-                            {{ selectedImage.name }} · {{ selectedImage.width }} × {{ selectedImage.height }} px
+                            {{ image.name }} · {{ image.width }} × {{ image.height }} px
                         </figcaption>
                     </figure>
                     <p v-else-if="form.media_id && !canReadMedia" class="text-sm text-zinc-700">
                         {{ t('Immagine assegnata.', 'Image assigned.') }}
                     </p>
                     <Alert v-if="error('media_id')" tone="error">{{ error('media_id') }}</Alert>
-                    <Button
+                    <ImagePickerButton
                         v-if="canWrite && canReadMedia && !pickerOpen"
-                        type="submit"
-                        name="editor_action"
-                        value="image-search"
-                        variant="secondary"
-                        class="w-fit"
-                        formnovalidate
+                        :replace="!!image"
+                        @select="image = $event"
                     >
-                        {{ t('Scegli dalla libreria', 'Choose from the library') }}
-                    </Button>
+                        <template #native>
+                            <Button
+                                type="submit"
+                                name="editor_action"
+                                value="image-search"
+                                variant="secondary"
+                                class="w-fit"
+                                formnovalidate
+                            >
+                                {{ t('Scegli dalla libreria', 'Choose from the library') }}
+                            </Button>
+                        </template>
+                    </ImagePickerButton>
                     <template v-if="pickerOpen">
                         <div class="grid gap-3 sm:grid-cols-2">
                             <FormInput

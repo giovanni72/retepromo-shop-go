@@ -98,7 +98,13 @@ func TestPopupBrowserFixtures(t *testing.T) {
 	for _, kind := range []string{"modal", "slide", "banner", "fixed"} {
 		admin.PostJSON(path, map[string]any{"kind": kind, "title": "Test " + kind, "href": "/promotions", "body": "Novità in negozio", "tone": "ocean", "active": true}).AssertRedirect(path)
 	}
-	for name, html := range map[string]string{"english": shop.Get("/en").AssertOK().Body, "shop": shop.Get("/").AssertOK().Body, "admin": admin.Get(path).AssertOK().Body} {
+	for name, html := range map[string]string{
+		"english": shop.Get("/en").AssertOK().Body,
+		"shop":    shop.Get("/").AssertOK().Body,
+		"admin":   admin.Get(path).AssertOK().Body,
+		"banner":  admin.Get("/admin/content/banners/new").AssertOK().Body,
+		"brand":   admin.Get("/admin/catalog/brands/new").AssertOK().Body,
+	} {
 		if err := os.WriteFile(filepath.Join(dir, name+".html"), []byte(html), 0600); err != nil {
 			t.Fatal(err)
 		}
