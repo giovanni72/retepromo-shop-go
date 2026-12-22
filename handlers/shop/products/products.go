@@ -120,7 +120,14 @@ func show(r *web.Request, native bool) *web.Response {
 		(filter.Quantity != nil && (*filter.Quantity < 1 || *filter.Quantity > catalog.MaxQuantity)) {
 		return web.Abort(400)
 	}
-	item, err := published.WhereEq("slug", r.PathValue("slug")).Select("best_seller", "promo", "id", "slug", "name", "model", "description", "description_rich", "price_cents", "tax_class_id", "stock", "manage_stock", "minimum_quantity", "packs", "category_id", "brand_id", "related_mode", "seo_title", "seo_description").SelectRaw(storefront.ImageColumn).First[product](r)
+	slug := r.PathValue("slug")
+	query := published
+	if native {
+		query = query.WhereEq("slug", slug)
+	} else {
+		query = query.WhereRaw("(slug=? OR id IN (SELECT product_id FROM product_local_slugs WHERE slug=?))", slug, slug)
+	}
+	item, err := query.Select("best_seller", "promo", "id", "slug", "name", "model", "description", "description_rich", "price_cents", "tax_class_id", "stock", "manage_stock", "minimum_quantity", "packs", "category_id", "brand_id", "related_mode", "seo_title", "seo_description").SelectRaw(storefront.ImageColumn).First[product](r)
 	if err != nil {
 		if !native {
 			return storefront.MissingSlug(r, "products", err)
@@ -128,6 +135,21 @@ func show(r *web.Request, native bool) *web.Response {
 		return web.Fail(err)
 	}
 	locale := storefront.Locale(r)
+	var editions storefront.Editions
+	if !native {
+		rules, e := storefront.IndexEditions(r, "products", []string{item.Slug})
+		if e != nil {
+			return web.Fail(e)
+		}
+		editions = rules[item.Slug]
+		dest := editions.Path(locale, "/products/"+item.Slug)
+		if dest != "/products/"+slug {
+			if r.URL.RawQuery != "" {
+				dest += "?" + r.URL.RawQuery
+			}
+			return web.Redirect(shoplocale.For(r).Path(locale, dest)).WithStatus(301).WithHeader("Cache-Control", "no-store")
+		}
+	}
 	var fallback storefront.Metadata
 	if locale != "it" || shoplocale.For(r).Primary != "it" {
 		fallback, err = translateProduct(r, &item, locale != "it")
@@ -235,7 +257,7 @@ func show(r *web.Request, native bool) *web.Response {
 		return web.Fail(err)
 	}
 	related := []storefront.Card{}
-	query, err := catalog.PublicRelated(r, models.CatalogProduct{ID: item.ID, CategoryID: item.CategoryID, BrandID: item.BrandID, RelatedMode: item.RelatedMode})
+	query, err = catalog.PublicRelated(r, models.CatalogProduct{ID: item.ID, CategoryID: item.CategoryID, BrandID: item.BrandID, RelatedMode: item.RelatedMode})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -316,7 +338,7 @@ func show(r *web.Request, native bool) *web.Response {
 	if native {
 		head.Merge(r, head.Head{Title: cmp.Or(item.SEOTitle, item.Name), TitleTemplate: "%s", Description: item.SEODescription})
 	} else {
-		productHead(r, item, brandName, variants, photos, settings.Currency, settings.PriceDisplay, models.CurrentCustomer(r) == nil && len(inCart) == 0 && tariff.Country == settings.Country && !group.QuantityMarkup && len(group.Tiers) == 0)
+		productHead(r, editions, item, brandName, variants, photos, settings.Currency, settings.PriceDisplay, models.CurrentCustomer(r) == nil && len(inCart) == 0 && tariff.Country == settings.Country && !group.QuantityMarkup && len(group.Tiers) == 0)
 	}
 	props := inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
 		"axes": axes, "variants": variants, "selection": detailSelection{Values: values, Photo: filter.Photo, Quantity: quantity}, "unitPreview": preview,
@@ -328,7 +350,11 @@ func show(r *web.Request, native bool) *web.Response {
 		if len(fragment) > 0 {
 			props["nativeQuote"] = fragment
 		}
-		return inertia.Render("Shop/Products/Show", props).WithHeader("Cache-Control", "private, no-store")
+		response := inertia.Render("Shop/Products/Show", props).WithHeader("Cache-Control", "private, no-store")
+		if editions[locale].Excluded {
+			response.WithHeader("X-Robots-Tag", storefront.NoIndex)
+		}
+		return response
 	}
 	if views != nil && configurator.Native && (native || r.Header.Get("X-Inertia") == "") {
 		return nativeQuote(r, item, axes, variants, limits, tariff, configurator, selected, quantity, views.Digest, settings.PriceDisplay, render)

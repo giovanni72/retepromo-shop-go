@@ -69,7 +69,7 @@ func Catalog(r *web.Request) *web.Response {
 		return unavailable()
 	}
 	pages, err := storecontent.Pages.WhereEq("published", true).OrderBy("id").Limit(maxEntries-1).
-		Select("slug", "name_en", "body_en", "seo_title_en", "seo_description_en").Get[storecontent.Page](r)
+		Select("localized_text", "slug", "name_en", "body_en", "seo_title_en", "seo_description_en").Get[storecontent.Page](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -89,8 +89,15 @@ func Catalog(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		rules, e := storefront.IndexEditions(r, strings.Trim(group.path, "/"), slugs)
+		if e != nil {
+			return web.Fail(e)
+		}
 		for _, slug := range slugs {
 			for _, locale := range enabled {
+				if rules[slug][locale].Excluded {
+					continue
+				}
 				urls = append(urls, location{URL: origin + languages.Path(locale, group.path+url.PathEscape(slug))})
 			}
 		}
@@ -98,7 +105,7 @@ func Catalog(r *web.Request) *web.Response {
 	for _, page := range pages {
 		path := "/pages/" + url.PathEscape(page.Slug)
 		for _, locale := range enabled {
-			if locale != "en" || languages.Primary == "en" || page.HasEnglish() {
+			if locale == "it" || locale == languages.Primary || locale == "en" && page.HasEnglish() || page.Localized.V[locale].Body != "" {
 				urls = append(urls, location{URL: origin + languages.Path(locale, path)})
 			}
 		}
@@ -140,9 +147,15 @@ func Products(r *web.Request) *web.Response {
 	languages := shoplocale.For(r)
 	enabled := enabledLocales(languages)
 	urls := make([]location, 0, len(products)*len(enabled))
+	var slugs []string
 	ids := make([]int64, 0, len(products))
 	for _, p := range products {
+		slugs = append(slugs, p.Slug)
 		ids = append(ids, p.ID)
+	}
+	rules, e := storefront.IndexEditions(r, "products", slugs)
+	if e != nil {
+		return web.Fail(e)
 	}
 	photos, err := db.Table("catalog_product_images").WhereIn("product_id", ids).Select("product_id").SelectRaw(storefront.ImageColumn).OrderBy("position").Get[struct {
 		ProductID int64 `db:"product_id"`
@@ -170,7 +183,10 @@ func Products(r *web.Request) *web.Response {
 		}
 		path := "/products/" + url.PathEscape(p.Slug)
 		for _, locale := range enabled {
-			urls = append(urls, location{URL: origin + languages.Path(locale, path), Images: images})
+			if rules[p.Slug][locale].Excluded {
+				continue
+			}
+			urls = append(urls, location{URL: origin + languages.Path(locale, rules[p.Slug].Path(locale, path)), Images: images})
 		}
 	}
 	return urlSet(urls)

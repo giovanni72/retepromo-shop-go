@@ -68,11 +68,11 @@ func MissingSlug(r *web.Request, kind string, err error) *web.Response {
 	return web.Redirect(shoplocale.For(r).Path(Locale(r), "/"+kind+"/"+slug)).WithStatus(http.StatusMovedPermanently).WithHeader("Cache-Control", "no-store")
 }
 
-func PageHead(r *web.Request, local string, meta Metadata, page int, translated bool) head.Head {
+func PageHead(r *web.Request, local string, meta Metadata, page int, editions Editions) head.Head {
 	origin := Origin(r)
 	languages := shoplocale.For(r)
 	locale := Locale(r)
-	if !translated && locale == "en" {
+	if editions[locale].Excluded {
 		locale = languages.Primary
 	}
 	if page > 1 {
@@ -83,11 +83,11 @@ func PageHead(r *web.Request, local string, meta Metadata, page int, translated 
 	if origin == "" {
 		return h
 	}
-	absolute := func(code string) string { return origin + languages.Path(code, local) }
+	absolute := func(code string) string { return origin + languages.Path(code, editions.Path(code, local)) }
 	h.Canonical = head.CanonicalURL(absolute(locale))
-	h.Meta = map[string]string{"og:url": absolute(locale)}
+	h.Meta = map[string]string{"og:url": absolute(locale), "og:locale": map[string]string{"it": "it_IT", "en": "en_GB", "fr": "fr_FR", "de": "de_DE", "es": "es_ES"}[Locale(r)]}
 	for _, code := range languages.Ordered() {
-		if languages.Enabled(code) && (translated || code != "en" || code == languages.Primary) {
+		if languages.Enabled(code) && !editions[code].Excluded {
 			h.Links = append(h.Links, head.Link{Rel: "alternate", Hreflang: code, Href: absolute(code)})
 		}
 	}

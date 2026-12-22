@@ -17,7 +17,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	head.Merge(r, storefront.PageHead(r, "/brands", storefront.Metadata{Title: texts.Get(r, "Brands")}, page.CurrentPage(), true))
+	head.Merge(r, storefront.PageHead(r, "/brands", storefront.Metadata{Title: texts.Get(r, "Brands")}, page.CurrentPage(), nil))
 	return storefront.Paginated(r, inertia.Render("Shop/Brands/Index", inertia.Props{
 		"brands": page, "publicOrigin": storefront.Origin(r),
 	}).WithHeader("Cache-Control", "private, no-store"), page.CurrentPage())

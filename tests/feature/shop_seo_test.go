@@ -135,3 +135,30 @@ func TestShopSEOWithNode(t *testing.T) {
 	shop.Get("/products").AssertOK().AssertSeeHTML(`data-server-rendered="true"`).AssertDontSeeHTML(`id="load-help"`).AssertSeeHTML("<h1").AssertTitle("Prodotti")
 	admin.Get("/admin/marketing/seo").AssertOK().AssertSeeText("Modelli e singole pagine")
 }
+
+func TestLocalizedProductPermalinks(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	admin.PutJSON(presentationPath+"/languages", map[string]any{"order": "it,en,fr", "primary": "it", "italian": true, "english": true, "revision": 0}).AssertRedirect(presentationPath)
+	admin.WithoutRedirects().PutJSON("/admin/content/identity", map[string]any{"revision": 0, "indexing_enabled": true}).AssertStatus(302)
+	item := catalogProductData("penna", "PEN")
+	item["status"], item["stock"], item["tax_class_id"] = "published", 8, catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	id := catalogID(t, admin, "catalog_products", "slug", "penna")
+	const settings = "/admin/marketing/seo"
+	admin.WithoutRedirects().PutJSON(settings, map[string]any{"kind": "products", "locale": "fr", "target": 0, "exclude_missing": true}).AssertStatus(302)
+	shop.Get("/fr/products/penna").AssertHeader("X-Robots-Tag", "noindex, nofollow")
+	shop.Get("/sitemap-products.xml").AssertDontSee("/fr/products/penna")
+	if _, err := db.Exec(shop.Context(), "INSERT INTO catalog_products_translations(entity_id,locale,name) VALUES (?,'fr','Stylo')", id); err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]any{"kind": "products", "locale": "fr", "target": id, "slug": "penna", "local_slug": "stylo", "title": "Stylo bleu"}
+	admin.WithoutRedirects().PutJSON(settings, input).AssertStatus(302)
+	shop.WithoutRedirects().Get("/fr/products/penna?quantity=2").AssertStatus(301).AssertRedirect("/fr/products/stylo?quantity=2")
+	shop.Get("/fr/products/stylo").AssertTitle("Stylo bleu").AssertMeta("og:locale", "fr_FR")
+	shop.Get("/sitemap-products.xml").AssertSee("/fr/products/stylo")
+	input["revision"], input["local_slug"] = 1, "stylo-bleu"
+	admin.WithoutRedirects().PutJSON(settings, input).AssertStatus(302)
+	shop.WithoutRedirects().Get("/fr/products/stylo").AssertStatus(301).AssertRedirect("/fr/products/stylo-bleu")
+}

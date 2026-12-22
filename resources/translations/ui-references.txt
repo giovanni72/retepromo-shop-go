@@ -3171,7 +3171,6 @@
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
-    "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue",
     "resources/js/pages/Admin/Setup.vue",
@@ -11299,7 +11298,6 @@
     "handlers/admin/informationpages/picker.go",
     "handlers/admin/passwordresetlinks/passwordresetlinks.go",
     "handlers/admin/products/products.go",
-    "handlers/admin/seo/seo.go",
     "handlers/admin/setup/setup.go",
     "handlers/admin/shops/shops.go",
     "handlers/admin/translations/entries.go",
@@ -11333,7 +11331,6 @@
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Orders/StatusEditor.vue",
-    "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
@@ -11379,7 +11376,8 @@
     "support/storecontent/presentation.go",
     "support/storefront/colors.go",
     "support/storefront/listing.go",
-    "support/storefront/seo.go"
+    "support/storefront/seo.go",
+    "support/storefront/visibility.go"
   ],
   "en-US": [
     "support/paymentgateways/paypal/orders.go"
@@ -11506,6 +11504,7 @@
     "handlers/admin/translations/translations.go",
     "handlers/configurator/mockups/review.html",
     "handlers/configurator/mockups/workflow.go",
+    "handlers/shop/discovery/discovery.go",
     "handlers/shop/informationpages/pages.go",
     "handlers/shop/popupviews/views.go",
     "handlers/shop/products/products.go",
@@ -11526,7 +11525,6 @@
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Orders/StatusEditor.vue",
-    "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
@@ -11558,7 +11556,9 @@
     "support/shoplocale/locale.go",
     "support/storecontent/identity.go",
     "support/storecontent/page_images.go",
-    "support/storefront/products.go"
+    "support/storefront/products.go",
+    "support/storefront/seo.go",
+    "support/storefront/visibility.go"
   ],
   "item": [
     "handlers/shop/cartitems/cartitems.go",
@@ -11720,6 +11720,7 @@
     "handlers/admin/productbatches/productbatches.go",
     "handlers/admin/products/list.go",
     "handlers/admin/seo/seo.go",
+    "handlers/shop/discovery/discovery.go",
     "handlers/shop/products/index.go",
     "handlers/shop/products/products.go",
     "resources/js/pages/Admin/Access/Roles.vue",
@@ -11730,7 +11731,8 @@
     "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/types/catalog-import.ts",
     "support/catalogimport/jobs.go",
-    "support/storefront/seo.go"
+    "support/storefront/seo.go",
+    "support/storefront/visibility.go"
   ],
   "promotion": [
     "handlers/admin/homebanners/banners.go",

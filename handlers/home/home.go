@@ -41,7 +41,7 @@ func Show(r *web.Request) *web.Response {
 		name = config.From(r).App.Name
 	}
 	home := identity.Copy(name, locale, identity.Primary)
-	head.Merge(r, storefront.PageHead(r, "/", storefront.Metadata{Title: home.SEOTitle, Description: home.SEODescription}, 1, true))
+	head.Merge(r, storefront.PageHead(r, "/", storefront.Metadata{Title: home.SEOTitle, Description: home.SEODescription}, 1, nil))
 	return inertia.Render("Home", inertia.Props{"banners": banners, "featured": featured, "showFeatured": identity.ShowFeatured,
 		"home": home, "publicOrigin": storefront.Origin(r)}).WithHeader("Cache-Control", "private, no-store")
 }

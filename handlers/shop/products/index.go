@@ -124,6 +124,11 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 	if err != nil {
 		return web.Fail(err)
 	}
+	rules, e := storefront.IndexEditions(r, kind, []string{r.PathValue("slug")})
+	if e != nil {
+		return web.Fail(e)
+	}
+	editions := rules[r.PathValue("slug")]
 	if fixed == storefront.Search {
 		head.Merge(r, head.Head{Title: texts.Get(r, "Results for ") + input.Search})
 	} else {
@@ -145,13 +150,16 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 		if size != storefront.DefaultCatalogPageSize || r.URL.RawQuery != "page="+strconv.Itoa(current) {
 			current = 1
 		}
-		head.Merge(r, storefront.PageHead(r, basePath, meta, current, true))
+		head.Merge(r, storefront.PageHead(r, basePath, meta, current, editions))
 	}
 	page := inertia.Render("Shop/Products/Index", inertia.Props{
 		"products": listing.Page, "filters": input.CatalogFilters, "categories": listing.Categories,
 		"brands": listing.Brands, "colors": listing.Colors, "selectedBrand": listing.SelectedBrand, "selectedCategory": listing.SelectedCategory,
 		"pageSizes": catalogPageSizes, "basePath": basePath, "scope": fixed, "publicOrigin": storefront.Origin(r),
 	}).WithHeader("Cache-Control", "private, no-store")
+	if editions[storefront.Locale(r)].Excluded {
+		page.WithHeader("X-Robots-Tag", storefront.NoIndex)
+	}
 	page = input.rememberPageSize(r, page, size)
 	if requestedView != "" && requestedView != r.CookieValue(catalogViewCookie) {
 		preference := cookie.New(catalogViewCookie, input.View, 180*24*time.Hour)

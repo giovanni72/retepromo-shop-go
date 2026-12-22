@@ -1,6 +1,7 @@
 package seo
 
 import (
+	"app/support/shoplocale"
 	"context"
 	"errors"
 	"net/url"
@@ -27,23 +28,31 @@ type selection struct {
 	Slug   string `json:"slug"`
 }
 type template struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Revision    int64  `json:"revision"`
+	LocalSlug      string `json:"local_slug" db:"local_slug"`
+	ExcludeMissing bool   `json:"exclude_missing" db:"exclude_missing"`
+	Title          string `json:"title"`
+	Description    string `json:"description"`
+	Revision       int64  `json:"revision"`
 }
 type input struct {
-	Kind        string `json:"kind"`
-	Locale      string `json:"locale"`
-	Slug        string `json:"slug"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Revision    int64  `json:"revision"`
-	Target      int64  `json:"target"`
+	LocalSlug      string `json:"local_slug" db:"local_slug"`
+	ExcludeMissing bool   `json:"exclude_missing" db:"exclude_missing"`
+	Kind           string `json:"kind"`
+	Locale         string `json:"locale"`
+	Slug           string `json:"slug"`
+	Title          string `json:"title"`
+	Description    string `json:"description"`
+	Revision       int64  `json:"revision"`
+	Target         int64  `json:"target"`
 }
 
 func (s selection) target(ctx context.Context, lock bool) (int64, error) {
 	table := map[string]string{"products": "catalog_products", "brands": "catalog_brands", "catalog": "catalog_categories"}[s.Kind]
-	if table == "" || s.Locale != "it" && s.Locale != "en" {
+	l, err := shoplocale.Load(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if table == "" || !l.Available(s.Locale) {
 		return 0, catalog.Invalid("kind", lang.Get(ctx, "Select type and language."))
 	}
 	if s.Slug == "" {
@@ -79,7 +88,7 @@ func Edit(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	rows, err := db.Table("store_seo").WhereEq("kind", s.Kind).WhereEq("locale", s.Locale).WhereEq("target", id).Select("title", "description", "revision").Get[template](r)
+	rows, err := db.Table("store_seo").WhereEq("kind", s.Kind).WhereEq("locale", s.Locale).WhereEq("target", id).Select("title", "description", "revision", "local_slug", "exclude_missing").Get[template](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -139,15 +148,34 @@ func Update(r *web.Request) *web.Response {
 		if id != data.Target {
 			return stale
 		}
+		if data.LocalSlug != "" {
+			if data.Kind != "products" || id == 0 || !catalog.ValidSlug(data.LocalSlug) {
+				return catalog.Invalid("slug", lang.Get(r, "Indicates only slug."))
+			}
+			n, e := db.Exec(ctx, `INSERT INTO product_local_slugs(slug,product_id) VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET product_id=excluded.product_id WHERE product_local_slugs.product_id=excluded.product_id`, data.LocalSlug, id)
+			if db.IsUniqueViolation(e) {
+				return catalog.Invalid("slug", lang.Get(r, "Check the section and address of the page."))
+			}
+			if e != nil {
+				return e
+			}
+			affected, e := n.RowsAffected()
+			if e != nil {
+				return e
+			}
+			if affected != 1 {
+				return stale
+			}
+		}
 		var count int64
 		if data.Revision == 0 {
-			result, e := db.Exec(ctx, `INSERT INTO store_seo(kind,locale,target,title,description) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING`, data.Kind, data.Locale, id, data.Title, data.Description)
+			result, e := db.Exec(ctx, `INSERT INTO store_seo(kind,locale,target,title,description,local_slug,exclude_missing) VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`, data.Kind, data.Locale, id, data.Title, data.Description, data.LocalSlug, data.ExcludeMissing)
 			if e != nil {
 				return e
 			}
 			count, err = result.RowsAffected()
 		} else {
-			count, err = db.Table("store_seo").WhereEq("kind", data.Kind).WhereEq("locale", data.Locale).WhereEq("target", id).WhereEq("revision", data.Revision).Update(ctx, db.Values{"title": data.Title, "description": data.Description, "revision": db.Raw("revision + 1")})
+			count, err = db.Table("store_seo").WhereEq("kind", data.Kind).WhereEq("locale", data.Locale).WhereEq("target", id).WhereEq("revision", data.Revision).Update(ctx, db.Values{"local_slug": data.LocalSlug, "exclude_missing": data.ExcludeMissing, "title": data.Title, "description": data.Description, "revision": db.Raw("revision + 1")})
 		}
 		if err != nil {
 			return err

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useRegistry } from '../../composables/storeLanguage';
+const { codes, languageNames } = useRegistry();
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -14,7 +16,7 @@ const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     selection: { kind: string; locale: string; slug: string };
     target: number;
-    record: { title: string; description: string; revision: number };
+    record: { local_slug: string; exclude_missing: boolean; title: string; description: string; revision: number };
     diagnostics: {
         products: number;
         missing: number;
@@ -173,8 +175,9 @@ async function inspect() {
                 <label
                     >{{ tr('Language')
                     }}<select name="locale" class="form-field">
-                        <option value="it" :selected="form.locale === 'it'">Italiano</option>
-                        <option value="en" :selected="form.locale === 'en'">{{ tr('English') }}</option>
+                        <option v-for="code in codes" :key="code" :value="code" :selected="form.locale === code">
+                            {{ languageNames[code] }}
+                        </option>
                     </select></label
                 >
                 <label class="grow"
@@ -213,6 +216,19 @@ async function inspect() {
                     >
                 </p>
                 <fieldset class="grid gap-3" :disabled="form.processing || !can('settings.write')">
+                    <label v-if="form.kind === 'products' && target"
+                        >{{ tr('Slug tradotto facoltativo', 'Optional translated slug')
+                        }}<input class="form-field" v-model="form.local_slug"
+                    /></label>
+                    <label v-if="!target"
+                        ><input v-model="form.exclude_missing" type="checkbox" />
+                        {{
+                            tr(
+                                'Escludi dalle ricerche le pagine senza traduzione',
+                                'Exclude untranslated pages from search engines',
+                            )
+                        }}</label
+                    >
                     <label
                         >{{ tr('SEO title')
                         }}<input
@@ -228,7 +244,9 @@ async function inspect() {
                 </fieldset>
                 <div class="rounded-lg border border-zinc-200 p-4 wrap-anywhere">
                     <p class="text-xs text-zinc-500">{{ tr('Example with illustrative values') }}</p>
-                    <p class="mt-2 text-sm">{{ origin }}/{{ form.kind }}/{{ form.slug || 'esempio' }}</p>
+                    <p class="mt-2 text-sm">
+                        {{ origin }}/{{ form.kind }}/{{ form.local_slug || form.slug || 'esempio' }}
+                    </p>
                     <p class="text-lg text-mare-800">{{ preview(form.title) || example }}</p>
                     <p class="text-sm">{{ preview(form.description) || 'Nessuna descrizione impostata qui.' }}</p>
                 </div>

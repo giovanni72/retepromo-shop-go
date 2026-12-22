@@ -1194,9 +1194,14 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000156_email_languages",
 		"2026_12_22_000157_print_languages",
 		"2026_12_22_000158_provider_languages",
+		"2026_12_23_000159_seo_locales",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TRIGGER reserve_slug ON catalog_products;
+DROP TABLE product_local_slugs;
+DROP FUNCTION guard_product_slug();
+ALTER TABLE store_seo DROP COLUMN local_slug,DROP COLUMN exclude_missing,DROP CONSTRAINT store_seo_locale_check, ADD CHECK(locale IN ('it','en'));
 DROP TABLE koala_translation_baselines;
 ALTER TABLE shop_payment_attempts DROP CONSTRAINT shop_payment_checkout_locale, ADD CONSTRAINT shop_payment_checkout_locale CHECK(checkout_locale IN ('','it','en'));
 ALTER TABLE print_types DROP COLUMN localized_text;

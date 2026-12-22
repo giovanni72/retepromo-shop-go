@@ -68,7 +68,13 @@ func Show(r *web.Request) *web.Response {
 	if seoTitle == "" {
 		seoTitle = name
 	}
-	head.Merge(r, storefront.PageHead(r, "/pages/"+slug, storefront.Metadata{Title: seoTitle, Description: seoDescription}, 1, hasEnglish))
+	editions := storefront.Editions{}
+	for _, code := range languages.Ordered() {
+		if code != languages.Primary && code != "it" && (code == "en" && !hasEnglish || code != "en" && page.Localized.V[code].Body == "") {
+			editions[code] = storefront.Edition{Excluded: true}
+		}
+	}
+	head.Merge(r, storefront.PageHead(r, "/pages/"+slug, storefront.Metadata{Title: seoTitle, Description: seoDescription}, 1, editions))
 	response := inertia.Render("Shop/Content/Page", inertia.Props{"slug": page.Slug, "name": name, "body": body, "rich": rich,
 		"seoTitle": seoTitle, "seoDescription": seoDescription, "language": language, "hasEnglish": hasEnglish, "publicOrigin": storefront.Origin(r)})
 	if language != languages.Primary && (english && !hasEnglish || language != "it" && !english && localized.Body == "") {

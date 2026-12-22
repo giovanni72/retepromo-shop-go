@@ -16,9 +16,10 @@ import (
 	"app/support/storefront"
 )
 
-func productHead(r *web.Request, p product, brand string, variants []variant, photos []string, currency, display string, public bool) {
+func productHead(r *web.Request, editions storefront.Editions, p product, brand string, variants []variant, photos []string, currency, display string, public bool) {
 	local := "/products/" + p.Slug
-	h := storefront.PageHead(r, local, storefront.Metadata{Title: cmp.Or(p.SEOTitle, p.Name), Description: p.SEODescription}, 1, true)
+	h := storefront.PageHead(r, local, storefront.Metadata{Title: cmp.Or(p.SEOTitle, p.Name), Description: p.SEODescription}, 1, editions)
+	local = editions.Path(storefront.Locale(r), local)
 	h.Type = "product"
 	origin := storefront.Origin(r)
 	if origin == "" {

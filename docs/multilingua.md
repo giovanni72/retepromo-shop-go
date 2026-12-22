@@ -200,3 +200,9 @@ Solo centrale, Importa prodotti Koala → Solo traduzioni. Leggere le lingue, as
 La migrazione 158 registra la provenienza dei testi Koala ed estende la lingua dei tentativi di pagamento. Stripe e PayPal dichiarano fr/de/es oltre a it/en, con fallback per i moduli precedenti. Stripe Elements usa la lingua del tentativo. I tentativi esistenti conservano lingua, URL e riferimento. I modelli delle notifiche di stato si completano in Traduzioni → Voci → Stati ordine con oggetto, corpo e segnaposto {ordine}, {stato}, {cliente}.
 
 Audit con MariaDB e FTPS isolati, test di sincronizzazione selettiva e ripristino, simulatori dei pagamenti, rete SaaS, test Go, controllo tipi, lint, test JS e build SSR. Nessuna transazione reale.
+
+### Fase 23 — SEO multilingua
+
+In Marketing → SEO selezionare la lingua del registro. Il modello generale può escludere le schede senza nome tradotto. La lingua principale e il testo italiano originale rimangono raggiungibili. Le pagine informative aggiuntive prive di corpo tradotto non entrano nella sitemap. Le regole sono condivise tra canonical, alternate, x-default e mappe XML.
+
+Per un prodotto specifico si può indicare uno slug tradotto. Il campo vuoto mantiene lo slug condiviso. Gli indirizzi precedenti vengono riservati allo stesso prodotto e reindirizzati con 301 conservando la query. I percorsi operativi di configurazione restano invariati. La migrazione 159 abilita le lingue del registro e protegge le collisioni. Verificati cambio alias, esclusione, metadati social, sitemap, dati strutturati e regressioni linguistiche con test HTTP e build SSR.
