@@ -6,19 +6,18 @@ import (
 )
 
 func TestLandingOffersAndDemo(t *testing.T) {
-	c := LandingDefaults()
 	plans := InitialPlanDrafts()
 	var offers []publicPlan
 	for _, code := range []string{"start", "pro", "business"} {
-		offers = append(offers, landingOffer(code, plans[code].Terms, c.Text["email"]))
+		offers = append(offers, landingOffer(code, plans[code].Terms))
 	}
 	for origin, demo := range map[string]string{"http://retepromo.localhost:8000/": "http://demo.localhost:8000/", "https://retepromo.com/": "https://demo.retepromo.com/"} {
-		snap, err := c.render(origin, false, offers...)
+		snap, err := renderLandingPage(origin, offers...)
 		if err != nil {
 			t.Fatal(err)
 		}
 		html := string(snap.html)
-		if strings.Count(html, `href="`+demo+`" target="_blank" rel="noopener noreferrer"`) != 2 || strings.Count(html, "Guarda la demo") != 2 {
+		if strings.Count(html, `href="`+demo+`" target="_blank" rel="noopener noreferrer"`) != 3 || strings.Count(html, "Guarda la demo") != 2 {
 			t.Error("demo links", origin)
 		}
 		for _, want := range []string{"29 €", "99 €", "249 €", "2.490 €", "Risparmi 58 €", "Risparmi 198 €", "Risparmi 498 €", "100.000", "50 GiB", "30 giorni", "%20Pro%20"} {
@@ -31,6 +30,19 @@ func TestLandingOffersAndDemo(t *testing.T) {
 				t.Error("unexpected", private)
 			}
 		}
+		if got := strings.Count(html, `<li class="included">Mockup con approvazione del cliente</li>`); got != 2 {
+			t.Error("mockups belong to the two plans with the configurator", got)
+		}
+		for _, page := range []string{html, string(snap.withoutPlans)} {
+			for _, site := range []string{"spacciostampa", "gadjek"} {
+				if strings.Count(page, `href="https://www.`+site+`.com/" target="_blank" rel="noopener noreferrer"`) != 1 {
+					t.Error("case study link", site)
+				}
+			}
+		}
+		if !strings.Contains(string(snap.withoutPlans), `id="funzioni"`) {
+			t.Error("fallback without store features")
+		}
 		if strings.Contains(string(snap.withoutPlans), "249 €") {
 			t.Error("fallback includes prices")
 		}
@@ -38,18 +50,17 @@ func TestLandingOffersAndDemo(t *testing.T) {
 }
 
 func TestLandingCustomTerms(t *testing.T) {
-	c := LandingDefaults()
 	terms := InitialPlanDrafts()["business"].Terms
 	terms.Name = "Test <&>"
 	terms.TrialDays = 0
 	terms.Modules = nil
 	terms.Rates = map[string]PlanRate{Annual: {Mode: "fixed", Cents: 123456}}
 	terms.Limits["products"] = PlanLimit{}
-	p := landingOffer("custom", terms, c.Text["email"])
+	p := landingOffer("custom", terms)
 	if p.Catalog || p.Configurator || p.Annual.Savings != "" || p.Monthly.Link != "" || p.Resources[0].Value != "Illimitati" {
 		t.Fatal(p)
 	}
-	snap, err := c.render("https://example.com/", false, p)
+	snap, err := renderLandingPage("https://example.com/", p)
 	if err != nil {
 		t.Fatal(err)
 	}

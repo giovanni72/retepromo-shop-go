@@ -154,7 +154,7 @@ func TestCentralBrandingSurfaces(t *testing.T) {
 	}
 }
 
-func TestLocalLandingBrandingAndPreview(t *testing.T) {
+func TestLocalLandingBranding(t *testing.T) {
 	base, _ := url.Parse("http://localhost:8000")
 	n := &Network{central: base}
 	if err := n.SplitCentral(nil); err != nil {
@@ -175,9 +175,5 @@ func TestLocalLandingBrandingAndPreview(t *testing.T) {
 		if w.Code != 200 || w.Header().Get("Content-Type") != "image/svg+xml" || strings.Contains(w.Body.String(), "SaaS") {
 			t.Errorf("wrong public logo for %s", origin)
 		}
-	}
-	preview, err := n.PreviewLanding(LandingDefaults())
-	if err != nil || !strings.Contains(preview, `src="http://retepromo.localhost:8000/retepromo/logo"`) {
-		t.Fatalf("preview must use the public logo: %v", err)
 	}
 }

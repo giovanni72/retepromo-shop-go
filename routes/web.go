@@ -120,8 +120,6 @@ func AdminEndpoints(route *routing.Router) {
 				route.Get("/plans", shops.Plans{}.Index)
 				route.Get("/plans/history", shops.PlanHistory{}.Index)
 				route.Post("/plans", shops.Plans{}.Store).Limits(web.Limits{Body: 128 << 10}).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-plans"))
-				route.Get("/landing", shops.Landing{}.Edit)
-				route.Post("/landing", shops.Landing{}.Update).Limits(web.Limits{Body: 2 << 20})
 				createLimit := middleware.ThrottlePerMinute(5).WithBucket("central-store")
 				route.Get("/shops", shops.Index)
 				route.Get("/shops/guide", shops.Guide{}.Show)

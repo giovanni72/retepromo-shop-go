@@ -235,7 +235,6 @@ form {
 form p {
     font-size: 15px;
 }
-.inputs,
 dl {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -392,9 +391,6 @@ footer {
     nav {
         font-size: 13px;
         flex-wrap: wrap;
-    }
-    .inputs {
-        grid-template-columns: 1fr;
     }
 }
 body {
@@ -762,5 +758,475 @@ nav {
         .plan:hover {
             transform: translateY(-5px);
         }
+    }
+}
+
+[hidden] {
+    display: none !important;
+}
+.sim-head {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6%;
+    align-items: end;
+    margin-bottom: clamp(30px, 4vw, 52px);
+}
+.sim-head .lead,
+.sim-head .label {
+    margin-bottom: 0;
+}
+.sim-head h2 {
+    margin-top: 22px;
+}
+#preventivo {
+    padding: 0;
+}
+#preventivo button {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+#preventivo button:disabled {
+    cursor: default;
+}
+#preventivo :is(button, input, select):focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+}
+.sim-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    padding: 22px clamp(18px, 3vw, 36px);
+    border-bottom: 1px solid var(--line);
+}
+.sim-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+#preventivo .sim-steps button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 14px 5px 5px;
+    border: 0;
+    border-radius: 30px;
+    background: none;
+    font-size: 14px;
+    font-weight: 600;
+}
+.sim-steps b {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--blue);
+    color: white;
+    font-size: 13px;
+}
+#preventivo .sim-steps button:disabled {
+    color: #5b677c;
+}
+.sim-steps button:disabled b {
+    background: #e4e9f3;
+    color: #46546b;
+}
+#preventivo .sim-steps [aria-current] {
+    background: var(--ink);
+    color: white;
+}
+.sim-steps [aria-current] b {
+    background: white;
+    color: var(--ink);
+}
+.sim-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 360px);
+}
+.sim-panels {
+    padding: clamp(18px, 3vw, 36px);
+    min-width: 0;
+}
+#preventivo h4 {
+    font-size: 18px;
+    line-height: 1.3;
+    margin: 0 0 20px;
+    outline: 0;
+    scroll-margin-top: 100px;
+}
+.supply,
+.positions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+#preventivo .supply button {
+    padding: 24px;
+    border: 2px solid var(--line);
+    border-radius: 16px;
+    background: white;
+    text-align: left;
+    font-size: 15px;
+}
+.supply b {
+    display: block;
+    font-size: 19px;
+    line-height: 1.3;
+    margin-bottom: 6px;
+}
+#preventivo .supply :is([aria-pressed='true'], :hover) {
+    border-color: var(--blue);
+}
+.swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 24px;
+}
+.swatches button {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    padding: 4px;
+    border: 1px solid #b9c3d6;
+    border-radius: 13px;
+    background: white;
+}
+.swatches svg {
+    display: block;
+}
+.swatches [aria-pressed='true'] {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 2px var(--blue);
+}
+.swatches b {
+    position: absolute;
+    top: -10px;
+    right: -9px;
+    padding: 0 7px;
+    border-radius: 12px;
+    background: var(--blue);
+    color: white;
+    font-size: 12px;
+    line-height: 20px;
+}
+.sizes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.sizes legend {
+    font-weight: 650;
+    padding: 0 0 12px;
+}
+.sizes label {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    text-align: center;
+}
+.sizes label:has(input:not(:placeholder-shown)) {
+    border-color: var(--blue);
+}
+.sizes input {
+    display: block;
+    width: 100%;
+    margin: 6px 0;
+    padding: 9px 4px;
+    border: 1px solid #9eaac0;
+    border-radius: 8px;
+    color: var(--ink);
+    font: inherit;
+    font-size: 17px;
+    text-align: center;
+    appearance: textfield;
+}
+.sizes input::-webkit-inner-spin-button {
+    appearance: none;
+}
+.positions label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+.positions label > span {
+    flex: 1;
+    min-width: 0;
+}
+.positions svg {
+    width: 68px;
+    flex-shrink: 0;
+}
+#artwork {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+#artwork li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 14px;
+    padding: 16px 18px;
+    border: 1px dashed #9eaac0;
+    border-radius: 12px;
+    font-weight: 650;
+}
+#artwork li:after {
+    content: 'il-tuo-logo.pdf';
+    color: var(--blue);
+}
+.sim-summary {
+    padding: clamp(18px, 2.4vw, 30px);
+    border-left: 1px solid var(--line);
+}
+#preventivo .sim-summary h4 {
+    margin: 16px 0 0;
+}
+.garments {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+[data-garment] {
+    transition: fill 0.2s;
+}
+#simbolo use:nth-child(1) {
+    fill: var(--petal-1, inherit);
+}
+#simbolo use:nth-child(2) {
+    fill: var(--petal-2, inherit);
+}
+#simbolo use:nth-child(3) {
+    fill: var(--petal-3, inherit);
+}
+#simbolo use:nth-child(4) {
+    fill: var(--petal-4, inherit);
+}
+[data-technique='Serigrafia 2 colori'] {
+    --petal-2: #f08a24;
+    --petal-4: #f08a24;
+}
+:is([data-technique='Stampa digitale'], [data-technique='DTF quadricromia']) {
+    --petal-1: #4fae6a;
+    --petal-2: #3f7bf0;
+    --petal-3: #f08a24;
+    --petal-4: #e2554f;
+}
+[data-technique='Ricamo'] {
+    stroke: var(--ink);
+    stroke-width: 5;
+    stroke-dasharray: 8 6;
+}
+.sim-summary dl {
+    font-size: 15px;
+    gap: 8px 12px;
+    margin: 12px 0 18px;
+}
+.sim-summary dd {
+    white-space: nowrap;
+}
+.sim-summary .total strong {
+    white-space: nowrap;
+}
+#sim-hint {
+    font-size: 14px;
+    margin: 6px 0 18px;
+}
+.sim-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+#preventivo .sim-actions button {
+    justify-content: center;
+    padding: 14px;
+    border: 1px solid #9eaac0;
+    border-radius: 12px;
+    background: white;
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.2;
+}
+#preventivo .sim-actions .btn {
+    border-color: var(--blue);
+    background: var(--blue);
+    color: white;
+}
+#preventivo .sim-actions .btn:hover {
+    background: #123ab1;
+}
+#preventivo .sim-actions button:disabled {
+    border-color: var(--line);
+    background: #eef1f7;
+    color: #5b677c;
+}
+.sim-note {
+    font-size: 14px;
+    margin: 18px 0 0;
+}
+.features {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px 5%;
+}
+.features h3 {
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--blue);
+}
+.features ul {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+}
+.features li {
+    padding: 6px 0 6px 26px;
+    position: relative;
+    font-size: 16px;
+    line-height: 1.45;
+}
+.features li:before {
+    content: '✓';
+    position: absolute;
+    left: 0;
+    font-weight: 800;
+    color: var(--blue);
+}
+.proofs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 6%;
+    margin-top: 60px;
+    padding: clamp(24px, 3.4vw, 46px);
+    border-radius: 24px;
+    background: #edf3ff;
+}
+.proofs h3 {
+    grid-column: 1 / -1;
+}
+.proofs h4 {
+    margin: 0 0 12px;
+    font-size: 19px;
+    line-height: 1.3;
+}
+.proofs :is(ul, ol) {
+    margin: 0;
+    padding-left: 22px;
+    line-height: 1.5;
+}
+.proofs li {
+    padding: 4px 0 4px 4px;
+}
+.proofs li::marker {
+    color: var(--blue);
+    font-weight: 700;
+}
+.cases {
+    grid-column: 1 / -1;
+    margin-top: 48px;
+}
+.cases-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 20px;
+}
+.cases article {
+    padding: clamp(24px, 3vw, 42px);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+}
+.cases h4 {
+    margin: 0;
+    font-size: clamp(26px, 2.6vw, 34px);
+    line-height: 1.15;
+    letter-spacing: -0.045em;
+}
+.cases article p {
+    max-width: 58ch;
+}
+.cases ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    list-style: none;
+    margin: 0 0 26px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+.cases li {
+    padding: 5px 13px;
+    border-radius: 20px;
+    background: #edf3ff;
+}
+.included a,
+.compare th a {
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 4px;
+}
+.catalog-plan .included a:hover {
+    color: #83eed3;
+}
+@media (max-width: 900px) {
+    .features {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .proofs {
+        grid-template-columns: 1fr;
+    }
+    .sim-head,
+    .sim-body {
+        grid-template-columns: 1fr;
+    }
+    .sim-summary {
+        border-left: 0;
+        border-top: 1px solid var(--line);
+    }
+    .garments {
+        max-width: 360px;
+    }
+}
+@media (max-width: 600px) {
+    .features {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 500px) {
+    .supply,
+    .positions {
+        grid-template-columns: 1fr;
+    }
+    .sizes {
+        gap: 8px;
+    }
+    .sizes label {
+        padding: 10px 6px;
+    }
+    #preventivo .sim-steps button:not([aria-current]) {
+        gap: 0;
+        padding: 5px 0;
+        font-size: 0;
+    }
+    #preventivo .sim-steps [aria-current] {
+        padding-right: 10px;
+        font-size: 13px;
     }
 }

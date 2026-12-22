@@ -25,15 +25,7 @@ func (n *Network) SplitCentral(gate *CatalogGate) error {
 		base = "retepromo." + base
 	}
 	n.surfaces = &centralSites{base: base, legacy: strings.ToLower(n.central.Host), scheme: n.central.Scheme + "://", gate: gate}
-	content := LandingDefaults()
-	if n.registry != nil {
-		state, err := n.Landing(n.life)
-		if err != nil {
-			return err
-		}
-		content = state.Published
-	}
-	snapshot, err := n.renderLanding(n.life, content, false)
+	snapshot, err := n.renderLanding(n.life)
 	if err != nil {
 		return err
 	}

@@ -1,15 +1,77 @@
 package shops
 
 import (
+	"bytes"
+	"context"
 	"embed"
 	"html/template"
 	"net/http"
+	"strings"
 )
+
+const landingEmail = "info@retepromo.com"
 
 //go:embed landing
 var landingFiles embed.FS
 
 var landingPage = template.Must(template.ParseFS(landingFiles, "landing/index.html"))
+
+type landingSnapshot struct{ html, withoutPlans []byte }
+
+func (n *Network) renderLanding(ctx context.Context) (*landingSnapshot, error) {
+	var offers []publicPlan
+	if n.registry != nil {
+		rows, err := n.registry.Query(ctx, `SELECT p.code,r.terms FROM public.managed_plans p JOIN public.managed_plan_revisions r ON r.plan_id=p.id AND r.revision=p.published WHERE NOT p.archived AND r.visible ORDER BY r.position,p.code`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var code string
+			var t PlanTerms
+			if err = rows.Scan(&code, &t); err != nil {
+				return nil, err
+			}
+			offers = append(offers, landingOffer(code, t))
+		}
+		if err = rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return renderLandingPage(n.PublicSiteURL(), offers...)
+}
+
+func renderLandingPage(origin string, offers ...publicPlan) (*landingSnapshot, error) {
+	// The local landing has a retepromo alias, but the demo is a shop on localhost.
+	scheme, host, _ := strings.Cut(origin, "://")
+	if strings.HasPrefix(host, "retepromo.localhost:") || host == "retepromo.localhost/" {
+		host = strings.TrimPrefix(host, "retepromo.")
+	}
+	view := struct {
+		Origin, DemoURL, Email            string
+		Offers                            []publicPlan
+		HasMonthly, HasAnnual, HasSupport bool
+	}{Origin: origin, DemoURL: scheme + "://demo." + host, Email: landingEmail, Offers: offers}
+	for _, p := range offers {
+		view.HasMonthly = view.HasMonthly || p.Monthly.Price != ""
+		view.HasAnnual = view.HasAnnual || p.Annual.Price != ""
+		view.HasSupport = view.HasSupport || p.Support != ""
+	}
+	var page bytes.Buffer
+	if err := landingPage.Execute(&page, view); err != nil {
+		return nil, err
+	}
+	snapshot := &landingSnapshot{html: page.Bytes()}
+	if len(offers) > 0 {
+		view.Offers = nil
+		var fallback bytes.Buffer
+		if err := landingPage.Execute(&fallback, view); err != nil {
+			return nil, err
+		}
+		snapshot.withoutPlans = fallback.Bytes()
+	}
+	return snapshot, nil
+}
 
 func serveLanding(w http.ResponseWriter, r *http.Request, snapshot *landingSnapshot) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -20,15 +82,6 @@ func serveLanding(w http.ResponseWriter, r *http.Request, snapshot *landingSnaps
 		w.Header().Set("Content-Language", "it")
 		if r.Method == http.MethodGet {
 			_, _ = w.Write(snapshot.html)
-		}
-	case "/retepromo/cover.jpg":
-		if len(snapshot.photo) == 0 {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "image/jpeg")
-		if r.Method == http.MethodGet {
-			_, _ = w.Write(snapshot.photo)
 		}
 	case "/retepromo/site.css", "/retepromo/site.js", "/retepromo/gadget.webp":
 		w.Header().Set("Cache-Control", "public, max-age=300")

@@ -3,52 +3,67 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{{.Text.title}}</title>
-        <meta name="description" content="{{.Text.description}}" />
-        <link rel="icon" href="{{.AssetBase}}retepromo/favicon" />
+        <title>RetePromo | Ecommerce per abbigliamento e gadget personalizzati</title>
+        <meta
+            name="description"
+            content="Apri il tuo negozio di abbigliamento e gadget personalizzati con RetePromo. Gestisci catalogo, prezzi per quantità, stampa, ricamo, preventivi e ordini."
+        />
+        <link rel="icon" href="/retepromo/favicon" />
         <link rel="canonical" href="{{.Origin}}" />
-        <meta property="og:title" content="{{.Text.socialTitle}}" />
-        <meta property="og:description" content="{{.Text.socialDescription}}" />
-        <meta property="og:image" content="{{.SocialImage}}" />
+        <meta property="og:title" content="RetePromo | Il tuo ecommerce di abbigliamento e gadget personalizzati" />
+        <meta
+            property="og:description"
+            content="Dal catalogo al preventivo di stampa e ricamo, tutto nel tuo negozio online."
+        />
+        <meta property="og:image" content="{{.Origin}}retepromo/gadget.webp" />
         <meta property="og:url" content="{{.Origin}}" />
-        <link rel="stylesheet" href="{{.AssetBase}}retepromo/site.css?v=5" />
-        <script src="{{.AssetBase}}retepromo/site.js?v=3" defer></script>
+        <link rel="stylesheet" href="/retepromo/site.css?v=8" />
+        <script src="/retepromo/site.js?v=4" defer></script>
     </head>
     <body id="inizio">
         <a class="skip" href="#contenuto">Vai al contenuto</a>
         <header>
             <div class="wrap top">
                 <a class="logo" href="#inizio">
-                    <img src="{{.AssetBase}}retepromo/logo" alt="RetePromo" width="196" height="41" />
+                    <img src="/retepromo/logo" alt="RetePromo" width="196" height="41" />
                 </a>
                 <nav aria-label="Principale">
-                    {{range .Sections}}{{if .Visible}}<a href="#{{.ID}}">{{.Label}}</a>{{end}}{{end}}
+                    <a href="#piattaforma">Piattaforma</a>
+                    <a href="#configuratore">Configuratore</a>
+                    <a href="#piani">Piani</a>
+                    <a href="#faq">FAQ</a>
                 </nav>
                 <a class="btn" href="{{.DemoURL}}" target="_blank" rel="noopener noreferrer"
-                    >{{.Text.cta}}<span class="sr"> (nuova scheda)</span> <span aria-hidden="true">↗</span></a
+                    >Guarda la demo<span class="sr"> (nuova scheda)</span> <span aria-hidden="true">↗</span></a
                 >
             </div>
         </header>
         <main id="contenuto">
             <section class="wrap hero">
                 <div>
-                    <p class="label">{{.Text.eyebrow}}</p>
-                    <h1>{{.Text.first}}<br /><em>{{.Text.highlight}}</em><br />{{.Text.last}}</h1>
-                    <p class="lead">{{.Text.intro}}</p>
+                    <p class="label">Ecommerce per rivenditori</p>
+                    <h1>Vendi online<br />abbigliamento<br />e gadget<br /><em>personalizzati.</em></h1>
+                    <p class="lead">
+                        Il tuo negozio, con il tuo marchio. Gestisci il catalogo dei fornitori, calcola i costi di
+                        stampa e ricamo e prepara preventivi per i tuoi clienti con RetePromo.
+                    </p>
                     <div class="actions">
                         <a class="btn" href="{{.DemoURL}}" target="_blank" rel="noopener noreferrer"
-                            >{{.Text.cta}}<span class="sr"> (nuova scheda)</span> <span aria-hidden="true">↗</span></a
-                        >{{if .ShowExample}}<a class="more" href="#configuratore"
-                            >{{.Text.example}} <span aria-hidden="true">↓</span></a
-                        >{{end}}
+                            >Guarda la demo<span class="sr"> (nuova scheda)</span> <span aria-hidden="true">↗</span></a
+                        ><a class="more" href="#configuratore">Prova un esempio <span aria-hidden="true">↓</span></a>
                     </div>
                 </div>
                 <figure>
-                    <img src="{{.Image}}" alt="{{.Text.alt}}" width="1024" height="1024" fetchpriority="high" />
-                    {{if not .Photo}}
+                    <img
+                        src="/retepromo/gadget.webp"
+                        alt="Borraccia, cappellino, quaderno e borsa in tela personalizzati con lo stesso simbolo"
+                        width="1024"
+                        height="1024"
+                        fetchpriority="high"
+                    />
                     <svg class="print-stage" viewBox="0 0 1254 1254" aria-hidden="true">
                         <defs>
-                            <image id="fabric" href="{{.Image}}" width="1254" height="1254" />
+                            <image id="fabric" href="/retepromo/gadget.webp" width="1254" height="1254" />
                             <radialGradient id="soft-edge">
                                 <stop offset="76%" stop-color="white" />
                                 <stop offset="100%" stop-color="white" stop-opacity="0" />
@@ -168,7 +183,6 @@
                             <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" />
                         </svg>
                     </button>
-                    {{end}}
                     <figcaption>
                         <svg viewBox="0 0 40 40" aria-hidden="true">
                             <path
@@ -178,19 +192,555 @@
                                 stroke-width="2.6"
                             />
                         </svg>
-                        <div>{{.Text.caption}}<small>{{.Text.subcaption}}</small></div>
+                        <div>Logo personalizzato<small>Stampa o ricamo</small></div>
                     </figcaption>
                 </figure>
             </section>
-            {{range .Sections}}{{if .Visible}} {{if eq .ID "piattaforma"}}{{template "piattaforma" $}}{{end}} {{if eq
-            .ID "configuratore"}}{{template "configuratore" $}}{{end}} {{if eq .ID "piani"}}{{template "piani"
-            $}}{{end}} {{if eq .ID "faq"}}{{template "faq" $}}{{end}} {{end}}{{end}}
+            <section class="wrap block" id="piattaforma">
+                <p class="label">La piattaforma</p>
+                <h2>Dal prodotto all’ordine.</h2>
+                <div class="steps">
+                    <article>
+                        <b>01</b>
+                        <h3>Costruisci il catalogo</h3>
+                        <p>
+                            Importa gli articoli dei fornitori collegati e scegli quali pubblicare. Mostra foto, colori,
+                            taglie e disponibilità per ogni variante.
+                        </p>
+                    </article>
+                    <article>
+                        <b>02</b>
+                        <h3>Imposta i tuoi prezzi</h3>
+                        <p>
+                            Definisci i ricarichi per quantità e gruppo cliente. Applica le promozioni al prodotto
+                            neutro mantenendo distinti i costi di stampa e ricamo.
+                        </p>
+                    </article>
+                    <article>
+                        <b>03</b>
+                        <h3>Segui le vendite</h3>
+                        <p>
+                            Prepara preventivi in PDF, verifica le personalizzazioni richieste e consulta gli ordini
+                            dalla scheda di ogni cliente registrato.
+                        </p>
+                    </article>
+                </div>
+            </section>
+            <section class="tint" id="configuratore">
+                <div class="wrap">
+                    <div class="sim-head">
+                        <div>
+                            <p class="label">Configuratore di stampa e ricamo</p>
+                            <h2>Il preventivo si compone da solo.</h2>
+                        </div>
+                        <p class="lead">
+                            Il cliente sceglie colori, taglie, posizioni e tecniche. Il prezzo di prodotto, stampa e
+                            ricamo si aggiorna a ogni scelta. Prova con questa felpa.
+                        </p>
+                    </div>
+                    <form id="preventivo">
+                        <svg class="sr" aria-hidden="true">
+                            <defs>
+                                <path
+                                    id="felpa"
+                                    d="M88 22Q120 40 152 22L186 36Q204 44 210 66L226 176L200 182L184 100V204H56V100L40 182L14 176L30 66Q36 44 54 36Z"
+                                />
+                                <path id="petalo" d="M0 0C-11-26-32-56-32-69A32 31 0 0 1 32-69C32-56 11-26 0 0Z" />
+                                <g id="simbolo">
+                                    <use href="#petalo" transform="rotate(0)" />
+                                    <use href="#petalo" transform="rotate(90)" />
+                                    <use href="#petalo" transform="rotate(180)" />
+                                    <use href="#petalo" transform="rotate(270)" />
+                                </g>
+                            </defs>
+                        </svg>
+                        <div class="sim-top">
+                            <h3>Configura il preventivo</h3>
+                            <ol class="sim-steps" aria-label="Passaggi">
+                                <li>
+                                    <button type="button" data-step="0"><b>1</b>Fornitura</button>
+                                </li>
+                                <li>
+                                    <button type="button" data-step="1" aria-current="step">
+                                        <b>2</b>Colori e quantità
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" data-step="2"><b>3</b>Personalizzazione</button>
+                                </li>
+                                <li>
+                                    <button type="button" data-step="3"><b>4</b>File e conferma</button>
+                                </li>
+                            </ol>
+                        </div>
+                        <div class="sim-body">
+                            <div class="sim-panels">
+                                <div data-panel="0" hidden>
+                                    <h4 tabindex="-1">Che tipo di fornitura ti serve?</h4>
+                                    <div class="supply">
+                                        <button type="button" data-mode="neutral" aria-pressed="false">
+                                            <b>Fornitura neutra</b>Prodotti senza personalizzazione
+                                        </button>
+                                        <button type="button" data-mode="print" aria-pressed="true">
+                                            <b>Fornitura personalizzata</b>Con il tuo logo o la tua grafica
+                                        </button>
+                                    </div>
+                                </div>
+                                <div data-panel="1">
+                                    <h4 tabindex="-1">Scegli il colore e inserisci le quantità per taglia.</h4>
+                                    <div class="swatches" role="group" aria-label="Colore">
+                                        <button
+                                            type="button"
+                                            data-color="#14284b"
+                                            aria-label="Blu navy"
+                                            aria-pressed="true"
+                                        >
+                                            <svg viewBox="0 0 40 40" aria-hidden="true">
+                                                <rect width="40" height="40" rx="8" fill="#14284b" /></svg
+                                            ><b>100</b></button
+                                        ><button
+                                            type="button"
+                                            data-color="#17191e"
+                                            aria-label="Nero"
+                                            aria-pressed="false"
+                                        >
+                                            <svg viewBox="0 0 40 40" aria-hidden="true">
+                                                <rect width="40" height="40" rx="8" fill="#17191e" /></svg
+                                            ><b hidden></b></button
+                                        ><button
+                                            type="button"
+                                            data-color="#1d5fb4"
+                                            aria-label="Royal"
+                                            aria-pressed="false"
+                                        >
+                                            <svg viewBox="0 0 40 40" aria-hidden="true">
+                                                <rect width="40" height="40" rx="8" fill="#1d5fb4" /></svg
+                                            ><b hidden></b></button
+                                        ><button
+                                            type="button"
+                                            data-color="#b50f2e"
+                                            aria-label="Rosso"
+                                            aria-pressed="false"
+                                        >
+                                            <svg viewBox="0 0 40 40" aria-hidden="true">
+                                                <rect width="40" height="40" rx="8" fill="#b50f2e" /></svg
+                                            ><b hidden></b></button
+                                        ><button
+                                            type="button"
+                                            data-color="#0b4637"
+                                            aria-label="Verde bottiglia"
+                                            aria-pressed="false"
+                                        >
+                                            <svg viewBox="0 0 40 40" aria-hidden="true">
+                                                <rect width="40" height="40" rx="8" fill="#0b4637" /></svg
+                                            ><b hidden></b></button
+                                        ><button
+                                            type="button"
+                                            data-color="#9da1a5"
+                                            aria-label="Grigio"
+                                            aria-pressed="false"
+                                        >
+                                            <svg viewBox="0 0 40 40" aria-hidden="true">
+                                                <rect width="40" height="40" rx="8" fill="#9da1a5" /></svg
+                                            ><b hidden></b></button
+                                        ><button
+                                            type="button"
+                                            data-color="#f0e1bd"
+                                            aria-label="Naturale"
+                                            aria-pressed="false"
+                                        >
+                                            <svg viewBox="0 0 40 40" aria-hidden="true">
+                                                <rect width="40" height="40" rx="8" fill="#f0e1bd" /></svg
+                                            ><b hidden></b></button
+                                        ><button
+                                            type="button"
+                                            data-color="#ffffff"
+                                            aria-label="Bianco"
+                                            aria-pressed="false"
+                                        >
+                                            <svg viewBox="0 0 40 40" aria-hidden="true">
+                                                <rect width="40" height="40" rx="8" fill="#ffffff" /></svg
+                                            ><b hidden></b>
+                                        </button>
+                                    </div>
+                                    <fieldset class="sizes">
+                                        <legend id="color-name">Blu navy</legend>
+                                        <label
+                                            ><span>XS</span
+                                            ><input
+                                                type="number"
+                                                inputmode="numeric"
+                                                autocomplete="off"
+                                                min="0"
+                                                step="1"
+                                                data-size="XS"
+                                                placeholder="0"
+                                                value=""
+                                            /><small>In magazzino <span>21</span></small></label
+                                        ><label
+                                            ><span>S</span
+                                            ><input
+                                                type="number"
+                                                inputmode="numeric"
+                                                autocomplete="off"
+                                                min="0"
+                                                step="1"
+                                                data-size="S"
+                                                placeholder="0"
+                                                value="20"
+                                            /><small>In magazzino <span>45</span></small></label
+                                        ><label
+                                            ><span>M</span
+                                            ><input
+                                                type="number"
+                                                inputmode="numeric"
+                                                autocomplete="off"
+                                                min="0"
+                                                step="1"
+                                                data-size="M"
+                                                placeholder="0"
+                                                value="50"
+                                            /><small>In magazzino <span>134</span></small></label
+                                        ><label
+                                            ><span>L</span
+                                            ><input
+                                                type="number"
+                                                inputmode="numeric"
+                                                autocomplete="off"
+                                                min="0"
+                                                step="1"
+                                                data-size="L"
+                                                placeholder="0"
+                                                value="30"
+                                            /><small>In magazzino <span>80</span></small></label
+                                        ><label
+                                            ><span>XL</span
+                                            ><input
+                                                type="number"
+                                                inputmode="numeric"
+                                                autocomplete="off"
+                                                min="0"
+                                                step="1"
+                                                data-size="XL"
+                                                placeholder="0"
+                                                value=""
+                                            /><small>In magazzino <span>46</span></small></label
+                                        ><label
+                                            ><span>XXL</span
+                                            ><input
+                                                type="number"
+                                                inputmode="numeric"
+                                                autocomplete="off"
+                                                min="0"
+                                                step="1"
+                                                data-size="XXL"
+                                                placeholder="0"
+                                                value=""
+                                            /><small>In magazzino <span>16</span></small></label
+                                        >
+                                    </fieldset>
+                                </div>
+                                <div data-panel="2" hidden>
+                                    <h4 tabindex="-1">Scegli dove personalizzare e con quale tecnica.</h4>
+                                    <div class="positions">
+                                        <label
+                                            ><svg viewBox="0 0 240 220" aria-hidden="true">
+                                                <use href="#felpa" fill="#fff" stroke="#8792a8" stroke-width="5" />
+                                                <g fill="#184de5">
+                                                    <rect x="137" y="78" width="26" height="14" />
+                                                </g></svg
+                                            ><span
+                                                >Lato cuore<select data-position="cuore" autocomplete="off">
+                                                    <option value="">Nessuna</option>
+                                                    <option>Serigrafia 1 colore</option>
+                                                    <option selected>Ricamo</option>
+                                                    <option>Stampa digitale</option>
+                                                    <option>DTF quadricromia</option>
+                                                </select></span
+                                            ></label
+                                        ><label
+                                            ><svg viewBox="0 0 240 220" aria-hidden="true">
+                                                <use href="#felpa" fill="#fff" stroke="#8792a8" stroke-width="5" />
+                                                <g fill="#184de5"><rect x="88" y="78" width="64" height="76" /></g></svg
+                                            ><span
+                                                >Fronte<select data-position="fronte" autocomplete="off">
+                                                    <option value="">Nessuna</option>
+                                                    <option>Serigrafia 1 colore</option>
+                                                    <option>Serigrafia 2 colori</option>
+                                                    <option>Stampa digitale</option>
+                                                    <option>DTF quadricromia</option>
+                                                </select></span
+                                            ></label
+                                        ><label
+                                            ><svg viewBox="0 0 240 220" aria-hidden="true">
+                                                <use href="#felpa" fill="#fff" stroke="#8792a8" stroke-width="5" />
+                                                <g fill="#184de5"><rect x="84" y="62" width="72" height="88" /></g></svg
+                                            ><span
+                                                >Retro<select data-position="retro" autocomplete="off">
+                                                    <option value="">Nessuna</option>
+                                                    <option>Serigrafia 1 colore</option>
+                                                    <option>Serigrafia 2 colori</option>
+                                                    <option>Stampa digitale</option>
+                                                    <option>DTF quadricromia</option>
+                                                </select></span
+                                            ></label
+                                        ><label
+                                            ><svg viewBox="0 0 240 220" aria-hidden="true">
+                                                <use href="#felpa" fill="#fff" stroke="#8792a8" stroke-width="5" />
+                                                <g fill="#184de5">
+                                                    <rect x="193" y="84" width="17" height="20" />
+                                                </g></svg
+                                            ><span
+                                                >Manica sinistra<select data-position="manica" autocomplete="off">
+                                                    <option value="">Nessuna</option>
+                                                    <option>Serigrafia 2 colori</option>
+                                                </select></span
+                                            ></label
+                                        >
+                                    </div>
+                                </div>
+                                <div data-panel="3" hidden>
+                                    <h4 tabindex="-1">Il cliente allega il logo e conferma.</h4>
+                                    <ul id="artwork"></ul>
+                                    <p>
+                                        Nel negozio può caricare un file PDF, PNG o JPEG per ogni posizione, scaricare
+                                        il preventivo in PDF e aggiungere tutto al carrello.
+                                    </p>
+                                    <a class="btn" href="{{.DemoURL}}" target="_blank" rel="noopener noreferrer"
+                                        >Prova il configuratore completo<span class="sr"> (nuova scheda)</span>
+                                        <span aria-hidden="true">↗</span></a
+                                    >
+                                </div>
+                                <noscript><p>Attiva JavaScript per variare l’esempio.</p></noscript>
+                            </div>
+                            <div class="sim-summary">
+                                <div class="garments">
+                                    <svg viewBox="0 0 240 220" role="img" aria-label="Fronte della felpa">
+                                        <g
+                                            data-garment
+                                            fill="#14284b"
+                                            stroke="#101d39"
+                                            stroke-opacity=".25"
+                                            stroke-width="2"
+                                        >
+                                            <use href="#felpa" />
+                                            <path
+                                                d="M56 192h128v12H56zM14 176l3-12 27 5-4 13zM226 176l-3-12-27 5 4 13z"
+                                                fill="#101d39"
+                                                opacity=".18"
+                                            />
+                                            <path
+                                                d="M80 26Q120 66 160 26"
+                                                fill="none"
+                                                stroke="#fff"
+                                                stroke-opacity=".45"
+                                            />
+                                            <path d="M56 100l-3-22M184 100l3-22" fill="none" />
+                                        </g>
+                                        <g data-ink fill="#fff">
+                                            <g data-mark="cuore" transform="translate(150 86) scale(0.15)">
+                                                <use href="#simbolo" />
+                                            </g>
+                                            <g data-mark="fronte" transform="translate(120 136) scale(0.34)" hidden>
+                                                <use href="#simbolo" />
+                                            </g>
+                                            <g data-mark="manica" transform="translate(202 96) scale(0.1)" hidden>
+                                                <use href="#simbolo" />
+                                            </g>
+                                        </g>
+                                    </svg>
+                                    <svg viewBox="0 0 240 220" role="img" aria-label="Retro della felpa">
+                                        <g
+                                            data-garment
+                                            fill="#14284b"
+                                            stroke="#101d39"
+                                            stroke-opacity=".25"
+                                            stroke-width="2"
+                                        >
+                                            <use href="#felpa" />
+                                            <path
+                                                d="M56 192h128v12H56zM14 176l3-12 27 5-4 13zM226 176l-3-12-27 5 4 13z"
+                                                fill="#101d39"
+                                                opacity=".18"
+                                            />
+                                            <path
+                                                d="M80 26Q120 46 160 26"
+                                                fill="none"
+                                                stroke="#fff"
+                                                stroke-opacity=".45"
+                                            />
+                                            <path d="M56 100l-3-22M184 100l3-22" fill="none" />
+                                        </g>
+                                        <g data-ink fill="#fff">
+                                            <g data-mark="retro" transform="translate(120 106) scale(0.42)" hidden>
+                                                <use href="#simbolo" />
+                                            </g>
+                                        </g>
+                                    </svg>
+                                </div>
+                                <h4>Felpa girocollo</h4>
+                                <dl id="lines">
+                                    <dt>Articoli · 100 pezzi</dt>
+                                    <dd>1131,00 €</dd>
+                                    <dt>Lato cuore · Ricamo</dt>
+                                    <dd>180,00 €</dd>
+                                    <dt>Prezzo al pezzo</dt>
+                                    <dd>13,11 €</dd>
+                                </dl>
+                                <div class="total" aria-live="polite">Totale <strong id="sum">1311,00 €</strong></div>
+                                <p id="sim-hint">IVA esclusa.</p>
+                                <div class="sim-actions">
+                                    <button type="button" class="back" id="sim-back">Indietro</button
+                                    ><button type="button" class="btn" id="sim-next">Avanti</button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <p class="sim-note">Prezzi e disponibilità sono illustrativi e non costituiscono un’offerta.</p>
+                </div>
+            </section>
+            <section class="wrap block" id="funzioni">
+                <p class="label">Funzioni</p>
+                <div class="sim-head">
+                    <h2>In ogni piano, un negozio completo.</h2>
+                    <p class="lead">
+                        SEO, catalogo, clienti e documenti sono già compresi. I piani cambiano per spazio, accessi e
+                        moduli.
+                    </p>
+                </div>
+                <div class="features">
+                    <article>
+                        <h3>SEO e visibilità</h3>
+                        <ul>
+                            <li>Pagine generate sul server (SSR), complete già all’apertura</li>
+                            <li>Titoli e descrizioni da modello o per singola pagina</li>
+                            <li>Sitemap con immagini, URL canonici e dati strutturati dei prodotti</li>
+                            <li>Reindirizzamenti 301 quando cambia un indirizzo</li>
+                        </ul>
+                    </article>
+                    <article>
+                        <h3>Catalogo</h3>
+                        <ul>
+                            <li>Varianti con colori, taglie, foto e giacenze</li>
+                            <li>Quantità minime e confezioni multiple</li>
+                            <li>Ricerca e filtri per categoria e marchio</li>
+                            <li>Libreria media con immagini adattate a ogni schermo</li>
+                        </ul>
+                    </article>
+                    <article>
+                        <h3>Prezzi e promozioni</h3>
+                        <ul>
+                            <li>Gruppi cliente con sconti o ricarichi a fasce di quantità</li>
+                            <li>Ogni cliente accede e vede i prezzi del suo gruppo</li>
+                            <li>Promozioni a tempo e coupon</li>
+                            <li>Prezzi con IVA inclusa, esclusa o entrambi</li>
+                            <li>Regole IVA per paese</li>
+                        </ul>
+                    </article>
+                    <article>
+                        <h3>Clienti e acquisto</h3>
+                        <ul>
+                            <li>Area cliente con ordini, indirizzi e fatturazione</li>
+                            <li>Acquisto con account o come ospite</li>
+                            <li>Corriere, ritiro in sede, bonifico e contrassegno</li>
+                            <li>Campi cliente personalizzati</li>
+                        </ul>
+                    </article>
+                    <article>
+                        <h3>Ordini e documenti</h3>
+                        <ul>
+                            <li>Preventivi, carrelli e ordini in PDF</li>
+                            <li>Bozze d’ordine preparate dal personale</li>
+                            <li>Stati, tracciamento ed email al cliente</li>
+                            <li>Fatture e DDT condivisi dall’ordine</li>
+                        </ul>
+                    </article>
+                    <article>
+                        <h3>Il tuo negozio</h3>
+                        <ul>
+                            <li>Logo, banner, pagine e popup</li>
+                            <li>Vetrina in italiano e inglese</li>
+                            <li>Ruoli e permessi per ogni collaboratore</li>
+                            <li>Registro delle operazioni</li>
+                        </ul>
+                    </article>
+                </div>
+                <div class="proofs">
+                    <h3>Con il configuratore di stampa e ricamo</h3>
+                    <div>
+                        <h4>Decidi tu i prezzi della personalizzazione</h4>
+                        <ul>
+                            <li>Listini per tecnica, posizione e quantità</li>
+                            <li>Costi di impianto e minimi garantiti</li>
+                            <li>Maggiorazione per il formato A3</li>
+                            <li>Lavorazioni da escludere sul singolo prodotto</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4>Fai approvare i mockup al cliente</h4>
+                        <ol>
+                            <li>Allega all’ordine la proposta grafica, in PDF o immagine.</li>
+                            <li>Il cliente riceve un link riservato via email, senza bisogno di un account.</li>
+                            <li>Conferma o chiede modifiche. Ogni risposta resta nella cronologia dell’ordine.</li>
+                        </ol>
+                    </div>
+                </div>
+            </section>
+            {{template "piani" .}}
+            <section class="wrap block split" id="faq">
+                <div>
+                    <p class="label">FAQ</p>
+                    <h2>Domande frequenti</h2>
+                </div>
+                <div>
+                    <details>
+                        <summary>Posso scegliere quali articoli vendere?</summary>
+                        <p>
+                            Sì. Puoi importare i prodotti, completare le schede e abilitare solo gli articoli che vuoi
+                            mostrare nel tuo negozio.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Posso vendere anche senza personalizzazione?</summary>
+                        <p>
+                            Sì. Puoi proporre prodotti neutri e abilitare la personalizzazione sugli articoli per cui
+                            sono disponibili tecniche e posizioni.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Quali tecniche di personalizzazione posso offrire?</summary>
+                        <p>
+                            Serigrafia, ricamo, stampa digitale, DTF, UV e laser sono già previsti nel configuratore.
+                            Scegli quali proporre, in quali posizioni e a quali prezzi.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Posso riservare prezzi diversi ai rivenditori?</summary>
+                        <p>
+                            Sì. Puoi associare i clienti a gruppi e definire regole di prezzo diverse per ciascun
+                            gruppo, anche in base alla quantità.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Quanto costa RetePromo?</summary>
+                        <p>
+                            Il canone dipende dal piano e dalla periodicità scelti. Per esigenze specifiche puoi
+                            richiedere una proposta su misura.
+                        </p>
+                    </details>
+                </div>
+            </section>
             <section id="demo">
                 <div class="wrap">
-                    <h2>{{.Text.demoTitle}}</h2>
-                    <p>{{.Text.demoBody}}</p>
-                    <a class="btn" href="{{.Mail}}">{{.Text.contact}} <span aria-hidden="true">↗</span></a>
-                    <p class="address">{{.Text.email}}</p>
+                    <h2>Parliamo del tuo negozio.</h2>
+                    <p>
+                        Hai esplorato la demo? Raccontaci quali prodotti vendi e come li personalizzi. Ti aiutiamo a
+                        scegliere i moduli adatti.
+                    </p>
+                    <a class="btn" href="mailto:{{.Email}}?subject=Informazioni%20RetePromo"
+                        >Scrivici via email <span aria-hidden="true">↗</span></a
+                    >
+                    <p class="address">{{.Email}}</p>
                 </div>
             </section>
         </main>
@@ -198,74 +748,11 @@
     </body>
 </html>
 
-{{define "piattaforma"}}
-<section class="wrap block" id="piattaforma">
-    <p class="label">{{.Text.platformLabel}}</p>
-    <h2>{{.Text.platformTitle}}</h2>
-    <div class="steps">
-        <article>
-            <b>01</b>
-            <h3>{{.Text.step1}}</h3>
-            <p>{{.Text.body1}}</p>
-        </article>
-        <article>
-            <b>02</b>
-            <h3>{{.Text.step2}}</h3>
-            <p>{{.Text.body2}}</p>
-        </article>
-        <article>
-            <b>03</b>
-            <h3>{{.Text.step3}}</h3>
-            <p>{{.Text.body3}}</p>
-        </article>
-    </div>
-</section>
-{{end}} {{define "configuratore"}}
-<section class="tint" id="configuratore">
-    <div class="wrap split">
-        <div>
-            <p class="label">{{.Text.calcLabel}}</p>
-            <h2>{{.Text.calcTitle}}</h2>
-            <p class="lead">{{.Text.calcIntro}}</p>
-            <p>{{.Text.calcNote}}</p>
-        </div>
-        <form id="preventivo" data-prices="{{.Prices}}">
-            <h3>{{.Text.sample}}</h3>
-            <p>{{.Text.sampleNote}}</p>
-            <div class="inputs">
-                <label
-                    >Quantità<select id="qty">
-                        <option value="50">50 pezzi</option>
-                        <option value="100" selected>100 pezzi</option>
-                        <option value="250">250 pezzi</option>
-                    </select></label
-                >
-                <label
-                    >Stampa<select id="print">
-                        <option value="0">Nessuna</option>
-                        <option value="1" selected>1 colore</option>
-                        <option value="2">2 colori</option>
-                    </select></label
-                >
-            </div>
-            <dl>
-                <dt>Prodotto neutro</dt>
-                <dd id="goods">{{.Goods}}</dd>
-                <dt>Serigrafia</dt>
-                <dd id="ink">{{.Ink}}</dd>
-                <dt>Impianto</dt>
-                <dd id="setup">{{.Setup}}</dd>
-            </dl>
-            <div class="total" aria-live="polite">Totale <strong id="sum">{{.Total}}</strong></div>
-            <noscript>Attiva JavaScript per variare l’esempio.</noscript>
-        </form>
-    </div>
-</section>
-{{end}} {{define "piani"}} {{if .Offers}}
+{{define "piani"}} {{if .Offers}}
 <section class="wrap block pricing" id="piani" aria-labelledby="plans-title">
-    <p class="label">{{.Text.plansLabel}}</p>
+    <p class="label">Piani e moduli</p>
     <div class="plans-head">
-        <h2 id="plans-title">{{.Text.plansTitle}}</h2>
+        <h2 id="plans-title">Scegli il piano per il tuo negozio.</h2>
         {{if and .HasMonthly .HasAnnual}}
         <fieldset class="billing">
             <legend class="sr">Periodicità del canone</legend>
@@ -302,7 +789,9 @@
             <ul>
                 {{range .Resources}}
                 <li>{{.Label}} <b>{{.Value}}</b></li>
-                {{end}} {{range .Modules}}{{if .Included}}
+                {{end}}
+                <li class="included"><a href="#funzioni">Tutte le funzioni del negozio</a></li>
+                {{range .Modules}}{{if .Included}}
                 <li class="included">{{.Label}}</li>
                 {{end}}{{end}}
             </ul>
@@ -365,7 +854,14 @@
                     <td>{{(index .Resources $i).Value}}</td>
                     {{end}}
                 </tr>
-                {{end}} {{range $i, $m := (index .Offers 0).Modules}}
+                {{end}}
+                <tr>
+                    <th scope="row"><a href="#funzioni">SEO con SSR, catalogo, clienti e documenti</a></th>
+                    {{range .Offers}}
+                    <td><span class="tick" aria-hidden="true">✓</span><span class="sr">Incluso</span></td>
+                    {{end}}
+                </tr>
+                {{range $i, $m := (index .Offers 0).Modules}}
                 <tr>
                     <th scope="row">{{$m.Label}}</th>
                     {{range $.Offers}}
@@ -389,27 +885,38 @@
     <div class="bespoke">
         <div>
             <h3>Ti serve un piano su misura?</h3>
-            <p>{{.Text.plansBody}}</p>
+            <p>
+                Possiamo adattare spazio, numero di prodotti, accessi e moduli al tuo modo di lavorare. Raccontaci quali
+                fornitori utilizzi e come gestisci stampa e ricamo.
+            </p>
         </div>
-        <a class="more" href="mailto:{{.Text.email}}?subject=Piano%20personalizzato%20RetePromo"
-            >{{.Text.proposal}} <span aria-hidden="true">↗</span></a
+        <a class="more" href="mailto:{{.Email}}?subject=Piano%20personalizzato%20RetePromo"
+            >Chiedi una proposta <span aria-hidden="true">↗</span></a
         >
     </div>
+    {{template "casi" .}}
 </section>
 {{else}}
 <section class="wrap block split" id="piani">
     <div>
-        <p class="label">{{.Text.plansLabel}}</p>
-        <h2>{{.Text.plansTitle}}</h2>
-        <p class="lead">{{.Text.plansBody}}</p>
-        <a class="more" href="#demo">{{.Text.proposal}} <span aria-hidden="true">↓</span></a>
+        <p class="label">Piani e moduli</p>
+        <h2>Scegli il piano per il tuo negozio.</h2>
+        <p class="lead">
+            Possiamo adattare spazio, numero di prodotti, accessi e moduli al tuo modo di lavorare. Raccontaci quali
+            fornitori utilizzi e come gestisci stampa e ricamo.
+        </p>
+        <a class="more" href="#demo">Chiedi una proposta <span aria-hidden="true">↓</span></a>
     </div>
     <div class="modules">
-        <h3>{{.Text.baseTitle}}</h3>
-        <p>{{.Text.baseBody}}</p>
-        <h3>{{.Text.modulesTitle}}</h3>
-        <p>{{.Text.modulesBody}}</p>
+        <h3>Negozio</h3>
+        <p>SEO con SSR, catalogo, clienti, listini, promozioni, ordini e documenti PDF.</p>
+        <h3>Moduli attivabili</h3>
+        <p>
+            Configuratore di stampa e ricamo, importazione Koala, catalogo centrale e pagamenti con Stripe. La
+            disponibilità dipende dalla configurazione del negozio.
+        </p>
     </div>
+    {{template "casi" .}}
 </section>
 {{end}} {{end}} {{define "rate"}} {{if .Price}}
 <div class="plan-price{{if not .Unit}} on-request{{end}}">{{.Price}} <span>{{.Unit}}</span></div>
@@ -417,19 +924,43 @@
 <p class="savings">Risparmi {{.Savings}} all’anno</p>
 {{end}} {{else}}
 <div class="plan-price on-request">Non disponibile</div>
-{{end}} {{end}} {{define "faq"}}
-<section class="wrap block split" id="faq">
-    <div>
-        <p class="label">{{.Text.faqLabel}}</p>
-        <h2>{{.Text.faqTitle}}</h2>
+{{end}} {{end}} {{define "casi"}}
+<div class="cases">
+    <h3>Casi studio</h3>
+    <p>Negozi online realizzati da noi per chi personalizza abbigliamento e gadget.</p>
+    <div class="cases-grid">
+        <article>
+            <h4>Spaccio Stampa</h4>
+            <p>
+                Un catalogo di abbigliamento e gadget per un’azienda attiva dal 1982, che stampa e ricama nella propria
+                sede.
+            </p>
+            <ul aria-label="Tecniche di personalizzazione">
+                <li>Serigrafia</li>
+                <li>Quadricromia</li>
+                <li>Ricamo</li>
+                <li>Stampa UV</li>
+            </ul>
+            <a class="more" href="https://www.spacciostampa.com/" target="_blank" rel="noopener noreferrer"
+                >Visita spacciostampa.com<span class="sr"> (nuova scheda)</span> <span aria-hidden="true">↗</span></a
+            >
+        </article>
+        <article>
+            <h4>Gadjek</h4>
+            <p>
+                Abbigliamento, articoli da lavoro e gadget da personalizzare con stampa e ricamo, dalle piccole tirature
+                ai grandi progetti.
+            </p>
+            <ul aria-label="Settori del catalogo">
+                <li>Workwear</li>
+                <li>Sportswear</li>
+                <li>Gadget</li>
+                <li>DPI</li>
+            </ul>
+            <a class="more" href="https://www.gadjek.com/" target="_blank" rel="noopener noreferrer"
+                >Visita gadjek.com<span class="sr"> (nuova scheda)</span> <span aria-hidden="true">↗</span></a
+            >
+        </article>
     </div>
-    <div>
-        {{range .FAQ}}
-        <details>
-            <summary>{{.Question}}</summary>
-            <p>{{.Answer}}</p>
-        </details>
-        {{end}}
-    </div>
-</section>
+</div>
 {{end}}

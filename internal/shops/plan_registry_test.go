@@ -69,7 +69,7 @@ func TestPlanRegistry(t *testing.T) {
 			d.Terms.Description = "Descrizione visibile esempio"
 			checkLanding := func(visible bool) {
 				t.Helper()
-				page, e := n.renderLanding(ctx, LandingDefaults(), false)
+				page, e := n.renderLanding(ctx)
 				if e != nil || strings.Contains(string(page.html), "Descrizione visibile esempio") != visible {
 					t.Fatal("visibilità listino", visible, e)
 				}
@@ -171,14 +171,6 @@ func TestPlanRegistry(t *testing.T) {
 			}
 			n.surfaces = &centralSites{base: "site.test", scheme: "https://"}
 			n.life = ctx
-			state, err := n.Landing(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			state.Published.Text["email"] = "custom@site.test"
-			if err = n.SaveLanding(ctx, state.Published, state.Revision, 1, true); err != nil {
-				t.Fatal(err)
-			}
 			live := InitialPlanDrafts()["start"]
 			live.Visible = true
 			live.Terms.Description = "Nuova offerta in evidenza"
@@ -199,7 +191,7 @@ func TestPlanRegistry(t *testing.T) {
 				t.Fatal(err)
 			}
 			page := string(n.surfaces.landing.Load().html)
-			if !n.PublicPlansPending() || strings.Contains(page, live.Terms.Description) || !strings.Contains(page, "custom@site.test") {
+			if !n.PublicPlansPending() || strings.Contains(page, live.Terms.Description) || !strings.Contains(page, landingEmail) {
 				t.Fatal("contenuti persi o prezzo archiviato visibile")
 			}
 			n.life = ctx

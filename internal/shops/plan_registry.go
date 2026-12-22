@@ -248,19 +248,15 @@ func (n *Network) refreshPublicPlans() {
 	defer n.surfaces.publish.Unlock()
 	ctx, cancel := context.WithTimeout(n.life, 5*time.Second)
 	defer cancel()
-	state, err := n.Landing(ctx)
+	snapshot, err := n.renderLanding(ctx)
 	if err == nil {
-		var snapshot *landingSnapshot
-		snapshot, err = n.renderLanding(ctx, state.Published, false)
-		if err == nil {
-			n.surfaces.landing.Store(snapshot)
-			n.surfaces.plansPending.Store(false)
-			return
-		}
+		n.surfaces.landing.Store(snapshot)
+		n.surfaces.plansPending.Store(false)
+		return
 	}
 	// Fail closed after an archive even if the registry is temporarily unavailable.
 	if old := n.surfaces.landing.Load(); old != nil && len(old.withoutPlans) > 0 {
-		n.surfaces.landing.Store(&landingSnapshot{html: old.withoutPlans, photo: old.photo})
+		n.surfaces.landing.Store(&landingSnapshot{html: old.withoutPlans})
 	}
 	n.surfaces.plansPending.Store(true)
 	slog.Warn("Listino salvato, aggiornamento della pagina pubblica in attesa", "error", err)

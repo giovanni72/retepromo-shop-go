@@ -3,6 +3,7 @@ package shops
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -43,7 +44,7 @@ func publicMoney(cents int64) string {
 	return price + " €"
 }
 
-func publicRateFor(t PlanTerms, period, email string) publicRate {
+func publicRateFor(t PlanTerms, period string) publicRate {
 	r := t.Rates[period]
 	unit, cycle := "mese", "mensile"
 	if period == Annual {
@@ -66,16 +67,16 @@ func publicRateFor(t PlanTerms, period, email string) publicRate {
 		subject = "Richiesta di prova gratuita"
 	}
 	subject += " · RetePromo " + t.Name + " · " + cycle
-	out.Link = "mailto:" + email + "?subject=" + strings.ReplaceAll(url.QueryEscape(subject), "+", "%20")
+	out.Link = "mailto:" + landingEmail + "?subject=" + strings.ReplaceAll(url.QueryEscape(subject), "+", "%20")
 	if m := t.Rates[Monthly]; period == Annual && m.Mode == "fixed" && r.Mode == "fixed" && m.Cents*12 > r.Cents {
 		out.Savings = publicMoney(m.Cents*12 - r.Cents)
 	}
 	return out
 }
 
-func landingOffer(code string, t PlanTerms, email string) publicPlan {
+func landingOffer(code string, t PlanTerms) publicPlan {
 	p := publicPlan{Name: t.Name, Description: t.Description, Recommended: code == "pro", Support: t.Support,
-		Monthly: publicRateFor(t, Monthly, email), Annual: publicRateFor(t, Annual, email),
+		Monthly: publicRateFor(t, Monthly), Annual: publicRateFor(t, Annual),
 		Action: "Richiedi informazioni", Trial: "—"}
 	if t.TrialDays > 0 {
 		p.Trial = fmt.Sprintf("%d giorni", t.TrialDays)
@@ -105,8 +106,21 @@ func landingOffer(code string, t PlanTerms, email string) publicPlan {
 		}
 		p.Resources = append(p.Resources, publicFeature{Label: item.label, Value: v})
 	}
-	for _, m := range shopmodules.ShopModules() {
+	modules := shopmodules.ShopModules()
+	slices.SortStableFunc(modules, func(a, b shopmodules.Definition) int {
+		if payment := a.Capability == shopmodules.PaymentGateway; payment != (b.Capability == shopmodules.PaymentGateway) {
+			if payment {
+				return -1
+			}
+			return 1
+		}
+		return 0
+	})
+	for _, m := range modules {
 		f := publicFeature{Label: m.Label, Value: "—"}
+		if m.Capability == shopmodules.PaymentGateway {
+			f.Label = "Pagamenti con " + m.Label
+		}
 		switch t.Modules[m.ID].Mode {
 		case "included":
 			f.Included = true
@@ -121,6 +135,12 @@ func landingOffer(code string, t PlanTerms, email string) publicPlan {
 			p.Catalog = f.Included
 		}
 		p.Modules = append(p.Modules, f)
+		if m.ID == shopmodules.Configurator {
+			for _, label := range []string{"Listini di stampa e ricamo", "Mockup con approvazione del cliente"} {
+				f.Label = label
+				p.Modules = append(p.Modules, f)
+			}
+		}
 	}
 	if p.Description == "" {
 		switch {

@@ -24,26 +24,27 @@ Con APP_URL=https://retepromo.com il dominio base deriva dalla configurazione. R
 
 ### Landing commerciale
 
-La pagina pubblica descrive catalogo, prezzi, personalizzazione, ordini e moduli. Il [simulatore](http://retepromo.localhost:8000/#configuratore) calcola un esempio locale in euro, IVA esclusa. Con i valori iniziali, per 100 borse e un colore il totale è 265 €, con 250 e due colori è 690 €. Sono valori dimostrativi indipendenti dai listini dei negozi. Le FAQ si aprono anche senza JavaScript.
+La pagina pubblica descrive catalogo, prezzi, personalizzazione, ordini e moduli. Il [simulatore](http://retepromo.localhost:8000/#configuratore) calcola un esempio locale in euro, IVA esclusa. Riproduce i passaggi del configuratore dei negozi con una felpa: fornitura, colori e taglie, posizioni e tecniche, file e conferma. Per 100 felpe con ricamo sul lato cuore il totale è 1.311 €. Gli importi riprendono la demo e le tariffe iniziali di stampa del codice A1, ma sono copie dimostrative indipendenti dai listini dei negozi. Le FAQ si aprono anche senza JavaScript.
 
 **Guarda la demo** apre il negozio in una nuova scheda su `demo.<dominio principale>`, in locale [demo.localhost:8000](http://demo.localhost:8000/). Per il dominio pubblico configurare il sottodominio riservato sul proxy verso il negozio dimostrativo.
 
-Le schede e il confronto leggono le revisioni pubblicate, visibili e non archiviate dal centrale, in ordine di posizione. Il selettore annuale mostra il risparmio rispetto a dodici canoni mensili quando entrambi sono fissi. Le condizioni dei singoli negozi restano private. La richiesta di prova indica piano e periodicità e non crea un negozio automaticamente.
+Le schede e il confronto leggono le revisioni pubblicate, visibili e non archiviate dal centrale, in ordine di posizione. Il selettore annuale mostra il risparmio rispetto a dodici canoni mensili quando entrambi sono fissi. Le condizioni dei singoli negozi restano private. Listini di stampa e mockup seguono la disponibilità del configuratore in ciascun piano. La richiesta di prova indica piano e periodicità e non crea un negozio automaticamente.
 
 Il link email apre il programma di posta con oggetto precompilato. Il sito non registra richieste e non invia messaggi. Prima della pubblicazione confermare il recapito provvisorio `info@retepromo.com` e la sua operatività.
 
-#### Gestione dal centrale
+#### Modifica dei contenuti
 
-Il proprietario del centrale apre [Sito RetePromo](http://admin.retepromo.localhost:8000/admin/landing) dal menu. La voce non compare nei negozi né per gli altri ruoli. La pagina gestisce la versione italiana.
+Testi, FAQ e metadati sono nel template `internal/shops/landing/index.html`, incluso nel binario con stile, script e immagini della stessa cartella. Ogni modifica richiede una release. Il recapito commerciale è la costante `landingEmail` in `internal/shops/landing.go` e vale anche per i link dei piani. Prezzo e tariffe del simulatore sono in `site.js`: se cambiano, aggiornare anche i totali iniziali nel template, mostrati senza JavaScript.
 
-1. In **Apertura** modifica titolo, CTA e foto. Scegli un JPEG, PNG o WebP fino a 10 MB. Il browser lo ridimensiona e lo converte in JPEG. Aggiorna anche il testo alternativo.
-2. In **Menu e sezioni** cambia etichette, ordine e visibilità. Apertura e contatti sono fissi. Nascondere il configuratore rimuove anche il collegamento iniziale.
-3. In **Piattaforma**, **Configuratore** e **Piani e moduli** modifica i testi. Gli importi del simulatore sono in euro e non cambiano i prezzi dei negozi. Le tirature di esempio sono 50, 100 e 250.
-4. In **FAQ** aggiungi, riordina o rimuovi fino a 30 domande. In **Contatti** imposta email e pulsante. In **SEO e social** gestisci titolo, descrizione e metadati di condivisione.
-5. **Anteprima** mostra le modifiche locali su desktop o mobile senza salvarle. **Salva bozza** mantiene il sito invariato. **Pubblica** richiede conferma e sostituisce sia la bozza sia la versione pubblica. **Visita il sito** apre la pagina effettiva in un’altra scheda.
-6. **Riprendi versione pubblicata** e **Carica contenuti iniziali** agiscono solo sull’editor. Salva o pubblica per applicare la scelta. Non è previsto uno storico delle revisioni. Se un’altra scheda ha salvato nel frattempo, copia le modifiche locali prima di ricaricare.
+La sezione **Funzioni** descrive ciò che ogni negozio offre senza moduli aggiuntivi e, a parte, listini e mockup del configuratore. Aggiornarla quando una funzione cambia. Presenta SSR come compreso in ogni piano: mantenere `"ssr":true` nel profilo `*` di `SHOPS_RUNTIME` sui nodi in produzione, perché senza profilo i nuovi negozi usano il rendering nel browser.
 
-Il registro PostgreSQL del centrale conserva bozza, pubblicazione, revisione e date in `public.managed_landing`. Il processo carica la versione pubblicata all’avvio e la sostituisce in memoria alla pubblicazione. Il modello grafico e i valori iniziali in `internal/shops/landing/` sono inclusi nel binario. Per le modifiche editoriali non serve una release. La migrazione è progressiva e i binari precedenti rifiutano un registro più recente. La landing non avvia sessioni, non usa risorse esterne e non interroga il catalogo privato. Verificare che /products risponda 404 sull’host pubblico e che il catalogo richieda ancora l’accesso.
+I casi studio sotto **Chiedi una proposta** sono nel blocco `casi` dello stesso template. Per aggiungerne uno copiare un `article`: la griglia si adatta. Prima della pubblicazione verificare che il sito citato sia raggiungibile.
+
+I piani si gestiscono da [Piani di abbonamento](http://admin.retepromo.localhost:8000/admin/plans) e si aggiornano sulla pagina alla pubblicazione, senza release.
+
+La tabella `public.managed_landing` del precedente editor non è più utilizzata. Resta nel registro per consentire il ritorno alla release precedente e si potrà eliminare con una migrazione successiva.
+
+La landing non avvia sessioni, non usa risorse esterne e non interroga il catalogo privato. Verificare che /products risponda 404 sull’host pubblico e che il catalogo richieda ancora l’accesso.
 
 ### Verifica della versione
 
