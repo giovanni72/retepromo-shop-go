@@ -69,3 +69,21 @@ func TestLandingCustomTerms(t *testing.T) {
 		t.Fatal("annual-only plan")
 	}
 }
+
+func TestLandingLanguages(t *testing.T) {
+	snapshot, err := renderLandingPage("https://retepromo.example/", landingOffer("pro", InitialPlanDrafts()["pro"].Terms))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []string{"fr", "de", "es", "en"} {
+		body := string(snapshot.local[code])
+		for _, part := range []string{`lang="` + code + `"`, `?lang=` + code, `value="Ricamo"`, `data-unit=`, `mailto:`} {
+			if !strings.Contains(body, part) {
+				t.Errorf("%s missing %s", code, part)
+			}
+		}
+		if strings.Contains(body, ">Guarda la demo") || strings.Contains(string(snapshot.fallback[code]), `class="plan-price`) {
+			t.Fatal(code)
+		}
+	}
+}

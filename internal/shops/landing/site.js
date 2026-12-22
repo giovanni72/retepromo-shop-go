@@ -1,6 +1,6 @@
 const form = document.querySelector('#preventivo');
 if (form) {
-    const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+    const euro = new Intl.NumberFormat(document.documentElement.lang, { style: 'currency', currency: 'EUR' });
     const unitPrice = 1131;
     const tiers = [1, 10, 20, 30, 40, 50, 100, 200, 500, 1000];
     const front = {
@@ -47,7 +47,8 @@ if (form) {
         return selects
             .filter((select) => mode === 'print' && select.value)
             .map((select) => ({
-                name: select.parentElement.firstChild.textContent.trim() + ' · ' + select.value,
+                name:
+                    select.parentElement.firstChild.textContent.trim() + ' · ' + select.selectedOptions[0].textContent,
                 cents: count ? count * rates[select.dataset.position][select.value][tier] : 0,
             }));
     }
@@ -89,18 +90,21 @@ if (form) {
         drawGarment();
 
         const rows = [
-            [`Articoli · ${count} ${count === 1 ? 'pezzo' : 'pezzi'}`, count ? euro.format(goods / 100) : '—'],
+            [
+                `${form.dataset.items ?? 'Articoli'} · ${count} ${count === 1 ? (form.dataset.piece ?? 'pezzo') : (form.dataset.pieces ?? 'pezzi')}`,
+                count ? euro.format(goods / 100) : '—',
+            ],
             ...prints.map(({ name, cents }) => [name, count ? euro.format(cents / 100) : '—']),
-            ['Prezzo al pezzo', complete ? euro.format(total / count / 100) : '—'],
+            [form.dataset.unit ?? 'Prezzo al pezzo', complete ? euro.format(total / count / 100) : '—'],
         ];
         find('#lines').replaceChildren(...rows.flatMap(([name, value]) => [element('dt', name), element('dd', value)]));
         find('#artwork').replaceChildren(...prints.map(({ name }) => element('li', name)));
         find('#sum').textContent = complete ? euro.format(total / 100) : '—';
         find('#sim-hint').textContent = !count
-            ? 'Inserisci le quantità per vedere il totale.'
+            ? (form.dataset.empty ?? 'Inserisci le quantità per vedere il totale.')
             : missingPrint
-              ? 'Seleziona la tecnica per almeno una posizione.'
-              : 'IVA esclusa.';
+              ? (form.dataset.missing ?? 'Seleziona la tecnica per almeno una posizione.')
+              : (form.dataset.vat ?? 'IVA esclusa.');
         back.disabled = step === 0;
         next.hidden = step === lastStep();
         next.disabled = (step === 1 && !count) || (step === 2 && missingPrint);

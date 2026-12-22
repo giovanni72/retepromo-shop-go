@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useGuideLanguage } from '../../composables/guideLanguage';
+const guideText = useGuideLanguage();
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -20,7 +22,9 @@ const state = page.props.firstSteps!;
 const assisted = state.assisted;
 const next =
     assisted && page.props.setupProgress
-        ? setupSteps(page.props.setupProgress, state, page.props.centralCatalogEnabled).find((step) => !step.done)
+        ? setupSteps(page.props.setupProgress, state, page.props.centralCatalogEnabled, guideText).find(
+              (step) => !step.done,
+          )
         : undefined;
 
 onMounted(async () => {

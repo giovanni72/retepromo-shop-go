@@ -206,3 +206,11 @@ Audit con MariaDB e FTPS isolati, test di sincronizzazione selettiva e ripristin
 In Marketing → SEO selezionare la lingua del registro. Il modello generale può escludere le schede senza nome tradotto. La lingua principale e il testo italiano originale rimangono raggiungibili. Le pagine informative aggiuntive prive di corpo tradotto non entrano nella sitemap. Le regole sono condivise tra canonical, alternate, x-default e mappe XML.
 
 Per un prodotto specifico si può indicare uno slug tradotto. Il campo vuoto mantiene lo slug condiviso. Gli indirizzi precedenti vengono riservati allo stesso prodotto e reindirizzati con 301 conservando la query. I percorsi operativi di configurazione restano invariati. La migrazione 159 abilita le lingue del registro e protegge le collisioni. Verificati cambio alias, esclusione, metadati social, sitemap, dati strutturati e regressioni linguistiche con test HTTP e build SSR.
+
+### Fase 24 — Guide e sito pubblico
+
+La guida SaaS, i passi iniziali e la guida delle directory di stampa seguono la lingua del pannello. La ricerca usa i testi tradotti e mantiene ancore e comandi di esempio originali. Nel setup si possono attivare IT, EN, FR, DE, ES e scegliere una primaria tra quelle attive. Verificato un negozio con primario francese e tedesco secondario.
+
+Il sito RetePromo accetta ?lang=en, fr, de, es e mantiene italiano su /. Le versioni sono preparate con il listino pubblicato e con la variante di emergenza senza piani. Il simulatore mantiene i codici di calcolo e localizza le etichette. Le descrizioni editoriali personalizzate rimangono nella lingua di inserimento. La manutenzione del negozio affianca alla versione inglese un testo nella lingua integrata richiesta. La pagina tecnica del proxy resta bilingue.
+
+Collaudo con test Go del sito e del setup, guida interattiva in Chrome, controlli Vue e SSR. Le traduzioni delle guide e del sito sono state inizialmente generate in locale e richiedono revisione editoriale madrelingua.

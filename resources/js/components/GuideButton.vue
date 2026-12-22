@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useGuideLanguage } from '../composables/guideLanguage';
+const guideText = useGuideLanguage();
 import Icon from './Icon.vue';
 import { buttonBase } from './buttonStyles';
 
@@ -19,6 +21,6 @@ const open = defineModel<boolean>({ required: true });
         @click="open = !open"
     >
         <Icon :name="open ? 'close' : 'book-open'" />
-        <span class="font-semibold">{{ open ? 'Chiudi la guida' : 'Leggi la guida' }}</span>
+        <span class="font-semibold">{{ guideText(open ? 'Chiudi la guida' : 'Leggi la guida') }}</span>
     </button>
 </template>

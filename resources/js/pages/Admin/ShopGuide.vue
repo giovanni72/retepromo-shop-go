@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { useGuideLanguage } from '../../composables/guideLanguage';
+const guideText = useGuideLanguage();
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
 import { Head } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import Icon from '../../components/Icon.vue';
-import { chapters } from './shopGuide';
+import { chapters as sourceChapters } from './shopGuide';
+const chapters = computed(() => guideText(sourceChapters));
 
 const tr = useInterfaceLanguage(messagesIT);
 const query = ref('');
@@ -14,7 +17,7 @@ const expanded = ref<string[]>([]);
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const results = computed(() => {
     const words = normalize(query.value.trim()).split(/\s+/);
-    return chapters
+    return chapters.value
         .map((c) => ({
             ...c,
             topics: c.topics.filter((t) => {
@@ -31,7 +34,7 @@ function toggle(id: string) {
 }
 async function jump() {
     const id = window.location.hash.slice(1);
-    const chapter = chapters.find((c) => c.id === id || c.topics.some((t) => t.id === id));
+    const chapter = chapters.value.find((c) => c.id === id || c.topics.some((t) => t.id === id));
     active.value = chapter?.id ?? '';
     if (!chapter) return;
     query.value = '';
@@ -85,7 +88,7 @@ onUnmounted(() => window.removeEventListener('hashchange', jump));
                         :href="'#' + link.id"
                         class="underline underline-offset-4 hover:text-white"
                         @click.prevent="navigate(link.id)"
-                        >{{ link.title }}</a
+                        >{{ guideText(link.title) }}</a
                     >
                 </div>
             </div>

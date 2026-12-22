@@ -1230,3 +1230,23 @@ nav {
         font-size: 13px;
     }
 }
+.language-menu {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 1rem;
+    font-size: 0.875rem;
+}
+.language-menu a {
+    padding: 0.6rem 0;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+html:lang(it) .language-menu [hreflang='it'],
+html:lang(en) .language-menu [hreflang='en'],
+html:lang(de) .language-menu [hreflang='de'],
+html:lang(fr) .language-menu [hreflang='fr'],
+html:lang(es) .language-menu [hreflang='es'] {
+    font-weight: 700;
+    text-decoration: none;
+}

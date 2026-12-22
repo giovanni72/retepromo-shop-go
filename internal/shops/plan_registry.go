@@ -256,7 +256,7 @@ func (n *Network) refreshPublicPlans() {
 	}
 	// Fail closed after an archive even if the registry is temporarily unavailable.
 	if old := n.surfaces.landing.Load(); old != nil && len(old.withoutPlans) > 0 {
-		n.surfaces.landing.Store(&landingSnapshot{html: old.withoutPlans})
+		n.surfaces.landing.Store(&landingSnapshot{html: old.withoutPlans, local: old.fallback})
 	}
 	n.surfaces.plansPending.Store(true)
 	slog.Warn("Listino salvato, aggiornamento della pagina pubblica in attesa", "error", err)

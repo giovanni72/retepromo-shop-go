@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useGuideLanguage } from '../../composables/guideLanguage';
+const guideText = useGuideLanguage();
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -26,7 +28,9 @@ function stopRefresh() {
     request?.abort();
 }
 const steps = computed(() =>
-    snapshot.value ? setupSteps(snapshot.value.progress, snapshot.value.state, page.props.centralCatalogEnabled) : [],
+    snapshot.value
+        ? setupSteps(snapshot.value.progress, snapshot.value.state, page.props.centralCatalogEnabled, guideText)
+        : [],
 );
 const current = computed(() => steps.value.find((step) => step.key === active.value));
 const next = computed(() => steps.value.find((step) => !step.done));

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useGuideLanguage } from '../../composables/guideLanguage';
+const guideText = useGuideLanguage();
 import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
@@ -21,7 +23,7 @@ const state = computed(() => page.props.firstSteps!);
 const review = computed(() => new URL(page.url, 'http://localhost').searchParams.get('first_steps') === '1');
 const busy = ref(false);
 const error = ref('');
-const steps = computed(() => setupSteps(props.progress, state.value, page.props.centralCatalogEnabled));
+const steps = computed(() => setupSteps(props.progress, state.value, page.props.centralCatalogEnabled, guideText));
 const done = computed(() => steps.value.filter((s) => s.done).length);
 const next = computed(() => steps.value.find((s) => !s.done));
 async function update(action: string) {

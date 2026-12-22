@@ -169,3 +169,17 @@ func setupValues(code string) url.Values {
 		"store_name": {"Negozio iniziale"}, "primary": {"en"}, "italian": {"on"}, "english": {"on"},
 	}
 }
+
+func TestSetupFrenchPrimary(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	form := setupValues(setupCode(t, admin))
+	form.Del("english")
+	form.Del("italian")
+	form.Set("fr", "on")
+	form.Set("de", "on")
+	form.Set("primary", "fr")
+	admin.From(setupURL).Post(setupURL, form).AssertRedirect("/admin/login")
+	shop.Get("/").AssertOK().AssertHeader("Content-Language", "fr")
+	shop.Get("/de").AssertOK().AssertHeader("Content-Language", "de")
+}

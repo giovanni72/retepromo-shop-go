@@ -21,7 +21,7 @@ const props = defineProps<{
     ownerName: string;
     ownerEmail: string;
     fixedOwner?: boolean;
-    languages: { primary: string; italian: boolean; english: boolean };
+    languages: { primary: string; italian: boolean; english: boolean; order?: string };
     canInstallDemo: boolean;
     installDemo?: boolean;
 }>();
@@ -34,11 +34,22 @@ onMounted(() => {
 });
 const italian = ref(props.languages.italian);
 const english = ref(props.languages.english);
+const additional = [
+    { value: 'fr', label: 'Français' },
+    { value: 'de', label: 'Deutsch' },
+    { value: 'es', label: 'Español' },
+];
+const active = ref<Record<string, boolean>>(
+    Object.fromEntries(
+        additional.map(({ value }) => [value, props.languages.order?.split(',').includes(value) ?? false]),
+    ),
+);
 const primary = ref(props.languages.primary);
 const languageOptions = computed(() =>
     [
         { value: 'it', label: t('Italiano', 'Italian'), enabled: italian.value },
         { value: 'en', label: tr('English'), enabled: english.value },
+        ...additional.map((o) => ({ ...o, enabled: active.value[o.value] })),
     ].filter((option) => !enhanced.value || option.enabled),
 );
 
@@ -163,6 +174,9 @@ watch(languageOptions, (options) => {
                             <FormCheckbox v-model="english" name="english" value="true" />
                             {{ tr('English') }}
                         </label>
+                        <label v-for="o in additional" :key="o.value" class="inline-flex items-center gap-2 text-sm"
+                            ><FormCheckbox v-model="active[o.value]" :name="o.value" value="true" />{{ o.label }}</label
+                        >
                     </fieldset>
                     <FormSelect
                         id="primary"

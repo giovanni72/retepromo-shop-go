@@ -168,7 +168,7 @@ func maintenancePage(r *web.Request) string {
 	if err != nil {
 		return maintenance.Page
 	}
-	store := maintenance.Store{Name: identity.Name, Email: identity.ContactEmail}
+	store := maintenance.Store{Locale: Locale(r), Name: identity.Name, Email: identity.ContactEmail}
 	if store.Name == "" {
 		store.Name = config.From(r).App.Name
 	}

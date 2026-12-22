@@ -10,10 +10,15 @@ export type SetupProgress = {
     payment: boolean;
     product: boolean;
 };
-export function setupSteps(progress: SetupProgress, state: SetupState, centralCatalogEnabled = false) {
+export function setupSteps(
+    progress: SetupProgress,
+    state: SetupState,
+    centralCatalogEnabled = false,
+    localize: <T>(value: T) => T = (value) => value,
+) {
     const draft = progress.draft;
     const offerImport = centralCatalogEnabled && !progress.product && !draft;
-    return [
+    return localize([
         { key: 'created', label: 'Creazione del negozio', done: true },
         {
             key: 'identity',
@@ -74,10 +79,12 @@ export function setupSteps(progress: SetupProgress, state: SetupState, centralCa
                     : '/admin/catalog/products/new?guide=product',
             linkLabel: offerImport ? 'Scegli dal catalogo centrale' : draft ? 'Riprendi bozza' : 'Configura',
             hint: draft
-                ? `Riprendi la bozza «${draft.name}» e scegli Organizzazione → Stato → Pubblicato.`
+                ? 'Riprendi la bozza «:name» e scegli Organizzazione → Stato → Pubblicato.'
                 : offerImport
                   ? 'Importa un prodotto dal catalogo centrale, controlla la bozza e pubblicala nel tuo negozio.'
                   : 'Aggiungi un prodotto al di fuori del catalogo demo.',
         },
-    ];
+    ]).map((step) =>
+        step.key === 'product' && draft ? { ...step, hint: step.hint?.replace(':name', () => draft.name) } : step,
+    );
 }

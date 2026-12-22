@@ -25,6 +25,9 @@ import (
 
 type form struct {
 	adminsetup.Owner
+	French               bool   `json:"fr"`
+	German               bool   `json:"de"`
+	Spanish              bool   `json:"es"`
 	StoreName            string `json:"store_name"`
 	Token                string `json:"token"`
 	PasswordConfirmation string `json:"password_confirmation"`
@@ -46,7 +49,7 @@ func (f *form) Rules(r *web.Request) (validation.Rules, error) {
 		email.Label("Email"),
 		rule.Field(&f.Password, rule.Required, rule.Min(12), hash.Password).Label("Password"),
 		rule.Field(&f.PasswordConfirmation, rule.Required, rule.Same(&f.Password)).Label(lang.Get(r, "Confirm password")),
-		rule.Field(&f.Primary, rule.Required, rule.In("it", "en")).Label(lang.Get(r, "Primary language")),
+		rule.Field(&f.Primary, rule.Required, rule.In("it", "en", "fr", "de", "es")).Label(lang.Get(r, "Primary language")),
 	), nil
 }
 
@@ -75,7 +78,7 @@ func Create(r *web.Request) *web.Response {
 	}
 	if _, submitted := r.Session().OldInput("store_name"); submitted {
 		props["storeName"] = authforms.OldText(r, "store_name")
-		props["languages"] = shoplocale.Languages{Primary: authforms.OldText(r, "primary"), Italian: oldChecked(r, "italian"), English: oldChecked(r, "english")}
+		props["languages"] = shoplocale.Languages{Order: additionalLanguages(oldChecked(r, "fr"), oldChecked(r, "de"), oldChecked(r, "es")), Primary: authforms.OldText(r, "primary"), Italian: oldChecked(r, "italian"), English: oldChecked(r, "english")}
 		props["installDemo"] = demo && oldChecked(r, "demo")
 	}
 	return authforms.Page(r, "Admin/Setup", props)
@@ -98,7 +101,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	languages := shoplocale.Languages{Primary: input.Primary, Italian: input.Italian, English: input.English}
+	languages := shoplocale.Languages{Order: additionalLanguages(input.French, input.German, input.Spanish), Primary: input.Primary, Italian: input.Italian, English: input.English}
 	if !languages.Enabled(languages.Primary) {
 		return web.Invalid("primary", lang.Get(r, "Choose one of the enabled languages as the primary language."))
 	}
@@ -135,4 +138,18 @@ func Store(r *web.Request) *web.Response {
 	inertia.ClearHistory(r)
 	inertia.Flash(r, "toast", lang.Get(r, "Setup complete. Sign in with your new account."))
 	return response
+}
+
+func additionalLanguages(fr, de, es bool) string {
+	var codes []string
+	if fr {
+		codes = append(codes, "fr")
+	}
+	if de {
+		codes = append(codes, "de")
+	}
+	if es {
+		codes = append(codes, "es")
+	}
+	return strings.Join(codes, ",")
 }

@@ -16,7 +16,10 @@ var landingFiles embed.FS
 
 var landingPage = template.Must(template.ParseFS(landingFiles, "landing/index.html"))
 
-type landingSnapshot struct{ html, withoutPlans []byte }
+type landingSnapshot struct {
+	html, withoutPlans []byte
+	local, fallback    map[string][]byte
+}
 
 func (n *Network) renderLanding(ctx context.Context) (*landingSnapshot, error) {
 	var offers []publicPlan
@@ -70,6 +73,8 @@ func renderLandingPage(origin string, offers ...publicPlan) (*landingSnapshot, e
 		}
 		snapshot.withoutPlans = fallback.Bytes()
 	}
+	snapshot.local = landingVersions(snapshot.html)
+	snapshot.fallback = landingVersions(snapshot.withoutPlans)
 	return snapshot, nil
 }
 
@@ -79,9 +84,15 @@ func serveLanding(w http.ResponseWriter, r *http.Request, snapshot *landingSnaps
 	switch r.URL.Path {
 	case "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Language", "it")
+		code := r.URL.Query().Get("lang")
+		body := snapshot.local[code]
+		if len(body) == 0 {
+			code = "it"
+			body = snapshot.html
+		}
+		w.Header().Set("Content-Language", code)
 		if r.Method == http.MethodGet {
-			_, _ = w.Write(snapshot.html)
+			_, _ = w.Write(body)
 		}
 	case "/retepromo/site.css", "/retepromo/site.js", "/retepromo/gadget.webp":
 		w.Header().Set("Cache-Control", "public, max-age=300")

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useGuideLanguage } from '@/composables/guideLanguage';
+const guideText = useGuideLanguage();
 import { useRegionalFormat } from '../../../resources/js/composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
 import messagesIT from '../../../resources/translations/ui/configurator.json';
@@ -86,7 +88,7 @@ const visible = computed(() => {
     );
 });
 const guideOpen = ref(false);
-const guide = computed(() => (props.kind === 'codes' ? null : printGuides[props.kind]));
+const guide = computed(() => (props.kind === 'codes' ? null : guideText(printGuides[props.kind])));
 const guideId = computed(() => (props.kind === 'codes' ? 'print-code-guide' : 'print-' + props.kind + '-guide'));
 const editing = ref<number | null>(null);
 const editingCode = computed(() => props.kind === 'codes' && editing.value !== null && props.canWrite);
