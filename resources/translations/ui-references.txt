@@ -950,7 +950,8 @@
     "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Automatic": [
-    "resources/js/pages/Admin/Shops.vue"
+    "resources/js/pages/Admin/Shops.vue",
+    "resources/js/pages/Shop/Customer/Profile.vue"
   ],
   "Automatic Tips": [
     "resources/js/components/catalog/RelatedFields.vue"
@@ -1676,6 +1677,9 @@
   ],
   "Choose a smaller file.": [
     "resources/js/pages/errorText.ts"
+  ],
+  "Choose an enabled language.": [
+    "handlers/shop/customers/profile.go"
   ],
   "Choose an image": [
     "resources/js/components/media/MediaPicker.vue"
@@ -6096,7 +6100,8 @@
     "resources/js/components/dashboard/SalesHistory.vue",
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Components.vue",
-    "resources/js/pages/Admin/Orders/Statuses.vue"
+    "resources/js/pages/Admin/Orders/Statuses.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Order summary": [
     "mails/layout.go",
@@ -6398,7 +6403,8 @@
   ],
   "Payments": [
     "resources/js/layouts/AdminLayout.vue",
-    "resources/js/pages/Admin/Orders/Statuses.vue"
+    "resources/js/pages/Admin/Orders/Statuses.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Pending": [
     "resources/js/components/admin/LocalShopDetail.vue",
@@ -6568,6 +6574,9 @@
   ],
   "Predefinite if the method does not specify an initial state": [
     "resources/js/pages/Admin/Orders/StatusEditor.vue"
+  ],
+  "Preferred language": [
+    "resources/js/pages/Shop/Customer/Profile.vue"
   ],
   "Preparing PDF…": [
     "resources/js/components/DocumentDownload.vue"
@@ -8349,6 +8358,7 @@
     "resources/js/components/orders/OrderTotals.vue",
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Shop/Cart/Checkout.vue"
   ],
   "Shipping VAT class": [
@@ -10947,6 +10957,7 @@
     "resources/js/components/orders/OrderTotals.vue",
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Shop/Cart/Checkout.vue"
   ],
   "adminOrders.shipping_and_payment": [
@@ -11080,6 +11091,7 @@
     "resources/js/components/orders/OrderTotals.vue",
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Shop/Cart/Checkout.vue"
   ],
   "adminPanel.shipping_and_payment": [
@@ -11304,7 +11316,6 @@
     "support/checkout/customer_history.go",
     "support/checkout/notifications.go",
     "support/checkout/online.go",
-    "support/checkout/order.go",
     "support/checkout/quote.go",
     "support/checkout/statuses.go",
     "support/customerfields/policy.go",

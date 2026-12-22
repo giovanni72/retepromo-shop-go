@@ -31,6 +31,9 @@ const base = '/admin/settings/translations';
 const path = base + '/entries';
 const labels: Record<string, string> = {
     home: 'Home',
+    shipping: t('Spedizioni', 'Shipping'),
+    payments: t('Pagamenti', 'Payments'),
+    statuses: t('Stati ordine', 'Order statuses'),
     pages: t('Pagine', 'Pages'),
     banners: 'Banner',
     popups: 'Popup',
@@ -126,7 +129,11 @@ function save() {
             >
                 <input v-model="form.name" aria-label="Traduzione" class="rounded border p-2" :lang="filters.locale" />
                 <textarea
-                    v-if="['home', 'brands', 'categories', 'pages', 'popups', 'banners'].includes(filters.kind)"
+                    v-if="
+                        ['home', 'brands', 'categories', 'pages', 'popups', 'shipping', 'payments', 'banners'].includes(
+                            filters.kind,
+                        )
+                    "
                     v-model="form.description"
                     :placeholder="filters.kind === 'banners' ? 'URL' : 'Testo'"
                     aria-label="Descrizione"

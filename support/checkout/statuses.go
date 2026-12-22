@@ -1,6 +1,7 @@
 package checkout
 
 import (
+	"app/support/shoplocale"
 	"context"
 	"database/sql"
 	"errors"
@@ -101,14 +102,14 @@ type CustomerSummary struct {
 }
 
 // CustomerOrders lists a customer's orders, newest first, without their snapshots.
-func CustomerOrders(customerID int64, configurator bool) *db.Query {
-	return db.TableSub(CustomerStatus(Orders.WhereEq("customer_id", customerID).
+func CustomerOrders(ctx context.Context, customerID int64, configurator bool) *db.Query {
+	return db.TableSub(CustomerStatus(ctx, Orders.WhereEq("customer_id", customerID).
 		Select("id", "reference", "status", "payment_status", "fulfillment_status", "gross_cents", "created_at"), configurator), "receipts")
 }
 
 const OrderCurrency = "coalesce(nullif(snapshot->>'currency', ''), 'EUR')"
 
-func CustomerStatus(query *db.Query, configurator bool) *db.Query {
+func CustomerStatus(ctx context.Context, query *db.Query, configurator bool) *db.Query {
 	query = query.SelectRaw("coalesce(snapshot->'shipping'->>'kind'='pickup',false) AS pickup_order")
 	if !configurator {
 		query = query.SelectRaw("'' AS customer_proof")
@@ -130,7 +131,7 @@ func CustomerStatus(query *db.Query, configurator bool) *db.Query {
  WHEN EXISTS(SELECT 1 FROM shop_payment_attempts a WHERE a.order_id=shop_orders.id AND (a.state IN ('processing','review','paid') OR a.cancel_requested_at IS NOT NULL)) THEN 'checking'
  ELSE 'pending' END AS customer_payment`)
 
-	return query.SelectRaw(`(SELECT jsonb_build_object('id',s.id,'name_it',s.name_it,'name_en',s.name_en,'role',s.role,'production',s.production,'color',s.color)
+	return query.SelectRaw(`(SELECT jsonb_build_object('id',s.id,'name_it',` + shoplocale.Column("s", "name", "s.name_it", shoplocale.Current(ctx)) + `,'name_en',s.name_en,'role',s.role,'production',s.production,'color',s.color)
 FROM shop_order_statuses s WHERE (s.id=shop_orders.display_status_id AND NOT s.hidden) OR
 (s.role='preparing' AND EXISTS (SELECT 1 FROM shop_order_statuses h WHERE h.id=shop_orders.display_status_id AND h.hidden))) AS display_status`).SelectRaw(OrderCurrency + " AS currency")
 }

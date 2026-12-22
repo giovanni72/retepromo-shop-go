@@ -32,7 +32,7 @@ func Show(r *web.Request) *web.Response {
 	if value := profile["account_phone"]; value != "" {
 		phone = &value
 	}
-	query := checkout.CustomerOrders(customer.ID, services.From(r).ConfiguratorViews() != nil)
+	query := checkout.CustomerOrders(r, customer.ID, services.From(r).ConfiguratorViews() != nil)
 	counts, err := checkout.CustomerCounts(r, query)
 	if err != nil {
 		return web.Fail(err)
@@ -80,6 +80,7 @@ type ProfileFields struct {
 }
 
 type ProfileForm struct {
+	PreferredLocale *string `json:"preferred_locale"`
 	ProfileFields
 	Revision *int64 `json:"revision"`
 }
@@ -124,7 +125,7 @@ func Edit(r *web.Request) *web.Response {
 	return inertia.Render("Shop/Customer/Profile", inertia.Props{
 		"customerType": kind, "revision": customerrecords.FormRevision(r, &customer.Revision),
 		"fields": customerfields.Fields(customerfields.Account), "choices": policy.Choices(customerfields.Account),
-		"profile": values, "csrfToken": r.Session().Token(),
+		"preferredLocale": customer.PreferredLocale, "profile": values, "csrfToken": r.Session().Token(),
 	})
 }
 
@@ -164,6 +165,12 @@ func Update(r *web.Request) *web.Response {
 		}
 		values["phone"] = phone
 		delete(values, "account_phone")
+	}
+	if form.PreferredLocale != nil {
+		if *form.PreferredLocale != "" && !shoplocale.For(r).Enabled(*form.PreferredLocale) {
+			return web.Invalid("preferred_locale", texts.Get(r, "Choose an enabled language."))
+		}
+		values["preferred_locale"] = *form.PreferredLocale
 	}
 	values["customer_type"] = form.CustomerType
 	values["revision"] = *form.Revision + 1

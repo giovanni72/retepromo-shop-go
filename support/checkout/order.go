@@ -54,6 +54,7 @@ func Addresses(ctx context.Context, customerID int64) ([]Address, error) {
 
 type Snapshot struct {
 	revisions        pricingRevisions
+	ConfirmedLocale  string            `json:"confirmed_locale,omitempty"`
 	Locale           string            `json:"locale,omitempty"`
 	Details          *Details          `json:"checkout_details,omitempty"`
 	GroupName        string            `json:"group_name,omitempty"`
@@ -176,12 +177,23 @@ func (s Snapshot) Digest() (string, error) {
 	// Translated display fields are independent of the reviewed amounts.
 	s.Lines = slices.Clone(s.Lines)
 	for i := range s.Lines {
+		if s.Lines[i].BaseName != "" {
+			s.Lines[i].Name = s.Lines[i].BaseName
+		}
 		s.Lines[i].NameEN = ""
 		values := slices.Clone(s.Lines[i].VariantValues)
 		for j := range values {
+			if values[j].BaseName != "" {
+				values[j].Name, values[j].Axis = values[j].BaseName, values[j].BaseAxis
+			}
 			values[j].NameEN, values[j].AxisEN = "", ""
 		}
 		s.Lines[i].VariantValues = values
+	}
+	for _, o := range []*Option{&s.Shipping, &s.Payment} {
+		if o.baseName != "" {
+			o.Name, o.Instructions = o.baseName, o.baseInstructions
+		}
 	}
 	s.Shipping.NameEN, s.Shipping.InstructionsEN = "", ""
 	s.Payment.NameEN, s.Payment.InstructionsEN = "", ""
@@ -354,8 +366,9 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 		if digest != review.Digest {
 			return "", staleReview(ctx)
 		}
-		if shoplocale.Current(ctx) != "it" || shoplocale.For(ctx).Primary == "en" {
-			snapshot.Locale = shoplocale.Current(ctx)
+		snapshot.ConfirmedLocale = shoplocale.Current(ctx)
+		if snapshot.ConfirmedLocale != "it" || shoplocale.For(ctx).Primary != "it" {
+			snapshot.Locale = snapshot.ConfirmedLocale
 		}
 		_, movements, err := applyOrderStock(ctx, nil, snapshot.Lines, 0, stockConfirmed)
 		if errors.Is(err, sql.ErrNoRows) {

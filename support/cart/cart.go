@@ -104,6 +104,7 @@ type Merchandise struct {
 	ProductImage    string            `json:"-"`
 	ValueIDs        db.JSON[[]int64]  `json:"-" db:"value_ids"`
 	Name            string            `json:"name"`
+	BaseName        string            `json:"-" db:"base_name"`
 	NameEN          string            `json:"-"`
 	Code            string            `json:"code"`
 	Slug            string            `json:"slug"`
@@ -134,7 +135,7 @@ func merchandiseQuery(ctx context.Context, variants bool) *db.Query {
 	}
 	query := db.Table("catalog_products AS p").WhereIn("p.id", catalog.PublicProducts.Select("id")).
 		SelectRaw("p.id AS product_id,p.model AS product_code, COALESCE('/catalog-media/' || p.media_id || '/original', NULLIF(p.image_key, ''), '') AS product_image").
-		SelectRaw(name).Select("p.slug", "p.manage_stock", "p.tax_class_id", "p.minimum_quantity", "p.packs").
+		SelectRaw(name).SelectRaw("p.name AS base_name").Select("p.slug", "p.manage_stock", "p.tax_class_id", "p.minimum_quantity", "p.packs").
 		SelectRaw(`COALESCE((SELECT t.name FROM catalog_products_translations t WHERE t.entity_id=p.id AND t.locale='en'), '') AS name_en`)
 	if !variants {
 		query = query.WhereNotExists(db.Table("catalog_product_options AS o").WhereColumn("o.product_id", "=", "p.id")).
@@ -229,14 +230,17 @@ type Totals struct {
 }
 
 type VariantValue struct {
-	Axis   string `json:"axis"`
-	AxisEN string `json:"axis_en,omitempty"`
-	ID     int64  `json:"-"`
-	Name   string `json:"name"`
-	NameEN string `json:"name_en,omitempty"`
+	BaseName string `json:"-" db:"base_name"`
+	BaseAxis string `json:"-" db:"base_axis"`
+	Axis     string `json:"axis"`
+	AxisEN   string `json:"axis_en,omitempty"`
+	ID       int64  `json:"-"`
+	Name     string `json:"name"`
+	NameEN   string `json:"name_en,omitempty"`
 }
 
 type Line struct {
+	BaseName            string `json:"-"`
 	excludeCoupon       bool
 	ConfigurationLocked bool `json:"configuration_locked,omitempty"`
 	groupName           string
@@ -432,6 +436,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		}
 		line.Name, line.Code, line.Slug = offer.Name, offer.Code, offer.Slug
 		line.NameEN = offer.NameEN
+		line.BaseName = offer.BaseName
 		if item.ConfigurationID != "" {
 			line.ProductCode, line.ProductImage = offer.ProductCode, offer.ProductImage
 		}
@@ -617,7 +622,7 @@ func loadVariantValues(ctx context.Context, lines []Line) error {
 		return nil
 	}
 	values, err := db.Table("catalog_option_values AS v").Join("catalog_options AS o", "o.id", "=", "v.option_id").
-		Select("v.id", "v.name_en").SelectRaw(shoplocale.Column("v", "name", "v.name", shoplocale.Current(ctx))+" AS name,"+shoplocale.Column("o", "name", "o.name", shoplocale.Current(ctx))+" AS axis, o.name_en AS axis_en").WhereIn("v.id", ids).Get[VariantValue](ctx)
+		Select("v.id", "v.name_en", "v.name AS base_name", "o.name AS base_axis").SelectRaw(shoplocale.Column("v", "name", "v.name", shoplocale.Current(ctx))+" AS name,"+shoplocale.Column("o", "name", "o.name", shoplocale.Current(ctx))+" AS axis, o.name_en AS axis_en").WhereIn("v.id", ids).Get[VariantValue](ctx)
 	if err != nil {
 		return err
 	}

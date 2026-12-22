@@ -27,6 +27,9 @@ type directory struct {
 }
 
 var directories = map[string]directory{
+	"shipping":       {"shop_checkout_methods", "name", "id", "", adminaccess.ShippingRead, adminaccess.ShippingWrite, true},
+	"payments":       {"shop_checkout_methods", "name", "id", "", adminaccess.PaymentMethodsRead, adminaccess.PaymentMethodsWrite, true},
+	"statuses":       {"shop_order_statuses", "name_it", "id", "", adminaccess.StatusesRead, adminaccess.StatusesWrite, false},
 	"home":           {"store_identity", "heading", "id", "", adminaccess.SettingsRead, adminaccess.SettingsWrite, true},
 	"pages":          {"store_pages", "name", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
 	"banners":        {"store_home_banners", "alt", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
@@ -101,6 +104,8 @@ func (Entries) Index(r *web.Request) *web.Response {
 	switch s.Kind {
 	case "home":
 		original = "introduction"
+	case "shipping", "payments":
+		original = "instructions"
 	case "pages", "popups":
 		original = "body"
 	case "banners":
@@ -110,8 +115,9 @@ func (Entries) Index(r *web.Request) *web.Response {
 	if s.Kind == "pages" || s.Kind == "home" {
 		q = q.SelectRaw("COALESCE((localized_text->?->>'rich')::boolean,false) AS rich,COALESCE(localized_text->?->>'seoTitle','') AS seo_title,COALESCE(localized_text->?->>'seoDescription','') AS seo_description", s.Locale, s.Locale, s.Locale)
 	}
+	q = scopeMethods(q, s.Kind)
 	if s.Search != "" {
-		q = q.WhereRaw("strpos(lower("+d.source+"),lower(?))>0 OR "+d.id+"::text=?", s.Search, s.Search)
+		q = q.WhereRaw("(strpos(lower("+d.source+"),lower(?))>0 OR "+d.id+"::text=?)", s.Search, s.Search)
 	}
 	q = q.OrderBy(d.id)
 	if d.secondary != "" {
@@ -164,7 +170,7 @@ func (Entries) Update(r *web.Request) *web.Response {
 		if !role.Has(adminaccess.SettingsWrite) || !role.Has(d.read) {
 			return catalog.Invalid("name", "Permessi insufficienti.")
 		}
-		q := db.Table(d.table).WhereEq(d.id, in.ID).WhereRaw("xmin::text=?", in.Version)
+		q := scopeMethods(db.Table(d.table), in.Kind).WhereEq(d.id, in.ID).WhereRaw("xmin::text=?", in.Version)
 		if d.secondary != "" {
 			q = q.WhereEq(d.secondary, in.Secondary)
 		}
@@ -204,4 +210,14 @@ func (Entries) Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return web.Redirect(entriesPath + "?" + url.Values{"locale": {in.Locale}, "kind": {in.Kind}, "page": {strconv.Itoa(in.Page)}, "search": {in.Search}}.Encode())
+}
+
+func scopeMethods(q *db.Query, kind string) *db.Query {
+	if kind == "shipping" {
+		return q.WhereIn("kind", []string{"courier", "pickup", "free_shipping"})
+	}
+	if kind == "payments" {
+		return q.WhereIn("kind", []string{"bank_transfer", "cash_on_delivery", "online_checkout"})
+	}
+	return q
 }

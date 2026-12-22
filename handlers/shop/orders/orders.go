@@ -49,7 +49,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := checkout.CustomerOrders(models.CurrentCustomer(r).ID, services.From(r).ConfiguratorViews() != nil)
+	query := checkout.CustomerOrders(r, models.CurrentCustomer(r).ID, services.From(r).ConfiguratorViews() != nil)
 	counts, err := checkout.CustomerCounts(r, query)
 	if err != nil {
 		return web.Fail(err)
@@ -73,7 +73,7 @@ func Index(r *web.Request) *web.Response {
 
 func Show(r *web.Request) *web.Response {
 	query := checkout.Orders.WhereEq("customer_id", models.CurrentCustomer(r).ID).Select("shop_orders.*")
-	order, err := checkout.CustomerStatus(checkout.OrderByReference(query, r.PathValue("order")), services.From(r).ConfiguratorViews() != nil).First[checkout.OrderView](r)
+	order, err := checkout.CustomerStatus(r, checkout.OrderByReference(query, r.PathValue("order")), services.From(r).ConfiguratorViews() != nil).First[checkout.OrderView](r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -38,7 +38,8 @@ function required(name: string) {
 }
 
 function label(field: CustomerField) {
-    const name = text(field.label, field.label_en || field.label);
+    const key = ('field.' + field.name) as keyof typeof messagesIT;
+    const name = Object.hasOwn(messagesIT, key) ? tr(key) : text(field.label, field.label_en || field.label);
     return required(field.name) ? name : `${name} ${tr('(optional)')}`;
 }
 

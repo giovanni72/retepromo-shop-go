@@ -34,6 +34,10 @@ const (
 )
 
 type Method struct {
+	Localized db.JSON[map[string]struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}] `json:"-" db:"localized_text"`
 	ID              int64    `json:"id"`
 	Name            string   `json:"name"`
 	NameEN          string   `json:"name_en"`

@@ -1,5 +1,6 @@
 {
     "(optional)": "(facoltativo)",
+    "+ VAT": "+ IVA",
     "1 cart line": "1 riga nel carrello",
     ":value0 cart lines": ":value0 righe nel carrello",
     ":value0 more colours": "Altri :value0 colori",
@@ -28,6 +29,7 @@
     "Approved on": "Approvata il",
     "Archive": "Archivio",
     "Artwork proof": "Bozza grafica",
+    "Automatic": "Automatica",
     "Automatic checks are unavailable. Reload the page to see the latest status.": "Il controllo automatico è indisponibile. Ricarica la pagina per aggiornare lo stato.",
     "Automatic checks have ended. Reload the page to see the latest status.": "Il controllo automatico è terminato. Ricarica la pagina per aggiornare lo stato.",
     "Available :value0": "Disponibili :value0",
@@ -238,6 +240,7 @@
     "Phone ": "Tel. ",
     "Place order": "Effettua ordine",
     "Placing order…": "Invio in corso…",
+    "Preferred language": "Lingua preferita",
     "Preparing PDF…": "Preparazione PDF…",
     "Present": "Presente",
     "Press Enter to search with fewer than 3 characters.": "Premi Invio per cercare con meno di 3 caratteri.",
@@ -435,8 +438,129 @@
     "days": "giorni",
     "en": "it",
     "en-US": "it-IT",
+    "field.account_phone": {
+        "en": "Contact phone",
+        "it": "Telefono di contatto"
+    },
+    "field.billing_city": {
+        "en": "City",
+        "it": "Città"
+    },
+    "field.billing_company": {
+        "en": "Legal company name",
+        "it": "Ragione sociale"
+    },
+    "field.billing_country": {
+        "en": "Country",
+        "it": "Paese"
+    },
+    "field.billing_extra": {
+        "en": "Apartment, suite or other details",
+        "it": "Scala, interno o altre indicazioni"
+    },
+    "field.billing_first_name": {
+        "en": "Billing first name",
+        "it": "Nome dell’intestatario"
+    },
+    "field.billing_last_name": {
+        "en": "Billing last name",
+        "it": "Cognome dell’intestatario"
+    },
+    "field.billing_number": {
+        "en": "House number",
+        "it": "Numero civico"
+    },
+    "field.billing_postal": {
+        "en": "Postal code",
+        "it": "CAP o codice postale"
+    },
+    "field.billing_region": {
+        "en": "State or province",
+        "it": "Provincia o stato"
+    },
+    "field.billing_street": {
+        "en": "Street",
+        "it": "Via o piazza"
+    },
+    "field.delivery_notes": {
+        "en": "Delivery notes",
+        "it": "Note per la consegna"
+    },
+    "field.email": {
+        "en": "Email",
+        "it": "Email"
+    },
+    "field.first_name": {
+        "en": "First name",
+        "it": "Nome"
+    },
+    "field.last_name": {
+        "en": "Last name",
+        "it": "Cognome"
+    },
+    "field.pec": {
+        "en": "Certified email (PEC)",
+        "it": "PEC"
+    },
+    "field.phone": {
+        "en": "Phone",
+        "it": "Telefono"
+    },
+    "field.recipient_code": {
+        "en": "SDI recipient code",
+        "it": "Codice destinatario SDI"
+    },
+    "field.recipient_first_name": {
+        "en": "Recipient first name",
+        "it": "Nome del destinatario"
+    },
+    "field.recipient_last_name": {
+        "en": "Recipient last name",
+        "it": "Cognome del destinatario"
+    },
+    "field.shipping_city": {
+        "en": "City",
+        "it": "Città"
+    },
+    "field.shipping_company": {
+        "en": "Company",
+        "it": "Azienda"
+    },
+    "field.shipping_country": {
+        "en": "Country",
+        "it": "Paese"
+    },
+    "field.shipping_extra": {
+        "en": "Apartment, suite or other details",
+        "it": "Scala, interno o altre indicazioni"
+    },
+    "field.shipping_number": {
+        "en": "House number",
+        "it": "Numero civico"
+    },
+    "field.shipping_postal": {
+        "en": "Postal code",
+        "it": "CAP o codice postale"
+    },
+    "field.shipping_region": {
+        "en": "State or province",
+        "it": "Provincia o stato"
+    },
+    "field.shipping_street": {
+        "en": "Street",
+        "it": "Via o piazza"
+    },
+    "field.tax_id": {
+        "en": "Tax identification number",
+        "it": "Codice fiscale"
+    },
+    "field.vat_id": {
+        "en": "VAT number",
+        "it": "Partita IVA"
+    },
     "for": "per",
     "from": "a partire da",
+    "incl. VAT": "IVA inclusa",
     "including VAT": "IVA inclusa",
     "it": "en",
     "on average": "in media",
@@ -449,7 +573,5 @@
     "products": "prodotti",
     "stage reached": "fase raggiunta",
     "variant": "variante",
-    "variants": "varianti",
-    "incl. VAT": "IVA inclusa",
-    "+ VAT": "+ IVA"
+    "variants": "varianti"
 }

@@ -12,12 +12,14 @@ import AccountPage from '../../../components/customer/AccountPage.vue';
 import SegmentedControl from '../../../components/SegmentedControl.vue';
 import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import { type CustomerField, type CustomerFieldChoices, type CustomerType } from '../../../types/customer-fields';
-import { useStoreLanguage } from '../../../composables/storeLanguage';
+import { useRegistry, useStoreLanguage } from '../../../composables/storeLanguage';
 
 const tr = useInterfaceLanguage(messagesIT);
-const { path } = useStoreLanguage();
+const { path, enabled } = useStoreLanguage();
+const { languageNames } = useRegistry();
 
 const props = defineProps<{
+    preferredLocale: string;
     customerType: CustomerType;
     revision: number | null;
     profile: Record<string, string>;
@@ -28,6 +30,7 @@ const props = defineProps<{
 const revisionAtLoad = props.revision;
 const kind = ref(props.customerType);
 const values = ref({ ...props.profile });
+const preferred = ref(enabled.value.includes(props.preferredLocale) ? props.preferredLocale : '');
 const editable = computed(() => props.fields.filter((field) => field.name !== 'email'));
 const enhanced = ref(false);
 const form = useForm<Record<string, string | number | null>>({});
@@ -38,7 +41,11 @@ onMounted(() => (enhanced.value = true));
 function save(event: SubmitEvent) {
     if (event.submitter?.hasAttribute('formaction')) return;
     event.preventDefault();
-    const data: Record<string, string | number | null> = { customer_type: kind.value, revision: revisionAtLoad };
+    const data: Record<string, string | number | null> = {
+        preferred_locale: preferred.value,
+        customer_type: kind.value,
+        revision: revisionAtLoad,
+    };
     for (const { name } of editable.value) {
         if (props.choices[kind.value][name] !== 'hidden' && Object.hasOwn(values.value, name)) {
             data[name] = values.value[name] ?? '';
@@ -61,6 +68,14 @@ function save(event: SubmitEvent) {
                 <input type="hidden" name="_method" value="PUT" />
                 <input type="hidden" name="_token" :value="csrfToken" />
                 <input type="hidden" name="revision" :value="revisionAtLoad ?? ''" />
+                <label class="grid gap-1 text-sm"
+                    >{{ tr('Preferred language')
+                    }}<select name="preferred_locale" class="rounded border p-2" v-model="preferred">
+                        <option value="">{{ tr('Automatic') }}</option>
+                        <option v-for="code in enabled" :value="code" :key="code">{{ languageNames[code] }}</option>
+                    </select></label
+                >
+                <Alert v-if="errors.preferred_locale" tone="error">{{ errors.preferred_locale }}</Alert>
                 <Alert v-if="errors.revision" tone="error">{{ errors.revision }}</Alert>
                 <div class="grid gap-1.5">
                     <SegmentedControl

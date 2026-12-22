@@ -172,3 +172,9 @@ La home e le pagine supportano titolo e descrizione SEO. Per le pagine si può i
 La lingua del pannello o della vetrina seleziona il formato di numeri, importi e date per richiesta. Italiano e inglese mantengono it-IT ed en-GB. Una variante come pt-br viene normalizzata in pt-BR. Se il motore Intl non supporta la lingua, si usa la riserva configurata. Le etichette IVA dei prezzi sono nel dizionario della vetrina.
 
 L’importo in centesimi resta intero anche oltre il limite di precisione JavaScript e per i crediti inferiori a una unità. Le valute ammesse hanno due decimali. Il formato di presentazione non cambia valuta, arrotondamenti commerciali, prezzi, dati di pagamento o formato di invio dei campi. Per le date regionali restano prioritari ordine dei campi e fuso del negozio. In caso di zona non valida il formatter regionale mostra UTC. I test includono il cambio di ora legale e le cifre arabe.
+
+### Fase 19 — Area cliente e acquisto
+
+Il profilo permette di salvare la lingua preferita per l'accesso diretto. I percorsi di ritorno del checkout hanno precedenza. Le etichette dei campi cliente sono nel dizionario shop. In Traduzioni → Voci si gestiscono nomi e istruzioni di consegna e pagamento e nomi degli stati con i permessi delle rispettive sezioni. La migrazione 155 conserva i valori precedenti.
+
+La conferma registra confirmed_locale. Il campo locale conserva la convenzione precedente per le notifiche in italiano principale. Il controllo del preventivo confronta i valori originali dei testi variabili insieme a prezzi e quantità. Il test TestEnglishCheckoutKeepsGuestCartAndPaymentReturn verifica carrello condiviso, ritiro e prodotto francesi, conferma in inglese, isolamento tra browser e ritorno dal pagamento simulato.

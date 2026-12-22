@@ -1,6 +1,7 @@
 package checkout
 
 import (
+	"app/support/shoplocale"
 	"context"
 	"time"
 )
@@ -22,7 +23,7 @@ func CustomerHistory(ctx context.Context, o OrderView) ([]CustomerEvent, error) 
 	}
 	statuses, err := OrderStatusHistory.Join("shop_order_statuses AS s", "s.id", "=", "shop_order_status_history.status_id").
 		WhereEq("order_id", o.ID).WhereEq("s.hidden", false).
-		Select("shop_order_status_history.created_at", "shop_order_status_history.name_it", "shop_order_status_history.name_en", "s.role", "s.production").
+		Select("shop_order_status_history.created_at", "shop_order_status_history.name_en", "s.role", "s.production").SelectRaw(shoplocale.Column("s", "name", "shop_order_status_history.name_it", shoplocale.Current(ctx)) + " AS name_it").
 		OrderByDesc("shop_order_status_history.revision").Get[transition](ctx)
 	if err != nil {
 		return nil, err

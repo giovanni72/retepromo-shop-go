@@ -12,19 +12,21 @@ import (
 	"app/support/catalog"
 	"app/support/fiscal"
 	"app/support/paymentgateways"
+	"app/support/shoplocale"
 )
 
 type Option struct {
-	Kind            string       `json:"kind"`
-	EnteredCents    int64        `json:"entered_cents"`
-	TaxClassID      *int64       `json:"tax_class_id"`
-	BasisPoints     int64        `json:"basis_points"`
-	RateName        string       `json:"rate_name"`
-	ZoneName        string       `json:"zone_name,omitempty"`
-	InitialStatusID *int64       `json:"initial_status_id,omitempty"`
-	ProviderID      string       `json:"provider_id,omitempty"`
-	ProviderScope   string       `json:"provider_scope,omitempty"`
-	Bank            *BankDetails `json:"bank,omitempty"`
+	baseName, baseInstructions string
+	Kind                       string       `json:"kind"`
+	EnteredCents               int64        `json:"entered_cents"`
+	TaxClassID                 *int64       `json:"tax_class_id"`
+	BasisPoints                int64        `json:"basis_points"`
+	RateName                   string       `json:"rate_name"`
+	ZoneName                   string       `json:"zone_name,omitempty"`
+	InitialStatusID            *int64       `json:"initial_status_id,omitempty"`
+	ProviderID                 string       `json:"provider_id,omitempty"`
+	ProviderScope              string       `json:"provider_scope,omitempty"`
+	Bank                       *BankDetails `json:"bank,omitempty"`
 
 	ID             int64       `json:"id"`
 	Name           string      `json:"name"`
@@ -253,7 +255,15 @@ func priceOption(ctx context.Context, settings fiscal.Settings, method Method, b
 	if err != nil {
 		return nil, err
 	}
-	return &Option{ID: method.ID, Kind: method.Kind, EnteredCents: fee, TaxClassID: charge.ClassID, BasisPoints: charge.BasisPoints,
+	name, instructions := method.Name, method.Instructions
+	local := method.Localized.V[shoplocale.Current(ctx)]
+	if local.Name != "" {
+		method.Name = local.Name
+	}
+	if local.Description != "" {
+		method.Instructions = local.Description
+	}
+	return &Option{baseName: name, baseInstructions: instructions, ID: method.ID, Kind: method.Kind, EnteredCents: fee, TaxClassID: charge.ClassID, BasisPoints: charge.BasisPoints,
 		RateName: charge.RateName, ZoneName: charge.ZoneName, Name: method.Name, NameEN: method.NameEN,
 		Instructions: method.Instructions, InstructionsEN: method.InstructionsEN, DeliveryDays: method.DeliveryDays,
 		Fee: cart.Totals(charge.Totals), InitialStatusID: method.InitialStatusID, Bank: method.BankDetails()}, nil

@@ -37,9 +37,16 @@ func TestEnglishCheckoutKeepsGuestCartAndPaymentReturn(t *testing.T) {
 	admin.PutJSON(fmt.Sprintf("%s/%d", methods, payment), withMethodRevisions(t, admin, map[string]any{"name": "Carta", "name_en": "Card",
 		"instructions_en": "Use a debit or credit card.", "kind": "online_checkout", "active": true,
 		"fee_kind": "fixed", "fee": "0", "threshold": "0"})).AssertRedirect(methods)
+	admin.PutJSON(presentationPath+"/languages", map[string]any{"order": "it,en,fr", "primary": "it", "italian": true, "english": true, "revision": 0}).AssertRedirect(presentationPath)
+	v, err := db.Table("shop_checkout_methods").WhereEq("id", shipping).SelectRaw("xmin::text").First[string](admin.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin.PutJSON("/admin/settings/translations/entries", map[string]any{"locale": "fr", "kind": "shipping", "id": shipping, "version": v, "name": "Retrait"}).AssertRedirect("/admin/settings/translations/entries?kind=shipping&locale=fr&page=0&search=")
 	data := catalogProductData("merce-checkout-inglese", "MERCE-CHECKOUT-EN")
 	data["status"], data["price"], data["stock"] = "published", "12,20", 5
 	data["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	data["translations"] = map[string]any{"fr": map[string]string{"name": "Sac"}}
 	data["english"] = map[string]any{"name": "Canvas bag"}
 	admin.WithoutRedirects().PostJSON(productsPath, data).AssertStatus(302)
 	product := catalogID(t, admin, "catalog_products", "slug", data["slug"])
@@ -63,9 +70,10 @@ func TestEnglishCheckoutKeepsGuestCartAndPaymentReturn(t *testing.T) {
 	}
 	shop.PostJSON("/en/checkout/guest-details", details).AssertRedirect("/en/checkout")
 	preview := fmt.Sprintf("/en/checkout?country=IT&shipping=%d&payment=%d", shipping, payment)
-	token := shop.Get(preview).AssertHeader("Cache-Control", "no-store").
+	shop.Get(preview).AssertHeader("Cache-Control", "no-store").
 		AssertProp("quote.shipping.0.name_en", "Collection").AssertProp("quote.payment.0.instructions_en", "Use a debit or credit card.").
 		Prop[string]("reviewToken")
+	token := shop.Get(strings.Replace(preview, "/en/", "/fr/", 1)).AssertProp("quote.shipping.0.name", "Retrait").AssertProp("quote.cart.lines.0.name", "Sac").Prop[string]("reviewToken")
 	if token == "" {
 		t.Fatal("manca il preventivo in inglese")
 	}
@@ -116,7 +124,7 @@ func TestEnglishCheckoutKeepsGuestCartAndPaymentReturn(t *testing.T) {
 		len(sent[0].Mailable.Items) != 1 || sent[0].Mailable.Items[0].Name != "Canvas bag" {
 		t.Fatal("attesa una conferma in inglese con il metodo di pagamento e il prodotto tradotti")
 	}
-	admin.PutJSON(presentationPath+"/languages", map[string]any{"primary": "en", "english": true, "italian": true, "revision": 0}).
+	admin.PutJSON(presentationPath+"/languages", map[string]any{"primary": "en", "english": true, "italian": true, "revision": 1}).
 		AssertRedirect(presentationPath)
 	canonical := strings.TrimPrefix(receipt, "/en")
 	shop.WithoutRedirects().Get(receipt).AssertStatus(301).AssertRedirect(canonical)

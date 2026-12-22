@@ -136,5 +136,8 @@ func RedirectAfterAccountAccess(r *web.Request) *web.Response {
 		}
 		return web.Redirect(shoplocale.For(r).Path(shoplocale.Current(r), destination))
 	}
+	if c := models.CurrentCustomer(r); c != nil && shoplocale.For(r).Enabled(c.PreferredLocale) && shoplocale.Current(r) == shoplocale.For(r).Primary {
+		r = r.WithContext(shoplocale.With(r.Context(), shoplocale.For(r), shoplocale.For(r).Path(c.PreferredLocale, "/")))
+	}
 	return auth.RedirectIntendedRoute(shoplocale.RouteName(r, "dashboard"), shoplocale.RouteParams(r)...)
 }
