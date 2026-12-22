@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { translator } from '@/composables/translator';
 import messages from '../../../resources/translations/ui/configurator.json';
 import { useConfiguratorSteps } from './useConfiguratorSteps';
@@ -47,7 +48,12 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: [quote: ProductQuote | null] }>();
 const uid = useId();
-const t = translator(() => props.locale, messages).text;
+const page = usePage();
+const t = translator(
+    () => props.locale,
+    messages,
+    () => page.props.phrases?.configurator,
+).text;
 const { priceParts } = useStoreMoney();
 function optionPrice(net: number | string, gross: number | string) {
     return priceParts(net, gross)

@@ -3,7 +3,7 @@ package mails
 import (
 	"context"
 	"fmt"
-	"go.laravel.com/lang"
+
 	"strings"
 )
 
@@ -36,7 +36,7 @@ func appendOrderMailSummary(ctx context.Context, body, locale string, summary *O
 	}
 	var full strings.Builder
 	full.WriteString(body)
-	full.WriteString(lang.Get(ctx, "\n\nOrder summary\n"))
+	full.WriteString(mailText(ctx, "\n\nOrder summary\n"))
 	summary.write(ctx, &full, locale)
 	return strings.TrimRight(full.String(), "\n")
 }
@@ -49,7 +49,7 @@ func (item OrderReceiptItem) label(ctx context.Context, locale, currency string)
 		if item.GrossCents%q >= (q+1)/2 {
 			unit++
 		}
-		label += fmt.Sprintf(lang.Get(ctx, " · %s per piece"), localMoney(unit, currency, locale))
+		label += fmt.Sprintf(mailText(ctx, " · %s per piece"), localMoney(unit, currency, locale))
 	}
 	return label
 }
@@ -71,10 +71,10 @@ func (summary OrderMailSummary) write(ctx context.Context, body *strings.Builder
 func (summary OrderMailSummary) rows(ctx context.Context, locale string) []row {
 	var rows []row
 	if summary.ShippingName != "" {
-		rows = append(rows, row{Label: lang.Get(ctx, "Delivery"), Value: summary.ShippingName})
+		rows = append(rows, row{Label: mailText(ctx, "Delivery"), Value: summary.ShippingName})
 	}
 	if summary.PaymentName != "" {
-		rows = append(rows, row{Label: lang.Get(ctx, "Payment"), Value: summary.PaymentName})
+		rows = append(rows, row{Label: mailText(ctx, "Payment"), Value: summary.PaymentName})
 	}
 	if summary.CouponCode != "" {
 		rows = append(rows, row{Label: "Coupon " + summary.CouponCode, Value: "−" + localMoney(summary.CouponCents, summary.Currency, locale)})
@@ -83,11 +83,11 @@ func (summary OrderMailSummary) rows(ctx context.Context, locale string) []row {
 		label string
 		cents int64
 	}{
-		{lang.Get(ctx, "Items subtotal"), summary.GrossCents - summary.ShippingCents - summary.PaymentFeeCents},
-		{lang.Get(ctx, "Shipping charge"), summary.ShippingCents},
-		{lang.Get(ctx, "Payment fee"), summary.PaymentFeeCents},
-		{lang.Get(ctx, "Included tax"), summary.TaxCents},
-		{lang.Get(ctx, "Total including tax"), summary.GrossCents},
+		{mailText(ctx, "Items subtotal"), summary.GrossCents - summary.ShippingCents - summary.PaymentFeeCents},
+		{mailText(ctx, "Shipping charge"), summary.ShippingCents},
+		{mailText(ctx, "Payment fee"), summary.PaymentFeeCents},
+		{mailText(ctx, "Included tax"), summary.TaxCents},
+		{mailText(ctx, "Total including tax"), summary.GrossCents},
 	} {
 		rows = append(rows, row{Label: field.label, Value: localMoney(field.cents, summary.Currency, locale)})
 	}

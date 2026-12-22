@@ -292,31 +292,35 @@ func SaveProductContent(ctx context.Context, id int64, english *Translation, gal
 	return table.Insert(ctx, rows...)
 }
 
-func SaveTranslation(ctx context.Context, id int64, code string, english *Translation) error {
+func SaveTranslation(ctx context.Context, id int64, code string, translation *Translation) error {
 	if !shoplocale.Known(code) || code == "it" {
 		return Invalid("locale", "Lingua non disponibile.")
 	}
-	if english != nil {
+	if translation != nil {
 		var invalid validation.Errors
-		checkTranslation(&invalid, "", *english, false)
+		prefix := "translations." + code + "."
+		if code == "en" {
+			prefix = "english."
+		}
+		checkTranslation(&invalid, prefix, *translation, false)
 		if len(invalid) > 0 {
 			return &web.InputError{Fields: invalid}
 		}
 	}
-	if english != nil {
+	if translation != nil {
 		translations := db.Table("catalog_products_translations")
-		if english.Name == "" && english.Description == "" && english.SEOTitle == "" && english.SEODescription == "" {
+		if translation.Name == "" && translation.Description == "" && translation.SEOTitle == "" && translation.SEODescription == "" {
 			if _, err := translations.WhereEq("entity_id", id).WhereEq("locale", code).Delete(ctx); err != nil {
 				return err
 			}
 		} else {
-			body, rich, err := productDescription(*english)
+			body, rich, err := productDescription(*translation)
 			if err != nil {
 				return err
 			}
 			row := db.Values{
-				"entity_id": id, "locale": code, "name": english.Name, "description": body, "description_rich": rich,
-				"seo_title": english.SEOTitle, "seo_description": english.SEODescription,
+				"entity_id": id, "locale": code, "name": translation.Name, "description": body, "description_rich": rich,
+				"seo_title": translation.SEOTitle, "seo_description": translation.SEODescription,
 			}
 			if _, err := translations.Upsert(ctx, []db.Values{row}, []string{"entity_id", "locale"},
 				[]string{"name", "description", "description_rich", "seo_title", "seo_description"}); err != nil {
@@ -325,4 +329,22 @@ func SaveTranslation(ctx context.Context, id int64, code string, english *Transl
 		}
 	}
 	return nil
+}
+
+func ExtraTranslations(ctx context.Context, id int64) (map[string]Translation, error) {
+	type row struct {
+		Locale string
+		Translation
+	}
+	rows, err := db.Table("catalog_products_translations").WhereEq("entity_id", id).WhereRaw("locale NOT IN ('it','en')").Get[row](ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]Translation{}
+	for _, r := range rows {
+		if shoplocale.Known(r.Locale) {
+			out[r.Locale] = r.Translation
+		}
+	}
+	return out, nil
 }

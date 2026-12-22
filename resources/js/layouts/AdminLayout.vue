@@ -217,11 +217,11 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         icon: 'settings',
         children: [
             {
-                label: tr('Store settings'),
-                href: '/admin/settings',
+                label: tr('Lingue e traduzioni', 'Languages and translations'),
+                href: '/admin/settings/translations',
                 permission: ['settings.read'],
-                exact: true,
             },
+            { label: tr('Store settings'), href: '/admin/settings', permission: ['settings.read'], exact: true },
             { label: tr('Taxes'), href: '/admin/settings/taxes', permission: ['taxes.read'] },
             { label: 'Email', href: '/admin/settings/email', permission: ['email.read'] },
         ],

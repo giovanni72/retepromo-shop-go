@@ -1,12 +1,12 @@
 package productprices
 
 import (
+	texts "app/resources/translations"
 	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
 
-	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/cart"
@@ -63,7 +63,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Quantity < 1 || input.Quantity > catalog.MaxQuantity {
-		return web.Invalid("quantity", lang.Get(r, "Enter a valid quantity."))
+		return web.Invalid("quantity", texts.Get(r, "Enter a valid quantity."))
 	}
 	query := url.Values{"quantity": {strconv.Itoa(input.Quantity)}}
 	for _, field := range []string{"country", "value_1", "value_2", "value_3", "photo"} {

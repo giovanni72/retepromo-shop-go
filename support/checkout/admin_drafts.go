@@ -109,6 +109,15 @@ func saveDraft(ctx context.Context, id, revision, adminID int64, details DraftDe
 		if draft.Revision != revision || draft.PublishedOrderID != nil {
 			return invalidDraft()
 		}
+		if code := details.Locale; code != "" && code != shoplocale.Base(code) && code != draft.Details.V.Locale {
+			languages, err := shoplocale.Load(ctx)
+			if err != nil {
+				return err
+			}
+			if !languages.Enabled(code) {
+				return catalog.Invalid("details.locale", lang.Get(ctx, "Choose Italian or English for customer emails."))
+			}
+		}
 		details.PriceMode = draft.Details.V.PriceMode
 		if details.Locale == "" {
 			details.Locale = draft.Details.V.Locale

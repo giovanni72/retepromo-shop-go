@@ -1,12 +1,13 @@
 package productcustomizations
 
 import (
+	texts "app/resources/translations"
 	"errors"
 	"fmt"
 	"math"
 
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 
 	protocol "app/internal/configprotocol"
@@ -111,12 +112,12 @@ func price(r *web.Request, input quoteInput, page *NativeQuote, draft *checkout.
 	if input.Country != "" && !fiscal.ValidCountry(input.Country) {
 		return web.Abort(400)
 	}
-	invalid := lang.Get(r, "Check the quantities of the selected variants.")
+	invalid := texts.Get(r, "Check the quantities of the selected variants.")
 	if len(input.Lines) == 0 {
 		return reject(invalid)
 	}
 	capacityError := func(remaining int) *web.Response {
-		return reject(fmt.Sprintf(lang.Get(r, "Maximum number of variants you can still add to this cart: %d."), remaining))
+		return reject(fmt.Sprintf(texts.Get(r, "Maximum number of variants you can still add to this cart: %d."), remaining))
 	}
 	if len(input.Lines) > cart.ItemLimit {
 		return capacityError(cart.ItemLimit)
@@ -163,7 +164,7 @@ func price(r *web.Request, input quoteInput, page *NativeQuote, draft *checkout.
 		return web.Fail(err)
 	}
 	if len(variants) != len(ids) {
-		return reject(lang.Get(r, "A variant is no longer available."))
+		return reject(texts.Get(r, "A variant is no longer available."))
 	}
 	tariff, err := fiscal.Resolve(r, p.TaxClassID, input.Country)
 	if err != nil {
@@ -194,7 +195,7 @@ func price(r *web.Request, input quoteInput, page *NativeQuote, draft *checkout.
 		owner = cart.RequestOwner(r)
 		remaining, inCart, err = owner.ConfigurationCapacity(r, p.ID)
 		if errors.Is(err, cart.ErrMergeLimit) {
-			return reject(lang.Get(r, "Resolve the pending cart merge first."))
+			return reject(texts.Get(r, "Resolve the pending cart merge first."))
 		}
 		if err != nil {
 			return web.Fail(err)
@@ -224,7 +225,7 @@ func price(r *web.Request, input quoteInput, page *NativeQuote, draft *checkout.
 	for _, v := range variants {
 		unit, valid := promos[p.ID].Unit(v.PriceCents, v.ID, tier)
 		if _, ok := tariff.CheckedLine(unit, quantities[v.ID]); !valid || !ok {
-			return reject(lang.Get(r, "The line total exceeds the supported limit."))
+			return reject(texts.Get(r, "The line total exceeds the supported limit."))
 		}
 		in.Variants = append(in.Variants, protocol.Variant{ID: v.ID, SKU: v.SKU, Revision: v.Revision, UnitCents: unit, Stock: v.Stock, InCart: inCart[v.ID], Quantity: quantities[v.ID]})
 	}
@@ -246,7 +247,7 @@ func price(r *web.Request, input quoteInput, page *NativeQuote, draft *checkout.
 		}
 		gross := tariff.Line(line.UnitCents, line.Quantity).Gross
 		if gross > math.MaxInt64-goods {
-			return reject(lang.Get(r, "The total exceeds the supported limit."))
+			return reject(texts.Get(r, "The total exceeds the supported limit."))
 		}
 		goods += gross
 		goodsNet += tariff.Line(line.UnitCents, line.Quantity).Net

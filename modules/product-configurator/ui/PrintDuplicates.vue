@@ -11,7 +11,7 @@ import Alert from '@/components/Alert.vue';
 import FormSelect from '@/components/FormSelect.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const props = defineProps<{ group: DuplicateGroup; ranges: Map<number, string>; currency: string; mode: string }>();
 const version = useVersion();
 const selected = ref<number[]>([]);

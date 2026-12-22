@@ -3,7 +3,7 @@ package mails
 import (
 	"context"
 	"fmt"
-	"go.laravel.com/lang"
+
 	"strconv"
 	"strings"
 
@@ -42,7 +42,7 @@ type OrderNotice struct {
 }
 
 func (m OrderNotice) Build(ctx context.Context) mail.Message {
-	ctx = mailContext(ctx, m.Locale)
+	ctx = m.Layout.localizedContext(ctx, m.Locale)
 	if m.Kind == StatusChange {
 		if !m.ShowSummary {
 			m.Summary = nil
@@ -52,37 +52,37 @@ func (m OrderNotice) Build(ctx context.Context) mail.Message {
 	var subject, body, trackingURL string
 	switch m.Kind {
 	case StaffOrder:
-		subject, body = lang.Get(ctx, "New order %s"), lang.Get(ctx, "A new order was placed by %s.")
+		subject, body = mailText(ctx, "New order %s"), mailText(ctx, "A new order was placed by %s.")
 	case StaffCancel:
-		subject, body = lang.Get(ctx, "Order %s cancelled"), lang.Get(ctx, "The order placed by %s was cancelled.")
+		subject, body = mailText(ctx, "Order %s cancelled"), mailText(ctx, "The order placed by %s was cancelled.")
 	case Payment:
-		subject, body = lang.Get(ctx, "Payment received for order %s"), lang.Get(ctx, "We have received your payment of %s.")
+		subject, body = mailText(ctx, "Payment received for order %s"), mailText(ctx, "We have received your payment of %s.")
 	case Shipment:
-		subject, body = lang.Get(ctx, "Order %s shipped"), lang.Get(ctx, "Your order has shipped.")
+		subject, body = mailText(ctx, "Order %s shipped"), mailText(ctx, "Your order has shipped.")
 	case Delivery:
-		subject, body = lang.Get(ctx, "Order %s delivered"), lang.Get(ctx, "Your order has been delivered.")
+		subject, body = mailText(ctx, "Order %s delivered"), mailText(ctx, "Your order has been delivered.")
 	case Tracking:
-		subject, body = lang.Get(ctx, "Tracking updated for order %s"), lang.Get(ctx, "The shipping information for your order has changed.")
+		subject, body = mailText(ctx, "Tracking updated for order %s"), mailText(ctx, "The shipping information for your order has changed.")
 
 	}
 	switch m.Kind {
 	case StaffOrder, StaffCancel:
 		body = fmt.Sprintf(body, m.CustomerName)
 		if m.Summary == nil {
-			body += "\n" + lang.Get(ctx, "Total: ") + localMoney(m.GrossCents, m.Currency, m.Locale)
+			body += "\n" + mailText(ctx, "Total: ") + localMoney(m.GrossCents, m.Currency, m.Locale)
 		}
 	case Payment:
 		body = fmt.Sprintf(body, localMoney(m.GrossCents, m.Currency, m.Locale))
 	case Shipment, Tracking, Delivery:
 		if m.Kind == Tracking && m.Delivered {
-			body = lang.Get(ctx, "The tracking details for your order were updated after delivery.")
+			body = mailText(ctx, "The tracking details for your order were updated after delivery.")
 		}
 		trackingURL = m.TrackingURL
 		if m.TrackingCarrier != "" {
-			body += "\n" + lang.Get(ctx, "Carrier: ") + m.TrackingCarrier
+			body += "\n" + mailText(ctx, "Carrier: ") + m.TrackingCarrier
 		}
 		if m.TrackingCode != "" {
-			body += "\n" + lang.Get(ctx, "Tracking number: ") + m.TrackingCode
+			body += "\n" + mailText(ctx, "Tracking number: ") + m.TrackingCode
 		}
 	}
 	extra := ""
@@ -93,9 +93,9 @@ func (m OrderNotice) Build(ctx context.Context) mail.Message {
 	title := strings.Replace(subject, " %s", "", 1)
 	switch m.Kind {
 	case Tracking:
-		title = lang.Get(ctx, "Tracking updated")
+		title = mailText(ctx, "Tracking updated")
 	case Payment:
-		title = lang.Get(ctx, "Payment received")
+		title = mailText(ctx, "Payment received")
 	}
 	return m.Layout.order(ctx, content{Locale: m.Locale, Subject: fmt.Sprintf(subject, ref), Title: title, Intro: body, Extra: extra, Summary: m.Summary}, ref, m.DetailURL, trackingURL)
 }

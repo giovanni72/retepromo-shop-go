@@ -1,12 +1,12 @@
 package cart
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"reflect"
 	"slices"
 
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
 
 	protocol "app/internal/configprotocol"
 	"app/services"
@@ -138,7 +138,7 @@ func (p PrintPlan) verify(ctx context.Context, lines []Line, runs []*printRun) e
 		}
 		if !same {
 			for _, i := range run.indices {
-				lines[i].Issue = lang.Get(ctx, "The price list changed. Refresh the quote and try again.")
+				lines[i].Issue = texts.Get(ctx, "The price list changed. Refresh the quote and try again.")
 			}
 			continue
 		}

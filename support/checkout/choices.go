@@ -1,11 +1,12 @@
 package checkout
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"errors"
 
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 
 	"app/support/cart"
@@ -83,5 +84,5 @@ func SaveMethods(ctx context.Context, owner cart.Owner, selection Selection, rev
 }
 
 func incompleteDetails(ctx context.Context) error {
-	return catalog.Invalid("methods", lang.Get(ctx, "Check and save the order details before choosing shipping and payment."))
+	return catalog.Invalid("methods", texts.Get(ctx, "Check and save the order details before choosing shipping and payment."))
 }

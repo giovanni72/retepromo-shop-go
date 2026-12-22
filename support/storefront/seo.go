@@ -1,6 +1,7 @@
 package storefront
 
 import (
+	texts "app/resources/translations"
 	"cmp"
 	"errors"
 	"net/http"
@@ -10,7 +11,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/head"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 
 	"app/support/catalog"
@@ -76,7 +77,7 @@ func PageHead(r *web.Request, local string, meta Metadata, page int, translated 
 	}
 	if page > 1 {
 		local += "?page=" + strconv.Itoa(page)
-		meta.Title += lang.Get(r, " · Page ") + strconv.Itoa(page)
+		meta.Title += texts.Get(r, " · Page ") + strconv.Itoa(page)
 	}
 	h := head.Head{Title: meta.Title, TitleTemplate: "%s", Description: meta.Description, Type: "website", TwitterCard: "summary"}
 	if origin == "" {

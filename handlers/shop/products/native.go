@@ -1,9 +1,9 @@
 package products
 
 import (
+	texts "app/resources/translations"
 	"strings"
 
-	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/handlers/shop/productcustomizations"
@@ -124,7 +124,7 @@ func nativeQuote(r *web.Request, item product, axes []publicAxis, variants []var
 		delete(quantities, v.ID)
 	}
 	if len(quantities) > 0 {
-		page.Error = lang.Get(r, "Variants changed. Check quantities.")
+		page.Error = texts.Get(r, "Variants changed. Check quantities.")
 	}
 	return productcustomizations.Native(r, &productcustomizations.NativeQuote{NativePage: &page, Render: render})
 }

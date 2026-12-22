@@ -14,7 +14,6 @@ import (
 	"app/support/catalog"
 	"app/support/fiscal"
 	"app/support/media"
-	"app/support/shoplocale"
 )
 
 var links = db.Table("catalog_central_links")
@@ -64,7 +63,7 @@ func (s CentralSource) export(ctx context.Context, id int64, sync *SyncOptions) 
 	if err != nil {
 		return result, err
 	}
-	item.Translations, err = extraTranslations(ctx, id)
+	item.Translations, err = catalog.ExtraTranslations(ctx, id)
 	if err != nil {
 		return result, err
 	}
@@ -231,22 +230,4 @@ func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
 		return 0, false, fmt.Errorf("importazione centrale %s: %w", strconv.FormatInt(p.ID, 10), err)
 	}
 	return id, created, nil
-}
-
-func extraTranslations(ctx context.Context, id int64) (map[string]catalog.Translation, error) {
-	type row struct {
-		Locale string
-		catalog.Translation
-	}
-	rows, err := db.Table("catalog_products_translations").WhereEq("entity_id", id).WhereRaw("locale NOT IN ('it','en')").Get[row](ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]catalog.Translation{}
-	for _, r := range rows {
-		if shoplocale.Known(r.Locale) {
-			out[r.Locale] = r.Translation
-		}
-	}
-	return out, nil
 }

@@ -1,6 +1,7 @@
 package storefront
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"net/http"
 	"net/url"
@@ -81,6 +82,11 @@ func Policy(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err).WithHeader(robotsTag, NoIndex).WithHeader("Cache-Control", "no-store")
 	}
 	r = r.WithContext(context.WithValue(shoplocale.With(r.Context(), identity.Languages, path), identityKey{}, identity))
+	overrides, err := texts.Load(r, Locale(r), "shop", "configurator", "storefront")
+	if err != nil {
+		return web.Fail(err)
+	}
+	r = r.WithContext(texts.With(r.Context(), overrides))
 	controls := Current(r)
 	if controls.MaintenanceEnabled && path != "/robots.txt" {
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && CanPreview(r) {

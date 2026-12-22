@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { translator } from '@/composables/translator';
 import messages from '../../../resources/translations/ui/configurator.json';
 import { computed, ref, useId } from 'vue';
@@ -15,7 +16,12 @@ const props = defineProps<{
 }>();
 const quantity = defineModel<number | string>();
 const uid = useId();
-const t = translator(() => props.locale, messages).text;
+const page = usePage();
+const t = translator(
+    () => props.locale,
+    messages,
+    () => page.props.phrases?.configurator,
+).text;
 const maximum = computed(() => {
     if (props.stock == null) return 999999;
     const remaining = Math.min(999999, props.stock) - (props.inCart ?? 0);

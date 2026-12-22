@@ -35,7 +35,7 @@ export const sections: (TabItem & { fields: string[] })[] = [
     { id: 'variants', label: 'Varianti', icon: 'cart', fields: ['variants'] },
     { id: 'attributes', label: 'Specifiche', fields: ['attributes'] },
     { id: 'related', label: 'Correlati', fields: ['related_mode', 'related_ids'] },
-    { id: 'english', label: 'Traduzione inglese', icon: 'pencil', fields: ['english'] },
+    { id: 'english', label: 'Traduzioni', icon: 'pencil', fields: ['english', 'translations'] },
     { id: 'delete', label: 'Eliminazione', fields: [] },
 ];
 

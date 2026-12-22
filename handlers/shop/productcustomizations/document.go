@@ -2,6 +2,7 @@ package productcustomizations
 
 import (
 	protocol "app/internal/configprotocol"
+	texts "app/resources/translations"
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/documents"
@@ -9,7 +10,7 @@ import (
 
 	"errors"
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 	"strconv"
 )
@@ -112,7 +113,7 @@ func download(r *web.Request, country, currency, expected string, items []cart.I
 	if expected != strconv.FormatInt(q.Totals.Gross, 10) {
 		return web.Abort(409)
 	}
-	d := documents.Lines(r, lang.Get(r, "Quotation"), currency, q.Lines, q.Totals)
-	d.Notes = []string{lang.Get(r, "Shipping and payment fees excluded.")}
+	d := documents.Lines(r, texts.Get(r, "Quotation"), currency, q.Lines, q.Totals)
+	d.Notes = []string{texts.Get(r, "Shipping and payment fees excluded.")}
 	return documents.Download(r, d, "quote.pdf")
 }

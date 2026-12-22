@@ -52,8 +52,9 @@ type Details = {
     payment_fee: string;
     coupon_code: string;
     price_mode: 'inclusive' | 'exclusive';
-    locale?: string;
+    locale?: StoreLocale;
 };
+import { languageNames, type StoreLocale } from '../../../composables/storeLanguage';
 type Method = { id: number; name: string; kind: string; active: boolean; countries: string[] | null };
 
 const { money, currency } = useStoreMoney();
@@ -61,6 +62,7 @@ const { money, currency } = useStoreMoney();
 const allowed = useAdminPermissions();
 
 const props = defineProps<{
+    storeCodes: StoreLocale[];
     lineLooks: LineLook[];
     draft: { id: number; order_id: number | null; revision: number; details: Details };
     fields: DetailsFields;
@@ -88,6 +90,9 @@ const draftLanguages = computed(() => [
           ]),
     { value: 'it', label: 'Italiano' },
     { value: 'en', label: 'English' },
+    ...[...new Set([...props.storeCodes, ...(props.draft.details.locale ? [props.draft.details.locale] : [])])]
+        .filter((code) => code !== 'it' && code !== 'en')
+        .map((code) => ({ value: code, label: languageNames[code] })),
 ]);
 const title = props.draft.order_id ? 'Revisione ordine #' + props.draft.order_id : 'Bozza ordine #' + props.draft.id;
 const path = '/admin/orders/drafts/' + props.draft.id;
@@ -942,7 +947,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
             <template v-if="review.snapshot.locale" #customer>
                 <p class="border-t border-zinc-100 pt-3 text-sm">
                     {{ tr('Customer email language') }} ·
-                    {{ review.snapshot.locale === 'en' ? 'English' : 'Italiano' }}
+                    {{ languageNames[review.snapshot.locale] }}
                 </p>
             </template>
         </OrderParties>

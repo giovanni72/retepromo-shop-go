@@ -39,13 +39,14 @@ var products = db.Table("catalog_products")
 var productWeight = regexp.MustCompile(`^[0-9]{1,6}([.,][0-9]{1,4})?$`)
 
 type ProductForm struct {
-	Promotion  *promotionInput               `json:"promotion"`
-	EAN        validation.Sometimes[*string] `json:"ean"`
-	Location   validation.Sometimes[*string] `json:"location"`
-	Weight     validation.Sometimes[*string] `json:"weight"`
-	SortOrder  *int                          `json:"sort_order"`
-	BestSeller *bool                         `json:"best_seller"`
-	Promo      *bool                         `json:"promo"`
+	Translations map[string]catalog.Translation `json:"translations,omitempty"`
+	Promotion    *promotionInput                `json:"promotion"`
+	EAN          validation.Sometimes[*string]  `json:"ean"`
+	Location     validation.Sometimes[*string]  `json:"location"`
+	Weight       validation.Sometimes[*string]  `json:"weight"`
+	SortOrder    *int                           `json:"sort_order"`
+	BestSeller   *bool                          `json:"best_seller"`
+	Promo        *bool                          `json:"promo"`
 	catalog.ProductFields
 	Printing             *p.Assignment             `json:"printing"`
 	Variants             []variantChange           `json:"variants"`
@@ -142,6 +143,7 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 	}
 	optionIDs, gallery := []int64{}, []string{}
 	english := catalog.Translation{}
+	translations := map[string]catalog.Translation{}
 	variants := []models.CatalogVariant{}
 	var commerce *variantCommerce
 	var publicURL string
@@ -207,6 +209,10 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 		if err != nil {
 			return web.Fail(err)
 		}
+		translations, err = catalog.ExtraTranslations(r, product.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
 		english, err = db.Table("catalog_products_translations").WhereEq("entity_id", product.ID).
 			WhereEq("locale", "en").First[catalog.Translation](r)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -224,7 +230,7 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 	}
 	props := inertia.Props{
 		"priceMode": settings.PriceMode, "currency": settings.Currency, "product": product, "references": references, "options": options,
-		"categoryIds": secondary, "attributes": attributes, "attributeDefinitions": definitions, "attributeGroups": groups, "related": related, "optionIds": optionIDs, "variantCount": len(variants), "variants": variants, "gallery": gallery, "english": english,
+		"categoryIds": secondary, "attributes": attributes, "attributeDefinitions": definitions, "attributeGroups": groups, "related": related, "optionIds": optionIDs, "variantCount": len(variants), "variants": variants, "gallery": gallery, "english": english, "translations": translations,
 		"variantCommerce": commerce, "publicUrl": publicURL, "csrfToken": r.Session().Token(),
 		"section": editorSection(r.URL.Query().Get("section")),
 	}
@@ -428,6 +434,14 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		if err := catalog.SaveProductDetails(ctx, productID, form.Attributes, form.RelatedIDs); err != nil {
 			return err
+		}
+		for code, value := range form.Translations {
+			if code == "en" {
+				return catalog.Invalid("locale", "Usa il campo inglese.")
+			}
+			if err := catalog.SaveTranslation(ctx, productID, code, &value); err != nil {
+				return err
+			}
 		}
 		return catalog.SaveProductContent(ctx, productID, form.English, form.Gallery, images)
 	})

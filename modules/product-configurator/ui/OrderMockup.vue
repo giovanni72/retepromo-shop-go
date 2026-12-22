@@ -9,7 +9,7 @@ import Button from '@/components/Button.vue';
 import { mockupLabels, type Mockup } from '@/types/mockups';
 import { useVersion } from './version';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const props = defineProps<{ proposal: Mockup; path: string; writable: boolean }>();
 const version = useVersion();
 const editing = computed(() => props.writable && props.proposal.state !== 'confirmed');

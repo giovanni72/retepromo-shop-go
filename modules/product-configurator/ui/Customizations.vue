@@ -26,7 +26,7 @@ import PrintDirectory from './PrintDirectory.vue';
 import { useAdminPermissions } from '@/composables/adminPermissions';
 import type { CodeLink, Directory, PrintCombination, PrintEntry, PrintList, PrintPrice } from './customizations';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const version = useVersion();
 const guideOpen = ref(false);
 defineOptions({ inheritAttrs: false });

@@ -1,8 +1,8 @@
 package cart
 
 import (
+	texts "app/resources/translations"
 	"context"
-	"go.laravel.com/lang"
 
 	"app/support/coupons"
 	"app/support/fiscal"
@@ -20,7 +20,7 @@ func applyCoupon(ctx context.Context, quote *Quote, coupon coupons.Coupon, rates
 	}
 	discount := coupon.Discount(base)
 	if discount == 0 && !retained {
-		quote.CouponError = lang.Get(ctx, "This coupon does not apply to these items.")
+		quote.CouponError = texts.Get(ctx, "This coupon does not apply to these items.")
 		return
 	}
 	shares := coupons.Allocate(amounts, base, discount)

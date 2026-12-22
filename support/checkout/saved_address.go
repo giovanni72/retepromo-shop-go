@@ -1,11 +1,12 @@
 package checkout
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"net/http"
 
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 
 	"app/models"
@@ -44,14 +45,14 @@ func UseSavedAddress(ctx context.Context, actor models.Customer, addressID int64
 			return err
 		}
 		if !allowed {
-			return catalog.Invalid("address", lang.Get(ctx, "This address is in an unavailable shipping country."))
+			return catalog.Invalid("address", texts.Get(ctx, "This address is in an unavailable shipping country."))
 		}
 		hasItems, err := cart.Items.WhereEq("cart_id", current.ID).Exists(ctx)
 		if err != nil {
 			return err
 		}
 		if !hasItems {
-			return catalog.Invalid("cart", lang.Get(ctx, "Your cart is empty."))
+			return catalog.Invalid("cart", texts.Get(ctx, "Your cart is empty."))
 		}
 		policy, err := customerfields.Load(ctx)
 		if err != nil {

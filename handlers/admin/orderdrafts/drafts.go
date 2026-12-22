@@ -15,6 +15,7 @@ import (
 	"app/support/catalog"
 	"app/support/checkout"
 	"app/support/customerfields"
+	"app/support/shoplocale"
 )
 
 func Index(r *web.Request) *web.Response {
@@ -71,6 +72,11 @@ func renderEditor(r *web.Request, draft checkout.AdminDraft, props inertia.Props
 	for key, value := range page {
 		props[key] = value
 	}
+	languages, err := shoplocale.Load(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["storeCodes"] = languages.Ordered()
 	props["csrfToken"] = r.Session().Token()
 	if _, ok := props["previewIssues"]; !ok {
 		props["previewIssues"] = map[string][]string{}

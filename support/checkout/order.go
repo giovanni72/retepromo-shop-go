@@ -1,6 +1,7 @@
 package checkout
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -13,7 +14,6 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
 
 	"app/mails"
 	"app/models"
@@ -103,19 +103,19 @@ type Order struct {
 
 func SnapshotFor(ctx context.Context, customer models.Customer, selection Selection, quote Quote) (Snapshot, error) {
 	if quote.Totals == nil {
-		return Snapshot{}, catalog.Invalid("review", lang.Get(ctx, "Select available shipping and payment methods and update the total."))
+		return Snapshot{}, catalog.Invalid("review", texts.Get(ctx, "Select available shipping and payment methods and update the total."))
 	}
 	policy, err := customerfields.Load(ctx)
 	if err != nil {
 		return Snapshot{}, err
 	}
 	if selection.AddressID < 1 {
-		return Snapshot{}, catalog.Invalid("address", lang.Get(ctx, "Select an address from your account."))
+		return Snapshot{}, catalog.Invalid("address", texts.Get(ctx, "Select an address from your account."))
 	}
 	address, err := models.CustomerAddresses(customer.ID).WhereEq("id", selection.AddressID).
 		SelectRaw("to_jsonb(customer_addresses)").First[db.JSON[map[string]any]](ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Snapshot{}, catalog.Invalid("address", lang.Get(ctx, "Select an address from your account."))
+		return Snapshot{}, catalog.Invalid("address", texts.Get(ctx, "Select an address from your account."))
 	}
 	if err != nil {
 		return Snapshot{}, err
@@ -132,7 +132,7 @@ func SnapshotFor(ctx context.Context, customer models.Customer, selection Select
 	if invoice {
 		billingFields = policy.Visible(customerfields.Billing, customer.CustomerType, billing.V)
 		if _, invalid := policy.Values(customerfields.Billing, customer.CustomerType, billingFields); billing.V == nil || len(invalid) > 0 {
-			return Snapshot{}, catalog.Invalid("billing", lang.Get(ctx, "Complete the billing details in your account."))
+			return Snapshot{}, catalog.Invalid("billing", texts.Get(ctx, "Complete the billing details in your account."))
 		}
 	}
 	snapshot, err := snapshotFromDetails(ctx, customer.MailAddress().Name, customer.Email, addressFields, billingFields, invoice, selection, quote)
@@ -146,10 +146,10 @@ func SnapshotFor(ctx context.Context, customer models.Customer, selection Select
 
 func snapshotFromDetails(ctx context.Context, name, email string, addressFields, billingFields map[string]string, invoice bool, selection Selection, quote Quote) (Snapshot, error) {
 	if quote.Totals == nil {
-		return Snapshot{}, catalog.Invalid("review", lang.Get(ctx, "Select available shipping and payment methods and update the total."))
+		return Snapshot{}, catalog.Invalid("review", texts.Get(ctx, "Select available shipping and payment methods and update the total."))
 	}
 	if addressFields["shipping_country"] != quote.Cart.Country {
-		return Snapshot{}, catalog.Invalid("address", lang.Get(ctx, "The destination changed. Update the total."))
+		return Snapshot{}, catalog.Invalid("address", texts.Get(ctx, "The destination changed. Update the total."))
 	}
 	shipping, payment := Option{}, Option{}
 	for _, option := range quote.Shipping {
@@ -165,7 +165,7 @@ func snapshotFromDetails(ctx context.Context, name, email string, addressFields,
 		}
 	}
 	if requiresShippingAddress(shipping.Kind) && (addressFields["shipping_street"] == "" || addressFields["shipping_city"] == "" || addressFields["shipping_postal"] == "") {
-		return Snapshot{}, catalog.Invalid("address", lang.Get(ctx, "Enter a street, city and postal code in the shipping address."))
+		return Snapshot{}, catalog.Invalid("address", texts.Get(ctx, "Enter a street, city and postal code in the shipping address."))
 	}
 	return Snapshot{revisions: quote.revisions, Name: name, Email: email, Country: quote.Cart.Country,
 		Address: addressFields, Billing: billingFields, InvoiceRequested: invoice, Currency: quote.Currency, PriceMode: quote.PriceMode,
@@ -254,7 +254,7 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 					return "", err
 				}
 				if pending {
-					return "", catalog.Invalid("cart", lang.Get(ctx, "Finish merging the carts before continuing."))
+					return "", catalog.Invalid("cart", texts.Get(ctx, "Finish merging the carts before continuing."))
 				}
 			}
 		}
@@ -265,7 +265,7 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 				return "", err
 			}
 			if !settings.GuestEnabled {
-				return "", catalog.Invalid("review", lang.Get(ctx, "Guest checkout is disabled."))
+				return "", catalog.Invalid("review", texts.Get(ctx, "Guest checkout is disabled."))
 			}
 		} else {
 			customer, err = db.Table("customers").WhereEq("active", true).SharedLock().Find[models.Customer](ctx, review.CustomerID)
@@ -427,7 +427,7 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 }
 
 func staleReview(ctx context.Context) error {
-	return catalog.Invalid("review", lang.Get(ctx, "Your quote has changed or expired. Update the total before confirming."))
+	return catalog.Invalid("review", texts.Get(ctx, "Your quote has changed or expired. Update the total before confirming."))
 }
 
 func NewRequestKey() string {

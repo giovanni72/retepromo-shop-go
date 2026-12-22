@@ -1,8 +1,9 @@
 package customerbilling
 
 import (
+	texts "app/resources/translations"
 	"go.laravel.com/inertia"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 
 	"app/models"
@@ -46,6 +47,6 @@ func Update(r *web.Request) *web.Response {
 	if err := editor.SaveBilling(r, form); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", lang.Get(r, "Billing details saved."))
+	inertia.Flash(r, "toast", texts.Get(r, "Billing details saved."))
 	return shoplocale.Redirect(r, "dashboard")
 }

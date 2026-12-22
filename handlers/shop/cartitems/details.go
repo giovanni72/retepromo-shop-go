@@ -1,7 +1,8 @@
 package cartitems
 
 import (
-	"go.laravel.com/lang"
+	texts "app/resources/translations"
+
 	"go.laravel.com/web"
 
 	"app/models"
@@ -40,7 +41,7 @@ func SaveAccountDetails(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if pending {
-		return web.Invalid("cart", lang.Get(r, "Finish merging the carts before continuing."))
+		return web.Invalid("cart", texts.Get(r, "Finish merging the carts before continuing."))
 	}
 	if err := checkout.SaveDetails(r, currentOwner, input.Value(), input.Revision); err != nil {
 		return web.Fail(err)

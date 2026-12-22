@@ -4,9 +4,10 @@ import (
 	"app/handlers/configurator/mockups"
 	"app/handlers/orderdocuments"
 	"app/handlers/shop/orderpayments"
+	texts "app/resources/translations"
 	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 	"net/url"
 
@@ -25,11 +26,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !input.Confirm {
-		return web.Invalid("confirm", lang.Get(r, "Confirm that you want to place the order."))
+		return web.Invalid("confirm", texts.Get(r, "Confirm that you want to place the order."))
 	}
 	review, err := crypt.Decrypt[checkout.Review](r, input.ReviewToken)
 	if err != nil {
-		return web.Invalid("review", lang.Get(r, "Update the total before confirming the order."))
+		return web.Invalid("review", texts.Get(r, "Update the total before confirming the order."))
 	}
 	if review.CustomerID != models.CurrentCustomer(r).ID {
 		return web.Abort(404)

@@ -75,3 +75,37 @@ test('Module messages follow independent administrator and customer languages', 
     assert.equal(wizard.text('Quantity'), 'Quantity');
     assert.equal(payments.text(card), card);
 });
+
+import { serialize, parseFile } from '../resources/js/composables/translationFiles.ts';
+
+test('Translation files preserve quoted lines, commas and spaces across formats', () => {
+    const rows = [
+        { key: 'Order %s', value: ' Récapitulatif, "bleu"\n%s ' },
+        { key: 'Name', value: '=1+2' },
+    ];
+    const keys = rows.map((row) => row.key);
+    for (const csv of [true, false]) {
+        const input = serialize('fr', 'shop', rows, csv);
+        assert.deepEqual(parseFile(input, 'fr', 'shop', keys), rows);
+        assert.throws(() => parseFile(input, 'de', 'shop', keys));
+        assert.throws(() => parseFile(input, 'fr', 'admin', keys));
+        assert.throws(() => parseFile(input, 'fr', 'shop', ['Name']));
+        assert.throws(() => parseFile(serialize('fr', 'shop', [...rows, ...rows], csv), 'fr', 'shop', keys));
+        if (csv) assert.match(input, /"'=1\+2"/);
+    }
+});
+
+test('Store translations are scoped to the current render with Italian fallback', () => {
+    const values = ref({ Cart: 'Mon panier' });
+    const first = translator(
+        () => 'fr',
+        shop,
+        () => values.value,
+    );
+    const second = translator(() => 'fr', shop);
+    assert.equal(first.text('Cart'), 'Mon panier');
+    assert.equal(second.text('Cart'), 'Panier');
+    values.value = {};
+    assert.equal(first.text('Cart'), 'Panier');
+    assert.equal(first.text(':value0 cart lines', { value0: 2 }), '2 righe nel carrello');
+});

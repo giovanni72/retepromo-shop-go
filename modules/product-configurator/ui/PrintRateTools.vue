@@ -6,7 +6,7 @@ import { computed, ref } from 'vue';
 import Button from '@/components/Button.vue';
 import { adjustRates, copySetup, pasteRates, type Rate } from './printRates';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const rows = defineModel<Rate[]>({ required: true });
 defineProps<{ ranges: Map<number, string> }>();
 const mode = ref('');

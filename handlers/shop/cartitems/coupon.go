@@ -1,12 +1,13 @@
 package cartitems
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"errors"
 	"fmt"
 
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
@@ -40,14 +41,14 @@ func UpdateCoupon(r *web.Request) *web.Response {
 			return err
 		}
 		if current.ID == 0 || input.Revision == nil || *input.Revision != current.Revision {
-			return catalog.Invalid("revision", lang.Get(ctx, "The cart has changed. Reload it and try again."))
+			return catalog.Invalid("revision", texts.Get(ctx, "The cart has changed. Reload it and try again."))
 		}
 		hasItems, err := cart.Items.WhereEq("cart_id", current.ID).Exists(ctx)
 		if err != nil {
 			return err
 		}
 		if input.Code != "" && !hasItems {
-			return catalog.Invalid("code", lang.Get(ctx, "Add at least one item to the cart."))
+			return catalog.Invalid("code", texts.Get(ctx, "Add at least one item to the cart."))
 		}
 		var code *string
 		var couponID *int64
@@ -56,7 +57,7 @@ func UpdateCoupon(r *web.Request) *web.Response {
 			limit := rate.PerMinute(5)
 			if _, err := rate.Check(ctx, key, limit); err != nil {
 				if blocked, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-					return blocked.On("code", lang.Get(ctx, "Too many invalid codes. Try again in :seconds seconds."))
+					return blocked.On("code", texts.Get(ctx, "Too many invalid codes. Try again in :seconds seconds."))
 				}
 				return err
 			}
@@ -67,11 +68,11 @@ func UpdateCoupon(r *web.Request) *web.Response {
 			}
 			normalized, valid := coupons.Normalize(input.Code)
 			if !valid {
-				return reject(lang.Get(ctx, "Enter a valid coupon code."))
+				return reject(texts.Get(ctx, "Enter a valid coupon code."))
 			}
 			coupon, err := coupons.Available(ctx, normalized)
 			if errors.Is(err, coupons.ErrUnavailable) {
-				return reject(lang.Get(ctx, "This coupon is unavailable."))
+				return reject(texts.Get(ctx, "This coupon is unavailable."))
 			}
 			if err != nil {
 				return err

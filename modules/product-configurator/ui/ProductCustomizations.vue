@@ -13,7 +13,7 @@ import Card from '@/components/Card.vue';
 import { useAdminPermissions } from '@/composables/adminPermissions';
 import type { PrintEntry, PrintCombination } from './customizations';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const version = useVersion();
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{

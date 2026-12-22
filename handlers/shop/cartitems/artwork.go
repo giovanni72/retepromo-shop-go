@@ -1,6 +1,7 @@
 package cartitems
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -8,7 +9,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 
 	"app/support/catalog"
@@ -38,7 +39,7 @@ func configurationWithArtwork(r *web.Request) (configurationInput, artworkUpload
 			return input, artworkUploads{}, err
 		}
 		if json.Unmarshal([]byte(form.Configuration), &input) != nil {
-			return input, artworkUploads{}, catalog.Invalid("configuration", lang.Get(r, "Configuration not valid."))
+			return input, artworkUploads{}, catalog.Invalid("configuration", texts.Get(r, "Configuration not valid."))
 		}
 		var uploads artworkUploads
 		for _, row := range form.Artwork {
@@ -59,7 +60,7 @@ func configurationWithArtwork(r *web.Request) (configurationInput, artworkUpload
 	}
 	var ids []int64
 	if json.Unmarshal([]byte(form.Configuration), &input) != nil || json.Unmarshal([]byte(form.IDs), &ids) != nil || len(ids) != len(form.Files) {
-		return input, artworkUploads{}, catalog.Invalid("artwork", lang.Get(r, "Configuration of invalid attachments."))
+		return input, artworkUploads{}, catalog.Invalid("artwork", texts.Get(r, "Configuration of invalid attachments."))
 	}
 	return input, artworkUploads{positions: ids, files: form.Files}, nil
 }
@@ -72,7 +73,7 @@ func checkArtworkRetry(ctx context.Context, cartID int64, group string, files ma
 	if err != nil {
 		return err
 	}
-	changed := catalog.Invalid("artwork", lang.Get(ctx, "The files of this configuration have changed. Open the cart."))
+	changed := catalog.Invalid("artwork", texts.Get(ctx, "The files of this configuration have changed. Open the cart."))
 	if len(rows) != len(files) {
 		return changed
 	}

@@ -1,6 +1,7 @@
 package cart
 
 import (
+	texts "app/resources/translations"
 	"app/support/shoplocale"
 	"context"
 	"database/sql"
@@ -11,7 +12,6 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/lang"
 
 	"app/support/catalog"
 	"app/support/coupons"
@@ -119,9 +119,9 @@ type Merchandise struct {
 func (m Merchandise) CheckQuantity(ctx context.Context, quantity int) string {
 	switch {
 	case quantity < catalog.FirstQuantity(m.MinimumQuantity, m.Packs) || quantity%m.Packs != 0 || quantity > catalog.MaxQuantity:
-		return lang.Get(ctx, "Enter the minimum quantity or a valid pack multiple.")
+		return texts.Get(ctx, "Enter the minimum quantity or a valid pack multiple.")
 	case m.ManageStock && quantity > m.Stock:
-		return lang.Get(ctx, "The quantity exceeds the available stock.")
+		return texts.Get(ctx, "The quantity exceeds the available stock.")
 	default:
 		return ""
 	}
@@ -426,7 +426,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		line := Line{Item: item, ConfigurationLocked: terms.lockConfigurations && item.ConfigurationID != "", Personalized: item.PrintChoices != nil && len(item.PrintChoices.V) > 0}
 		offer, found := offers[item.Key()]
 		if !found {
-			line.Issue = lang.Get(ctx, "This item is no longer available.")
+			line.Issue = texts.Get(ctx, "This item is no longer available.")
 			quote.Lines = append(quote.Lines, line)
 			continue
 		}
@@ -449,10 +449,10 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 			line.Issue = offer.CheckQuantity(ctx, quantityByVariant[item.Key()])
 		}
 		if line.ConfigurationLocked {
-			line.Issue = lang.Get(ctx, "Configurator unavailable. Try again later or remove the configuration.")
+			line.Issue = texts.Get(ctx, "Configurator unavailable. Try again later or remove the configuration.")
 		}
 		if terms.MissingArtwork[item.ConfigurationID] {
-			line.Issue = lang.Get(ctx, "Artwork is required. Remove this configuration and add it again with the file.")
+			line.Issue = texts.Get(ctx, "Artwork is required. Remove this configuration and add it again with the file.")
 		}
 		tariff, ok := rates[offer.TaxClassID]
 		if !ok {
@@ -485,7 +485,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		amount, valid := tariff.CheckedLine(price.UnitCents, item.Quantity)
 		if !unitValid || !valid {
 			if line.Issue == "" {
-				line.Issue = lang.Get(ctx, "The line total exceeds the supported limit.")
+				line.Issue = texts.Get(ctx, "The line total exceeds the supported limit.")
 			}
 			quote.Lines = append(quote.Lines, line)
 			continue
@@ -520,7 +520,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 			quote.CouponCode = &coupon.Code
 		}
 		if errors.Is(err, coupons.ErrUnavailable) {
-			quote.CouponError = lang.Get(ctx, "This coupon is unavailable. Replace it or remove it.")
+			quote.CouponError = texts.Get(ctx, "This coupon is unavailable. Replace it or remove it.")
 		} else if err != nil {
 			return quote, err
 		} else {
@@ -577,7 +577,7 @@ func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tarif
 			}
 			available := math.MaxInt64 - next
 			if line.Gross > available || line.printFee.Gross > available-line.Gross {
-				line.Issue = lang.Get(ctx, "The total exceeds the supported limit.")
+				line.Issue = texts.Get(ctx, "The total exceeds the supported limit.")
 				valid = false
 				break
 			}
@@ -588,7 +588,7 @@ func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tarif
 				name = line.groupName
 			} else if saving > 0 {
 				if saving > math.MaxInt64-discount {
-					line.Issue = lang.Get(ctx, "The discount exceeds the supported limit.")
+					line.Issue = texts.Get(ctx, "The discount exceeds the supported limit.")
 					valid = false
 					break
 				}
@@ -602,7 +602,7 @@ func (q *Quote) validateGroups(ctx context.Context, rates map[int64]fiscal.Tarif
 		}
 		for _, line := range lines {
 			if line.Issue == "" {
-				line.Issue = lang.Get(ctx, "Configuration excluded from the total. Check the other variants.")
+				line.Issue = texts.Get(ctx, "Configuration excluded from the total. Check the other variants.")
 			}
 		}
 	}

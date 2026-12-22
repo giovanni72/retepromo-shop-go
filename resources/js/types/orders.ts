@@ -11,7 +11,7 @@ type Method = {
     bank?: BankDetails;
 };
 export type OrderSnapshot = {
-    locale?: 'it' | 'en';
+    locale?: import('../composables/storeLanguage').StoreLocale;
     group_name?: string;
     checkout_details?: { contact?: Record<string, string> };
     currency: string;

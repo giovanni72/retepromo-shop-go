@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { translator } from '@/composables/translator';
 import messages from '../../../resources/translations/ui/configurator.json';
 import { computed } from 'vue';
@@ -27,7 +28,12 @@ const emit = defineEmits<{
     activate: [id: number];
 }>();
 
-const t = translator(() => props.locale, messages).text;
+const page = usePage();
+const t = translator(
+    () => props.locale,
+    messages,
+    () => page.props.phrases?.configurator,
+).text;
 const sizes = computed(() => [...(props.sizeAxis.values ?? [])].sort((a, b) => compareValues(a, b, props.locale)));
 const rows = computed(() => {
     const byColor = new Map<number, Map<number, QuoteVariant>>();

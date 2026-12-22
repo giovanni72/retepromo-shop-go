@@ -18,7 +18,11 @@ function interpolate(template: string, values: Parameters) {
     );
 }
 
-export function translator<A extends Dictionary>(locale: () => StoreLocale, area?: A) {
+export function translator<A extends Dictionary>(
+    locale: () => StoreLocale,
+    area?: A,
+    overrides?: () => Record<string, string> | null | undefined,
+) {
     const base = () => (locale() === 'en' ? 'en' : 'it');
     const shared: Dictionary = common;
     function line(key: string) {
@@ -30,7 +34,7 @@ export function translator<A extends Dictionary>(locale: () => StoreLocale, area
     function text(key: Keys<A, Phrase> | Keys<typeof common, string>, values?: Parameters): string;
     function text(key: string, values: Parameters | string = {}): string {
         if (typeof values === 'string') return locale() === 'en' ? values : key;
-        const custom = extra[locale()]?.[key];
+        const custom = overrides?.()?.[key] ?? extra[locale()]?.[key];
         if (typeof custom === 'string') return interpolate(custom, values);
         const entry = line(key);
         if (typeof entry === 'object') {
@@ -41,7 +45,7 @@ export function translator<A extends Dictionary>(locale: () => StoreLocale, area
     }
 
     function choice(key: Keys<A, Plural> | Keys<typeof common, Plural>, count: number, values: Parameters = {}) {
-        const custom = extra[locale()]?.[key];
+        const custom = overrides?.()?.[key] ?? extra[locale()]?.[key];
         if (typeof custom === 'string') return interpolate(custom, values);
         const entry = line(key);
         const forms = typeof entry === 'object' && typeof entry[base()] === 'object' ? entry[base()] : undefined;

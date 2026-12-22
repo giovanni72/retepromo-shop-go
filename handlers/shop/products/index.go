@@ -1,6 +1,7 @@
 package products
 
 import (
+	texts "app/resources/translations"
 	"net/url"
 	"slices"
 	"strconv"
@@ -12,7 +13,7 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 
 	"app/support/cart"
@@ -124,13 +125,13 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 		return web.Fail(err)
 	}
 	if fixed == storefront.Search {
-		head.Merge(r, head.Head{Title: lang.Get(r, "Results for ") + input.Search})
+		head.Merge(r, head.Head{Title: texts.Get(r, "Results for ") + input.Search})
 	} else {
 		if meta.Title == "" {
 			meta.Title = name
 		}
 		if meta.Title == "" {
-			meta.Title = lang.Get(r, "Products")
+			meta.Title = texts.Get(r, "Products")
 		}
 		if meta.Description == "" {
 			if fixed == storefront.Brand && listing.SelectedBrand != nil {

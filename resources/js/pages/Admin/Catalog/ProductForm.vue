@@ -48,7 +48,11 @@ import {
 } from '../../../types/catalog';
 
 const tr = useInterfaceLanguage(messagesIT);
+import { codes, languageNames } from '../../../composables/storeLanguage';
+const additional = codes.filter((c) => c !== 'it' && c !== 'en');
 type EditorInput = Translation & {
+    translations?: Record<string, Translation>;
+
     promotion?: {
         enabled: boolean;
         mode: string;
@@ -105,6 +109,7 @@ const props = defineProps<{
     publicUrl: string;
     gallery: string[];
     english: Translation;
+    translations: Record<string, Translation>;
     csrfToken: string;
     section: string;
     stale?: boolean;
@@ -180,6 +185,14 @@ function productData() {
             seo_description: props.product.seo_description,
         },
         english: { ...props.english },
+        translations: Object.fromEntries(
+            additional.map((code) => [
+                code,
+                props.translations[code]
+                    ? { ...props.translations[code] }
+                    : { name: '', description: '', seo_title: '', seo_description: '' },
+            ]),
+        ) as Record<string, Translation>,
         attributes: (props.attributes ?? []).map((row) => ({ ...row })),
         related: [...(props.related ?? [])],
         related_mode: props.product.related_mode || 'none',
@@ -221,6 +234,7 @@ function productData() {
             seo_description: draft.seo_description,
         },
         english: draft.english ?? saved.english,
+        translations: { ...saved.translations, ...draft.translations },
         attributes: draft.attributes ?? [],
         related: props.editorRelated ?? [],
         related_mode: draft.related_mode ?? saved.related_mode,
@@ -342,6 +356,7 @@ const tabs = computed<TabItem[]>(() =>
         .filter(({ id }) => id !== 'delete' || (allowed('products.delete') && editing))
         .map((section) => ({
             ...section,
+            label: section.id === 'english' ? tr('Traduzioni', 'Translations') : section.label,
             count:
                 section.id === 'variants' && hasOptions.value
                     ? form.variants.filter((row) => !row.remove).length
@@ -1193,6 +1208,13 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         />
                     </template>
                     <template #panel-english>
+                        <Card v-for="code in additional" :key="code" :title="languageNames[code]" icon="box">
+                            <ProductCopy
+                                v-model="form.translations[code]!"
+                                :prefix="'translations.' + code + '.'"
+                                :errors="errors"
+                            />
+                        </Card>
                         <Card :title="tr('English translation')" icon="box">
                             <ProductCopy v-model="form.english" prefix="english." :errors="errors" />
                         </Card>

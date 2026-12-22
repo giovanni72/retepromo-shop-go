@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"fmt"
 	"net/http"
@@ -145,6 +146,8 @@ func ShopOptions() laravel.Options {
 		props["siteIcon"] = branding.Favicon
 		props["storeStyle"] = identity.Style()
 		props["storeLocale"] = storefront.Locale(r)
+		overrides := texts.From(r)
+		props["phrases"] = texts.Overrides{"shop": overrides["shop"], "configurator": overrides["configurator"]}
 		props["catalogNavigation"] = inertia.Lazy(func(ctx context.Context) (catalog.StoreNavigation, error) {
 			return catalog.LoadNavigation(ctx, storefront.Locale(r))
 		})
@@ -250,6 +253,11 @@ func AdminOptions() laravel.Options {
 	configureMiddleware := inertiaMiddleware[models.User](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
 		props["adminLocale"] = lang.Locale(r)
+		overrides, err := texts.Load(r, lang.Locale(r), "admin", "configurator")
+		if err != nil {
+			return nil, err
+		}
+		props["phrases"] = overrides
 		svc := services.From(r)
 		var brand storecontent.Branding
 		if svc.Network != nil {

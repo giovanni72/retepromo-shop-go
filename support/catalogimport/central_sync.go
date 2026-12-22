@@ -132,7 +132,7 @@ func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
 			return catalog.Invalid("variants", "Sincronizzazione annullata. Opzioni locali modificate.")
 		}
 		if opts.Translations {
-			local, e := extraTranslations(tx, current.ID)
+			local, e := catalog.ExtraTranslations(tx, current.ID)
 			if e != nil {
 				return e
 			}

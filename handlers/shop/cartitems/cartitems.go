@@ -1,13 +1,14 @@
 package cartitems
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"database/sql"
 	"errors"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 
 	"app/services"
@@ -72,7 +73,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Quantity < 1 || input.Quantity > catalog.MaxQuantity {
-		return web.Invalid("quantity", lang.Get(r, "Enter a valid quantity."))
+		return web.Invalid("quantity", texts.Get(r, "Enter a valid quantity."))
 	}
 	country, err := destination(r, input.Country)
 	if err != nil {
@@ -113,7 +114,7 @@ func Store(r *web.Request) *web.Response {
 				return current, countErr
 			}
 			if count >= cart.ItemLimit {
-				return current, catalog.Invalid("quantity", lang.Get(ctx, "The cart has reached its limit for distinct items."))
+				return current, catalog.Invalid("quantity", texts.Get(ctx, "The cart has reached its limit for distinct items."))
 			}
 			values["cart_id"], values["product_id"], values["variant_id"] = current.ID, input.ProductID, input.VariantID
 			err = items.Insert(ctx, values)
@@ -203,10 +204,10 @@ func change(r *web.Request, remove bool) *web.Response {
 			return err
 		}
 		if input.Revision == nil || *input.Revision != current.Revision {
-			return catalog.Invalid("revision", lang.Get(ctx, "The cart has changed. Reload it and try again."))
+			return catalog.Invalid("revision", texts.Get(ctx, "The cart has changed. Reload it and try again."))
 		}
 		if item.ConfigurationID != "" && !removeGroup && !canEditConfiguration {
-			return catalog.Invalid("configuration", lang.Get(ctx, "Configurator unavailable. You can remove the entire configuration."))
+			return catalog.Invalid("configuration", texts.Get(ctx, "Configurator unavailable. You can remove the entire configuration."))
 		}
 		if remove {
 			if removeGroup && item.ConfigurationID != "" {
@@ -250,7 +251,7 @@ func change(r *web.Request, remove bool) *web.Response {
 func destination(ctx context.Context, country string) (string, error) {
 	if country != "" {
 		if !fiscal.ValidCountry(country) {
-			return "", catalog.Invalid("country", lang.Get(ctx, "Select a valid country."))
+			return "", catalog.Invalid("country", texts.Get(ctx, "Select a valid country."))
 		}
 		return country, nil
 	}
@@ -260,7 +261,7 @@ func destination(ctx context.Context, country string) (string, error) {
 
 func cartError(ctx context.Context, err error) *web.Response {
 	if errors.Is(err, cart.ErrUnavailable) {
-		return web.Invalid("quantity", lang.Get(ctx, "This item is no longer available."))
+		return web.Invalid("quantity", texts.Get(ctx, "This item is no longer available."))
 	}
 	return web.Fail(err)
 }

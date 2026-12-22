@@ -11,7 +11,7 @@ import { useVersion } from './version';
 import type { PrintEntry, PrintCombination, PrintList, ListTarget } from './customizations';
 import { lostCombinations, lossWarning } from './customizations';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const props = defineProps<{
     tiers: PrintEntry[];
     tierVersion: string;

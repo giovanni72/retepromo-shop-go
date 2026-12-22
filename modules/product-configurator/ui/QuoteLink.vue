@@ -4,7 +4,7 @@ import messagesIT from '../../../resources/translations/ui/configurator.json';
 
 import Icon from '@/components/Icon.vue';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 </script>
 <template>
     <a

@@ -67,6 +67,7 @@ import (
 	"app/handlers/admin/storelanguages"
 	"app/handlers/admin/storepresentation"
 	"app/handlers/admin/storesettings"
+	"app/handlers/admin/translations"
 	"app/handlers/admin/updatechecks"
 	"app/handlers/admin/updaterequests"
 	"app/handlers/admin/updates"
@@ -220,6 +221,8 @@ func AdminEndpoints(route *routing.Router) {
 				Middleware(adminaccess.RequireAny(adminaccess.RegistrationWrite))
 			route.Get("/settings/regional", regionalsettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.regional")
 			route.Put("/settings/regional", regionalsettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/settings/translations", translations.Index).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead))
+			route.Put("/settings/translations", translations.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Get("/settings/storefront", storepresentation.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.storefront")
 			route.Put("/settings/storefront", storepresentation.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Put("/settings/storefront/languages", storelanguages.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))

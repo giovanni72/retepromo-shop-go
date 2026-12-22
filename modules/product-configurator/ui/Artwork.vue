@@ -6,7 +6,7 @@ import FormSelect from '@/components/FormSelect.vue';
 import FormSwitch from '@/components/FormSwitch.vue';
 import Card from '@/components/Card.vue';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 defineProps<{
     required: boolean;
     mockupEnabled?: boolean;

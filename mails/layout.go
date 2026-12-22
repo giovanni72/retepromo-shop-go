@@ -1,6 +1,7 @@
 package mails
 
 import (
+	texts "app/resources/translations"
 	"app/resources/translations/locales"
 	"bytes"
 	"context"
@@ -78,10 +79,10 @@ func (l Layout) render(ctx context.Context, c content) mail.Message {
 		Year                                                                              int
 	}{
 		Layout: l, content: c, Year: time.Now().Year(), LogoURL: attach("logo", l.Logo),
-		HelpTitle:    lang.Get(ctx, "Need help?"),
-		PrivacyLabel: lang.Get(ctx, "Privacy policy"),
-		SummaryTitle: lang.Get(ctx, "Order summary"),
-		CopyLabel:    lang.Get(ctx, "If the button doesn’t open, copy this address into your browser."),
+		HelpTitle:    mailText(ctx, "Need help?"),
+		PrivacyLabel: mailText(ctx, "Privacy policy"),
+		SummaryTitle: mailText(ctx, "Order summary"),
+		CopyLabel:    mailText(ctx, "If the button doesn’t open, copy this address into your browser."),
 	}
 	view.Locale = mailLocale(c.Locale)
 	if view.Title == "" {
@@ -151,13 +152,13 @@ func (l Layout) render(ctx context.Context, c content) mail.Message {
 
 func (l Layout) Action(ctx context.Context, locale, subject, intro, label, url, extra string) mail.Message {
 	text := strings.TrimSpace(intro+"\n\n"+url+"\n\n"+extra) + "\n"
-	return l.render(mailContext(ctx, locale), content{Locale: locale, Subject: subject, Intro: intro, Extra: extra, Text: text, Links: []link{{label, url}}, CopyURL: url})
+	return l.render(l.localizedContext(ctx, locale), content{Locale: locale, Subject: subject, Intro: intro, Extra: extra, Text: text, Links: []link{{label, url}}, CopyURL: url})
 }
 
 func (l Layout) order(ctx context.Context, c content, reference, detail, tracking string) mail.Message {
 	c.Order = true
 	locale := c.Locale
-	c.Category = lang.Get(ctx, "Order ") + reference
+	c.Category = mailText(ctx, "Order ") + reference
 	intro := c.Intro
 	if c.Summary != nil && c.Summary.Greeting != "" {
 		c.Greeting = c.Summary.Greeting
@@ -167,7 +168,7 @@ func (l Layout) order(ctx context.Context, c content, reference, detail, trackin
 	if c.Extra != "" {
 		c.Text += "\n\n" + c.Extra
 	}
-	for _, a := range []link{{lang.Get(ctx, "Track your shipment"), tracking}, {lang.Get(ctx, "Order details"), detail}} {
+	for _, a := range []link{{mailText(ctx, "Track your shipment"), tracking}, {mailText(ctx, "Order details"), detail}} {
 		if a.URL != "" {
 			c.Links = append(c.Links, a)
 			c.Text += "\n\n" + a.Label + ": " + a.URL
@@ -186,4 +187,14 @@ func mailLocale(locale string) string {
 
 func mailContext(ctx context.Context, locale string) context.Context {
 	return lang.WithLocale(ctx, mailLocale(locale))
+}
+
+func (l Layout) localizedContext(ctx context.Context, locale string) context.Context {
+	return texts.With(mailContext(ctx, locale), l.phrases)
+}
+func mailText(ctx context.Context, key string) string {
+	if v := texts.From(ctx)[lang.Locale(ctx)][key]; v != "" {
+		return v
+	}
+	return lang.Get(ctx, key)
 }

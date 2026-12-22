@@ -10,7 +10,13 @@ import type { Translation } from '../../types/catalog';
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ prefix: string; required?: boolean; errors: Record<string, string | undefined> }>();
 function fieldName(name: string) {
-    return props.prefix ? props.prefix.slice(0, -1) + '[' + name + ']' : name;
+    return props.prefix
+        ? props.prefix.slice(0, -1).replace('.', '[') +
+              (props.prefix.startsWith('translations.') ? ']' : '') +
+              '[' +
+              name +
+              ']'
+        : name;
 }
 const copy = defineModel<Translation>({ required: true });
 </script>

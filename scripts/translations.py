@@ -53,7 +53,7 @@ def catalogs(source):
 
 def check_handlers(messages):
     # Direct literal calls in HTTP handlers are the application translation boundary.
-    lookup = re.compile(r'\blang\.Get\(\s*[^,]+,\s*("(?:[^"\\]|\\.)*")')
+    lookup = re.compile(r'\b(?:lang\.Get|texts\.Get|mailText)\(\s*[^,]+,\s*("(?:[^"\\]|\\.)*")')
     for folder in ("bootstrap", "handlers", "support", "mails"):
         for path in (ROOT / folder).rglob("*.go"):
             if path.name.endswith("_test.go"):

@@ -7,7 +7,7 @@ import type { ConfiguratorData } from './productQuote';
 import PriceAmount from '@/components/PriceAmount.vue';
 import { useStoreMoney } from '@/composables/storeMoney';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const props = defineProps<{ catalog: ConfiguratorData }>();
 const { priceParts } = useStoreMoney();
 

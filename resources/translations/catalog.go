@@ -1,0 +1,148 @@
+package translations
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+
+	"app/resources/translations/locales"
+	"go.laravel.com/db"
+	"go.laravel.com/lang"
+)
+
+//go:embed ui/*.json login.json emails.json storefront.json
+var files embed.FS
+
+type Phrase struct {
+	Italian string `json:"it"`
+	English string `json:"en"`
+}
+type Catalog map[string]map[string]Phrase
+
+var Standard = sync.OnceValue(func() Catalog {
+	out := Catalog{}
+	for area, paths := range map[string][]string{
+		"shop":         {"ui/shop.json", "login.json"},
+		"configurator": {"ui/configurator.json"},
+		"admin":        {"ui/adminPanel.json", "ui/adminCatalog.json", "ui/adminOrders.json", "ui/adminCustomers.json", "ui/adminContent.json", "ui/adminSettings.json"},
+		"emails":       {"emails.json"},
+		"storefront":   {"storefront.json"},
+	} {
+		lines := map[string]Phrase{}
+		for _, path := range paths {
+			raw, err := files.ReadFile(path)
+			if err != nil {
+				panic(err)
+			}
+			var entries map[string]json.RawMessage
+			if err = json.Unmarshal(raw, &entries); err != nil {
+				panic(err)
+			}
+			for k, v := range entries {
+				switch k {
+				case "it", "en", "en-US", "it-IT", "__proto__", "constructor", "prototype":
+					continue
+				}
+				var p Phrase
+				if json.Unmarshal(v, &p.Italian) == nil {
+					p.English = k
+				} else if json.Unmarshal(v, &p) != nil {
+					continue
+				}
+				if p.Italian != "" && p.English != "" {
+					lines[k] = p
+				}
+			}
+		}
+		out[area] = lines
+	}
+	return out
+})
+
+func Additions(code string) (map[string]string, error) {
+	if !locales.Known(code) {
+		return nil, fmt.Errorf("lingua sconosciuta")
+	}
+	if code == "it" || code == "en" {
+		return map[string]string{}, nil
+	}
+	b, err := locales.Files.ReadFile(code + ".json")
+	if err != nil {
+		return nil, err
+	}
+	var d map[string]string
+	err = json.Unmarshal(b, &d)
+	return d, err
+}
+
+type Lines map[string]string
+type Edition struct {
+	Locale   string         `json:"locale"`
+	Area     string         `json:"area"`
+	Revision int64          `json:"revision"`
+	Phrases  db.JSON[Lines] `json:"-"`
+}
+
+func Current(ctx context.Context, locale string) ([]Edition, error) {
+	return db.Select[Edition](ctx, `SELECT DISTINCT ON(area) area,locale,revision,phrases FROM translation_revisions WHERE locale=? ORDER BY area,revision DESC`, locale)
+}
+
+type contextKey struct{}
+type Overrides map[string]Lines
+
+func With(ctx context.Context, values Overrides) context.Context {
+	return context.WithValue(ctx, contextKey{}, values)
+}
+func From(ctx context.Context) Overrides {
+	values, _ := ctx.Value(contextKey{}).(Overrides)
+	return values
+}
+func Load(ctx context.Context, locale string, areas ...string) (Overrides, error) {
+	out := Overrides{}
+	rows, err := Current(ctx, locale)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if slices.Contains(areas, r.Area) {
+			out[r.Area] = r.Phrases.V
+		}
+	}
+	return out, nil
+}
+
+var parameters = regexp.MustCompile(`:[a-zA-Z_][a-zA-Z_0-9]*|%([.][0-9]+)?[sdvfg%]|%`)
+
+func Valid(key, value string) bool {
+	if strings.TrimSpace(value) == "" || len(value) > 8192 || strings.ContainsAny(value, "\x00\r") || strings.Count(value, "\n") != strings.Count(key, "\n") {
+		return false
+	}
+	// Named parameters can move. Positional format specifiers must retain their order.
+	split := func(s string) ([]string, []string) {
+		var named, ordered []string
+		for _, p := range parameters.FindAllString(s, -1) {
+			if p[0] == ':' {
+				named = append(named, p)
+			} else {
+				ordered = append(ordered, p)
+			}
+		}
+		slices.Sort(named)
+		return named, ordered
+	}
+	a, b := split(key)
+	c, d := split(value)
+	return slices.Equal(a, c) && slices.Equal(b, d)
+}
+
+func Get(ctx context.Context, key string) string {
+	if v := From(ctx)["storefront"][key]; v != "" {
+		return v
+	}
+	return lang.Get(ctx, key)
+}

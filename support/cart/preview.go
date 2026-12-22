@@ -1,9 +1,9 @@
 package cart
 
 import (
+	texts "app/resources/translations"
 	"context"
 	"errors"
-	"go.laravel.com/lang"
 
 	"app/support/catalog"
 	"app/support/customergroups"
@@ -28,7 +28,7 @@ func (o Owner) PreviewUnit(ctx context.Context, group customergroups.Group, prod
 	}
 	price, valid := promo.Unit(unit, variantID, tier)
 	if _, ok := tariff.CheckedLine(price, addition); !valid || !ok {
-		return nil, catalog.Invalid("quantity", lang.Get(ctx, "The line total exceeds the supported limit."))
+		return nil, catalog.Invalid("quantity", texts.Get(ctx, "The line total exceeds the supported limit."))
 	}
 	if price == promo.Price(unit, variantID) {
 		return nil, nil

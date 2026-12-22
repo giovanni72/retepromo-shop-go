@@ -3,7 +3,7 @@ package mails
 import (
 	"context"
 	"fmt"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/mail"
 )
 
@@ -14,15 +14,15 @@ type ShopInvitation struct {
 }
 
 func (m ShopInvitation) Build(ctx context.Context) mail.Message {
-	ctx = mailContext(ctx, m.Locale)
-	subject := lang.Get(ctx, "Your store is ready for setup!")
-	intro := fmt.Sprintf(lang.Get(ctx, "We created your store %s. Choose your credentials and complete the initial configuration."), m.Name)
-	button := lang.Get(ctx, "Set up your store")
-	extra := lang.Get(ctx, "This personal link can be used once within 24 hours. If it expires, request another invitation.")
+	ctx = m.Layout.localizedContext(ctx, m.Locale)
+	subject := mailText(ctx, "Your store is ready for setup!")
+	intro := fmt.Sprintf(mailText(ctx, "We created your store %s. Choose your credentials and complete the initial configuration."), m.Name)
+	button := mailText(ctx, "Set up your store")
+	extra := mailText(ctx, "This personal link can be used once within 24 hours. If it expires, request another invitation.")
 	if m.Handover {
-		subject = lang.Get(ctx, "Your store is ready!")
-		intro = fmt.Sprintf(lang.Get(ctx, "We set up your store %s. Choose a personal password to access the admin panel."), m.Name)
-		button = lang.Get(ctx, "Set your password and sign in")
+		subject = mailText(ctx, "Your store is ready!")
+		intro = fmt.Sprintf(mailText(ctx, "We set up your store %s. Choose a personal password to access the admin panel."), m.Name)
+		button = mailText(ctx, "Set your password and sign in")
 	}
 	return m.Layout.Action(ctx, m.Locale, subject, intro, button, m.URL, extra)
 }

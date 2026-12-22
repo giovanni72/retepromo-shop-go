@@ -8,7 +8,7 @@ import FormSelect from '@/components/FormSelect.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
 import type { PrintAssignment, PrintCatalog } from '@/types/printAssignment';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const props = defineProps<{ catalog: PrintCatalog; selection: PrintAssignment | null; disabled: boolean }>();
 const emit = defineEmits<{ change: [value: PrintAssignment] }>();
 const current = computed(() => props.selection ?? props.catalog.assignment);

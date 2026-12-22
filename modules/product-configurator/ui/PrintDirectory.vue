@@ -20,7 +20,7 @@ import FormSelect from '@/components/FormSelect.vue';
 import FormInput from '@/components/FormInput.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const version = useVersion();
 const props = defineProps<{
     kind: Directory;

@@ -33,7 +33,11 @@ export function useStoreLanguage<A extends Dictionary = Record<never, never>>(ar
     );
     const primary = computed(() => policy.value.primary);
     const enabled = computed(() => ordered(policy.value));
-    const { text, choice } = translator(() => locale.value, area);
+    const { text, choice } = translator(
+        () => locale.value,
+        area,
+        () => page.props.phrases?.shop,
+    );
     const path = (value: string, language = locale.value) => {
         const local = withoutLanguage(value);
         const code = enabled.value.includes(language) ? language : primary.value;

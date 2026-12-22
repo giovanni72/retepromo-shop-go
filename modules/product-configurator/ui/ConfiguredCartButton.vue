@@ -10,7 +10,7 @@ import { useStoreLanguage } from '@/composables/storeLanguage';
 import DocumentDownload from '@/components/DocumentDownload.vue';
 import Button from '@/components/Button.vue';
 
-const tr = useInterfaceLanguage(messagesIT);
+const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const version = useVersion();
 
 const props = defineProps<{

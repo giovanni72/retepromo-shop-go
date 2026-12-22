@@ -1,6 +1,7 @@
 package cartitems
 
 import (
+	texts "app/resources/translations"
 	"app/support/cart"
 	"app/support/documents"
 	"app/support/fiscal"
@@ -8,7 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/web"
 )
 
@@ -60,8 +61,8 @@ func Document(r *web.Request) *web.Response {
 			return web.Abort(422)
 		}
 	}
-	d := documents.Lines(r, lang.Get(r, "Cart summary"), settings.Currency, quote.Lines, quote.Totals)
-	d.Notes = append(d.Notes, lang.Get(r, "Shipping and payment fees excluded."))
+	d := documents.Lines(r, texts.Get(r, "Cart summary"), settings.Currency, quote.Lines, quote.Totals)
+	d.Notes = append(d.Notes, texts.Get(r, "Shipping and payment fees excluded."))
 	documents.AddCoupon(&d, quote.Coupon, settings.PriceMode)
 	return documents.Download(r, d, "cart.pdf")
 }
