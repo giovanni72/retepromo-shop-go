@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import ButtonLink from '../../../components/ButtonLink.vue';
-import PageNav from '../../../components/PageNav.vue';
 import PageNotices from '../../../components/PageNotices.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 
@@ -44,16 +43,6 @@ const { t, locale } = useAdminLanguage();
             <ButtonLink v-if="canWrite && canReadMedia" :href="path + '/new'" icon="plus">
                 {{ t('Nuovo banner', 'New banner') }}
             </ButtonLink>
-        </template>
-        <template #nav>
-            <PageNav
-                :label="t('Contenuti della vetrina', 'Storefront content')"
-                :items="[
-                    { label: t('Popup e messaggi', 'Popups and messages'), href: '/admin/content/popups' },
-                    { label: t('Banner della home', 'Homepage banners'), href: '/admin/content/banners' },
-                    { label: t('Pagine del negozio', 'Store pages'), href: '/admin/content/pages' },
-                ]"
-            />
         </template>
     </PageHeader>
     <PageNotices :notice="notice" />

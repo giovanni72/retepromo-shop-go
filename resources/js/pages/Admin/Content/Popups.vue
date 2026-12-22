@@ -8,7 +8,6 @@ import { mediaRef, previewUrl } from '../../../types/media';
 import PageHeader from '../../../components/PageHeader.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import Alert from '../../../components/Alert.vue';
-import PageNav from '../../../components/PageNav.vue';
 import Card from '../../../components/Card.vue';
 import Button from '../../../components/Button.vue';
 import Badge from '../../../components/Badge.vue';
@@ -104,16 +103,6 @@ function remove() {
             <Button v-if="editing" variant="secondary" :disabled="form.processing" @click="done">{{
                 t('Torna alla lista', 'Back to list')
             }}</Button>
-        </template>
-        <template v-if="!editing" #nav>
-            <PageNav
-                :label="t('Contenuti della vetrina', 'Storefront content')"
-                :items="[
-                    { label: t('Popup e messaggi', 'Popups and messages'), href: '/admin/content/popups' },
-                    { label: t('Banner della home', 'Homepage banners'), href: '/admin/content/banners' },
-                    { label: t('Pagine del negozio', 'Store pages'), href: '/admin/content/pages' },
-                ]"
-            />
         </template>
     </PageHeader>
     <Card v-if="!editing">
