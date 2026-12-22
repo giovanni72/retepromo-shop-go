@@ -21,6 +21,7 @@ const t = translator(
     () => props.locale,
     messages,
     () => page.props.phrases?.configurator,
+    () => page.props.languageFallback,
 ).text;
 const maximum = computed(() => {
     if (props.stock == null) return 999999;

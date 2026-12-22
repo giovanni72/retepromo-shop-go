@@ -22,6 +22,7 @@ import (
 )
 
 type Services struct {
+	TranslationEditor  func(context.Context, string) int64
 	CustomerAccess     func(context.Context, string, string, bool) (adminaccess.CustomerAccess, bool)
 	CanPreview         func(context.Context, string) bool
 	CatalogAssigned    func() bool

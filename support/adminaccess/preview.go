@@ -48,6 +48,18 @@ func CanPreview(ctx context.Context, token string) bool {
 	return checkPanel(ctx, token, nil)
 }
 
+func TranslationEditor(ctx context.Context, token string) int64 {
+	var id int64
+	checkPanel(ctx, token, func(r *web.Request, user *models.User) bool {
+		role, err := Load(r, user)
+		if err == nil && role.Has(SettingsWrite) && role.Has(SettingsRead) {
+			id = user.ID
+		}
+		return id != 0
+	})
+	return id
+}
+
 func checkPanel(ctx context.Context, token string, authorize func(*web.Request, *models.User) bool) bool {
 	cfg := config.From(ctx).Session
 	if cfg.Driver != "database" || token == "" {

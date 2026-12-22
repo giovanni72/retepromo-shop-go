@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSSRApp, h, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
+import { mergeRows } from '../resources/js/composables/translationFiles.ts';
 import { translator } from '../resources/js/composables/translator.ts';
 import login from '../resources/translations/login.json' with { type: 'json' };
 
@@ -121,4 +122,35 @@ test('Contextual overrides do not cross areas and plural rules apply during SSR'
     assert.equal(translator(() => 'it', area).text('Active'), 'Attive');
     assert.equal(translator(() => 'fr').choice(':count products', 0), '0 produit');
     assert.equal(translator(() => 'de').choice(':count products', 2), '2 Produkte');
+});
+
+test('Regional fallback and protected imports keep local overrides and intentional resets', () => {
+    const t = translator(
+        () => 'pt-br',
+        shop,
+        () => ({ Cart: 'Sacola' }),
+        () => 'en',
+    );
+    assert.equal(t.text('Cart'), 'Sacola');
+    assert.equal(t.text('Password'), 'Password');
+    const catalog = {
+        one: { legacy: 'Active' },
+        two: { legacy: 'Active' },
+        three: { legacy: 'Active' },
+        four: { legacy: 'Active' },
+    };
+    const rows = [
+        { key: 'Active', value: 'Shared' },
+        { key: 'four', value: 'Specific' },
+    ];
+    const { result, skipped } = mergeRows(
+        rows,
+        catalog,
+        { one: 'Local', two: '' },
+        { one: 'Original' },
+        () => '',
+        true,
+    );
+    assert.equal(skipped, 2);
+    assert.deepEqual(result, { one: 'Local', two: '', three: 'Shared', four: 'Specific' });
 });

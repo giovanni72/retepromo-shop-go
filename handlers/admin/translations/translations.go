@@ -29,10 +29,14 @@ type filters struct {
 }
 
 type change struct {
-	Locale   string `json:"locale"`
-	Area     string `json:"area"`
-	Revision *int64 `json:"revision"`
-	Data     string `json:"payload"`
+	Reviewed     bool     `json:"reviewed"`
+	DraftVersion int64    `json:"draftVersion"`
+	Action       string   `json:"action"`
+	Selected     []string `json:"selected"`
+	Locale       string   `json:"locale"`
+	Area         string   `json:"area"`
+	Revision     *int64   `json:"revision"`
+	Data         string   `json:"payload"`
 }
 
 type entry struct {
@@ -121,6 +125,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	published := values
 	if f.Version > 0 {
 		row, err := q.WhereEq("revision", f.Version).First[texts.Edition](r)
 		if err != nil {
@@ -129,6 +134,22 @@ func Index(r *web.Request) *web.Response {
 		values = texts.Expand(f.Area, row.Phrases.V)
 	}
 	props := inertia.Props{"area": f.Area, "language": f.Locale, "catalog": standard[f.Area], "coverage": coverage, "additions": additions, "changes": values, "history": history, "revision": latest, "version": f.Version}
+	props["published"] = published
+	props["fallback"] = languages.Definitions()[f.Locale].Fallback
+	if languages.Enabled(f.Locale) && slices.Contains([]string{"shop", "storefront", "configurator"}, f.Area) {
+		props["previewURL"] = languages.Path(f.Locale, "/")
+	}
+	rows, err := db.Table("translation_drafts").WhereEq("actor", models.CurrentUser(r).ID).WhereEq("area", f.Area).WhereEq("locale", f.Locale).Get[draft](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(rows) > 0 {
+		props["draftVersion"] = rows[0].Version
+		props["draftBase"] = rows[0].Revision
+		if f.Version == 0 {
+			props["changes"] = rows[0].Phrases.V
+		}
+	}
 	props["languageNames"] = languages.Names(true, false)
 	if adminaccess.Current(r).Owner() {
 		props["definitions"] = languages.Definitions()
@@ -202,11 +223,15 @@ func Update(r *web.Request) *web.Response {
 		if latest != *input.Revision {
 			return catalog.Invalid("payload", "Traduzioni aggiornate da un altro utente. Ricarica la pagina.")
 		}
-		return revisions.Insert(ctx, db.Values{"actor": actor.ID, "area": input.Area, "locale": input.Locale, "revision": latest + 1, "phrases": db.NewJSON(values)})
+		return input.apply(ctx, actor.ID, values, latest)
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Traduzioni pubblicate.")
+	message := map[string]string{"draft": "Bozza salvata.", "discard": "Bozza eliminata.", "selected": "Selezione pubblicata."}[input.Action]
+	if message == "" {
+		message = "Traduzioni pubblicate."
+	}
+	inertia.Flash(r, "toast", message)
 	return web.Redirect("/admin/settings/translations?" + url.Values{"locale": {input.Locale}, "area": {input.Area}}.Encode())
 }

@@ -1186,9 +1186,11 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000148_dynamic_languages",
 		"2026_12_22_000149_translation_revisions",
 		"2026_12_22_000150_language_registry",
+		"2026_12_22_000151_translation_drafts",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TABLE translation_drafts;
 ALTER TABLE store_identity DROP COLUMN language_registry, ALTER COLUMN primary_locale TYPE varchar(2);
 DROP TABLE translation_revisions;
 ALTER TABLE store_identity DROP CONSTRAINT store_identity_primary_locale_enabled,DROP COLUMN language_order,DROP COLUMN published_languages,

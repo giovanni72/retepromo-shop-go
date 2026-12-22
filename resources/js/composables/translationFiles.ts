@@ -63,3 +63,26 @@ export function parseFile(source: string, locale: string, area: string, keys: st
     if (!rows.length) throw Error('empty');
     return rows;
 }
+
+export function mergeRows(
+    rows: TranslationRow[],
+    catalog: Record<string, { legacy?: string }>,
+    draft: Record<string, string>,
+    published: Record<string, string>,
+    standard: (key: string) => string,
+    protect: boolean,
+) {
+    const values = new Map(rows.map((row) => [row.key, row.value]));
+    const result = { ...draft };
+    let skipped = 0;
+    for (const [key, entry] of Object.entries(catalog)) {
+        const value = values.get(key) ?? values.get(entry.legacy ?? '');
+        if (value === undefined) continue;
+        if (protect && (published[key] || Object.hasOwn(draft, key))) {
+            skipped++;
+            continue;
+        }
+        result[key] = value === standard(key) ? '' : value;
+    }
+    return { result, skipped };
+}

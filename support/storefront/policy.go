@@ -86,6 +86,29 @@ func Policy(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if area := r.URL.Query().Get("translation_preview"); area != "" && r.Method == http.MethodGet {
+		_, local := shoplocale.Split(path)
+		if local != "/" && local != "/login" && local != "/cart" && local != "/products" && !(strings.HasPrefix(local, "/products/") && strings.Count(local, "/") == 2) {
+			return web.Abort(404).WithHeader("Cache-Control", "no-store")
+		}
+		check := services.From(r).TranslationEditor
+		if check == nil || (area != "shop" && area != "storefront" && area != "configurator") {
+			return web.Abort(404).WithHeader("Cache-Control", "no-store")
+		}
+		id := check(r.Context(), r.CookieValue(adminaccess.PreviewCookie))
+		if id == 0 {
+			return web.Abort(404).WithHeader("Cache-Control", "no-store")
+		}
+		rows, err := db.Table("translation_drafts").WhereEq("actor", id).WhereEq("area", area).WhereEq("locale", Locale(r)).Get[texts.Edition](r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if len(rows) == 0 {
+			return web.Abort(404).WithHeader("Cache-Control", "no-store")
+		}
+		overrides[area] = rows[0].Phrases.V
+		return AdminPolicy(r.WithContext(texts.With(r.Context(), overrides)), next).WithHeader("Referrer-Policy", "no-referrer")
+	}
 	r = r.WithContext(texts.With(r.Context(), overrides))
 	controls := Current(r)
 	if controls.MaintenanceEnabled && path != "/robots.txt" {

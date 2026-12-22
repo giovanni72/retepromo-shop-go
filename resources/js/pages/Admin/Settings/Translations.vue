@@ -9,16 +9,21 @@ import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useRegistry, type StoreLocale } from '../../../composables/storeLanguage';
 const { languageNames } = useRegistry();
-import { serialize, parseFile } from '../../../composables/translationFiles';
+import { serialize, parseFile, mergeRows } from '../../../composables/translationFiles';
 
 const props = defineProps<{
     definitions?: Record<string, { name: string; state: string; fallback: string; rtl: boolean; shop: boolean }>;
     registryVersion?: number;
+    draftVersion?: number;
+    draftBase?: number;
+    published: Record<string, string>;
+    fallback?: string;
+    previewURL?: string;
     area: string;
     language: StoreLocale;
     revision: number;
     version: number;
-    catalog: Record<string, { it: string; en: string; legacy?: string }>;
+    catalog: Record<string, { it: string; en: string; legacy?: string; sources?: string[] }>;
     additions: Record<string, string>;
     coverage: Record<string, [number, number]>;
     changes: Record<string, string>;
@@ -43,8 +48,30 @@ function url(language = props.language, area = props.area, version = 0) {
     return path + '?' + new URLSearchParams({ locale: language, area, version: String(version) });
 }
 const draft = ref({ ...props.changes });
-const form = useForm({ area: props.area, locale: props.language, revision: props.revision, payload: '' });
+const form = useForm({
+    area: props.area,
+    locale: props.language,
+    revision: props.revision,
+    payload: '',
+    draftVersion: props.draftVersion ?? 0,
+    action: '',
+    selected: [] as string[],
+    reviewed: false,
+});
 const error = ref('');
+const source = ref('');
+const protect = ref(true);
+const skipped = ref(0);
+const slug = ref('');
+const previewPage = ref(props.area === 'configurator' ? 'product' : 'login');
+const previewLink = computed(
+    () =>
+        props.previewURL?.replace(/\/$/, '') +
+        '/' +
+        (previewPage.value === 'product' ? 'products/' + encodeURIComponent(slug.value) : previewPage.value) +
+        '?translation_preview=' +
+        props.area,
+);
 const query = ref('');
 const filter = ref('all');
 const limit = ref(25);
@@ -54,30 +81,69 @@ function standard(k: string) {
     const p = props.catalog[k]!;
     return props.language === 'it' ? p.it : props.language === 'en' ? p.en : (props.additions[k] ?? '');
 }
+function original(k: string) {
+    return standard(k) || (props.fallback === 'en' ? props.catalog[k]!.en : props.catalog[k]!.it);
+}
+function changed(k: string) {
+    return (draft.value[k] || '') !== (props.published[k] || '');
+}
+const sources = computed(() => [...new Set(keys.value.flatMap((k) => props.catalog[k]!.sources ?? []))].sort());
+const scoped = computed(() =>
+    keys.value.filter((k) => !source.value || props.catalog[k]!.sources?.includes(source.value)),
+);
+const covered = computed(() => scoped.value.filter((k) => props.published[k] || standard(k)).length);
+const unsaved = computed(() => keys.value.some((k) => (draft.value[k] || '') !== (props.changes[k] || '')));
 function effective(k: string) {
-    return draft.value[k] || standard(k) || props.catalog[k]!.it;
+    return draft.value[k] || original(k);
 }
 const matches = computed(() =>
-    keys.value.filter((k) => {
+    scoped.value.filter((k) => {
+        if (filter.value === 'different' && !changed(k)) return false;
+        if (filter.value === 'unused' && props.catalog[k]!.sources?.length) return false;
+        if (filter.value === 'selected' && !form.selected.includes(k)) return false;
         if (filter.value === 'missing' && (draft.value[k] || standard(k))) return false;
         if (filter.value === 'custom' && !draft.value[k]) return false;
-        return [k, props.catalog[k]!.en, props.catalog[k]!.it, standard(k), draft.value[k]]
+        return [
+            k,
+            ...(props.catalog[k]!.sources ?? []),
+            props.catalog[k]!.en,
+            props.catalog[k]!.it,
+            standard(k),
+            draft.value[k],
+        ]
             .join(' ')
             .toLowerCase()
             .includes(query.value.toLowerCase().trim());
     }),
 );
 const rows = computed(() => keys.value.filter((k) => draft.value[k]).map((key) => ({ key, value: draft.value[key]! })));
-const dirty = computed(
-    () => props.version > 0 || keys.value.some((k) => (draft.value[k] || '') !== (props.changes[k] || '')),
-);
-watch([query, filter], () => (limit.value = 25));
+const dirty = computed(() => keys.value.some(changed));
+watch([query, filter, source], () => (limit.value = 25));
+function reset() {
+    if (confirm('Ripristinare tutto il dizionario in bozza?')) {
+        draft.value = {};
+        form.selected = [];
+    }
+}
 function leave(e: MouseEvent) {
-    if (dirty.value && !window.confirm(t('Abbandonare le modifiche non pubblicate?', 'Discard unpublished changes?')))
+    if (unsaved.value && !window.confirm(t('Abbandonare le modifiche non pubblicate?', 'Discard unpublished changes?')))
         e.preventDefault();
 }
-function save() {
-    form.payload = JSON.stringify(rows.value);
+function save(action: string) {
+    if (action === 'discard' && !confirm('Eliminare la bozza personale?')) return;
+    if (props.draftBase !== undefined && props.draftBase !== props.revision && action !== 'discard') {
+        if (!confirm('La versione pubblicata è cambiata. Hai confrontato tutte le differenze?')) return;
+        form.reviewed = true;
+    }
+    if (
+        props.version &&
+        props.draftVersion &&
+        action !== 'discard' &&
+        !confirm('Sostituire anche la bozza salvata con questa revisione?')
+    )
+        return;
+    form.action = action;
+    form.payload = JSON.stringify(action === 'discard' ? [] : rows.value);
     form.put(path, {
         preserveState: 'errors',
         preserveScroll: true,
@@ -90,7 +156,10 @@ function download(csv: boolean) {
     const data = serialize(
         props.language,
         props.area,
-        keys.value.map((key) => ({ key, value: draft.value[key] || standard(key) })),
+        (form.selected.length ? form.selected : matches.value).map((key) => ({
+            key,
+            value: draft.value[key] || standard(key),
+        })),
         csv,
     );
     const a = document.createElement('a');
@@ -108,16 +177,18 @@ async function load(e: Event) {
     try {
         if (file.size > 1048576) throw Error('size');
         const aliases = keys.value.map((k) => props.catalog[k]!.legacy).filter((k): k is string => !!k);
-        const values = new Map(
-            parseFile(await file.text(), props.language, props.area, [...keys.value, ...aliases]).map((row) => [
-                row.key,
-                row.value,
-            ]),
+        const imported = mergeRows(
+            parseFile(await file.text(), props.language, props.area, [...keys.value, ...aliases]),
+            props.catalog,
+            draft.value,
+            props.published,
+            standard,
+            protect.value,
         );
-        for (const k of keys.value) {
-            const value = values.get(k) ?? values.get(props.catalog[k]!.legacy ?? '');
-            if (value !== undefined) draft.value[k] = value === standard(k) ? '' : value;
-        }
+        draft.value = imported.result;
+        skipped.value = imported.skipped;
+        form.selected = [];
+        source.value = '';
         preview.value = true;
         filter.value = 'all';
         query.value = '';
@@ -187,10 +258,21 @@ async function load(e: Event) {
                 :placeholder="t('Cerca testo o chiave', 'Search by text or key')"
             />
             <select v-model="filter" class="rounded-lg border border-zinc-300 p-2" :aria-label="t('Stato', 'Status')">
+                <option value="different">Differenze</option>
+                <option value="unused">Senza riferimenti</option>
+                <option value="selected">Selezionate</option>
                 <option value="all">{{ t('Tutte', 'All') }}</option>
                 <option value="missing">{{ t('Mancanti', 'Missing') }}</option>
                 <option value="custom">{{ t('Personalizzate', 'Custom') }}</option>
             </select>
+            <select v-model="source" aria-label="Pagina o componente" class="max-w-full rounded-lg border p-2">
+                <option value="">Tutte le pagine</option>
+                <option v-for="file in sources" :key="file">{{ file }}</option>
+            </select>
+            <span>Pubblicate {{ covered }} / {{ scoped.length }}</span>
+            <label v-if="writable"
+                ><input v-model="protect" type="checkbox" /> Proteggi personalizzazioni all’importazione</label
+            >
             <Button size="sm" variant="secondary" @click="download(false)">↓ JSON</Button>
             <Button size="sm" variant="secondary" @click="download(true)">↓ CSV</Button>
             <label v-if="writable" class="cursor-pointer rounded-lg border border-zinc-300 px-3 py-2 focus-within:ring"
@@ -200,18 +282,70 @@ async function load(e: Event) {
         <div
             class="sticky top-0 z-10 my-3 flex flex-wrap items-center gap-3 border-y border-zinc-200 bg-white py-3 text-sm"
         >
+            <template v-if="writable">
+                <button class="underline" @click="form.selected = matches">Seleziona risultati</button>
+                <button v-if="form.selected.length" class="underline" @click="form.selected = []">Deseleziona</button>
+                <Button size="sm" variant="secondary" :disabled="form.processing" @click="save('draft')"
+                    >Salva bozza</Button
+                >
+                <button v-if="draftVersion" class="underline" @click="save('discard')">Elimina bozza</button>
+                <button
+                    v-if="form.selected.length"
+                    class="underline"
+                    @click="form.selected.forEach((k) => (draft[k] = ''))"
+                >
+                    Ripristina selezione
+                </button>
+                <button class="underline" @click="reset">Ripristina tutto</button>
+                <template v-if="previewURL && draftVersion && !version && !unsaved">
+                    <select v-model="previewPage" aria-label="Anteprima vetrina" class="rounded border p-2">
+                        <option value="">Home</option>
+                        <option value="login">Login</option>
+                        <option value="products">Prodotti</option>
+                        <option value="cart">Carrello</option>
+                        <option value="product">Scheda prodotto</option>
+                    </select>
+                    <input
+                        v-if="previewPage === 'product'"
+                        v-model.trim="slug"
+                        placeholder="Slug prodotto"
+                        aria-label="Slug prodotto"
+                        class="rounded border p-2"
+                    />
+                    <a
+                        v-if="previewPage !== 'product' || /^[a-zA-Z0-9_-]+$/.test(slug)"
+                        :href="previewLink"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="underline"
+                        >Apri anteprima</a
+                    >
+                </template>
+            </template>
             <span>{{ matches.length }} {{ t('voci', 'entries') }} · Rev. {{ version || revision }}</span>
             <Button variant="secondary" size="sm" @click="preview = !preview">{{
                 preview ? t('Modifica', 'Edit') : t('Anteprima', 'Preview')
             }}</Button>
-            <Button v-if="writable" :disabled="form.processing || !dirty" size="sm" @click="save">{{
-                t('Pubblica', 'Publish')
-            }}</Button>
+            <Button
+                v-if="writable"
+                :disabled="form.processing || !dirty"
+                size="sm"
+                @click="save(form.selected.length ? 'selected' : 'publish')"
+                >{{
+                    form.selected.length
+                        ? 'Pubblica selezione (' + form.selected.length + ')'
+                        : t('Pubblica', 'Publish')
+                }}</Button
+            >
             <span v-if="dirty" class="text-amber-800">{{ t('Bozza non pubblicata', 'Unpublished draft') }}</span>
+            <p v-if="skipped" role="status">Personalizzazioni conservate · {{ skipped }}</p>
             <p v-if="error || form.errors.payload" class="w-full text-red-700" role="alert">
                 {{ error || form.errors.payload }}
             </p>
         </div>
+        <p v-if="draftBase !== undefined && draftBase !== revision" role="alert" class="text-amber-800">
+            Bozza basata sulla revisione {{ draftBase }}. Controlla le differenze prima di proseguire.
+        </p>
         <p class="text-sm text-zinc-600">
             {{
                 t(
@@ -226,6 +360,12 @@ async function load(e: Event) {
             class="grid gap-3 border-b border-zinc-100 py-4 text-sm md:grid-cols-2"
         >
             <div class="min-w-0 break-words">
+                <label v-if="writable"><input v-model="form.selected" :value="k" type="checkbox" /> Seleziona</label>
+                <p v-if="changed(k)" class="rounded bg-amber-50 p-2">Pubblicato · {{ published[k] || original(k) }}</p>
+                <details v-if="catalog[k]!.sources?.length">
+                    <summary class="cursor-pointer text-xs">Riferimenti</summary>
+                    {{ catalog[k]!.sources?.join(', ') }}
+                </details>
                 <div class="mb-1 text-xs text-zinc-500">{{ k }} {{ catalog[k]!.legacy }}</div>
                 {{ catalog[k]!.it }}
                 <span v-if="!standard(k) && !draft[k]" class="ml-1 rounded bg-amber-100 px-2 text-xs text-amber-900">{{
@@ -240,7 +380,7 @@ async function load(e: Event) {
                     v-model="draft[k]"
                     :aria-label="k"
                     :lang="language"
-                    :placeholder="standard(k) || catalog[k]!.it"
+                    :placeholder="original(k)"
                     rows="2"
                     class="w-full rounded-lg border border-zinc-300 p-2"
                 />

@@ -37,6 +37,9 @@ func BindPreview(adminContext func(context.Context) context.Context, shop contex
 	services.From(shop).CustomerAccess = func(ctx context.Context, token, grant string, start bool) (adminaccess.CustomerAccess, bool) {
 		return adminaccess.CheckCustomerAccess(adminContext(ctx), token, grant, start)
 	}
+	services.From(shop).TranslationEditor = func(ctx context.Context, token string) int64 {
+		return adminaccess.TranslationEditor(adminContext(ctx), token)
+	}
 	services.From(shop).CanPreview = func(ctx context.Context, token string) bool {
 		return adminaccess.CanPreview(adminContext(ctx), token)
 	}

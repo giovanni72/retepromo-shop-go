@@ -33,6 +33,7 @@ const t = translator(
     () => props.locale,
     messages,
     () => page.props.phrases?.configurator,
+    () => page.props.languageFallback,
 ).text;
 const sizes = computed(() => [...(props.sizeAxis.values ?? [])].sort((a, b) => compareValues(a, b, props.locale)));
 const rows = computed(() => {

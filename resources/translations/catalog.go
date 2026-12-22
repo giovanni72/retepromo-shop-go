@@ -15,19 +15,28 @@ import (
 	"go.laravel.com/lang"
 )
 
-//go:embed ui/*.json login.json emails.json storefront.json
+//go:embed ui-references.txt ui/*.json login.json emails.json storefront.json
 var files embed.FS
 
 type Phrase struct {
-	ID      string `json:"id,omitempty"`
-	Legacy  string `json:"legacy,omitempty"`
-	Italian string `json:"it"`
-	English string `json:"en"`
+	Sources []string `json:"sources,omitempty"`
+	ID      string   `json:"id,omitempty"`
+	Legacy  string   `json:"legacy,omitempty"`
+	Italian string   `json:"it"`
+	English string   `json:"en"`
 }
 type Catalog map[string]map[string]Phrase
 
 var Standard = sync.OnceValue(func() Catalog {
 	out := Catalog{}
+	raw, err := files.ReadFile("ui-references.txt")
+	if err != nil {
+		panic(err)
+	}
+	var sources map[string][]string
+	if err = json.Unmarshal(raw, &sources); err != nil {
+		panic(err)
+	}
 	for area, paths := range map[string][]string{
 		"shop":         {"ui/shop.json", "login.json"},
 		"configurator": {"ui/configurator.json"},
@@ -61,6 +70,7 @@ var Standard = sync.OnceValue(func() Catalog {
 						p.Legacy = k
 						k = p.ID
 					}
+					p.Sources = sources[k]
 					lines[k] = p
 				}
 			}

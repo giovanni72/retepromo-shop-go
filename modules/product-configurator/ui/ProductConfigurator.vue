@@ -53,6 +53,7 @@ const t = translator(
     () => props.locale,
     messages,
     () => page.props.phrases?.configurator,
+    () => page.props.languageFallback,
 ).text;
 const { priceParts } = useStoreMoney();
 function optionPrice(net: number | string, gross: number | string) {

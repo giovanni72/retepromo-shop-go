@@ -82,10 +82,36 @@ def check_ui(source):
                 raise ValueError(f"{path}: testo o parametri non validi: {key}")
 
 
+def references(check):
+    from collections import defaultdict
+    literals = re.compile(r"""(?<![a-zA-Z])(['"])([^"'\n]{2,500})\1""")
+    refs = defaultdict(set)
+    for folder in ("resources/js", "handlers", "support", "mails", "modules"):
+        for path in sorted((ROOT / folder).rglob("*")):
+            if path.suffix not in (".go", ".vue", ".ts", ".html") or path.name.endswith("_test.go"):
+                continue
+            for _, literal in literals.findall(path.read_text(encoding="utf8")):
+                refs[literal].add(str(path.relative_to(ROOT)))
+    source = ROOT / "resources/translations"
+    index = {}
+    for path in [*sorted((source / "ui").glob("*.json")), *(source / name for name in ("login.json", "emails.json", "storefront.json"))]:
+        for key, entry in json.loads(path.read_text(encoding="utf8")).items():
+            identity = entry.get("id", key) if isinstance(entry, dict) else key
+            if refs.get(key):
+                index[identity] = sorted(refs[key])
+    target = source / "ui-references.txt"
+    data = json.dumps(index, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    if not target.exists() or target.read_text(encoding="utf8") != data:
+        if check:
+            raise SystemExit("Indice pagine non aggiornato. Eseguire npm run translations")
+        target.write_text(data, encoding="utf8")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    references(args.check)
     messages = catalogs(ROOT / "resources/translations")
     check_ui(ROOT / "resources/translations/ui")
     check_handlers(messages["it"])
