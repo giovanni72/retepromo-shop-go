@@ -136,5 +136,5 @@ func RedirectAfterAccountAccess(r *web.Request) *web.Response {
 		}
 		return web.Redirect(shoplocale.For(r).Path(shoplocale.Current(r), destination))
 	}
-	return auth.RedirectIntendedRoute(shoplocale.RouteName(r, "dashboard"))
+	return auth.RedirectIntendedRoute(shoplocale.RouteName(r, "dashboard"), shoplocale.RouteParams(r)...)
 }

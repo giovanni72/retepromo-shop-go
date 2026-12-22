@@ -293,7 +293,11 @@ func SaveProductContent(ctx context.Context, id int64, english *Translation, gal
 }
 
 func SaveTranslation(ctx context.Context, id int64, code string, translation *Translation) error {
-	if !shoplocale.Known(code) || code == "it" {
+	languages, loadErr := shoplocale.Load(ctx)
+	if loadErr != nil {
+		return loadErr
+	}
+	if !languages.Available(code) || code == "it" {
 		return Invalid("locale", "Lingua non disponibile.")
 	}
 	if translation != nil {

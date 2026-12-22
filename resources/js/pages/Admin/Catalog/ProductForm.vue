@@ -48,7 +48,8 @@ import {
 } from '../../../types/catalog';
 
 const tr = useInterfaceLanguage(messagesIT);
-import { codes, languageNames } from '../../../composables/storeLanguage';
+import { useRegistry } from '../../../composables/storeLanguage';
+const { languageNames, codes } = useRegistry();
 const additional = codes.filter((c) => c !== 'it' && c !== 'en');
 type EditorInput = Translation & {
     translations?: Record<string, Translation>;

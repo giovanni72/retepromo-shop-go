@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { languageNames, codes } from '../../../composables/storeLanguage';
+import { useRegistry } from '../../../composables/storeLanguage';
+const { languageNames, codes } = useRegistry();
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminSettings.json';
 

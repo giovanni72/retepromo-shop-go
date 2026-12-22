@@ -28,6 +28,7 @@ import (
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/customerrecords"
+	"app/support/shoplocale"
 	"app/support/storecontent"
 	"app/support/storefront"
 )
@@ -152,6 +153,10 @@ func ShopOptions() laravel.Options {
 			return catalog.LoadNavigation(ctx, storefront.Locale(r))
 		})
 		props["storeLanguages"] = identity.Languages
+		props["languageNames"] = identity.Languages.Names(false, true)
+		d := identity.Languages.Definitions()[storefront.Locale(r)]
+		props["languageRTL"] = d.RTL
+		props["languageFallback"] = d.Fallback
 		props["storeContact"] = map[string]string{"legalName": identity.LegalName, "email": identity.ContactEmail, "phone": identity.Phone,
 			"address": identity.Address, "postalCode": identity.PostalCode, "city": identity.City, "region": identity.Region, "country": identity.Country}
 		props["contentNavigation"] = navigation
@@ -282,6 +287,11 @@ func AdminOptions() laravel.Options {
 		props["storeBranding"] = brand
 		props["siteIcon"] = brand.Favicon
 		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {
+			languages, err := shoplocale.Load(r)
+			if err != nil {
+				return nil, err
+			}
+			props["languageNames"] = languages.Names(false, false)
 			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}
 			props["centralCatalogEnabled"] = svc.CentralEnabled()
 			props["koalaEnabled"] = svc.Koala.ModuleEnabled()

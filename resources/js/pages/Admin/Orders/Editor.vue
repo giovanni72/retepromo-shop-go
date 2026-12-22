@@ -54,7 +54,8 @@ type Details = {
     price_mode: 'inclusive' | 'exclusive';
     locale?: StoreLocale;
 };
-import { languageNames, type StoreLocale } from '../../../composables/storeLanguage';
+import { useRegistry, type StoreLocale } from '../../../composables/storeLanguage';
+const { languageNames } = useRegistry();
 type Method = { id: number; name: string; kind: string; active: boolean; countries: string[] | null };
 
 const { money, currency } = useStoreMoney();

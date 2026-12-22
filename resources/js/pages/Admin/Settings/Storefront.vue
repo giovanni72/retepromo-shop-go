@@ -13,13 +13,8 @@ import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import {
-    codes,
-    languageNames,
-    ordered,
-    type StoreLocale,
-    type StoreLanguages,
-} from '../../../composables/storeLanguage';
+import { useRegistry, ordered, type StoreLocale, type StoreLanguages } from '../../../composables/storeLanguage';
+const { languageNames, codes } = useRegistry();
 import { computed } from 'vue';
 
 const tr = useInterfaceLanguage(messagesIT);

@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import LanguageRegistry from '../../../components/LanguageRegistry.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import { languageNames, type StoreLocale } from '../../../composables/storeLanguage';
+import { useRegistry, type StoreLocale } from '../../../composables/storeLanguage';
+const { languageNames } = useRegistry();
 import { serialize, parseFile } from '../../../composables/translationFiles';
 
 const props = defineProps<{
+    definitions?: Record<string, { name: string; state: string; fallback: string; rtl: boolean; shop: boolean }>;
+    registryVersion?: number;
     area: string;
     language: StoreLocale;
     revision: number;
@@ -142,6 +146,11 @@ async function load(e: Event) {
             }}</Link></template
         >
     </PageHeader>
+    <LanguageRegistry
+        v-if="definitions && registryVersion !== undefined"
+        :definitions="definitions"
+        :version="registryVersion"
+    />
     <nav class="flex flex-wrap gap-2">
         <Link
             v-for="(label, code) in languageNames"

@@ -3,7 +3,8 @@ import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import RichContent from '../../../components/RichContent.vue';
-import { languageNames, useStoreLanguage, type StoreLocale } from '../../../composables/storeLanguage';
+import { useRegistry, useStoreLanguage, type StoreLocale } from '../../../composables/storeLanguage';
+const { languageNames } = useRegistry();
 const props = defineProps<{
     slug: string;
     name: string;

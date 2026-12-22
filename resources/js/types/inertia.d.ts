@@ -48,6 +48,9 @@ declare module '@inertiajs/core' {
             storeBranding?: { logo: string; favicon: string; logo_photo?: PhotoPresentation };
             storeBuildVersion?: string;
             storeLocale?: StoreLocale;
+            languageNames?: Record<string, string>;
+            languageRTL?: boolean;
+            languageFallback?: string;
             phrases?: Record<string, Record<string, string> | null>;
             storeLanguages?: StoreLanguages;
             storeStyle?: { theme_id: string; palette: string; typography: string; density: string };

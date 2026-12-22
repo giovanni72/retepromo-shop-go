@@ -71,6 +71,7 @@ func Shop(route *routing.Router, _ *config.Config) {
 	for _, code := range shoplocale.Codes() {
 		surfaces = append(surfaces, route.Prefix("/"+code).Name(code+"."))
 	}
+	surfaces = append(surfaces, route.Prefix("/l/{language}").Where("language", shoplocale.Dynamic).Name("regional."))
 	for _, surface := range surfaces {
 		surface.Middleware(web.MiddlewareFunc(storefront.Localized)).Group(shopPublicRoutes)
 	}

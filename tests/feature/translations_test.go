@@ -71,3 +71,37 @@ func TestAdditionalProductTranslation(t *testing.T) {
 	shop.Get("/fr/products?q=bleu").AssertProp("products.data.0.name", "Sac bleu")
 	shop.Get("/products/borsa-fr").AssertProp("product.name", "borsa-fr")
 }
+
+func TestLanguageRegistryRegional(t *testing.T) {
+	shop := tests.New(t)
+	client := tests.AdminOnSharedDatabase(t, shop)
+	admin := client.ActingAs(new(client.Create(factories.User.State(factories.Admin))))
+	path := "/admin/settings/translations"
+	d := map[string]any{"name": "Português", "fallback": "en", "state": "available", "shop": true}
+	save := func(code string, v int) map[string]any {
+		return map[string]any{"version": v, "definitions": map[string]any{code: d}}
+	}
+	admin.PutJSON(path+"/registry", save("it", 0)).AssertUnprocessable()
+	admin.PutJSON(path+"/registry", save("pt-br", 0)).AssertRedirect(path)
+	languages := map[string]any{"order": "it,pt-br", "primary": "it", "italian": true, "revision": 1}
+	admin.PutJSON(presentationPath+"/languages", languages).AssertUnprocessable()
+	d["state"] = "active"
+	admin.PutJSON(path+"/registry", save("pt-br", 0)).AssertUnprocessable()
+	admin.PutJSON(path+"/registry", save("pt-br", 1)).AssertRedirect(path)
+	languages["revision"] = 2
+	admin.PutJSON(presentationPath+"/languages", languages).AssertRedirect(presentationPath)
+	admin.Get(path + "?locale=pt-br").AssertOK()
+	shop.Get("/l/pt-br/login").AssertProp("storeLocale", "pt-br").AssertProp("languageFallback", "en")
+	shop.Get("/l/xx/login").AssertNotFound()
+	d["state"] = "suspended"
+	admin.PutJSON(path+"/registry", save("pt-br", 3)).AssertRedirect(path)
+	shop.Get("/l/pt-br/login").AssertProp("storeLocale", "pt-br")
+	languages["order"] = "it"
+	languages["revision"] = 4
+	admin.PutJSON(presentationPath+"/languages", languages).AssertRedirect(presentationPath)
+	languages["order"] = "it,pt-br"
+	languages["revision"] = 5
+	admin.PutJSON(presentationPath+"/languages", languages).AssertUnprocessable()
+	shop.WithoutRedirects().Get("/l/pt-br/login").AssertRedirect("/login")
+	shop.Get("/l/en/login").AssertNotFound()
+}

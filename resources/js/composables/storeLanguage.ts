@@ -3,8 +3,12 @@ import { computed } from 'vue';
 import { translator, type Dictionary } from './translator';
 
 import registry from '../../translations/locales/registry.json';
-export const languageNames = registry;
-export type StoreLocale = keyof typeof registry;
+export type StoreLocale = string;
+export function useRegistry() {
+    const page = usePage();
+    const languageNames: Record<string, string> = { ...registry, ...page.props.languageNames };
+    return { languageNames, codes: Object.keys(languageNames) };
+}
 export type StoreLanguages = {
     primary: StoreLocale;
     italian: boolean;
@@ -12,14 +16,15 @@ export type StoreLanguages = {
     revision: number;
     order?: string;
 };
-export const codes = Object.keys(registry) as StoreLocale[];
+
 export function ordered(l: StoreLanguages) {
     const order = (l.order ?? '').split(',');
     return [...new Set([...order, 'it', 'en'])].filter(
-        (c): c is StoreLocale => Object.hasOwn(registry, c) && (c === 'it' ? l.italian : c === 'en' ? l.english : true),
+        (c): c is StoreLocale =>
+            /^[a-z]{2}(-[a-z]{2})?$/.test(c) && (c === 'it' ? l.italian : c === 'en' ? l.english : true),
     );
 }
-const prefix = new RegExp('^/(' + codes.join('|') + ')(?=/|[?#]|$)');
+const prefix = new RegExp('^/(' + Object.keys(registry).join('|') + '|l/[a-z]{2}(?:-[a-z]{2})?)(?=/|[?#]|$)');
 export function withoutLanguage(path: string) {
     const local = path.replace(prefix, '');
     return local.startsWith('/') ? local : '/' + local;
@@ -37,12 +42,13 @@ export function useStoreLanguage<A extends Dictionary = Record<never, never>>(ar
         () => locale.value,
         area,
         () => page.props.phrases?.shop,
+        () => page.props.languageFallback,
     );
     const path = (value: string, language = locale.value) => {
         const local = withoutLanguage(value);
         const code = enabled.value.includes(language) ? language : primary.value;
         if (code === primary.value) return local;
-        return '/' + code + local.replace(/^\/(?=[?#]|$)/, '');
+        return (Object.hasOwn(registry, code) ? '/' : '/l/') + code + local.replace(/^\/(?=[?#]|$)/, '');
     };
     const bannerPath = (href: string) => {
         const base = withoutLanguage(href).split(/[?#]/, 1)[0]!;

@@ -15,7 +15,8 @@ import MiniCart from '../components/cart/MiniCart.vue';
 import Toaster from '../components/Toaster.vue';
 import Icon from '../components/Icon.vue';
 import NavLink from '../components/NavLink.vue';
-import { languageNames, useStoreLanguage, withoutLanguage } from '../composables/storeLanguage';
+import { useRegistry, useStoreLanguage, withoutLanguage } from '../composables/storeLanguage';
+const { languageNames } = useRegistry();
 import type { CatalogFilters, PageInfo } from '../types/catalog';
 import type { NavItem } from '../types/navigation';
 
@@ -107,6 +108,7 @@ watch(
 <template>
     <div
         :lang="locale"
+        :dir="page.props.languageRTL ? 'rtl' : 'ltr'"
         :data-theme="style?.theme_id"
         :data-palette="style?.palette"
         :data-typography="style?.typography"

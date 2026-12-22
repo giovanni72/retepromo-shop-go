@@ -13,9 +13,9 @@ import (
 
 type localeKey struct{}
 
-// Codes is the platform allowlist. Only these prefixes are registered by the router.
+// Codes returns the built-in short prefixes.
 func Codes() []string        { return locales.Codes() }
-func Known(code string) bool { return locales.Known(code) }
+func Known(code string) bool { return locales.Known(code) || Dynamic(code) }
 func Base(code string) string {
 	if code == "en" {
 		return "en"
@@ -24,6 +24,7 @@ func Base(code string) string {
 }
 
 type Languages struct {
+	Registry       string `json:"-" db:"language_registry"`
 	Order          string `json:"order" db:"language_order"`
 	Published      string `json:"-" db:"published_languages"`
 	Primary        string `json:"primary" db:"primary_locale"`
@@ -66,6 +67,12 @@ func (l Languages) Ordered() []string {
 }
 
 func Split(path string) (prefix, local string) {
+	if strings.HasPrefix(path, "/l/") {
+		code, rest, _ := strings.Cut(path[3:], "/")
+		if Dynamic(code) || code == "{language}" {
+			return code, "/" + rest
+		}
+	}
 	for _, code := range Codes() {
 		segment := "/" + code
 		if path == segment {
@@ -86,7 +93,11 @@ type requestLanguage struct {
 func With(ctx context.Context, languages Languages, path string) context.Context {
 	prefix, _ := Split(path)
 	code := languages.Locale(prefix)
-	return context.WithValue(lang.WithLocale(ctx, code), localeKey{}, requestLanguage{languages: languages, code: code})
+	fallback := code
+	if Dynamic(code) {
+		fallback = languages.Definitions()[code].Fallback
+	}
+	return context.WithValue(lang.WithLocale(ctx, fallback), localeKey{}, requestLanguage{languages: languages, code: code})
 }
 
 func For(ctx context.Context) Languages {
@@ -101,7 +112,7 @@ func Load(ctx context.Context) (Languages, error) {
 		return state.languages, nil
 	}
 	return db.Table("store_identity").WhereEq("id", 1).
-		Select("language_order", "published_languages", "primary_locale", "italian_enabled", "english_enabled", "italian_prefix_published", "english_prefix_published", "locale_revision").
+		Select("language_registry", "language_order", "published_languages", "primary_locale", "italian_enabled", "english_enabled", "italian_prefix_published", "english_prefix_published", "locale_revision").
 		First[Languages](ctx)
 }
 
@@ -121,6 +132,9 @@ func (l Languages) Path(locale, path string) string {
 			base = ""
 		}
 		base = "/" + code + base
+		if Dynamic(code) {
+			base = "/l" + base
+		}
 	}
 	if found {
 		base += "?" + tail
@@ -129,19 +143,28 @@ func (l Languages) Path(locale, path string) string {
 }
 
 func Text(ctx context.Context, italian, english string) string {
-	if Current(ctx) == "en" {
+	if code := Current(ctx); code == "en" || Dynamic(code) && For(ctx).Definitions()[code].Fallback == "en" {
 		return english
 	}
 	return italian
 }
 
 func Redirect(r *web.Request, name string, params ...any) *web.Response {
-	return web.RedirectRoute(RouteName(r, name), params...)
+	return web.RedirectRoute(RouteName(r, name), RouteParams(r, params...)...)
 }
 
+func RouteParams(ctx context.Context, params ...any) []any {
+	if code := Current(ctx); Dynamic(code) && code != For(ctx).Primary {
+		return append(params, "language", code)
+	}
+	return params
+}
 func RouteName(ctx context.Context, name string) string {
 	locale := Current(ctx)
 	if locale != For(ctx).Primary {
+		if Dynamic(locale) {
+			return "regional." + name
+		}
 		return locale + "." + name
 	}
 	return name

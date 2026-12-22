@@ -24,8 +24,9 @@ export function translator<A extends Dictionary>(
     locale: () => StoreLocale,
     area?: A,
     overrides?: () => Record<string, string> | null | undefined,
+    fallbackLanguage?: () => string | undefined,
 ) {
-    const base = () => (locale() === 'en' ? 'en' : 'it');
+    const base = () => (locale() === 'en' || fallbackLanguage?.() === 'en' ? 'en' : 'it');
     const shared: Dictionary = common;
     function line(key: string) {
         if (area && Object.hasOwn(area, key)) return area[key];
@@ -35,7 +36,7 @@ export function translator<A extends Dictionary>(
     function text(italian: string, english: string): string;
     function text(key: Keys<A, Phrase> | Keys<typeof common, string>, values?: Parameters): string;
     function text(key: string, values: Parameters | string = {}): string {
-        if (typeof values === 'string') return locale() === 'en' ? values : key;
+        if (typeof values === 'string') return base() === 'en' ? values : key;
         const entry = line(key);
         const id = typeof entry === 'object' && 'id' in entry && entry.id ? entry.id : key;
         const custom = overrides?.()?.[id] ?? extra[locale()]?.[id];

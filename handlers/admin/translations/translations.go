@@ -14,11 +14,11 @@ import (
 
 	"app/models"
 	texts "app/resources/translations"
-	"app/resources/translations/locales"
 	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/operationlog"
+	"app/support/shoplocale"
 )
 
 type filters struct {
@@ -75,7 +75,11 @@ func Index(r *web.Request) *web.Response {
 		f.Area = "shop"
 	}
 	allowed := areas(r)
-	if !locales.Known(f.Locale) || !slices.Contains(allowed, f.Area) || f.Version < 0 {
+	languages, err := shoplocale.Load(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !languages.Available(f.Locale) || !slices.Contains(allowed, f.Area) || f.Version < 0 {
 		return web.Abort(404)
 	}
 	standard := texts.Standard()
@@ -83,7 +87,10 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	additions, err := texts.Additions(f.Locale)
+	additions := map[string]string{}
+	if !shoplocale.Dynamic(f.Locale) {
+		additions, err = texts.Additions(f.Locale)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -122,6 +129,11 @@ func Index(r *web.Request) *web.Response {
 		values = texts.Expand(f.Area, row.Phrases.V)
 	}
 	props := inertia.Props{"area": f.Area, "language": f.Locale, "catalog": standard[f.Area], "coverage": coverage, "additions": additions, "changes": values, "history": history, "revision": latest, "version": f.Version}
+	props["languageNames"] = languages.Names(true, false)
+	if adminaccess.Current(r).Owner() {
+		props["definitions"] = languages.Definitions()
+		props["registryVersion"] = languages.LocaleRevision
+	}
 	if adminaccess.Current(r).Has(adminaccess.ProductsRead) && f.Locale != "it" {
 		missing := db.Table("catalog_products AS p").WhereRaw("NOT EXISTS (SELECT 1 FROM catalog_products_translations t WHERE t.entity_id=p.id AND t.locale=? AND t.name<>'' AND (p.description='' OR t.description<>''))", f.Locale)
 		count, err := missing.Count(r)
@@ -148,7 +160,11 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !locales.Known(input.Locale) || !slices.Contains(areas(r), input.Area) {
+	languages, err := shoplocale.Load(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !languages.Available(input.Locale) || !slices.Contains(areas(r), input.Area) {
 		return web.Abort(403)
 	}
 	if input.Revision == nil || *input.Revision < 0 || len(input.Data) > 1<<20 {

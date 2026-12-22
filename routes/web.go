@@ -222,6 +222,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/settings/regional", regionalsettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.regional")
 			route.Put("/settings/regional", regionalsettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Get("/settings/translations", translations.Index).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead))
+			route.Put("/settings/translations/registry", translations.Registry{}.Update).Middleware(owner)
 			route.Put("/settings/translations", translations.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Get("/settings/storefront", storepresentation.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.storefront")
 			route.Put("/settings/storefront", storepresentation.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))

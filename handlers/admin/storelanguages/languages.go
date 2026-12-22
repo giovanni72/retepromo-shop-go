@@ -40,6 +40,15 @@ func Update(r *web.Request) *web.Response {
 }
 
 func Save(ctx context.Context, input Input) error {
+	current, err := shoplocale.Load(ctx)
+	if err != nil {
+		return err
+	}
+	for _, code := range input.Ordered() {
+		if !current.Selectable(code) && (!current.Enabled(code) || input.Primary == code && current.Primary != code) {
+			return catalog.Invalid("primary", "Lingua non disponibile.")
+		}
+	}
 	if input.Order != "" {
 		seen := map[string]bool{}
 		for _, code := range strings.Split(input.Order, ",") {
