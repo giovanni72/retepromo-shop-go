@@ -72,6 +72,19 @@ type Settings = {
         fiscal_revision: number;
         expected_currency: string;
     };
+    order_rules?: {
+        revision: number;
+        mockup_production: boolean;
+        mockup_shipping: boolean;
+        manual_approval: boolean;
+        bank_production: boolean;
+        online_production: boolean;
+        cod_production: boolean;
+        bank_shipping: boolean;
+        cod_shipping: boolean;
+        tracking_required: boolean;
+        allow_override: boolean;
+    };
     checkout?: { revision: number; guest_enabled: boolean };
     destinations?: { fiscal_revision: number; countries: string[] | null };
     module_install?: { mode: string; revision: number };
@@ -108,7 +121,12 @@ const sectors = [
         fields: ['presentation', 'languages', 'configurator', 'artwork_required', 'mockup_enabled', 'quantity_layout'],
     },
     { id: 'taxes', label: 'Fiscalità', visible: !!props.current.taxes, fields: ['taxes'] },
-    { id: 'checkout', label: 'Checkout', visible: !!props.current.destinations, fields: ['checkout', 'destinations'] },
+    {
+        id: 'checkout',
+        label: 'Checkout',
+        visible: !!props.current.destinations,
+        fields: ['order_rules', 'checkout', 'destinations'],
+    },
     { id: 'modules', label: 'Moduli', visible: !!props.current.module_install, fields: ['module_install'] },
 ];
 const fieldErrors = Object.keys(props.issues ?? {});
@@ -161,6 +179,7 @@ async function submitSettings(event: SubmitEvent) {
     if (form.reportValidity()) form.submit();
 }
 
+const orderRules = ref(draft.order_rules ? { ...draft.order_rules } : undefined);
 const guestEnabled = ref(draft.checkout?.guest_enabled ?? false);
 const destinations = ref([...(draft.destinations?.countries ?? [])]);
 const countries = countryOptions(props.countries);
@@ -647,6 +666,79 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             />
                         </fieldset>
                     </Card>
+                    <Card
+                        v-if="orderRules"
+                        title="Gestione ordini"
+                        icon="cart"
+                        description="La produzione parte dagli stati contrassegnati come produzione. La preparazione della bozza resta libera. Per spedire un ordine online serve sempre il pagamento confermato."
+                    >
+                        <fieldset :disabled="!allowGeneral || stale" class="grid gap-1">
+                            <input type="hidden" name="order_rules[revision]" :value="orderRules.revision" />
+                            <FormSwitch
+                                v-model="orderRules.mockup_production"
+                                name="order_rules[mockup_production]"
+                                value="true"
+                                label="Richiedi conferma mockup prima della produzione"
+                            />
+                            <FormSwitch
+                                v-model="orderRules.mockup_shipping"
+                                name="order_rules[mockup_shipping]"
+                                value="true"
+                                label="Richiedi conferma mockup prima della spedizione"
+                            />
+                            <FormSwitch
+                                v-model="orderRules.manual_approval"
+                                name="order_rules[manual_approval]"
+                                value="true"
+                                label="Consenti di registrare una conferma esterna del mockup"
+                            />
+                            <FormSwitch
+                                v-model="orderRules.bank_production"
+                                name="order_rules[bank_production]"
+                                value="true"
+                                label="Bonifico incassato prima della produzione"
+                            />
+                            <FormSwitch
+                                v-model="orderRules.online_production"
+                                name="order_rules[online_production]"
+                                value="true"
+                                label="Pagamento online confermato prima della produzione"
+                            />
+                            <FormSwitch
+                                v-model="orderRules.cod_production"
+                                name="order_rules[cod_production]"
+                                value="true"
+                                label="Contrassegno incassato prima della produzione"
+                            />
+                            <FormSwitch
+                                v-model="orderRules.bank_shipping"
+                                name="order_rules[bank_shipping]"
+                                value="true"
+                                label="Bonifico incassato prima della spedizione"
+                            />
+                            <FormSwitch
+                                v-model="orderRules.cod_shipping"
+                                name="order_rules[cod_shipping]"
+                                value="true"
+                                label="Contrassegno incassato prima della spedizione"
+                            />
+                            <FormSwitch
+                                v-model="orderRules.tracking_required"
+                                name="order_rules[tracking_required]"
+                                value="true"
+                                label="Richiedi codice di tracking per spedire"
+                            />
+                            <FormSwitch
+                                v-model="orderRules.allow_override"
+                                name="order_rules[allow_override]"
+                                value="true"
+                                label="Consenti al titolare deroghe motivate per produzione e spedizione"
+                            />
+                            <p v-if="error('order_rules.revision')" class="text-red-700">
+                                {{ error('order_rules.revision') }}
+                            </p>
+                        </fieldset></Card
+                    >
                     <Card v-if="draft.destinations" title="Paesi abilitati agli ordini" icon="layers">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4">
                             <input

@@ -32,6 +32,8 @@ func Index(r *web.Request) *web.Response {
 }
 
 type settingsInput struct {
+	Production      bool   `json:"production"`
+	LockEdits       bool   `json:"lock_edits"`
 	Description     string `json:"description" db:"description"`
 	Disabled        bool   `json:"disabled" db:"disabled"`
 	Hidden          bool   `json:"hidden" db:"hidden"`
@@ -112,8 +114,8 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 	for key, value := range map[string]string{"body_it": input.BodyIt, "body_en": input.BodyEn} {
 		catalog.CheckText(&invalid, key, value, 3000, false, true)
 	}
-	if input.Hidden && input.Notify || input.Disabled && input.IsDefault {
-		invalid.Add("options", "Uno stato interno non può inviare email e uno stato disattivato non può essere predefinito.")
+	if input.Hidden && input.Notify || (input.Disabled || input.Production) && input.IsDefault {
+		invalid.Add("options", "Uno stato interno non può inviare email e uno stato disattivato o di produzione non può essere predefinito.")
 	}
 	if len(invalid) > 0 {
 		return 0, &web.InputError{Fields: invalid}
@@ -125,6 +127,8 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 		}
 		values := db.Values{"name_it": input.NameIT, "name_en": input.NameEN, "color": input.Color, "sort_order": input.SortOrder}
 		if input.Options {
+			values["production"] = input.Production
+			values["lock_edits"] = input.LockEdits
 			values["description"] = input.Description
 			values["disabled"] = input.Disabled
 			values["hidden"] = input.Hidden
@@ -158,10 +162,10 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 			return 0, err
 		}
 		if input.Options {
-			if current.Role != checkout.StatusCustom && (input.Disabled || input.Hidden) || current.Role != checkout.StatusCustom && !current.Manual() && (input.IsDefault || input.Notify) {
+			if current.Role != checkout.StatusCustom && (input.Disabled || input.Hidden || input.Production) || current.Role != checkout.StatusCustom && !current.Manual() && (input.IsDefault || input.Notify) {
 				return 0, catalog.Invalid("options", "Questa opzione non è disponibile per lo stato di sistema.")
 			}
-			if input.Disabled {
+			if input.Disabled || input.Production {
 				used, err := checkout.Methods.WhereEq("initial_status_id", id).Exists(ctx)
 				if err != nil {
 					return 0, err

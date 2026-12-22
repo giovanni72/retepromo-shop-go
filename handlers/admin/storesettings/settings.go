@@ -43,6 +43,7 @@ type checkoutAccess struct {
 }
 
 type settingsForm struct {
+	OrderRules          *checkout.OrderRules            `json:"order_rules,omitempty"`
 	Checkout            *checkoutAccess                 `json:"checkout,omitempty"`
 	ConfiguratorVersion string                          `json:"configurator_version,omitempty"`
 	QuantityLayout      string                          `json:"quantity_layout,omitempty"`
@@ -113,7 +114,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func (input settingsForm) save(r *web.Request) error {
-	general := input.Checkout != nil || input.changesConfigurator() || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
+	general := input.OrderRules != nil || input.Checkout != nil || input.changesConfigurator() || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
 		input.Languages != nil || input.Destinations != nil || input.ModuleInstall != nil
 	if !general && input.Taxes == nil {
 		return catalog.Invalid("settings", "Scegli le impostazioni da salvare.")
@@ -156,6 +157,22 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 	if input.Destinations != nil {
 		if err := current.CheckRevision(input.Destinations.FiscalRevision); err != nil {
 			return inSection("destinations", err)
+		}
+	}
+	if input.OrderRules != nil {
+		currentRules, err := checkout.SettingsTable.LockForUpdate().Find[checkout.Settings](ctx, 1)
+		if err != nil {
+			return err
+		}
+		rules := *input.OrderRules
+		if rules.Revision != currentRules.OrderRules.V.Revision {
+			return catalog.Invalid("order_rules.revision", "Le regole sono cambiate. Ricarica le impostazioni.")
+		}
+		if rules != currentRules.OrderRules.V {
+			rules.Revision++
+			if _, err := checkout.SettingsTable.WhereEq("id", 1).Update(ctx, db.Values{"order_rules": db.NewJSON(rules)}); err != nil {
+				return err
+			}
 		}
 	}
 	if input.Identity != nil {
@@ -252,6 +269,7 @@ func render(r *web.Request, pending settingsForm, issues validation.Errors) *web
 	}
 	// Draft values can only be returned for sections the caller could edit.
 	if !role.Has(adminaccess.SettingsWrite) {
+		pending.OrderRules = nil
 		pending.Checkout = nil
 		pending.MockupEnabled = nil
 		pending.QuantityLayout, pending.ArtworkRequired, pending.ConfiguratorVersion = "", nil, ""
@@ -293,6 +311,7 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 		if err != nil {
 			return nil, err
 		}
+		current.OrderRules = &cs.OrderRules.V
 		registration, err := customerregistration.LoadSettings(ctx)
 		if err != nil {
 			return nil, err

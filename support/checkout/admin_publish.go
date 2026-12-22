@@ -204,6 +204,9 @@ func previousOrder(ctx context.Context, draft AdminDraft, lock bool) (Order, err
 	if !order.Revisable() || order.CommercialRevision != draft.BaseRevision {
 		return Order{}, catalog.Invalid("review", "L’ordine è cambiato o non è più modificabile. Apri una nuova bozza dall’ordine.")
 	}
+	if err := order.checkEditable(ctx); err != nil {
+		return Order{}, err
+	}
 	return order, nil
 }
 

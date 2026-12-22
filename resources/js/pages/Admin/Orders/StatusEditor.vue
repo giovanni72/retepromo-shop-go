@@ -21,6 +21,8 @@ const props = defineProps<{
     status: OrderStatus;
     form: Pick<
         OrderStatus,
+        | 'production'
+        | 'lock_edits'
         | 'description'
         | 'disabled'
         | 'hidden'
@@ -152,6 +154,14 @@ const canDelete = !props.status.is_default && !systemStatus && !props.references
                         maxlength="500"
                         :error="error('description')"
                     />
+                    <label v-if="!systemStatus"
+                        ><FormCheckbox name="production" value="true" :checked="form.production" /> Avvia produzione e
+                        applica le regole del negozio</label
+                    >
+                    <label
+                        ><FormCheckbox name="lock_edits" value="true" :checked="form.lock_edits" /> Blocca modifiche
+                        commerciali</label
+                    >
                     <label v-if="!systemStatus"
                         ><FormCheckbox name="disabled" value="true" :checked="form.disabled" /> Disattiva per i nuovi
                         cambi di stato</label

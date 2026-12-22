@@ -64,6 +64,8 @@ type Entry = Pick<
 };
 
 const props = defineProps<{
+    bankShipping: boolean;
+    canOverride: boolean;
     mockupEnabled: boolean;
     orders: Page<Entry>;
     filters: Filters;
@@ -155,6 +157,7 @@ const dialog = ref<HTMLDialogElement>();
 const selected = ref<Entry>();
 const quick = useForm({
     quick: true,
+    override: false,
     status_id: '',
     comment: '',
     notify: false,
@@ -187,7 +190,10 @@ function choices(o: Entry) {
         if (s.role === 'shipped')
             return (
                 o.fulfillment_status === 'preparing' &&
-                (o.payment_status === 'paid' || o.payment_kind === 'cash_on_delivery' || o.gross_cents === '0')
+                (o.payment_status === 'paid' ||
+                    o.payment_kind === 'cash_on_delivery' ||
+                    (o.payment_kind === 'bank_transfer' && (!props.bankShipping || props.canOverride)) ||
+                    o.gross_cents === '0')
             );
         return (
             early &&
@@ -452,6 +458,7 @@ function submitQuick() {
                 @update:model-value="
                     quick.status_id = $event ?? '';
                     quick.confirm = false;
+                    quick.override = false;
                     quick.notify = false;
                     quick.include_comment = false;
                     quick.clearErrors();
@@ -475,8 +482,12 @@ function submitQuick() {
                 :label="operation === 'cancel' ? 'Motivo annullamento' : 'Commento interno'"
                 maxlength="1000"
             />
+            <label v-if="canOverride && (operation === 'shipment' || target?.production)"
+                ><FormCheckbox v-model="quick.override" /> Deroga alle regole del negozio · motiva nel commento
+                interno</label
+            >
             <label v-if="target?.notify"><FormCheckbox v-model="quick.notify" /> Notifica il cliente via email</label>
-            <label v-if="quick.notify && quick.comment"
+            <label v-if="quick.notify && quick.comment && !quick.override"
                 ><FormCheckbox v-model="quick.include_comment" /> Includi il commento nell’email</label
             >
             <label v-if="operation"

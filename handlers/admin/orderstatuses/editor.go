@@ -92,7 +92,12 @@ func render(r *web.Request, id int64, draft *settingsInput, issues validation.Er
 			if err != nil {
 				return nil, err
 			}
-			form = settingsInput{Description: status.Description, Disabled: status.Disabled, Hidden: status.Hidden, IsDefault: status.IsDefault, Notify: status.Notify, SubjectIt: status.SubjectIt, SubjectEn: status.SubjectEn, BodyIt: status.BodyIt, BodyEn: status.BodyEn, Icon: status.Icon, ShowSummary: status.ShowSummary, ShowTracking: status.ShowTracking, NameIT: status.NameIT, NameEN: status.NameEN, Color: status.Color, SortOrder: status.SortOrder,
+			form = settingsInput{
+				Production: status.Production,
+				LockEdits:  status.LockEdits, Description: status.Description, Disabled: status.Disabled, Hidden: status.Hidden, IsDefault: status.IsDefault, Notify: status.Notify,
+				SubjectIt: status.SubjectIt, SubjectEn: status.SubjectEn, BodyIt: status.BodyIt, BodyEn: status.BodyEn,
+				Icon: status.Icon, ShowSummary: status.ShowSummary, ShowTracking: status.ShowTracking,
+				NameIT: status.NameIT, NameEN: status.NameEN, Color: status.Color, SortOrder: status.SortOrder,
 				Revision: &status.Revision, PaymentRevision: &revisions.Payment}
 		}
 		if draft != nil {

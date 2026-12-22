@@ -7,13 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"app/mails"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/mails"
+	"app/support/adminaccess"
 	"app/support/catalog"
 )
 
@@ -31,6 +32,8 @@ const (
 )
 
 type OrderStatus struct {
+	Production   bool   `json:"production"`
+	LockEdits    bool   `json:"lock_edits"`
 	Description  string `json:"description" db:"description"`
 	Disabled     bool   `json:"disabled" db:"disabled"`
 	Hidden       bool   `json:"hidden" db:"hidden"`
@@ -128,6 +131,7 @@ func (order Order) checkRevisions(status, commercial *int64) error {
 }
 
 type StatusChange struct {
+	Override       bool   `json:"override"`
 	Comment        string `json:"comment"`
 	Notify         bool   `json:"notify"`
 	IncludeComment bool   `json:"include_comment"`
@@ -140,6 +144,9 @@ func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercia
 		return &web.InputError{Fields: invalid}
 	}
 	return retryOrderWrite(ctx, func(ctx context.Context) error {
+		if _, err := adminaccess.CheckActor(ctx, adminaccess.OrdersStatus); err != nil {
+			return err
+		}
 		order, err := Orders.LockForUpdate().Find[Order](ctx, id)
 		if err != nil {
 			return err
@@ -166,8 +173,17 @@ func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercia
 		if order.DisplayStatusID == target.ID {
 			return catalog.Invalid("status_id", "Seleziona uno stato diverso.")
 		}
+		if target.Production {
+			if err := order.checkWork(ctx, false, change.Override, change.Comment); err != nil {
+				return err
+			}
+			if change.Override {
+				change.Comment = "Deroga produzione · " + change.Comment
+				change.IncludeComment = false
+			}
+		}
 		values := db.Values{}
-		preparing := target.Role == StatusPreparing && order.FulfillmentStatus == "pending"
+		preparing := (target.Role == StatusPreparing || target.Production) && order.FulfillmentStatus == "pending"
 		if preparing {
 			if order.PaymentStatus == StatusRefunded {
 				return catalog.Invalid("status_id", "L’ordine non può essere messo in preparazione.")
@@ -212,7 +228,7 @@ func insertOrder(ctx context.Context, values db.Values, payment Option, adminID 
 	if err != nil {
 		return 0, err
 	}
-	if !target.Manual() {
+	if !target.Manual() || target.Production {
 		return 0, catalog.Invalid("review", "Lo stato iniziale del metodo di pagamento non è disponibile.")
 	}
 	values["display_status_id"] = target.ID

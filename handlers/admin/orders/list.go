@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/services"
+	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/checkout"
 	"app/support/regional"
@@ -93,12 +94,11 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	savedSize := r.CookieValue(orderPageSizeCookie)
-	if services.From(r).ConfiguratorViews() != nil {
-		filters.mockupEnabled, err = checkout.SettingsTable.WhereEq("id", 1).Value[bool](db.Writer(r), "mockup_enabled")
-		if err != nil {
-			return web.Fail(err)
-		}
+	settings, err := checkout.LoadSettings(db.Writer(r))
+	if err != nil {
+		return web.Fail(err)
 	}
+	filters.mockupEnabled = services.From(r).ConfiguratorViews() != nil && settings.MockupEnabled
 	if !filters.mockupEnabled {
 		filters.Mockup = ""
 	}
@@ -115,7 +115,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	response := inertia.Render("Admin/Orders/Index", inertia.Props{
-		"mockupEnabled": filters.mockupEnabled, "orders": page.Appends(filters.query()), "filters": filters, "filterIssues": issues,
+		"bankShipping": settings.OrderRules.V.BankShipping, "canOverride": settings.OrderRules.V.AllowOverride && adminaccess.Current(r).Owner(), "mockupEnabled": filters.mockupEnabled, "orders": page.Appends(filters.query()), "filters": filters, "filterIssues": issues,
 		"pageSizes": orderPageSizes, "statuses": statuses, "csrfToken": r.Session().Token(),
 	})
 	if len(issues) > 0 {

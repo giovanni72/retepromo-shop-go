@@ -80,6 +80,9 @@ func OpenAdminDraft(ctx context.Context, adminID, orderID int64) (int64, error) 
 			if !order.Revisable() {
 				return 0, catalog.Invalid("review", "Puoi modificare solo ordini con pagamento offline, ancora da pagare e da evadere.")
 			}
+			if err := order.checkEditable(ctx); err != nil {
+				return 0, err
+			}
 			details, err = detailsFromOrder(ctx, order, settings.PriceMode)
 			if err != nil {
 				return 0, err

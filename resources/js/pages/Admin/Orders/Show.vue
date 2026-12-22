@@ -78,6 +78,9 @@ type StockMovement = {
 };
 const modulePage = usePage();
 const props = defineProps<{
+    manualApproval: boolean;
+    bankShipping: boolean;
+    canOverride: boolean;
     mockup: Mockup | null;
     artworks: {
         id: number;
@@ -152,6 +155,7 @@ const labels = {
     note: 'Nota interna',
 };
 const form = useForm({
+    override: false,
     action: restoredAction,
     request_key: props.orderForms?.failed === 'event' ? props.orderForms.event_key : '',
     tracking: oldInput('event', 'tracking') ?? (restoredAction === 'tracking' ? props.order.tracking_code : ''),
@@ -172,6 +176,7 @@ const note = useForm({
 let lastSubmittedNote = note.request_key ? note.body.trim() : '';
 let lastFulfillmentRequest = form.request_key ? fulfillmentRequest() : '';
 const progress = useForm({
+    override: false,
     comment: oldInput('progress', 'comment') ?? '',
     notify: false,
     include_comment: false,
@@ -184,12 +189,14 @@ watch(
     () => {
         progress.notify = false;
         progress.include_comment = false;
+        progress.override = false;
     },
 );
 watch(
     () => form.action,
     (action) => {
         form.confirm = false;
+        form.override = false;
         form.tracking = action === 'tracking' ? props.order.tracking_code : '';
         form.tracking_carrier = action === 'tracking' ? props.order.tracking_carrier : '';
         form.tracking_url = action === 'tracking' ? props.order.tracking_url : '';
@@ -278,7 +285,11 @@ const actions = computed(() => {
     if (
         order.fulfillment_status === 'preparing' &&
         !refundHold.value &&
-        ((!online && (order.snapshot.payment.kind !== 'bank_transfer' || order.gross_cents === '0')) ||
+        ((!online &&
+            (order.snapshot.payment.kind !== 'bank_transfer' ||
+                !props.bankShipping ||
+                props.canOverride ||
+                order.gross_cents === '0')) ||
             order.payment_status === 'paid')
     ) {
         result.push({ value: 'shipment', label: 'Registra spedizione' });
@@ -458,6 +469,7 @@ const canWrite = () => allowed('orders.write');
                 mockup &&
                 canWrite() &&
                 order.status === 'placed' &&
+                manualApproval &&
                 mockup.files.length &&
                 !['confirmed', 'none'].includes(mockup.state)
             "
@@ -1010,6 +1022,10 @@ const canWrite = () => allowed('orders.write');
                         :error="eventErrors.reason"
                         :required="form.action === 'cancel'"
                     />
+                    <label v-if="canOverride && form.action === 'shipment'" class="text-sm"
+                        ><FormCheckbox v-model="form.override" name="override" value="true" /> Deroga alle regole del
+                        negozio · motiva nella nota</label
+                    >
                     <label class="flex items-center gap-2 text-sm"
                         ><FormCheckbox v-model="form.confirm" name="confirm" value="true" required /> Confermo
                         l’operazione</label
@@ -1079,11 +1095,17 @@ const canWrite = () => allowed('orders.write');
                         maxlength="1500"
                         :error="progressErrors.comment"
                     />
+                    <label
+                        v-if="canOverride && statuses.some((s) => s.id === progress.status_id && s.production)"
+                        class="text-sm"
+                        ><FormCheckbox v-model="progress.override" name="override" value="true" /> Deroga alle regole di
+                        produzione · motiva nel commento interno</label
+                    >
                     <label v-if="statuses.some((s) => s.id === progress.status_id && s.notify)" class="text-sm"
                         ><FormCheckbox name="notify" value="true" v-model="progress.notify" /> Notifica il cliente via
                         email</label
                     >
-                    <label v-if="progress.notify && progress.comment" class="text-sm"
+                    <label v-if="progress.notify && progress.comment && !progress.override" class="text-sm"
                         ><FormCheckbox name="include_comment" value="true" v-model="progress.include_comment" /> Includi
                         il commento nell’email</label
                     >

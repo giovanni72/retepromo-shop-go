@@ -58,7 +58,8 @@ type TrackingDetails struct {
 }
 
 type OrderOperation struct {
-	Action string `json:"action"`
+	Override bool   `json:"override"`
+	Action   string `json:"action"`
 	TrackingDetails
 	Reason             string `json:"reason"`
 	CommercialRevision *int64 `json:"commercial_revision"`
@@ -153,8 +154,18 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 					return catalog.Invalid("action", "Attendi l’esito del rimborso prima di spedire.")
 				}
 			}
-			if order.Snapshot.V.Payment.Kind == BankTransfer && order.PaymentStatus != "paid" && order.GrossCents > 0 {
-				return catalog.Invalid("action", "Registra il bonifico prima della spedizione.")
+			if err := order.checkWork(ctx, true, operation.Override, reason); err != nil {
+				return err
+			}
+			if operation.Override {
+				reason = "Deroga spedizione · " + reason
+			}
+			settings, err := LoadSettings(ctx)
+			if err != nil {
+				return err
+			}
+			if settings.OrderRules.V.TrackingRequired && strings.TrimSpace(tracking.Code) == "" {
+				return catalog.Invalid("tracking", "Inserisci il codice di tracking.")
 			}
 			nextRole = StatusShipped
 			order.TrackingCode, order.TrackingCarrier, order.TrackingURL = tracking.Code, tracking.Carrier, tracking.URL
@@ -208,6 +219,9 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 }
 
 func (operation OrderOperation) matches(previous Event) bool {
+	if operation.Override && operation.Action == RecordShipment {
+		operation.Reason = "Deroga spedizione · " + operation.Reason
+	}
 	if previous.Action != operation.Action || previous.Note != operation.Reason {
 		return false
 	}

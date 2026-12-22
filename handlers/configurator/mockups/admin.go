@@ -20,6 +20,7 @@ import (
 	"app/models"
 	"app/support/adminaccess"
 	"app/support/catalog"
+	"app/support/checkout"
 	"app/support/media"
 )
 
@@ -87,6 +88,13 @@ func Store(r *web.Request) *web.Response {
 		var message string
 		switch input.Action {
 		case "confirm":
+			settings, err := checkout.LoadSettings(ctx)
+			if err != nil {
+				return err
+			}
+			if !settings.OrderRules.V.ManualApproval {
+				return catalog.Invalid("mockup", "Conferma esterna disattivata nelle impostazioni.")
+			}
 			if !input.Confirm || !slices.Contains([]string{"Email", "WhatsApp", "Telefono", "Di persona", "Altro"}, input.Channel) {
 				return catalog.Invalid("mockup", "Seleziona il canale e conferma l’approvazione.")
 			}

@@ -55,6 +55,8 @@ export type Order = {
     snapshot: OrderSnapshot;
 };
 export type OrderStatus = {
+    production: boolean;
+    lock_edits: boolean;
     description: string;
     disabled: boolean;
     hidden: boolean;

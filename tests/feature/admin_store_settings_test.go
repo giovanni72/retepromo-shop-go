@@ -145,3 +145,14 @@ func TestUnifiedStoreSettingsCheckoutAccess(t *testing.T) {
 	admin.Post(path, form).AssertUnprocessable().AssertProp("issues", map[string][]string{"checkout.revision": {"Le impostazioni di accesso sono cambiate. Ricarica e riprova."}})
 	admin.Get(path).AssertProp("current.checkout.guest_enabled", false).AssertProp("current.destinations.countries", []string{"FR", "IT"})
 }
+
+func TestStoreOrderRulesRevision(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	const path = "/admin/settings"
+	admin.Get(path).AssertProp("current.order_rules.mockup_shipping", true).AssertProp("current.order_rules.manual_approval", true)
+	form := url.Values{"_method": {"PUT"}, "section": {"checkout"}, "order_rules[revision]": {"0"}, "order_rules[bank_production]": {"true"}}
+	admin.Post(path, form).AssertRedirect(path + "?section=checkout")
+	admin.Get(path).AssertProp("current.order_rules.revision", 1).AssertProp("current.order_rules.bank_production", true).AssertProp("current.order_rules.manual_approval", false)
+	admin.Post(path, form).AssertUnprocessable().AssertProp("issues", map[string][]string{"order_rules.revision": {"Le regole sono cambiate. Ricarica le impostazioni."}})
+}

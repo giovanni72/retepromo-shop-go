@@ -53,6 +53,14 @@ func TestOrderMockupReview(t *testing.T) {
 	state := func(want string) { t.Helper(); admin.Get(order).AssertOK().AssertProp("mockup.state", want) }
 	admin.Get(neutral).AssertProp("mockup.state", "none")
 	state("to_prepare")
+	production := catalogID(t, admin, "shop_order_statuses", "name_it", "In produzione")
+	start := map[string]any{"status_id": production, "status_revision": 0, "commercial_revision": 0}
+	admin.PutJSON(order+"/status/current", start).AssertUnprocessable().AssertInvalid("status_id")
+	start["override"] = true
+	start["comment"] = "Urgente"
+	admin.PutJSON(order+"/status/current", start).AssertUnprocessable()
+	delete(start, "override")
+	admin.PutJSON(neutral+"/status/current", start).AssertRedirect(neutral)
 	admin.Get("/admin/orders?sort=created&dir=desc").AssertProp("orders.data.0.mockup_state", "to_prepare")
 	data := func(version int) map[string]any {
 		return map[string]any{"action": "send", "version": version, "revision": 0}
@@ -219,18 +227,31 @@ func TestOrderMockupReview(t *testing.T) {
 	manual["channel"] = "WhatsApp"
 	admin.PostJSON(endpoint, manual).AssertRedirect(order)
 	state("confirmed")
-	admin.Get(order).AssertProp("mockup.history.12.message", "Conferma manuale tramite WhatsApp · Approvata da Mario")
+	admin.PutJSON(order+"/status/current", start).AssertRedirect(order)
+	admin.Get(order).AssertProp("order.fulfillment_status", "preparing").AssertProp("mockup.history.12.message", "Conferma manuale tramite WhatsApp · Approvata da Mario")
 	shop.Get(link).AssertStatus(410)
 	admin.PostJSON(endpoint, manual).AssertUnprocessable()
-	if _, err := checkout.Orders.WhereEq("cart_id", 2).Update(ctx, db.Values{"status": "cancelled", "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "cancelled"), "status_revision": 1}); err != nil {
+	if _, err := checkout.Orders.WhereEq("cart_id", 2).Update(ctx, db.Values{"status": "cancelled", "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "cancelled"), "status_revision": 2}); err != nil {
 		t.Fatal(err)
 	}
 	shop.Post(link, confirm).AssertStatus(410)
 	shop.Get(link).AssertStatus(410)
 	admin.PostJSON(endpoint, data(12)).AssertNotFound()
-	if _, err := checkout.Orders.WhereEq("cart_id", 2).Update(ctx, db.Values{"commercial_revision": 1, "status": "placed", "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "awaiting"), "status_revision": 2}); err != nil {
+	if _, err := checkout.Orders.WhereEq("cart_id", 2).Update(ctx, db.Values{"commercial_revision": 1, "status": "placed", "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "awaiting"), "status_revision": 3}); err != nil {
 		t.Fatal(err)
 	}
 	shop.Post(link, confirm).AssertStatus(410)
 	admin.Get(order).AssertProp("mockup.version", 0).AssertProp("mockup.revision", 1).AssertProp("mockup.files", []any{})
+	waiting := insert(4, []any{map[string]any{"prints": []any{map[string]any{}}}})
+	admin.PostJSON(waiting+"/events", map[string]any{"action": "preparation", "confirm": true, "request_key": "11111111111111111111111111111111", "tracking_revision": 0, "commercial_revision": 0, "status_revision": 0}).AssertRedirect(waiting)
+	ship := map[string]any{"action": "shipment", "confirm": true, "tracking_carrier": "Corriere", "request_key": "22222222222222222222222222222222", "tracking_revision": 0, "commercial_revision": 0, "status_revision": 1}
+	admin.PostJSON(waiting+"/events", ship).AssertUnprocessable().AssertJSONPath("errors.action.0", "Il mockup della revisione corrente deve essere confermato.")
+	admin.PostJSON(neutral+"/events", ship).AssertRedirect(neutral)
+
+	admin.Post(settings, url.Values{"_method": {"PUT"}, "section": {"checkout"}, "order_rules[revision]": {"0"}, "order_rules[allow_override]": {"true"}, "order_rules[mockup_shipping]": {"true"}}).AssertRedirect(settings + "?section=checkout")
+	ship["override"] = true
+	admin.PostJSON(waiting+"/events", ship).AssertUnprocessable()
+	ship["reason"] = "Via libera del titolare"
+	admin.PostJSON(waiting+"/events", ship).AssertRedirect(waiting)
+	admin.AssertDatabaseHas("shop_order_events", db.Values{"note": "Deroga spedizione · Via libera del titolare"})
 }

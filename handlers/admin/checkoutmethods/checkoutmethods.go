@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 
 	"go.laravel.com/db"
@@ -77,7 +78,7 @@ func methodConfiguration(ctx context.Context) (inertia.Props, error) {
 		return nil, err
 	}
 	return inertia.Props{
-		"classes": classes, "countries": customerfields.Countries(), "settings": settings, "orderStatuses": statuses,
+		"classes": classes, "countries": customerfields.Countries(), "settings": settings, "orderStatuses": slices.DeleteFunc(statuses, func(s checkout.OrderStatus) bool { return s.Production }),
 		"methodRevisions": revisions,
 	}, nil
 }
@@ -221,7 +222,7 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 		}
 		if input.InitialStatus.Present && input.InitialStatus.Value != nil {
 			status, err := checkout.OrderStatuses.SharedLock().Find[checkout.OrderStatus](ctx, *input.InitialStatus.Value)
-			if errors.Is(err, sql.ErrNoRows) || (err == nil && (!checkout.IsCheckoutPayment(input.Kind) || !status.Manual())) {
+			if errors.Is(err, sql.ErrNoRows) || (err == nil && (!checkout.IsCheckoutPayment(input.Kind) || !status.Manual() || status.Production)) {
 				return catalog.Invalid("initial_status_id", "Scegli uno stato iniziale disponibile per il pagamento.")
 			}
 			if err != nil {

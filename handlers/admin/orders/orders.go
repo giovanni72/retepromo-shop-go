@@ -142,7 +142,7 @@ func Show(r *web.Request) *web.Response {
 		"paymentReference": paymentReference, "paymentIssue": paymentIssue, "paymentAttempt": attempt,
 		"onlineRefund": refund, "refundIssue": refundIssue, "canRefund": canRefund,
 		"manualPayment":  manualPayment,
-		"receiptEnabled": settings.OrderReceiptEnabled, "revisable": order.Revisable(), "history": history.WithQueryString(),
+		"receiptEnabled": settings.OrderReceiptEnabled, "revisable": order.Revisable() && !order.DisplayStatus.V.LockEdits, "manualApproval": settings.OrderRules.V.ManualApproval, "bankShipping": settings.OrderRules.V.BankShipping, "canOverride": settings.OrderRules.V.AllowOverride && adminaccess.Current(r).Owner(), "history": history.WithQueryString(),
 		"lineIds": lineIDs, "stockMovements": movements.WithQueryString(), "statuses": statuses, "csrfToken": r.Session().Token(),
 		"orderForms": formsForOrder(r, order.Order)})
 }
