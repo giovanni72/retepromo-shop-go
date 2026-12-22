@@ -22,3 +22,27 @@ export type CustomerStatus = {
     customer_payment: keyof typeof payments;
     customer_proof?: keyof typeof proofs;
 };
+
+import type { Order } from '../../types/orders';
+
+export function progress(order: Order) {
+    if (order.status === 'cancelled' || order.payment_status === 'refunded') return [];
+    const pickup = order.snapshot.shipping.kind === 'pickup';
+    const production = order.display_status?.production;
+    const complete = order.display_status?.role === 'completed';
+    const delivered = complete || order.fulfillment_status === 'delivered';
+    const shipped = delivered || order.fulfillment_status === 'shipped';
+    const preparing =
+        shipped || production || order.fulfillment_status === 'preparing' || order.display_status?.role === 'preparing';
+    const steps = [
+        { label: ['Ricevuto', 'Received'], reached: true },
+        { label: ['In lavorazione', 'Processing'], reached: preparing },
+    ];
+    if (production || order.snapshot.lines.some((line) => line.prints?.length || line.personalized))
+        steps.push({ label: ['In produzione', 'In production'], reached: production || shipped });
+    steps.push(
+        { label: pickup ? ['Ritiro in sede', 'Collection'] : ['Spedito', 'Shipped'], reached: shipped },
+        { label: pickup ? ['Ritirato', 'Collected'] : ['Consegnato', 'Delivered'], reached: delivered },
+    );
+    return steps;
+}

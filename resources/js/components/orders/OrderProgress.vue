@@ -1,113 +1,42 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import Icon from '../Icon.vue';
-import type { IconName } from '../icons';
-import { useRegionalDate } from '../../composables/regionalDate';
 import { useStoreLanguage } from '../../composables/storeLanguage';
-import { englishPaymentStatus, paymentStatus, type Order } from '../../types/orders';
+import type { Order } from '../../types/orders';
+import { progress } from './customerStatus';
 
-const props = defineProps<{
-    order: Order;
-    dates?: { preparation?: string; shipment?: string; delivery?: string };
-}>();
-const regionalDate = useRegionalDate();
+const props = defineProps<{ order: Order }>();
 const { text } = useStoreLanguage();
-
-type Step = { label: string; icon: IconName; done: boolean; detail: string };
-const steps = computed(() => {
-    const { order, dates = {} } = props;
-    const reached = ['pending', 'preparing', 'shipped', 'delivered'].indexOf(order.fulfillment_status);
-    const when = (date: string | undefined, fallback: string) => (date ? regionalDate(date, false) : fallback);
-    const free = order.gross_cents === '0';
-    const payment: Step = {
-        label: text('Pagamento', 'Payment'),
-        icon: 'card',
-        done: free || order.payment_status !== 'pending',
-        detail:
-            free && order.payment_status === 'pending'
-                ? text('Nessun importo dovuto', 'Nothing to pay')
-                : order.payment_status === 'paid'
-                  ? when(order.paid_at, text(paymentStatus.paid, englishPaymentStatus.paid))
-                  : text(paymentStatus[order.payment_status], englishPaymentStatus[order.payment_status]),
-    };
-    const result: Step[] = [
-        {
-            label: text('Ricevuto', 'Received'),
-            icon: 'cart',
-            done: true,
-            detail: regionalDate(order.created_at, false),
-        },
-        {
-            label: text('Preparazione', 'Preparation'),
-            icon: 'box',
-            done: reached > 1,
-            detail:
-                reached === 0
-                    ? text('Da avviare', 'Not started')
-                    : reached === 1
-                      ? text('In corso', 'In progress')
-                      : when(dates.preparation, text('Completata', 'Completed')),
-        },
-        {
-            label: text('Spedizione', 'Shipping'),
-            icon: 'arrow-right',
-            done: reached > 1,
-            detail:
-                reached > 1 ? when(dates.shipment, text('Spedito', 'Shipped')) : text('Da spedire', 'Not shipped yet'),
-        },
-        {
-            label: text('Consegna', 'Delivery'),
-            icon: 'home',
-            done: reached > 2,
-            detail:
-                reached > 2
-                    ? when(dates.delivery, text('Consegnato', 'Delivered'))
-                    : text('Da consegnare', 'Not delivered yet'),
-        },
-    ];
-    // Cash on delivery is collected by the courier, every other method before preparation.
-    result.splice(order.snapshot.payment.kind === 'cash_on_delivery' ? result.length : 1, 0, payment);
-    return result;
-});
-const current = computed(() => steps.value.findIndex((step) => !step.done));
+const steps = computed(() => progress(props.order));
 </script>
-
 <template>
     <ol
-        :aria-label="text('Avanzamento dell’ordine', 'Order progress')"
-        class="grid rounded-xl border border-zinc-200 bg-white px-5 py-4 shadow-xs sm:grid-cols-5"
+        v-if="steps.length"
+        :aria-label="text('Avanzamento ordine', 'Order progress')"
+        class="grid rounded-xl border border-zinc-200 bg-white p-5 shadow-xs sm:grid-flow-col sm:auto-cols-fr"
     >
         <li
-            v-for="(step, index) in steps"
-            :key="step.label"
-            :aria-current="index === current ? 'step' : undefined"
-            class="relative flex gap-3 pb-4 last:pb-0 sm:flex-col sm:items-center sm:gap-2 sm:pb-0 sm:text-center"
+            v-for="(step, i) in steps"
+            :key="step.label[1]"
+            :aria-current="step.reached && !steps[i + 1]?.reached ? 'step' : undefined"
+            class="relative flex items-center gap-3 pb-5 text-sm font-medium last:pb-0 sm:flex-col sm:pb-0 sm:text-center"
+            :class="step.reached ? 'text-brand-800' : 'text-zinc-500'"
         >
             <span
-                v-if="index < steps.length - 1"
+                v-if="i + 1 < steps.length"
                 aria-hidden="true"
-                class="absolute top-9 bottom-0 left-[1.0625rem] w-0.5 sm:top-[1.0625rem] sm:right-[calc(-50%+1.5rem)] sm:bottom-auto sm:left-[calc(50%+1.5rem)] sm:h-0.5 sm:w-auto"
-                :class="step.done && steps[index + 1]?.done ? 'bg-brand-600' : 'bg-zinc-200'"
+                class="absolute top-8 bottom-0 left-4 w-0.5 sm:top-4 sm:left-1/2 sm:h-0.5 sm:w-full"
+                :class="steps[i + 1]?.reached ? 'bg-brand-600' : 'bg-zinc-200'"
             />
             <span
-                class="grid size-9 shrink-0 place-items-center rounded-full ring-1 ring-inset"
-                :class="
-                    step.done
-                        ? 'bg-brand-600 text-white ring-brand-600'
-                        : index === current
-                          ? 'bg-brand-500/10 text-brand-800 ring-2 ring-brand-600'
-                          : 'bg-zinc-50 text-zinc-500 ring-zinc-200'
-                "
+                class="relative grid size-8 shrink-0 place-items-center rounded-full ring-4 ring-white"
+                :class="step.reached ? 'bg-brand-600 text-white' : 'bg-zinc-100'"
+                ><Icon v-if="step.reached" name="check" /><template v-else>{{ i + 1 }}</template></span
             >
-                <Icon :name="step.done ? 'check' : step.icon" size="md" />
-            </span>
-            <div class="text-sm">
-                <p class="font-semibold" :class="step.done || index === current ? 'text-zinc-900' : 'text-zinc-600'">
-                    {{ step.label
-                    }}<span v-if="step.done" class="sr-only">&nbsp;{{ text('completato', 'completed') }}</span>
-                </p>
-                <p class="text-xs text-zinc-600">{{ step.detail }}</p>
-            </div>
+            <span
+                >{{ text(step.label[0]!, step.label[1]!)
+                }}<span v-if="step.reached" class="sr-only"> {{ text('fase raggiunta', 'stage reached') }}</span></span
+            >
         </li>
     </ol>
 </template>
