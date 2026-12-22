@@ -203,6 +203,7 @@ func StoreEvent(r *web.Request) *web.Response {
 	}
 	var input struct {
 		checkout.OrderOperation
+		Quick            bool   `json:"quick"`
 		Confirm          bool   `json:"confirm"`
 		PaymentReference string `json:"payment_reference"`
 	}
@@ -257,5 +258,8 @@ func StoreEvent(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", "Ordine aggiornato.")
+	if input.Quick {
+		return web.Back()
+	}
 	return web.RedirectRoute("orders.show", "order", id)
 }

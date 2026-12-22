@@ -51,19 +51,23 @@ type orderFilters struct {
 }
 
 type orderRow struct {
-	MockupState       string                        `json:"mockup_state,omitempty"`
-	ID                int64                         `json:"id"`
-	Reference         string                        `json:"reference"`
-	CreatedAt         time.Time                     `json:"created_at"`
-	CustomerName      string                        `json:"customer_name"`
-	AccountType       string                        `json:"account_type"`
-	CustomerEmail     string                        `json:"customer_email"`
-	Status            string                        `json:"status"`
-	DisplayStatus     db.JSON[checkout.OrderStatus] `json:"display_status"`
-	PaymentStatus     string                        `json:"payment_status"`
-	FulfillmentStatus string                        `json:"fulfillment_status"`
-	Currency          string                        `json:"currency"`
-	GrossCents        int64                         `json:"gross_cents,string"`
+	StatusRevision     int64                         `json:"status_revision"`
+	CommercialRevision int64                         `json:"commercial_revision"`
+	TrackingRevision   int64                         `json:"tracking_revision"`
+	PaymentKind        string                        `json:"payment_kind"`
+	MockupState        string                        `json:"mockup_state,omitempty"`
+	ID                 int64                         `json:"id"`
+	Reference          string                        `json:"reference"`
+	CreatedAt          time.Time                     `json:"created_at"`
+	CustomerName       string                        `json:"customer_name"`
+	AccountType        string                        `json:"account_type"`
+	CustomerEmail      string                        `json:"customer_email"`
+	Status             string                        `json:"status"`
+	DisplayStatus      db.JSON[checkout.OrderStatus] `json:"display_status"`
+	PaymentStatus      string                        `json:"payment_status"`
+	FulfillmentStatus  string                        `json:"fulfillment_status"`
+	Currency           string                        `json:"currency"`
+	GrossCents         int64                         `json:"gross_cents,string"`
 }
 
 const (
@@ -290,8 +294,8 @@ func (f orderFilters) orders() *db.Query {
 }
 
 func (f orderFilters) pageRows(ctx context.Context, query *db.Query, page pagination.Page) ([]orderRow, error) {
-	query = checkout.WithStatus(query.Select("id", "reference", "status", "payment_status", "fulfillment_status", "created_at", "gross_cents")).
-		SelectRaw(orderArchiveName + " AS customer_name").SelectRaw(orderArchiveEmail + " AS customer_email").
+	query = checkout.WithStatus(query.Select("id", "commercial_revision", "status_revision", "tracking_revision", "reference", "status", "payment_status", "fulfillment_status", "created_at", "gross_cents")).
+		SelectRaw("coalesce(snapshot->'payment'->>'kind','') AS payment_kind").SelectRaw(orderArchiveName + " AS customer_name").SelectRaw(orderArchiveEmail + " AS customer_email").
 		SelectRaw(`CASE WHEN customer_id IS NOT NULL THEN 'registered'
             WHEN guest_token IS NOT NULL THEN 'guest'
             ELSE 'unlinked' END AS account_type`)

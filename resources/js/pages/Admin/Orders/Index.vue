@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FormCheckbox from '@/components/FormCheckbox.vue';
+import FormTextarea from '@/components/FormTextarea.vue';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
@@ -42,6 +44,9 @@ type Sort = 'reference' | 'created' | 'customer' | 'state' | 'payment' | 'fulfil
 type Entry = Pick<
     Order,
     | 'id'
+    | 'commercial_revision'
+    | 'status_revision'
+    | 'tracking_revision'
     | 'reference'
     | 'created_at'
     | 'display_status'
@@ -51,6 +56,7 @@ type Entry = Pick<
     | 'gross_cents'
     | 'currency'
 > & {
+    payment_kind: string;
     account_type: 'guest' | 'registered' | 'unlinked';
     customer_name: string;
     customer_email: string;
@@ -70,7 +76,9 @@ const props = defineProps<{
 const commercialStatus = ref(props.filters.status);
 const mockupStatus = ref(props.filters.mockup);
 const total = ref(props.filters.total);
-const advancedCount = computed(() => [commercialStatus.value, total.value, mockupStatus.value].filter(Boolean).length);
+const advancedCount = computed(
+    () => [commercialStatus.value, total.value, props.filters.fulfillment].filter(Boolean).length,
+);
 const advancedOpen = ref(
     advancedCount.value > 0 || !!(props.filterIssues.status || props.filterIssues.total || props.filterIssues.total_op),
 );
@@ -96,21 +104,24 @@ const columns: ReadonlyArray<{ key: Sort; field: keyof Entry; label: string }> =
     { key: 'reference', field: 'reference', label: 'Riferimento' },
     { key: 'created', field: 'created_at', label: 'Data' },
     { key: 'customer', field: 'customer_name', label: 'Cliente' },
-    { key: 'state', field: 'status', label: 'Stato' },
+    { key: 'state', field: 'status', label: 'Stato ordine' },
     { key: 'payment', field: 'payment_status', label: 'Pagamento' },
-    { key: 'fulfillment', field: 'fulfillment_status', label: 'Evasione' },
+
     { key: 'total', field: 'gross_cents', label: 'Totale' },
 ];
 
-const tableColumns = computed<DataTableColumn<Entry>[]>(() =>
-    columns.map((column) => ({
+const tableColumns = computed<DataTableColumn<Entry>[]>(() => [
+    ...columns.map((column): DataTableColumn<Entry> => ({
         key: column.field,
         label: column.label,
         rowHeader: column.key === 'reference',
         align: column.key === 'total' ? 'right' : 'left',
         sort: { href: sortHref(column.key), direction: sortDirection(column.key) },
     })),
-);
+    ...(props.mockupEnabled && modulePage.props.configuratorViews
+        ? [{ key: 'mockup_state' as const, label: 'Mockup' }]
+        : []),
+]);
 
 function applyFilters(event: SubmitEvent) {
     const form = event.currentTarget as HTMLFormElement;
@@ -133,6 +144,95 @@ function sortHref(sort: Sort) {
 function sortDirection(column: Sort) {
     if (props.filters.sort !== column) return undefined;
     return props.filters.dir === 'asc' ? 'ascending' : 'descending';
+}
+const tones = {
+    to_prepare: 'bg-amber-100 text-amber-900',
+    revision: 'bg-red-100 text-red-900',
+    awaiting_confirmation: 'bg-blue-100 text-blue-900',
+    confirmed: 'bg-emerald-100 text-emerald-900',
+};
+const dialog = ref<HTMLDialogElement>();
+const selected = ref<Entry>();
+const quick = useForm({
+    quick: true,
+    status_id: '',
+    comment: '',
+    notify: false,
+    include_comment: false,
+    tracking: '',
+    tracking_carrier: '',
+    tracking_url: '',
+    confirm: false,
+});
+function choices(o: Entry) {
+    if (o.status !== 'placed') return [];
+    const early = ['pending', 'preparing'].includes(o.fulfillment_status);
+    return props.statuses.filter((s) => {
+        if (
+            s.disabled ||
+            s.id === o.display_status?.id ||
+            s.name_it.trim().toLowerCase() === 'pagato' ||
+            s.name_en.trim().toLowerCase() === 'paid'
+        )
+            return false;
+        if (s.role === 'cancelled')
+            return (
+                early &&
+                allowed('orders.write') &&
+                o.payment_kind !== 'online_checkout' &&
+                o.payment_status === 'pending'
+            );
+        if (!allowed('orders.status')) return false;
+        if (s.role === 'delivered') return o.fulfillment_status === 'shipped';
+        if (s.role === 'shipped')
+            return (
+                o.fulfillment_status === 'preparing' &&
+                (o.payment_status === 'paid' || o.payment_kind === 'cash_on_delivery' || o.gross_cents === '0')
+            );
+        return (
+            early &&
+            (s.role === 'custom' || s.role === 'preparing' || (s.role === 'awaiting' && o.payment_status === 'pending'))
+        );
+    });
+}
+const target = computed(() => props.statuses.find((s) => s.id === Number(quick.status_id)));
+const operation = computed(
+    () =>
+        ({ shipped: 'shipment', delivered: 'delivery', cancelled: 'cancel' } as Record<string, string>)[
+            target.value?.role ?? ''
+        ],
+);
+function openQuick(o: Entry) {
+    selected.value = o;
+    quick.reset();
+    quick.clearErrors();
+    dialog.value?.showModal();
+}
+function submitQuick() {
+    const o = selected.value;
+    if (!o || !target.value || quick.processing) return;
+    const event = operation.value;
+    const url = '/admin/orders/' + o.id;
+    quick.transform((data) => ({
+        ...data,
+        status_id: Number(data.status_id),
+        status_revision: o.status_revision,
+        commercial_revision: o.commercial_revision,
+        ...(event
+            ? {
+                  action: event,
+                  reason: data.comment,
+                  tracking_revision: o.tracking_revision,
+                  request_key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+                      b.toString(16).padStart(2, '0'),
+                  ).join(''),
+              }
+            : {}),
+    }));
+    quick.submit(event ? 'post' : 'put', url + (event ? '/events' : '/status/current'), {
+        preserveScroll: true,
+        onSuccess: () => dialog.value?.close(),
+    });
 }
 </script>
 
@@ -215,12 +315,13 @@ function sortDirection(column: Sort) {
                 :error="filterIssues.payment?.[0]"
             />
             <FormSelect
-                id="order-fulfillment"
-                name="fulfillment"
-                label="Evasione"
-                :options="fulfillmentStates"
-                :model-value="filters.fulfillment"
-                :error="filterIssues.fulfillment?.[0]"
+                v-if="mockupEnabled && modulePage.props.configuratorViews"
+                id="order-mockup"
+                name="mockup"
+                label="Stato mockup"
+                :options="[all, ...Object.entries(mockupLabels).map(([value, label]) => ({ value, label }))]"
+                v-model="mockupStatus"
+                :error="filterIssues.mockup?.[0]"
             />
             <FormSelect
                 id="order-work"
@@ -247,13 +348,12 @@ function sortDirection(column: Sort) {
             @invalid.capture="advancedOpen = true"
         >
             <FormSelect
-                v-if="mockupEnabled && modulePage.props.configuratorViews"
-                id="order-mockup"
-                name="mockup"
-                label="Stato mockup"
-                :options="[all, ...Object.entries(mockupLabels).map(([value, label]) => ({ value, label }))]"
-                v-model="mockupStatus"
-                :error="filterIssues.mockup?.[0]"
+                id="order-fulfillment"
+                name="fulfillment"
+                label="Evasione"
+                :options="fulfillmentStates"
+                :model-value="filters.fulfillment"
+                :error="filterIssues.fulfillment?.[0]"
             />
             <FormSelect
                 id="order-status"
@@ -303,24 +403,93 @@ function sortDirection(column: Sort) {
             <p v-if="order.customer_email" class="text-xs text-zinc-600">{{ order.customer_email }}</p>
         </template>
         <template #cell-status="{ row: order }">
-            <StatusLabel
-                :name="order.display_status?.name_it ?? orderStatus[order.status]"
-                :color="order.display_status?.color"
-            />
-            <div
-                v-if="mockupEnabled && modulePage.props.configuratorViews && order.mockup_state"
-                class="mt-1 text-xs text-zinc-600"
+            <button
+                type="button"
+                class="inline-flex items-center gap-1 enabled:cursor-pointer"
+                :disabled="!choices(order).length"
+                :title="choices(order).length ? 'Modifica stato ordine' : undefined"
+                @click="openQuick(order)"
             >
-                Mockup · {{ mockupLabels[order.mockup_state] }}
-            </div>
+                <StatusLabel
+                    :name="order.display_status?.name_it ?? orderStatus[order.status]"
+                    :color="order.display_status?.color"
+                /><span v-if="choices(order).length">▾</span>
+            </button>
         </template>
-        <template #cell-payment_status="{ row: order }">{{ paymentStatus[order.payment_status] }}</template>
-        <template #cell-fulfillment_status="{ row: order }">
-            {{ order.status === 'cancelled' ? 'Annullato' : fulfillmentStatus[order.fulfillment_status] }}
-        </template>
+        <template #cell-mockup_state="{ row: order }"
+            ><span
+                v-if="order.mockup_state && order.mockup_state !== 'none'"
+                class="rounded-md px-2 py-1 text-xs font-medium"
+                :class="tones[order.mockup_state]"
+                >{{ mockupLabels[order.mockup_state] }}</span
+            ><span v-else>—</span></template
+        >
+        <template #cell-payment_status="{ row: order }">{{
+            order.payment_kind === 'cash_on_delivery' && order.payment_status === 'pending' && order.status === 'placed'
+                ? 'Contrassegno da incassare'
+                : paymentStatus[order.payment_status]
+        }}</template>
         <template #cell-gross_cents="{ row: order }">
             {{ minorMoney(order.gross_cents, order.currency) }}
         </template>
     </DataTable>
+    <dialog
+        ref="dialog"
+        class="m-auto w-[min(94vw,30rem)] rounded-2xl p-6 shadow-2xl backdrop:bg-zinc-950/40"
+        @cancel="quick.processing && $event.preventDefault()"
+    >
+        <form v-if="selected" class="grid gap-4 text-sm" @submit.prevent="submitQuick">
+            <h2 class="text-lg font-semibold">Stato ordine {{ selected.reference }}</h2>
+            <p>{{ selected.display_status.name_it }} · {{ paymentStatus[selected.payment_status] }}</p>
+            <FormSelect
+                id="quick-status"
+                label="Nuovo stato"
+                :model-value="quick.status_id"
+                :options="[
+                    { value: '', label: 'Scegli lo stato' },
+                    ...choices(selected).map((s) => ({ value: String(s.id), label: s.name_it })),
+                ]"
+                @update:model-value="
+                    quick.status_id = $event ?? '';
+                    quick.confirm = false;
+                    quick.notify = false;
+                    quick.include_comment = false;
+                    quick.clearErrors();
+                "
+            />
+            <template v-if="operation === 'shipment'">
+                <ModelInput
+                    id="quick-carrier"
+                    v-model="quick.tracking_carrier"
+                    label="Corriere"
+                    required
+                    maxlength="100"
+                />
+                <ModelInput id="quick-code" v-model="quick.tracking" label="Codice tracking" maxlength="120" />
+                <ModelInput id="quick-url" v-model="quick.tracking_url" label="Link tracking HTTPS" maxlength="2048" />
+            </template>
+            <FormTextarea
+                id="quick-comment"
+                v-model="quick.comment"
+                :required="operation === 'cancel'"
+                :label="operation === 'cancel' ? 'Motivo annullamento' : 'Commento interno'"
+                maxlength="1000"
+            />
+            <label v-if="target?.notify"><FormCheckbox v-model="quick.notify" /> Notifica il cliente via email</label>
+            <label v-if="quick.notify && quick.comment"
+                ><FormCheckbox v-model="quick.include_comment" /> Includi il commento nell’email</label
+            >
+            <label v-if="operation"
+                ><FormCheckbox v-model="quick.confirm" required /> Confermo l’operazione e le notifiche
+                configurate</label
+            >
+            <Alert v-for="error in quick.errors" :key="error" tone="error">{{ error }}</Alert>
+            <div class="flex justify-end gap-3">
+                <Button variant="secondary" type="button" :disabled="quick.processing" @click="dialog?.close()"
+                    >Chiudi</Button
+                ><Button type="submit" :disabled="!target || quick.processing">Aggiorna stato</Button>
+            </div>
+        </form>
+    </dialog>
     <CatalogPager :page="orders" label="Pagine ordini" />
 </template>

@@ -31,6 +31,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	var input struct {
 		checkout.StatusChange
+		Quick      bool   `json:"quick"`
 		StatusID   int64  `json:"status_id"`
 		Commercial *int64 `json:"commercial_revision"`
 		Revision   *int64 `json:"status_revision"`
@@ -47,5 +48,8 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", "Stato dell’ordine aggiornato.")
+	if input.Quick {
+		return web.Back()
+	}
 	return web.RedirectRoute("orders.show", "order", id)
 }

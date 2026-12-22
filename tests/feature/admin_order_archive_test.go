@@ -53,7 +53,7 @@ func TestAdminOrderArchiveFiltersSnapshotAndPaginatesInNumericReferenceOrder(t *
 		AssertProp("orders.total", 2).AssertProp("orders.data.0.id", inDay).AssertProp("orders.data.1.id", late)
 	admin.Get(archive+"?customer=ORDINE2%40example.test&date=2026-10-25&payment=pending&fulfillment=pending&total=12%2C34").
 		AssertProp("orders.total", 1).AssertProp("orders.data.0.id", inDay).
-		AssertProp("orders.data.0.customer_email", "ordine2@example.test").AssertProp("orders.data.0.account_type", "unlinked")
+		AssertProp("orders.data.0.status_revision", 0).AssertProp("orders.data.0.commercial_revision", 0).AssertProp("orders.data.0.tracking_revision", 0).AssertProp("orders.data.0.customer_email", "ordine2@example.test").AssertProp("orders.data.0.account_type", "unlinked")
 	admin.Get(archive+"?customer=ada&total=12.34&total_op=gt&payment=paid&fulfillment=shipped").
 		AssertProp("orders.total", 1).AssertProp("orders.data.0.id", late)
 	admin.Get(archive+"?customer=ada&total=12.34&total_op=lt").
