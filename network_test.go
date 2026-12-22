@@ -377,11 +377,11 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatal("negozio inatteso")
 	}
 	orphan := filepath.Join(env.String("SHOPS_ROOT"), "shop_0123456789abcdef01234567")
-	check(os.Mkdir(orphan, 0700))
+	check(os.MkdirAll(filepath.Join(orphan, "error-journal"), 0700))
 	if !strings.Contains(request("central.test", "/admin/shops/integrity", nil, 200), filepath.Base(orphan)) {
 		t.Fatal("directory fuori registro non rilevata")
 	}
-	check(os.Remove(orphan))
+	check(os.RemoveAll(orphan))
 	data := map[string]any{"name": "Nuovo", "domain": "uno.central.test", "email": "owner@uno.test", "password": password, "modules": []string{"stripe", "stripe"}}
 	request("central.test", "/admin/shops", data, 422)
 	createShop := func() string {
@@ -1774,7 +1774,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	const deletion = "/admin/shops/deletions"
 	remove := func(s shops.Store, mode string, status int) string {
 		t.Helper()
-		return request("central.test", deletion, map[string]any{"domain": s.Domain, "reference": s.Reference, "confirmation": s.Domain, "backup": mode, "password": password}, status)
+		return request("central.test", deletion, map[string]any{"domain": s.Domain, "reference": s.Reference, "confirmation": s.Domain, "backup": mode, "eraseCopies": mode == "none", "password": password}, status)
 	}
 	stores := n.List(ctx)
 	firstStore := stores[0]
@@ -1914,9 +1914,12 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	if sharedUsage != privateUsage || privateUsage < int64(len("private")) {
 		t.Fatalf("uso media prima e dopo il collegamento al catalogo centrale: %d / %d", privateUsage, sharedUsage)
 	}
-	remove(firstStore, "", 422)
-	request("central.test", deletion, map[string]any{"domain": assisted, "reference": firstStore.Reference, "confirmation": "other.test", "backup": "none", "password": password}, 422)
-	request("central.test", deletion, map[string]any{"domain": assisted, "reference": firstStore.Reference, "confirmation": assisted, "backup": "none", "password": "wrong"}, 422)
+	if _, e := n.Remove(ctx, assisted, firstStore.Reference, ""); !errors.Is(e, shops.ErrDomain) {
+		t.Fatal("modalità mancante accettata", e)
+	}
+	request("central.test", deletion, map[string]any{"domain": assisted, "reference": firstStore.Reference, "confirmation": assisted, "backup": "none", "password": password}, 422)
+	request("central.test", deletion, map[string]any{"domain": assisted, "reference": firstStore.Reference, "confirmation": "other.test", "backup": "none", "eraseCopies": true, "password": password}, 422)
+	request("central.test", deletion, map[string]any{"domain": assisted, "reference": firstStore.Reference, "confirmation": assisted, "backup": "none", "eraseCopies": true, "password": "wrong"}, 422)
 	remove(firstStore, "full", 422)
 	request(assisted, "/", nil, 200)
 	if _, err = os.Stat(private); err != nil {
@@ -1949,6 +1952,9 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	check(err)
 	if _, err = os.Stat(private); !os.IsNotExist(err) {
 		t.Fatal("media privati residui")
+	}
+	if _, err := os.Stat(backup); err != nil {
+		t.Fatalf("backup di migrazione non conservato: %v", err)
 	}
 	backupName := filepath.Base(result.Backup)
 	if err = n.Restore(ctx, "wrong.test", backupName, 1); err == nil {
@@ -1993,6 +1999,12 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	check(err)
 	_, err = n.Remove(ctx, assisted, firstStore.Reference, "none")
 	check(err)
+	if _, err := os.Lstat(filepath.Join(root, firstStore.ID)); !os.IsNotExist(err) {
+		t.Fatalf("residui del negozio ripristinato: %v", err)
+	}
+	if err = n.Restore(ctx, assisted, backupName, 1); err == nil {
+		t.Fatal("backup cancellato ancora ripristinabile")
+	}
 	check(other.Close(ctx))
 	check(json.Unmarshal([]byte(remove(stores[1], "database", 200)), &result))
 	files, err := os.ReadDir(filepath.Join(root, result.Backup))
@@ -2000,10 +2012,17 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	if len(files) != 1 || !strings.HasSuffix(files[0].Name(), ".dump") {
 		t.Fatal("backup parziale errato")
 	}
+	shopDir := filepath.Join(root, stores[2].ID)
+	journal := filepath.Join(shopDir, "error-journal")
+	check(os.MkdirAll(journal, 0700))
+	check(os.WriteFile(filepath.Join(journal, "errors.log"), []byte("fixture"), 0600))
 	remove(stores[2], "none", 200)
+	if _, err := os.Lstat(shopDir); !os.IsNotExist(err) {
+		t.Fatalf("directory residua dopo eliminazione: %v", err)
+	}
 	files, err = os.ReadDir(filepath.Join(root, "deleted-backups"))
 	check(err)
-	if len(files) != 3 {
+	if len(files) != 1 || files[0].Name() != filepath.Base(result.Backup) {
 		t.Fatal("numero backup inatteso")
 	}
 	check(db.QueryRow(ctx, `SELECT (SELECT count(*) FROM pg_database WHERE datname ~ '^shop_[a-f0-9]{24}$') +

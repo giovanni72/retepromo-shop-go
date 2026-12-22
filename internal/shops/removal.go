@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -52,7 +53,7 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 	if err != nil || !safe {
 		return "", ErrDomain
 	}
-	if s.Removal != "" && s.Removal != "none" {
+	if s.Removal != "" && s.Removal != "none" && s.Removal != "purge" {
 		if filepath.Base(s.Removal) != s.Removal || !strings.HasPrefix(s.Removal, s.ID+"-") {
 			return "", ErrPending
 		}
@@ -67,7 +68,7 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 		if drainErr != nil {
 			return "", drainErr
 		}
-		s.Removal = "none"
+		s.Removal = "purge"
 		if mode != "none" {
 			s.Removal, err = n.archive(ctx, s, mode)
 			if err != nil {
@@ -104,6 +105,11 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 			return "", ErrPending
 		}
 	}
+	if s.Removal == "purge" {
+		if err = n.eraseShopCopies(ctx, conn, s); err != nil {
+			return "", ErrPending
+		}
+	}
 	if err = finishRemoval(ctx, conn, s, dir); err != nil {
 		return "", ErrPending
 	}
@@ -114,7 +120,7 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 	if n.FleetEnabled() && n.releasePlacement(ctx, conn, domain, "local") != nil {
 		return "", ErrPlacement
 	}
-	if s.Removal == "none" {
+	if s.Removal == "none" || s.Removal == "purge" {
 		return "", nil
 	}
 	return "deleted-backups/" + s.Removal, nil
@@ -127,21 +133,54 @@ func finishRemoval(ctx context.Context, conn *pgx.Conn, s Store, dir string) err
 			return err
 		}
 	}
-	if err := os.RemoveAll(filepath.Join(dir, "media")); err != nil {
+	if err := removeShopFiles(dir, s.Removal != "purge"); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(filepath.Join(dir, "media-quota")); err != nil {
-		return err
-	}
-	if err := os.Remove(filepath.Join(dir, "media-usage")); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	_ = os.Remove(dir) // Keep earlier migration backups.
 	tag, err := conn.Exec(ctx, "DELETE FROM public.managed_shops WHERE id=$1 AND domain=$2 AND removal=$3", s.ID, s.Domain, s.Removal)
 	if err != nil || tag.RowsAffected() != 1 {
 		return ErrPending
 	}
 	return nil
+}
+
+func removeShopFiles(dir string, keepMigrationBackups bool) error {
+	info, err := os.Lstat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || !identifier.MatchString(filepath.Base(dir)) {
+		return ErrDomain
+	}
+	if !keepMigrationBackups {
+		return os.RemoveAll(dir)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	keepBackups := false
+	for _, entry := range entries {
+		path := filepath.Join(dir, entry.Name())
+		if entry.Name() == "backups" && entry.IsDir() {
+			// Migration archives survive deletion. Only remove an empty directory.
+			if err := os.Remove(path); errors.Is(err, syscall.ENOTEMPTY) {
+				keepBackups = true
+			} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			continue
+		}
+		if err := os.RemoveAll(path); err != nil {
+			return err
+		}
+	}
+	if keepBackups {
+		return nil
+	}
+	return os.Remove(dir)
 }
 
 func (n *Network) archive(ctx context.Context, s Store, mode string) (string, error) {

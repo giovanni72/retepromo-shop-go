@@ -332,7 +332,7 @@ export const chapters: Chapter[] = [
                 title: 'Eliminare un negozio e completare una rimozione interrotta',
                 steps: [
                     'In fondo al negozio, alla riga Eliminazione, scegli Elimina negozio. Verifica cliente, dominio e disponibilità di una copia indipendente. Completo comprende database, configurazione, media privati e immagini condivise associate.',
-                    'Solo database esclude i file. Nessun backup elimina senza creare una copia. Digita il dominio esatto, inserisci la password del proprietario e controlla la dicitura del pulsante prima di confermare.',
+                    'Solo database esclude i file. Nessun backup elimina definitivamente anche le copie precedenti del negozio, inclusi i backup di migrazione e le copie di trasferimento su tutti i nodi. Digita il dominio esatto, inserisci la password del proprietario e controlla la dicitura del pulsante prima di confermare.',
                     'Conserva il nome dell’archivio. Se la rimozione resta in sospeso apri il negozio, scegli Completa eliminazione e verifica quale copia è stata già prodotta.',
                 ],
                 note: 'La rimozione cancella database e file privati. Le immagini condivise restano nel catalogo.',

@@ -555,6 +555,57 @@ func TestTransferNodes(t *testing.T) {
 	if !clean || fixture("SOURCE", false, false) != updated {
 		t.Fatal("pulizia non isolata")
 	}
+	t.Run("EraseCopies", func(t *testing.T) {
+		ref := result.Store.Reference
+		if _, err := a.Snapshot(ctx, other.Domain, ref, 1); err != nil {
+			t.Fatal(err)
+		}
+		for _, root := range roots {
+			if names, _ := filepath.Glob(filepath.Join(root, "deleted-backups", tenantID+"-*")); len(names) == 0 {
+				t.Fatal("backup di prova mancante")
+			}
+		}
+		if _, err := source.Call(ctx, shops.Command{Action: "erase-copies", Domain: other.Domain, Reference: tenantID}, nil, nil); err == nil {
+			t.Fatal("negozio attivo accettato")
+		}
+		second, err := pgx.Connect(ctx, configs[1].String("SHOPS_PROVISION_URL"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer second.Close(ctx)
+		if _, err = second.Exec(ctx, "SELECT pg_advisory_lock(hashtextextended('shop-retention',0))"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = a.Remove(ctx, other.Domain, ref, "none"); !errors.Is(err, shops.ErrPending) {
+			t.Fatal("mancata sospensione", err)
+		}
+		if _, err = second.Exec(ctx, "SELECT pg_advisory_unlock_all()"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = a.Remove(ctx, other.Domain, ref, "resume"); err != nil {
+			t.Fatal(err)
+		}
+		for i, c := range []*pgx.Conn{db, second} {
+			var empty bool
+			if err = c.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM managed_shops WHERE id=$1)
+    AND NOT EXISTS(SELECT FROM managed_retained WHERE record->>'domain'=$2)
+    AND NOT EXISTS(SELECT FROM managed_operations WHERE shop_id=$1)
+    AND NOT EXISTS(SELECT FROM managed_transfers WHERE domain=$2)
+    AND NOT EXISTS(SELECT FROM managed_shop_history WHERE shop_id=$1)
+    AND NOT EXISTS(SELECT FROM pg_database WHERE datname IN ($1,$3,$4))
+    AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname IN ($1,$3,$4))`, tenantID, other.Domain, saved, remote[0].Resource).Scan(&empty); err != nil || !empty {
+				t.Fatalf("residui registro %d: %v", i, err)
+			}
+			for _, pattern := range []string{tenantID, saved, remote[0].Resource, "deleted-backups/" + tenantID + "-*", ".move-archives/" + tenantID + "-*"} {
+				if paths, err := filepath.Glob(filepath.Join(roots[i], pattern)); err != nil || len(paths) > 0 {
+					t.Fatalf("residui %v, %v", paths, err)
+				}
+			}
+		}
+		if readiness(b, "transfer.test") != 200 {
+			t.Fatal("negozio vicino non disponibile")
+		}
+	})
 	{
 		// The target has no plan catalogue. It must apply the controller's approved quote.
 		pro := shops.InitialPlanDrafts()["pro"]
@@ -569,7 +620,7 @@ func TestTransferNodes(t *testing.T) {
 		check(e)
 		backupName, e := b.Snapshot(ctx, original.Domain, original.Reference, 1)
 		check(e)
-		_, e = b.Remove(ctx, original.Domain, original.Reference, "none")
+		_, e = b.Remove(ctx, original.Domain, original.Reference, "database")
 		check(e)
 		check(b.Restore(ctx, original.Domain, backupName, 1))
 		if !slices.ContainsFunc(b.CommercialPanel(ctx), func(s shops.Store) bool {

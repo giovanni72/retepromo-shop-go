@@ -363,7 +363,10 @@ dall'operazione e libera l'assegnazione fisica. Il vecchio registro rifiuta
 la ricreazione ordinaria di quel dominio. La copia precedente rimane privata.
 Non riutilizzare i dati retained_ per riprendere la vendita. Per rientrare
 trasferisci dal nodo attualmente attivo, includendo così le modifiche successive.
-Nel pannello le copie diventano eliminabili dopo 30 giorni. La scadenza
+L’eliminazione definitiva del negozio con **Nessun backup** rimuove anche
+le copie trattenute su tutti i nodi, senza attendere la scadenza. Aggiorna i
+nodi secondari prima del centrale. Per la sola [rimozione delle copie](negozi.md)
+di un negozio ancora attivo, nel pannello le copie diventano eliminabili dopo 30 giorni. La scadenza
 non cancella i dati né libera spazio. Controlla lo spazio,
 includi registro, chiavi e media nei backup e definisci una politica di
 conservazione prima dell'uso su dati reali.

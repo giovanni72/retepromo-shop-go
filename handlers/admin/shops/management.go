@@ -31,6 +31,7 @@ type deletion struct {
 	Password     string `json:"password"`
 	Confirmation string `json:"confirmation"`
 	Backup       string `json:"backup"`
+	EraseCopies  bool   `json:"eraseCopies"`
 }
 
 func (Modules) Store(r *web.Request) *web.Response {
@@ -85,6 +86,9 @@ func (Deletions) Store(r *web.Request) *web.Response {
 	}
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
 		return web.Fail(err)
+	}
+	if f.Backup == "none" && !f.EraseCopies {
+		return web.Invalid("backup", "Ricarica la pagina per confermare anche la cancellazione delle copie precedenti.")
 	}
 	backup, err := svc.Network.Remove(r, f.Domain, f.Reference, f.Backup)
 	if errors.Is(err, shops.ErrBackup) {

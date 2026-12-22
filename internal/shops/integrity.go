@@ -82,7 +82,7 @@ func (n *Network) Integrity(ctx context.Context) ([]Finding, error) {
 		if id := e.Name(); identifier.MatchString(id) && !seen[id] {
 			issue := "Percorso fuori registro"
 			if e.IsDir() {
-				if children, err := os.ReadDir(filepath.Join(n.root, id)); err == nil && len(children) > 0 && !slices.ContainsFunc(children, func(e os.DirEntry) bool { return e.Name() != "backups" && e.Name() != "error-journal" }) {
+				if children, err := os.ReadDir(filepath.Join(n.root, id)); err == nil && len(children) == 1 && children[0].Name() == "backups" && children[0].IsDir() {
 					continue
 				}
 			}

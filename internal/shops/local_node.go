@@ -176,12 +176,16 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 				slog.Error("Verificare ruolo del negozio non pubblicato", "shop", s.ID)
 			}
 		}
+		if dirErr == nil {
+			if err := removeShopFiles(dir, true); err != nil {
+				slog.Error("Pulizia negozio non pubblicato fallita", "shop", s.ID, "error", err)
+			}
+			return
+		}
+		// A restore may reuse a directory with pre-existing migration archives.
 		_ = os.RemoveAll(filepath.Join(dir, "media"))
 		_ = os.RemoveAll(filepath.Join(dir, "media-quota"))
 		_ = os.Remove(filepath.Join(dir, "media-usage"))
-		if dirErr == nil {
-			_ = os.Remove(dir)
-		}
 	}()
 	if _, err = conn.Exec(ctx, "CREATE ROLE "+s.ID+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '"+roleVerifier(n.secret(s.ID, "postgres"))+"'"); err != nil {
 		return Store{}, "", errors.New("creazione ruolo fallita")

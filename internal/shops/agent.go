@@ -143,6 +143,8 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 		result.Admin, err = n.applyAdmin(ctx, q.Admin, q.Actor, q.Operation)
 	case "archives":
 		result.Archives, err = n.archives(ctx)
+	case "erase-copies":
+		err = n.eraseInactiveCopies(ctx, q.Domain, q.Reference)
 	case "purge":
 		if q.Actor < 1 || q.Domain == "" || !archiveName.MatchString(q.Reference) {
 			err = ErrNode

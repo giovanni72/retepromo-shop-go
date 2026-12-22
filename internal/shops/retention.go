@@ -53,40 +53,48 @@ func retention(ctx context.Context, dsn, root string, days int, purge, domain st
 	if len(names) != 1 || names[0] != purge {
 		return nil, ErrDomain
 	}
+	if err := purgeRetained(ctx, db, root, purge); err != nil {
+		return nil, err
+	}
+	return names, nil
+}
+
+// The caller holds the retention lock and has checked the sealed operation.
+func purgeRetained(ctx context.Context, db *pgx.Conn, root, purge string) error {
 	path := filepath.Join(root, purge)
 	_, statErr := os.Lstat(path)
 	missing := os.IsNotExist(statErr)
 	if !missing && !privateDir(path) {
-		return nil, ErrDomain
+		return ErrDomain
 	}
 	var safe bool
-	e = db.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM pg_roles WHERE rolname=$1 AND (rolcanlogin OR rolsuper))
+	e := db.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM pg_roles WHERE rolname=$1 AND (rolcanlogin OR rolsuper))
  AND NOT EXISTS(SELECT FROM pg_database WHERE datname=$1 AND pg_get_userbyid(datdba)<>$1)
  AND NOT EXISTS(SELECT FROM public.managed_shops WHERE id=$1)`, purge).Scan(&safe)
 	if e != nil || !safe {
-		return nil, ErrDomain
+		return ErrDomain
 	}
 	// Only a retry for the same directory may proceed after file removal.
 	tag, e := db.Exec(ctx, `UPDATE public.managed_retained SET record=record||jsonb_build_object('purge_root',$2::text)
  WHERE resource=$1 AND (record->>'purge_root'=$2 OR (NOT $3::boolean AND NOT (record ? 'purge_root')))`, purge, root, missing)
 	if e != nil || tag.RowsAffected() != 1 {
-		return nil, ErrDomain
+		return ErrDomain
 	}
 	// DROP DATABASE cannot run inside a transaction. Missing resources allow a retry.
 	id := pgx.Identifier{purge}.Sanitize()
 	for _, q := range []string{"DROP DATABASE IF EXISTS " + id, "DROP ROLE IF EXISTS " + id} {
 		if _, e = db.Exec(ctx, q); e != nil {
-			return nil, e
+			return e
 		}
 	}
 	if e = os.RemoveAll(path); e != nil {
-		return nil, e
+		return e
 	}
 	tag, e = db.Exec(ctx, `UPDATE public.managed_retained SET record=jsonb_build_object('domain',record->>'domain','purged_at',now()) WHERE resource=$1`, purge)
 	if e != nil || tag.RowsAffected() != 1 {
-		return nil, ErrDomain
+		return ErrDomain
 	}
-	return names, nil
+	return nil
 }
 
 type ArchiveInfo struct {

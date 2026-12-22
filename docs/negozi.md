@@ -332,7 +332,26 @@ centrale. L’operazione è definitiva. Scegli una delle tre opzioni.
 | --- | --- |
 | Completo (predefinito) | Dump PostgreSQL, scheda e moduli in `shop.json`, cartella `media/` e immagini autorizzate in `shared-catalog/` |
 | Solo database | Dump PostgreSQL in formato custom |
-| Nessun backup | Nessuna nuova copia |
+| Nessun backup | Elimina definitivamente anche i backup precedenti e le copie di trasferimento su tutti i nodi |
+
+La rimozione elimina i file del negozio, compresi i media privati, i contatori
+delle quote e i log in `error-journal/`. Se la pulizia fallisce, il negozio
+rimane sospeso e puoi usare **Completa eliminazione** dopo aver risolto il problema.
+Con **Nessun backup** il centrale contatta ogni nodo configurato. La cancellazione
+riguarda solo l’ID del negozio confermato, anche quando il dominio è stato
+riutilizzato. Comprende la directory privata con i backup di migrazione,
+gli archivi completi e i dump in `deleted-backups/`, le copie di trasporto,
+i database e i ruoli delle copie trattenute anche prima della loro scadenza.
+Se un nodo manca, non risponde o non supporta la procedura, la cancellazione
+resta in sospeso. Ripristina la connessione e scegli **Completa eliminazione**.
+Le copie già cancellate non sono recuperabili. Le eliminazioni avviate prima
+di questo aggiornamento mantengono la scelta originale.
+
+Con **Completo** o **Solo database** rimangono i backup precedenti e le eventuali
+copie di migrazione in `backups/`. Per tutte le modalità si conservano il
+catalogo condiviso, il registro delle attività e i marcatori tecnici che
+impediscono la riattivazione di trasferimenti tardivi. I backup generali del
+centrale e gli eventuali repository esterni Restic hanno conservazione separata.
 
 Il servizio web deve trovare `pg_dump` e `pg_restore` nel PATH per le due
 opzioni con backup. Il pannello mostra la directory privata sotto
@@ -357,7 +376,7 @@ e registrazione. Un errore di backup interrompe la procedura. Se la rimozione
 rimane in sospeso, risolvi eventuali connessioni aperte e ricarica **Negozi**.
 Usa **Completa eliminazione**. Il sistema ricontrolla l’impronta SHA-256 della
 copia originale. Durante l’attesa il negozio rimane offline anche dopo un riavvio.
-Restano intatti lo storico, le precedenti copie di migrazione e l’archivio condiviso.
+La verifica dell’impronta si applica alle due modalità con backup.
 
 ## Aggiornamento automatico dei database
 

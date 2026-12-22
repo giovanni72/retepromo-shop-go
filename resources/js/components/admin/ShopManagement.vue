@@ -130,7 +130,11 @@ const canDelete = computed(() => !busy.value && confirmation.value === props.sto
 const choices = [
     ['full', 'Completo', 'Database, configurazione del negozio, media privati e immagini condivise associate.'],
     ['database', 'Solo database', 'Conserva i dati senza i file del sito.'],
-    ['none', 'Nessun backup', 'Elimina definitivamente il negozio senza creare una copia.'],
+    [
+        'none',
+        'Nessun backup',
+        'Elimina anche tutti i backup precedenti e le copie di trasferimento su tutti i nodi. Operazione irreversibile.',
+    ],
 ];
 function close() {
     keys.value = emptyKeys();
@@ -169,6 +173,7 @@ async function submit() {
             const result = await jsonRequest<{ backup: string }>('/admin/shops/deletions', 'post', {
                 ...base,
                 backup: removal ? 'resume' : backup.value,
+                eraseCopies: !removal && backup.value === 'none',
                 confirmation: confirmation.value,
             });
             emit('removed', result.backup);
@@ -340,9 +345,11 @@ async function submit() {
                 <p>Verranno cancellati il database e i file privati. Le immagini condivise resteranno nel centrale.</p>
                 <p v-if="store.removal" class="break-all">
                     {{
-                        store.removal === 'none'
-                            ? 'Eliminazione già avviata senza backup.'
-                            : 'Backup già creato in SHOPS_ROOT/deleted-backups/' + store.removal
+                        store.removal === 'purge'
+                            ? 'La cancellazione definitiva comprende i backup precedenti e le copie su tutti i nodi.'
+                            : store.removal === 'none'
+                              ? 'Eliminazione già avviata senza backup.'
+                              : 'Backup già creato in SHOPS_ROOT/deleted-backups/' + store.removal
                     }}
                 </p>
                 <fieldset v-else class="grid gap-2" :disabled="busy">
