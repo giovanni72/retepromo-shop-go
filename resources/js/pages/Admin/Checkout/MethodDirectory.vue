@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminPanel.json';
 
@@ -13,8 +14,9 @@ import Card from '../../../components/Card.vue';
 import Icon from '../../../components/Icon.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { freeShippingKind, shippingKinds } from '../../../types/cart';
-import { minorMoney, moneyInput } from '../../../types/catalog';
+import { moneyInput } from '../../../types/catalog';
 import { countryLabel, methodKinds, type CheckoutMethod } from '../../../types/checkout-methods';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
@@ -32,7 +34,7 @@ const shipping = props.family === 'shipping';
 const title = shipping ? 'Spedizioni' : 'Pagamenti';
 const can = useAdminPermissions();
 const creatable = methodKinds.filter((kind) => shippingKinds.includes(kind.value) === shipping);
-const price = (cents: number) => minorMoney(cents, props.currency);
+const price = (cents: number) => formats.money(cents, props.currency);
 </script>
 
 <template>

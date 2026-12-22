@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -7,6 +8,7 @@ import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import Badge from '../Badge.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type Connection = {
@@ -240,7 +242,7 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                           )
                         : tr('Checked Stripe Account. Signature requires a valid event.')) +
                     ' ' +
-                    new Date().toLocaleString('it-IT');
+                    new Date().toLocaleString(formats.locale.value, { timeZone: formats.zone.value });
                 return;
             }
             if (result === 'unknown' || result === 'failed') break;
@@ -280,7 +282,10 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                 <p v-if="c.account" class="text-sm text-zinc-600">
                     {{
                         c.eventAt
-                            ? 'Ultimo evento firmato · ' + new Date(c.eventAt * 1000).toLocaleString('it-IT')
+                            ? 'Ultimo evento firmato · ' +
+                              new Date(c.eventAt * 1000).toLocaleString(formats.locale.value, {
+                                  timeZone: formats.zone.value,
+                              })
                             : tr('No signed event received from the last start.')
                     }}
                 </p>

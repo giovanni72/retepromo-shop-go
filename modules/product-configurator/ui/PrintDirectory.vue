@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../resources/js/composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
 import messagesIT from '../../../resources/translations/ui/configurator.json';
 
@@ -19,6 +20,7 @@ import type { IconName } from '@/components/icons';
 import FormSelect from '@/components/FormSelect.vue';
 import FormInput from '@/components/FormInput.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const version = useVersion();
@@ -200,7 +202,7 @@ const otherErrors = computed(() =>
 );
 const activeLabel = (active: boolean) => (active ? 'Attiv' : 'Inattiv') + (section.value.female ? 'a' : 'o');
 const label = (row: PrintEntry) => (props.kind === 'tiers' ? 'Da ' + row.minimum + ' pezzi' : row.name);
-const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFractionDigits: 2 });
+const percent = (bp: number) => (bp / 100).toLocaleString(formats.locale.value, { maximumFractionDigits: 2 });
 </script>
 <template>
     <div class="space-y-4">

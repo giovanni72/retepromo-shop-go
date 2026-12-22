@@ -28,5 +28,7 @@
     "Customers": "Clientes",
     "Catalog": "Catálogo",
     "Signing in…": "Accediendo…",
-    "The email or password is incorrect.": "El correo o la contraseña son incorrectos."
+    "The email or password is incorrect.": "El correo o la contraseña son incorrectos.",
+    "incl. VAT": "IVA incluido",
+    "+ VAT": "+ IVA"
 }

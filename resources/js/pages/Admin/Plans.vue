@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -12,7 +13,7 @@ import PlanOverview from '../../components/admin/PlanOverview.vue';
 import PlanPrice from '../../components/admin/PlanPrice.vue';
 import PlanTree from '../../components/admin/PlanTree.vue';
 import {
-    euro,
+    euro as formatEuro,
     modes,
     periods,
     planFilters,
@@ -27,6 +28,8 @@ import {
     type Revision,
 } from '../../composables/subscriptionPlans';
 import { jsonRequest } from '../../types/requests';
+const formats = useRegionalFormat();
+const euro = (amount: number) => formatEuro(amount, formats.locale.value);
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
@@ -80,8 +83,8 @@ const saving = computed(() => {
     return monthly?.mode === 'fixed' && annual?.mode === 'fixed' ? monthly.cents * 12 - annual.cents : null;
 });
 const comparison = computed(() => {
-    const before = editing.value?.current ? planSummary(editing.value.current, props.labels) : {};
-    const after = planSummary(draft.value!, props.labels);
+    const before = editing.value?.current ? planSummary(editing.value.current, props.labels, formats.locale.value) : {};
+    const after = planSummary(draft.value!, props.labels, formats.locale.value);
     return [...new Set([...Object.keys(after), ...Object.keys(before)])].map((key) => ({
         key,
         old: before[key],

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -15,6 +16,7 @@ import {
 import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
 import PropertyRow from '../PropertyRow.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
@@ -62,8 +64,8 @@ function state(plan: Plan) {
 
         <PropertyGroup :title="tr('Plans')">
             <PropertyRow v-for="plan in visible" :key="plan.id" :label="shownDraft(plan).terms.name">
-                {{ price(shownDraft(plan).terms.rates.monthly) }} {{ tr('per month ·') }}
-                {{ price(shownDraft(plan).terms.rates.annual) }} {{ tr('a year') }}
+                {{ price(shownDraft(plan).terms.rates.monthly, formats.locale.value) }} {{ tr('per month ·') }}
+                {{ price(shownDraft(plan).terms.rates.annual, formats.locale.value) }} {{ tr('a year') }}
                 <p class="font-sans text-zinc-600">{{ state(plan) }}</p>
                 <p
                     v-for="issue in planIssues(plan, labels, available)"
@@ -90,7 +92,7 @@ function state(plan: Plan) {
 
         <PropertyGroup :title="tr('Departure models')">
             <PropertyRow v-for="(draft, key) in templates" :key="key" :label="draft.terms.name">
-                {{ price(draft.terms.rates.monthly) }} {{ tr('per month') }}
+                {{ price(draft.terms.rates.monthly, formats.locale.value) }} {{ tr('per month') }}
                 <template #actions>
                     <Button
                         size="sm"

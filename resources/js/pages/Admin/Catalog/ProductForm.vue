@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
@@ -49,6 +50,8 @@ import {
 
 const tr = useInterfaceLanguage(messagesIT);
 import { useRegistry } from '../../../composables/storeLanguage';
+const formats = useRegionalFormat();
+
 const { languageNames, codes } = useRegistry();
 const additional = codes.filter((c) => c !== 'it' && c !== 'en');
 type EditorInput = Translation & {
@@ -126,8 +129,8 @@ const path = '/admin/catalog/products';
 const editing = props.product.id !== 0;
 const productUrl = `${path}/${props.product.id}`;
 const title = editing ? tr('Edit product') : tr('New product');
-const { locale, t } = useAdminLanguage();
-const numberLocale = computed(() => (locale.value === 'en' ? 'en-GB' : 'it-IT'));
+const { t } = useAdminLanguage();
+const numberLocale = formats.locale;
 const commerce = computed(() => {
     if (!enhanced.value) return props.variantCommerce;
     if (!form.variants.length && !props.variantCommerce) return null;

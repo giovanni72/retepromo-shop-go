@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
@@ -10,6 +11,7 @@ import ProductThumbnail from '../../../components/ProductThumbnail.vue';
 import Card from '../../../components/Card.vue';
 import Button from '../../../components/Button.vue';
 import { jsonRequest } from '../../../types/requests';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type Row = {
@@ -49,7 +51,9 @@ const tabs = [
     { status: 'pending', label: tr('New import') },
     { status: 'imported', label: tr('Synchronization') },
 ] as const;
-const money = computed(() => new Intl.NumberFormat('it-IT', { style: 'currency', currency: props.currency }));
+const money = computed(
+    () => new Intl.NumberFormat(formats.locale.value, { style: 'currency', currency: props.currency }),
+);
 const action = computed(() => (props.importStatus === 'imported' ? 'sync' : 'import'));
 const adjustment = ref<'markup' | 'discount'>('markup');
 const percent = ref<number | ''>(0);

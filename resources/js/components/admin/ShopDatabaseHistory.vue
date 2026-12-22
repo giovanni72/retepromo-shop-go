@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -7,6 +8,7 @@ import { onMounted, ref } from 'vue';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import { jsonRequest } from '../../types/requests';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ domains: string[]; initialDomain: string }>();
@@ -42,7 +44,11 @@ const before = ref(0);
 const loading = ref(false);
 const error = ref(false);
 const panel = ref<HTMLElement>();
-const date = new Intl.DateTimeFormat('it-IT', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Rome' });
+const date = new Intl.DateTimeFormat(formats.locale.value, {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+    timeZone: formats.zone.value,
+});
 
 async function load(older = false) {
     if (loading.value) return;

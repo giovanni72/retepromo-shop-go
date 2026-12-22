@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminOrders.json';
 
@@ -34,7 +35,7 @@ import { mockupLabels } from '@/types/mockups';
 import BankCoordinates from '../../../components/orders/BankCoordinates.vue';
 import OrderTotals from '../../../components/orders/OrderTotals.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
-import { minorMoney, type Page } from '../../../types/catalog';
+import { type Page } from '../../../types/catalog';
 import {
     onlinePaymentStatus,
     onlineRefundStatus,
@@ -44,6 +45,7 @@ import {
     type Order,
     type OrderStatus,
 } from '../../../types/orders';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type Event = {
@@ -672,7 +674,7 @@ const canWrite = () => allowed('orders.write');
                 <div>
                     <dt class="text-zinc-600">{{ tr('Amount') }}</dt>
                     <dd class="font-medium text-zinc-900 tabular-nums">
-                        {{ minorMoney(order.gross_cents, order.currency) }}
+                        {{ formats.money(order.gross_cents, order.currency) }}
                     </dd>
                 </div>
                 <div>
@@ -697,7 +699,7 @@ const canWrite = () => allowed('orders.write');
                 <dl class="grid gap-3 text-sm sm:grid-cols-2">
                     <div>
                         <dt class="font-semibold">{{ tr('Amount') }}</dt>
-                        <dd>{{ minorMoney(manualPayment.amount_cents, manualPayment.currency) }}</dd>
+                        <dd>{{ formats.money(manualPayment.amount_cents, manualPayment.currency) }}</dd>
                     </div>
                     <div>
                         <dt class="font-semibold">{{ tr('Method') }}</dt>
@@ -1108,7 +1110,7 @@ const canWrite = () => allowed('orders.write');
                     <template v-if="form.action === 'payment'">
                         <p class="text-sm">
                             {{ tr('Amount to be recorded:') }}
-                            <strong>{{ minorMoney(order.gross_cents, order.currency) }}</strong>
+                            <strong>{{ formats.money(order.gross_cents, order.currency) }}</strong>
                         </p>
                         <ModelInput
                             id="manual-payment-reference"

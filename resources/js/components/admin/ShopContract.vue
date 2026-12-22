@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -9,10 +10,11 @@ import { jsonRequest } from '../../types/requests';
 import type { ContractStore as Store } from '../../composables/shopProvisioning';
 import ShopResourceUsage from './ShopResourceUsage.vue';
 import ShopOffer from './ShopOffer.vue';
-import { money } from '../../types/subscription';
+
 import type { Contract } from '../../composables/shopProvisioning';
 import Button from '../Button.vue';
 import FormCheckbox from '../FormCheckbox.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store: Store; available: string[]; labels: Record<string, string>; plans: string[] }>();
@@ -132,22 +134,33 @@ async function save(event: SubmitEvent) {
         </p>
         <p class="text-xs text-zinc-600">
             <span v-if="store.createdAt"
-                >{{ tr('Created on') }} {{ new Date(store.createdAt).toLocaleDateString('it-IT') }}</span
+                >{{ tr('Created on') }}
+                {{
+                    new Date(store.createdAt).toLocaleDateString(formats.locale.value, { timeZone: formats.zone.value })
+                }}</span
             >
             <span v-if="store.deliveredAt"
                 >{{ tr('· End display detected the') }}
-                {{ new Date(store.deliveredAt).toLocaleDateString('it-IT') }}</span
+                {{
+                    new Date(store.deliveredAt).toLocaleDateString(formats.locale.value, {
+                        timeZone: formats.zone.value,
+                    })
+                }}</span
             >
         </p>
         <div v-if="sub" class="rounded-lg bg-zinc-50 p-3">
             <strong
                 >{{ tr('Revision') }} {{ sub.offer.revision }} {{ tr('· Contractual Fee') }}
-                {{ money(sub.quote.totalCents) }} /
+                {{ formats.money(sub.quote.totalCents) }} /
                 {{ sub.offer.selection.period === 'annual' ? 'anno' : 'mese' }}</strong
             >
             <p>
                 {{ tr('Expected amounts, undetected cash. Renewal ·') }}
-                {{ money(sub.paidPeriods >= sub.quote.promoPeriods ? sub.quote.renewalCents : sub.quote.totalCents) }}
+                {{
+                    formats.money(
+                        sub.paidPeriods >= sub.quote.promoPeriods ? sub.quote.renewalCents : sub.quote.totalCents,
+                    )
+                }}
             </p>
             <p>
                 {{ store.contract.included?.map((id) => labels[id]).join(' · ') }} ·
@@ -177,10 +190,11 @@ async function save(event: SubmitEvent) {
         <details @toggle="($event.target as HTMLDetailsElement).open && history()">
             <summary class="cursor-pointer">{{ tr('Historical contract') }}</summary>
             <p v-for="r in records" :key="r.at">
-                {{ new Date(r.at).toLocaleString('it-IT') }} · {{ r.contract.plan }} ·
+                {{ new Date(r.at).toLocaleString(formats.locale.value, { timeZone: formats.zone.value }) }} ·
+                {{ r.contract.plan }} ·
                 {{
                     r.contract.subscription
-                        ? money(r.contract.subscription.quote.totalCents)
+                        ? formats.money(r.contract.subscription.quote.totalCents)
                         : tr('Price not registered')
                 }}
                 · {{ r.contract.ends }} {{ r.contract.pending ? tr('Programmed change') : '' }}
@@ -191,7 +205,7 @@ async function save(event: SubmitEvent) {
                 <div v-if="recovery" class="col-span-full space-y-2 rounded-lg bg-amber-50 p-3">
                     <strong
                         >{{ tr('To be reallined ·') }} {{ recovery.target.plan }} ·
-                        {{ money(recovery.target.subscription!.quote.totalCents) }}</strong
+                        {{ formats.money(recovery.target.subscription!.quote.totalCents) }}</strong
                     >
                     <p v-if="recovery.step === 'registered'">
                         {{ tr('Registered contract. Final verification of the processes to be completed.') }}
@@ -212,7 +226,7 @@ async function save(event: SubmitEvent) {
                 </div>
                 <p v-if="pending" class="col-span-full">
                     {{ tr('Change programmed by') }} {{ pending.starts }} · {{ pending.plan }} ·
-                    {{ money(pending.subscription!.quote.totalCents) }}
+                    {{ formats.money(pending.subscription!.quote.totalCents) }}
                 </p>
                 <template v-else-if="!retry">
                     <ShopOffer

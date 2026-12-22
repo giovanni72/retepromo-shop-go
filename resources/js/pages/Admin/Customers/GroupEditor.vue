@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCustomers.json';
 
@@ -19,6 +20,7 @@ import Icon from '../../../components/Icon.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import PageNotices from '../../../components/PageNotices.vue';
 import SegmentedControl from '../../../components/SegmentedControl.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type Tier = { minimum_quantity: number; percentage: string };
@@ -72,7 +74,7 @@ const variations = [
     },
 ] as const;
 
-const percent = new Intl.NumberFormat('it-IT', {
+const percent = new Intl.NumberFormat(formats.locale.value, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
 });

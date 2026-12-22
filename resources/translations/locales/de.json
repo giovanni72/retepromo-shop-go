@@ -28,5 +28,7 @@
     "Customers": "Kunden",
     "Catalog": "Katalog",
     "Signing in…": "Anmeldung…",
-    "The email or password is incorrect.": "E-Mail-Adresse oder Passwort ist falsch."
+    "The email or password is incorrect.": "E-Mail-Adresse oder Passwort ist falsch.",
+    "incl. VAT": "inkl. MwSt.",
+    "+ VAT": "+ MwSt."
 }

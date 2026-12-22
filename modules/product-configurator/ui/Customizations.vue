@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../resources/js/composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
 import messagesIT from '../../../resources/translations/ui/configurator.json';
 
@@ -25,6 +26,7 @@ import type { ListTarget } from './customizations';
 import PrintDirectory from './PrintDirectory.vue';
 import { useAdminPermissions } from '@/composables/adminPermissions';
 import type { CodeLink, Directory, PrintCombination, PrintEntry, PrintList, PrintPrice } from './customizations';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const version = useVersion();
@@ -103,8 +105,8 @@ const summary = computed(() => {
 });
 const money = computed(() =>
     props.currency
-        ? new Intl.NumberFormat('it-IT', { style: 'currency', currency: props.currency })
-        : new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2 }),
+        ? new Intl.NumberFormat(formats.locale.value, { style: 'currency', currency: props.currency })
+        : new Intl.NumberFormat(formats.locale.value, { minimumFractionDigits: 2 }),
 );
 function startingPrice(c: PrintCombination) {
     const prices = ratesByCombination.value.get(c.id);

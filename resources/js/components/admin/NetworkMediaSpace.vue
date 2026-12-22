@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -6,9 +7,11 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { Store } from '../../composables/shopProvisioning';
 import { shopCount } from '../../composables/networkNodes';
 import { jsonRequest } from '../../types/requests';
-import { mediaSize, spaceSummary, type Space } from '../dashboard/mediaSpace';
+import { mediaSize as sizeText, spaceSummary, type Space } from '../dashboard/mediaSpace';
 import Button from '../Button.vue';
 import Icon from '../Icon.vue';
+const formats = useRegionalFormat();
+const mediaSize = (bytes: number) => sizeText(bytes, formats.locale.value);
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ stores: Store[] }>();

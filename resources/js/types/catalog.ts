@@ -105,6 +105,15 @@ export type PageInfo = {
 };
 export type Page<T> = PageInfo & { data: T[] };
 
+export function formatLocale(code = 'it', fallback = 'it') {
+    const base = fallback === 'en' ? 'en-GB' : 'it-IT';
+    if (code === 'it') return 'it-IT';
+    if (code === 'en') return 'en-GB';
+    if (!/^[a-z]{2}(-[a-z]{2})?$/i.test(code)) return base;
+    return Intl.NumberFormat.supportedLocalesOf([code])[0] ?? base;
+}
+
+const digits = new Map<string, Intl.NumberFormat>();
 const formatters = new Map<string, Intl.NumberFormat>();
 
 export function minorMoney(value: string | number, currency = 'EUR', locale = 'it-IT') {
@@ -116,12 +125,20 @@ export function minorMoney(value: string | number, currency = 'EUR', locale = 'i
         new Intl.NumberFormat(locale, {
             style: 'currency',
             currency,
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
             currencyDisplay: currency === 'EUR' ? 'symbol' : 'code',
         });
     if (!stored) formatters.set(key, formatter);
+    let decimals = digits.get(locale);
+    if (!decimals) {
+        decimals = new Intl.NumberFormat(locale, { minimumIntegerDigits: 2, useGrouping: false });
+        digits.set(locale, decimals);
+    }
+    const fraction = decimals.format((cents < 0n ? -cents : cents) % 100n);
     return formatter
-        .formatToParts(cents / 100n)
-        .map((part) => (part.type === 'fraction' ? String(cents % 100n).padStart(2, '0') : part.value))
+        .formatToParts(cents < 0n && cents > -100n ? -0 : cents / 100n)
+        .map((part) => (part.type === 'fraction' ? fraction : part.value))
         .join('');
 }
 export const moneyInput = (cents: number) => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;

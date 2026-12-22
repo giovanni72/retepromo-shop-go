@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminPanel.json';
 
@@ -12,7 +13,8 @@ import Card from '../../../components/Card.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
-import { minorMoney, type Page } from '../../../types/catalog';
+import { type Page } from '../../../types/catalog';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type Coupon = {
@@ -40,9 +42,9 @@ const statuses = [
     { value: 'active', label: tr('Active [2]') },
     { value: 'inactive', label: tr('Inactive [2]') },
 ];
-const percent = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
+const percent = new Intl.NumberFormat(formats.locale.value, { maximumFractionDigits: 2 });
 const valueLabel = (coupon: Coupon) =>
-    coupon.kind === 'percent' ? percent.format(coupon.value / 100) + '%' : minorMoney(coupon.value, props.currency);
+    coupon.kind === 'percent' ? percent.format(coupon.value / 100) + '%' : formats.money(coupon.value, props.currency);
 const dateLabel = (date: string) => date.split('-').reverse().join('/');
 </script>
 

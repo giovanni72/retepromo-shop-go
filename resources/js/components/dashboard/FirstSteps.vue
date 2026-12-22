@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -11,6 +12,7 @@ import ButtonLink from '../ButtonLink.vue';
 import Icon from '../Icon.vue';
 
 import { setupSteps, type SetupProgress } from '../../composables/firstSteps';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ progress: SetupProgress }>();
@@ -74,7 +76,7 @@ async function update(action: string) {
                 </div>
                 <span class="font-semibold whitespace-nowrap text-mare-800 tabular-nums"
                     >{{ done }} {{ tr('of [2]') }} {{ steps.length }} ·
-                    {{ ((done / steps.length) * 100).toLocaleString('it-IT') }}%</span
+                    {{ ((done / steps.length) * 100).toLocaleString(formats.locale.value) }}%</span
                 >
             </div>
         </div>

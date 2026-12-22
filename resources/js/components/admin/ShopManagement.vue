@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -8,6 +9,7 @@ import { computed, ref, watch } from 'vue';
 import Button from '../Button.vue';
 import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type State = {
@@ -344,7 +346,10 @@ async function submit() {
                     <p v-if="!history.length">{{ tr('No changes recorded.') }}</p>
                     <div v-for="row in history" :key="row.id" class="border-b border-zinc-100 pb-2">
                         <p class="text-zinc-500">
-                            {{ new Date(row.at).toLocaleString('it-IT') }} ·
+                            {{
+                                new Date(row.at).toLocaleString(formats.locale.value, { timeZone: formats.zone.value })
+                            }}
+                            ·
                             {{ row.actor ? 'Proprietario #' + row.actor : tr('Initial setup') }}
                         </p>
                         <p v-if="row.added.length">{{ tr('Enable ·') }} {{ names(row.added) }}</p>

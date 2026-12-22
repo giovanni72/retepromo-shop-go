@@ -1,23 +1,18 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
 import { computed, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { jsonRequest } from '../../types/requests';
-import {
-    money,
-    type Period,
-    type Subscription,
-    type Offer,
-    type PublishedPlan,
-    type Limit,
-} from '../../types/subscription';
+import { type Period, type Subscription, type Offer, type PublishedPlan, type Limit } from '../../types/subscription';
 import PlanPrice from './PlanPrice.vue';
 import Alert from '../Alert.vue';
 import Button from '../Button.vue';
 import FormSwitch from '../FormSwitch.vue';
 import type { ContractStore as Store } from '../../composables/shopProvisioning';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store?: Store; starts?: string; available?: string[] }>();
@@ -315,13 +310,13 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                 {{ p.current.terms.name }} ·
                 {{
                     p.current.terms.rates.monthly
-                        ? money(p.current.terms.rates.monthly.cents) + '/mese'
+                        ? formats.money(p.current.terms.rates.monthly.cents) + '/mese'
                         : tr('Mesh not available')
                 }}
                 ·
                 {{
                     p.current.terms.rates.annual
-                        ? money(p.current.terms.rates.annual.cents) + '/anno'
+                        ? formats.money(p.current.terms.rates.annual.cents) + '/anno'
                         : tr('Annual not available')
                 }}
                 ·
@@ -414,7 +409,7 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                         terms.modules?.[id]?.mode === 'included'
                             ? tr('Included')
                             : terms.modules?.[id]?.mode === 'extra'
-                              ? money(modulePrice(id))
+                              ? formats.money(modulePrice(id))
                               : tr('Excluded')
                     }}
                     <span v-if="available && !available.includes(id)" class="text-red-700">
@@ -494,7 +489,7 @@ defineExpose({ confirmed, preview, confirmedRemoval });
             </div>
             <div v-for="(b, id) in terms.packs" :key="id" class="grid gap-2 sm:grid-cols-2">
                 <label
-                    >{{ id }} · {{ b.units }} {{ limitNames[b.resource] }} · {{ money(b.prices[s.period] ?? 0)
+                    >{{ id }} · {{ b.units }} {{ limitNames[b.resource] }} · {{ formats.money(b.prices[s.period] ?? 0)
                     }}<input
                         class="form-field"
                         type="number"
@@ -512,7 +507,7 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                 >
             </div>
             <label
-                >{{ tr('Fee ·') }} {{ rate.mode === 'quote' ? tr('On request') : money(rate.cents)
+                >{{ tr('Fee ·') }} {{ rate.mode === 'quote' ? tr('On request') : formats.money(rate.cents)
                 }}<select
                     class="form-field"
                     :value="priceMode"
@@ -561,13 +556,14 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                     {{ tr('Current ·') }} {{ store.contract.plan || 'Senza piano' }} ·
                     {{
                         store.contract.subscription
-                            ? money(store.contract.subscription.quote.totalCents)
+                            ? formats.money(store.contract.subscription.quote.totalCents)
                             : tr('Price not registered')
                     }}
                     · {{ store.contract.quotaMiB || 'Illimitato' }} MiB
                 </p>
                 <p v-if="s.totalCents != null">
-                    {{ tr('Difference from calculated ·') }} {{ money(s.totalCents - preview.quote.calculatedCents) }}
+                    {{ tr('Difference from calculated ·') }}
+                    {{ formats.money(s.totalCents - preview.quote.calculatedCents) }}
                 </p>
                 <p>
                     {{ tr('From the') }} {{ s.starts }} {{ tr('to') }} {{ preview.offer.ends }} ·
@@ -580,16 +576,17 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                     {{ limitNames[id] }} · {{ l.value ?? 'Illimitato' }} {{ l.blocking ? '' : '(informativo)' }}
                 </p>
                 <p>
-                    {{ tr('Extras') }} {{ money(preview.quote.extrasCents) }} {{ tr('· Calculated') }}
-                    {{ money(preview.quote.calculatedCents) }}
+                    {{ tr('Extras') }} {{ formats.money(preview.quote.extrasCents) }} {{ tr('· Calculated') }}
+                    {{ formats.money(preview.quote.calculatedCents) }}
                 </p>
                 <strong class="text-lg"
                     >{{ offer.trialDays ? tr('After the test') : tr('Total [2]') }} ·
-                    {{ money(preview.quote.totalCents) }} / {{ s.period === 'annual' ? 'anno' : 'mese' }}</strong
+                    {{ formats.money(preview.quote.totalCents) }} /
+                    {{ s.period === 'annual' ? 'anno' : 'mese' }}</strong
                 >
                 <p v-if="preview.quote.promoPeriods">
                     {{ tr('For') }} {{ preview.quote.promoPeriods }} {{ tr('periods, then') }}
-                    {{ money(preview.quote.renewalCents) }}
+                    {{ formats.money(preview.quote.renewalCents) }}
                 </p>
             </div>
             <p v-else-if="!error">{{ tr('Calculation in progress…') }}</p>

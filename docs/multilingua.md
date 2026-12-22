@@ -166,3 +166,9 @@ La migrazione 153 conserva i testi aggiuntivi su categorie, marchi, opzioni, val
 Lingue e traduzioni → lingua aggiuntiva → Catalogo e contenuti comprende la home, le pagine informative, i banner e i popup. La home usa i permessi delle impostazioni. Gli altri contenuti richiedono anche quelli delle pagine. La pubblicazione delle traduzioni non modifica stato di pubblicazione, date, destinatari o priorità. I menu seguono il nome tradotto della pagina e lo slug resta condiviso.
 
 La home e le pagine supportano titolo e descrizione SEO. Per le pagine si può inserire testo o HTML, con la stessa pulizia e verifica delle immagini della scheda originale. La libreria mantiene i riferimenti per singola lingua, anche dopo modifiche in italiano o inglese. I banner consentono testo alternativo e URL validato, i popup titolo e corpo. I campi vuoti riprendono il testo base. La migrazione 154 amplia la lingua dei riferimenti media e aggiunge i contenuti per lingua senza riscrivere gli originali.
+
+## Fase 18 — Formati locali
+
+La lingua del pannello o della vetrina seleziona il formato di numeri, importi e date per richiesta. Italiano e inglese mantengono it-IT ed en-GB. Una variante come pt-br viene normalizzata in pt-BR. Se il motore Intl non supporta la lingua, si usa la riserva configurata. Le etichette IVA dei prezzi sono nel dizionario della vetrina.
+
+L’importo in centesimi resta intero anche oltre il limite di precisione JavaScript e per i crediti inferiori a una unità. Le valute ammesse hanno due decimali. Il formato di presentazione non cambia valuta, arrotondamenti commerciali, prezzi, dati di pagamento o formato di invio dei campi. Per le date regionali restano prioritari ordine dei campi e fuso del negozio. In caso di zona non valida il formatter regionale mostra UTC. I test includono il cambio di ora legale e le cifre arabe.

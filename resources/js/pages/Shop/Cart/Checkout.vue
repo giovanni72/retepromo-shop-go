@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/shop.json';
 
@@ -21,11 +22,11 @@ import CheckoutSteps from '../../../components/cart/CheckoutSteps.vue';
 import MethodChoices, { type MethodOption } from '../../../components/cart/MethodChoices.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import ProductThumbnail from '../../../components/ProductThumbnail.vue';
-import { minorMoney } from '../../../types/catalog';
 import type { Totals } from '../../../types/orders';
 import PriceAmount from '../../../components/PriceAmount.vue';
 import { useStoreMoney } from '../../../composables/storeMoney';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const { path, text, locale } = useStoreLanguage();
@@ -112,8 +113,7 @@ const destinations = computed(() => {
     return props.countries.map((value) => ({ value, label: names.of(value) ?? value }));
 });
 const { priceParts } = useStoreMoney();
-const money = (value: string | number) =>
-    minorMoney(value, props.quote.currency, locale.value === 'en' ? 'en-GB' : 'it-IT');
+const money = (value: string | number) => formats.money(value, props.quote.currency);
 function syncMethods() {
     methods.defaults({ ...props.selection, cart_revision: props.cartRevision }).reset();
     confirmation.reset('confirm');

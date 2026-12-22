@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -15,6 +16,7 @@ import StorefrontState from './StorefrontState.vue';
 import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
 import PropertyRow from '../PropertyRow.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 export type ShopAction = 'assist-open' | 'assist-revoke' | 'credentials' | 'code' | 'restart';
@@ -64,7 +66,11 @@ function toggle(id: string) {
 }
 function dateTime(value?: string) {
     if (!value) return '—';
-    return new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' });
+    return new Date(value).toLocaleString(formats.locale.value, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: formats.zone.value,
+    });
 }
 </script>
 
@@ -307,10 +313,16 @@ function dateTime(value?: string) {
                 </template>
             </PropertyRow>
             <PropertyRow :label="tr('Created on')">
-                {{ new Date(store.createdAt).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' }) }}
+                {{
+                    new Date(store.createdAt).toLocaleDateString(formats.locale.value, { timeZone: formats.zone.value })
+                }}
                 <template v-if="store.deliveredAt">
                     {{ tr('· delivered the') }}
-                    {{ new Date(store.deliveredAt).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' }) }}</template
+                    {{
+                        new Date(store.deliveredAt).toLocaleDateString(formats.locale.value, {
+                            timeZone: formats.zone.value,
+                        })
+                    }}</template
                 >
             </PropertyRow>
             <PropertyRow :label="tr('Removal')" :open="section === 'elimina'">

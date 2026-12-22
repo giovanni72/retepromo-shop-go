@@ -1,23 +1,23 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-
-import { minorMoney } from '../../types/catalog';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ dates: string[]; values: string[]; currency: string; monthly: boolean }>();
 const activeIndex = ref<number>();
-const integer = new Intl.NumberFormat('it-IT');
-const shortDate = new Intl.DateTimeFormat('it-IT', { timeZone: 'UTC', day: 'numeric', month: 'short' });
-const monthDate = new Intl.DateTimeFormat('it-IT', { timeZone: 'UTC', month: 'short', year: 'numeric' });
+const integer = new Intl.NumberFormat(formats.locale.value);
+const shortDate = new Intl.DateTimeFormat(formats.locale.value, { timeZone: 'UTC', day: 'numeric', month: 'short' });
+const monthDate = new Intl.DateTimeFormat(formats.locale.value, { timeZone: 'UTC', month: 'short', year: 'numeric' });
 const dateLabel = (value: string) =>
     props.monthly
         ? monthDate.format(new Date(value + '-01T00:00:00Z'))
         : shortDate.format(new Date(value + 'T00:00:00Z'));
 const valueLabel = (value: bigint) =>
-    props.currency ? minorMoney(value.toString(), props.currency) : integer.format(value);
+    props.currency ? formats.money(value.toString(), props.currency) : integer.format(value);
 const chartTitle = computed(() =>
     props.currency ? `Importo degli ordini · ${props.currency}` : tr('Number of orders'),
 );

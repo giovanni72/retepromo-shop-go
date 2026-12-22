@@ -28,5 +28,7 @@
     "Customers": "Clients",
     "Catalog": "Catalogue",
     "Signing in…": "Connexion…",
-    "The email or password is incorrect.": "Adresse e-mail ou mot de passe incorrect."
+    "The email or password is incorrect.": "Adresse e-mail ou mot de passe incorrect.",
+    "incl. VAT": "TTC",
+    "+ VAT": "+ TVA"
 }

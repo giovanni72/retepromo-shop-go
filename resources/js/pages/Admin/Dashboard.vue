@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -17,8 +18,8 @@ import type { Space } from '../../components/dashboard/mediaSpace';
 import SalesHistory, { type SalesHistory as SalesData } from '../../components/dashboard/SalesHistory.vue';
 import type { IconName } from '../../components/icons';
 import StatusLabel from '../../components/orders/StatusLabel.vue';
-import { minorMoney } from '../../types/catalog';
 import { orderStatus, type Order } from '../../types/orders';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
@@ -143,7 +144,7 @@ const initials = (name: string) =>
         .join('');
 const avatarTone = (name: string) =>
     avatarTones[[...name].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0) % avatarTones.length];
-const integer = new Intl.NumberFormat('it-IT');
+const integer = new Intl.NumberFormat(formats.locale.value);
 const storefront = [
     {
         label: tr('Public Website'),
@@ -288,7 +289,7 @@ const regionalDate = useRegionalDate();
                                 :color="order.display_status?.color"
                             />
                             <span class="font-semibold tabular-nums text-zinc-950 sm:min-w-20 sm:text-right">{{
-                                minorMoney(order.gross_cents, order.currency)
+                                formats.money(order.gross_cents, order.currency)
                             }}</span>
                         </div>
                     </div>

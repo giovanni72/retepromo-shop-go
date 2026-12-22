@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminOrders.json';
 
@@ -55,6 +56,8 @@ type Details = {
     locale?: StoreLocale;
 };
 import { useRegistry, type StoreLocale } from '../../../composables/storeLanguage';
+const formats = useRegionalFormat();
+
 const { languageNames } = useRegistry();
 type Method = { id: number; name: string; kind: string; active: boolean; countries: string[] | null };
 
@@ -113,7 +116,7 @@ const section = ref(props.section || 'items');
 const { searches, searchResults, searchDone, loading, lookupError, search } = useDraftSearch(props);
 const currencySymbol = computed(
     () =>
-        new Intl.NumberFormat('it-IT', { style: 'currency', currency: currency.value })
+        new Intl.NumberFormat(formats.locale.value, { style: 'currency', currency: currency.value })
             .formatToParts(0)
             .find((part) => part.type === 'currency')?.value ?? currency.value,
 );

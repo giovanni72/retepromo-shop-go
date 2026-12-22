@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -42,6 +43,7 @@ import SegmentedControl from '../../components/SegmentedControl.vue';
 import Tabs, { type TabItem } from '../../components/Tabs.vue';
 import { toast } from '../../components/toast';
 import Tooltip from '../../components/Tooltip.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const gallery = usePage();
@@ -231,7 +233,7 @@ const pageSchemas = [
     },
 ] as const;
 
-const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+const euro = new Intl.NumberFormat(formats.locale.value, { style: 'currency', currency: 'EUR' });
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -6,6 +7,7 @@ import { onMounted, ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type Event = { id: number; at: string; domain: string; actor: number; action: string; detail: string };
@@ -65,7 +67,7 @@ onMounted(() => load());
             :key="row.id"
             class="grid gap-1 border-t border-zinc-100 py-3 break-words md:grid-cols-4"
         >
-            <time>{{ new Date(row.at).toLocaleString('it-IT') }}</time>
+            <time>{{ new Date(row.at).toLocaleString(formats.locale.value, { timeZone: formats.zone.value }) }}</time>
             <strong>{{ row.domain }}</strong><span>{{ row.action }}</span
             ><span>{{ row.actor ? 'Proprietario #' + row.actor : tr('System') }}</span>
             <span v-if="row.detail" class="text-zinc-600 md:col-span-4">{{ row.detail }}</span>

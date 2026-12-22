@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -17,6 +18,7 @@ import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
 import PropertyRow from '../PropertyRow.vue';
 import ShopHeader from './ShopHeader.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
@@ -29,7 +31,7 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: []; publish: []; duplicate: [source: Draft]; history: []; archive: [] }>();
 const section = defineModel<'' | 'history' | 'archive'>('section', { required: true });
 
-const sections = computed(() => planSections(shownDraft(props.plan), props.labels));
+const sections = computed(() => planSections(shownDraft(props.plan), props.labels, formats.locale.value));
 const source = computed(() => (props.plan.draft ?? props.plan.current)!);
 
 function toggle(id: 'history' | 'archive') {
@@ -80,12 +82,16 @@ function toggle(id: 'history' | 'archive') {
                         >
                             <summary class="cursor-pointer px-3 py-2 font-semibold">
                                 {{ tr('Version') }} {{ rev.revision }} · {{ rev.terms.name }} ·
-                                {{ new Date(rev.publishedAt).toLocaleString('it-IT') }} {{ tr('· Operator') }}
-                                {{ rev.publishedBy }} {{ tr('· Shops') }} {{ rev.stores }}
+                                {{
+                                    new Date(rev.publishedAt).toLocaleString(formats.locale.value, {
+                                        timeZone: formats.zone.value,
+                                    })
+                                }}
+                                {{ tr('· Operator') }} {{ rev.publishedBy }} {{ tr('· Shops') }} {{ rev.stores }}
                             </summary>
                             <dl class="border-t border-zinc-200">
                                 <PropertyRow
-                                    v-for="(value, label) in planSummary(rev, labels)"
+                                    v-for="(value, label) in planSummary(rev, labels, formats.locale.value)"
                                     :key="label"
                                     :label="String(label)"
                                     >{{ value || '—' }}</PropertyRow
@@ -101,7 +107,7 @@ function toggle(id: 'history' | 'archive') {
             <PropertyRow v-if="isDefault" :label="tr('Pre-election')">{{ tr('Default plan') }}</PropertyRow>
             <PropertyRow v-if="plan.current && plan.draft && !plan.archived" :label="tr('Draft')">
                 <span class="text-amber-800"
-                    >{{ plan.draft.terms.name }} · {{ price(plan.draft.terms.rates.monthly) }}
+                    >{{ plan.draft.terms.name }} · {{ price(plan.draft.terms.rates.monthly, formats.locale.value) }}
                     {{ tr('per month') }}</span
                 >
             </PropertyRow>

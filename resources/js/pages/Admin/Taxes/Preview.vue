@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminPanel.json';
 
@@ -11,10 +12,10 @@ import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
-import { minorMoney } from '../../../types/catalog';
 import { countryLabel, countryOptions } from '../../../types/checkout-methods';
 import ChargeTable from '../../../components/checkout/ChargeTable.vue';
 import TaxNav from './TaxNav.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type Totals = { net: string | number; tax: string | number; gross: string | number };
@@ -133,7 +134,9 @@ const rateLabel = (rate: Rate) =>
                 <dl class="grid gap-2">
                     <div v-for="amount in amounts" :key="amount.key" class="flex justify-between gap-2">
                         <dt>{{ amount.label }}</dt>
-                        <dd class="font-semibold tabular-nums">{{ minorMoney(quote[amount.key], quote.currency) }}</dd>
+                        <dd class="font-semibold tabular-nums">
+                            {{ formats.money(quote[amount.key], quote.currency) }}
+                        </dd>
                     </div>
                 </dl>
             </section>

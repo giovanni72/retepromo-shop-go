@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/shop.json';
 
@@ -9,9 +10,9 @@ import { groupCartLines } from '../../types/cart';
 import Card from '../Card.vue';
 import BankCoordinates from './BankCoordinates.vue';
 import OrderTotals from './OrderTotals.vue';
-import { minorMoney } from '../../types/catalog';
 import type { OrderSnapshot } from '../../types/orders';
 import { useStoreLanguage } from '../../composables/storeLanguage';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
@@ -25,9 +26,8 @@ const props = defineProps<{
     selectedLineId?: number;
 }>();
 const groups = computed(() => groupCartLines(props.snapshot.lines));
-const { text, locale } = useStoreLanguage();
-const money = (value: string | number) =>
-    minorMoney(value, props.snapshot.currency, locale.value === 'en' ? 'en-GB' : 'it-IT');
+const { text } = useStoreLanguage();
+const money = (value: string | number) => formats.money(value, props.snapshot.currency);
 </script>
 <template>
     <div class="commercial-summary grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(16rem,1fr)]">

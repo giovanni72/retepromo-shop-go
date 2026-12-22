@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -11,6 +12,7 @@ import NodeHistory from './NodeHistory.vue';
 import Card from '../Card.vue';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 export type NodeInfo = {
@@ -70,7 +72,7 @@ const password = ref(''),
     saving = ref(false);
 const total = computed(() => props.nodes.reduce((v, n) => v + n.monthlyCents, 0));
 const euro = (amount: number) =>
-    new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(amount / 100);
+    new Intl.NumberFormat(formats.locale.value, { style: 'currency', currency: 'EUR' }).format(amount / 100);
 const labels: Record<string, string> = {
     check: 'Controlli preliminari',
     freeze: 'Arresto',
@@ -83,7 +85,7 @@ const labels: Record<string, string> = {
     done: 'Completato',
 };
 const steps = Object.keys(labels);
-const decimal = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
+const decimal = new Intl.NumberFormat(formats.locale.value, { maximumFractionDigits: 2 });
 function edit(n: NodeInfo, domain = '') {
     password.value = '';
     error.value = '';

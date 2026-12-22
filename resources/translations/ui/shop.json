@@ -449,5 +449,7 @@
     "products": "prodotti",
     "stage reached": "fase raggiunta",
     "variant": "variante",
-    "variants": "varianti"
+    "variants": "varianti",
+    "incl. VAT": "IVA inclusa",
+    "+ VAT": "+ IVA"
 }

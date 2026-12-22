@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/shop.json';
 
@@ -10,7 +11,7 @@ import Alert from '../../../components/Alert.vue';
 import Card from '../../../components/Card.vue';
 import Icon from '../../../components/Icon.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
-import { minorMoney } from '../../../types/catalog';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type CheckoutSession = { canConfirm: boolean };
@@ -46,7 +47,7 @@ const props = defineProps<{
 const { path, locale } = useStoreLanguage();
 const title = computed(() => tr('Pay by card'));
 const receipt = computed(() => path((props.guest ? '/checkout/receipt/' : '/account/orders/') + props.reference));
-const amount = computed(() => minorMoney(props.amount, props.currency, locale.value === 'en' ? 'en-GB' : 'it-IT'));
+const amount = computed(() => formats.money(props.amount, props.currency));
 const target = ref<HTMLElement>();
 const enhanced = ref(false);
 const state = ref<'loading' | 'ready' | 'paying' | 'failed'>(props.elementsKey ? 'loading' : 'failed');

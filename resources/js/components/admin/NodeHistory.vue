@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
 import { ref, watch, onUnmounted } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import Alert from '../Alert.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ node: string }>();
@@ -16,9 +18,14 @@ const opened = ref(false),
     hours = ref(24),
     samples = ref<Sample[]>([]),
     error = ref('');
-const date = (s: string) => new Date(s).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+const date = (s: string) =>
+    new Date(s).toLocaleString(formats.locale.value, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: formats.zone.value,
+    });
 const percent = (value: number | null) =>
-    value === null ? '—' : value.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%';
+    value === null ? '—' : value.toLocaleString(formats.locale.value, { maximumFractionDigits: 1 }) + '%';
 watch([opened, hours, () => props.node], ([show, period, node], _, cleanup) => {
     samples.value = [];
     error.value = '';

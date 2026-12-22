@@ -14,6 +14,7 @@ export type RemoteAction =
 </script>
 
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -24,6 +25,7 @@ import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import PayPalSettings from './PayPalSettings.vue';
 import Alert from '../Alert.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const assist = ref(false);
@@ -290,10 +292,14 @@ async function submit(verify = false) {
             <div v-if="result" class="break-all" role="status">
                 {{ result.message }} <code>{{ result.code }}</code>
                 <p v-for="item in result.activity" :key="item.id">
-                    {{ new Date(item.at).toLocaleString('it-IT') }} · {{ item.action }} {{ item.detail }}
+                    {{ new Date(item.at).toLocaleString(formats.locale.value, { timeZone: formats.zone.value }) }} ·
+                    {{ item.action }} {{ item.detail }}
                 </p>
                 <p v-for="item in result.history?.entries" :key="item.id">
-                    {{ new Date(item.startedAt).toLocaleString('it-IT') }} · {{ item.release }} {{ item.outcome }}
+                    {{
+                        new Date(item.startedAt).toLocaleString(formats.locale.value, { timeZone: formats.zone.value })
+                    }}
+                    · {{ item.release }} {{ item.outcome }}
                 </p>
             </div>
         </form>

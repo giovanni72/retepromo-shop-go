@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../resources/js/composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
 import messagesIT from '../../../resources/translations/ui/configurator.json';
 
@@ -8,6 +9,7 @@ import Card from '@/components/Card.vue';
 import Button from '@/components/Button.vue';
 import { mockupLabels, type Mockup } from '@/types/mockups';
 import { useVersion } from './version';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT, 'configurator');
 const props = defineProps<{ proposal: Mockup; path: string; writable: boolean }>();
@@ -16,7 +18,12 @@ const editing = computed(() => props.writable && props.proposal.state !== 'confi
 const waiting = computed(() => props.proposal.state === 'awaiting_confirmation');
 const fileInput = ref<HTMLInputElement>();
 const form = useForm(() => ({ file: null as File | null, caption: '', mockup: '' }));
-const date = (value: string) => new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+const date = (value: string) =>
+    new Date(value).toLocaleString(formats.locale.value, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: formats.zone.value,
+    });
 function choose(event: Event) {
     form.file = (event.target as HTMLInputElement).files?.[0] ?? null;
 }

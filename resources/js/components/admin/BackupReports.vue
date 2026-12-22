@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -7,6 +8,7 @@ import { backupOutcome, overdueFullBackups } from '../../composables/shopNetwork
 import type { Move, NodeInfo } from './NetworkNodes.vue';
 import NodeArchives from './NodeArchives.vue';
 import Card from '../Card.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ nodes: NodeInfo[]; fleet: boolean; moves: Move[]; local: string[] }>();
@@ -19,7 +21,7 @@ const overdue = computed(() =>
     ),
 );
 
-const decimal = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
+const decimal = new Intl.NumberFormat(formats.locale.value, { maximumFractionDigits: 2 });
 const kinds: Record<string, string> = {
     repository: 'Deposito non raggiungibile',
     full: 'Completo',
@@ -31,7 +33,12 @@ const outcomes = {
     running: { label: tr('In progress or interrupted'), class: 'bg-amber-50 text-amber-800' },
     error: { label: tr('Error'), class: 'bg-red-50 text-red-700' },
 };
-const when = (value: string) => new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+const when = (value: string) =>
+    new Date(value).toLocaleString(formats.locale.value, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: formats.zone.value,
+    });
 </script>
 
 <template>

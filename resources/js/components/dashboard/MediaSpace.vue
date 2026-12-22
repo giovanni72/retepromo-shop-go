@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -7,7 +8,9 @@ import { Link, router } from '@inertiajs/vue3';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import Button from '../Button.vue';
 import Icon from '../Icon.vue';
-import { mediaSize, spaceSummary, type Space } from './mediaSpace';
+import { mediaSize as sizeText, spaceSummary, type Space } from './mediaSpace';
+const formats = useRegionalFormat();
+const mediaSize = (bytes: number) => sizeText(bytes, formats.locale.value);
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ space?: Space | null }>();

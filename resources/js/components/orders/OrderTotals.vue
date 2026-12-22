@@ -1,16 +1,15 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/shop.json';
 
-import { minorMoney } from '../../types/catalog';
 import type { OrderSnapshot } from '../../types/orders';
-import { useStoreLanguage } from '../../composables/storeLanguage';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ snapshot: OrderSnapshot }>();
-const { locale } = useStoreLanguage();
-const money = (value: string | number) =>
-    minorMoney(value, props.snapshot.currency, locale.value === 'en' ? 'en-GB' : 'it-IT');
+
+const money = (value: string | number) => formats.money(value, props.snapshot.currency);
 </script>
 <template>
     <dl class="grid gap-2 text-sm tabular-nums">

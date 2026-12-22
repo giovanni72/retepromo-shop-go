@@ -1,5 +1,7 @@
 <script setup lang="ts" generic="Line extends { net: string | number; tax: string | number; gross: string | number }">
-import { minorMoney } from '../../types/catalog';
+import { useRegionalFormat } from '../../composables/regionalFormat';
+const formats = useRegionalFormat();
+
 defineProps<{
     rows: { label: string; line: Line }[];
     totals: Pick<Line, 'net' | 'tax' | 'gross'>;
@@ -27,7 +29,7 @@ const columns = [
                     <span class="block text-xs font-normal text-zinc-600"><slot name="rate" :line="line" /></span>
                 </th>
                 <td v-for="column in columns" :key="column.key" class="whitespace-nowrap p-2">
-                    {{ minorMoney(line[column.key], currency) }}
+                    {{ formats.money(line[column.key], currency) }}
                 </td>
             </tr>
         </tbody>
@@ -35,7 +37,7 @@ const columns = [
             <tr class="border-t border-zinc-200 font-semibold">
                 <th scope="row" class="p-2 text-left">{{ totalLabel }}</th>
                 <td v-for="column in columns" :key="column.key" class="whitespace-nowrap p-2">
-                    {{ minorMoney(totals[column.key], currency) }}
+                    {{ formats.money(totals[column.key], currency) }}
                 </td>
             </tr>
         </tfoot>

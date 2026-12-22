@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -8,6 +9,7 @@ import { useArchiveRefresh } from '../../composables/networkNodes';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ node: string; fleet: boolean; moves: Move[] }>();
@@ -95,7 +97,9 @@ async function purge() {
                 ><span class="text-xs text-zinc-600"
                     >{{ tr('Generation') }} {{ copy.generation }} · {{ (copy.bytes / 1048576).toFixed(2) }} MiB ·
                     {{ copy.eligible ? tr('Expired') : tr('Expires') }}
-                    {{ new Date(copy.expires).toLocaleString('it-IT') }}</span
+                    {{
+                        new Date(copy.expires).toLocaleString(formats.locale.value, { timeZone: formats.zone.value })
+                    }}</span
                 >
                 <Button
                     v-if="copy.eligible && fleet"

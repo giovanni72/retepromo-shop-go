@@ -42,13 +42,13 @@ export const resources: Record<string, string> = {
 };
 export const modes: Record<string, string> = { included: 'Incluso', extra: 'Extra', excluded: 'Escluso' };
 
-export const euro = (cents: number) =>
-    new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+export const euro = (cents: number, locale = 'it-IT') =>
+    new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(cents / 100);
 
-export function price(rate?: Rate) {
+export function price(rate?: Rate, locale = 'it-IT') {
     if (!rate) return 'Disabilitato';
     if (rate.mode === 'quote') return 'Su preventivo';
-    return rate.mode === 'free' ? 'Gratuito' : euro(rate.cents);
+    return rate.mode === 'free' ? 'Gratuito' : euro(rate.cents, locale);
 }
 
 /** The conditions in force, or the draft of a plan never published. */
@@ -74,15 +74,15 @@ export function planIssues(plan: Plan, labels: Record<string, string>, available
     return issues;
 }
 
-const extraPrices = (prices?: Prices) =>
+const extraPrices = (prices?: Prices, locale = 'it-IT') =>
     Object.entries(prices ?? {})
-        .map(([period, cents]) => periods[period as Period] + ' ' + euro(cents))
+        .map(([period, cents]) => periods[period as Period] + ' ' + euro(cents, locale))
         .join(' / ');
 
-function rateText(rate?: Rate) {
+function rateText(rate?: Rate, locale = 'it-IT') {
     const promotion = rate?.promotion;
-    if (!promotion) return price(rate);
-    return `${price(rate)} · ${euro(promotion.cents)} per ${promotion.periods} periodi, adesione ${promotion.from} – ${promotion.until}`;
+    if (!promotion) return price(rate, locale);
+    return `${price(rate, locale)} · ${euro(promotion.cents, locale)} per ${promotion.periods} periodi, adesione ${promotion.from} – ${promotion.until}`;
 }
 
 function limitText(limit: Limit) {
@@ -92,7 +92,7 @@ function limitText(limit: Limit) {
 
 export type PlanSection = { title: string; rows: Record<string, string> };
 
-export function planSections(draft: Draft, labels: Record<string, string>): PlanSection[] {
+export function planSections(draft: Draft, labels: Record<string, string>, locale = 'it-IT'): PlanSection[] {
     const { terms } = draft;
     return [
         {
@@ -108,8 +108,8 @@ export function planSections(draft: Draft, labels: Record<string, string>): Plan
         {
             title: 'Prezzi e prova',
             rows: {
-                Mensile: rateText(terms.rates.monthly),
-                Annuale: rateText(terms.rates.annual),
+                Mensile: rateText(terms.rates.monthly, locale),
+                Annuale: rateText(terms.rates.annual, locale),
                 Prova: terms.trialDays + ' giorni',
             },
         },
@@ -124,7 +124,10 @@ export function planSections(draft: Draft, labels: Record<string, string>): Plan
             rows: Object.fromEntries(
                 Object.entries(labels).map(([id, label]) => {
                     const module = terms.modules?.[id];
-                    return [label, module ? (modes[module.mode] + ' ' + extraPrices(module.prices)).trim() : 'Escluso'];
+                    return [
+                        label,
+                        module ? (modes[module.mode] + ' ' + extraPrices(module.prices, locale)).trim() : 'Escluso',
+                    ];
                 }),
             ),
         },
@@ -133,12 +136,12 @@ export function planSections(draft: Draft, labels: Record<string, string>): Plan
             rows: Object.fromEntries(
                 Object.entries(terms.packs ?? {}).map(([id, pack]) => [
                     'Extra ' + id,
-                    `${pack.units} ${resources[pack.resource]} · ${extraPrices(pack.prices)}`,
+                    `${pack.units} ${resources[pack.resource]} · ${extraPrices(pack.prices, locale)}`,
                 ]),
             ),
         },
     ].filter((section) => Object.keys(section.rows).length);
 }
 
-export const planSummary = (draft: Draft, labels: Record<string, string>): Record<string, string> =>
-    Object.assign({}, ...planSections(draft, labels).map((section) => section.rows));
+export const planSummary = (draft: Draft, labels: Record<string, string>, locale = 'it-IT'): Record<string, string> =>
+    Object.assign({}, ...planSections(draft, labels, locale).map((section) => section.rows));

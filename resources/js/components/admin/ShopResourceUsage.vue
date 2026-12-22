@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -7,6 +8,7 @@ import { jsonRequest } from '../../types/requests';
 import type { ContractStore as Store, Contract } from '../../composables/shopProvisioning';
 import type { Limit } from '../../types/subscription';
 import Button from '../Button.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store: Store; proposed?: Record<string, Limit> }>();
@@ -25,7 +27,10 @@ type Usage = {
 const data = ref<Usage>();
 const loading = ref(false);
 const labels = { products: 'Prodotti', admins: 'Amministratori', mediaMiB: 'Media privati (MiB)' };
-const number = (n: number) => (n > 0 && n < 0.01 ? '< 0,01' : n.toLocaleString('it-IT', { maximumFractionDigits: 2 }));
+const number = (n: number) =>
+    n > 0 && n < 0.01
+        ? '< ' + (0.01).toLocaleString(formats.locale.value)
+        : n.toLocaleString(formats.locale.value, { maximumFractionDigits: 2 });
 const rows = computed(() => {
     const c = props.store.contract;
     return (Object.keys(labels) as (keyof typeof labels)[]).map((id) => {
@@ -91,7 +96,8 @@ onMounted(refresh);
             }}</Button>
         </div>
         <p v-if="data" class="text-xs text-zinc-600">
-            {{ tr('Measuring') }} {{ new Date(data.measured).toLocaleString('it-IT') }}
+            {{ tr('Measuring') }}
+            {{ new Date(data.measured).toLocaleString(formats.locale.value, { timeZone: formats.zone.value }) }}
         </p>
         <p v-else-if="!loading" role="alert">{{ tr('Data not available. Check the store and update the card.') }}</p>
         <div v-for="r in rows" :key="r.id" class="grid gap-1 border-t border-zinc-100 pt-2 sm:grid-cols-2">

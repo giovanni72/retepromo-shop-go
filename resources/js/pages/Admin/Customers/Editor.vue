@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCustomers.json';
 
@@ -22,7 +23,7 @@ import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useRegionalDate } from '../../../composables/regionalDate';
-import { minorMoney, type Page } from '../../../types/catalog';
+import { type Page } from '../../../types/catalog';
 import type {
     CustomerField,
     CustomerFieldModes,
@@ -30,6 +31,7 @@ import type {
     CustomerType,
 } from '../../../types/customer-fields';
 import { orderStatus, type Order } from '../../../types/orders';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
@@ -347,7 +349,7 @@ function deleteBilling() {
                                 :color="order.display_status?.color"
                             />
                             <span class="font-semibold tabular-nums">{{
-                                minorMoney(order.gross_cents, order.currency)
+                                formats.money(order.gross_cents, order.currency)
                             }}</span>
                         </div>
                     </li>

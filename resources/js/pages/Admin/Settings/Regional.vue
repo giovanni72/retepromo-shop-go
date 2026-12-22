@@ -11,6 +11,8 @@ import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import { formatRegionalDate, type RegionalDateOptions } from '../../../composables/regionalDate';
 
+import { useRegionalFormat } from '../../../composables/regionalFormat';
+const formats = useRegionalFormat();
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ settings: RegionalDateOptions & { revision: number }; timeZones: string[]; now: string }>();
 const form = useForm({ ...props.settings });
@@ -59,7 +61,9 @@ const canWrite = () => allowed('settings.write');
             />
             <p class="text-sm text-zinc-700">
                 {{ tr('Preview') }}
-                <span class="ml-1 font-semibold tabular-nums">{{ formatRegionalDate(now, form) }}</span>
+                <span class="ml-1 font-semibold tabular-nums">{{
+                    formatRegionalDate(now, form, true, formats.locale.value)
+                }}</span>
             </p>
             <Alert v-if="form.errors.revision" tone="error">{{ form.errors.revision }}</Alert>
             <Button v-if="canWrite()" type="submit" class="justify-self-start" :disabled="form.processing">{{

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -11,6 +12,7 @@ import ShopHeader from './ShopHeader.vue';
 import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
 import PropertyRow from '../PropertyRow.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
@@ -41,9 +43,15 @@ async function run(next: RemoteAction) {
 const issues = computed(() => rowIssues(props.row));
 const manageable = computed(() => !props.row.stale && !props.row.moving && !!props.row.reference);
 const storefronts: Record<string, string> = { '': 'Aperta', maintenance: 'In manutenzione', suspended: 'Sospesa' };
-const mib = (n: number) => (n / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' MiB';
+const mib = (n: number) => (n / 1048576).toLocaleString(formats.locale.value, { maximumFractionDigits: 2 }) + ' MiB';
 const date = (v: string | null | undefined) =>
-    v && !v.startsWith('0001') ? new Date(v).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+    v && !v.startsWith('0001')
+        ? new Date(v).toLocaleString(formats.locale.value, {
+              dateStyle: 'short',
+              timeStyle: 'short',
+              timeZone: formats.zone.value,
+          })
+        : '—';
 const traffic = computed(() => {
     const load = props.row.load;
     if (!load || load.end.startsWith('0001')) return tr('Pending');

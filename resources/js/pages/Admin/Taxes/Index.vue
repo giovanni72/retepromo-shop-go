@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminPanel.json';
 
@@ -17,12 +18,13 @@ import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import Tabs from '../../../components/Tabs.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
-import { minorMoney, moneyInput } from '../../../types/catalog';
+import { moneyInput } from '../../../types/catalog';
 import Coverage from './Coverage.vue';
 import Zones from './Zones.vue';
 import type { TaxCoverageRow, TaxZone } from './zones';
 import ChargeTable from '../../../components/checkout/ChargeTable.vue';
 import TaxNav from './TaxNav.vue';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 type Rate = { id: number; name: string; description: string; basis_points: number; active: boolean };
@@ -116,7 +118,7 @@ const settings = useForm(settingsSnapshot());
 const currencyNames = new Intl.DisplayNames('it', { type: 'currency' });
 const currencyOptions = props.currencies.map((value) => ({ value, label: `${value} · ${currencyNames.of(value)}` }));
 const storeCurrency = computed(() => props.settings.currency);
-const money = (value: string | number) => minorMoney(value, props.settings.currency);
+const money = (value: string | number) => formats.money(value, props.settings.currency);
 const chargeClasses = useForm(chargesSnapshot());
 const charges = ref(
     props.chargeInput ?? { preview_charges: true, charge_country: '', shipping: '0,00', payment: '0,00' },

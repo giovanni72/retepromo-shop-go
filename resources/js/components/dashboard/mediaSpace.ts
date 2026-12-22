@@ -8,9 +8,9 @@ export function spaceSummary({ used, limit }: Space) {
     return { available, percent, state } as const;
 }
 
-const format = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
 const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
-export function mediaSize(bytes: number) {
+export function mediaSize(bytes: number, locale = 'it-IT') {
+    const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
     let index = 0;
     while (bytes >= 1024 && index < units.length - 1) {
         bytes /= 1024;

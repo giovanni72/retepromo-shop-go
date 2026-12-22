@@ -9,6 +9,7 @@ export type OrderSummary = CustomerStatus & { pickup_order?: boolean } & Pick<
 </script>
 
 <script setup lang="ts">
+import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/shop.json';
 
@@ -18,12 +19,12 @@ import Icon from '../Icon.vue';
 import StatusLabel from './StatusLabel.vue';
 import { useRegionalDate } from '../../composables/regionalDate';
 import { useStoreLanguage } from '../../composables/storeLanguage';
-import { minorMoney } from '../../types/catalog';
 import { englishOrderStatus, orderStatus } from '../../types/orders';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ orders: OrderSummary[] }>();
-const { path, text, locale } = useStoreLanguage();
+const { path, text } = useStoreLanguage();
 const regionalDate = useRegionalDate();
 </script>
 
@@ -83,7 +84,7 @@ const regionalDate = useRegionalDate();
                     </span>
                 </span>
                 <span class="text-right font-semibold tabular-nums text-zinc-900 sm:w-28">{{
-                    minorMoney(order.gross_cents, order.currency, locale === 'en' ? 'en-GB' : 'it-IT')
+                    formats.money(order.gross_cents, order.currency)
                 }}</span>
                 <Icon name="arrow-right" size="sm" class="text-zinc-400 group-hover:text-brand-800" />
             </Link>

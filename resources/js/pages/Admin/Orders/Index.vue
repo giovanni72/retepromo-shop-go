@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminOrders.json';
 
@@ -20,7 +21,7 @@ import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useRegionalDate } from '../../../composables/regionalDate';
-import { minorMoney, type Page } from '../../../types/catalog';
+import { type Page } from '../../../types/catalog';
 import {
     adminPaymentLabel,
     fulfillmentStatus,
@@ -31,6 +32,7 @@ import {
 } from '../../../types/orders';
 
 import { mockupLabels, type Mockup } from '@/types/mockups';
+const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const modulePage = usePage();
@@ -375,7 +377,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
             >
         </template>
         <template #cell-gross_cents="{ row: order }">
-            {{ minorMoney(order.gross_cents, order.currency) }}
+            {{ formats.money(order.gross_cents, order.currency) }}
         </template>
     </DataTable>
     <OrderStatusDialog ref="dialog" :statuses="statuses" :rules="orderRules" :can-override="canOverride" />
