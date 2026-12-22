@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/handlers/authforms"
@@ -23,14 +24,12 @@ func StoreAssisted(r *web.Request) *web.Response {
 	}
 	err = customerrecords.ConsumeRecoveryCode(r, form.Token, form.Password)
 	if errors.Is(err, customerrecords.ErrRecoveryExpired) {
-		return web.Invalid("token", shoplocale.Text(r,
-			"Il codice di recupero non è valido o è scaduto.", "The recovery code is invalid or has expired."))
+		return web.Invalid("token", lang.Get(r, "The recovery code is invalid or has expired."))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Regenerate()
 	inertia.ClearHistory(r)
-	return shoplocale.Redirect(r, "login").WithStatus(http.StatusSeeOther).With("status", shoplocale.Text(r,
-		"Password aggiornata. Accedi con la nuova password.", "Your password has been updated. Sign in with your new password."))
+	return shoplocale.Redirect(r, "login").WithStatus(http.StatusSeeOther).With("status", lang.Get(r, "Your password has been updated. Sign in with your new password."))
 }

@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/handlers/authforms"
@@ -73,11 +74,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		if _, invalid := errors.AsType[*web.InputError](err); invalid ||
 			errors.Is(err, customerrecords.ErrRecoveryExpired) || errors.Is(err, models.ErrCustomerAccessChanged) {
-			return web.Invalid("token", shoplocale.Text(r, "Il link è scaduto o è già stato usato. Richiedine uno nuovo.", "This link has expired or was already used. Request a new one."))
+			return web.Invalid("token", lang.Get(r, "This link has expired or was already used. Request a new one."))
 		}
 		return web.Fail(err)
 	}
 
 	inertia.ClearHistory(r)
-	return shoplocale.Redirect(r, "login").With("status", shoplocale.Text(r, "Password aggiornata. Accedi con la nuova password.", "Your password has been updated. Sign in with your new password."))
+	return shoplocale.Redirect(r, "login").With("status", lang.Get(r, "Your password has been updated. Sign in with your new password."))
 }

@@ -3,12 +3,12 @@ package sessions
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/handlers/authforms"
 	"app/models"
 	"app/support/customerrecords"
-	"app/support/shoplocale"
 )
 
 func Create(r *web.Request) *web.Response {
@@ -29,7 +29,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
-		return web.Invalid("email", shoplocale.Text(r, "Email o password non valide.", "The email or password is incorrect."))
+		return web.Invalid("email", lang.Get(r, "The email or password is incorrect."))
 	}
 
 	if err := customerrecords.Login(r, user); err != nil {

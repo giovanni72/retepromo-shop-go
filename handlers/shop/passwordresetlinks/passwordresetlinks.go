@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 	"go.laravel.com/web"
 
@@ -30,8 +31,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	return shoplocale.Redirect(r, "password.request").With("status",
-		shoplocale.Text(r, "Se l’indirizzo è associato a un account, riceverai un’email per reimpostare la password.",
-			"If the address is associated with an account, you’ll receive an email to reset your password."))
+		lang.Get(r, "If the address is associated with an account, you’ll receive an email to reset your password."))
 }
 
 func queueResetEmail(ctx context.Context, user *models.Customer, link string) error {

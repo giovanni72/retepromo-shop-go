@@ -5,15 +5,14 @@ import (
 	"strings"
 
 	"go.laravel.com/hash"
+	"go.laravel.com/lang"
 	"go.laravel.com/rate"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/support/adminaccess"
 	"app/support/customerrecords"
-	"app/support/shoplocale"
 )
 
 type Login struct {
@@ -24,10 +23,10 @@ type Login struct {
 func (f *Login) Rules(r *web.Request) (validation.Rules, error) {
 	return validation.For(f,
 		rule.Field(&f.Email,
-			rule.Required.Message(text(r, "Inserisci l’indirizzo email.", "Enter your email address.")),
-			rule.Email.Message(text(r, "Inserisci un indirizzo email valido.", "Enter a valid email address.")),
+			rule.Required.Message(lang.Get(r, "Enter your email address.")),
+			rule.Email.Message(lang.Get(r, "Enter a valid email address.")),
 		),
-		rule.Field(&f.Password, rule.Required.Message(text(r, "Inserisci la password.", "Enter your password."))),
+		rule.Field(&f.Password, rule.Required.Message(lang.Get(r, "Enter your password."))),
 	), nil
 }
 
@@ -38,7 +37,7 @@ func (f Login) attemptKey(r *web.Request) string {
 func (f Login) CountAttempt(r *web.Request) error {
 	_, err := rate.Attempt(r, f.attemptKey(r), rate.PerMinute(5))
 	if blocked, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return blocked.On("email", text(r, "Troppi tentativi di accesso. Riprova tra :seconds secondi.", "Too many login attempts. Try again in :seconds seconds."))
+		return blocked.On("email", lang.Get(r, "Too many login attempts. Try again in :seconds seconds."))
 	}
 	return err
 }
@@ -55,8 +54,8 @@ type RequestLink struct {
 
 func (f *RequestLink) Rules(r *web.Request) (validation.Rules, error) {
 	return validation.For(f, rule.Field(&f.Email,
-		rule.Required.Message(text(r, "Inserisci l’indirizzo email.", "Enter your email address.")),
-		rule.Email.Message(text(r, "Inserisci un indirizzo email valido.", "Enter a valid email address.")),
+		rule.Required.Message(lang.Get(r, "Enter your email address.")),
+		rule.Email.Message(lang.Get(r, "Enter a valid email address.")),
 	)), nil
 }
 
@@ -67,11 +66,11 @@ type NewPassword struct {
 }
 
 func (f *NewPassword) Rules(r *web.Request) (validation.Rules, error) {
-	invalid := text(r, "Il link di recupero non è valido.", "The reset link is invalid.")
+	invalid := lang.Get(r, "The reset link is invalid.")
 	return validation.For(f,
 		rule.Field(&f.Email, rule.Required.Message(invalid), rule.Email.Message(invalid)),
 		rule.Field(&f.Token, rule.Required.Message(invalid)),
-		newPasswordField(r, &f.Password),
+		passwordField(r, &f.Password),
 	), nil
 }
 
@@ -81,22 +80,11 @@ type AssistedPassword struct {
 }
 
 func (f *AssistedPassword) Rules(r *web.Request) (validation.Rules, error) {
-	invalid := adminaccess.Text(r, "Il codice di recupero non è valido o è scaduto.", "The recovery code is invalid or has expired.")
+	invalid := lang.Get(r, "The recovery code is invalid or has expired.")
 	return validation.For(f,
 		rule.Field(&f.Token, rule.Required.Message(invalid), rule.Regex("(?i)^[0-9a-f]{64}$").Message(invalid)),
-		newPasswordField(r, &f.Password),
+		passwordField(r, &f.Password),
 	), nil
-}
-
-func newPasswordField(r *web.Request, password *string) validation.FieldRules {
-	return passwordField(password, func(it, en string) string { return text(r, it, en) })
-}
-
-func text(r *web.Request, italian, english string) string {
-	if adminaccess.Locale(r) == "en" {
-		return english
-	}
-	return shoplocale.Text(r, italian, english)
 }
 
 type CustomerRecoveryPassword struct {
@@ -105,19 +93,18 @@ type CustomerRecoveryPassword struct {
 }
 
 func (f *CustomerRecoveryPassword) Rules(r *web.Request) (validation.Rules, error) {
-	text := func(it, en string) string { return shoplocale.Text(r, it, en) }
-	invalid := text("Il codice di recupero non è valido o è scaduto.", "The recovery code is invalid or has expired.")
+	invalid := lang.Get(r, "The recovery code is invalid or has expired.")
 	return validation.For(f,
 		rule.Field(&f.Token, rule.Required.Message(invalid), rule.Size(customerrecords.RecoveryCodeLength).Message(invalid)),
-		passwordField(&f.Password, text),
+		passwordField(r, &f.Password),
 	), nil
 }
 
-func passwordField(password *string, text func(string, string) string) validation.FieldRules {
+func passwordField(r *web.Request, password *string) validation.FieldRules {
 	return rule.Field(password,
-		rule.Required.Message(text("Inserisci la nuova password.", "Enter the new password.")),
-		rule.Min(12).Message(text("Usa almeno 12 caratteri.", "Use at least 12 characters.")),
-		rule.Message(hash.Password, text("La password non può superare :max byte.", "The password cannot exceed :max bytes.")),
-		rule.Confirmed.Message(text("Le password non coincidono.", "The passwords do not match.")),
+		rule.Required.Message(lang.Get(r, "Enter the new password.")),
+		rule.Min(12).Message(lang.Get(r, "Use at least 12 characters.")),
+		rule.Message(hash.Password, lang.Get(r, "The password cannot exceed :max bytes.")),
+		rule.Confirmed.Message(lang.Get(r, "The passwords do not match.")),
 	)
 }

@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
@@ -47,7 +48,7 @@ func Resend(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return shoplocale.Redirect(r, "verification.notice").With("status",
-		shoplocale.Text(r, "Ti abbiamo inviato un nuovo link di verifica.", "We sent you a new verification link."))
+		lang.Get(r, "We sent you a new verification link."))
 }
 
 func SendLink(r *web.Request, customer *models.Customer) error {

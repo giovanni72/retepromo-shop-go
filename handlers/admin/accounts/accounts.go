@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
@@ -31,8 +32,8 @@ func Update(r *web.Request) *web.Response {
 	}
 	if err := r.ValidateIntoBag("profile", &form,
 		rule.Field(&form.Name,
-			rule.Required.Message(adminaccess.Text(r, "Inserisci il nome.", "Enter your name.")),
-			rule.Max(255).Message(adminaccess.Text(r, "Usa al massimo 255 caratteri.", "Use at most 255 characters.")),
+			rule.Required.Message(lang.Get(r, "Enter your name.")),
+			rule.Max(255).Message(lang.Get(r, "Use at most 255 characters.")),
 		),
 		rule.Field(&form.Email, rule.Required, rule.Email, rule.Max(255)),
 		rule.Field(&form.CurrentPassword, rule.Max(1024)),
@@ -41,18 +42,18 @@ func Update(r *web.Request) *web.Response {
 	}
 	name := strings.TrimSpace(form.Name)
 	if name == "" || strings.ContainsFunc(name, unicode.IsControl) {
-		return web.Invalid("name", adminaccess.Text(r, "Inserisci un nome valido.", "Enter a valid name."))
+		return web.Invalid("name", lang.Get(r, "Enter a valid name."))
 	}
 	changedEmail, err := adminaccess.UpdateProfile(r, models.CurrentUser(r), name, form.Email, form.CurrentPassword)
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("email", adminaccess.Text(r, "Questo indirizzo email è già in uso.", "This email address is already in use."))
+		return web.Invalid("email", lang.Get(r, "This email address is already in use."))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	if changedEmail {
-		return adminaccess.SignOut(r, adminaccess.Text(r, "Email aggiornata. Accedi con il nuovo indirizzo.", "Email updated. Sign in with your new address."))
+		return adminaccess.SignOut(r, lang.Get(r, "Email updated. Sign in with your new address."))
 	}
-	inertia.Flash(r, "toast", adminaccess.Text(r, "Profilo aggiornato.", "Profile updated."))
+	inertia.Flash(r, "toast", lang.Get(r, "Profile updated."))
 	return web.RedirectRoute("account")
 }

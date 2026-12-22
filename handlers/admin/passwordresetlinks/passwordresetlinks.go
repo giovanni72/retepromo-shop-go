@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 	"go.laravel.com/web"
 
@@ -42,9 +43,7 @@ func Store(r *web.Request) *web.Response {
 		r.Report(err)
 	}
 
-	return web.RedirectRoute("password.request").With("status", adminaccess.Text(r,
-		"Se l’indirizzo è associato a un amministratore, riceverai un’email per reimpostare la password.",
-		"If the address belongs to an administrator, you will receive a password reset email."))
+	return web.RedirectRoute("password.request").With("status", lang.Get(r, "If the address belongs to an administrator, you will receive a password reset email."))
 }
 
 func queueResetEmail(ctx context.Context, user *models.User, link string) error {

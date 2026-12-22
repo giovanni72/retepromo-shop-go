@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/handlers/authforms"
@@ -49,7 +50,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	user, err := auth.Validate[models.User](r, form.Email, form.Password)
 	if errors.Is(err, models.ErrAdminCredentialsChanged) || (err == nil && !user.CanAccessAdmin()) {
-		return web.Invalid("email", adminaccess.Text(r, "Email o password non valide.", "The email or password is incorrect."))
+		return web.Invalid("email", lang.Get(r, "The email or password is incorrect."))
 	}
 	if err != nil {
 		return web.Fail(err)

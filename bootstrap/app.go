@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
@@ -21,7 +22,7 @@ import (
 	"app/database/schema"
 	"app/database/seeders"
 	"app/jobs"
-	"app/lang"
+	translations "app/lang"
 	"app/listeners"
 	"app/mails"
 	"app/resources"
@@ -30,7 +31,6 @@ import (
 	"app/support/adminaccess"
 	"app/support/fiscal"
 	"app/support/regional"
-	"app/support/shoplocale"
 )
 
 func options() laravel.Options {
@@ -44,7 +44,7 @@ func options() laravel.Options {
 			Health:   "/up",
 		},
 		Views:        resources.Views,
-		Translations: lang.Files,
+		Translations: translations.Files,
 		Errors: web.Errors{
 			DontFlash: []string{"token"},
 			Render:    renderExpiredPage,
@@ -114,12 +114,12 @@ func renderExpiredPage(r *web.Request, err error) *web.Response {
 	if !errors.Is(err, middleware.ErrCSRFTokenMismatch) || r.Header.Get("X-Inertia") == "" {
 		return nil
 	}
-	text := shoplocale.Text
+	ctx := r.Context()
 	if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
-		text = adminaccess.Text
+		ctx = adminaccess.GuestLocaleContext(r)
 	}
 	return web.Back().WithStatus(http.StatusSeeOther).
-		With("status", text(r, "La pagina è scaduta. Riprova.", "The page expired. Please try again."))
+		With("status", lang.Get(ctx, "The page expired. Please try again."))
 }
 
 func jsonError(r *web.Request, res *web.Response, err error) *web.Response {

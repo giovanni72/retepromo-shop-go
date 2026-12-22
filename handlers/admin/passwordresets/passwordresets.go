@@ -6,11 +6,11 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/handlers/authforms"
 	"app/models"
-	"app/support/adminaccess"
 )
 
 func Create(r *web.Request) *web.Response {
@@ -38,11 +38,11 @@ func Store(r *web.Request) *web.Response {
 
 	if _, err := auth.ResetPassword[models.User](r, form.Email, form.Token, form.Password); err != nil {
 		if _, invalid := errors.AsType[*web.InputError](err); invalid || errors.Is(err, models.ErrAdminCredentialsChanged) {
-			return web.Invalid("token", adminaccess.Text(r, "Il link è scaduto o è già stato usato. Richiedine uno nuovo.", "This link has expired or was already used. Request a new one."))
+			return web.Invalid("token", lang.Get(r, "This link has expired or was already used. Request a new one."))
 		}
 		return web.Fail(err)
 	}
 
 	inertia.ClearHistory(r)
-	return web.RedirectRoute("login").With("status", adminaccess.Text(r, "Password aggiornata. Accedi con la nuova password.", "Password updated. Sign in with your new password."))
+	return web.RedirectRoute("login").With("status", lang.Get(r, "Password updated. Sign in with your new password."))
 }

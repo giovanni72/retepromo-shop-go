@@ -31,3 +31,11 @@ Le opzioni comuni registrano lang.Files anche per QueueWorkerOptions. APP_LOCALE
 La vetrina sceglie la lingua in shoplocale.With dopo la lettura dell’identità. Il pannello la imposta in adminlocale.With dopo la sessione, normalizzando i cookie sconosciuti a it. Entrambi chiamano lang.WithLocale, mantenendo gli helper precedenti. Inertia espone lang.Locale. I job Laravel ricevono il contesto della richiesta al dispatch. Le ricevute applicative conservano la lingua nel payload indipendente. Per i servizi senza contesto Laravel mantenere gli helper esistenti.
 
 Verificati con go vet e test mirati il contratto HTTP IT/EN e due contesti concorrenti derivati dal worker (TestWorkerLanguageContextsAreIndependent). Il test del worker controlla dizionari e isolamento in memoria, senza invii esterni.
+
+## Fase 3 — Validazione e accesso
+
+Il catalogo italiano include i 152 messaggi pubblicati con `go run . lang:publish it` sulla 0.5.0, etichette e testi di accesso. Le chiavi sono le frasi inglesi esatte. Conservare segnaposto come `:attribute`, `:max` e `:seconds`. Le regole Laravel traducono anche le etichette dei campi, mentre i messaggi applicativi usano lang.Get. I nomi JSON e gli status HTTP restano invariati. Per gli errori interni JSON resta la risposta generica Server Error.
+
+L’accesso cliente e amministratore, il recupero assistito, la registrazione, la verifica e il cambio credenziali usano il dizionario. Il reinvio di attivazione ora traduce anche email assente o non valida. Un modulo Inertia scaduto riceve un redirect 303 con messaggio nella lingua della vetrina o del cookie amministrativo, disponibile prima della sessione autenticata. Senza Inertia permane il 403.
+
+Per il collaudo aggiungere al filtro di fase 1 i casi ActivationResend, ExpiredInertia, AdminAccount, Assisted e CustomerChanges. Verificare che Precognition non crei utenti e che gli errori rimangano associati ai campi originali. I testi dei template email e i contenuti del negozio sono indipendenti.

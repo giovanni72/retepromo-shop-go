@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/handlers/authforms"
@@ -45,7 +46,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	userID, err := adminaccess.ConsumeRecovery(r, form.Token, form.Password)
 	if errors.Is(err, adminaccess.ErrRecoveryExpired) || errors.Is(err, models.ErrAdminCredentialsChanged) {
-		return web.Invalid("token", adminaccess.Text(r, "Il codice di recupero non è valido o è scaduto.", "The recovery code is invalid or has expired."))
+		return web.Invalid("token", lang.Get(r, "The recovery code is invalid or has expired."))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -60,6 +61,5 @@ func Store(r *web.Request) *web.Response {
 		}
 	}
 	inertia.ClearHistory(r)
-	return web.RedirectRoute("login").With("status", adminaccess.Text(r,
-		"Password aggiornata. Accedi con la nuova password.", "Password updated. Sign in with your new password."))
+	return web.RedirectRoute("login").With("status", lang.Get(r, "Password updated. Sign in with your new password."))
 }

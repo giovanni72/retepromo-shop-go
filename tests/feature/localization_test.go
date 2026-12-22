@@ -69,3 +69,14 @@ func TestWorkerLanguageContextsAreIndependent(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestActivationResendValidationLanguage(t *testing.T) {
+	shop := tests.New(t)
+	for _, item := range []struct{ path, missing, invalid string }{
+		{"/register/confirmation", "Inserisci l’indirizzo email.", "Inserisci un indirizzo email valido."},
+		{"/en/register/confirmation", "Enter your email address.", "Enter a valid email address."},
+	} {
+		shop.PostJSON(item.path, map[string]string{}).AssertUnprocessable().AssertJSONPath("errors.email.0", item.missing)
+		shop.PostJSON(item.path, map[string]string{"email": "invalid"}).AssertUnprocessable().AssertJSONPath("errors.email.0", item.invalid)
+	}
+}

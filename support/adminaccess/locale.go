@@ -13,6 +13,11 @@ import (
 
 const localeCookie = "retepromo_admin_locale"
 
+// GuestLocaleContext also works before the authentication middleware, e.g. on CSRF expiry.
+func GuestLocaleContext(r *web.Request) context.Context {
+	return adminlocale.With(r.Context(), r.CookieValue(localeCookie))
+}
+
 func LocaleMiddleware(r *web.Request, next web.Next) *web.Response {
 	locale := r.CookieValue(localeCookie)
 	if user := models.CurrentUser(r); user.CanAccessAdmin() && CurrentSession(r, user) {
