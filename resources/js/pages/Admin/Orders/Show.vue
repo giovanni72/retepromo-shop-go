@@ -113,6 +113,27 @@ const props = defineProps<{
     orderForms: OrderForms;
 }>();
 const path = '/admin/orders/' + props.order.id;
+const mockupView = ref<InstanceType<typeof ModuleView>>();
+const approval = useForm({ channel: '', notes: '', confirm: false, mockup: '' });
+const channels = ['Email', 'WhatsApp', 'Telefono', 'Di persona', 'Altro'].map((value) => ({ value, label: value }));
+watch(
+    () => [props.mockup?.revision, props.mockup?.version] as const,
+    ([r, v], [oldR, oldV]) => {
+        if (r !== oldR || v !== oldV) approval.reset();
+    },
+);
+async function approve() {
+    const proposal = props.mockup;
+    const digest = modulePage.props.configuratorViews?.digest;
+    if (!proposal || !digest || approval.processing || !(await mockupView.value?.check())) return;
+    approval
+        .transform((data) => ({ ...data, action: 'confirm', version: proposal.version, revision: proposal.revision }))
+        .post(path + '/mockup', {
+            headers: { 'X-Configurator-Version': digest },
+            preserveScroll: true,
+            onSuccess: () => approval.reset(),
+        });
+}
 const enhanced = ref(false);
 onMounted(() => {
     enhanced.value = true;
@@ -422,6 +443,7 @@ const canWrite = () => allowed('orders.write');
             />
         </Card>
         <ModuleView
+            ref="mockupView"
             v-if="modulePage.props.configuratorViews && mockup"
             admin
             :extension="modulePage.props.configuratorViews"
@@ -430,6 +452,41 @@ const canWrite = () => allowed('orders.write');
         >
             <template #fallback><span hidden></span></template>
         </ModuleView>
+        <Card
+            v-if="
+                modulePage.props.configuratorViews &&
+                mockup &&
+                canWrite() &&
+                order.status === 'placed' &&
+                mockup.files.length &&
+                !['confirmed', 'none'].includes(mockup.state)
+            "
+            title="Conferma ricevuta fuori dal sito"
+            icon="document"
+        >
+            <form class="grid gap-3 text-sm" @submit.prevent="approve">
+                <FormSelect
+                    id="approval-channel"
+                    label="Canale di conferma"
+                    v-model="approval.channel"
+                    :options="[{ value: '', label: 'Scegli il canale' }, ...channels]"
+                    required
+                />
+                <FormTextarea
+                    id="approval-notes"
+                    label="Nota interna sulla conferma"
+                    v-model="approval.notes"
+                    maxlength="1500"
+                    required
+                />
+                <label
+                    ><FormCheckbox v-model="approval.confirm" required /> Il cliente ha approvato i file della proposta
+                    corrente. Il link inviato verrà disattivato.</label
+                >
+                <Alert v-if="approval.errors.mockup" tone="error">{{ approval.errors.mockup }}</Alert>
+                <Button type="submit" :disabled="approval.processing || !approval.confirm">Registra conferma</Button>
+            </form></Card
+        >
         <Card v-if="artworks.length" title="File di personalizzazione" icon="document">
             <ul class="divide-y divide-zinc-100 text-sm">
                 <li v-for="file in artworks" :key="file.id" class="grid gap-1 py-3 first:pt-0 last:pb-0">

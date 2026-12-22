@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"fmt"
 	"image"
 	"io"
 	"net/http"
@@ -23,6 +24,9 @@ import (
 )
 
 type change struct {
+	Channel  string      `json:"channel"`
+	Notes    string      `json:"notes"`
+	Confirm  bool        `json:"confirm"`
 	Action   string      `json:"action"`
 	Version  *int64      `json:"version"`
 	Revision *int64      `json:"revision"`
@@ -82,6 +86,21 @@ func Store(r *web.Request) *web.Response {
 		}
 		var message string
 		switch input.Action {
+		case "confirm":
+			if !input.Confirm || !slices.Contains([]string{"Email", "WhatsApp", "Telefono", "Di persona", "Altro"}, input.Channel) {
+				return catalog.Invalid("mockup", "Seleziona il canale e conferma l’approvazione.")
+			}
+			if len(p.Files.V) == 0 {
+				return catalog.Invalid("mockup", "Allega la bozza approvata prima della conferma.")
+			}
+			notes := strings.TrimSpace(input.Notes)
+			var invalid validation.Errors
+			catalog.CheckText(&invalid, "mockup", notes, 1500, true, true)
+			if len(invalid) > 0 {
+				return catalog.Invalid("mockup", "Inserisci una nota valida fino a 1500 caratteri.")
+			}
+			operator := fmt.Sprintf("%s (#%d)", actor, models.CurrentUser(r).ID)
+			return p.record(ctx, operator, "Conferma manuale tramite "+input.Channel+" · "+notes, "confirmed", "", "")
 		case "send":
 			return p.invite(ctx, actor)
 		case "upload":

@@ -204,12 +204,24 @@ func TestOrderMockupReview(t *testing.T) {
 	shop.Get(link).AssertStatus(410)
 	state("to_prepare")
 	admin.PostJSON(endpoint, data(9)).AssertUnprocessable()
+	manual := map[string]any{"action": "confirm", "confirm": true, "channel": "WhatsApp", "notes": "Approvata da Mario", "version": 9, "revision": 0}
+	admin.PostJSON(endpoint, manual).AssertUnprocessable()
 	form.Set("version", "9")
 	admin.Upload(endpoint, form, webtest.FakeImage("file", "new.png", 2, 2)).AssertRedirect(order)
 	form.Set("version", "10")
 	admin.Upload(endpoint, form, webtest.File{Field: "file", Name: "retro.pdf", Content: []byte("%PDF-1.7\nRetro\n%%EOF\n")}).AssertRedirect(order)
 	link = invite(11)
 	shop.Get(link).AssertOK().AssertSee("new.png").AssertSee("retro.pdf")
+	admin.PostJSON(endpoint, manual).AssertUnprocessable()
+	manual["version"] = 12
+	manual["channel"] = "non valido"
+	admin.PostJSON(endpoint, manual).AssertUnprocessable()
+	manual["channel"] = "WhatsApp"
+	admin.PostJSON(endpoint, manual).AssertRedirect(order)
+	state("confirmed")
+	admin.Get(order).AssertProp("mockup.history.12.message", "Conferma manuale tramite WhatsApp · Approvata da Mario")
+	shop.Get(link).AssertStatus(410)
+	admin.PostJSON(endpoint, manual).AssertUnprocessable()
 	if _, err := checkout.Orders.WhereEq("cart_id", 2).Update(ctx, db.Values{"status": "cancelled", "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "cancelled"), "status_revision": 1}); err != nil {
 		t.Fatal(err)
 	}
