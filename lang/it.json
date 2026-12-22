@@ -318,6 +318,7 @@
     "Package supervisor is not available.": "Il supervisore dei pacchetti non è disponibile.",
     "Page saved.": "Pagina salvata.",
     "Paid is reserved for payment.": "Pagato è riservato allo stato di pagamento.",
+    "Password": "Password",
     "Password updated. Sign in with your new password.": "Password aggiornata. Accedi con la nuova password.",
     "Paste a public key Ed25519 in PEM format.": "Incolla una chiave pubblica Ed25519 in formato PEM.",
     "PayPal does not support the RON currency.": "PayPal non supporta la valuta RON.",

@@ -50,7 +50,7 @@ const benefits = computed<{ icon: IconName; label: string }[]>(() => [
             />
             <FormInput
                 id="password"
-                label="Password"
+                :label="text('Password')"
                 name="password"
                 type="password"
                 autocomplete="current-password"

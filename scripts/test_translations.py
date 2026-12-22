@@ -33,3 +33,16 @@ class CatalogTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InventoryTest(unittest.TestCase):
+    def test_explicit_and_inherited(self):
+        from translation_coverage import coverage
+        result = coverage('Cart', {'example:1': 'if locale == "en" {'})
+        self.assertIn('example:1', result['language_branches'])
+        self.assertIn('Details', result['ambiguous'])
+        self.assertNotIn('Cart', result['possibly_unused']['ui/shop'])
+        shop = result['coverage']['ui/shop']
+        self.assertEqual(shop['it']['inherited'], 0)
+        self.assertNotIn('Cart', shop['fr']['missing'])
+        self.assertEqual(shop['fr']['total'], shop['fr']['explicit'] + shop['fr']['inherited'])
