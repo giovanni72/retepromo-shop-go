@@ -1,6 +1,14 @@
+<script lang="ts">
+import { ref } from 'vue';
+
+const hiddenKey = 'admin-sidebar-hidden';
+// Shared by every page's layout instance, so navigating does not replay the hide transition.
+const sidebarHidden = ref(false);
+</script>
+
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, ref, watch, watchEffect } from 'vue';
+import { computed, nextTick, onMounted, useTemplateRef, watch, watchEffect } from 'vue';
 
 import FirstStepGuide from '../components/admin/FirstStepGuide.vue';
 import ShopWelcome from '../components/admin/ShopWelcome.vue';
@@ -301,7 +309,31 @@ const sidebarOpen = ref(false);
 const enhanced = ref(false);
 onMounted(() => {
     enhanced.value = true;
+    try {
+        sidebarHidden.value = localStorage.getItem(hiddenKey) === '1';
+    } catch {
+        // The menu also works without browser storage.
+    }
 });
+
+const openButton = useTemplateRef<HTMLButtonElement>('openButton');
+const hideButton = useTemplateRef<HTMLButtonElement>('hideButton');
+
+async function setHidden(hidden: boolean) {
+    sidebarHidden.value = hidden;
+    try {
+        localStorage.setItem(hiddenKey, hidden ? '1' : '0');
+    } catch {
+        // The choice then lasts until the page is reloaded.
+    }
+    await nextTick();
+    (hidden ? openButton : hideButton).value?.focus();
+}
+
+function openMenu() {
+    if (matchMedia('(min-width: 64rem)').matches) void setHidden(false);
+    else sidebarOpen.value = true;
+}
 
 watch(
     () => page.url,
@@ -320,7 +352,8 @@ watch(
 
         <aside
             :class="[
-                'admin-sidebar-surface fixed inset-y-0 left-0 z-50 flex w-60 flex-col transition-transform lg:translate-x-0',
+                'admin-sidebar-surface fixed inset-y-0 left-0 z-50 flex w-60 flex-col transition-[translate,visibility] motion-reduce:transition-none',
+                sidebarHidden ? 'lg:invisible lg:-translate-x-full' : 'lg:translate-x-0',
                 sidebarOpen ? 'translate-x-0' : '-translate-x-full',
                 !enhanced && 'max-lg:hidden',
             ]"
@@ -378,20 +411,31 @@ watch(
                             {{ t('Esci', 'Sign out') }}
                         </button>
                     </AuthForm>
+                    <div v-if="enhanced" class="max-lg:hidden">
+                        <button ref="hideButton" type="button" class="admin-menu-row w-full" @click="setHidden(true)">
+                            <Icon name="columns" size="md" />
+                            {{ t('Nascondi menu', 'Hide menu') }}
+                        </button>
+                    </div>
                 </div>
             </nav>
         </aside>
 
-        <div class="flex min-h-screen flex-col lg:pl-60">
+        <div
+            class="flex min-h-screen flex-col transition-[padding] motion-reduce:transition-none"
+            :class="!sidebarHidden && 'lg:pl-60'"
+        >
             <header
                 class="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-zinc-200 bg-white/80 admin-gutter backdrop-blur"
             >
                 <button
                     v-if="enhanced"
+                    ref="openButton"
                     type="button"
-                    class="grid size-9 place-items-center rounded-lg text-zinc-600 hover:bg-zinc-100 lg:hidden"
+                    class="grid size-9 place-items-center rounded-lg text-zinc-600 hover:bg-zinc-100"
+                    :class="!sidebarHidden && 'lg:hidden'"
                     :aria-label="t('Apri menu', 'Open menu')"
-                    @click="sidebarOpen = true"
+                    @click="openMenu"
                 >
                     <Icon name="menu" />
                 </button>
