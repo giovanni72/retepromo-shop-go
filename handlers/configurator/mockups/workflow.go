@@ -98,10 +98,10 @@ type Message struct {
 
 func (m Message) Build(ctx context.Context) mail.Message {
 	if m.Locale == "en" {
-		return m.Layout.Action("en", "Order mockup "+m.Reference, m.Body, "View mockup", m.URL, "")
+		return m.Layout.Action(ctx, "en", "Order mockup "+m.Reference, m.Body, "View mockup", m.URL, "")
 	}
 	subject := "Mockup ordine " + m.Reference
-	return m.Layout.Action("it", subject, m.Body, "Apri il mockup", m.URL, "")
+	return m.Layout.Action(ctx, "it", subject, m.Body, "Apri il mockup", m.URL, "")
 }
 
 func send(ctx context.Context, to string, message Message) error {

@@ -85,3 +85,11 @@ Per verificare le autorizzazioni e il cambio lingua usare i test AdminAccessForm
 Le pagine pubbliche, l’area cliente, gli errori, il carrello e il checkout usano storefront.json sul server e ui/shop.json e ui/errors.json nei componenti. Il traduttore legge la lingua della richiesta anche in SSR. Gli URL pubblicati, le regole fiscali, le traduzioni dei contenuti inseriti dal negozio e la scelta della lingua dell’ordine seguono i flussi già presenti.
 
 La generazione autonoma dei PDF mantiene shoplocale.Text perché può essere invocata senza un’app Laravel. Anche i messaggi dinamici del configuratore mantengono la coppia di testi del modulo. Per verificare eseguire TestCommercialAmounts, la suite feature e tests/translations.test.mjs. L’audit ha corretto il passaggio del traduttore alla validazione dell’indirizzo e ripristinato la compatibilità dei PDF.
+
+## Fase 7 — Email e notifiche
+
+Il contesto Laravel di ogni messaggio usa la lingua del destinatario memorizzata nel payload. Restano compatibili Locale, il flag English delle email di autenticazione e il valore predefinito italiano per i vecchi job. Le email di prova SMTP continuano a trasportare il risultato già renderizzato. I testi di stato configurati dal negozio rimangono invariati.
+
+Il catalogo emails.json raccoglie oggetti, azioni, riepiloghi e testi del layout. Per la stessa chiave inglese con significati diversi il generatore accetta una voce contestuale con it ed en espliciti. Conservare spazi, ritorni a capo e parametri di formato durante le modifiche.
+
+L’audit ha confrontato prima e dopo le 36 risposte del renderer di anteprima con il medesimo negozio di prova. Oggetto, HTML e testo coincidono. TestMailUsesRecipientLanguageAcrossJobs copre il riuso del contesto, la lingua assente e quella sconosciuta. Eseguiti anche i test mirati degli ordini, delle notifiche, delle credenziali, dei mockup e di SMTP.

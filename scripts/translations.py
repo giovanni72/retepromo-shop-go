@@ -27,7 +27,10 @@ def catalogs(source):
         for key, entry in messages.items():
             if not key.strip() or key in result["it"]:
                 raise ValueError(f"{path}: chiave vuota o già definita: {key}")
-            plural = isinstance(entry, dict)
+            contextual = isinstance(entry, dict) and set(entry) == set(result) and all(
+                isinstance(value, str) for value in entry.values()
+            )
+            plural = isinstance(entry, dict) and not contextual
             if plural and (set(entry) != set(result) or ":count" not in placeholders(key)):
                 raise ValueError(f"{path}: plurale incompleto: {key}")
             for locale, messages_out in result.items():
@@ -35,6 +38,8 @@ def catalogs(source):
                     value = entry[locale]
                     if not isinstance(value, dict) or set(value) != {"one", "other"}:
                         raise ValueError(f"{path}: forme mancanti per {locale}: {key}")
+                elif contextual:
+                    value = entry[locale]
                 else:
                     value = entry if locale == "it" else key
                 for text in value.values() if plural else [value]:

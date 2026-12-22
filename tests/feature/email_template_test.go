@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
+	"go.laravel.com/lang"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
@@ -257,4 +258,26 @@ func TestEmailLogoUsesOriginalForHighDensityDisplays(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin.Get(path).AssertProp("preview.logo_width", "320")
+}
+
+func TestMailUsesRecipientLanguageAcrossJobs(t *testing.T) {
+	client := tests.NewAdmin(t)
+	ctx := lang.WithLocale(client.Context(), "en")
+	for _, tc := range []struct {
+		locale, title string
+	}{
+		{"", "Attiva il tuo account"},
+		{"en", "Activate your account"},
+		{"it", "Attiva il tuo account"},
+		{"unsupported", "Attiva il tuo account"},
+	} {
+		message := (mails.CustomerActivation{Locale: tc.locale}).Build(ctx)
+		if message.Subject != tc.title {
+			t.Fatalf("%q -> %q", tc.locale, message.Subject)
+		}
+	}
+	reset := (mails.CustomerPasswordReset{}).Build(ctx)
+	if reset.Subject != "Reimposta la password del tuo account" {
+		t.Fatal(reset.Subject)
+	}
 }

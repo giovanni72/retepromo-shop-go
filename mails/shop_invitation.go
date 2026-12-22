@@ -2,6 +2,8 @@ package mails
 
 import (
 	"context"
+	"fmt"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 )
 
@@ -12,19 +14,17 @@ type ShopInvitation struct {
 }
 
 func (m ShopInvitation) Build(ctx context.Context) mail.Message {
-	subject, intro, button := "Il tuo negozio è pronto per essere configurato!", "Abbiamo creato il negozio "+m.Name+". Scegli le credenziali e completa la configurazione iniziale.", "Configura il tuo negozio"
-	extra := "Il link è personale, monouso e valido per 24 ore. Se è scaduto, chiedi un nuovo invito."
+	ctx = mailContext(ctx, m.Locale)
+	subject := lang.Get(ctx, "Your store is ready for setup!")
+	intro := fmt.Sprintf(lang.Get(ctx, "We created your store %s. Choose your credentials and complete the initial configuration."), m.Name)
+	button := lang.Get(ctx, "Set up your store")
+	extra := lang.Get(ctx, "This personal link can be used once within 24 hours. If it expires, request another invitation.")
 	if m.Handover {
-		subject, intro, button = "Il tuo negozio è pronto!", "Abbiamo configurato il negozio "+m.Name+". Scegli la tua password personale per accedere al pannello di amministrazione.", "Imposta la password e accedi"
+		subject = lang.Get(ctx, "Your store is ready!")
+		intro = fmt.Sprintf(lang.Get(ctx, "We set up your store %s. Choose a personal password to access the admin panel."), m.Name)
+		button = lang.Get(ctx, "Set your password and sign in")
 	}
-	if m.Locale == "en" {
-		extra = "This personal link can be used once within 24 hours. If it expires, request another invitation."
-		subject, intro, button = "Your store is ready for setup!", "We created your store "+m.Name+". Choose your credentials and complete the initial configuration.", "Set up your store"
-		if m.Handover {
-			subject, intro, button = "Your store is ready!", "We set up your store "+m.Name+". Choose a personal password to access the admin panel.", "Set your password and sign in"
-		}
-	}
-	return m.Layout.Action(m.Locale, subject, intro, button, m.URL, extra)
+	return m.Layout.Action(ctx, m.Locale, subject, intro, button, m.URL, extra)
 }
 
 func (s SMTPStore) SendShopInvitation(ctx context.Context, email, name, link string, handover bool) error {

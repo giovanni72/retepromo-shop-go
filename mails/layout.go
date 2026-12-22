@@ -2,8 +2,10 @@ package mails
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"fmt"
+	"go.laravel.com/lang"
 	"html/template"
 	"math"
 	"strconv"
@@ -48,7 +50,7 @@ type content struct {
 	CopyURL                                    string
 }
 
-func (l Layout) render(c content) mail.Message {
+func (l Layout) render(ctx context.Context, c content) mail.Message {
 	if l.Accent == "" {
 		l.Design = DefaultDesign()
 	}
@@ -63,7 +65,7 @@ func (l Layout) render(c content) mail.Message {
 		msg.Inline[id] = mail.AttachData(data, id+".png").WithMime("image/png")
 		return template.URL("cid:" + id)
 	}
-	tr := func(it, en string) string { return localized(c.Locale, it, en) }
+
 	view := struct {
 		Layout
 		content
@@ -75,12 +77,12 @@ func (l Layout) render(c content) mail.Message {
 		Year                                                                              int
 	}{
 		Layout: l, content: c, Year: time.Now().Year(), LogoURL: attach("logo", l.Logo),
-		HelpTitle:    tr("Hai bisogno di aiuto?", "Need help?"),
-		PrivacyLabel: tr("Informativa privacy", "Privacy policy"),
-		SummaryTitle: tr("Riepilogo ordine", "Order summary"),
-		CopyLabel:    tr("Se il pulsante non si apre, copia questo indirizzo nel browser.", "If the button doesn’t open, copy this address into your browser."),
+		HelpTitle:    lang.Get(ctx, "Need help?"),
+		PrivacyLabel: lang.Get(ctx, "Privacy policy"),
+		SummaryTitle: lang.Get(ctx, "Order summary"),
+		CopyLabel:    lang.Get(ctx, "If the button doesn’t open, copy this address into your browser."),
 	}
-	view.Locale = tr("it", "en")
+	view.Locale = mailLocale(c.Locale)
 	if view.Title == "" {
 		view.Title = c.Subject
 	}
@@ -111,13 +113,13 @@ func (l Layout) render(c content) mail.Message {
 			if _, ok := images[item.Image]; !ok {
 				images[item.Image] = attach("item"+strconv.Itoa(i), l.Products[item.Image])
 			}
-			p := product{Label: item.label(c.Locale, s.Currency), Variants: item.Variants, Image: images[item.Image]}
+			p := product{Label: item.label(ctx, c.Locale, s.Currency), Variants: item.Variants, Image: images[item.Image]}
 			if !item.AmountUnknown {
 				p.Price = localMoney(item.GrossCents, s.Currency, c.Locale)
 			}
 			view.Products = append(view.Products, p)
 		}
-		view.Rows = s.rows(c.Locale)
+		view.Rows = s.rows(ctx, c.Locale)
 	}
 	if l.Help {
 		view.Contacts = join(l.Contact, l.Phone)
@@ -146,30 +148,41 @@ func (l Layout) render(c content) mail.Message {
 	return msg
 }
 
-func (l Layout) Action(locale, subject, intro, label, url, extra string) mail.Message {
+func (l Layout) Action(ctx context.Context, locale, subject, intro, label, url, extra string) mail.Message {
 	text := strings.TrimSpace(intro+"\n\n"+url+"\n\n"+extra) + "\n"
-	return l.render(content{Locale: locale, Subject: subject, Intro: intro, Extra: extra, Text: text, Links: []link{{label, url}}, CopyURL: url})
+	return l.render(mailContext(ctx, locale), content{Locale: locale, Subject: subject, Intro: intro, Extra: extra, Text: text, Links: []link{{label, url}}, CopyURL: url})
 }
 
-func (l Layout) order(c content, reference, detail, tracking string) mail.Message {
+func (l Layout) order(ctx context.Context, c content, reference, detail, tracking string) mail.Message {
 	c.Order = true
 	locale := c.Locale
-	c.Category = localized(locale, "Ordine ", "Order ") + reference
+	c.Category = lang.Get(ctx, "Order ") + reference
 	intro := c.Intro
 	if c.Summary != nil && c.Summary.Greeting != "" {
 		c.Greeting = c.Summary.Greeting
 		intro = c.Greeting + "\n\n" + intro
 	}
-	c.Text = appendOrderMailSummary(intro, locale, c.Summary)
+	c.Text = appendOrderMailSummary(ctx, intro, locale, c.Summary)
 	if c.Extra != "" {
 		c.Text += "\n\n" + c.Extra
 	}
-	for _, a := range []link{{localized(locale, "Segui la spedizione", "Track your shipment"), tracking}, {localized(locale, "Dettaglio ordine", "Order details"), detail}} {
+	for _, a := range []link{{lang.Get(ctx, "Track your shipment"), tracking}, {lang.Get(ctx, "Order details"), detail}} {
 		if a.URL != "" {
 			c.Links = append(c.Links, a)
 			c.Text += "\n\n" + a.Label + ": " + a.URL
 		}
 	}
 	c.Text += "\n"
-	return l.render(c)
+	return l.render(ctx, c)
+}
+
+func mailLocale(locale string) string {
+	if locale == "en" {
+		return "en"
+	}
+	return "it"
+}
+
+func mailContext(ctx context.Context, locale string) context.Context {
+	return lang.WithLocale(ctx, mailLocale(locale))
 }

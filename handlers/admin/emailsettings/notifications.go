@@ -191,9 +191,9 @@ func sample(ctx context.Context, kind, locale string, layout mails.Layout) mail.
 		return (mails.AdminPasswordReset{Layout: layout, URL: link, English: en}).Build(ctx)
 	case "mockup":
 		if en {
-			return layout.Action(locale, "Order mockup ORD-2026-1001", "Review the print files within 7 days.", "View mockup", link, "")
+			return layout.Action(ctx, locale, "Order mockup ORD-2026-1001", "Review the print files within 7 days.", "View mockup", link, "")
 		}
-		return layout.Action(locale, "Mockup ordine ORD-2026-1001", "Scarica e controlla i file del mockup entro 7 giorni.", "Apri il mockup", link, "")
+		return layout.Action(ctx, locale, "Mockup ordine ORD-2026-1001", "Scarica e controlla i file del mockup entro 7 giorni.", "Apri il mockup", link, "")
 	case "store_activation", "store_handover":
 		return (mails.ShopInvitation{Layout: layout, Name: "Forma", URL: link, Locale: locale, Handover: kind == "store_handover"}).Build(ctx)
 	}

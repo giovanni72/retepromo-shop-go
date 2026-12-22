@@ -1,7 +1,9 @@
 package mails
 
 import (
+	"context"
 	"fmt"
+	"go.laravel.com/lang"
 	"strings"
 )
 
@@ -28,18 +30,18 @@ type OrderMailSummary struct {
 	Currency        string
 }
 
-func appendOrderMailSummary(body, locale string, summary *OrderMailSummary) string {
+func appendOrderMailSummary(ctx context.Context, body, locale string, summary *OrderMailSummary) string {
 	if summary == nil {
 		return body
 	}
 	var full strings.Builder
 	full.WriteString(body)
-	full.WriteString(localized(locale, "\n\nRiepilogo ordine\n", "\n\nOrder summary\n"))
-	summary.write(&full, locale)
+	full.WriteString(lang.Get(ctx, "\n\nOrder summary\n"))
+	summary.write(ctx, &full, locale)
 	return strings.TrimRight(full.String(), "\n")
 }
 
-func (item OrderReceiptItem) label(locale, currency string) string {
+func (item OrderReceiptItem) label(ctx context.Context, locale, currency string) string {
 	label := fmt.Sprintf("%d × %s", item.Quantity, item.Name)
 	if !item.AmountUnknown && len(item.Variants) > 0 && item.Quantity > 0 {
 		q := int64(item.Quantity)
@@ -47,13 +49,13 @@ func (item OrderReceiptItem) label(locale, currency string) string {
 		if item.GrossCents%q >= (q+1)/2 {
 			unit++
 		}
-		label += fmt.Sprintf(localized(locale, " · %s al pezzo", " · %s per piece"), localMoney(unit, currency, locale))
+		label += fmt.Sprintf(lang.Get(ctx, " · %s per piece"), localMoney(unit, currency, locale))
 	}
 	return label
 }
-func (summary OrderMailSummary) write(body *strings.Builder, locale string) {
+func (summary OrderMailSummary) write(ctx context.Context, body *strings.Builder, locale string) {
 	for _, item := range summary.Items {
-		body.WriteString(item.label(locale, summary.Currency))
+		body.WriteString(item.label(ctx, locale, summary.Currency))
 		if !item.AmountUnknown {
 			body.WriteString(" · " + localMoney(item.GrossCents, summary.Currency, locale))
 		}
@@ -62,17 +64,17 @@ func (summary OrderMailSummary) write(body *strings.Builder, locale string) {
 			fmt.Fprintf(body, "  - %s\n", variant)
 		}
 	}
-	for _, r := range summary.rows(locale) {
+	for _, r := range summary.rows(ctx, locale) {
 		fmt.Fprintf(body, "%s: %s\n", r.Label, r.Value)
 	}
 }
-func (summary OrderMailSummary) rows(locale string) []row {
+func (summary OrderMailSummary) rows(ctx context.Context, locale string) []row {
 	var rows []row
 	if summary.ShippingName != "" {
-		rows = append(rows, row{Label: localized(locale, "Consegna", "Delivery"), Value: summary.ShippingName})
+		rows = append(rows, row{Label: lang.Get(ctx, "Delivery"), Value: summary.ShippingName})
 	}
 	if summary.PaymentName != "" {
-		rows = append(rows, row{Label: localized(locale, "Pagamento", "Payment"), Value: summary.PaymentName})
+		rows = append(rows, row{Label: lang.Get(ctx, "Payment"), Value: summary.PaymentName})
 	}
 	if summary.CouponCode != "" {
 		rows = append(rows, row{Label: "Coupon " + summary.CouponCode, Value: "−" + localMoney(summary.CouponCents, summary.Currency, locale)})
@@ -81,11 +83,11 @@ func (summary OrderMailSummary) rows(locale string) []row {
 		label string
 		cents int64
 	}{
-		{localized(locale, "Totale articoli", "Items subtotal"), summary.GrossCents - summary.ShippingCents - summary.PaymentFeeCents},
-		{localized(locale, "Spese di consegna", "Shipping charge"), summary.ShippingCents},
-		{localized(locale, "Commissione di pagamento", "Payment fee"), summary.PaymentFeeCents},
-		{localized(locale, "IVA compresa", "Included tax"), summary.TaxCents},
-		{localized(locale, "Totale IVA inclusa", "Total including tax"), summary.GrossCents},
+		{lang.Get(ctx, "Items subtotal"), summary.GrossCents - summary.ShippingCents - summary.PaymentFeeCents},
+		{lang.Get(ctx, "Shipping charge"), summary.ShippingCents},
+		{lang.Get(ctx, "Payment fee"), summary.PaymentFeeCents},
+		{lang.Get(ctx, "Included tax"), summary.TaxCents},
+		{lang.Get(ctx, "Total including tax"), summary.GrossCents},
 	} {
 		rows = append(rows, row{Label: field.label, Value: localMoney(field.cents, summary.Currency, locale)})
 	}

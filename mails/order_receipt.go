@@ -3,6 +3,7 @@ package mails
 import (
 	"context"
 	"fmt"
+	"go.laravel.com/lang"
 	"strings"
 
 	"go.laravel.com/mail"
@@ -25,22 +26,23 @@ type OrderReceipt struct {
 }
 
 func (m OrderReceipt) Build(ctx context.Context) mail.Message {
+	ctx = mailContext(ctx, m.Locale)
 	var body strings.Builder
-	title := localized(m.Locale, "Ordine ricevuto!", "Order received!")
-	subject := localized(m.Locale, "Riepilogo ordine %s", "Order %s summary")
-	intro := localized(m.Locale, "Abbiamo ricevuto il tuo ordine %s.", "We have received your order %s.")
+	title := lang.Get(ctx, "Order received!")
+	subject := lang.Get(ctx, "Order %s summary")
+	intro := lang.Get(ctx, "We have received your order %s.")
 	if m.Updated {
-		title = localized(m.Locale, "Riepilogo aggiornato", "Updated summary")
-		subject = localized(m.Locale, "Riepilogo aggiornato dell’ordine %s", "Updated summary for order %s")
-		intro = localized(m.Locale, "Il tuo ordine %s è stato aggiornato.", "Your order %s was updated.")
+		title = lang.Get(ctx, "Updated summary")
+		subject = lang.Get(ctx, "Updated summary for order %s")
+		intro = lang.Get(ctx, "Your order %s was updated.")
 	}
 	if m.Paid {
-		title = localized(m.Locale, "Pagamento ricevuto", "Payment received")
-		subject = localized(m.Locale, "Ordine %s confermato e pagato", "Order %s confirmed and paid")
-		intro = localized(m.Locale, "Il pagamento per il tuo ordine %s è stato confermato.", "Payment for your order %s was confirmed.")
+		title = lang.Get(ctx, "Payment received")
+		subject = lang.Get(ctx, "Order %s confirmed and paid")
+		intro = lang.Get(ctx, "Payment for your order %s was confirmed.")
 		if m.ManualPayment {
-			subject = localized(m.Locale, "Pagamento ricevuto per l’ordine %s", "Payment received for order %s")
-			intro = localized(m.Locale, "Abbiamo ricevuto il pagamento per il tuo ordine %s.", "We received payment for your order %s.")
+			subject = lang.Get(ctx, "Payment received for order %s")
+			intro = lang.Get(ctx, "We received payment for your order %s.")
 		}
 	}
 	intro = fmt.Sprintf(intro, orderNumber(m.OrderID, m.OrderReference))
@@ -48,10 +50,10 @@ func (m OrderReceipt) Build(ctx context.Context) mail.Message {
 		fmt.Fprintf(&body, "\n%s\n", m.PaymentInstructions)
 	}
 	if m.Paid {
-		fmt.Fprintf(&body, localized(m.Locale, "Importo pagato: %s\n", "Amount paid: %s\n"), localMoney(m.GrossCents, m.Currency, m.Locale))
+		fmt.Fprintf(&body, lang.Get(ctx, "Amount paid: %s\n"), localMoney(m.GrossCents, m.Currency, m.Locale))
 	}
 	if !m.Paid && m.BankIBAN != "" {
-		fmt.Fprintf(&body, localized(m.Locale, "\nBeneficiario: %s\nIBAN: %s\n", "\nBeneficiary: %s\nIBAN: %s\n"), m.BankBeneficiary, m.BankIBAN)
+		fmt.Fprintf(&body, lang.Get(ctx, "\nBeneficiary: %s\nIBAN: %s\n"), m.BankBeneficiary, m.BankIBAN)
 		if m.BankBIC != "" {
 			fmt.Fprintf(&body, "BIC/SWIFT: %s\n", m.BankBIC)
 		}
@@ -59,10 +61,10 @@ func (m OrderReceipt) Build(ctx context.Context) mail.Message {
 		if paymentReference == "" {
 			paymentReference = "#" + orderNumber(m.OrderID, "")
 		}
-		fmt.Fprintf(&body, localized(m.Locale, "Causale: Ordine %s\n", "Reference: Order %s\n"), paymentReference)
+		fmt.Fprintf(&body, lang.Get(ctx, "Reference: Order %s\n"), paymentReference)
 	}
 	ref := orderNumber(m.OrderID, m.OrderReference)
-	return m.Layout.order(content{Locale: m.Locale, Subject: fmt.Sprintf(subject, ref), Title: title, Intro: intro, Extra: strings.TrimSpace(body.String()), Summary: &m.OrderMailSummary}, ref, m.CustomerAreaURL, "")
+	return m.Layout.order(ctx, content{Locale: m.Locale, Subject: fmt.Sprintf(subject, ref), Title: title, Intro: intro, Extra: strings.TrimSpace(body.String()), Summary: &m.OrderMailSummary}, ref, m.CustomerAreaURL, "")
 }
 
 func formatMoney(cents int64, currency string) string {
