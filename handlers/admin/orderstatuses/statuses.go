@@ -162,7 +162,10 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 			return 0, err
 		}
 		if input.Options {
-			if current.Role != checkout.StatusCustom && (input.Disabled || input.Hidden || input.Production) || current.Role != checkout.StatusCustom && !current.Manual() && (input.IsDefault || input.Notify) {
+			if current.Role == checkout.StatusCompleted {
+				values["lock_edits"] = true
+			}
+			if current.Role != checkout.StatusCustom && (input.Disabled || input.Hidden || input.Production || !current.Manual() && (input.IsDefault || input.Notify && current.Role != checkout.StatusCompleted)) {
 				return 0, catalog.Invalid("options", "Questa opzione non è disponibile per lo stato di sistema.")
 			}
 			if input.Disabled || input.Production {

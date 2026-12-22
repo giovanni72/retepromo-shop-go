@@ -63,7 +63,7 @@ func TestOrderNotificationsUseRecordedRecipientsAndTracking(t *testing.T) {
 	taxClass := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
 	admin.PostJSON(methods, withMethodRevisions(t, admin, map[string]any{"name": "Corriere", "name_en": "Recorded courier", "kind": "courier", "active": true,
 		"fee_kind": "fixed", "fee": "3,00", "threshold": "0", "countries": []string{"IT"}, "tax_class_id": taxClass})).AssertRedirect(methods)
-	admin.PostJSON(methods, withMethodRevisions(t, admin, map[string]any{"name": "Contrassegno", "name_en": "Recorded cash on delivery", "kind": "cash_on_delivery", "active": true,
+	admin.PostJSON(methods, withMethodRevisions(t, admin, map[string]any{"name": "Contrassegno", "name_en": "Recorded cash on delivery", "initial_status_id": catalogID(t, admin, "shop_order_statuses", "role", "awaiting"), "kind": "cash_on_delivery", "active": true,
 		"instructions_en": "Prepare exact cash", "fee_kind": "fixed", "fee": "0", "threshold": "0"})).AssertRedirect(methods)
 	shipping := catalogID(t, admin, "shop_checkout_methods", "name", "Corriere")
 	payment := catalogID(t, admin, "shop_checkout_methods", "name", "Contrassegno")

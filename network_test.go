@@ -980,6 +980,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000139_align_payments",
 		"2026_12_22_000140_status_options",
 		"2026_12_22_000141_order_rules",
+		"2026_12_22_000142_complete_orders",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -997,6 +998,7 @@ CREATE OR REPLACE FUNCTION record_operation_event() RETURNS trigger LANGUAGE plp
 				nullif(current_setting('retepromo.administrator_id', true), '')::bigint);
 			RETURN NULL;
 		END; $$;
+DELETE FROM shop_order_statuses WHERE role='completed';
 ALTER TABLE shop_checkout_settings DROP COLUMN order_rules;
 ALTER TABLE shop_order_status_history DROP COLUMN comment, DROP COLUMN notified;
 DELETE FROM shop_order_statuses WHERE name_it IN ('In produzione','Completato') AND role='custom';

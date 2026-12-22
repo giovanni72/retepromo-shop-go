@@ -233,15 +233,19 @@ func testOnlineCheckout(t *testing.T, currency string) {
 	admin.PostJSON(adminPath+"/payment/refund", map[string]any{"reason": "Reso prima della spedizione", "confirm": true, "status_revision": 0}).AssertUnprocessable()
 	request := map[string]any{"reason": "Reso prima della spedizione", "confirm": true, "status_revision": 1}
 	services.From(admin.Context()).PaymentGateways["stripe"] = replacementAccount{gateway}
+	archive := fmt.Sprintf("/admin/orders?reference=%d", id)
+	admin.Get(archive).AssertProp("orders.data.0.can_refund", false)
 	admin.Get(adminPath).AssertProp("canRefund", false).AssertProp("refundIssue", "original-account")
 	admin.PostJSON(adminPath+"/payment/refund", request).AssertUnprocessable()
 	shop.AssertDatabaseCount("shop_payment_refunds", 0)
 	services.From(admin.Context()).PaymentGateways["stripe"] = gateway
 	admin.Get(adminPath).AssertProp("canRefund", true)
+	admin.Get(archive).AssertProp("orders.data.0.can_refund", true)
 	admin.Post(adminPath+"/payment/refund", url.Values{
 		"reason": {"Reso prima della spedizione"}, "confirm": {"true"}, "status_revision": {"1"},
 	}).AssertRedirect(adminPath)
 	admin.PostJSON(adminPath+"/payment/refund", request).AssertRedirect(adminPath)
+	admin.Get(archive).AssertProp("orders.data.0.refund_hold", true).AssertProp("orders.data.0.can_refund", false)
 	admin.PostJSON(adminPath+"/events", map[string]any{"action": "shipment", "confirm": true, "commercial_revision": 0, "status_revision": 1,
 		"tracking_revision": 0, "tracking_carrier": "Corriere demo", "request_key": "11111111111111111111111111111111"}).
 		AssertUnprocessable().AssertJSONPath("errors.action.0", "Attendi l’esito del rimborso prima di spedire.")

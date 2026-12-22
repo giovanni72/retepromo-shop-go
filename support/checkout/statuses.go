@@ -27,6 +27,7 @@ const (
 	StatusPreparing = "preparing"
 	StatusShipped   = "shipped"
 	StatusDelivered = "delivered"
+	StatusCompleted = "completed"
 	StatusCancelled = "cancelled"
 	StatusRefunded  = "refunded"
 )
@@ -161,7 +162,14 @@ func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercia
 		if err != nil {
 			return err
 		}
-		if order.Status != "placed" || !order.Unshipped() || !target.Manual() {
+		if target.Role == StatusCompleted {
+			if order.Status != "placed" || order.FulfillmentStatus != StatusDelivered || target.Disabled {
+				return catalog.Invalid("status_id", "Registra prima la consegna.")
+			}
+			if order.GrossCents > 0 && order.PaymentStatus != "paid" {
+				return catalog.Invalid("status_id", "Registra prima l’incasso.")
+			}
+		} else if order.Status != "placed" || !order.Unshipped() || !target.Manual() {
 			return catalog.Invalid("status_id", "Per questo stato usa l’operazione corrispondente sull’ordine.")
 		}
 		if target.Role == StatusAwaiting && order.PaymentStatus != "pending" {
@@ -220,7 +228,11 @@ func insertOrder(ctx context.Context, values db.Values, payment Option, adminID 
 	if payment.InitialStatusID == nil {
 		target, err = OrderStatuses.WhereEq("is_default", true).SharedLock().First[OrderStatus](ctx)
 		if errors.Is(err, sql.ErrNoRows) {
-			target, err = statusForRole(ctx, StatusAwaiting)
+			role := StatusAwaiting
+			if payment.Kind == CashOnDelivery {
+				role = StatusPreparing
+			}
+			target, err = statusForRole(ctx, role)
 		}
 	} else {
 		target, err = OrderStatuses.SharedLock().Find[OrderStatus](ctx, *payment.InitialStatusID)

@@ -125,6 +125,13 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 			return catalog.Invalid("action", "L’ordine è già annullato.")
 		}
 		if action == UpdateTracking {
+			status, err := OrderStatuses.Find[OrderStatus](ctx, order.DisplayStatusID)
+			if err != nil {
+				return err
+			}
+			if status.Role == StatusCompleted {
+				return catalog.Invalid("action", "Ordine già completato.")
+			}
 			return updateTracking(ctx, order, actor, tracking, reason, operation.RequestKey)
 		}
 		now := date.Now(ctx)

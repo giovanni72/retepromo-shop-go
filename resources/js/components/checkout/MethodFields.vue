@@ -81,7 +81,16 @@ const classes = computed(() => [
             label="Stato iniziale dell’ordine"
             :model-value="String(form.initial_status_id ?? '')"
             :options="[
-                { value: '', label: 'Stato predefinito' },
+                {
+                    value: '',
+                    label:
+                        'Automatico · ' +
+                        (orderStatuses.find((s) => s.is_default)?.name_it ||
+                            orderStatuses.find(
+                                (s) => s.role === (form.kind === 'cash_on_delivery' ? 'preparing' : 'awaiting'),
+                            )?.name_it ||
+                            'Stato predefinito'),
+                },
                 ...orderStatuses.map((status) => ({ value: String(status.id), label: status.name_it })),
             ]"
             :error="errors.initial_status_id"

@@ -95,10 +95,20 @@ func TestFreeShippingUsesDeliveryCoverageAndConfirmsWithZeroCharge(t *testing.T)
 	token := shop.Get(page).Prop[string]("reviewToken")
 	shop.WithoutRedirects().PostJSON(page+"/guest-orders", map[string]any{"review_token": token, "confirm": true}).AssertStatus(302)
 	order := catalogID(t, shop, "shop_orders", "gross_cents", 1220)
+	admin.Get(fmt.Sprintf("/admin/orders/%d", order)).AssertProp("order.display_status.role", "preparing").AssertProp("order.payment_status", "pending")
 	shop.Get(fmt.Sprintf("%s/receipt/%d", page, order)).AssertProp("order.snapshot.shipping.kind", checkout.FreeShipping).
 		AssertProp("order.snapshot.shipping.fee.gross", "0").AssertProp("order.snapshot.shipping.fee.tax", "0")
 	shop.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 5})
 
+	path := fmt.Sprintf("/admin/orders/%d", order)
+	admin.PostJSON(path+"/events", map[string]any{"action": "shipment", "confirm": true, "tracking_carrier": "Corriere", "tracking_revision": 0, "commercial_revision": 0, "status_revision": 0, "request_key": "11111111111111111111111111111111"}).AssertRedirect(path)
+	admin.PostJSON(path+"/events", map[string]any{"action": "delivery", "confirm": true, "tracking_revision": 0, "commercial_revision": 0, "status_revision": 1, "request_key": "22222222222222222222222222222222"}).AssertRedirect(path)
+	closeOrder := map[string]any{"status_id": catalogID(t, admin, "shop_order_statuses", "role", "completed"), "status_revision": 2, "commercial_revision": 0, "comment": "Chiusura verificata"}
+	admin.PutJSON(path+"/status/current", closeOrder).AssertUnprocessable().AssertJSONPath("errors.status_id.0", "Registra prima l’incasso.")
+	admin.PostJSON(path+"/events", map[string]any{"action": "payment", "confirm": true, "commercial_revision": 0, "status_revision": 2, "payment_reference": "COD-01"}).AssertRedirect(path)
+	admin.PutJSON(path+"/status/current", closeOrder).AssertRedirect(path)
+	admin.Get(path+"/status/history").AssertProp("history.data.0.comment", "Chiusura verificata")
+	admin.PostJSON(path+"/events", map[string]any{"action": "tracking", "confirm": true, "tracking_carrier": "Rettifica", "tracking_revision": 0, "commercial_revision": 0, "status_revision": 3, "request_key": "33333333333333333333333333333333"}).AssertUnprocessable()
 	const drafts = "/admin/orders/drafts"
 	draft := admin.WithoutRedirects().PostJSON(drafts, map[string]any{}).AssertStatus(302).Header.Get("Location")
 	draftDetails := checkout.DraftDetails{Customer: details,

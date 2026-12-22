@@ -73,7 +73,7 @@ export type OrderStatus = {
     name_it: string;
     name_en: string;
     color: string;
-    role: 'custom' | 'awaiting' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+    role: 'custom' | 'awaiting' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'completed';
     sort_order: number;
     revision: number;
 };
@@ -85,6 +85,7 @@ export const statusRoles: Record<OrderStatus['role'], string> = {
     delivered: 'Consegna',
     cancelled: 'Annullamento',
     refunded: 'Rimborso',
+    completed: 'Chiusura operativa',
 };
 export const orderStatus = { placed: 'Confermato', cancelled: 'Annullato' };
 export type OnlinePayment = {

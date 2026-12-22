@@ -77,12 +77,9 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	statuses := []checkout.OrderStatus{}
-	if order.Status == "placed" && order.Unshipped() {
-		statuses, err = checkout.StatusChoices(r, true)
-		if err != nil {
-			return web.Fail(err)
-		}
+	statuses, err := checkout.StatusChoices(r, false)
+	if err != nil {
+		return web.Fail(err)
 	}
 	payment, err := checkout.OnlineAttempt(r, id)
 	if err != nil {
@@ -142,7 +139,7 @@ func Show(r *web.Request) *web.Response {
 		"paymentReference": paymentReference, "paymentIssue": paymentIssue, "paymentAttempt": attempt,
 		"onlineRefund": refund, "refundIssue": refundIssue, "canRefund": canRefund,
 		"manualPayment":  manualPayment,
-		"receiptEnabled": settings.OrderReceiptEnabled, "revisable": order.Revisable() && !order.DisplayStatus.V.LockEdits, "manualApproval": settings.OrderRules.V.ManualApproval, "bankShipping": settings.OrderRules.V.BankShipping, "canOverride": settings.OrderRules.V.AllowOverride && adminaccess.Current(r).Owner(), "history": history.WithQueryString(),
+		"receiptEnabled": settings.OrderReceiptEnabled, "revisable": order.Revisable() && !order.DisplayStatus.V.LockEdits, "manualApproval": settings.OrderRules.V.ManualApproval, "orderRules": settings.OrderRules.V, "canOverride": settings.OrderRules.V.AllowOverride && adminaccess.Current(r).Owner(), "history": history.WithQueryString(),
 		"lineIds": lineIDs, "stockMovements": movements.WithQueryString(), "statuses": statuses, "csrfToken": r.Session().Token(),
 		"orderForms": formsForOrder(r, order.Order)})
 }

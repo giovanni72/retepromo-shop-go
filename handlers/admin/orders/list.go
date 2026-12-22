@@ -52,6 +52,9 @@ type orderFilters struct {
 }
 
 type orderRow struct {
+	CanRefund          bool                          `json:"can_refund"`
+	CanCancelOnline    bool                          `json:"can_cancel_online"`
+	RefundHold         bool                          `json:"refund_hold"`
 	StatusRevision     int64                         `json:"status_revision"`
 	CommercialRevision int64                         `json:"commercial_revision"`
 	TrackingRevision   int64                         `json:"tracking_revision"`
@@ -115,7 +118,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	response := inertia.Render("Admin/Orders/Index", inertia.Props{
-		"bankShipping": settings.OrderRules.V.BankShipping, "canOverride": settings.OrderRules.V.AllowOverride && adminaccess.Current(r).Owner(), "mockupEnabled": filters.mockupEnabled, "orders": page.Appends(filters.query()), "filters": filters, "filterIssues": issues,
+		"orderRules": settings.OrderRules.V, "canOverride": settings.OrderRules.V.AllowOverride && adminaccess.Current(r).Owner(), "mockupEnabled": filters.mockupEnabled, "orders": page.Appends(filters.query()), "filters": filters, "filterIssues": issues,
 		"pageSizes": orderPageSizes, "statuses": statuses, "csrfToken": r.Session().Token(),
 	})
 	if len(issues) > 0 {
@@ -249,6 +252,9 @@ func readOrderArchive(ctx context.Context, f orderFilters, page pagination.Page)
 		if err != nil {
 			return nil, err
 		}
+		if err := paymentActions(ctx, rows); err != nil {
+			return nil, err
+		}
 		return pagination.New(rows, total, page), nil
 	})
 }
@@ -306,4 +312,48 @@ func (f orderFilters) pageRows(ctx context.Context, query *db.Query, page pagina
 		query = query.OrderByRaw(column + " " + f.Direction + " NULLS LAST")
 	}
 	return query.OrderByRaw("id " + f.Direction).Limit(page.Size).Offset(page.Offset()).Get[orderRow](ctx)
+}
+
+func paymentActions(ctx context.Context, rows []orderRow) error {
+	byID := map[int64]*orderRow{}
+	for i := range rows {
+		row := &rows[i]
+		if row.PaymentKind == checkout.OnlineCheckout && row.Status == "placed" && (row.FulfillmentStatus == "pending" || row.FulfillmentStatus == "preparing") {
+			byID[row.ID] = row
+		}
+	}
+	if len(byID) == 0 {
+		return nil
+	}
+	type action struct {
+		OrderID       int64
+		ProviderID    string
+		ProviderScope string
+		Cancellable   bool
+		Refundable    bool
+		Held          bool
+	}
+	ids := make([]int64, 0, len(byID))
+	for id := range byID {
+		ids = append(ids, id)
+	}
+	actions, err := db.Table("shop_payment_attempts AS a").LeftJoin("shop_payment_refunds AS f", "f.attempt_id", "=", "a.id").
+		WhereIn("a.order_id", ids).Select("a.order_id", "a.provider_id", "a.provider_scope").
+		SelectRaw(`a.cancel_requested_at IS NULL AS cancellable,
+ f.id IS NULL OR (f.requested_at IS NULL AND f.state='failed') AS refundable,
+ coalesce(f.state IN ('queued','pending','review'),false) AS held`).Get[action](ctx)
+	if err != nil {
+		return err
+	}
+	canRead := adminaccess.Current(ctx).Has(adminaccess.PaymentsRead)
+	for _, a := range actions {
+		row := byID[a.OrderID]
+		row.RefundHold = a.Held
+		row.CanCancelOnline = canRead && row.PaymentStatus == "pending" && a.Cancellable
+		if canRead && row.PaymentStatus == "paid" && a.Refundable {
+			gateway := services.From(ctx).PaymentGateways[a.ProviderID]
+			row.CanRefund = gateway != nil && gateway.Scope() == a.ProviderScope
+		}
+	}
+	return nil
 }

@@ -58,7 +58,7 @@ const error = (key: string) => props.issues?.[key]?.[0];
 const stale = error('revision') || error('payment_revision');
 const systemStatus = props.status.role !== 'custom';
 const payments = props.references.payments ?? [];
-const manual = ['custom', 'preparing', 'awaiting'].includes(props.status.role);
+const manual = ['custom', 'preparing', 'awaiting', 'completed'].includes(props.status.role);
 const subject = ref({ it: props.form.subject_it, en: props.form.subject_en });
 const body = ref({ it: props.form.body_it, en: props.form.body_en });
 const languages = ['it', 'en'] as const;
@@ -159,8 +159,13 @@ const canDelete = !props.status.is_default && !systemStatus && !props.references
                         applica le regole del negozio</label
                     >
                     <label
-                        ><FormCheckbox name="lock_edits" value="true" :checked="form.lock_edits" /> Blocca modifiche
-                        commerciali</label
+                        ><FormCheckbox
+                            :disabled="status.role === 'completed'"
+                            name="lock_edits"
+                            value="true"
+                            :checked="form.lock_edits"
+                        />
+                        Blocca modifiche commerciali</label
                     >
                     <label v-if="!systemStatus"
                         ><FormCheckbox name="disabled" value="true" :checked="form.disabled" /> Disattiva per i nuovi
@@ -170,7 +175,7 @@ const canDelete = !props.status.is_default && !systemStatus && !props.references
                         ><FormCheckbox name="hidden" value="true" :checked="form.hidden" /> Solo interno · il cliente
                         vedrà In lavorazione</label
                     >
-                    <label v-if="manual"
+                    <label v-if="manual && status.role !== 'completed'"
                         ><FormCheckbox name="is_default" value="true" :checked="form.is_default" /> Predefinito se il
                         metodo non specifica uno stato iniziale</label
                     >

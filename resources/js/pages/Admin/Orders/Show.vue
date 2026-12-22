@@ -10,7 +10,7 @@ import { useRegionalDate } from '../../../composables/regionalDate';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
 import PageHeader from '../../../components/PageHeader.vue';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
@@ -25,7 +25,9 @@ import EditorLayout from '../../../components/EditorLayout.vue';
 import Icon from '../../../components/Icon.vue';
 import OrderItems from '../../../components/orders/OrderItems.vue';
 import OrderParties from '../../../components/orders/OrderParties.vue';
-import OrderProgress from '../../../components/orders/OrderProgress.vue';
+import OrderStatusDialog from '@/components/orders/OrderStatusDialog.vue';
+import { statusOptions, type OrderRules } from '@/components/orders/statusOptions';
+import { mockupLabels } from '@/types/mockups';
 import BankCoordinates from '../../../components/orders/BankCoordinates.vue';
 import OrderTotals from '../../../components/orders/OrderTotals.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
@@ -79,7 +81,7 @@ type StockMovement = {
 const modulePage = usePage();
 const props = defineProps<{
     manualApproval: boolean;
-    bankShipping: boolean;
+    orderRules: OrderRules;
     canOverride: boolean;
     mockup: Mockup | null;
     artworks: {
@@ -271,13 +273,14 @@ const extraErrors = computed(() =>
 const allowed = useAdminPermissions();
 const actions = computed(() => {
     const order = props.order;
-    if (order.status === 'cancelled') return [];
+    if (order.status === 'cancelled' || order.display_status.role === 'completed') return [];
     const unshipped = order.fulfillment_status === 'pending' || order.fulfillment_status === 'preparing';
     const online = order.snapshot.payment.kind === 'online_checkout';
     const result = [];
     if (order.fulfillment_status === 'pending' && order.payment_status !== 'refunded')
         result.push({ value: 'preparation', label: 'Avvia preparazione' });
     if (
+        order.gross_cents !== '0' &&
         ['bank_transfer', 'cash_on_delivery'].includes(order.snapshot.payment.kind) &&
         order.payment_status === 'pending'
     )
@@ -287,7 +290,7 @@ const actions = computed(() => {
         !refundHold.value &&
         ((!online &&
             (order.snapshot.payment.kind !== 'bank_transfer' ||
-                !props.bankShipping ||
+                !props.orderRules.bank_shipping ||
                 props.canOverride ||
                 order.gross_cents === '0')) ||
             order.payment_status === 'paid')
@@ -377,19 +380,42 @@ function saveNote() {
 }
 const regionalDate = useRegionalDate();
 const pieces = computed(() => props.order.snapshot.lines.reduce((sum, line) => sum + line.quantity, 0));
-const stepDates = computed(() => {
-    const date = (action: Event['action']) => props.events.data.find((event) => event.action === action)?.created_at;
-    return { preparation: date('preparation'), shipment: date('shipment'), delivery: date('delivery') };
+const statusDialog = ref<InstanceType<typeof OrderStatusDialog>>();
+const statusOrder = computed(() => ({
+    ...props.order,
+    payment_kind: props.order.snapshot.payment.kind,
+    mockup_state: props.mockup?.state,
+    can_refund: props.canRefund,
+    can_cancel_online: actionKind.value === 'cancel',
+    refund_hold: refundHold.value,
+}));
+const fallbackStatuses = computed(() =>
+    statusOptions(statusOrder.value, props.statuses, props.orderRules, allowed, props.canOverride)
+        .filter((o) => ['awaiting', 'preparing', 'custom', 'completed'].includes(o.status.role) && !o.reason)
+        .map((o) => o.status),
+);
+const manualAvailable = computed(() => actions.value.some((a) => a.value === 'payment'));
+const auxiliary = computed(() => actions.value.filter((a) => !enhanced.value || a.value === 'tracking'));
+function reveal(id: string) {
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ block: 'center' });
+    el?.focus({ preventScroll: true });
+}
+async function openPayment() {
+    if (manualAvailable.value) {
+        form.action = 'payment';
+        await nextTick();
+        reveal('manual-payment-reference');
+    } else reveal(document.getElementById('payment-action') ? 'payment-action' : 'order-payment');
+}
+onMounted(() => {
+    if (location.hash === '#payment-action') openPayment();
 });
-
 const canWrite = () => allowed('orders.write');
 </script>
 <template>
     <Head :title="order.reference" />
     <PageHeader :title="order.reference" back-href="/admin/orders" back-label="Ordini">
-        <template #badges>
-            <StatusLabel :name="order.display_status.name_it" :color="order.display_status.color" />
-        </template>
         <template #description> Ricevuto il {{ regionalDate(order.created_at) }} · {{ order.snapshot.name }} </template>
         <template #actions>
             <a
@@ -444,7 +470,64 @@ const canWrite = () => allowed('orders.write');
     <Alert v-if="order.status === 'cancelled'" tone="warning">
         Ordine annullato · Pagamento: {{ paymentStatus[order.payment_status].toLowerCase() }}
     </Alert>
-    <OrderProgress v-else :order="order" :dates="stepDates" />
+    <section
+        aria-label="Gestione ordine"
+        :class="['grid gap-3 sm:grid-cols-2', modulePage.props.configuratorViews && mockup ? 'lg:grid-cols-3' : '']"
+    >
+        <div class="grid gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+            <button
+                type="button"
+                class="group grid w-full gap-2 text-left enabled:cursor-pointer"
+                :disabled="!enhanced || !allowed('orders.status', 'orders.write', 'payments.manage', 'payments.refund')"
+                @click="statusDialog?.open(statusOrder)"
+            >
+                <span class="flex justify-between text-sm font-medium text-zinc-600"
+                    >Stato ordine <span class="group-disabled:hidden">Modifica ▾</span></span
+                >
+                <StatusLabel :name="order.display_status.name_it" :color="order.display_status.color" />
+            </button>
+            <Link :href="path + '/status/history'" class="w-fit text-xs font-semibold text-mare-800 hover:underline"
+                >Cronologia degli stati</Link
+            >
+        </div>
+        <a
+            :href="manualAvailable ? path + '?operation=payment#manual-payment-reference' : '#order-payment'"
+            class="grid content-start gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs hover:border-mare-600"
+            @click.prevent="openPayment"
+        >
+            <span class="flex justify-between text-sm font-medium text-zinc-600"
+                >Pagamento <span>{{ manualAvailable ? 'Registra incasso' : 'Dettagli' }} →</span></span
+            >
+            <span
+                class="font-semibold"
+                :class="order.payment_status === 'paid' ? 'text-emerald-800' : 'text-zinc-900'"
+                >{{ order.gross_cents === '0' ? 'Nessun importo dovuto' : paymentStatus[order.payment_status] }}</span
+            >
+            <span class="text-xs text-zinc-600">{{ order.snapshot.payment.name }}</span>
+        </a>
+        <button
+            v-if="modulePage.props.configuratorViews && mockup"
+            type="button"
+            :disabled="mockup.state === 'none'"
+            class="grid content-start gap-2 rounded-xl border border-zinc-200 bg-white p-4 text-left shadow-xs enabled:cursor-pointer enabled:hover:border-mare-600"
+            @click="reveal('order-mockup')"
+        >
+            <span class="flex justify-between text-sm font-medium text-zinc-600"
+                >Mockup <span v-if="mockup.state !== 'none'">Gestisci →</span></span
+            >
+            <span class="font-semibold">{{ mockupLabels[mockup.state] }}</span>
+            <span v-if="mockup.state !== 'none'" class="text-xs text-zinc-600">{{ mockup.files.length }} allegati</span>
+        </button>
+    </section>
+    <OrderStatusDialog
+        ref="statusDialog"
+        detail
+        :statuses="statuses"
+        :can-override="canOverride"
+        :rules="orderRules"
+        @payment="openPayment"
+    />
+
     <EditorLayout aside-first>
         <Card title="Articoli" :description="pieces + (pieces === 1 ? ' pezzo' : ' pezzi')" icon="cart">
             <OrderItems :snapshot="order.snapshot" :line-ids="lineIds" />
@@ -453,22 +536,32 @@ const canWrite = () => allowed('orders.write');
                 class="w-full border-t border-zinc-200 pt-4 sm:ml-auto sm:max-w-xs"
             />
         </Card>
-        <ModuleView
-            ref="mockupView"
-            v-if="modulePage.props.configuratorViews && mockup"
-            admin
-            :extension="modulePage.props.configuratorViews"
-            view="mockup"
-            :data="{ proposal: mockup, path: path + '/mockup', writable: canWrite() && order.status === 'placed' }"
+        <div
+            id="order-mockup"
+            tabindex="-1"
+            v-if="modulePage.props.configuratorViews && mockup && mockup.state !== 'none'"
         >
-            <template #fallback><span hidden></span></template>
-        </ModuleView>
+            <ModuleView
+                ref="mockupView"
+                admin
+                :extension="modulePage.props.configuratorViews"
+                view="mockup"
+                :data="{
+                    proposal: mockup,
+                    path: path + '/mockup',
+                    writable: canWrite() && order.status === 'placed' && order.display_status.role !== 'completed',
+                }"
+            >
+                <template #fallback><span hidden></span></template>
+            </ModuleView>
+        </div>
         <Card
             v-if="
                 modulePage.props.configuratorViews &&
                 mockup &&
                 canWrite() &&
                 order.status === 'placed' &&
+                order.display_status.role !== 'completed' &&
                 manualApproval &&
                 mockup.files.length &&
                 !['confirmed', 'none'].includes(mockup.state)
@@ -544,7 +637,7 @@ const canWrite = () => allowed('orders.write');
             :revision="order.commercial_revision"
             :endpoint="`/admin/orders/${order.id}/documents`"
         />
-        <Card title="Pagamento" icon="card">
+        <Card id="order-payment" tabindex="-1" title="Pagamento" icon="card">
             <dl class="grid gap-3 text-sm sm:grid-cols-3">
                 <div>
                     <dt class="text-zinc-600">Metodo</dt>
@@ -718,6 +811,8 @@ const canWrite = () => allowed('orders.write');
                         actionKind &&
                         !paymentActionChanged
                     "
+                    id="payment-action"
+                    tabindex="-1"
                     :action="path + '/payment/' + actionKind"
                     method="post"
                     class="grid gap-3 border-t border-zinc-200 pt-4"
@@ -927,12 +1022,16 @@ const canWrite = () => allowed('orders.write');
             </div>
         </details>
         <template #aside>
-            <Card v-if="actions.length" title="Prossima operazione" icon="sliders">
+            <Card
+                v-if="auxiliary.length || selectedAvailable"
+                :title="selectedAction?.label || (enhanced ? 'Tracciamento' : 'Prossima operazione')"
+                icon="sliders"
+            >
                 <div v-if="!selectedAvailable" class="grid gap-2">
                     <Alert v-if="eventErrors.action" tone="error">{{ eventErrors.action }}</Alert>
                     <!-- Real links, so an operation can still be opened without JavaScript. -->
                     <a
-                        v-for="(action, index) in actions"
+                        v-for="(action, index) in auxiliary"
                         :key="action.value"
                         :href="path + '?operation=' + action.value"
                         :class="[buttonBase, buttonClasses(actionStyle(action.value, index), 'md', false, true)]"
@@ -966,7 +1065,7 @@ const canWrite = () => allowed('orders.write');
                                 form.action = '';
                                 form.clearErrors();
                             "
-                            >Cambia</a
+                            >Chiudi</a
                         >
                     </div>
                     <Alert v-if="eventErrors.action" tone="error">{{ eventErrors.action }}</Alert>
@@ -1055,7 +1154,7 @@ const canWrite = () => allowed('orders.write');
                     >
                 </form>
             </Card>
-            <Card title="Stato visibile al cliente" description="Visibile anche nell’area cliente." icon="users">
+            <Card v-if="!enhanced && fallbackStatuses.length" title="Stato ordine" icon="users">
                 <form
                     v-if="allowed('orders.status') && statuses.length"
                     :action="path + '/status/current'"
@@ -1083,7 +1182,9 @@ const canWrite = () => allowed('orders.write');
                         name="status_id"
                         label="Stato ordine"
                         :model-value="String(progress.status_id)"
-                        :options="statuses.map((status) => ({ value: String(status.id), label: status.name_it }))"
+                        :options="
+                            fallbackStatuses.map((status) => ({ value: String(status.id), label: status.name_it }))
+                        "
                         :error="progressErrors.status_id"
                         @update:model-value="progress.status_id = Number($event)"
                     />

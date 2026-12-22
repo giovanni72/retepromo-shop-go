@@ -63,6 +63,9 @@ func RecordManualPayment(ctx context.Context, id int64, administrator *models.Us
 		if order.Status != "placed" {
 			return catalog.Invalid("action", "L’ordine è già annullato.")
 		}
+		if order.GrossCents == 0 {
+			return catalog.Invalid("action", "Nessun importo da incassare.")
+		}
 		if commercialRevision == nil || *commercialRevision != order.CommercialRevision {
 			return catalog.Invalid("commercial_revision", "Il totale dell’ordine è cambiato. Ricarica la pagina e riprova.")
 		}

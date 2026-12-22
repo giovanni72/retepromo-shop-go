@@ -38,6 +38,14 @@ func TestZeroTotalOrderCanShipWithoutPaymentAfterPreparation(t *testing.T) {
 	admin.PostJSON(endpoint, shipment).AssertRedirect(path)
 	admin.AssertDatabaseHas("shop_orders", db.Values{"id": id, "payment_status": "pending", "fulfillment_status": "shipped"})
 	admin.AssertDatabaseCount("shop_order_events", 2)
+	closeOrder := map[string]any{"status_id": catalogID(t, admin, "shop_order_statuses", "role", "completed"), "status_revision": 2, "commercial_revision": 0}
+	admin.PutJSON(path+"/status/current", closeOrder).AssertUnprocessable()
+	admin.PostJSON(endpoint, map[string]any{"action": "delivery", "confirm": true, "commercial_revision": 0, "status_revision": 2, "tracking_revision": 0, "request_key": "33333333333333333333333333333333"}).AssertRedirect(path)
+	closeOrder["status_revision"] = 3
+	admin.PutJSON(path+"/status/current", closeOrder).AssertRedirect(path)
+	admin.PostJSON(endpoint, map[string]any{"action": "payment", "confirm": true, "commercial_revision": 0, "status_revision": 4, "payment_reference": "zero"}).AssertUnprocessable()
+	admin.Get(path).AssertProp("order.display_status.role", "completed").AssertProp("order.fulfillment_status", "delivered")
+	admin.PutJSON(path+"/status/current", closeOrder).AssertUnprocessable()
 }
 
 func TestNativeOrderOperationsRestoreInvalidInputAndRejectStaleState(t *testing.T) {

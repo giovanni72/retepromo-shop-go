@@ -70,7 +70,8 @@ func Store(r *web.Request) *web.Response {
 		if err := lockEnabled(ctx); err != nil {
 			return err
 		}
-		p, err := proposals().WhereEq("m.order_id", id).WhereEq("o.status", "placed").LockForUpdate().First[Proposal](ctx)
+		p, err := proposals().WhereEq("m.order_id", id).WhereEq("o.status", "placed").
+			WhereRaw("o.display_status_id <> (SELECT id FROM shop_order_statuses WHERE role='completed')").LockForUpdate().First[Proposal](ctx)
 		if err != nil {
 			return err
 		}
