@@ -6,7 +6,9 @@ import de from '../../translations/locales/de.json' with { type: 'json' };
 import es from '../../translations/locales/es.json' with { type: 'json' };
 const extra: Partial<Record<StoreLocale, Record<string, string>>> = { fr, de, es };
 type Locale = 'it' | 'en';
-type Phrase = string | Record<Locale, string>;
+type Phrase = string | (Record<Locale, string> & { id?: string });
+import plurals from '../../translations/locales/plurals.json' with { type: 'json' };
+const rules: Record<string, Record<string, Record<string, string>>> = plurals;
 type Plural = Record<Locale, { one: string; other: string }>;
 export type Dictionary = Readonly<Record<string, Phrase | Plural>>;
 type Keys<T, Value> = { [K in keyof T]: T[K] extends Value ? K : never }[keyof T] & string;
@@ -34,9 +36,10 @@ export function translator<A extends Dictionary>(
     function text(key: Keys<A, Phrase> | Keys<typeof common, string>, values?: Parameters): string;
     function text(key: string, values: Parameters | string = {}): string {
         if (typeof values === 'string') return locale() === 'en' ? values : key;
-        const custom = overrides?.()?.[key] ?? extra[locale()]?.[key];
-        if (typeof custom === 'string') return interpolate(custom, values);
         const entry = line(key);
+        const id = typeof entry === 'object' && 'id' in entry && entry.id ? entry.id : key;
+        const custom = overrides?.()?.[id] ?? extra[locale()]?.[id];
+        if (typeof custom === 'string') return interpolate(custom, values);
         if (typeof entry === 'object') {
             const phrase = entry[base()];
             if (typeof phrase === 'string') return interpolate(phrase, values);
@@ -45,11 +48,13 @@ export function translator<A extends Dictionary>(
     }
 
     function choice(key: Keys<A, Plural> | Keys<typeof common, Plural>, count: number, values: Parameters = {}) {
-        const custom = overrides?.()?.[key] ?? extra[locale()]?.[key];
-        if (typeof custom === 'string') return interpolate(custom, values);
         const entry = line(key);
-        const forms = typeof entry === 'object' && typeof entry[base()] === 'object' ? entry[base()] : undefined;
-        const template = typeof forms === 'object' ? (count === 1 ? forms.one : forms.other) : key;
+        const local = rules[locale()]?.[key];
+        const fallback = typeof entry === 'object' ? entry[base()] : undefined;
+        const forms: Record<string, string> | undefined =
+            local ?? (typeof fallback === 'object' ? fallback : undefined);
+        const category = new Intl.PluralRules(local ? locale() : base()).select(count);
+        const template = forms?.[category] ?? forms?.other ?? key;
         return interpolate(template, { ...values, count });
     }
     return { text, choice };

@@ -31,7 +31,11 @@
     "A private plan remains assignable from the central panel. The link to the public page is expected in phase 6.": "Un piano privato resta assegnabile dal centrale. Il collegamento alla pagina pubblica è previsto nella fase 6.",
     "A reserved place for the initial invitation.": "Un posto riservato per l’invito iniziale.",
     "Abandoned intervention": "Abbandona intervento",
-    "Access": "Accessi",
+    "Access": {
+        "it": "Accessi",
+        "en": "Access",
+        "id": "adminPanel.access"
+    },
     "Access [2]": {
         "en": "Access",
         "it": "Accesso"
@@ -53,10 +57,15 @@
     "Actions": "Azioni",
     "Activate at checkout": "Attiva al checkout",
     "Activation": "Attivazione",
-    "Active": "Attivo",
+    "Active": {
+        "it": "Attivo",
+        "en": "Active",
+        "id": "adminPanel.active"
+    },
     "Active [2]": {
         "en": "Active",
-        "it": "Attivi"
+        "it": "Attivi",
+        "id": "adminPanel.active_2"
     },
     "Active access": "Accesso attivo",
     "Active access [2]": {
@@ -207,7 +216,11 @@
     "Cancel transfer": "Annulla trasferimento",
     "Cancellation": "Annullamento",
     "Cancellation Confirmation": "Conferma annullamento",
-    "Cancelled": "Annullato",
+    "Cancelled": {
+        "it": "Annullato",
+        "en": "Cancelled",
+        "id": "adminPanel.cancelled"
+    },
     "Canonical absent": "Canonical assente",
     "Canonical present": "Canonical presente",
     "Card of the module": "Card del modulo",
@@ -441,7 +454,11 @@
     "Describe the image for screen readers. Leave empty for a decorative image.": "Descrivi l’immagine per chi usa un lettore di schermo. Lascialo vuoto per un’immagine decorativa.",
     "Description": "Descrizione",
     "Desktops": "Desktop",
-    "Destination": "Destinazione",
+    "Destination": {
+        "it": "Destinazione",
+        "en": "Destination",
+        "id": "adminPanel.destination"
+    },
     "Destination [2]": {
         "en": "Destination",
         "it": "Collegamento"
@@ -449,7 +466,11 @@
     "Destination folder": "Cartella di destinazione",
     "Destinations for orders": "Destinazioni per gli ordini",
     "Detail or instrument": "Dettaglio o strumento",
-    "Details": "Dettagli",
+    "Details": {
+        "it": "Dettagli",
+        "en": "Details",
+        "id": "adminPanel.details"
+    },
     "Details of the role": "Dettagli del ruolo",
     "Details update": "Dettagli aggiornamento",
     "Diagnostics": "Diagnostica",
@@ -457,10 +478,15 @@
     "Dimensions": "Dimensioni",
     "Direct links to the topic": "Link diretto all’argomento",
     "Disable ·": "Disattivati ·",
-    "Disabled": "Disabilitato",
+    "Disabled": {
+        "it": "Disabilitato",
+        "en": "Disabled",
+        "id": "adminPanel.disabled"
+    },
     "Disabled [2]": {
         "en": "Disabled",
-        "it": "Disattivata"
+        "it": "Disattivata",
+        "id": "adminPanel.disabled_2"
     },
     "Discount": "Sconto",
     "Discount codes that can be used by customers at checkout.": "Codici sconto utilizzabili dai clienti al checkout.",
@@ -510,7 +536,11 @@
     "Enable also": "Abilita anche",
     "Enable at least one periodicity.": "Abilita almeno una periodicità.",
     "Enable ·": "Attivati ·",
-    "Enabled": "Abilitato",
+    "Enabled": {
+        "it": "Abilitato",
+        "en": "Enabled",
+        "id": "adminPanel.enabled"
+    },
     "Enabled countries": "Paesi abilitati",
     "Enabled languages": "Lingue attive",
     "End": "Fine",
@@ -935,7 +965,11 @@
     "Nodes and transfers": "Nodi e trasferimenti",
     "Stripe is unavailable. Check the package and credentials.": "Stripe non operativo. Controlla pacchetto e credenziali.",
     "Non-reachable service": "Servizio non raggiungibile",
-    "None": "Nessuno",
+    "None": {
+        "it": "Nessuno",
+        "en": "None",
+        "id": "adminPanel.none"
+    },
     "Not assignable at the moment": "Non assegnabile al momento",
     "Not available (": "Non disponibili (",
     "Not configured": "Non configurata",
@@ -983,7 +1017,11 @@
         "it": "Facoltativo"
     },
     "Options": "Opzioni",
-    "Order": "Ordine",
+    "Order": {
+        "it": "Ordine",
+        "en": "Order",
+        "id": "adminPanel.order"
+    },
     "Order drafts": "Bozze ordini",
     "Order of display": "Ordine di visualizzazione",
     "Order status": "Stato ordine",
@@ -1076,7 +1114,11 @@
     "Previous historical invitation": "Storico invii precedenti",
     "Previous operations": "Operazioni precedenti",
     "Price": "Prezzo",
-    "Price (excluding VAT)": "Prezzi IVA esclusa",
+    "Price (excluding VAT)": {
+        "it": "Prezzi IVA esclusa",
+        "en": "Price (excluding VAT)",
+        "id": "adminPanel.price_excluding_vat"
+    },
     "Price and availability": "Prezzo e disponibilità",
     "Price insert": "Inserimento prezzi",
     "Price not registered": "Prezzo non registrato",
@@ -1087,7 +1129,11 @@
     "Primary language": "Lingua principale",
     "Print codes": "Codici Stampa",
     "Print price lists": "Listini di stampa",
-    "Priority": "Es. prioritaria",
+    "Priority": {
+        "it": "Es. prioritaria",
+        "en": "Priority",
+        "id": "adminPanel.priority"
+    },
     "Privacy Policy": "Informativa privacy",
     "Problems": "Problemi",
     "Processed": "Elaborati",
@@ -1115,7 +1161,11 @@
     "Public sample without session. Decorative images can have an empty alternative text.": "Campione pubblico senza sessione. Le immagini decorative possono avere un testo alternativo vuoto.",
     "Public version": "Pubblica versione",
     "Publication": "Pubblicazione",
-    "Published": "Pubblicati",
+    "Published": {
+        "it": "Pubblicati",
+        "en": "Published",
+        "id": "adminPanel.published"
+    },
     "Published [2]": {
         "en": "Published",
         "it": "Pubblicato"
@@ -1133,7 +1183,11 @@
     "Reading in progress": "Lettura in corso",
     "Reading in progress…": "Lettura in corso…",
     "Reason": "Motivo",
-    "Reason for annulment": "Motivo annullamento",
+    "Reason for annulment": {
+        "it": "Motivo annullamento",
+        "en": "Reason for annulment",
+        "id": "adminPanel.reason_for_annulment"
+    },
     "Reason for intervention (without confidential data)": "Motivo dell’intervento (senza dati riservati)",
     "Recent creations": "Creazioni recenti",
     "Recognize the same intervention": "Riprendi lo stesso intervento",
@@ -1336,13 +1390,21 @@
     "Shared images used by products, banners and pages.": "Immagini condivise usate da prodotti, banner e pagine.",
     "Shared library": "Libreria condivisa",
     "Shipments and fees": "Spedizioni e commissioni",
-    "Shipping": "Spedizioni",
+    "Shipping": {
+        "it": "Spedizioni",
+        "en": "Shipping",
+        "id": "adminPanel.shipping"
+    },
     "Shipping VAT class": "Classe IVA della spedizione",
     "Shipping [2]": {
         "en": "Shipping",
         "it": "Spedizione"
     },
-    "Shipping and payment": "Spedizione e pagamento",
+    "Shipping and payment": {
+        "it": "Spedizione e pagamento",
+        "en": "Shipping and payment",
+        "id": "adminPanel.shipping_and_payment"
+    },
     "Shipping cost": "Costo di spedizione",
     "Shop &amp; Service": "Negozio e assistenza",
     "Shop and prices": "Negozio e prezzi",
@@ -1429,7 +1491,11 @@
     "Suspended": "Sospesa",
     "Suspended shipment": "Invio sospeso",
     "Switch to the thumbnail or select it to enlarge it.": "Passa sulla miniatura o selezionala per ingrandirla.",
-    "Synchronized": "Sincronizzati",
+    "Synchronized": {
+        "it": "Sincronizzati",
+        "en": "Synchronized",
+        "id": "adminPanel.synchronized"
+    },
     "System": "Sistema",
     "System notices": "Avvisi di sistema",
     "TLS direct": "TLS diretto",
@@ -1551,14 +1617,22 @@
     "To save you need ID accounts, secret key and webhook secret.": "Per salvare servono ID account, chiave segreta e segreto webhook.",
     "To send a proof of the saved template, use the Preview tab.": "Per inviare una prova del template salvato usa la scheda Anteprime.",
     "To set up": "Da configurare",
-    "Total": "Quota totale",
+    "Total": {
+        "it": "Quota totale",
+        "en": "Total",
+        "id": "adminPanel.total"
+    },
     "Total [2]": {
         "en": "Total",
         "it": "Totale"
     },
     "Total agreed": "Totale concordato",
     "Total products": "Prodotti totali",
-    "Tracking code": "Codice tracking",
+    "Tracking code": {
+        "it": "Codice tracking",
+        "en": "Tracking code",
+        "id": "adminPanel.tracking_code"
+    },
     "Trade Note": "Nota commerciale",
     "Transfer confirmation": "Conferma trasferimento",
     "Transfers": "Trasferisci",
@@ -1572,7 +1646,11 @@
     "Trial": "In prova",
     "Trial days · from plan": "Giorni di prova · da piano",
     "Try again the gearbox": "Riprova il cambio in attesa",
-    "Type": "Digita",
+    "Type": {
+        "it": "Digita",
+        "en": "Type",
+        "id": "adminPanel.type"
+    },
     "Type of discount": "Tipo di sconto",
     "Type of document": "Tipo di documento",
     "Type of variation": "Tipo di variazione",
@@ -1776,7 +1854,11 @@
     "· Configurations": "· Configurazioni",
     "· Contractual Fee": "· Canone contrattuale",
     "· Deadline": "· Scadenza",
-    "· Disabled": "· Disattivata",
+    "· Disabled": {
+        "it": "· Disattivata",
+        "en": "· Disabled",
+        "id": "adminPanel.inline_disabled"
+    },
     "· Disposable Link valid 24 hours": "· Link monouso valido 24 ore",
     "· End display detected the": "· Fine allestimento rilevata il",
     "· Generation": "· Generazione",

@@ -65,11 +65,17 @@ def check_handlers(messages):
 
 
 def check_ui(source):
+    ids = set()
     for path in sorted(source.glob("*.json")):
         messages = json.loads(path.read_text(encoding="utf8"), object_pairs_hook=unique)
         for key, entry in messages.items():
             if isinstance(entry, str):
                 entry = {"it": entry, "en": key}
+            if isinstance(entry, dict) and "id" in entry:
+                identity = entry.pop("id")
+                if not identity.startswith(path.stem + ".") or identity in ids:
+                    raise ValueError(f"{path}: identificatore non valido {identity}")
+                ids.add(identity)
             if not isinstance(entry, dict) or set(entry) != {"it", "en"} or not all(
                 isinstance(value, str) and value.strip() for value in entry.values()
             ) or placeholders(entry["it"]) != placeholders(entry["en"]):
@@ -96,6 +102,14 @@ def main():
                 raise ValueError(f"Traduzione non valida {code} {key}")
             if key in messages["it"]:
                 messages[code][key] = value
+    for code, keys in json.loads((folder / "plurals.json").read_text(), object_pairs_hook=unique).items():
+        for key, forms in keys.items():
+            if not isinstance(messages[code].get(key), dict) or not forms.get("other") or any(
+                category not in {"zero","one","two","few","many","other"} or placeholders(value) != placeholders(key)
+                for category,value in forms.items()
+            ):
+                raise ValueError(f"Plurale non valido {code} {key}")
+            messages[code][key] = forms
     for locale, data in messages.items():
         target = ROOT / "lang" / f"{locale}.json"
         if target.exists() and json.loads(target.read_text(encoding="utf8"), object_pairs_hook=unique) == data:

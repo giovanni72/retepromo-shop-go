@@ -5,8 +5,8 @@
     " · Page ": " · Pagina ",
     "(and :count more errors)": "(e altri :count errori)",
     ":count products": {
-        "one": ":count prodotto",
-        "other": ":count prodotti"
+        "one": ":count Produkt",
+        "other": ":count Produkte"
     },
     "A code or address was used by another product. Check import again.": "Un codice o indirizzo è stato usato da un altro prodotto. Verifica di nuovo l’importazione.",
     "A folder with this name already exists.": "Esiste già una cartella con questo nome.",

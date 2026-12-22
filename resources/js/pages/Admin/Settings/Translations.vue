@@ -14,7 +14,7 @@ const props = defineProps<{
     language: StoreLocale;
     revision: number;
     version: number;
-    catalog: Record<string, { it: string; en: string }>;
+    catalog: Record<string, { it: string; en: string; legacy?: string }>;
     additions: Record<string, string>;
     coverage: Record<string, [number, number]>;
     changes: Record<string, string>;
@@ -57,7 +57,7 @@ const matches = computed(() =>
     keys.value.filter((k) => {
         if (filter.value === 'missing' && (draft.value[k] || standard(k))) return false;
         if (filter.value === 'custom' && !draft.value[k]) return false;
-        return [k, props.catalog[k]!.it, standard(k), draft.value[k]]
+        return [k, props.catalog[k]!.en, props.catalog[k]!.it, standard(k), draft.value[k]]
             .join(' ')
             .toLowerCase()
             .includes(query.value.toLowerCase().trim());
@@ -103,8 +103,17 @@ async function load(e: Event) {
     error.value = '';
     try {
         if (file.size > 1048576) throw Error('size');
-        const values = parseFile(await file.text(), props.language, props.area, keys.value);
-        for (const row of values) draft.value[row.key] = row.value === standard(row.key) ? '' : row.value;
+        const aliases = keys.value.map((k) => props.catalog[k]!.legacy).filter((k): k is string => !!k);
+        const values = new Map(
+            parseFile(await file.text(), props.language, props.area, [...keys.value, ...aliases]).map((row) => [
+                row.key,
+                row.value,
+            ]),
+        );
+        for (const k of keys.value) {
+            const value = values.get(k) ?? values.get(props.catalog[k]!.legacy ?? '');
+            if (value !== undefined) draft.value[k] = value === standard(k) ? '' : value;
+        }
         preview.value = true;
         filter.value = 'all';
         query.value = '';
@@ -208,7 +217,7 @@ async function load(e: Event) {
             class="grid gap-3 border-b border-zinc-100 py-4 text-sm md:grid-cols-2"
         >
             <div class="min-w-0 break-words">
-                <div class="mb-1 text-xs text-zinc-500">{{ k }}</div>
+                <div class="mb-1 text-xs text-zinc-500">{{ k }} {{ catalog[k]!.legacy }}</div>
                 {{ catalog[k]!.it }}
                 <span v-if="!standard(k) && !draft[k]" class="ml-1 rounded bg-amber-100 px-2 text-xs text-amber-900">{{
                     t('Mancante', 'Missing')

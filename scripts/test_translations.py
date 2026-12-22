@@ -40,7 +40,7 @@ class InventoryTest(unittest.TestCase):
         from translation_coverage import coverage
         result = coverage('Cart', {'example:1': 'if locale == "en" {'})
         self.assertIn('example:1', result['language_branches'])
-        self.assertIn('Details', result['ambiguous'])
+        self.assertNotIn('Details', result['ambiguous'])
         self.assertNotIn('Cart', result['possibly_unused']['ui/shop'])
         shop = result['coverage']['ui/shop']
         self.assertEqual(shop['it']['inherited'], 0)

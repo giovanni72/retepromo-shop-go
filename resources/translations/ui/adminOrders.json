@@ -31,7 +31,11 @@
     "Cancel order": "Annulla ordine",
     "Cancel payment": "Annulla pagamento",
     "Cancellation is being verified.": "Annullamento in verifica.",
-    "Cancelled": "Annullati",
+    "Cancelled": {
+        "it": "Annullati",
+        "en": "Cancelled",
+        "id": "adminOrders.cancelled"
+    },
     "Cancelled [2]": {
         "en": "Cancelled",
         "it": "Annullato"
@@ -83,7 +87,11 @@
     "Derogate to store rules · motivates in note": "Deroga alle regole del negozio · motiva nella nota",
     "Description interna": "Descrizione interna",
     "Destinatario and shipping address.": "Destinatario e indirizzo di spedizione.",
-    "Details": "Dettagli",
+    "Details": {
+        "it": "Dettagli",
+        "en": "Details",
+        "id": "adminOrders.details"
+    },
     "Disable for new status changes": "Disattiva per i nuovi cambi di stato",
     "Download": "Scarica",
     "Download PDF review": "Scarica revisione PDF",
@@ -125,7 +133,11 @@
     "Less than": "Minore di",
     "Livestock movements": "Movimenti di giacenza",
     "Look for an article above and add it to your order.": "Cerca un articolo qui sopra e aggiungilo all’ordine.",
-    "Major": "Maggiore di",
+    "Major": {
+        "it": "Maggiore di",
+        "en": "Major",
+        "id": "adminOrders.major"
+    },
     "Manage →": "Gestisci →",
     "Manual creation": "Creazione manuale",
     "Manual orders and revisions not yet confirmed.": "Ordini manuali e revisioni non ancora confermati.",
@@ -184,7 +196,11 @@
     "Prices other than the price list": "Prezzi diversi dal listino",
     "Provider session ID": "ID sessione del provider",
     "Quantity": "Quantità",
-    "Reason for annulment": "Motivo dell’annullamento",
+    "Reason for annulment": {
+        "it": "Motivo dell’annullamento",
+        "en": "Reason for annulment",
+        "id": "adminOrders.reason_for_annulment"
+    },
     "Reason for reimbursement": "Motivo del rimborso",
     "Reason or origin of the order": "Motivo o origine dell’ordine",
     "Recessed record": "Registra incasso",
@@ -215,8 +231,16 @@
     "Send summary": "Invia riepilogo",
     "Send the summary to the customer": "Invia il riepilogo al cliente",
     "Session": "Sessione",
-    "Shipping": "Consegna",
-    "Shipping and payment": "Consegna e pagamento",
+    "Shipping": {
+        "it": "Consegna",
+        "en": "Shipping",
+        "id": "adminOrders.shipping"
+    },
+    "Shipping and payment": {
+        "it": "Consegna e pagamento",
+        "en": "Shipping and payment",
+        "id": "adminOrders.shipping_and_payment"
+    },
     "Sign up": "Registra pagamento",
     "Sign up [2]": {
         "en": "Sign up",
@@ -247,11 +271,19 @@
     "The state is present in the orders or in their history.": "Lo stato è presente negli ordini o nella loro cronologia.",
     "The verification calculates totals, discounts and availability.": "La verifica calcola totali, sconti e disponibilità.",
     "To be confirmed": "Da confermare",
-    "Total": "Totale",
+    "Total": {
+        "it": "Totale",
+        "en": "Total",
+        "id": "adminOrders.total"
+    },
     "Track shipment": "Segui la spedizione",
     "Tracking": "Tracciamento",
     "Tracking Links": "Link di tracciamento",
-    "Tracking code": "Codice di tracciamento",
+    "Tracking code": {
+        "it": "Codice di tracciamento",
+        "en": "Tracking code",
+        "id": "adminOrders.tracking_code"
+    },
     "Transaction": "Transazione",
     "Type of customer": "Tipologia cliente",
     "Unit price": "Prezzo unitario",
@@ -265,7 +297,11 @@
     "Verification and colleague session": "Verifica e collega sessione",
     "Visible state": "Stato visibile",
     "pcs": "pz",
-    "· Disabled": "· Disattivato",
+    "· Disabled": {
+        "it": "· Disattivato",
+        "en": "· Disabled",
+        "id": "adminOrders.inline_disabled"
+    },
     "· Internal": "· Interno",
     "· Original Riga #": "· Riga originale #",
     "· Predefinite": "· Predefinito",

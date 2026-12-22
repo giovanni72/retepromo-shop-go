@@ -109,3 +109,16 @@ test('Store translations are scoped to the current render with Italian fallback'
     assert.equal(first.text('Cart'), 'Panier');
     assert.equal(first.text(':value0 cart lines', { value0: 2 }), '2 righe nel carrello');
 });
+
+test('Contextual overrides do not cross areas and plural rules apply during SSR', () => {
+    const area = { Active: { id: 'products.active', it: 'Attive', en: 'Active' } };
+    const custom = translator(
+        () => 'it',
+        area,
+        () => ({ 'products.active': 'Disponibili' }),
+    );
+    assert.equal(custom.text('Active'), 'Disponibili');
+    assert.equal(translator(() => 'it', area).text('Active'), 'Attive');
+    assert.equal(translator(() => 'fr').choice(':count products', 0), '0 produit');
+    assert.equal(translator(() => 'de').choice(':count products', 2), '2 Produkte');
+});

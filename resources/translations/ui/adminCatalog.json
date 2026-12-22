@@ -8,7 +8,11 @@
     "1 selected product": "1 prodotto selezionato",
     "A product shows the color of its brand and, if it fails, the general color.": "Un prodotto mostra il colore del suo marchio e, se manca, il colore generale.",
     "Actions to be applied": "Azioni da applicare",
-    "Active": "Attive",
+    "Active": {
+        "it": "Attive",
+        "en": "Active",
+        "id": "adminCatalog.active"
+    },
     "Active change": "Variante attiva",
     "Active in the store": "Attivo nel negozio",
     "Active promotion": "Attiva promozione",
@@ -110,10 +114,15 @@
     "Description": "Descrizione",
     "Different values (": "Valute diverse (",
     "Direction": "Direzione",
-    "Disabled": "Disattivata",
+    "Disabled": {
+        "it": "Disattivata",
+        "en": "Disabled",
+        "id": "adminCatalog.disabled"
+    },
     "Disabled [2]": {
         "en": "Disabled",
-        "it": "Disattivate"
+        "it": "Disattivate",
+        "id": "adminCatalog.disabled_2"
     },
     "Discount": "Sconto",
     "Discount (%)": "Sconto (%)",
@@ -126,7 +135,11 @@
     "Elimination in progress…": "Eliminazione in corso…",
     "Enable": "Attiva",
     "Enable the Koala Import module to read the source.": "Abilita il modulo Importazione Koala per leggere la sorgente.",
-    "Enabled": "Abilitata",
+    "Enabled": {
+        "it": "Abilitata",
+        "en": "Enabled",
+        "id": "adminCatalog.enabled"
+    },
     "End date included": "Data fine inclusa",
     "English Description": "Descrizione inglese",
     "English name": "Nome inglese",
@@ -212,7 +225,11 @@
     "List": "Elenco",
     "Logo from the library": "Logo dalla libreria",
     "Main image": "Immagine principale",
-    "Major": "Maggiore",
+    "Major": {
+        "it": "Maggiore",
+        "en": "Major",
+        "id": "adminCatalog.major"
+    },
     "Manage attributes": "Gestisci attributi",
     "Manage catalog options": "Gestisci le opzioni del catalogo",
     "Manage general colors and brands": "Gestisci i colori generali e dei marchi",
@@ -263,7 +280,11 @@
     "No value corresponds to the search.": "Nessun valore corrisponde alla ricerca.",
     "No value yet entered.": "Nessun valore ancora inserito.",
     "No variant to show.": "Nessuna variante da mostrare.",
-    "None": "Nessuna",
+    "None": {
+        "it": "Nessuna",
+        "en": "None",
+        "id": "adminCatalog.none"
+    },
     "Not managed": "Non gestita",
     "On the central price": "Sul prezzo centrale",
     "Only model": "Solo modello",
@@ -278,7 +299,11 @@
     "Optional. It reuses the same source to recognize the items already imported.": "Facoltativa. Riusa la stessa sorgente per riconoscere gli articoli già importati.",
     "Options": "Opzioni",
     "Options are blocked while the product has variants.": "Le opzioni sono bloccate mentre il prodotto ha varianti.",
-    "Order": "Ordinamento",
+    "Order": {
+        "it": "Ordinamento",
+        "en": "Order",
+        "id": "adminCatalog.order"
+    },
     "Order in showcase": "Ordinamento in vetrina",
     "Organization": "Organizzazione",
     "Page 1": "Prima pagina",
@@ -299,7 +324,11 @@
     "Preview": "Anteprima",
     "Preview not available.": "Anteprima non disponibile.",
     "Price": "Prezzo",
-    "Price (excluding VAT)": "Prezzo unitario IVA esclusa",
+    "Price (excluding VAT)": {
+        "it": "Prezzo unitario IVA esclusa",
+        "en": "Price (excluding VAT)",
+        "id": "adminCatalog.price_excluding_vat"
+    },
     "Price and availability": "Prezzo e disponibilità",
     "Price comparison": "Confronto prezzo",
     "Price out of limit": "Prezzo fuori limite",
@@ -327,7 +356,11 @@
     "Products shared by the network: choose which to import into the store and keep them updated.": "Prodotti condivisi dalla rete: scegli quali importare nel negozio e tienili aggiornati.",
     "Promotion": "In promozione",
     "Promotion on the goods": "Promozione sulla merce",
-    "Published": "Pubblicato",
+    "Published": {
+        "it": "Pubblicato",
+        "en": "Published",
+        "id": "adminCatalog.published"
+    },
     "Read trademarks from Koala": "Leggi marchi da Koala",
     "Reading in progress…": "Lettura in corso…",
     "Removal": "Eliminazione",
@@ -396,7 +429,11 @@
     "Supplier Code": "Codice del fornitore",
     "Suspend": "Sospendi",
     "Synchronization": "Sincronizzazione",
-    "Synchronized": "Sincronizza",
+    "Synchronized": {
+        "it": "Sincronizza",
+        "en": "Synchronized",
+        "id": "adminCatalog.synchronized"
+    },
     "Synchronized [2]": {
         "en": "Synchronized",
         "it": "Sincronizzati"
@@ -424,7 +461,11 @@
     "To import a product you need an active tax class with the same name and the same rate as the central. The store imports the missing color brands and samples and saves the products in draft with active variants and shared images.": "Per importare un prodotto serve una classe fiscale attiva con lo stesso nome e la stessa aliquota del centrale. Il negozio importa i marchi e i campioni colore mancanti e salva i prodotti in bozza con varianti attive e immagini condivise. Prima di pubblicarli verifica prezzi e categoria.",
     "Total stock across active variants": "Giacenza totale delle varianti attive",
     "Trademark logos": "Loghi dei marchi",
-    "Type": "Tipo",
+    "Type": {
+        "it": "Tipo",
+        "en": "Type",
+        "id": "adminCatalog.type"
+    },
     "Type of promotion": "Tipo di promozione",
     "Unsuccessful operation": "Operazione non riuscita",
     "Update colors and chromatic samples while maintaining local customizations": "Aggiorna colori e campioni cromatici mantenendo le personalizzazioni locali",
@@ -459,7 +500,11 @@
     "of": "su",
     "variants": "varianti",
     "· Advisers": "· Avvisi",
-    "· Disabled": "· Disattivata",
+    "· Disabled": {
+        "it": "· Disattivata",
+        "en": "· Disabled",
+        "id": "adminCatalog.inline_disabled"
+    },
     "· Errors": "· Errori",
     "· amended here, import does not change it": "· modificato qui, l’importazione non lo cambia",
     "· code": "· codice",

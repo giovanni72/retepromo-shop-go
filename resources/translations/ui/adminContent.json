@@ -1,6 +1,10 @@
 {
     "Activate window maintenance. Backoffice remains accessible.": "Attiva la manutenzione della vetrina. Il backoffice resta accessibile.",
-    "Active": "Attivo",
+    "Active": {
+        "it": "Attivo",
+        "en": "Active",
+        "id": "adminContent.active"
+    },
     "Active banner": "Banner attivo",
     "Add to the end of the content": "Aggiungi in fondo al testo",
     "Address": "Indirizzo",
@@ -29,16 +33,32 @@
     "Delete": "Elimina",
     "Delete banner": "Elimina banner",
     "Delete page": "Elimina pagina",
-    "Destination": "Collegamento",
+    "Destination": {
+        "it": "Collegamento",
+        "en": "Destination",
+        "id": "adminContent.destination"
+    },
     "Destination in English": "Collegamento in inglese",
-    "Details": "Dettagli",
-    "Disabled": "Disattivato",
+    "Details": {
+        "it": "Dettagli",
+        "en": "Details",
+        "id": "adminContent.details"
+    },
+    "Disabled": {
+        "it": "Disattivato",
+        "en": "Disabled",
+        "id": "adminContent.disabled"
+    },
     "Dismissible banner": "Banner chiudibile",
     "Draft": "Bozza",
     "Edit": "Modifica",
     "Edit message": "Modifica messaggio",
     "Edit page": "Modifica pagina",
-    "Enabled": "Attivato",
+    "Enabled": {
+        "it": "Attivato",
+        "en": "Enabled",
+        "id": "adminContent.enabled"
+    },
     "Enabled [2]": {
         "en": "Enabled",
         "it": "Attivo"
@@ -96,12 +116,20 @@
     "Position": "Posizione",
     "Preview": "Anteprima",
     "Previous": "Precedente",
-    "Priority": "Priorità",
+    "Priority": {
+        "it": "Priorità",
+        "en": "Priority",
+        "id": "adminContent.priority"
+    },
     "Promotions": "Promozioni",
     "Province or region": "Provincia o regione",
     "Public contacts": "Contatti pubblici",
     "Publication": "Pubblicazione",
-    "Published": "Pubblicata",
+    "Published": {
+        "it": "Pubblicata",
+        "en": "Published",
+        "id": "adminContent.published"
+    },
     "Red": "Rosso",
     "Removal": "Eliminazione",
     "Reopen the form": "Riapri la scheda",

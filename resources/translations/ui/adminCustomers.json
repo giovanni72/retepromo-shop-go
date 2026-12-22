@@ -1,10 +1,19 @@
 {
-    "Access": "Accesso",
+    "Access": {
+        "it": "Accesso",
+        "en": "Access",
+        "id": "adminCustomers.access"
+    },
     "Activate the quantity bands": "Attiva le fasce di quantità",
-    "Active": "Attivo",
+    "Active": {
+        "it": "Attivo",
+        "en": "Active",
+        "id": "adminCustomers.active"
+    },
     "Active [2]": {
         "en": "Active",
-        "it": "Attive"
+        "it": "Attive",
+        "id": "adminCustomers.active_2"
     },
     "Active [3]": {
         "en": "Active",
@@ -49,8 +58,16 @@
     "Default": "Predefinito",
     "Default group for new customers and for guest prices.": "Gruppo predefinito per i nuovi clienti e per i prezzi degli ospiti.",
     "Delete group": "Elimina gruppo",
-    "Details": "Anagrafica",
-    "Disabled": "Disattivate",
+    "Details": {
+        "it": "Anagrafica",
+        "en": "Details",
+        "id": "adminCustomers.details"
+    },
+    "Disabled": {
+        "it": "Disattivate",
+        "en": "Disabled",
+        "id": "adminCustomers.disabled"
+    },
     "Discount": "Sconto",
     "Email to check": "Email da verificare",
     "Email verified": "Email verificata",
@@ -125,7 +142,11 @@
     "The maximum discount is 100%.": "Lo sconto massimo è del 100%.",
     "Tiers": "Fasce",
     "Turn off": "Fasce disattivate",
-    "Type": "Tipo",
+    "Type": {
+        "it": "Tipo",
+        "en": "Type",
+        "id": "adminCustomers.type"
+    },
     "Type of variation": "Tipo di variazione",
     "Use as default group": "Usa come gruppo predefinito",
     "Use the code on the storefront": "Pagina per usare il codice",

@@ -94,7 +94,11 @@
     "Preview": "Anteprima",
     "Preview messages": "Anteprima dei messaggi",
     "Previews": "Anteprime",
-    "Price (excluding VAT)": "Prezzi IVA esclusa",
+    "Price (excluding VAT)": {
+        "it": "Prezzi IVA esclusa",
+        "en": "Price (excluding VAT)",
+        "id": "adminSettings.price_excluding_vat"
+    },
     "Price insert": "Inserimento prezzi",
     "Prices visible in the store": "Prezzi visibili nel negozio",
     "Primary language": "Lingua principale",

@@ -1,0 +1,5 @@
+{
+    "fr": { ":count products": { "one": ":count produit", "other": ":count produits" } },
+    "de": { ":count products": { "one": ":count Produkt", "other": ":count Produkte" } },
+    "es": { ":count products": { "one": ":count producto", "other": ":count productos" } }
+}

@@ -19,6 +19,8 @@ import (
 var files embed.FS
 
 type Phrase struct {
+	ID      string `json:"id,omitempty"`
+	Legacy  string `json:"legacy,omitempty"`
 	Italian string `json:"it"`
 	English string `json:"en"`
 }
@@ -55,6 +57,10 @@ var Standard = sync.OnceValue(func() Catalog {
 					continue
 				}
 				if p.Italian != "" && p.English != "" {
+					if p.ID != "" {
+						p.Legacy = k
+						k = p.ID
+					}
 					lines[k] = p
 				}
 			}
@@ -88,8 +94,30 @@ type Edition struct {
 	Phrases  db.JSON[Lines] `json:"-"`
 }
 
+// Expand historical overrides only when no contextual replacement was saved.
+func Expand(area string, values Lines) Lines {
+	if area != "admin" || len(values) == 0 {
+		return values
+	}
+	out := Lines{}
+	for k, p := range Standard()[area] {
+		v := values[k]
+		if v == "" && p.Legacy != "" {
+			v = values[p.Legacy]
+		}
+		if v != "" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 func Current(ctx context.Context, locale string) ([]Edition, error) {
-	return db.Select[Edition](ctx, `SELECT DISTINCT ON(area) area,locale,revision,phrases FROM translation_revisions WHERE locale=? ORDER BY area,revision DESC`, locale)
+	rows, err := db.Select[Edition](ctx, `SELECT DISTINCT ON(area) area,locale,revision,phrases FROM translation_revisions WHERE locale=? ORDER BY area,revision DESC`, locale)
+	for i := range rows {
+		rows[i].Phrases.V = Expand(rows[i].Area, rows[i].Phrases.V)
+	}
+	return rows, err
 }
 
 type contextKey struct{}

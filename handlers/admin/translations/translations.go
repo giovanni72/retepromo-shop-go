@@ -119,7 +119,7 @@ func Index(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		values = row.Phrases.V
+		values = texts.Expand(f.Area, row.Phrases.V)
 	}
 	props := inertia.Props{"area": f.Area, "language": f.Locale, "catalog": standard[f.Area], "coverage": coverage, "additions": additions, "changes": values, "history": history, "revision": latest, "version": f.Version}
 	if adminaccess.Current(r).Has(adminaccess.ProductsRead) && f.Locale != "it" {

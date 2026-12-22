@@ -20,7 +20,7 @@ def coverage(source, code, root=ROOT):
         lines = read(path)
         keys = set(lines)
         for k, v in lines.items():
-            labels[k][area] = v if isinstance(v, str) else v["it"]
+            labels[v.get("id", k) if isinstance(v, dict) else k][area] = v if isinstance(v, str) else v["it"]
         areas[area] = {}
         for c in registry:
             explicit = keys.intersection(extra[c]) if c in extra else keys
