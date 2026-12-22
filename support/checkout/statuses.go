@@ -68,6 +68,7 @@ type StatusHistoryEntry struct {
 }
 
 type OrderView struct {
+	PickupOrder     bool   `json:"pickup_order,omitempty"`
 	CustomerPayment string `json:"customer_payment,omitempty"`
 	CustomerProof   string `json:"customer_proof,omitempty"`
 	Order
@@ -84,16 +85,34 @@ func (view OrderView) CustomerReceipt() OrderView {
 	return view
 }
 
+type CustomerSummary struct {
+	ID                int64                `json:"id"`
+	Reference         string               `json:"reference"`
+	Status            string               `json:"status"`
+	PaymentStatus     string               `json:"payment_status"`
+	FulfillmentStatus string               `json:"fulfillment_status"`
+	GrossCents        int64                `json:"gross_cents,string"`
+	CreatedAt         time.Time            `json:"created_at"`
+	Currency          string               `json:"currency"`
+	PickupOrder       bool                 `json:"pickup_order,omitempty"`
+	CustomerPayment   string               `json:"customer_payment"`
+	CustomerProof     string               `json:"customer_proof,omitempty"`
+	DisplayStatus     db.JSON[OrderStatus] `json:"display_status"`
+}
+
 // CustomerOrders lists a customer's orders, newest first, without their snapshots.
 func CustomerOrders(customerID int64, configurator bool) *db.Query {
-	return CustomerStatus(Orders.WhereEq("customer_id", customerID).
-		Select("id", "reference", "status", "payment_status", "fulfillment_status", "gross_cents", "created_at"), configurator).OrderByDesc("id")
+	return db.TableSub(CustomerStatus(Orders.WhereEq("customer_id", customerID).
+		Select("id", "reference", "status", "payment_status", "fulfillment_status", "gross_cents", "created_at"), configurator), "receipts")
 }
 
 const OrderCurrency = "coalesce(nullif(snapshot->>'currency', ''), 'EUR')"
 
 func CustomerStatus(query *db.Query, configurator bool) *db.Query {
-	if configurator {
+	query = query.SelectRaw("coalesce(snapshot->'shipping'->>'kind'='pickup',false) AS pickup_order")
+	if !configurator {
+		query = query.SelectRaw("'' AS customer_proof")
+	} else {
 		query = query.SelectRaw(`coalesce((SELECT CASE
  WHEN m.state='awaiting_confirmation' AND m.expires_at<=CURRENT_TIMESTAMP THEN 'expired'
  WHEN m.state='awaiting_confirmation' AND shop_orders.display_status_id=(SELECT id FROM shop_order_statuses WHERE role='completed') THEN ''
@@ -339,4 +358,20 @@ func queueStatusChange(ctx context.Context, order Order, target OrderStatus, cha
 		n.TrackingURL = ""
 	}
 	return enqueueNotice(ctx, order, mails.StatusChange, "", order.StatusRevision+1, payload)
+}
+
+const (
+	NeedsPayment    = "customer_payment IN ('pending','bank')"
+	NeedsProof      = "customer_proof='awaiting_confirmation'"
+	ProcessingOrder = "status='placed' AND (display_status->>'role'='preparing' OR (display_status->>'production')::boolean)"
+)
+
+type CustomerOrderCounts struct {
+	Payment    int64 `json:"payment"`
+	Proof      int64 `json:"proof"`
+	Processing int64 `json:"processing"`
+}
+
+func CustomerCounts(ctx context.Context, q *db.Query) (CustomerOrderCounts, error) {
+	return q.SelectRaw("count(*) FILTER(WHERE " + NeedsPayment + ") AS payment,count(*) FILTER(WHERE " + NeedsProof + ") AS proof,count(*) FILTER(WHERE " + ProcessingOrder + ") AS processing").First[CustomerOrderCounts](ctx)
 }

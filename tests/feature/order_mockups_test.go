@@ -116,6 +116,7 @@ func TestOrderMockupReview(t *testing.T) {
 	preview := receipt + "/proof/" + file
 	browser.Get(preview).AssertNotFound()
 	link := invite(1)
+	browser.Get("/account/orders?filter=proof").AssertProp("orders.total", 1).AssertProp("orderCounts.proof", 1)
 	browser.Get(receipt).AssertOK().AssertProp("order.customer_proof", "awaiting_confirmation").AssertProp("proof.files.0.filename", "logo.png").AssertPropMissing("proof.history")
 	browser.Get(preview+"?preview=1").AssertOK().AssertHeader("Content-Type", "image/png")
 	stranger := createVerifiedCustomer(t, shop, "other@example.test", models.PrivateCustomer)

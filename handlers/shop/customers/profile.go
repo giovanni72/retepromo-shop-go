@@ -30,7 +30,12 @@ func Show(r *web.Request) *web.Response {
 	if value := profile["account_phone"]; value != "" {
 		phone = &value
 	}
-	orders, err := checkout.CustomerOrders(customer.ID, services.From(r).ConfiguratorViews() != nil).Limit(3).Get[checkout.OrderView](r)
+	query := checkout.CustomerOrders(customer.ID, services.From(r).ConfiguratorViews() != nil)
+	counts, err := checkout.CustomerCounts(r, query)
+	if err != nil {
+		return web.Fail(err)
+	}
+	orders, err := query.OrderByDesc("id").Limit(3).Get[checkout.CustomerSummary](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -52,7 +57,7 @@ func Show(r *web.Request) *web.Response {
 		billing = policy.Visible(customerfields.Billing, customer.CustomerType, stored.Data.V)
 	}
 	return inertia.Render("Shop/Account", inertia.Props{
-		"orders": orders, "address": address, "addressCount": len(addresses), "billing": billing,
+		"orderCounts": counts, "orders": orders, "address": address, "addressCount": len(addresses), "billing": billing,
 		"csrfToken": r.Session().Token(),
 		"profile": map[string]any{
 			"firstName": profile["first_name"],

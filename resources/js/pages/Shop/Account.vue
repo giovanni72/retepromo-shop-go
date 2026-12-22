@@ -6,6 +6,7 @@ import ButtonLink from '../../components/ButtonLink.vue';
 import Card from '../../components/Card.vue';
 import AccountPage from '../../components/customer/AccountPage.vue';
 import EmptyState from '../../components/EmptyState.vue';
+import OrderFilters, { type OrderCounts } from '../../components/orders/OrderFilters.vue';
 import OrderList, { type OrderSummary } from '../../components/orders/OrderList.vue';
 import { addressLines, billingLines } from '../../composables/customerSummary';
 import { useStoreLanguage } from '../../composables/storeLanguage';
@@ -14,6 +15,7 @@ import type { CustomerType } from '../../types/customer-fields';
 const props = defineProps<{
     profile: { firstName: string; lastName: string; email: string; phone: string | null; type: CustomerType };
     orders: OrderSummary[];
+    orderCounts: OrderCounts;
     address: { label: string; values: Record<string, string> } | null;
     addressCount: number;
     billing: Record<string, string> | null;
@@ -36,6 +38,7 @@ const action = 'text-sm font-medium whitespace-nowrap text-brand-800 hover:under
         :description="text('Qui trovi i tuoi ordini e i tuoi dati.', 'Your orders and details, all in one place.')"
         :csrf-token="csrfToken"
     >
+        <OrderFilters :counts="orderCounts" />
         <Card :title="text('Ultimi ordini', 'Recent orders')" icon="box">
             <template v-if="orders.length" #actions>
                 <Link :href="path('/account/orders')" :class="action">{{ text('Vedi tutti', 'View all') }}</Link>

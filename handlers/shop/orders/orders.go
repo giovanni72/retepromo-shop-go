@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
+	"net/url"
 
 	"app/models"
 	"app/services"
@@ -41,11 +42,32 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Index(r *web.Request) *web.Response {
-	list, err := checkout.CustomerOrders(models.CurrentCustomer(r).ID, services.From(r).ConfiguratorViews() != nil).Paginate[checkout.OrderView](r, r.Page(20))
+	input, err := r.Query[struct {
+		Filter string `json:"filter"`
+	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Shop/Orders/Index", inertia.Props{"orders": list, "csrfToken": r.Session().Token()})
+	query := checkout.CustomerOrders(models.CurrentCustomer(r).ID, services.From(r).ConfiguratorViews() != nil)
+	counts, err := checkout.CustomerCounts(r, query)
+	if err != nil {
+		return web.Fail(err)
+	}
+	switch input.Filter {
+	case "payment":
+		query = query.WhereRaw(checkout.NeedsPayment)
+	case "proof":
+		query = query.WhereRaw(checkout.NeedsProof)
+	case "processing":
+		query = query.WhereRaw(checkout.ProcessingOrder)
+	default:
+		input.Filter = ""
+	}
+	list, err := query.OrderByDesc("id").Paginate[checkout.CustomerSummary](r, r.Page(20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Shop/Orders/Index", inertia.Props{"orderCounts": counts, "filter": input.Filter, "orders": list.Appends(url.Values{"filter": {input.Filter}}), "csrfToken": r.Session().Token()})
 }
 
 func Show(r *web.Request) *web.Response {
