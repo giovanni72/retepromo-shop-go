@@ -24,7 +24,7 @@ func TestShopRuntime(t *testing.T) {
 			t.Errorf("accepted %s", bad)
 		}
 	}
-	opts, err := read(`{"*":{"concurrency":12},"one.test":{"pool":8,"ssr":true,"concurrency":24}}`)
+	opts, err := read(`{"*":{"ssr":false,"concurrency":12},"one.test":{"pool":8,"ssr":true,"concurrency":24}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,6 +34,26 @@ func TestShopRuntime(t *testing.T) {
 	b := n.environment(Store{Domain: "two.test", ID: "two"})
 	if a.Int("DB_MAX_CONNECTIONS") != 8 || !a.Bool("INERTIA_SSR") || a.String("INERTIA_SSR_URL") != n.ssrURL || b.Int("DB_MAX_CONNECTIONS") != 4 || b.Bool("INERTIA_SSR", true) || b.String("INERTIA_SSR_URL") != "" || n.options("two.test").Concurrency != 12 {
 		t.Fatal("wrong shop settings")
+	}
+}
+
+func TestShopDefaultSSR(t *testing.T) {
+	for _, values := range []map[string]string{
+		{},
+		{"SHOPS_RUNTIME": `{}`},
+		{"SHOPS_RUNTIME": `{"*":{"pool":6},"one.test":{"pool":8},"two.test":{"ssr":false}}`},
+	} {
+		opts, err := readRuntime(config.NewEnv(values))
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := Network{settings: opts}
+		if !n.renderEnabled(Store{Domain: "one.test"}) || !n.renderEnabled(Store{Domain: "new.test"}) || n.renderEnabled(Store{Domain: "one.test", SSRMode: "off"}) {
+			t.Fatalf("unexpected SSR defaults: %v", opts)
+		}
+		if _, ok := opts["two.test"]; ok && (n.renderEnabled(Store{Domain: "two.test"}) || !n.renderEnabled(Store{Domain: "two.test", SSRMode: "on"})) {
+			t.Fatal("unexpected SSR override")
+		}
 	}
 }
 

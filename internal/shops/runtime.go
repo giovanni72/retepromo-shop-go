@@ -32,7 +32,7 @@ func readRuntime(env *config.Env) (map[string]runtimeOptions, error) {
 	if json.Unmarshal([]byte(env.String("SHOPS_RUNTIME", "{}")), &raw) != nil || raw == nil {
 		return nil, invalid
 	}
-	defaults := runtimeOptions{Concurrency: 16, Parallelism: 2, MemoryMiB: 256}
+	defaults := runtimeOptions{SSR: true, Concurrency: 16, Parallelism: 2, MemoryMiB: 256}
 	settings := map[string]runtimeOptions{"*": defaults}
 	for host, data := range raw {
 		domain, err := Domain(host)
@@ -65,6 +65,20 @@ func readRuntime(env *config.Env) (map[string]runtimeOptions, error) {
 		settings[host] = opts
 	}
 	return settings, nil
+}
+
+// UsesSSR reports whether any inherited shop profile needs a renderer.
+func UsesSSR(env *config.Env) (bool, error) {
+	settings, err := readRuntime(env)
+	if err != nil {
+		return false, err
+	}
+	for _, profile := range settings {
+		if profile.SSR {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (n *Network) options(domain string) runtimeOptions {

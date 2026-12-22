@@ -18,6 +18,7 @@ import (
 	"app/internal/diskatomic"
 	"app/internal/releasecontrol"
 	"app/internal/releasefeed"
+	"app/internal/shops"
 )
 
 func (i *firstInstall) inspectLayout() error {
@@ -62,6 +63,16 @@ func (i *firstInstall) inspectLayout() error {
 	}
 	i.unitDir = filepath.Join(configDir, "systemd", "user")
 	return nil
+}
+
+func installLocalSSR(env *config.Env) (bool, error) {
+	if env.Bool("INERTIA_SSR") {
+		return true, nil
+	}
+	if !env.Bool("SHOPS_ENABLED") || !env.Bool("SHOPS_SSR_AUTOSTART", true) || env.String("INERTIA_SSR_URL", localSSR) != localSSR {
+		return false, nil
+	}
+	return shops.UsesSSR(env)
 }
 
 func (i *firstInstall) inspectEnv() error {
@@ -111,7 +122,11 @@ func (i *firstInstall) inspectEnv() error {
 		return errors.New("durante la prima installazione il web deve ascoltare su loopback con una porta locale valida")
 	}
 	i.services = initialServices()
-	if env.Bool("INERTIA_SSR") {
+	localRenderer, err := installLocalSSR(env)
+	if err != nil {
+		return err
+	}
+	if localRenderer {
 		if env.String("INERTIA_SSR_URL", localSSR) != localSSR {
 			return errors.New("usa l’indirizzo SSR locale della release")
 		}

@@ -98,7 +98,7 @@ func TestShopNetwork(t *testing.T) {
 		"DATABASE_URL": dsn, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"),
 		"RELEASE_PROXY_CONFIG": "test",
 		"SHOPS_ISOLATION":      os.Getenv("NETWORK_TEST_ISOLATION"),
-		"SHOPS_RUNTIME":        `{"uno.central.test":{"pool":8,"background_pool":2}}`,
+		"SHOPS_RUNTIME":        `{"*":{"ssr":false},"uno.central.test":{"pool":8,"background_pool":2}}`,
 		"SHOPS_ROOT":           t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"SHOPS_PROVISION_URL": provisionURL.String(), "INERTIA_SSR": "false",
 		"SESSION_DRIVER": "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
