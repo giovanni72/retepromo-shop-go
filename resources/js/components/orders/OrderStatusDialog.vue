@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { router, useForm } from '@inertiajs/vue3';
-import { paymentStatus, type OrderStatus } from '@/types/orders';
+import { useOrderStatusForm } from '@/composables/orderStatusForm';
+import { router } from '@inertiajs/vue3';
+import { adminPaymentLabel, type OrderStatus } from '@/types/orders';
 import { statusOptions, type StatusOrder, type OrderRules } from './statusOptions';
 import { useAdminPermissions } from '@/composables/adminPermissions';
 import FormCheckbox from '../FormCheckbox.vue';
@@ -14,18 +15,7 @@ const emit = defineEmits<{ payment: [] }>();
 const allowed = useAdminPermissions();
 const dialog = ref<HTMLDialogElement>();
 const selected = ref<StatusOrder>();
-const quick = useForm({
-    quick: !props.detail,
-    override: false,
-    status_id: '',
-    comment: '',
-    notify: false,
-    include_comment: false,
-    tracking: '',
-    tracking_carrier: '',
-    tracking_url: '',
-    confirm: false,
-});
+const quick = useOrderStatusForm(!props.detail);
 const options = computed(() =>
     selected.value ? statusOptions(selected.value, props.statuses, props.rules, allowed, props.canOverride) : [],
 );
@@ -46,6 +36,9 @@ const operation = computed(
             target.value?.role ?? ''
         ],
 );
+const canSubmit = computed(
+    () => !!target.value && !quick.processing && (!operation.value || providerAction.value || quick.confirm),
+);
 function open(o: StatusOrder) {
     selected.value = { ...o };
     quick.reset();
@@ -54,7 +47,7 @@ function open(o: StatusOrder) {
 }
 function submitQuick() {
     const o = selected.value;
-    if (!o || !target.value || quick.processing) return;
+    if (!o || !canSubmit.value) return;
     if (providerAction.value) {
         dialog.value?.close();
         if (props.detail) emit('payment');
@@ -95,7 +88,7 @@ defineExpose({ open });
     >
         <form v-if="selected" class="grid gap-4 text-sm" @submit.prevent="submitQuick">
             <h2 id="status-title" class="text-lg font-semibold">Stato ordine {{ selected.reference }}</h2>
-            <p>{{ selected.display_status.name_it }} · {{ paymentStatus[selected.payment_status] }}</p>
+            <p>{{ selected.display_status.name_it }} · {{ adminPaymentLabel(selected) }}</p>
             <fieldset class="grid gap-1" :disabled="quick.processing">
                 <legend class="mb-1 font-semibold">Nuovo stato</legend>
                 <label
@@ -176,7 +169,7 @@ defineExpose({ open });
             <div class="flex justify-end gap-3">
                 <Button variant="secondary" type="button" :disabled="quick.processing" @click="dialog?.close()"
                     >Chiudi</Button
-                ><Button type="submit" :disabled="!target || quick.processing">{{
+                ><Button type="submit" :disabled="!canSubmit">{{
                     providerAction ? 'Vai al pagamento' : 'Aggiorna stato'
                 }}</Button>
             </div>

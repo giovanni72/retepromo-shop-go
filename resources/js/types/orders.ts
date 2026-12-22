@@ -111,6 +111,12 @@ export const onlinePaymentStatus: Record<OnlinePayment['state'], string> = {
     review: 'Pagamento da verificare',
 };
 export const paymentStatus = { pending: 'Da pagare', paid: 'Pagato', refunded: 'Rimborsato' };
+export function adminPaymentLabel(order: Pick<Order, 'status' | 'payment_status' | 'gross_cents'>, kind?: string) {
+    if (order.payment_status !== 'pending') return paymentStatus[order.payment_status];
+    if (order.status === 'cancelled' || order.gross_cents === '0') return 'Nessun importo dovuto';
+    return kind === 'cash_on_delivery' ? 'Contrassegno da incassare' : paymentStatus.pending;
+}
+
 export const fulfillmentStatus = {
     pending: 'Da evadere',
     preparing: 'In preparazione',

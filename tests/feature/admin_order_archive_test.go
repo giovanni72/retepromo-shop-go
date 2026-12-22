@@ -83,4 +83,10 @@ func TestAdminOrderArchiveFiltersSnapshotAndPaginatesInNumericReferenceOrder(t *
 		AssertProp("filterIssues.total.0", "Inserisci un importo valido con al massimo due decimali.").
 		AssertProp("filterIssues.sort.0", "Scegli una colonna valida per l’ordinamento.").
 		AssertProp("filterIssues.per_page.0", "Scegli un numero di ordini per pagina disponibile.")
+
+	admin.Get(archive+"?payment=not_due").AssertProp("orders.total", 1).AssertProp("orders.data.0.id", ended)
+	insert("Omaggio", end, 0, "placed", "pending", "pending", awaiting)
+	admin.Get(archive+"?payment=not_due").AssertProp("orders.total", 2)
+	admin.Get(archive+"?payment=pending").AssertProp("orders.total", 9)
+	admin.Get(archive+"?payment=pending&status=cancelled").AssertProp("orders.total", 0)
 }

@@ -35,7 +35,7 @@ import { minorMoney, type Page } from '../../../types/catalog';
 import {
     onlinePaymentStatus,
     onlineRefundStatus,
-    paymentStatus,
+    adminPaymentLabel,
     type OnlinePayment,
     type OnlineRefund,
     type Order,
@@ -468,7 +468,7 @@ const canWrite = () => allowed('orders.write');
         <Link :href="path" class="w-fit font-semibold text-mare-800 underline">Ricarica l’ordine</Link>
     </Alert>
     <Alert v-if="order.status === 'cancelled'" tone="warning">
-        Ordine annullato · Pagamento: {{ paymentStatus[order.payment_status].toLowerCase() }}
+        Ordine annullato · Pagamento: {{ adminPaymentLabel(order).toLowerCase() }}
     </Alert>
     <section
         aria-label="Gestione ordine"
@@ -501,7 +501,7 @@ const canWrite = () => allowed('orders.write');
             <span
                 class="font-semibold"
                 :class="order.payment_status === 'paid' ? 'text-emerald-800' : 'text-zinc-900'"
-                >{{ order.gross_cents === '0' ? 'Nessun importo dovuto' : paymentStatus[order.payment_status] }}</span
+                >{{ adminPaymentLabel(order) }}</span
             >
             <span class="text-xs text-zinc-600">{{ order.snapshot.payment.name }}</span>
         </a>
@@ -653,7 +653,7 @@ const canWrite = () => allowed('orders.write');
                     <dt class="text-zinc-600">Stato</dt>
                     <dd>
                         <Badge :variant="order.payment_status === 'paid' ? 'cielo' : 'sabbia'" dot>{{
-                            paymentStatus[order.payment_status]
+                            adminPaymentLabel(order)
                         }}</Badge>
                     </dd>
                 </div>

@@ -84,7 +84,7 @@ var orderSorts = map[string][]string{
 	"created":     {"created_at"},
 	"customer":    {"lower(" + orderArchiveName + ")", "lower(" + orderArchiveEmail + ")"},
 	"state":       {"(SELECT sort_order FROM shop_order_statuses WHERE id = shop_orders.display_status_id)"},
-	"payment":     {"CASE payment_status WHEN 'pending' THEN 0 WHEN 'paid' THEN 1 ELSE 2 END"},
+	"payment":     {"CASE WHEN payment_status = 'paid' THEN 1 WHEN payment_status = 'refunded' THEN 2 WHEN status = 'cancelled' OR gross_cents = 0 THEN 3 ELSE 0 END"},
 	"fulfillment": {"CASE WHEN status = 'cancelled' THEN 4 WHEN fulfillment_status = 'pending' THEN 0 WHEN fulfillment_status = 'preparing' THEN 1 WHEN fulfillment_status = 'shipped' THEN 2 ELSE 3 END"},
 	"total":       {"gross_cents"},
 }
@@ -156,7 +156,7 @@ func (f *orderFilters) validate(savedSize string) validation.Errors {
 	if f.Mockup != "" && !slices.Contains([]string{"none", "to_prepare", "awaiting_confirmation", "revision", "confirmed"}, f.Mockup) {
 		issues.Add("mockup", "Scegli uno stato mockup valido.")
 	}
-	if f.Payment != "" && !slices.Contains([]string{"pending", "paid", "refunded"}, f.Payment) {
+	if f.Payment != "" && !slices.Contains([]string{"pending", "paid", "refunded", "not_due"}, f.Payment) {
 		issues.Add("payment", "Scegli uno stato del pagamento valido.")
 	}
 	if f.Fulfillment != "" && !slices.Contains([]string{"pending", "preparing", "shipped", "delivered", "unshipped"}, f.Fulfillment) {
@@ -283,7 +283,12 @@ func (f orderFilters) orders() *db.Query {
 	if f.statusID > 0 {
 		query = query.WhereEq("display_status_id", f.statusID)
 	}
-	if f.Payment != "" {
+	switch f.Payment {
+	case "pending":
+		query = checkout.WorkOrders(query, checkout.PaymentWork)
+	case "not_due":
+		query = query.WhereEq("payment_status", "pending").WhereRaw("(status = 'cancelled' OR gross_cents = 0)")
+	case "paid", "refunded":
 		query = query.WhereEq("payment_status", f.Payment)
 	}
 	switch f.Fulfillment {

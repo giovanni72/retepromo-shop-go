@@ -18,7 +18,14 @@ import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useRegionalDate } from '../../../composables/regionalDate';
 import { minorMoney, type Page } from '../../../types/catalog';
-import { fulfillmentStatus, orderStatus, paymentStatus, type Order, type OrderStatus } from '../../../types/orders';
+import {
+    adminPaymentLabel,
+    fulfillmentStatus,
+    orderStatus,
+    paymentStatus,
+    type Order,
+    type OrderStatus,
+} from '../../../types/orders';
 
 import { mockupLabels, type Mockup } from '@/types/mockups';
 const modulePage = usePage();
@@ -91,7 +98,13 @@ const allowed = useAdminPermissions();
 const all = { value: '', label: 'Tutti' };
 const commercialStates = [all, { value: 'placed', label: 'Confermati' }, { value: 'cancelled', label: 'Annullati' }];
 const queues = [all, { value: 'payment', label: 'Da incassare' }, { value: 'shipment', label: 'Da evadere' }];
-const paymentStates = [all, ...Object.entries(paymentStatus).map(([value, label]) => ({ value, label }))];
+const paymentStates = [
+    all,
+    ...Object.entries({ ...paymentStatus, not_due: 'Nessun importo dovuto' }).map(([value, label]) => ({
+        value,
+        label,
+    })),
+];
 const fulfillmentStates = [
     all,
     ...Object.entries(fulfillmentStatus).map(([value, label]) => ({ value, label })),
@@ -345,11 +358,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 >{{ mockupLabels[order.mockup_state] }}</span
             ><span v-else>—</span></template
         >
-        <template #cell-payment_status="{ row: order }">{{
-            order.payment_kind === 'cash_on_delivery' && order.payment_status === 'pending' && order.status === 'placed'
-                ? 'Contrassegno da incassare'
-                : paymentStatus[order.payment_status]
-        }}</template>
+        <template #cell-payment_status="{ row: order }">{{ adminPaymentLabel(order, order.payment_kind) }}</template>
         <template #cell-gross_cents="{ row: order }">
             {{ minorMoney(order.gross_cents, order.currency) }}
         </template>
