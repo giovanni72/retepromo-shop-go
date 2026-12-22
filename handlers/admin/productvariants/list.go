@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -45,10 +46,10 @@ func readFilters(r *web.Request) (variantFilters, error) {
 	switch filters.Status {
 	case "", "active", "inactive":
 	default:
-		invalid.Add("status", "Scegli uno stato valido.")
+		invalid.Add("status", lang.Get(r, "Choose a valid state."))
 	}
 	if filters.PerPage != 0 && !slices.Contains(pageSizes, filters.PerPage) {
-		invalid.Add("per_page", "Scegli un numero di varianti per pagina disponibile.")
+		invalid.Add("per_page", lang.Get(r, "Choose a number of variants per page available."))
 	}
 	if len(invalid) > 0 {
 		return filters, &web.InputError{Fields: invalid}

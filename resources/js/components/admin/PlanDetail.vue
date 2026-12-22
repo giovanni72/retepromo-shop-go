@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed } from 'vue';
 import {
     planIssues,
@@ -15,6 +18,7 @@ import PropertyGroup from '../PropertyGroup.vue';
 import PropertyRow from '../PropertyRow.vue';
 import ShopHeader from './ShopHeader.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     plan: Plan;
     labels: Record<string, string>;
@@ -43,26 +47,28 @@ function toggle(id: 'history' | 'archive') {
             :issues="planIssues(plan, labels, available)"
         >
             <Button size="sm" variant="secondary" @click="emit('duplicate', source)"
-                >Duplica{{ plan.draft && plan.current ? ' bozza' : '' }}</Button
+                >{{ tr('Duplicate') }}{{ plan.draft && plan.current ? tr(' draft') : '' }}</Button
             >
             <template v-if="!plan.archived">
                 <Button size="sm" variant="secondary" @click="emit('edit')">{{
-                    plan.draft ? 'Modifica bozza' : 'Nuova revisione'
+                    plan.draft ? tr('Change the draft') : tr('New revision')
                 }}</Button>
-                <Button v-if="plan.draft" size="sm" @click="emit('publish')">Verifica e pubblica</Button>
+                <Button v-if="plan.draft" size="sm" @click="emit('publish')">{{
+                    tr('Verification and public')
+                }}</Button>
             </template>
         </ShopHeader>
 
-        <PropertyGroup title="Pubblicazione">
-            <PropertyRow label="Versione" :open="section === 'history'">
-                {{ plan.published ? 'Versione ' + plan.published : 'Mai pubblicato' }}
+        <PropertyGroup :title="tr('Publication')">
+            <PropertyRow :label="tr('Version')" :open="section === 'history'">
+                {{ plan.published ? 'Versione ' + plan.published : tr('Never published') }}
                 <template v-if="plan.published" #actions>
                     <Button
                         size="sm"
                         variant="secondary"
                         :aria-expanded="section === 'history'"
                         @click="toggle('history')"
-                        >Storico</Button
+                        >{{ tr('History') }}</Button
                     >
                 </template>
                 <template #panel>
@@ -73,9 +79,9 @@ function toggle(id: 'history' | 'archive') {
                             class="min-w-0 border border-zinc-200 bg-white"
                         >
                             <summary class="cursor-pointer px-3 py-2 font-semibold">
-                                Versione {{ rev.revision }} · {{ rev.terms.name }} ·
-                                {{ new Date(rev.publishedAt).toLocaleString('it-IT') }} · Operatore
-                                {{ rev.publishedBy }} · Negozi {{ rev.stores }}
+                                {{ tr('Version') }} {{ rev.revision }} · {{ rev.terms.name }} ·
+                                {{ new Date(rev.publishedAt).toLocaleString('it-IT') }} {{ tr('· Operator') }}
+                                {{ rev.publishedBy }} {{ tr('· Shops') }} {{ rev.stores }}
                             </summary>
                             <dl class="border-t border-zinc-200">
                                 <PropertyRow
@@ -85,28 +91,29 @@ function toggle(id: 'history' | 'archive') {
                                     >{{ value || '—' }}</PropertyRow
                                 >
                             </dl>
-                            <Button size="sm" variant="secondary" class="m-3" @click="emit('duplicate', rev)"
-                                >Duplica versione</Button
-                            >
+                            <Button size="sm" variant="secondary" class="m-3" @click="emit('duplicate', rev)">{{
+                                tr('Duplicate version')
+                            }}</Button>
                         </details>
                     </div>
                 </template>
             </PropertyRow>
-            <PropertyRow v-if="isDefault" label="Preselezione">Piano predefinito</PropertyRow>
-            <PropertyRow v-if="plan.current && plan.draft && !plan.archived" label="Bozza">
+            <PropertyRow v-if="isDefault" :label="tr('Pre-election')">{{ tr('Default plan') }}</PropertyRow>
+            <PropertyRow v-if="plan.current && plan.draft && !plan.archived" :label="tr('Draft')">
                 <span class="text-amber-800"
-                    >{{ plan.draft.terms.name }} · {{ price(plan.draft.terms.rates.monthly) }} al mese</span
+                    >{{ plan.draft.terms.name }} · {{ price(plan.draft.terms.rates.monthly) }}
+                    {{ tr('per month') }}</span
                 >
             </PropertyRow>
-            <PropertyRow v-if="!plan.archived" label="Archiviazione" :open="section === 'archive'">
-                Storico e contratti esistenti conservati
+            <PropertyRow v-if="!plan.archived" :label="tr('Archiving')" :open="section === 'archive'">
+                {{ tr('Preserved historical and existing contracts') }}
                 <template #actions>
                     <Button
                         size="sm"
                         variant="danger-text"
                         :aria-expanded="section === 'archive'"
                         @click="toggle('archive')"
-                        >Archivia</Button
+                        >{{ tr('Archive [2]') }}</Button
                     >
                 </template>
                 <template #panel><slot name="archive" /></template>

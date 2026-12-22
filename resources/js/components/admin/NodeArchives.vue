@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref } from 'vue';
 import type { Move } from './NetworkNodes.vue';
 import { useArchiveRefresh } from '../../composables/networkNodes';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ node: string; fleet: boolean; moves: Move[] }>();
 type Copy = { resource: string; domain: string; generation: number; expires: string; eligible: boolean; bytes: number };
 const copies = ref<Copy[]>(),
@@ -43,7 +48,7 @@ async function load(signal: AbortSignal) {
         if (signal.aborted) return;
         select();
         copies.value = undefined;
-        loadError.value = e instanceof Error ? e.message : 'Inventario non disponibile';
+        loadError.value = e instanceof Error ? e.message : tr('Inventory not available');
     } finally {
         if (!signal.aborted) loading.value = false;
     }
@@ -63,7 +68,7 @@ async function purge() {
         });
         select();
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Verifica lo stato della copia';
+        error.value = e instanceof Error ? e.message : tr('Check copy status');
     } finally {
         password.value = '';
         purging.value = false;
@@ -72,13 +77,14 @@ async function purge() {
 </script>
 <template>
     <details class="mt-2 border-t border-zinc-200 pt-4 wrap-anywhere" @toggle="toggle">
-        <summary class="cursor-pointer font-semibold text-mare-800">Copie archiviate</summary>
-        <p v-if="busy" role="status">Operazione in corso…</p>
+        <summary class="cursor-pointer font-semibold text-mare-800">{{ tr('Filed copies') }}</summary>
+        <p v-if="busy" role="status">{{ tr('Working…') }}</p>
         <Alert v-if="loadError || error" tone="error">{{ loadError || error }}</Alert>
         <template v-if="copies">
             <p class="my-3 text-xs text-zinc-600">
                 {{ copies.length }} {{ copies.length === 1 ? 'copia' : 'copie' }} ·
-                {{ (copies.reduce((sum, c) => sum + c.bytes, 0) / 1048576).toFixed(2) }} MiB · Conservazione 30 giorni
+                {{ (copies.reduce((sum, c) => sum + c.bytes, 0) / 1048576).toFixed(2) }}
+                {{ tr('MiB · Conservation 30 days') }}
             </p>
             <div
                 v-for="copy in copies"
@@ -87,8 +93,8 @@ async function purge() {
             >
                 <strong>{{ copy.domain }}</strong
                 ><span class="text-xs text-zinc-600"
-                    >Generazione {{ copy.generation }} · {{ (copy.bytes / 1048576).toFixed(2) }} MiB ·
-                    {{ copy.eligible ? 'Scaduta il' : 'Scade il' }}
+                    >{{ tr('Generation') }} {{ copy.generation }} · {{ (copy.bytes / 1048576).toFixed(2) }} MiB ·
+                    {{ copy.eligible ? tr('Expired') : tr('Expires') }}
                     {{ new Date(copy.expires).toLocaleString('it-IT') }}</span
                 >
                 <Button
@@ -97,7 +103,7 @@ async function purge() {
                     variant="secondary"
                     :disabled="busy"
                     @click="select(copy)"
-                    >Elimina copia</Button
+                    >{{ tr('Delete copy') }}</Button
                 >
             </div>
             <form
@@ -106,15 +112,16 @@ async function purge() {
                 @submit.prevent="purge"
             >
                 <strong
-                    >Eliminazione definitiva di {{ selected.domain }} · Generazione {{ selected.generation }} su
-                    {{ node }}</strong
+                    >{{ tr('Final elimination of') }} {{ selected.domain }} {{ tr('· Generation') }}
+                    {{ selected.generation }} {{ tr('of') }} {{ node }}</strong
                 >
-                <p>Verifica il backup indipendente. Database, ruolo e file di questa copia verranno eliminati.</p>
+                <p>{{ tr('Check independent backup. Database, role and file of this copy will be deleted.') }}</p>
                 <label class="grid min-w-0 gap-1.5"
-                    >Ripeti il dominio<input v-model="confirmation" class="form-field" required
+                    >{{ tr('Repeat the domain') }}<input v-model="confirmation" class="form-field" required
                 /></label>
                 <label class="grid min-w-0 gap-1.5"
-                    >Password del proprietario<input
+                    >{{ tr("Owner's password")
+                    }}<input
                         type="password"
                         v-model="password"
                         :disabled="busy"
@@ -128,9 +135,9 @@ async function purge() {
                         :disabled="busy || confirmation !== selected.domain"
                         type="submit"
                     >
-                        Elimina definitivamente
+                        {{ tr('Delete permanently') }}
                     </button>
-                    <button type="button" :disabled="busy" @click="select()">Annulla</button>
+                    <button type="button" :disabled="busy" @click="select()">{{ tr('Cancel') }}</button>
                 </div>
             </form>
         </template>

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -35,7 +36,7 @@ func (input *editorInput) applyPicker(r *web.Request) (*imagePicker, error) {
 		input.PickerLocale = value
 	}
 	if input.PickerLocale != "it" && input.PickerLocale != "en" {
-		return nil, catalog.Invalid("image_search", "Seleziona la lingua dell’immagine.")
+		return nil, catalog.Invalid("image_search", lang.Get(r, "Select the language of the image."))
 	}
 	if action == "close" {
 		return nil, nil
@@ -51,7 +52,7 @@ func (input *editorInput) applyPicker(r *web.Request) (*imagePicker, error) {
 	picker := &imagePicker{Locale: input.PickerLocale, Search: input.ImageSearch, Alt: input.ImageAlt}
 	query, err := media.SearchImages(input.ImageSearch)
 	if err != nil {
-		return picker, catalog.Invalid("image_search", "Inserisci un nome file valido.")
+		return picker, catalog.Invalid("image_search", lang.Get(r, "Enter a valid file name."))
 	}
 	ctx := db.Writer(r)
 	if action == "choose" || action == "insert" {
@@ -61,7 +62,7 @@ func (input *editorInput) applyPicker(r *web.Request) (*imagePicker, error) {
 		}
 		image, err := query.WhereEq("id", id).Select("id", "name").First[media.ImageChoice](ctx)
 		if errors.Is(err, sql.ErrNoRows) {
-			return picker, catalog.Invalid("image_search", "L’immagine non è più disponibile. Cerca un’altra immagine.")
+			return picker, catalog.Invalid("image_search", lang.Get(r, "The image is no longer available. Search another image."))
 		}
 		if err != nil {
 			return nil, err
@@ -88,10 +89,10 @@ func (input *editorInput) applyPicker(r *web.Request) (*imagePicker, error) {
 	case "page":
 		page.Number, err = strconv.Atoi(value)
 		if err != nil || page.Number < 1 || page.Number > 1000000 {
-			return picker, catalog.Invalid("image_search", "Scegli una pagina valida.")
+			return picker, catalog.Invalid("image_search", lang.Get(r, "Choose a valid page."))
 		}
 	default:
-		return picker, catalog.Invalid("image_search", "Scegli un’azione valida.")
+		return picker, catalog.Invalid("image_search", lang.Get(r, "Choose a valid action."))
 	}
 	picker.Images, err = query.Select("id", "name").OrderByDesc("id").Paginate[media.ImageChoice](ctx, page)
 	return picker, err

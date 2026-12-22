@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
+import messagesIT from '../../translations/ui/adminPanel.json';
+
 import { Link } from '@inertiajs/vue3';
 import { watchEffect } from 'vue';
 
@@ -11,6 +14,7 @@ import Icon from '../components/Icon.vue';
 import { useAdminLanguage } from '../composables/adminLanguage';
 import type { NavItem } from '../types/navigation';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{
     title: string;
     description: string;
@@ -21,7 +25,7 @@ defineProps<{
     resetAccess?: { email: string; token: string };
 }>();
 
-const { locale, t } = useAdminLanguage();
+const { locale } = useAdminLanguage();
 const languages = [
     { value: 'it', label: 'Italiano' },
     { value: 'en', label: 'English' },
@@ -65,13 +69,13 @@ watchEffect(() => {
                     <FormSelect
                         id="access-language"
                         name="locale"
-                        :label="t('Lingua del pannello', 'Admin language')"
+                        :label="tr('Admin language')"
                         :model-value="locale"
                         :options="languages"
                         :error="errors.locale ?? errors.target"
                         class="grow"
                     />
-                    <Button type="submit" variant="sabbia" :disabled="processing">{{ t('Applica', 'Apply') }}</Button>
+                    <Button type="submit" variant="sabbia" :disabled="processing">{{ tr('Apply') }}</Button>
                 </AuthForm>
 
                 <Link

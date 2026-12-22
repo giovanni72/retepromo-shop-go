@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -40,7 +41,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Invalid(field, "Controlla questo campo della sorgente Koala.")
 	}
 	if len(input.Password) > 1024 || strings.ContainsAny(input.Password, "\x00\r\n") {
-		return web.Invalid("password", "La password della sorgente non è valida.")
+		return web.Invalid("password", lang.Get(r, "The source password is not valid."))
 	}
 	store := services.From(r).Koala
 	err := db.Transaction(r, func(ctx context.Context) error {
@@ -51,14 +52,14 @@ func Update(r *web.Request) *web.Response {
 	})
 	switch {
 	case errors.Is(err, koalasource.ErrKey):
-		return web.Invalid("password", "Controlla la chiave privata del negozio o inserisci la password della sorgente.")
+		return web.Invalid("password", lang.Get(r, "Check the store's private key or enter the source password."))
 	case errors.Is(err, koalasource.ErrRevision):
-		return web.Invalid("revision", "La configurazione Koala è cambiata. Ricarica la pagina.")
+		return web.Invalid("revision", lang.Get(r, "The Koala configuration has changed. Reload the page."))
 	case errors.Is(err, koalasource.ErrPassword):
-		return web.Invalid("password", "Inserisci la password della sorgente Koala.")
+		return web.Invalid("password", lang.Get(r, "Enter the Koala source password."))
 	case err != nil:
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Sorgente Koala salvata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Source Koala saved."))
 	return web.RedirectRoute("settings.koala")
 }

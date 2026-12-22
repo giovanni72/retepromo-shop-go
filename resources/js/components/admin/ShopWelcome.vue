@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { usePage } from '@inertiajs/vue3';
 import { setupSteps, type SetupProgress } from '../../composables/firstSteps';
 import { onMounted, useTemplateRef } from 'vue';
@@ -9,8 +12,9 @@ import ButtonLink from '../ButtonLink.vue';
 import Icon from '../Icon.vue';
 import logo from '../../../images/retepromo-saas.svg';
 
+const tr = useInterfaceLanguage(messagesIT);
 const page = usePage<{ setupProgress?: SetupProgress }>();
-const { t, locale } = useAdminLanguage();
+const { locale } = useAdminLanguage();
 const dialog = useTemplateRef<HTMLDialogElement>('welcome');
 const state = page.props.firstSteps!;
 const assisted = state.assisted;
@@ -39,33 +43,19 @@ onMounted(async () => {
     >
         <div class="grid gap-6 p-6 sm:p-8">
             <div class="flex items-center justify-between gap-4">
-                <img :src="logo" alt="RetePromo SaaS" class="w-36" />
-                <Button
-                    size="sm"
-                    variant="text"
-                    icon="close"
-                    :aria-label="t('Chiudi', 'Close')"
-                    @click="dialog?.close()"
-                />
+                <img :src="logo" :alt="tr('RetePromo SaaS')" class="w-36" />
+                <Button size="sm" variant="text" icon="close" :aria-label="tr('Close')" @click="dialog?.close()" />
             </div>
             <div class="grid gap-2">
                 <h2 id="shop-welcome-title" class="text-2xl font-semibold tracking-tight break-words">
-                    {{
-                        assisted
-                            ? t('Il tuo negozio è pronto!', 'Your store is ready!')
-                            : t('Benvenuto nel tuo nuovo negozio!', 'Welcome to your new store!')
-                    }}
+                    {{ assisted ? tr('Your store is ready!') : tr('Welcome to your new store!') }}
                 </h2>
                 <p class="text-sm leading-6 break-words text-zinc-600">
                     <strong class="text-zinc-900">{{ page.props.name }}</strong>
                     {{
                         assisted
-                            ? t(
-                                  'conserva i progressi della configurazione. In Primi passi trovi le attività completate e quelle ancora da fare.',
-                                  'has saved your setup progress. First steps shows what’s done and what’s left.',
-                              )
-                            : t(
-                                  'è pronto per essere personalizzato. Inizia dai dati della tua attività e dai recapiti che vedranno i clienti.',
+                            ? tr('has saved your setup progress. First steps shows what’s done and what’s left.')
+                            : tr(
                                   'is ready to personalize. Start with your business details and the contact information customers will see.',
                               )
                     }}
@@ -73,28 +63,17 @@ onMounted(async () => {
             </div>
             <ul class="grid gap-3 rounded-xl bg-mare-500/5 p-4 text-sm">
                 <li class="flex items-center gap-3">
-                    <Icon name="settings" class="text-mare-800" />{{
-                        t('Dati aziendali e contatti', 'Business and contact details')
-                    }}
+                    <Icon name="settings" class="text-mare-800" />{{ tr('Business and contact details') }}
                 </li>
                 <li class="flex items-center gap-3">
-                    <Icon name="image" class="text-mare-800" />{{
-                        t('Logo e aspetto della vetrina', 'Logo and storefront appearance')
-                    }}
+                    <Icon name="image" class="text-mare-800" />{{ tr('Logo and storefront appearance') }}
                 </li>
                 <li class="flex items-center gap-3">
-                    <Icon name="cart" class="text-mare-800" />{{
-                        t('Fiscalità, spedizioni e pagamenti', 'Taxes, shipping and payments')
-                    }}
+                    <Icon name="cart" class="text-mare-800" />{{ tr('Taxes, shipping and payments') }}
                 </li>
             </ul>
             <p class="text-sm text-zinc-600">
-                {{
-                    t(
-                        'Puoi riprendere in qualsiasi momento da Primi passi nella dashboard.',
-                        'Continue anytime from First steps on the dashboard.',
-                    )
-                }}
+                {{ tr('Continue anytime from First steps on the dashboard.') }}
             </p>
             <div class="flex flex-col gap-2 sm:flex-row">
                 <ButtonLink
@@ -106,16 +85,10 @@ onMounted(async () => {
                     icon="settings"
                     @click="dialog?.close()"
                     >{{
-                        assisted
-                            ? next
-                                ? t('Continua la configurazione', 'Continue setup')
-                                : t('Rivedi Primi passi', 'Review first steps')
-                            : t('Inizia la configurazione', 'Start setup')
+                        assisted ? (next ? tr('Continue setup') : tr('Review first steps')) : tr('Start setup')
                     }}</ButtonLink
                 >
-                <Button variant="secondary" @click="dialog?.close()">{{
-                    t('Esplora il pannello', 'Explore the panel')
-                }}</Button>
+                <Button variant="secondary" @click="dialog?.close()">{{ tr('Explore the panel') }}</Button>
             </div>
         </div>
     </dialog>

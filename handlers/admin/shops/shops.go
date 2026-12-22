@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -84,7 +85,7 @@ func (Health) Store(r *web.Request) *web.Response {
 			break
 		}
 	}
-	return web.Invalid("reference", "Verifica non disponibile. Ricarica l’elenco.")
+	return web.Invalid("reference", lang.Get(r, "Check not available. Reload the list."))
 }
 
 type Activity struct{}
@@ -209,28 +210,28 @@ func Store(r *web.Request) *web.Response {
 		}
 		today := time.Now().UTC().Format(time.DateOnly)
 		if contract.Starts > today || contract.Ends < today {
-			return web.Invalid("offer", "Il primo periodo deve comprendere la data odierna.")
+			return web.Invalid("offer", lang.Get(r, "The first period must include today's date."))
 		}
 		input.Modules = contract.Included
 	}
 	if input.Offer == nil && slices.Contains(input.Modules, shopmodules.CentralCatalog) && slices.Contains(input.Modules, shopmodules.Configurator) {
-		return web.Invalid("offer", "Per Configuratore e Catalogo centrale insieme seleziona un piano o un accordo personalizzato con prezzo.")
+		return web.Invalid("offer", lang.Get(r, "For Configurator and Central Catalogue together select a custom plan or agreement with price."))
 	}
 	if !shopmodules.ValidSelection(input.Modules, nil) {
-		return web.Invalid("modules", "Controlla i moduli selezionati.")
+		return web.Invalid("modules", lang.Get(r, "Check the selected modules."))
 	}
 	for _, id := range input.Modules {
 		if !canAssignModule(r, id) {
-			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
+			return web.Invalid("modules", lang.Get(r, "Select only available modules in the central panel."))
 		}
 	}
 	var assistance *shops.Assistance
 	if input.Assisted {
 		if strings.TrimSpace(input.OwnerName) == "" {
-			return web.Invalid("owner_name", "Inserisci il nome del proprietario.")
+			return web.Invalid("owner_name", lang.Get(r, "Enter the owner's name."))
 		}
 		if input.Primary != "it" && input.Primary != "en" {
-			return web.Invalid("primary", "Scegli italiano o inglese.")
+			return web.Invalid("primary", lang.Get(r, "Choose Italian or English."))
 		}
 		assistance = &shops.Assistance{OwnerName: strings.TrimSpace(input.OwnerName), Primary: input.Primary, Bilingual: input.Bilingual, Demo: input.Demo}
 	}
@@ -239,28 +240,28 @@ func Store(r *web.Request) *web.Response {
 	if svc.Network.FleetEnabled() {
 		result, e := svc.Network.Place(r, store, input.Node, assistance, models.CurrentUser(r).ID)
 		if errors.Is(e, shops.ErrTaken) {
-			return web.Invalid("domain", "Dominio già assegnato o in uso. Verifica l’assegnazione nella gestione dei nodi.")
+			return web.Invalid("domain", lang.Get(r, "Domain already assigned or in use. Check the assignment in the management of the nodes."))
 		}
 		if errors.Is(e, shops.ErrCapacity) {
-			return web.Invalid("node", "Nessun nodo disponibile con capacità, moduli e versione compatibili.")
+			return web.Invalid("node", lang.Get(r, "No node available with compatible capabilities, modules and versions."))
 		}
 		if e != nil {
-			return web.Invalid("domain", "Assegnazione non confermata. Verifica dominio, certificato, capacità e registro prima di riprovare.")
+			return web.Invalid("domain", lang.Get(r, "Unconfirmed assignment. Domain verification, certificate, capacity and registry before retrying."))
 		}
 		return web.JSON(result).WithHeader("Cache-Control", "no-store")
 	}
 	token, err := svc.Network.Enqueue(r, store, assistance, models.CurrentUser(r).ID)
 	switch {
 	case errors.Is(err, shops.ErrDomain):
-		return web.Invalid("domain", "Inserisci un dominio o sottodominio diverso dal centrale, senza protocollo, porta o percorso.")
+		return web.Invalid("domain", lang.Get(r, "Enter a domain or subdomain different from the central domain, without a protocol, port or path."))
 	case errors.Is(err, shops.ErrCapacity):
 		return web.Invalid("domain", shops.ErrCapacity.Error())
 	case errors.Is(err, shops.ErrBudget):
 		return web.Invalid("domain", shops.ErrBudget.Error())
 	case errors.Is(err, shops.ErrTaken):
-		return web.Invalid("domain", "Questo dominio è già assegnato o in preparazione.")
+		return web.Invalid("domain", lang.Get(r, "This domain is already assigned or in preparation."))
 	case err != nil:
-		return web.Invalid("domain", "Creazione non riuscita. Controlla la configurazione del database e dei media.")
+		return web.Invalid("domain", lang.Get(r, "Unsuccessful creation. Check database and media configuration."))
 	}
 	return web.JSON(map[string]string{"token": token}).WithStatus(http.StatusAccepted).WithHeader("Cache-Control", "no-store")
 }
@@ -303,7 +304,7 @@ func (Restarts) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err = n.Restart(r, input.Domain, input.Reference); err != nil {
-		return web.Invalid("domain", "Riavvio non riuscito. Consulta lo storico del negozio.")
+		return web.Invalid("domain", lang.Get(r, "Unsuccessful reboot. Consult the store history."))
 	}
 	n.Record(input.Domain, models.CurrentUser(r).ID, "Negozio riavviato", "")
 	return web.JSON(map[string]bool{"ok": true})
@@ -325,7 +326,7 @@ func (SetupAccess) Store(r *web.Request) *web.Response {
 	}
 	email, password, err := svc.Network.SetupAccess(r, input.Domain, input.Reference, input.Replace)
 	if err != nil {
-		return web.Invalid("domain", "Accesso iniziale non disponibile. Aggiorna la lista e verifica lo stato del negozio.")
+		return web.Invalid("domain", lang.Get(r, "Initial access not available. Update the list and check the status of the store."))
 	}
 	if password == "" {
 		return web.JSON(map[string]bool{"needsReplacement": true}).WithHeader("Cache-Control", "no-store")
@@ -359,24 +360,24 @@ func issueCode(r *web.Request, handover bool) *web.Response {
 	if input.SendInvite {
 		status, e := svc.Network.Invite(r, input.Domain, input.Reference, handover, models.CurrentUser(r).ID)
 		if e != nil {
-			return web.Invalid("domain", "Invito non disponibile. Aggiorna lo stato del negozio.")
+			return web.Invalid("domain", lang.Get(r, "Unavailable envoy. Update store status."))
 		}
 		return web.JSON(map[string]string{"invitation": status}).WithHeader("Cache-Control", "no-store")
 	}
 	if handover {
 		code, err := svc.Network.Handover(r, input.Domain, input.Reference)
 		if err != nil {
-			return web.Invalid("domain", "Consegna non disponibile. Aggiorna la lista e verifica lo stato del negozio.")
+			return web.Invalid("domain", lang.Get(r, "Upgrade the list and check the status of the store."))
 		}
 		svc.Network.Record(input.Domain, models.CurrentUser(r).ID, "Codice di consegna emesso", "")
 		return web.JSON(map[string]string{"code": code}).WithHeader("Cache-Control", "no-store")
 	}
 	code, err := svc.Network.Issue(r, input.Domain, input.Reference)
 	if errors.Is(err, adminsetup.ErrClosed) {
-		return web.Invalid("domain", "Il proprietario ha già completato la configurazione.")
+		return web.Invalid("domain", lang.Get(r, "The owner has already completed the configuration."))
 	}
 	if err != nil {
-		return web.Invalid("domain", "Impossibile generare il codice per questo negozio.")
+		return web.Invalid("domain", lang.Get(r, "Can't generate the code for this store."))
 	}
 	svc.Network.Record(input.Domain, models.CurrentUser(r).ID, "Codice di configurazione emesso", "")
 	return web.JSON(map[string]string{"code": code}).WithHeader("Cache-Control", "no-store")

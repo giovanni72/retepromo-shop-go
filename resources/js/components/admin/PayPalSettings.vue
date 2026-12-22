@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref, watch } from 'vue';
 import Alert from '../Alert.vue';
 import Button from '../Button.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     store: {
         url: string;
@@ -46,7 +51,7 @@ async function copyPaypal() {
         await navigator.clipboard.writeText(paypalURL.value);
         paypalNotice.value = 'URL copiato.';
     } catch {
-        paypalNotice.value = 'Seleziona e copia manualmente l’indirizzo.';
+        paypalNotice.value = tr('Select and copy the address manually.');
     }
 }
 
@@ -59,8 +64,9 @@ defineExpose({
     ready: paypalReady,
     credentials: computed(() => (needsPaypal.value ? paypal.value : undefined)),
     verified: () => {
-        paypalNotice.value =
-            'Credenziali e webhook verificati. Il beneficiario verrà controllato sull’ordine PayPal prima dell’incasso.';
+        paypalNotice.value = tr(
+            'Verified credentials and webhooks. The beneficiary will be checked on the PayPal order before the cashout.',
+        );
     },
 });
 </script>
@@ -69,30 +75,34 @@ defineExpose({
         <p class="font-semibold">PayPal</p>
         <Alert v-if="store.paypalPackageBlocked || store.paypalUnavailable" tone="error">{{
             store.paypalPackageBlocked
-                ? 'Pacchetto PayPal da verificare.'
-                : 'PayPal non operativo. Controlla pacchetto e credenziali.'
+                ? tr('PayPal package to check.')
+                : tr('PayPal does not operate. Check package and credentials.')
         }}</Alert>
         <p class="text-xs">
-            Usa un’app REST dedicata a questo negozio. In PayPal Developer registra il webhook con gli eventi di
-            approvazione, incasso e rimborso. Dopo l’attivazione abilita PayPal in Pagamenti.
+            {{
+                tr(
+                    'Use an REST app dedicated to this store. In PayPal Developer, you can register the webhook with the approval, cashout and refund events. After activation, you enable PayPal in Payments.',
+                )
+            }}
         </p>
         <div class="flex items-center gap-2">
             <code class="min-w-0 select-all break-all text-xs">{{ paypalURL }}</code
-            ><Button type="button" size="sm" variant="text" @click="copyPaypal">Copia</Button>
+            ><Button type="button" size="sm" variant="text" @click="copyPaypal">{{ tr('Copy') }}</Button>
         </div>
         <label v-if="store.paypalConfigured" class="flex items-center gap-2"
-            ><input v-model="rotatePaypal" type="checkbox" /> Aggiorna credenziali PayPal</label
+            ><input v-model="rotatePaypal" type="checkbox" /> {{ tr('Update PayPal Credentials') }}</label
         >
         <template v-if="needsPaypal">
             <label class="grid gap-1"
-                >Ambiente<select v-model="paypal.mode" class="form-field">
+                >{{ tr('Environment')
+                }}<select v-model="paypal.mode" class="form-field">
                     <option value="sandbox">Sandbox</option>
-                    <option value="live">Produzione</option>
+                    <option value="live">{{ tr('Production') }}</option>
                 </select></label
             >
-            <Alert v-if="paypal.mode === 'live' && !store.url.startsWith('https://')" tone="error"
-                >La produzione richiede HTTPS.</Alert
-            >
+            <Alert v-if="paypal.mode === 'live' && !store.url.startsWith('https://')" tone="error">{{
+                tr('Production requires HTTPS.')
+            }}</Alert>
             <label class="grid gap-1"
                 >Merchant ID<input
                     class="form-field"
@@ -110,7 +120,8 @@ defineExpose({
                     spellcheck="false"
             /></label>
             <label class="grid gap-1"
-                >Client Secret<input
+                >{{ tr('Secret client')
+                }}<input
                     type="password"
                     class="form-field"
                     v-model.trim="paypal.secret"
@@ -126,14 +137,14 @@ defineExpose({
                     spellcheck="false"
             /></label>
         </template>
-        <p class="text-xs">Per la verifica inserisci la password del proprietario in fondo al modulo.</p>
+        <p class="text-xs">{{ tr("For verification, enter the owner's password at the bottom of the module.") }}</p>
         <Button
             type="button"
             size="sm"
             variant="text"
             :disabled="busy || !paypalReady || !canVerify"
             @click="$emit('verify')"
-            >Verifica connessione</Button
+            >{{ tr('Verify connection') }}</Button
         >
         <p v-if="paypalNotice" class="text-xs" role="status">{{ paypalNotice }}</p>
     </div>

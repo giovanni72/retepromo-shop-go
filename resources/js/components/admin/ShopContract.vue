@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { logLine } from '../../composables/shopConsole';
@@ -10,6 +13,8 @@ import { money } from '../../types/subscription';
 import type { Contract } from '../../composables/shopProvisioning';
 import Button from '../Button.vue';
 import FormCheckbox from '../FormCheckbox.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store: Store; available: string[]; labels: Record<string, string>; plans: string[] }>();
 const form = ref({ ...props.store.contract, included: [...(props.store.contract.included ?? [])] });
 const password = ref('');
@@ -111,7 +116,7 @@ async function save(event: SubmitEvent) {
     } catch (e) {
         retry.value = false;
         void usage.value?.refresh();
-        error.value = e instanceof Error ? e.message : 'Salvataggio non riuscito.';
+        error.value = e instanceof Error ? e.message : tr('Rescue failed.');
         logLine('error', props.store.domain + ': ' + error.value);
     } finally {
         password.value = '';
@@ -126,18 +131,22 @@ async function save(event: SubmitEvent) {
             {{ store.contract.ends }}
         </p>
         <p class="text-xs text-zinc-600">
-            <span v-if="store.createdAt">Creato il {{ new Date(store.createdAt).toLocaleDateString('it-IT') }}</span>
+            <span v-if="store.createdAt"
+                >{{ tr('Created on') }} {{ new Date(store.createdAt).toLocaleDateString('it-IT') }}</span
+            >
             <span v-if="store.deliveredAt"
-                >· Fine allestimento rilevata il {{ new Date(store.deliveredAt).toLocaleDateString('it-IT') }}</span
+                >{{ tr('· End display detected the') }}
+                {{ new Date(store.deliveredAt).toLocaleDateString('it-IT') }}</span
             >
         </p>
         <div v-if="sub" class="rounded-lg bg-zinc-50 p-3">
             <strong
-                >Revisione {{ sub.offer.revision }} · Canone contrattuale {{ money(sub.quote.totalCents) }} /
+                >{{ tr('Revision') }} {{ sub.offer.revision }} {{ tr('· Contractual Fee') }}
+                {{ money(sub.quote.totalCents) }} /
                 {{ sub.offer.selection.period === 'annual' ? 'anno' : 'mese' }}</strong
             >
             <p>
-                Importi previsti, incassi non rilevati. Rinnovo ·
+                {{ tr('Expected amounts, undetected cash. Renewal ·') }}
                 {{ money(sub.paidPeriods >= sub.quote.promoPeriods ? sub.quote.renewalCents : sub.quote.totalCents) }}
             </p>
             <p>
@@ -146,61 +155,63 @@ async function save(event: SubmitEvent) {
             </p>
             <p>{{ sub.offer.support }} · {{ sub.offer.reason }}</p>
         </div>
-        <p v-else-if="store.contract.version">Personalizzato esistente · prezzo non registrato</p>
+        <p v-else-if="store.contract.version">{{ tr('Custom existing · unregistered price') }}</p>
         <p
             v-for="id in store.modules.filter((id) => id === 'stripe' || id === 'payment-paypal')"
             :key="id"
             class="text-xs"
         >
-            {{ labels[id] }} · incluso ·
+            {{ labels[id] }} {{ tr('· included ·') }}
             {{
                 !(id === 'stripe' ? store.stripeConfigured : store.paypalConfigured)
-                    ? 'credenziali da configurare'
+                    ? tr('credentials to configure')
                     : (
                             id === 'stripe'
                                 ? store.stripeUnavailable || store.stripePackageBlocked
                                 : store.paypalUnavailable || store.paypalPackageBlocked
                         )
-                      ? 'servizio indisponibile'
-                      : 'credenziali configurate'
+                      ? tr('service indisposable')
+                      : tr('configured credentials')
             }}
         </p>
         <details @toggle="($event.target as HTMLDetailsElement).open && history()">
-            <summary class="cursor-pointer">Storico contratto</summary>
+            <summary class="cursor-pointer">{{ tr('Historical contract') }}</summary>
             <p v-for="r in records" :key="r.at">
                 {{ new Date(r.at).toLocaleString('it-IT') }} · {{ r.contract.plan }} ·
                 {{
-                    r.contract.subscription ? money(r.contract.subscription.quote.totalCents) : 'Prezzo non registrato'
+                    r.contract.subscription
+                        ? money(r.contract.subscription.quote.totalCents)
+                        : tr('Price not registered')
                 }}
-                · {{ r.contract.ends }} {{ r.contract.pending ? 'Cambio programmato' : '' }}
+                · {{ r.contract.ends }} {{ r.contract.pending ? tr('Programmed change') : '' }}
             </p>
         </details>
         <form @submit.prevent="save">
             <fieldset :disabled="busy" class="grid gap-3 md:grid-cols-3">
                 <div v-if="recovery" class="col-span-full space-y-2 rounded-lg bg-amber-50 p-3">
                     <strong
-                        >Da riallineare · {{ recovery.target.plan }} ·
+                        >{{ tr('To be reallined ·') }} {{ recovery.target.plan }} ·
                         {{ money(recovery.target.subscription!.quote.totalCents) }}</strong
                     >
                     <p v-if="recovery.step === 'registered'">
-                        Contratto registrato. Verifica finale dei processi da completare.
+                        {{ tr('Registered contract. Final verification of the processes to be completed.') }}
                     </p>
                     <p v-else>
                         {{
                             recovery.step === 'prepared'
-                                ? 'Configurazione verificata, salvataggio interrotto.'
-                                : 'Verifica di moduli e lavori in corso da ripetere.'
+                                ? tr('Verified configuration, interrupted rescue.')
+                                : tr('Verification of modules and works in progress to be repeated.')
                         }}
-                        Il contratto precedente resta attivo.
+                        {{ tr('The previous contract remains active.') }}
                     </p>
                     <p>
-                        Moduli richiesti ·
+                        {{ tr('Required modules ·') }}
                         {{ recovery.target.included?.map((id) => labels[id]).join(' · ') || 'Nessuno' }}
                     </p>
-                    <label><FormCheckbox v-model="retry" /> Riprendi lo stesso intervento</label>
+                    <label><FormCheckbox v-model="retry" /> {{ tr('Recognize the same intervention') }}</label>
                 </div>
                 <p v-if="pending" class="col-span-full">
-                    Cambio programmato dal {{ pending.starts }} · {{ pending.plan }} ·
+                    {{ tr('Change programmed by') }} {{ pending.starts }} · {{ pending.plan }} ·
                     {{ money(pending.subscription!.quote.totalCents) }}
                 </p>
                 <template v-else-if="!retry">
@@ -212,26 +223,27 @@ async function save(event: SubmitEvent) {
                         :starts="nextStart"
                     />
                     <label v-if="planned && store.contract.ends" class="col-span-full"
-                        ><FormCheckbox v-model="schedule" /> Applica al rinnovo, dal giorno successivo alla
-                        scadenza</label
+                        ><FormCheckbox v-model="schedule" />
+                        {{ tr('Apply to renewal, from the day after expiry') }}</label
                     >
                 </template>
                 <template v-if="!retry && !pending && (!sub || planned)">
                     <label
-                        >Cliente o ragione sociale<input
-                            v-model.trim="form.customer"
-                            maxlength="160"
-                            class="form-field"
-                            required
+                        >{{ tr('Customer or social reason')
+                        }}<input v-model.trim="form.customer" maxlength="160" class="form-field" required
                     /></label>
-                    <label>Codice cliente<input v-model.trim="form.code" maxlength="160" class="form-field" /></label>
                     <label
-                        >Email commerciale<input v-model.trim="form.contact" type="email" required class="form-field"
+                        >{{ tr('Client code') }}<input v-model.trim="form.code" maxlength="160" class="form-field"
+                    /></label>
+                    <label
+                        >{{ tr('Email commercial')
+                        }}<input v-model.trim="form.contact" type="email" required class="form-field"
                     /></label>
                 </template>
                 <template v-if="!retry && !pending && !planned && !sub">
                     <label
-                        >Piano<input
+                        >{{ tr('Plan')
+                        }}<input
                             v-model.trim="form.plan"
                             :list="'plans-' + store.reference"
                             maxlength="160"
@@ -242,38 +254,39 @@ async function save(event: SubmitEvent) {
                         <option v-for="name in new Set(plans)" :key="name" :value="name" />
                     </datalist>
                     <label
-                        >Attivazione<input
-                            v-model="form.starts"
-                            type="date"
-                            required
-                            :readonly="renew"
-                            class="form-field"
+                        >{{ tr('Activation')
+                        }}<input v-model="form.starts" type="date" required :readonly="renew" class="form-field"
                     /></label>
                     <label
-                        >Scadenza inclusa<input
+                        >{{ tr('Expiry included')
+                        }}<input
                             v-model="form.ends"
                             type="date"
                             :required="form.trial || renew"
                             :min="form.starts"
                             class="form-field"
                     /></label>
-                    <label><FormCheckbox v-model="form.trial" /> Periodo di prova</label>
+                    <label><FormCheckbox v-model="form.trial" /> {{ tr('Test period') }}</label>
                     <label v-if="store.contract.ends"
-                        ><FormCheckbox v-model="renew" @change="form.starts = store.contract.starts" /> Registra rinnovo
-                        con nuova scadenza</label
+                        ><FormCheckbox v-model="renew" @change="form.starts = store.contract.starts" />
+                        {{ tr('Register renewal with new expiration') }}</label
                     >
                     <div class="col-span-full flex flex-wrap gap-3">
-                        <span>Moduli inclusi nel piano</span>
+                        <span>{{ tr('Modules included in the plan') }}</span>
                         <label v-for="(label, id) in labels" :key="id"
                             ><FormCheckbox v-model="form.included" :value="id" /> {{ label }}</label
                         >
                     </div>
                     <p class="col-span-full text-xs">
-                        Assegnazione tecnica dei moduli e sospensione restano manuali. Le scadenze sono calcolate in
-                        UTC.
+                        {{
+                            tr(
+                                'Technical assignment of modules and suspension remain manual. Deadlines are calculated in UTC.',
+                            )
+                        }}
                     </p>
                     <label
-                        >Quota media in MiB (0 senza limite)<input
+                        >{{ tr('Average quota in MiB (0 without limit)')
+                        }}<input
                             v-model.number="form.quotaMiB"
                             type="number"
                             min="0"
@@ -292,22 +305,33 @@ async function save(event: SubmitEvent) {
                     :proposed="proposed"
                 />
                 <p class="col-span-full text-xs">
-                    Le soglie informative segnalano il consumo senza bloccare le operazioni. Quelle bloccanti
-                    impediscono solo gli incrementi. Immagini condivise escluse dalla quota privata.
+                    {{
+                        tr(
+                            'Information thresholds report consumption without blocking operations. Those blockers prevent only increments. Shared images excluded from private share.',
+                        )
+                    }}
                 </p>
                 <label
                     v-if="retry || planned || due || (!pending && !sub)"
                     class="col-span-full flex items-start gap-2"
                 >
-                    <FormCheckbox v-model="confirmExcess" /> Confermo la riduzione anche se il consumo supera il nuovo
-                    limite. Conserva i dati e blocca solo gli incrementi fino al rientro.
+                    <FormCheckbox v-model="confirmExcess" />
+                    {{
+                        tr(
+                            'I confirm the reduction even if the consumption exceeds the new limit. Keep the data and block only the increments until the return.',
+                        )
+                    }}
                 </label>
                 <p v-if="schedule && planned" class="col-span-full text-xs">
-                    Alla decorrenza il centrale verifica di nuovo i consumi. Senza conferma il cambio resta in attesa se
-                    la nuova quota è insufficiente.
+                    {{
+                        tr(
+                            'At the beginning, the central panel checks again the consumption. Without confirming the change, it remains waiting if the new share is insufficient.',
+                        )
+                    }}
                 </p>
                 <label
-                    >Password centrale<input
+                    >{{ tr('Central admin password')
+                    }}<input
                         v-model="password"
                         class="form-field"
                         type="password"
@@ -317,31 +341,31 @@ async function save(event: SubmitEvent) {
                 <div class="col-span-full">
                     <Button type="submit">{{
                         retry
-                            ? 'Riprendi cambio'
+                            ? tr('Resume change')
                             : pending
                               ? due
-                                  ? 'Riprova il cambio in attesa'
-                                  : 'Annulla cambio programmato'
+                                  ? tr('Try again the gearbox')
+                                  : tr('Cancel change programmed')
                               : planned
                                 ? schedule
-                                    ? 'Programma cambio'
-                                    : 'Assegna piano'
+                                    ? tr('Exchange programme')
+                                    : tr('Assign plan')
                                 : sub
-                                  ? 'Rinnova alle condizioni attuali'
+                                  ? tr('Renewal under current conditions')
                                   : renew
-                                    ? 'Registra rinnovo'
-                                    : 'Salva scheda'
+                                    ? tr('Renewal')
+                                    : tr('Save tab')
                     }}</Button>
-                    <Button v-if="due" type="submit" value="cancel" variant="secondary" class="ml-2"
-                        >Annulla cambio in attesa</Button
-                    >
+                    <Button v-if="due" type="submit" value="cancel" variant="secondary" class="ml-2">{{
+                        tr('Cancel change on hold')
+                    }}</Button>
                     <Button
                         v-if="recovery && recovery.step !== 'registered' && !pending"
                         type="submit"
                         value="discard"
                         variant="secondary"
                         class="ml-2"
-                        >Abbandona intervento</Button
+                        >{{ tr('Abandoned intervention') }}</Button
                     >
                 </div>
             </fieldset>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -16,6 +19,7 @@ import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { choiceOptions, type CatalogReferences } from '../../../types/catalog';
 import { previewUrl } from '../../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Kind = 'categories' | 'brands';
 type Entry = {
     id: number;
@@ -34,8 +38,8 @@ const kind = ref<Kind>(can('categories.write') ? 'categories' : 'brands');
 const selected = ref<number>();
 const logoPicker = ref(false);
 const choices = [
-    { value: 'categories', label: 'Categoria' },
-    { value: 'brands', label: 'Marchio' },
+    { value: 'categories', label: tr('Category') },
+    { value: 'brands', label: tr('Brand') },
 ] as const;
 const kinds = computed(() => choices.filter(({ value }) => can(value + '.read')));
 const writable = computed(() => choices.filter(({ value }) => can(value + '.write')));
@@ -104,17 +108,17 @@ function parents() {
 </script>
 
 <template>
-    <Head title="Categorie, marchi e IVA" />
+    <Head :title="tr('Categories, brands and VAT')" />
     <PageHeader
-        title="Categorie, marchi e IVA"
-        description="Riepilogo delle voci di riferimento del catalogo e delle classi IVA collegate."
+        :title="tr('Categories, brands and VAT')"
+        :description="tr('Summary of the reference items of the catalogue and the related VAT classes.')"
     >
         <template #actions>
             <ButtonLink
                 v-if="$page.props.koalaEnabled && writable.length"
                 href="/admin/catalog/references/import/koala"
                 variant="secondary"
-                >Importa da Koala</ButtonLink
+                >{{ tr('Import from Koala') }}</ButtonLink
             >
         </template>
     </PageHeader>
@@ -123,10 +127,10 @@ function parents() {
             <Card
                 v-for="group in kinds"
                 :key="group.value"
-                :title="group.value === 'categories' ? 'Categorie' : 'Marchi'"
+                :title="group.value === 'categories' ? tr('Categories') : tr('Brands')"
                 icon="box"
             >
-                <p v-if="!entries[group.value as Kind].length" class="text-sm text-zinc-600">Nessuna voce.</p>
+                <p v-if="!entries[group.value as Kind].length" class="text-sm text-zinc-600">{{ tr('No entries.') }}</p>
                 <ul v-else class="divide-y divide-zinc-100 text-sm">
                     <li
                         v-for="entry in entries[group.value as Kind]"
@@ -143,24 +147,24 @@ function parents() {
                             />
                             <span
                                 >{{ entry.name
-                                }}<span v-if="!entry.active" class="text-zinc-500"> · Disattivata</span></span
+                                }}<span v-if="!entry.active" class="text-zinc-500"> {{ tr('· Disabled') }}</span></span
                             >
                         </div>
                         <p
                             v-if="group.value === 'categories' && entry.parent_id"
                             class="order-last w-full text-xs text-zinc-600"
                         >
-                            Sottocategoria di {{ categoryNames.get(entry.parent_id) }}
+                            {{ tr('Subcategory of') }} {{ categoryNames.get(entry.parent_id) }}
                         </p>
                         <div v-if="can(group.value + '.write')" class="flex gap-2">
-                            <Button size="sm" variant="secondary" @click="edit(group.value as Kind, entry)"
-                                >Modifica</Button
-                            >
+                            <Button size="sm" variant="secondary" @click="edit(group.value as Kind, entry)">{{
+                                tr('Edit')
+                            }}</Button>
                             <Button
                                 variant="danger-text"
                                 :disabled="removal.processing"
                                 @click="remove(group.value as Kind, entry)"
-                                >Elimina</Button
+                                >{{ tr('Delete') }}</Button
                             >
                         </div>
                     </li>
@@ -169,22 +173,27 @@ function parents() {
             <Alert v-if="removal.errors.reference" class="sm:col-span-2" tone="error">
                 {{ removal.errors.reference }}
             </Alert>
-            <Card v-if="can('taxes.read')" title="Classi fiscali" icon="tag" class="sm:col-span-2">
+            <Card v-if="can('taxes.read')" :title="tr('Tax classes')" icon="tag" class="sm:col-span-2">
                 <template #actions>
-                    <Link href="/admin/catalog/taxes" class="text-sm font-semibold text-mare-800 hover:underline"
-                        >Gestisci fiscalità</Link
-                    >
+                    <Link href="/admin/catalog/taxes" class="text-sm font-semibold text-mare-800 hover:underline">{{
+                        tr('Tax management')
+                    }}</Link>
                 </template>
                 <ul class="divide-y divide-zinc-100 text-sm">
                     <li v-for="choice in references.taxClasses" :key="choice.id" class="py-2">{{ choice.name }}</li>
                 </ul>
             </Card>
         </div>
-        <Card v-if="writable.length" :title="selected ? 'Modifica voce' : 'Nuova voce'" icon="box" class="self-start">
+        <Card
+            v-if="writable.length"
+            :title="selected ? tr('Edit entry') : tr('New entry')"
+            icon="box"
+            class="self-start"
+        >
             <form class="flex flex-col gap-4" @submit.prevent="save">
                 <FormSelect
                     id="kind"
-                    label="Tipo"
+                    :label="tr('Type')"
                     :model-value="kind"
                     :options="[...writable]"
                     :disabled="Boolean(selected)"
@@ -193,7 +202,7 @@ function parents() {
                 <ModelInput
                     v-model="form.name"
                     id="name"
-                    label="Nome"
+                    :label="tr('Name')"
                     maxlength="120"
                     :error="form.errors.name"
                     required
@@ -202,13 +211,13 @@ function parents() {
                     v-model="form.slug"
                     id="slug"
                     label="Slug"
-                    hint="Se vuoto viene generato dal nome."
+                    :hint="tr('If empty is generated by the name.')"
                     maxlength="160"
                     :error="form.errors.slug"
                 />
                 <FormTextarea
                     id="description"
-                    label="Descrizione"
+                    :label="tr('Description')"
                     :error="form.errors.description"
                     v-model="form.description"
                     rows="3"
@@ -217,7 +226,7 @@ function parents() {
                 <FormSelect
                     v-if="kind === 'categories'"
                     id="parent_id"
-                    label="Categoria superiore"
+                    :label="tr('Upper category')"
                     :model-value="String(form.parent_id ?? '')"
                     :options="parents()"
                     :error="form.errors.parent_id"
@@ -228,7 +237,7 @@ function parents() {
                         v-if="!form.logo_key.startsWith('media:')"
                         v-model="form.logo_key"
                         id="logo_key"
-                        label="Indirizzo del logo"
+                        :label="tr('Address of the logo')"
                         maxlength="2048"
                         :error="form.errors.logo_key"
                     />
@@ -239,18 +248,18 @@ function parents() {
                             alt=""
                             class="size-10 object-contain"
                         />
-                        <span>Logo dalla libreria</span>
+                        <span>{{ tr('Logo from the library') }}</span>
                     </div>
                     <Alert v-if="form.logo_key.startsWith('media:') && form.errors.logo_key" tone="error">
                         {{ form.errors.logo_key }}
                     </Alert>
                     <div class="flex flex-wrap gap-2">
-                        <Button v-if="can('media.read')" size="sm" variant="secondary" @click="logoPicker = true"
-                            >Scegli dalla libreria</Button
-                        >
-                        <Button v-if="form.logo_key" size="sm" variant="secondary" @click="form.logo_key = ''"
-                            >Rimuovi logo</Button
-                        >
+                        <Button v-if="can('media.read')" size="sm" variant="secondary" @click="logoPicker = true">{{
+                            tr('Choose from the library')
+                        }}</Button>
+                        <Button v-if="form.logo_key" size="sm" variant="secondary" @click="form.logo_key = ''">{{
+                            tr('Remove logo')
+                        }}</Button>
                     </div>
                     <MediaPicker
                         v-if="logoPicker"
@@ -266,18 +275,18 @@ function parents() {
                     :open="!!form.english.name || !!form.errors['english.name'] || !!form.errors['english.description']"
                     class="rounded-lg border border-zinc-200 p-3"
                 >
-                    <summary class="cursor-pointer text-sm font-semibold">Versione inglese</summary>
+                    <summary class="cursor-pointer text-sm font-semibold">{{ tr('English version') }}</summary>
                     <div class="mt-3 grid gap-3">
                         <ModelInput
                             id="reference-name-en"
                             v-model="form.english.name"
-                            label="Nome inglese"
+                            :label="tr('English name')"
                             maxlength="120"
                             :error="form.errors['english.name']"
                         />
                         <FormTextarea
                             id="reference-description-en"
-                            label="Descrizione inglese"
+                            :label="tr('English Description')"
                             :error="form.errors['english.description']"
                             v-model="form.english.description"
                             maxlength="4000"
@@ -288,17 +297,19 @@ function parents() {
                 <ModelInput
                     v-model="form.sort_order"
                     id="sort_order"
-                    label="Ordinamento"
+                    :label="tr('Order')"
                     min="0"
                     max="999999"
                     type="number"
                     :error="form.errors.sort_order"
                     required
                 />
-                <label class="flex items-center gap-2 text-sm"><FormCheckbox v-model="form.active" /> Attiva</label>
+                <label class="flex items-center gap-2 text-sm"
+                    ><FormCheckbox v-model="form.active" /> {{ tr('Enable') }}</label
+                >
                 <div class="flex flex-wrap gap-2">
-                    <Button type="submit" :disabled="form.processing">Salva voce</Button>
-                    <Button v-if="selected" variant="secondary" @click="edit(kind)">Annulla</Button>
+                    <Button type="submit" :disabled="form.processing">{{ tr('Save entry') }}</Button>
+                    <Button v-if="selected" variant="secondary" @click="edit(kind)">{{ tr('Cancel') }}</Button>
                 </div>
             </form>
         </Card>

@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	p "app/internal/configprotocol"
@@ -227,10 +228,10 @@ func (d Directory) save(r *web.Request, id int64) *web.Response {
 		return updateCodeLinks(ctx, id, input.Changes)
 	})
 	if db.FailureOf(err) == db.ForeignKeyViolation {
-		return web.Invalid("changes", "Seleziona posizioni e tecniche esistenti.")
+		return web.Invalid("changes", lang.Get(r, "Select existing positions and techniques."))
 	}
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("entry", "Esiste già una voce con questo nome, codice o soglia.")
+		return web.Invalid("entry", lang.Get(r, "There is already an entry with this name, code or threshold."))
 	}
 	if err != nil {
 		return web.Fail(err)

@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	p "app/internal/configprotocol"
@@ -106,7 +107,7 @@ func UpdateProduct(r *web.Request) *web.Response {
 		return err
 	})
 	if errors.Is(err, customization.ErrInvalidAssignment) || db.IsUniqueViolation(err) || db.FailureOf(err) == db.ForeignKeyViolation {
-		return web.Invalid("code_id", "Verifica il codice e le combinazioni escluse per il prodotto.")
+		return web.Invalid("code_id", lang.Get(r, "Check the code and combinations excluded for the product."))
 	}
 	if err != nil {
 		return web.Fail(err)

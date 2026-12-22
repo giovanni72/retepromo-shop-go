@@ -3,6 +3,7 @@ package paymentconnections
 import (
 	"context"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/internal/shopmodules"
@@ -64,13 +65,13 @@ func Store(r *web.Request) *web.Response {
 }
 func activate(r *web.Request, in proposal) error {
 	if in.Provider != shopmodules.Stripe && in.Provider != shopmodules.PayPal {
-		return catalog.Invalid("provider", "Provider non disponibile.")
+		return catalog.Invalid("provider", lang.Get(r, "Provider not available."))
 	}
 	var gateway *shopmodules.PaymentClient
 	if *in.Active {
 		gateway, _ = checkout.OnlineGateway(r, in.Provider).(*shopmodules.PaymentClient)
 		if gateway == nil || gateway.Verify(r, in.Webhook) != nil {
-			return catalog.Invalid("provider", "Verifica il collegamento e il pacchetto del provider.")
+			return catalog.Invalid("provider", lang.Get(r, "Check the provider's connection and package."))
 		}
 		if err := checkout.RegisterPaymentMethods(r); err != nil {
 			return err
@@ -82,7 +83,7 @@ func activate(r *web.Request, in proposal) error {
 			return err
 		}
 		if !role.Owner() {
-			return catalog.Invalid("provider", "Operazione riservata al proprietario.")
+			return catalog.Invalid("provider", lang.Get(r, "Operation reserved to the owner."))
 		}
 		settings, err := fiscal.Lock(ctx)
 		if err != nil {
@@ -94,7 +95,7 @@ func activate(r *web.Request, in proposal) error {
 			return err
 		}
 		if *in.Active && (!gateway.SupportsCurrency(settings.Currency) || method.FeeValue != 0 && (in.Provider == shopmodules.PayPal || method.Class(settings) == nil)) {
-			return catalog.Invalid("provider", "Verifica valuta e commissioni del metodo.")
+			return catalog.Invalid("provider", lang.Get(r, "Check currency and commissions of the method."))
 		}
 		if *in.Active {
 			if class := method.Class(settings); class != nil {
@@ -103,7 +104,7 @@ func activate(r *web.Request, in proposal) error {
 					return e
 				}
 				if !valid {
-					return catalog.Invalid("provider", "Controlla la classe IVA.")
+					return catalog.Invalid("provider", lang.Get(r, "Check the VAT class."))
 				}
 			}
 		}

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Form, Head } from '@inertiajs/vue3';
 import PageHeader from '../../components/PageHeader.vue';
 import { ref, watch } from 'vue';
@@ -10,6 +13,7 @@ import CatalogPager from '../../components/catalog/CatalogPager.vue';
 import { useRegionalDate } from '../../composables/regionalDate';
 import type { Page } from '../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Operation = {
     support?: { central_id: number; shop: string; session: string };
     role_change?: {
@@ -40,12 +44,12 @@ watch(
     (value) => (area.value = value),
 );
 const areas = [
-    { value: '', label: 'Tutte le aree' },
-    { value: 'orders', label: 'Ordini' },
-    { value: 'catalog', label: 'Catalogo' },
-    { value: 'pages', label: 'Contenuti' },
-    { value: 'settings', label: 'Impostazioni' },
-    { value: 'access', label: 'Accessi' },
+    { value: '', label: tr('All areas') },
+    { value: 'orders', label: tr('Orders') },
+    { value: 'catalog', label: tr('Catalogue') },
+    { value: 'pages', label: tr('Content [2]') },
+    { value: 'settings', label: tr('Settings') },
+    { value: 'access', label: tr('Access') },
 ];
 const accessEvents: Record<string, string> = {
     customer_assistance_start: 'Assistenza cliente avviata',
@@ -101,16 +105,16 @@ const resources: Record<string, string> = {
 
 <template>
     <Head :title="title" />
-    <PageHeader :title="title" description="Modifiche eseguite dagli amministratori, filtrabili per area." />
+    <PageHeader :title="title" :description="tr('Changes made by administrators, filterable by area.')" />
     <Card>
         <Form action="/admin/operations" method="get" class="flex flex-wrap items-end gap-3" v-slot="{ processing }">
             <FormSelect id="operations-area" v-model="area" name="area" label="Area" :options="areas" />
-            <Button type="submit" :disabled="processing">Filtra</Button>
+            <Button type="submit" :disabled="processing">{{ tr('Filter') }}</Button>
         </Form>
     </Card>
-    <Card title="Operazioni registrate" icon="list">
-        <p v-if="!events.data.length" class="text-sm text-zinc-600">Nessuna operazione per questa selezione.</p>
-        <ol v-else class="divide-y divide-zinc-100" aria-label="Operazioni registrate">
+    <Card :title="tr('Recorded operations')" icon="list">
+        <p v-if="!events.data.length" class="text-sm text-zinc-600">{{ tr('No operation for this selection.') }}</p>
+        <ol v-else class="divide-y divide-zinc-100" :aria-label="tr('Recorded operations')">
             <li
                 v-for="event in events.data"
                 :key="event.id"
@@ -127,18 +131,19 @@ const resources: Record<string, string> = {
                     </p>
                     <p class="mt-1 text-zinc-600">
                         <template v-if="event.resource.startsWith('customer_assistance_')">
-                            Cliente #{{ event.resource_key }} · Amministratore #{{ event.administrator_id }}
+                            {{ tr('Customer #') }}{{ event.resource_key }} {{ tr('- Administrator #')
+                            }}{{ event.administrator_id }}
                         </template>
                         <template v-else-if="accessEvents[event.resource]"
-                            >Account amministratore #{{ event.resource_key }}</template
+                            >{{ tr('Administrator account #') }}{{ event.resource_key }}</template
                         >
                         <template v-else>{{
-                            event.administrator_id ? 'Amministratore #' + event.administrator_id : 'Sistema'
+                            event.administrator_id ? 'Amministratore #' + event.administrator_id : tr('System')
                         }}</template>
                     </p>
                     <p v-if="event.support" class="text-sm">
-                        Assistenza centrale #{{ event.support.central_id }} · Negozio {{ event.support.shop }} ·
-                        Sessione {{ event.support.session }}
+                        {{ tr('Central assistance #') }}{{ event.support.central_id }} {{ tr('· Shop') }}
+                        {{ event.support.shop }} {{ tr('· Session') }} {{ event.support.session }}
                     </p>
                     <div v-if="event.role_change" class="mt-1 text-sm">
                         <template v-if="event.resource === 'admin_roles'">
@@ -152,15 +157,16 @@ const resources: Record<string, string> = {
                                 >{{ event.role_change.name }} · {{ event.role_change.assigned }} account
                             </p>
                             <p v-if="event.role_change.added?.length">
-                                Aggiunti · {{ event.role_change.added.join(', ') }}
+                                {{ tr('Additions ·') }} {{ event.role_change.added.join(', ') }}
                             </p>
                             <p v-if="event.role_change.removed?.length">
-                                Rimossi · {{ event.role_change.removed.join(', ') }}
+                                {{ tr('Removed ·') }} {{ event.role_change.removed.join(', ') }}
                             </p>
                         </template>
                         <p v-else>
-                            Ruolo {{ event.role_change.before ?? '—' }} → {{ event.role_change.after ?? '—' }} ·
-                            {{ event.role_change.active ? 'Attivo' : 'Disattivato' }}
+                            {{ tr('Role') }} {{ event.role_change.before ?? '—' }} →
+                            {{ event.role_change.after ?? '—' }} ·
+                            {{ event.role_change.active ? tr('Active') : tr('Inactive') }}
                         </p>
                     </div>
                 </div>
@@ -169,6 +175,6 @@ const resources: Record<string, string> = {
                 </p>
             </li>
         </ol>
-        <CatalogPager :page="events" label="Pagine del registro operazioni" />
+        <CatalogPager :page="events" :label="tr('Operations log pages')" />
     </Card>
 </template>

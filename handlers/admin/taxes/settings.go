@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/catalog"
@@ -37,19 +38,19 @@ func updateSettings(r *web.Request, dedicated bool) *web.Response {
 
 func ApplyPreferences(ctx context.Context, current fiscal.Settings, input PreferencesInput) error {
 	if input.Country != "" && !fiscal.ValidCountry(input.Country) {
-		return catalog.Invalid("country", "Scegli un paese esistente.")
+		return catalog.Invalid("country", lang.Get(ctx, "Choose an existing country."))
 	}
 	if input.PriceMode != fiscal.Inclusive && input.PriceMode != fiscal.Exclusive {
-		return catalog.Invalid("price_mode", "Scegli come sono espressi i prezzi.")
+		return catalog.Invalid("price_mode", lang.Get(ctx, "Choose how prices are expressed."))
 	}
 	if input.PriceDisplay == "" {
 		input.PriceDisplay = current.PriceDisplay
 	}
 	if input.PriceDisplay != fiscal.Inclusive && input.PriceDisplay != fiscal.Exclusive && input.PriceDisplay != "both" {
-		return catalog.Invalid("price_display", "Scegli come mostrare i prezzi nel negozio.")
+		return catalog.Invalid("price_display", lang.Get(ctx, "Choose how to show prices in the store."))
 	}
 	if input.Currency != "" && !fiscal.ValidCurrency(input.Currency) {
-		return catalog.Invalid("currency", "Scegli una valuta disponibile.")
+		return catalog.Invalid("currency", lang.Get(ctx, "Choose a currency available."))
 	}
 	if err := current.CheckCurrency(input.ExpectedCurrency); err != nil {
 		return err
@@ -63,7 +64,7 @@ func ApplyPreferences(ctx context.Context, current fiscal.Settings, input Prefer
 			return err
 		}
 		if locked {
-			return catalog.Invalid("currency", "La valuta è vincolata da prodotti, ordini o importi già salvati.")
+			return catalog.Invalid("currency", lang.Get(ctx, "The currency is bound by products, orders or amounts already saved."))
 		}
 	}
 	if current.PriceMode != input.PriceMode {
@@ -72,7 +73,7 @@ func ApplyPreferences(ctx context.Context, current fiscal.Settings, input Prefer
 			return err
 		}
 		if locked {
-			return catalog.Invalid("price_mode", "Il cambio di modalità richiede una conversione dei prezzi di catalogo o di stampa già salvati.")
+			return catalog.Invalid("price_mode", lang.Get(ctx, "The change of mode requires a conversion of the catalog or print prices already saved."))
 		}
 	}
 	if input.DefaultClassID != nil {
@@ -94,7 +95,7 @@ func StoreRule(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !fiscal.ValidCountry(input.Country) {
-		return web.Invalid("country", "Scegli un paese esistente.")
+		return web.Invalid("country", lang.Get(r, "Choose an existing country."))
 	}
 	return write(r, input.FiscalRevision, func(ctx context.Context, _ fiscal.Settings) error {
 		if err := requireActive(ctx, fiscal.Classes, input.ClassID, "class_id"); err != nil {

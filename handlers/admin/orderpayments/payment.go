@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -20,7 +21,7 @@ func Update(r *web.Request) *web.Response {
 	if err := checkout.RecheckOnlinePayment(r, id); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Verifica del pagamento aggiornata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Verification of updated payment."))
 	return web.RedirectRoute("orders.show", "order", id)
 }
 
@@ -41,13 +42,13 @@ func RecoverSession(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Revision == nil {
-		return web.Invalid("status_revision", "Ricarica l’ordine per proseguire.")
+		return web.Invalid("status_revision", lang.Get(r, "Reload your order to continue."))
 	}
 	recovery := checkout.OnlineSessionRecovery{OrderID: orderID, AttemptID: attemptID, Revision: *input.Revision, SessionID: input.SessionID}
 	if err := recovery.Apply(r, models.CurrentUser(r)); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Sessione del provider collegata al tentativo.")
+	inertia.Flash(r, "toast", lang.Get(r, "Session of the provider connected to the attempt."))
 	return web.RedirectRoute("orders.show", "order", orderID)
 }
 
@@ -75,10 +76,10 @@ func storeAction(r *web.Request, action func(context.Context, int64, int64, int6
 	var invalid validation.Errors
 	catalog.CheckText(&invalid, "reason", input.Reason, 1000, true, true)
 	if !input.Confirm {
-		invalid.Add("confirm", "Conferma l’operazione sul pagamento.")
+		invalid.Add("confirm", lang.Get(r, "Confirm the payment transaction."))
 	}
 	if input.Revision == nil {
-		invalid.Add("status_revision", "Ricarica l’ordine per proseguire.")
+		invalid.Add("status_revision", lang.Get(r, "Reload your order to continue."))
 	}
 	if len(invalid) > 0 {
 		return web.InvalidErrors(invalid)

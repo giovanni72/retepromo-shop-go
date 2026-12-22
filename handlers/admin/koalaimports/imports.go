@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/jobs"
@@ -73,16 +74,16 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.BrandID < 1 || input.Revision == nil {
-		return web.Invalid("brand_id", "Leggi i marchi e scegli quello da importare.")
+		return web.Invalid("brand_id", lang.Get(r, "Read the brands and choose the one to import."))
 	}
 	if input.TargetBrandID < 1 {
-		return web.Invalid("target_brand_id", "Scegli il marchio locale da assegnare ai prodotti.")
+		return web.Invalid("target_brand_id", lang.Get(r, "Choose the local brand to assign to the products."))
 	}
 	if input.TaxClassID < 1 {
-		return web.Invalid("tax_class_id", "Scegli la classe IVA dei prodotti.")
+		return web.Invalid("tax_class_id", lang.Get(r, "Choose the VAT class of the products."))
 	}
 	if input.SourcePriceMode != fiscal.Inclusive && input.SourcePriceMode != fiscal.Exclusive {
-		return web.Invalid("source_price_mode", "Indica se i prezzi Koala includono l’IVA.")
+		return web.Invalid("source_price_mode", lang.Get(r, "Indicates if Koala prices include VAT."))
 	}
 	store := services.From(r).Koala
 	if !store.ModuleEnabled() {
@@ -93,7 +94,7 @@ func Store(r *web.Request) *web.Response {
 		return sourceFailure(err)
 	}
 	if source.Revision != *input.Revision {
-		return web.Invalid("brand_id", "La sorgente Koala è cambiata. Ricarica i marchi.")
+		return web.Invalid("brand_id", lang.Get(r, "The Koala source has changed. Reloads the brands."))
 	}
 	brands, err := source.Brands(r)
 	if err != nil {
@@ -101,7 +102,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	brand := slices.IndexFunc(brands, func(brand koalasource.Brand) bool { return brand.ID == input.BrandID })
 	if brand < 0 {
-		return web.Invalid("brand_id", "Il marchio non è più presente nella sorgente Koala.")
+		return web.Invalid("brand_id", lang.Get(r, "The brand is no longer present in the Koala source."))
 	}
 	id, err := koalaimport.Start(r, models.CurrentUser(r), source.Settings, brands[brand], input.Selection)
 	if err != nil {

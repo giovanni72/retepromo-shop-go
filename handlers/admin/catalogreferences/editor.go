@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -139,7 +140,7 @@ func (d Directory) renderEditor(r *web.Request, filters directoryFilters, id int
 
 func (d Directory) stageLogo(r *web.Request, draft *referenceInput, row *reference, props inertia.Props, canBrowse bool) error {
 	if d != Brands {
-		return catalog.Invalid("logo_key", "Questa voce non prevede un logo.")
+		return catalog.Invalid("logo_key", lang.Get(r, "This item does not include a logo."))
 	}
 	if draft.Action == "image-clear" {
 		row.LogoKey = nil
@@ -153,7 +154,7 @@ func (d Directory) stageLogo(r *web.Request, draft *referenceInput, row *referen
 	if err != nil {
 		var invalid *web.InputError
 		if errors.As(err, &invalid) {
-			return catalog.Invalid("logo_key", "Inserisci un nome file valido.")
+			return catalog.Invalid("logo_key", lang.Get(r, "Enter a valid file name."))
 		}
 		return err
 	}
@@ -164,7 +165,7 @@ func (d Directory) stageLogo(r *web.Request, draft *referenceInput, row *referen
 	action, value, _ := strings.Cut(draft.Action, ":")
 	id, err := strconv.ParseInt(value, 10, 64)
 	if action != "image-main" || err != nil || !slices.ContainsFunc(images, func(image media.ImageChoice) bool { return image.ID == id }) {
-		return catalog.Invalid("logo_key", "Cerca nuovamente il logo nella libreria.")
+		return catalog.Invalid("logo_key", lang.Get(r, "Look for the logo again in the library."))
 	}
 	key := "media:" + strconv.FormatInt(id, 10)
 	row.LogoKey = &key

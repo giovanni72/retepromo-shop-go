@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/internal/releasefeed"
@@ -16,7 +17,7 @@ func Store(r *web.Request) *web.Response {
 	var message string
 	switch {
 	case err == nil:
-		inertia.Flash(r, "toast", "Catalogo degli aggiornamenti verificato.")
+		inertia.Flash(r, "toast", lang.Get(r, "Catalogue of verified updates."))
 	case errors.Is(err, appupdates.ErrUnconfigured):
 		message = "Configura il feed e la chiave pubblica prima di avviare il controllo."
 	case errors.Is(err, releasefeed.ErrUnavailable):

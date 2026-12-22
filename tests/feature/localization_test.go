@@ -98,3 +98,14 @@ func TestSharedTranslationCatalog(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminLanguageValidationFollowsProfile(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	user := admin.Create(factories.User.State(factories.Admin))
+	owner := admin.NewBrowser()
+	owner.Post("/admin/login", credentials(user.Email, "password")).AssertRedirect("/admin")
+	invalid := map[string]any{"primary": "it", "revision": 0, "italian": false, "english": false}
+	owner.PutJSON(presentationPath+"/languages", invalid).AssertUnprocessable().AssertJSONPath("errors.primary.0", "Abilita almeno una lingua.")
+	owner.PutJSON(adminAccount+"/language", map[string]string{"locale": "en"}).AssertRedirect(adminAccount)
+	owner.PutJSON(presentationPath+"/languages", invalid).AssertUnprocessable().AssertJSONPath("errors.primary.0", "Enable at least one language.")
+}

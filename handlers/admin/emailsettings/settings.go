@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -39,16 +40,16 @@ func Update(r *web.Request) *web.Response {
 	}
 	var invalid validation.Errors
 	if input.Revision == nil || *input.Revision < 0 {
-		invalid.Add("revision", "Ricarica le impostazioni e riprova.")
+		invalid.Add("revision", lang.Get(r, "Reload the settings and try again."))
 	}
 	if input.Locale != "it" && input.Locale != "en" {
-		invalid.Add("locale", "Scegli italiano o inglese.")
+		invalid.Add("locale", lang.Get(r, "Choose Italian or English."))
 	}
 	recipients, valid := notificationRecipients(input.Recipients)
 	if !valid {
-		invalid.Add("recipients", "Inserisci fino a 10 indirizzi email validi, uno per riga.")
+		invalid.Add("recipients", lang.Get(r, "Enter up to 10 valid email addresses, one per line."))
 	} else if len(recipients) == 0 && (input.StaffOrder || input.StaffCancel) {
-		invalid.Add("recipients", "Aggiungi almeno un destinatario per gli avvisi interni.")
+		invalid.Add("recipients", lang.Get(r, "Add at least one recipient for internal alerts."))
 	}
 	if len(invalid) != 0 {
 		return web.InvalidErrors(invalid)
@@ -65,14 +66,14 @@ func Update(r *web.Request) *web.Response {
 				"payment_notice_enabled": input.Payment, "shipment_notice_enabled": input.Shipment,
 				"delivery_notice_enabled": input.Delivery, "tracking_notice_enabled": input.Tracking})
 		if err == nil && count == 0 {
-			return catalog.Invalid("revision", "Le impostazioni sono cambiate. Ricarica e riprova.")
+			return catalog.Invalid("revision", lang.Get(r, "The settings have changed. Reload and try again."))
 		}
 		return err
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Notifiche email aggiornate.")
+	inertia.Flash(r, "toast", lang.Get(r, "Updated email notifications."))
 	return web.RedirectRoute("settings.email")
 }
 

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminContent.json';
+
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head } from '@inertiajs/vue3';
 import FormActionBar from '../../../components/FormActionBar.vue';
@@ -17,6 +20,7 @@ import { useAdminLanguage } from '../../../composables/adminLanguage';
 import type { Page } from '../../../types/catalog';
 import { mediaRef, previewUrl, type MediaFolder } from '../../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Image = { id: number; name: string };
 const props = defineProps<{
     banner: { id: number; label: string };
@@ -48,7 +52,7 @@ const props = defineProps<{
 
 const { t } = useAdminLanguage();
 const image = ref(props.selectedImage);
-const title = computed(() => props.banner.label || t('Nuovo banner', 'New banner'));
+const title = computed(() => props.banner.label || tr('New banner'));
 const error = (key: string) => props.issues?.[key]?.[0];
 const stale = computed(() => error('revision'));
 const folderOptions = computed(() => {
@@ -66,23 +70,14 @@ const folderOptions = computed(() => {
         }
         return { value: String(folder.id), label: parts.join(' / ') };
     });
-    return [{ value: '0', label: t('Tutte le cartelle', 'All folders') }, ...paths];
+    return [{ value: '0', label: tr('All folders') }, ...paths];
 });
 </script>
 
 <template>
     <Head :title="title" />
-    <PageHeader
-        :title="title"
-        back-href="/admin/content/banners"
-        :back-label="t('Banner della home', 'Homepage banners')"
-    />
-    <PageNotices
-        :notice="notice"
-        :stale="stale"
-        :reload-href="action"
-        :reload-label="t('Riapri la scheda', 'Reopen the form')"
-    />
+    <PageHeader :title="title" back-href="/admin/content/banners" :back-label="tr('Homepage banners')" />
+    <PageNotices :notice="notice" :stale="stale" :reload-href="action" :reload-label="tr('Reopen the form')" />
 
     <Card :title="title" icon="image">
         <form id="banner-editor" :action="action" method="post" class="grid gap-5">
@@ -94,7 +89,7 @@ const folderOptions = computed(() => {
                     <FormInput
                         id="banner-label"
                         name="label"
-                        :label="t('Nome interno', 'Internal name')"
+                        :label="tr('Internal name')"
                         maxlength="120"
                         :value="form.label"
                         :error="error('label')"
@@ -103,7 +98,7 @@ const folderOptions = computed(() => {
                     <FormInput
                         id="banner-position"
                         name="sort_order"
-                        :label="t('Posizione', 'Position')"
+                        :label="tr('Position')"
                         type="number"
                         min="0"
                         max="9999"
@@ -118,7 +113,7 @@ const folderOptions = computed(() => {
                         <FormInput
                             id="banner-alt"
                             name="alt"
-                            :label="t('Testo alternativo', 'Alternative text')"
+                            :label="tr('Alternative text')"
                             maxlength="250"
                             :value="form.alt"
                             :error="error('alt')"
@@ -127,7 +122,7 @@ const folderOptions = computed(() => {
                         <FormInput
                             id="banner-href"
                             name="href"
-                            :label="t('Collegamento', 'Destination')"
+                            :label="tr('Destination')"
                             maxlength="2048"
                             placeholder="/products"
                             :value="form.href"
@@ -135,11 +130,11 @@ const folderOptions = computed(() => {
                         />
                     </fieldset>
                     <fieldset class="grid gap-3 rounded-lg border border-zinc-200 p-3">
-                        <legend class="px-1 text-sm font-semibold">{{ t('Inglese', 'English') }}</legend>
+                        <legend class="px-1 text-sm font-semibold">{{ tr('English') }}</legend>
                         <FormInput
                             id="banner-alt-en"
                             name="alt_en"
-                            :label="t('Testo alternativo in inglese', 'Alternative text in English')"
+                            :label="tr('Alternative text in English')"
                             maxlength="250"
                             :value="form.alt_en"
                             :error="error('alt_en')"
@@ -147,13 +142,8 @@ const folderOptions = computed(() => {
                         <FormInput
                             id="banner-href-en"
                             name="href_en"
-                            :label="t('Collegamento in inglese', 'Destination in English')"
-                            :hint="
-                                t(
-                                    'Se vuoto, usa il collegamento italiano.',
-                                    'If empty, the Italian destination is used.',
-                                )
-                            "
+                            :label="tr('Destination in English')"
+                            :hint="tr('If empty, the Italian destination is used.')"
                             maxlength="2048"
                             :value="form.href_en"
                             :error="error('href_en')"
@@ -163,16 +153,16 @@ const folderOptions = computed(() => {
                 <div class="flex flex-wrap gap-x-6 gap-y-3 text-sm">
                     <label class="flex items-center gap-2">
                         <FormCheckbox name="active" value="true" :checked="form.active" />
-                        {{ t('Banner attivo', 'Active banner') }}
+                        {{ tr('Active banner') }}
                     </label>
                     <label class="flex items-center gap-2">
                         <FormCheckbox name="promotion" value="true" :checked="!!form.promotion" />
-                        {{ t('Mostra in Promozioni', 'Show in Promotions') }}
+                        {{ tr('Show in Promotions') }}
                     </label>
                 </div>
                 <Alert v-if="error('active')" tone="error">{{ error('active') }}</Alert>
                 <section class="grid gap-3 border-t border-zinc-200 pt-4">
-                    <h2 class="text-sm font-semibold">{{ t('Immagine del banner', 'Banner image') }}</h2>
+                    <h2 class="text-sm font-semibold">{{ tr('Banner image') }}</h2>
                     <figure v-if="image && canReadMedia" class="grid max-w-lg gap-1">
                         <img
                             :src="previewUrl(mediaRef(image.id))"
@@ -184,7 +174,7 @@ const folderOptions = computed(() => {
                         </figcaption>
                     </figure>
                     <p v-else-if="form.media_id && !canReadMedia" class="text-sm text-zinc-700">
-                        {{ t('Immagine assegnata.', 'Image assigned.') }}
+                        {{ tr('Image assigned.') }}
                     </p>
                     <Alert v-if="error('media_id')" tone="error">{{ error('media_id') }}</Alert>
                     <ImagePickerButton
@@ -201,7 +191,7 @@ const folderOptions = computed(() => {
                                 class="w-fit"
                                 formnovalidate
                             >
-                                {{ t('Scegli dalla libreria', 'Choose from the library') }}
+                                {{ tr('Choose from the library') }}
                             </Button>
                         </template>
                     </ImagePickerButton>
@@ -211,7 +201,7 @@ const folderOptions = computed(() => {
                                 id="banner-image-search"
                                 name="image_search"
                                 type="search"
-                                :label="t('Nome del file', 'Filename')"
+                                :label="tr('Filename')"
                                 maxlength="120"
                                 :value="imageSearch"
                                 :error="error('image_search')"
@@ -219,7 +209,7 @@ const folderOptions = computed(() => {
                             <FormSelect
                                 id="banner-image-folder"
                                 name="image_folder"
-                                :label="t('Cartella', 'Folder')"
+                                :label="tr('Folder')"
                                 :options="folderOptions"
                                 :model-value="String(imageFolder ?? 0)"
                                 :error="error('image_folder')"
@@ -232,7 +222,7 @@ const folderOptions = computed(() => {
                                 value="image-search"
                                 variant="secondary"
                                 formnovalidate
-                                >{{ t('Cerca', 'Search') }}</Button
+                                >{{ tr('Search') }}</Button
                             >
                             <Button
                                 type="submit"
@@ -240,7 +230,7 @@ const folderOptions = computed(() => {
                                 value="image-close"
                                 variant="secondary"
                                 formnovalidate
-                                >{{ t('Chiudi la libreria', 'Close the library') }}</Button
+                                >{{ tr('Close the library') }}</Button
                             >
                         </div>
                         <ul v-if="imageCandidates?.data.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -259,7 +249,7 @@ const folderOptions = computed(() => {
                                     type="submit"
                                     name="editor_action"
                                     :value="'image-choose:' + image.id"
-                                    :aria-label="t('Scegli', 'Choose') + ' ' + image.name"
+                                    :aria-label="tr('Choose') + ' ' + image.name"
                                     variant="secondary"
                                     size="sm"
                                     formnovalidate
@@ -269,7 +259,7 @@ const folderOptions = computed(() => {
                             </li>
                         </ul>
                         <p v-else-if="imageCandidates" class="text-sm text-zinc-600">
-                            {{ t('Nessuna immagine trovata.', 'No images found.') }}
+                            {{ tr('No images found.') }}
                         </p>
                         <div
                             v-if="imageCandidates && imageCandidates.last_page > 1"
@@ -283,7 +273,7 @@ const folderOptions = computed(() => {
                                 variant="secondary"
                                 size="sm"
                                 formnovalidate
-                                >{{ t('Precedente', 'Previous') }}</Button
+                                >{{ tr('Previous') }}</Button
                             >
                             <span>{{ imageCandidates.current_page }} / {{ imageCandidates.last_page }}</span>
                             <Button
@@ -294,7 +284,7 @@ const folderOptions = computed(() => {
                                 variant="secondary"
                                 size="sm"
                                 formnovalidate
-                                >{{ t('Successiva', 'Next') }}</Button
+                                >{{ tr('Next') }}</Button
                             >
                         </div>
                     </template>
@@ -304,32 +294,21 @@ const folderOptions = computed(() => {
     </Card>
     <FormActionBar
         v-if="canWrite && !pickerOpen"
-        :message="
-            stale
-                ? t('Riapri la scheda per salvare.', 'Reopen the form to save.')
-                : t('Salva per pubblicare le modifiche.', 'Save to publish your changes.')
-        "
+        :message="stale ? tr('Reopen the form to save.') : tr('Save to publish your changes.')"
         cancel-href="/admin/content/banners"
     >
-        <Button form="banner-editor" type="submit" icon="check" :disabled="!!stale">{{
-            t('Salva banner', 'Save banner')
-        }}</Button>
+        <Button form="banner-editor" type="submit" icon="check" :disabled="!!stale">{{ tr('Save banner') }}</Button>
     </FormActionBar>
-    <Card
-        v-if="banner.id && canWrite && !pickerOpen && !stale"
-        :title="t('Elimina banner', 'Delete banner')"
-        icon="trash"
-        tone="danger"
-    >
+    <Card v-if="banner.id && canWrite && !pickerOpen && !stale" :title="tr('Delete banner')" icon="trash" tone="danger">
         <Alert v-if="error('confirm')" tone="error">{{ error('confirm') }}</Alert>
         <form :action="action + '/delete'" method="post" class="grid gap-3">
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="revision" :value="form.revision" />
             <label class="flex items-center gap-2 text-sm">
                 <FormCheckbox name="confirm" value="true" required />
-                {{ t('Confermo l’eliminazione del banner', 'I confirm removal of this banner') }}
+                {{ tr('I confirm removal of this banner') }}
             </label>
-            <Button type="submit" variant="danger" class="w-fit">{{ t('Elimina banner', 'Delete banner') }}</Button>
+            <Button type="submit" variant="danger" class="w-fit">{{ tr('Delete banner') }}</Button>
         </form>
     </Card>
 </template>

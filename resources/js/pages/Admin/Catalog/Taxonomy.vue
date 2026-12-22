@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { Head, Link } from '@inertiajs/vue3';
@@ -14,6 +17,7 @@ import TaxonomyBranch, { type TaxonomyRow } from '../../../components/catalog/Ta
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     kind: 'categories' | 'brands';
     directoryPath: string;
@@ -43,8 +47,8 @@ const children = computed(() => {
         :title="title"
         :description="
             category
-                ? 'Albero delle categorie del catalogo e loro visibilità in vetrina.'
-                : 'Marchi dei prodotti, con logo e visibilità in vetrina.'
+                ? tr('Catalog categories tree and their visibility in showcase.')
+                : tr('Brands of products, with logo and visibility in showcase.')
         "
     >
         <template #actions>
@@ -52,10 +56,10 @@ const children = computed(() => {
                 v-if="$page.props.koalaEnabled && can('categories.write', 'brands.write')"
                 href="/admin/catalog/references/import/koala"
                 variant="secondary"
-                >Importa da Koala</ButtonLink
+                >{{ tr('Import from Koala') }}</ButtonLink
             >
             <ButtonLink v-if="can(kind + '.write')" :href="directoryPath + '/new' + querySuffix" icon="plus">
-                {{ category ? 'Nuova categoria' : 'Nuovo marchio' }}
+                {{ category ? tr('New category') : tr('New brand name') }}
             </ButtonLink>
         </template>
     </PageHeader>
@@ -67,12 +71,19 @@ const children = computed(() => {
             role="search"
             class="grid items-end gap-3 sm:grid-cols-[minmax(12rem,2fr)_minmax(9rem,1fr)_auto]"
         >
-            <FormInput id="taxonomy-q" label="Nome o slug" name="q" type="search" :value="filters.q" maxlength="120" />
+            <FormInput
+                id="taxonomy-q"
+                :label="tr('Name or slug')"
+                name="q"
+                type="search"
+                :value="filters.q"
+                maxlength="120"
+            />
             <FormSelect
                 id="taxonomy-status"
                 v-model="status"
                 name="status"
-                label="Stato"
+                :label="tr('Status')"
                 :options="[
                     { value: '', label: 'Tutti' },
                     { value: 'active', label: 'Attivi' },
@@ -80,21 +91,23 @@ const children = computed(() => {
                 ]"
             />
             <div class="flex min-h-11 items-center gap-3">
-                <Button type="submit">Filtra</Button>
-                <Link :href="directoryPath" class="text-sm font-semibold text-mare-800 hover:underline">Azzera</Link>
+                <Button type="submit">{{ tr('Filter') }}</Button>
+                <Link :href="directoryPath" class="text-sm font-semibold text-mare-800 hover:underline">{{
+                    tr('Reset')
+                }}</Link>
             </div>
         </form>
     </Card>
-    <Card :title="category ? 'Categorie del catalogo' : 'Marchi del catalogo'" icon="cart">
+    <Card :title="category ? tr('Categories of catalogue') : tr('Brands of catalogue')" icon="cart">
         <template #actions>
             <span class="text-sm tabular-nums text-zinc-600">
-                {{ rows.total === 1 ? '1 risultato' : rows.total + ' risultati' }}
+                {{ rows.total === 1 ? tr('1 result') : rows.total + ' risultati' }}
             </span>
         </template>
-        <p v-if="!rows.data.length" class="py-4 text-sm text-zinc-600">Nessun risultato.</p>
+        <p v-if="!rows.data.length" class="py-4 text-sm text-zinc-600">{{ tr('No results.') }}</p>
         <template v-else>
             <p v-if="rows.data.some((row) => row.context)" class="mb-3 text-sm text-zinc-600">
-                Le categorie contrassegnate come antenate aiutano a riconoscere il ramo e non sono conteggiate.
+                {{ tr('The categories marked as ancestors help to recognize the branch and are not counted.') }}
             </p>
             <TaxonomyBranch
                 :children="children"

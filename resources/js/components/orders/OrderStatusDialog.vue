@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref } from 'vue';
 import { useOrderStatusForm } from '@/composables/orderStatusForm';
 import { router } from '@inertiajs/vue3';
@@ -10,6 +13,8 @@ import FormTextarea from '../FormTextarea.vue';
 import ModelInput from '../catalog/ModelInput.vue';
 import Alert from '../Alert.vue';
 import Button from '../Button.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ detail?: boolean; statuses: OrderStatus[]; rules: OrderRules; canOverride: boolean }>();
 const emit = defineEmits<{ payment: [] }>();
 const allowed = useAdminPermissions();
@@ -87,10 +92,10 @@ defineExpose({ open });
         @cancel="quick.processing && $event.preventDefault()"
     >
         <form v-if="selected" class="grid gap-4 text-sm" @submit.prevent="submitQuick">
-            <h2 id="status-title" class="text-lg font-semibold">Stato ordine {{ selected.reference }}</h2>
+            <h2 id="status-title" class="text-lg font-semibold">{{ tr('Order status') }} {{ selected.reference }}</h2>
             <p>{{ selected.display_status.name_it }} · {{ adminPaymentLabel(selected) }}</p>
             <fieldset class="grid gap-1" :disabled="quick.processing">
-                <legend class="mb-1 font-semibold">Nuovo stato</legend>
+                <legend class="mb-1 font-semibold">{{ tr('New state') }}</legend>
                 <label
                     v-for="{ status, reason } in options"
                     :key="status.id"
@@ -122,14 +127,14 @@ defineExpose({ open });
                     <ModelInput
                         id="quick-carrier"
                         v-model="quick.tracking_carrier"
-                        label="Corriere"
+                        :label="tr('Carrier')"
                         required
                         maxlength="100"
                     />
                     <ModelInput
                         id="quick-code"
                         v-model="quick.tracking"
-                        label="Codice tracking"
+                        :label="tr('Tracking code')"
                         :required="rules.tracking_required"
                         maxlength="120"
                     />
@@ -144,33 +149,34 @@ defineExpose({ open });
                     id="quick-comment"
                     v-model="quick.comment"
                     :required="operation === 'cancel' || quick.override"
-                    :label="operation === 'cancel' ? 'Motivo annullamento' : 'Commento interno'"
+                    :label="operation === 'cancel' ? tr('Reason for annulment') : tr('Internal comment')"
                     maxlength="1000"
                 />
                 <label v-if="canOverride && (operation === 'shipment' || target?.production)"
-                    ><FormCheckbox v-model="quick.override" /> Deroga alle regole del negozio · motiva nel commento
-                    interno</label
+                    ><FormCheckbox v-model="quick.override" />
+                    {{ tr('Derogate to the rules of the store · motivates in the internal comment') }}</label
                 >
                 <label v-if="target?.notify"
-                    ><FormCheckbox v-model="quick.notify" /> Notifica il cliente via email</label
+                    ><FormCheckbox v-model="quick.notify" /> {{ tr('Notification of the customer by email') }}</label
                 >
                 <label v-if="quick.notify && quick.comment && !quick.override"
-                    ><FormCheckbox v-model="quick.include_comment" /> Includi il commento nell’email</label
+                    ><FormCheckbox v-model="quick.include_comment" /> {{ tr('Include comment in the email') }}</label
                 >
                 <label v-if="operation"
-                    ><FormCheckbox v-model="quick.confirm" required /> Confermo l’operazione e le notifiche
-                    configurate</label
+                    ><FormCheckbox v-model="quick.confirm" required />
+                    {{ tr('I confirm the operation and configured notifications') }}</label
                 >
             </template>
             <p v-if="providerAction">
-                Continua nella sezione pagamento per verificare e confermare la richiesta al provider.
+                {{ tr('Continue in the payment section to verify and confirm the request to the provider.') }}
             </p>
             <Alert v-for="error in quick.errors" :key="error" tone="error">{{ error }}</Alert>
             <div class="flex justify-end gap-3">
-                <Button variant="secondary" type="button" :disabled="quick.processing" @click="dialog?.close()"
-                    >Chiudi</Button
+                <Button variant="secondary" type="button" :disabled="quick.processing" @click="dialog?.close()">{{
+                    tr('Close')
+                }}</Button
                 ><Button type="submit" :disabled="!canSubmit">{{
-                    providerAction ? 'Vai al pagamento' : 'Aggiorna stato'
+                    providerAction ? tr('Go to payment') : tr('Refresh status')
                 }}</Button>
             </div>
         </form>

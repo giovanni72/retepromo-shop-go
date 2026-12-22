@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminOrders.json';
+
 import {
     type Line,
     type LineLook,
@@ -33,12 +36,12 @@ import Icon from '../../../components/Icon.vue';
 import BankCoordinates from '../../../components/orders/BankCoordinates.vue';
 import OrderTotals from '../../../components/orders/OrderTotals.vue';
 import type { TabItem } from '../../../components/tabs';
-import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useStoreMoney } from '../../../composables/storeMoney';
 import { freeShippingKind, shippingKinds } from '../../../types/cart';
 import type { OrderSnapshot } from '../../../types/orders';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Details = {
     customer_id: number | null;
     customer: CheckoutDetails & { billing: Record<string, string>; billing_same: boolean };
@@ -54,7 +57,7 @@ type Details = {
 type Method = { id: number; name: string; kind: string; active: boolean; countries: string[] | null };
 
 const { money, currency } = useStoreMoney();
-const { t } = useAdminLanguage();
+
 const allowed = useAdminPermissions();
 
 const props = defineProps<{
@@ -80,9 +83,7 @@ const draftLanguages = computed(() => [
         : [
               {
                   value: '',
-                  label: props.draft.order_id
-                      ? t('Lingua dell’ordine', 'Order language')
-                      : t('Lingua predefinita delle email', 'Default email language'),
+                  label: props.draft.order_id ? tr('Order language') : tr('Default email language'),
               },
           ]),
     { value: 'it', label: 'Italiano' },
@@ -156,22 +157,22 @@ const sections = computed(() => {
     const list: (TabItem & { summary: string; done: boolean })[] = [
         {
             id: 'items',
-            label: 'Articoli',
+            label: tr('Items'),
             icon: 'cart',
             count: lines.length,
-            summary: pieces.value ? pieces.value + (pieces.value === 1 ? ' pezzo' : ' pezzi') : 'Nessun articolo',
+            summary: pieces.value ? pieces.value + (pieces.value === 1 ? ' pezzo' : ' pezzi') : tr('No posts'),
             done: lines.length > 0,
         },
         {
             id: 'customer',
-            label: 'Cliente',
+            label: tr('Customer'),
             icon: 'users',
             summary: words(contact.first_name, contact.last_name) || contact.email || 'Da compilare',
             done: !!contact.email,
         },
         {
             id: 'addresses',
-            label: 'Indirizzi',
+            label: tr('Addresses'),
             icon: 'home',
             summary:
                 [words(shipping.shipping_street, shipping.shipping_number), shipping.shipping_city]
@@ -181,7 +182,7 @@ const sections = computed(() => {
         },
         {
             id: 'methods',
-            label: 'Consegna e pagamento',
+            label: tr('Shipping and payment'),
             icon: 'card',
             summary: [methodName(shipping_id), methodName(payment_id)].filter(Boolean).join(' · ') || 'Da scegliere',
             done: !!shipping_id && !!payment_id,
@@ -251,7 +252,7 @@ const validation = computed(() => {
     return Array.from(new Set([...Object.values(form.errors), ...Object.values(saved).flat()]));
 });
 const methodOptions = (id: number, kinds: string[]) => [
-    { value: '0', label: 'Seleziona' },
+    { value: '0', label: tr('Select') },
     ...props.methods
         .filter(
             (m) =>
@@ -273,7 +274,7 @@ function save(review: boolean) {
     form.transform((data) => ({ ...data, review, section: section.value })).put(path, { preserveScroll: true });
 }
 function remove() {
-    if (!window.confirm('Eliminare questa bozza?')) return;
+    if (!window.confirm(tr('Eliminate this draft?'))) return;
     deletion.revision = props.draft.revision;
     deletion.confirm = true;
     deletion.delete(path);
@@ -315,7 +316,7 @@ async function selectCustomer(customer: Customer) {
         searchResults.value.customers = [];
         searchDone.value.customers = false;
     } catch {
-        lookupError.value = 'Impossibile caricare i dati del cliente.';
+        lookupError.value = tr("Can't load the customer's data.");
     } finally {
         loading.value.customers = false;
     }
@@ -345,22 +346,22 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
         back-label="Bozze ordini"
         :description="
             review
-                ? 'Controlla il preventivo: l’ordine e la giacenza si aggiornano solo con la conferma.'
+                ? tr('Check your quote: order and deposit are only updated with confirmation.')
                 : draft.order_id
-                  ? 'L’ordine originale resta invariato finché non confermi la revisione.'
-                  : 'La bozza diventa un ordine solo dopo la verifica e la conferma.'
+                  ? tr('The original order remains unchanged until you confirm the revision.')
+                  : tr('The draft becomes an order only after verification and confirmation.')
         "
     >
         <template #badges>
-            <Badge v-if="review" variant="cielo" dot>Da confermare</Badge>
-            <Badge v-else dot>{{ form.isDirty ? 'Modifiche da salvare' : 'Bozza' }}</Badge>
+            <Badge v-if="review" variant="cielo" dot>{{ tr('To be confirmed') }}</Badge>
+            <Badge v-else dot>{{ form.isDirty ? tr('Changes to save') : tr('Draft') }}</Badge>
         </template>
         <template #actions>
             <ButtonLink v-if="review" :href="path + '?section=' + section" variant="secondary" icon="arrow-left">
-                Torna alla bozza
+                {{ tr('Back to the draft') }}
             </ButtonLink>
             <ButtonLink v-else-if="draft.order_id" :href="'/admin/orders/' + draft.order_id" variant="secondary">
-                Apri l’ordine
+                {{ tr('Open your order') }}
             </ButtonLink>
         </template>
     </PageHeader>
@@ -385,12 +386,12 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     <li v-for="message in validation" :key="message">{{ message }}</li>
                 </ul>
             </Alert>
-            <Tabs v-model="section" :items="sections" label="Sezioni dell’ordine" :expanded="!enhanced">
+            <Tabs v-model="section" :items="sections" :label="tr('Order Sections')" :expanded="!enhanced">
                 <template #panel-items>
                     <div class="grid gap-6">
                         <Card
-                            title="Aggiungi dal catalogo"
-                            description="Cerca per nome, modello o codice della variante."
+                            :title="tr('Add to catalogue')"
+                            :description="tr('Search by name, model or code of the variant.')"
                             icon="search"
                         >
                             <div class="flex items-end gap-3">
@@ -399,7 +400,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                         id="draft-item-search"
                                         name="item_search"
                                         v-model="searches.items"
-                                        label="Nome o codice articolo"
+                                        :label="tr('Name or item code')"
                                         maxlength="100"
                                         @keydown.enter.prevent="search('items')"
                                     />
@@ -415,12 +416,12 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     "
                                     @click="search('items')"
                                 >
-                                    Cerca
+                                    {{ tr('Search') }}
                                 </Button>
                             </div>
                             <ul
                                 v-if="searchResults.items.length"
-                                aria-label="Articoli trovati"
+                                :aria-label="tr('Items found')"
                                 class="max-h-96 divide-y divide-zinc-100 overflow-y-auto rounded-lg border border-zinc-200"
                             >
                                 <li
@@ -442,7 +443,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                         icon="sliders"
                                         :disabled="stale || form.processing || form.details.lines.length >= 100"
                                         @click="configureItem = item"
-                                        >{{ t('Configura', 'Configure') }}</Button
+                                        >{{ tr('Configure') }}</Button
                                     >
                                     <Button
                                         size="sm"
@@ -454,17 +455,19 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                         :disabled="stale || includesItem(item) || form.details.lines.length >= 100"
                                         @click="addItem(item)"
                                     >
-                                        {{ includesItem(item) ? 'Aggiunto' : 'Aggiungi' }}
+                                        {{ includesItem(item) ? tr('Added') : tr('Add') }}
                                     </Button>
                                 </li>
                             </ul>
-                            <p v-else-if="searchDone.items" class="text-sm text-zinc-600">Nessun articolo trovato.</p>
+                            <p v-else-if="searchDone.items" class="text-sm text-zinc-600">
+                                {{ tr('No article found.') }}
+                            </p>
                         </Card>
                         <Card
-                            title="Articoli in bozza"
+                            :title="tr('Articles in draft')"
                             :description="
                                 form.details.lines.length
-                                    ? pieces + (pieces === 1 ? ' pezzo' : ' pezzi') + ' · prezzi ' + priceLabel
+                                    ? pieces + (pieces === 1 ? tr(' piece') : tr(' pieces')) + ' · prezzi ' + priceLabel
                                     : undefined
                             "
                             icon="cart"
@@ -472,15 +475,15 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             <EmptyState
                                 v-if="!form.details.lines.length"
                                 icon="cart"
-                                title="La bozza è vuota"
-                                description="Cerca un articolo qui sopra e aggiungilo all’ordine."
+                                :title="tr('The draft is empty')"
+                                :description="tr('Look for an article above and add it to your order.')"
                             />
                             <ul v-else class="grid gap-6">
                                 <li v-for="group in lineGroups" :key="group.key" class="grid gap-3">
                                     <div class="flex items-center gap-3">
                                         <div class="min-w-0">
                                             <p class="font-semibold wrap-anywhere text-zinc-900">{{ group.name }}</p>
-                                            <p class="text-sm text-zinc-600">{{ group.pieces }} pz</p>
+                                            <p class="text-sm text-zinc-600">{{ group.pieces }} {{ tr('pcs') }}</p>
                                             <p
                                                 v-for="print in group.prints"
                                                 :key="print.position"
@@ -499,9 +502,9 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                             class="draft-line hidden rounded-t-lg border-b border-zinc-200 bg-zinc-50 py-2 text-xs font-medium text-zinc-600 sm:grid"
                                             aria-hidden="true"
                                         >
-                                            <span>Variante</span>
-                                            <span>Quantità</span>
-                                            <span>Prezzo unitario</span>
+                                            <span>{{ tr('Variant') }}</span>
+                                            <span>{{ tr('Quantity') }}</span>
+                                            <span>{{ tr('Unit price') }}</span>
                                         </div>
                                         <ul class="divide-y divide-zinc-100">
                                             <li
@@ -549,7 +552,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                                     :label="'Prezzo unitario ' + line.code"
                                                     hide-label
                                                     :suffix="currencySymbol"
-                                                    placeholder="Da listino"
+                                                    :placeholder="tr('From price list')"
                                                 />
                                                 <Button
                                                     variant="secondary"
@@ -570,7 +573,11 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             </ul>
                             <p v-if="form.details.lines.length" class="flex items-start gap-2 text-sm text-zinc-600">
                                 <Icon name="info" size="md" class="mt-0.5 shrink-0" />
-                                Se lasci il prezzo vuoto, si applicano il listino attuale e gli sconti di gruppo.
+                                {{
+                                    tr(
+                                        'If you leave the empty price, the current price list and group discounts apply.',
+                                    )
+                                }}
                             </p>
                         </Card>
                     </div>
@@ -579,8 +586,8 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     <div class="grid gap-6">
                         <Card
                             v-if="!draft.order_id && (allowed('customers.read') || form.details.customer_id)"
-                            title="Associa un account"
-                            description="Copia i dati di un cliente registrato."
+                            :title="tr('Associate an account')"
+                            :description="tr('Copy a registered customer\'s data.')"
                             icon="users"
                         >
                             <div
@@ -596,7 +603,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     value="detach"
                                     :disabled="stale"
                                     @click="form.details.customer_id = null"
-                                    >Rimuovi associazione</Button
+                                    >{{ tr('Remove association') }}</Button
                                 >
                             </div>
                             <div v-if="allowed('customers.read')" class="flex items-end gap-3">
@@ -605,7 +612,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                         id="draft-customer-search"
                                         name="customer_search"
                                         v-model="searches.customers"
-                                        label="Nome o email del cliente"
+                                        :label="tr('Customer name or email')"
                                         maxlength="100"
                                         @keydown.enter.prevent="search('customers')"
                                     />
@@ -622,12 +629,12 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     "
                                     @click="search('customers')"
                                 >
-                                    Cerca
+                                    {{ tr('Search') }}
                                 </Button>
                             </div>
                             <ul
                                 v-if="searchResults.customers.length"
-                                aria-label="Clienti trovati"
+                                :aria-label="tr('Customers found')"
                                 class="max-h-96 divide-y divide-zinc-100 overflow-y-auto rounded-lg border border-zinc-200"
                             >
                                 <li
@@ -649,18 +656,18 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                         :value="'customer:' + customer.id"
                                         :disabled="stale || loading.customers"
                                         @click="selectCustomer(customer)"
-                                        >Copia dati</Button
+                                        >{{ tr('Data copy') }}</Button
                                     >
                                 </li>
                             </ul>
-                            <p v-else-if="searchDone.customers" class="text-sm">Nessun cliente trovato.</p>
+                            <p v-else-if="searchDone.customers" class="text-sm">{{ tr('No customers found.') }}</p>
                         </Card>
-                        <Card title="Contatto ordine" icon="users">
+                        <Card :title="tr('Contact order')" icon="users">
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <FormSelect
                                     id="draft-customer-kind"
                                     name="details[customer][kind]"
-                                    label="Tipologia cliente"
+                                    :label="tr('Type of customer')"
                                     :model-value="form.details.customer.kind"
                                     :options="[
                                         { value: 'private', label: 'Privato' },
@@ -674,7 +681,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     id="draft-language"
                                     name="details[locale]"
                                     v-model="form.details.locale"
-                                    :label="t('Lingua delle email al cliente', 'Customer email language')"
+                                    :label="tr('Customer email language')"
                                     :options="draftLanguages"
                                     :error="form.errors['details.locale'] ?? previewIssues['details.locale']?.[0]"
                                 />
@@ -687,7 +694,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                 :disabled="stale"
                                 variant="secondary"
                             >
-                                Aggiorna i campi cliente
+                                {{ tr('Update customer fields') }}
                             </Button>
                             <CustomerFields
                                 v-model="form.details.customer.contact"
@@ -700,7 +707,11 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                 </template>
                 <template #panel-addresses>
                     <div class="grid gap-6">
-                        <Card title="Consegna" description="Destinatario e indirizzo di spedizione." icon="home">
+                        <Card
+                            :title="tr('Shipping')"
+                            :description="tr('Destinatario and shipping address.')"
+                            icon="home"
+                        >
                             <CustomerFields
                                 v-model="form.details.customer.shipping"
                                 name-scope="details[customer][shipping]"
@@ -708,7 +719,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                 :errors="errors('shipping')"
                             />
                         </Card>
-                        <Card title="Fatturazione" icon="document">
+                        <Card :title="tr('Billing')" icon="document">
                             <label
                                 v-if="form.details.customer.kind === 'private'"
                                 class="flex items-center gap-2 text-sm"
@@ -718,7 +729,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     name="details[customer][invoice_requested]"
                                     value="true"
                                 />
-                                Il cliente richiede la fattura
+                                {{ tr('The customer requires the invoice') }}
                             </label>
                             <CheckoutBillingFields
                                 v-if="
@@ -742,7 +753,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                 <template #panel-methods>
                     <div class="grid gap-6">
                         <Card
-                            title="Consegna"
+                            :title="tr('Shipping')"
                             :description="'Costo ' + priceLabel + '. Se vuoto, vale quello del metodo.'"
                             icon="home"
                         >
@@ -750,7 +761,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                 <FormSelect
                                     id="draft-shipping"
                                     name="details[shipping_id]"
-                                    label="Metodo di consegna"
+                                    :label="tr('Delivery method')"
                                     :model-value="String(form.details.shipping_id)"
                                     :options="methodOptions(form.details.shipping_id, shippingKinds)"
                                     @update:model-value="changeShipping"
@@ -759,16 +770,16 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     id="draft-shipping-fee"
                                     name="details[shipping_fee]"
                                     v-model="form.details.shipping_fee"
-                                    label="Costo di consegna"
+                                    :label="tr('Cost of delivery')"
                                     :suffix="currencySymbol"
-                                    :placeholder="freeShipping ? 'Gratuita' : 'Da metodo'"
+                                    :placeholder="freeShipping ? tr('Free') : tr('From method')"
                                     :readonly="enhanced && freeShipping"
                                     inputmode="decimal"
                                 />
                             </div>
                         </Card>
                         <Card
-                            title="Pagamento"
+                            :title="tr('Payment')"
                             :description="'Commissione ' + priceLabel + '. Se vuota, vale quella del metodo.'"
                             icon="card"
                         >
@@ -776,7 +787,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                 <FormSelect
                                     id="draft-payment"
                                     name="details[payment_id]"
-                                    label="Metodo di pagamento"
+                                    :label="tr('Method of payment')"
                                     :model-value="String(form.details.payment_id)"
                                     :options="
                                         methodOptions(form.details.payment_id, ['bank_transfer', 'cash_on_delivery'])
@@ -787,22 +798,22 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     id="draft-payment-fee"
                                     name="details[payment_fee]"
                                     v-model="form.details.payment_fee"
-                                    label="Commissione"
+                                    :label="tr('Fee')"
                                     :suffix="currencySymbol"
-                                    placeholder="Da metodo"
+                                    :placeholder="tr('From method')"
                                     inputmode="decimal"
                                 />
                             </div>
                         </Card>
-                        <Card title="Coupon" icon="tag">
+                        <Card :title="tr('Coupons')" icon="tag">
                             <div class="max-w-xl">
                                 <ModelInput
                                     id="draft-coupon"
                                     name="details[coupon_code]"
                                     v-model="form.details.coupon_code"
-                                    label="Coupon"
+                                    :label="tr('Coupons')"
                                     :disabled="!!draft.order_id"
-                                    :hint="draft.order_id ? 'Il coupon dell’ordine non si può cambiare.' : undefined"
+                                    :hint="draft.order_id ? tr('The order coupon cannot be changed.') : undefined"
                                     maxlength="40"
                                 />
                             </div>
@@ -813,7 +824,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
         </form>
 
         <template #aside>
-            <Card title="Riepilogo" icon="checklist">
+            <Card :title="tr('Summary')" icon="checklist">
                 <ul class="-mx-2 grid gap-1">
                     <li v-for="item in sections" :key="item.id">
                         <button
@@ -842,7 +853,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                             <span class="grid min-w-0">
                                 <span class="font-medium text-zinc-900">{{ item.label }}</span>
                                 <span class="wrap-anywhere text-zinc-600">{{
-                                    item.indicator ? 'Contiene errori' : item.summary
+                                    item.indicator ? tr('Contains errors') : item.summary
                                 }}</span>
                             </span>
                         </button>
@@ -850,7 +861,8 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                 </ul>
                 <div class="grid gap-2 border-t border-zinc-100 pt-4">
                     <Alert v-if="stale" tone="warning">
-                        La bozza è cambiata. <a :href="path" class="font-semibold underline">Riapri la bozza</a>
+                        {{ tr('The draft has changed.') }}
+                        <a :href="path" class="font-semibold underline">{{ tr('Reopen the draft') }}</a>
                     </Alert>
                     <Button
                         form="order-draft"
@@ -859,12 +871,14 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                         value="true"
                         :disabled="stale || form.processing"
                     >
-                        Salva e verifica
+                        {{ tr('Save and verify') }}
                     </Button>
                     <Button form="order-draft" type="submit" variant="secondary" :disabled="stale || form.processing">
-                        Salva bozza
+                        {{ tr('Save the draft') }}
                     </Button>
-                    <p class="text-xs text-zinc-600">La verifica calcola totali, sconti e disponibilità.</p>
+                    <p class="text-xs text-zinc-600">
+                        {{ tr('The verification calculates totals, discounts and availability.') }}
+                    </p>
                 </div>
                 <Button
                     v-if="enhanced && !stale"
@@ -873,19 +887,19 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     :disabled="deletion.processing || form.processing"
                     @click="remove"
                 >
-                    Elimina bozza
+                    {{ tr('Delete draft') }}
                 </Button>
                 <details v-else-if="!stale" class="grid gap-2 text-sm">
-                    <summary class="cursor-pointer">Elimina bozza</summary>
+                    <summary class="cursor-pointer">{{ tr('Delete draft') }}</summary>
                     <form :action="path" method="post" class="mt-2 grid gap-2">
                         <input type="hidden" name="_method" value="DELETE" />
                         <input type="hidden" name="_token" :value="csrfToken" />
                         <input type="hidden" name="revision" :value="draft.revision" />
                         <label class="flex items-start gap-2">
                             <FormCheckbox name="confirm" value="true" required />
-                            Confermo l’eliminazione della bozza
+                            {{ tr('I confirm the elimination of the draft') }}
                         </label>
-                        <Button type="submit" variant="danger">Elimina definitivamente</Button>
+                        <Button type="submit" variant="danger">{{ tr('Delete permanently') }}</Button>
                     </form>
                 </details>
                 <Alert v-for="(message, field) in deletion.errors" :key="field" tone="error">
@@ -895,7 +909,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
         </template>
     </EditorLayout>
     <EditorLayout v-else>
-        <Card title="Articoli" icon="cart">
+        <Card :title="tr('Items')" icon="cart">
             <OrderItems :snapshot="review.snapshot" :line-ids="null" />
             <OrderTotals
                 :snapshot="review.snapshot"
@@ -904,8 +918,8 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
         </Card>
         <Card
             v-if="changedPrices.length"
-            title="Prezzi diversi dal listino"
-            description="Controlla che le differenze siano volute."
+            :title="tr('Prices other than the price list')"
+            :description="tr('Check that the differences are desired.')"
             icon="tag"
         >
             <ul class="divide-y divide-zinc-100 text-sm">
@@ -917,7 +931,9 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                     <span class="font-medium wrap-anywhere text-zinc-900">{{ line.code }}</span>
                     <span class="tabular-nums">
                         {{ money(line.unit_cents) }}
-                        <span class="text-zinc-600">· listino {{ money(review.cataloguePrices[line.id]!) }}</span>
+                        <span class="text-zinc-600"
+                            >{{ tr('· list') }} {{ money(review.cataloguePrices[line.id]!) }}</span
+                        >
                     </span>
                 </li>
             </ul>
@@ -925,12 +941,12 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
         <OrderParties :snapshot="review.snapshot" show-group>
             <template v-if="review.snapshot.locale" #customer>
                 <p class="border-t border-zinc-100 pt-3 text-sm">
-                    {{ t('Lingua delle email al cliente', 'Customer email language') }} ·
+                    {{ tr('Customer email language') }} ·
                     {{ review.snapshot.locale === 'en' ? 'English' : 'Italiano' }}
                 </p>
             </template>
         </OrderParties>
-        <Card title="Pagamento" icon="card">
+        <Card :title="tr('Payment')" icon="card">
             <p class="text-sm font-semibold text-zinc-900">{{ review.snapshot.payment.name }}</p>
             <BankCoordinates v-if="review.snapshot.payment.bank" :bank="review.snapshot.payment.bank" />
             <p v-if="review.snapshot.payment.instructions" class="text-sm whitespace-pre-line">
@@ -938,9 +954,9 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
             </p>
         </Card>
         <template #aside>
-            <Card :title="draft.order_id ? 'Conferma revisione' : 'Conferma ordine'" icon="check">
+            <Card :title="draft.order_id ? tr('Confirmed revision') : tr('Confirm order')" icon="check">
                 <p class="flex items-baseline justify-between gap-3 text-sm">
-                    <span class="text-zinc-600">Totale</span>
+                    <span class="text-zinc-600">{{ tr('Total') }}</span>
                     <strong class="text-xl tabular-nums">{{ money(review.snapshot.totals.gross) }}</strong>
                 </p>
                 <form
@@ -955,25 +971,25 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                         id="draft-reason"
                         name="reason"
                         v-model="publish.reason"
-                        label="Motivo o origine dell’ordine"
-                        hint="Resta nello storico commerciale."
+                        :label="tr('Reason or origin of the order')"
+                        :hint="tr('Stay in the commercial history.')"
                         maxlength="1000"
                         required
                         :error="publicationErrors.reason"
                     />
                     <label v-if="receiptEnabled" class="flex items-center gap-2 text-sm">
                         <FormCheckbox v-model="publish.email" name="email" value="true" />
-                        Invia il riepilogo al cliente
+                        {{ tr('Send the summary to the customer') }}
                     </label>
                     <label class="flex items-center gap-2 text-sm">
                         <FormCheckbox v-model="publish.confirm" name="confirm" value="true" required />
-                        Confermo il preventivo e l’aggiornamento della giacenza
+                        {{ tr('I confirm the quote and update of the case') }}
                     </label>
                     <Alert v-for="(message, field) in publicationErrors" :key="field" tone="error">
                         {{ message }}
                     </Alert>
                     <Button type="submit" :disabled="publish.processing || (enhanced && !publish.confirm)">
-                        {{ draft.order_id ? 'Conferma revisione' : 'Conferma ordine' }}
+                        {{ draft.order_id ? tr('Confirmed revision') : tr('Confirm order') }}
                     </Button>
                 </form>
             </Card>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -15,6 +18,7 @@ import { koalaImportRoutes } from '../../../types/catalog-import';
 import type { CatalogReferences } from '../../../types/catalog';
 import { jsonRequest } from '../../../types/requests';
 
+const tr = useInterfaceLanguage(messagesIT);
 type SourceBrand = { id: number; name: string };
 const props = defineProps<{
     configured: boolean;
@@ -46,9 +50,9 @@ const options = (items: { id: number; name: string }[], label: string) => [
     ...items.map(({ id, name }) => ({ value: String(id), label: name })),
 ];
 const priceModes = [
-    { value: '', label: 'Seleziona' },
-    { value: 'exclusive', label: 'IVA esclusa' },
-    { value: 'inclusive', label: 'IVA inclusa' },
+    { value: '', label: tr('Select') },
+    { value: 'exclusive', label: tr('Excluding VAT') },
+    { value: 'inclusive', label: tr('Including VAT') },
 ];
 
 async function readBrands() {
@@ -62,7 +66,7 @@ async function readBrands() {
         brands.value = result.brands;
         form.source_revision = result.revision;
     } catch (cause) {
-        error.value = cause instanceof Error ? cause.message : 'Impossibile leggere i marchi da Koala.';
+        error.value = cause instanceof Error ? cause.message : tr("Can't read the brands from Koala.");
     } finally {
         loading.value = false;
     }
@@ -81,17 +85,19 @@ function start() {
 </script>
 
 <template>
-    <Head title="Importazione da Koala" />
+    <Head :title="tr('Import by Koala')" />
     <PageHeader
-        title="Importazione da Koala"
-        description="Importa in bozza i prodotti di un marchio dalla sorgente Koala."
+        :title="tr('Import by Koala')"
+        :description="tr('Imports in draft the products of a brand from the Koala source.')"
     >
         <template #actions>
-            <ButtonLink href="/admin/catalog/products/import/jobs" variant="secondary">Storico importazioni</ButtonLink>
+            <ButtonLink href="/admin/catalog/products/import/jobs" variant="secondary">{{
+                tr('Imports [2]')
+            }}</ButtonLink>
         </template>
         <template #nav>
             <PageNav
-                label="Importazione Koala"
+                :label="tr('Koala import')"
                 :items="[
                     { label: 'Panoramica', href: koalaImportRoutes.index, exact: true },
                     { label: 'Prodotti', href: koalaImportRoutes.products },
@@ -105,25 +111,28 @@ function start() {
             />
         </template>
     </PageHeader>
-    <Card title="Importa i prodotti di un marchio" icon="box">
+    <Card :title="tr('Imports the products of a trademark')" icon="box">
         <p v-if="!moduleEnabled" class="text-sm text-zinc-700">
-            Abilita il modulo Importazione Koala per leggere la sorgente.
+            {{ tr('Enable the Koala Import module to read the source.') }}
             <Link
                 v-if="allowed('operations.read')"
                 href="/admin/modules"
                 class="font-semibold text-mare-800 hover:underline"
             >
-                Vai a Moduli
+                {{ tr('Go to Modules') }}
             </Link>
         </p>
-        <p v-else-if="!configured" class="text-sm text-zinc-700">Configura la sorgente Koala per leggere i marchi.</p>
+        <p v-else-if="!configured" class="text-sm text-zinc-700">
+            {{ tr('Configure the Koala source to read the brands.') }}
+        </p>
         <Alert v-else-if="!currencyMatches" tone="error">
-            La valuta Koala ({{ sourceCurrency }}) deve coincidere con quella del negozio ({{ currency }}).
+            {{ tr('The currency Koala (') }}{{ sourceCurrency }}{{ tr(') must coincide with that of the store (')
+            }}{{ currency }}).
         </Alert>
         <template v-else>
             <div class="flex flex-wrap items-center gap-3">
                 <Button type="button" variant="secondary" :disabled="loading || form.processing" @click="readBrands">
-                    {{ loading ? 'Lettura in corso…' : 'Leggi marchi da Koala' }}
+                    {{ loading ? tr('Reading in progress…') : tr('Read trademarks from Koala') }}
                 </Button>
                 <Alert v-if="error" tone="error">{{ error }}</Alert>
                 <p
@@ -131,14 +140,14 @@ function start() {
                     role="status"
                     class="text-sm text-zinc-700"
                 >
-                    Nessun marchio disponibile nella sorgente.
+                    {{ tr('No brand available in the source.') }}
                 </p>
             </div>
             <form v-if="brands.length" class="grid max-w-xl gap-4" @submit.prevent="start">
                 <FormSelect
                     id="koala-source-brand"
                     v-model="form.brand_id"
-                    label="Marchio Koala"
+                    :label="tr('Brand Koala')"
                     :options="options(brands, 'Seleziona')"
                     :error="form.errors.brand_id"
                     required
@@ -146,7 +155,7 @@ function start() {
                 <FormSelect
                     id="koala-target-brand"
                     v-model="form.target_brand_id"
-                    label="Marchio nel negozio"
+                    :label="tr('Brand in store')"
                     :options="
                         options(
                             references.brands.filter((item) => item.active),
@@ -159,7 +168,7 @@ function start() {
                 <FormSelect
                     id="koala-category"
                     v-model="form.category_id"
-                    label="Categoria nel negozio"
+                    :label="tr('Category in the store')"
                     :options="
                         options(
                             references.categories.filter((item) => item.active),
@@ -171,7 +180,7 @@ function start() {
                 <FormSelect
                     id="koala-tax-class"
                     v-model="form.tax_class_id"
-                    label="Classe IVA"
+                    :label="tr('VAT class')"
                     :options="
                         options(
                             references.taxClasses.filter((item) => item.active),
@@ -184,25 +193,27 @@ function start() {
                 <FormSelect
                     id="koala-price-mode"
                     v-model="form.source_price_mode"
-                    label="Prezzi nella sorgente Koala"
+                    :label="tr('Prices in source Koala')"
                     :options="priceModes"
                     :error="form.errors.source_price_mode"
                     required
                 />
                 <p class="text-sm text-zinc-700">
-                    I nuovi prodotti saranno creati in bozza. Prezzi nel negozio
-                    {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}.
+                    {{ tr('The new products will be created in draft. Prices in the store') }}
+                    {{ priceMode === 'inclusive' ? tr('Including VAT') : tr('Excluding VAT') }}.
                 </p>
                 <div v-if="imagesAvailable" class="grid gap-1">
                     <label class="flex items-center gap-2 text-sm font-semibold">
                         <FormCheckbox v-model="form.import_images" />
-                        Importa immagine principale, galleria e foto delle varianti
+                        {{ tr('Import main image, gallery and photos of variants') }}
                     </label>
                     <Alert v-if="form.errors.import_images" tone="error">
                         {{ form.errors.import_images }}
                     </Alert>
                 </div>
-                <Button type="submit" class="justify-self-start" :disabled="form.processing">Avvia importazione</Button>
+                <Button type="submit" class="justify-self-start" :disabled="form.processing">{{
+                    tr('Starting import')
+                }}</Button>
             </form>
         </template>
     </Card>

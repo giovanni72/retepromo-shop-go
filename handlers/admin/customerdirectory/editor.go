@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -91,7 +92,7 @@ func Store(r *web.Request) *web.Response {
 		return customers.InsertGetID(ctx, values)
 	})
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("email", "Esiste già un account con questo indirizzo email.")
+		return web.Invalid("email", lang.Get(r, "An account with this email address already exists."))
 	}
 	return saved(r, id, "", "Cliente creato.", err)
 }

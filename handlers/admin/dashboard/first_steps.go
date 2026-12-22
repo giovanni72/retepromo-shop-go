@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -62,7 +63,7 @@ func (FirstSteps) Store(r *web.Request) *web.Response {
 	case "verify-taxes", "review-taxes":
 		changes = db.Values{"taxes_verified": input.Action == "verify-taxes"}
 	default:
-		return web.Invalid("action", "Operazione non valida.")
+		return web.Invalid("action", lang.Get(r, "Operation not valid."))
 	}
 	count, err := query.Update(r, changes)
 	if err != nil {

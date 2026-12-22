@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -40,7 +41,7 @@ func Save(ctx context.Context, input Input) error {
 	values := db.Values{}
 	if input.Layout != nil {
 		if *input.Layout != "swatches" && *input.Layout != "table" {
-			return catalog.Invalid("quantity_layout", "Scegli un layout valido per le quantità.")
+			return catalog.Invalid("quantity_layout", lang.Get(ctx, "Choose a valid layout for quantities."))
 		}
 		values["quantity_layout"] = *input.Layout
 	}
@@ -51,7 +52,7 @@ func Save(ctx context.Context, input Input) error {
 		values["artwork_required"] = *input.Required
 	}
 	if len(values) == 0 {
-		return catalog.Invalid("artwork_required", "Scegli se richiedere il file grafico.")
+		return catalog.Invalid("artwork_required", lang.Get(ctx, "Choose whether to request the graphic file."))
 	}
 	_, err := checkout.SettingsTable.WhereEq("id", 1).Update(ctx, values)
 	return err

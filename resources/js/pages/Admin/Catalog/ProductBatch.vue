@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 const allowed = useAdminPermissions();
 import FormCheckbox from '../../../components/FormCheckbox.vue';
@@ -13,6 +16,7 @@ import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import { statuses, type Status } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type SelectedProduct = { id: number; name: string; model: string; status: Status };
 type Category = { id: number; path: string; active: boolean };
 const props = defineProps<{
@@ -32,7 +36,7 @@ const form = useForm({
     confirm: false,
 });
 const categories = computed(() => [
-    { value: '', label: 'Mantieni la categoria' },
+    { value: '', label: tr('Keep the category') },
     ...(props.categories ?? []).map((row) => ({
         value: String(row.id),
         label: row.path + (row.active ? '' : ' (inattiva)'),
@@ -65,37 +69,39 @@ function apply() {
 </script>
 
 <template>
-    <Head title="Azioni multiple" />
+    <Head :title="tr('Multiple Actions')" />
     <PageHeader
-        title="Azioni multiple"
+        :title="tr('Multiple Actions')"
         :back-href="returnTo"
         back-label="Prodotti"
-        description="Modifica stato e categoria, o elimina, tutti i prodotti selezionati in una volta."
+        :description="tr('Change status and category, or delete, all products selected at once.')"
     />
     <PageNotices :error="error" />
     <div v-if="!selectionError" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <Card title="Azioni da applicare" icon="sliders">
+        <Card :title="tr('Actions to be applied')" icon="sliders">
             <form class="grid gap-4" @submit.prevent="apply">
                 <label v-if="allowed('products.delete')" class="flex items-center gap-2 text-sm">
                     <FormCheckbox v-model="form.remove_products" @change="chooseDeletion" />
-                    Elimina i prodotti
+                    {{ tr('Delete products') }}
                 </label>
                 <div v-if="!form.remove_products" class="grid gap-3">
                     <FormSelect
                         id="batch-status"
                         v-model="form.status"
-                        label="Imposta stato"
+                        :label="tr('Setting up')"
                         :options="[{ value: '', label: 'Mantieni lo stato' }, ...statuses]"
                     />
                     <FormSelect
                         id="batch-category"
-                        label="Categoria primaria"
+                        :label="tr('Primary category')"
                         :options="categories"
                         :model-value="String(form.category_id ?? '')"
                         @update:model-value="form.category_id = Number($event) || null"
                     />
                 </div>
-                <p v-else class="text-sm text-zinc-700">L’eliminazione è definitiva e rimuove anche le varianti.</p>
+                <p v-else class="text-sm text-zinc-700">
+                    {{ tr('The elimination is definitive and also removes variants.') }}
+                </p>
                 <label class="flex items-start gap-2 border-t border-zinc-200 pt-4 text-sm">
                     <FormCheckbox
                         v-model="form.confirm"
@@ -103,20 +109,22 @@ function apply() {
                         :disabled="!canApply || form.processing"
                         required
                     />
-                    Confermo le azioni su tutta la selezione
+                    {{ tr('I confirm the actions on the whole selection') }}
                 </label>
                 <div class="flex flex-wrap items-center gap-3">
                     <Button type="submit" :disabled="!canApply || !form.confirm || form.processing">
-                        Applica azioni
+                        {{ tr('Apply actions') }}
                     </Button>
-                    <Link :href="returnTo" class="text-sm font-semibold text-mare-800 hover:underline">Annulla</Link>
+                    <Link :href="returnTo" class="text-sm font-semibold text-mare-800 hover:underline">{{
+                        tr('Cancel')
+                    }}</Link>
                 </div>
             </form>
         </Card>
-        <Card :title="count === 1 ? '1 prodotto selezionato' : `${count} prodotti selezionati`" icon="box">
+        <Card :title="count === 1 ? tr('1 selected product') : `${count} prodotti selezionati`" icon="box">
             <ul
                 class="max-h-96 divide-y divide-zinc-100 overflow-y-auto"
-                aria-label="Prodotti selezionati"
+                :aria-label="tr('Selected products')"
                 tabindex="0"
             >
                 <li v-for="product in products" :key="product.id" class="flex flex-wrap items-center gap-2 py-2 pr-2">
@@ -125,7 +133,7 @@ function apply() {
                         <p class="break-words text-xs text-zinc-600">{{ product.model }}</p>
                     </div>
                     <Badge :variant="product.status === 'published' ? 'cielo' : 'sabbia'">
-                        {{ product.status === 'published' ? 'Pubblicato' : 'Bozza' }}
+                        {{ product.status === 'published' ? tr('Published') : tr('Draft') }}
                     </Badge>
                 </li>
             </ul>

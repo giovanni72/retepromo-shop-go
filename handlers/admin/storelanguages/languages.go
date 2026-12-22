@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -33,24 +34,24 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Lingue della vetrina salvate.")
+	inertia.Flash(r, "toast", lang.Get(r, "Storefront languages saved."))
 	return web.RedirectRoute("settings.storefront")
 }
 
 func Save(ctx context.Context, input Input) error {
 	if !input.Italian && !input.English {
-		return catalog.Invalid("primary", "Abilita almeno una lingua.")
+		return catalog.Invalid("primary", lang.Get(ctx, "Enable at least one language."))
 	}
 	if !input.Enabled(input.Primary) {
-		return catalog.Invalid("primary", "Scegli una lingua principale tra quelle abilitate.")
+		return catalog.Invalid("primary", lang.Get(ctx, "Choose one of the enabled languages as the primary language."))
 	}
 	if input.Revision == nil || *input.Revision < 0 {
-		return catalog.Invalid("revision", "Ricarica la configurazione delle lingue.")
+		return catalog.Invalid("revision", lang.Get(ctx, "Reload the language settings."))
 	}
 	count, err := storecontent.IdentityTable.WhereEq("id", 1).WhereEq("locale_revision", *input.Revision).Update(ctx,
 		storecontent.LanguageChanges(input.Languages, *input.Revision+1))
 	if err == nil && count == 0 {
-		return catalog.Invalid("revision", "Le lingue della vetrina sono cambiate. Ricarica la pagina.")
+		return catalog.Invalid("revision", lang.Get(ctx, "Storefront languages have changed. Reload the page."))
 	}
 	return err
 }

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import { priceDisplayOptions } from '../../../types/priceDisplay';
 import { Head } from '@inertiajs/vue3';
 import PageNotices from '../../../components/PageNotices.vue';
@@ -12,6 +15,7 @@ import FormSelect from '../../../components/FormSelect.vue';
 import { countryOptions } from '../../../types/checkout-methods';
 import TaxNav from './TaxNav.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 type SettingsDraft = {
     country: string;
     currency: string;
@@ -49,14 +53,14 @@ const currencies = props.currencies.map((value) => ({
     value,
     label: value + ' · ' + (currencyNames.of(value) ?? value),
 }));
-const countries = [{ value: '', label: 'Nessun paese · usa l’aliquota base' }, ...countryOptions(props.countries)];
+const countries = [{ value: '', label: tr('No country · use the basic rate') }, ...countryOptions(props.countries)];
 const classes = [
-    { value: '', label: 'Nessuna classe predefinita' },
+    { value: '', label: tr('No default class') },
     ...props.classes.map(({ id, name }) => ({ value: String(id), label: name })),
 ];
 const modes = [
-    { value: 'inclusive', label: 'Prezzi IVA inclusa' },
-    { value: 'exclusive', label: 'Prezzi IVA esclusa' },
+    { value: 'inclusive', label: tr('VAT rates included') },
+    { value: 'exclusive', label: tr('Price (excluding VAT)') },
 ];
 const error = (field: string) => props.issues?.[field]?.[0];
 const stale = error('fiscal_revision');
@@ -64,10 +68,10 @@ const readOnly = !props.canWrite || Boolean(stale);
 </script>
 
 <template>
-    <Head title="Preferenze IVA" />
+    <Head :title="tr('VAT Preferences')" />
     <PageHeader
-        title="Preferenze IVA"
-        description="Paese, valuta e modalità dei prezzi, con le regole IVA su spedizioni e pagamenti."
+        :title="tr('VAT Preferences')"
+        :description="tr('Country, currency and price mode, with VAT rules on shipments and payments.')"
     >
         <template #nav><TaxNav current="settings" /></template>
     </PageHeader>
@@ -79,7 +83,7 @@ const readOnly = !props.canWrite || Boolean(stale);
         :error="issues ? error('reference') || 'Controlla i campi evidenziati e riprova.' : null"
     />
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card title="Negozio e prezzi" icon="tag">
+        <Card :title="tr('Shop and prices')" icon="tag">
             <form method="post" :action="path" class="grid gap-4">
                 <input type="hidden" name="_method" value="PUT" />
                 <input type="hidden" name="_token" :value="csrfToken" />
@@ -91,7 +95,7 @@ const readOnly = !props.canWrite || Boolean(stale);
                     id="fiscal-country"
                     v-model="country"
                     name="country"
-                    label="Paese del negozio"
+                    :label="tr('Country of the store')"
                     :options="countries"
                     :error="error('country')"
                     :disabled="readOnly"
@@ -100,24 +104,24 @@ const readOnly = !props.canWrite || Boolean(stale);
                     id="fiscal-currency"
                     v-model="currency"
                     name="currency"
-                    label="Valuta"
+                    :label="tr('Currency')"
                     :options="currencies"
                     :error="error('currency')"
                     :disabled="readOnly || currencyLocked"
-                    :hint="currencyLocked ? 'Vincolata da prodotti, ordini o importi già salvati.' : undefined"
+                    :hint="currencyLocked ? tr('Contained by products, orders or amounts already saved.') : undefined"
                     required
                 />
                 <FormSelect
                     id="fiscal-price-mode"
                     v-model="priceMode"
                     name="price_mode"
-                    label="Inserimento prezzi"
+                    :label="tr('Price insert')"
                     :options="modes"
                     :error="error('price_mode')"
                     :disabled="readOnly || priceModeLocked"
                     :hint="
                         priceModeLocked
-                            ? 'Cambiare modalità richiede la conversione dei prezzi di catalogo o di stampa già salvati.'
+                            ? tr('Changing mode requires the conversion of catalogue or print prices already saved.')
                             : undefined
                     "
                     required
@@ -127,25 +131,29 @@ const readOnly = !props.canWrite || Boolean(stale);
                     name="price_display"
                     :disabled="readOnly"
                     v-model="priceDisplay"
-                    label="Prezzi visibili nel negozio"
+                    :label="tr('Prices visible in the store')"
                     :options="priceDisplayOptions"
                     :error="error('price_display')"
-                    hint="Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati."
+                    :hint="tr('The saved prices and the total to be paid remain unchanged.')"
                 />
                 <FormSelect
                     id="fiscal-default-class"
                     v-model="defaultClass"
                     name="default_class_id"
-                    label="Classe IVA dei nuovi prodotti"
+                    :label="tr('VAT class of new products')"
                     :options="classes"
                     :error="error('default_class_id')"
                     :disabled="readOnly"
                 />
-                <Button v-if="canWrite" type="submit" class="w-fit" :disabled="readOnly">Salva preferenze IVA</Button>
+                <Button v-if="canWrite" type="submit" class="w-fit" :disabled="readOnly">{{
+                    tr('Save VAT preferences')
+                }}</Button>
             </form>
         </Card>
-        <Card title="Spedizioni e commissioni" icon="card">
-            <p class="text-sm text-zinc-600">Il checkout usa queste classi quando il metodo non ne specifica una.</p>
+        <Card :title="tr('Shipments and fees')" icon="card">
+            <p class="text-sm text-zinc-600">
+                {{ tr('Checkout uses these classes when the method does not specify one.') }}
+            </p>
             <form method="post" :action="path + '/charge-classes'" class="grid gap-4">
                 <input type="hidden" name="_method" value="PUT" />
                 <input type="hidden" name="_token" :value="csrfToken" />
@@ -154,7 +162,7 @@ const readOnly = !props.canWrite || Boolean(stale);
                     id="fiscal-shipping-class"
                     v-model="shippingClass"
                     name="shipping_class_id"
-                    label="Classe IVA della spedizione"
+                    :label="tr('Shipping VAT class')"
                     :options="classes"
                     :error="error('shipping_class_id')"
                     :disabled="readOnly"
@@ -163,12 +171,14 @@ const readOnly = !props.canWrite || Boolean(stale);
                     id="fiscal-payment-class"
                     v-model="paymentClass"
                     name="payment_class_id"
-                    label="Classe IVA della commissione"
+                    :label="tr('VAT class of the commission')"
                     :options="classes"
                     :error="error('payment_class_id')"
                     :disabled="readOnly"
                 />
-                <Button v-if="canWrite" type="submit" class="w-fit" :disabled="readOnly">Salva classi IVA</Button>
+                <Button v-if="canWrite" type="submit" class="w-fit" :disabled="readOnly">{{
+                    tr('Save VAT classes')
+                }}</Button>
             </form>
         </Card>
     </div>

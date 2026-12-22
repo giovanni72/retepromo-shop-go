@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminContent.json';
+
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
@@ -14,22 +17,24 @@ import Badge from '../../../components/Badge.vue';
 import FormSwitch from '../../../components/FormSwitch.vue';
 import ImageField from '../../../components/media/ImageField.vue';
 import PopupMessage from '../../../components/PopupMessage.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ popups: Page<PopupEntry>; canWrite: boolean; canReadMedia: boolean; timezone: string }>();
-const { t, locale } = useAdminLanguage();
+const { locale } = useAdminLanguage();
 const path = '/admin/content/popups';
-const title = t('Popup e messaggi', 'Popups and messages');
+const title = tr('Popups and messages');
 const formats = {
-    modal: t('Finestra', 'Modal'),
-    slide: t('Avviso laterale', 'Slide-in'),
-    banner: t('Banner chiudibile', 'Dismissible banner'),
-    fixed: t('Banner fisso', 'Permanent banner'),
+    modal: tr('Modal'),
+    slide: tr('Slide-in'),
+    banner: tr('Dismissible banner'),
+    fixed: tr('Permanent banner'),
 };
 const tones = {
-    ocean: t('Blu notte', 'Midnight'),
-    light: t('Bianco', 'White'),
-    green: t('Verde', 'Green'),
-    amber: t('Ambra', 'Amber'),
-    red: t('Rosso', 'Red'),
+    ocean: tr('Midnight'),
+    light: tr('White'),
+    green: tr('Green'),
+    amber: tr('Amber'),
+    red: tr('Red'),
 };
 const blank: PopupEntry = {
     id: 0,
@@ -78,7 +83,7 @@ function save() {
     else form.post(path, options);
 }
 function remove() {
-    if (!window.confirm(t('Eliminare definitivamente questo messaggio?', 'Permanently delete this message?'))) return;
+    if (!window.confirm(tr('Permanently delete this message?'))) return;
     form.transform((data) => ({ revision: data.revision, confirm: true })).delete(path + '/' + form.id, {
         onSuccess: done,
         onFinish: () => form.transform((data) => data),
@@ -87,27 +92,17 @@ function remove() {
 </script>
 <template>
     <Head :title="title" />
-    <PageHeader
-        :title="title"
-        :description="
-            t(
-                'Per ogni formato viene mostrato il messaggio con priorità più alta. A parità di priorità prevale il più recente.',
-                'The highest priority message wins per format. The newest wins ties.',
-            )
-        "
-    >
+    <PageHeader :title="title" :description="tr('The highest priority message wins per format. The newest wins ties.')">
         <template #actions>
-            <Button v-if="!editing && canWrite" icon="plus" @click="open()">{{
-                t('Nuovo messaggio', 'New message')
-            }}</Button>
+            <Button v-if="!editing && canWrite" icon="plus" @click="open()">{{ tr('New message') }}</Button>
             <Button v-if="editing" variant="secondary" :disabled="form.processing" @click="done">{{
-                t('Torna alla lista', 'Back to list')
+                tr('Back to list')
             }}</Button>
         </template>
     </PageHeader>
     <Card v-if="!editing">
         <p v-if="!popups.data.length" class="py-8 text-center text-zinc-600">
-            {{ t('Non ci sono ancora messaggi per la vetrina.', 'No storefront messages yet.') }}
+            {{ tr('No storefront messages yet.') }}
         </p>
         <ul class="divide-y divide-zinc-200">
             <li v-for="row in popups.data" :key="row.id" class="flex flex-wrap items-center gap-4 py-4">
@@ -116,11 +111,11 @@ function remove() {
                         class="line-clamp-2 text-left font-semibold wrap-anywhere text-mare-800 hover:underline"
                         @click="open(row)"
                     >
-                        {{ row.title || row.body || t('Immagine', 'Image') + ' #' + row.id }}
+                        {{ row.title || row.body || tr('Image') + ' #' + row.id }}
                     </button>
                     <p class="text-zinc-600">
-                        {{ formats[row.kind] }} · {{ t('Priorità', 'Priority') }} {{ row.priority || 0 }} ·
-                        {{ row.targets?.split('\n').join(', ') || t('Tutte le pagine', 'All pages') }}
+                        {{ formats[row.kind] }} · {{ tr('Priority') }} {{ row.priority || 0 }} ·
+                        {{ row.targets?.split('\n').join(', ') || tr('All pages') }}
                     </p>
                     <p v-if="row.starts || row.ends" class="text-xs">
                         {{ row.starts?.replace('T', ' ') || '…' }} → {{ row.ends?.replace('T', ' ') || '…' }} ({{
@@ -129,11 +124,9 @@ function remove() {
                     </p>
                 </div>
                 <Badge :variant="row.active ? 'cielo' : 'sabbia'">{{
-                    row.active ? t('Attivato', 'Enabled') : t('Disattivato', 'Disabled')
+                    row.active ? tr('Enabled') : tr('Disabled')
                 }}</Badge>
-                <Button variant="secondary" @click="open(row)">{{
-                    canWrite ? t('Modifica', 'Edit') : t('Dettagli', 'Details')
-                }}</Button>
+                <Button variant="secondary" @click="open(row)">{{ canWrite ? tr('Edit') : tr('Details') }}</Button>
             </li>
         </ul>
         <CatalogPager :page="popups" :label="title" :locale="locale" />
@@ -145,26 +138,24 @@ function remove() {
                     <li v-for="(error, field) in form.errors" :key="field">{{ error }}</li>
                 </ul></Alert
             >
-            <Card :title="form.id ? t('Modifica messaggio', 'Edit message') : t('Nuovo messaggio', 'New message')">
+            <Card :title="form.id ? tr('Edit message') : tr('New message')">
                 <div class="grid gap-4 sm:grid-cols-2">
                     <label
-                        >{{ t('Formato', 'Format')
+                        >{{ tr('Format')
                         }}<select v-model="form.kind" class="form-field">
                             <option v-for="(name, key) in formats" :key="key" :value="key">{{ name }}</option>
                         </select></label
                     >
                     <label
-                        >{{ t('Sfondo', 'Background')
+                        >{{ tr('Background')
                         }}<select v-model="form.tone" class="form-field">
                             <option v-for="(name, key) in tones" :key="key" :value="key">{{ name }}</option>
                         </select></label
                     >
                 </div>
+                <label>{{ tr('Title') }}<input v-model="form.title" class="form-field" maxlength="160" /></label>
                 <label
-                    >{{ t('Titolo', 'Title') }}<input v-model="form.title" class="form-field" maxlength="160"
-                /></label>
-                <label
-                    >{{ t('Messaggio', 'Message')
+                    >{{ tr('Message')
                     }}<textarea
                         v-model="form.body"
                         class="form-field"
@@ -175,50 +166,43 @@ function remove() {
                 </label>
                 <details>
                     <summary class="cursor-pointer text-sm font-semibold text-mare-800">
-                        {{ t('Traduzione inglese facoltativa', 'Optional English translation') }}
+                        {{ tr('Optional English translation') }}
                     </summary>
                     <label
-                        >{{ t('Titolo inglese', 'English title')
-                        }}<input v-model="form.title_en" class="form-field" maxlength="160"
+                        >{{ tr('English title') }}<input v-model="form.title_en" class="form-field" maxlength="160"
                     /></label>
                     <label
-                        >{{ t('Messaggio inglese', 'English message')
+                        >{{ tr('English message')
                         }}<textarea v-model="form.body_en" class="form-field" maxlength="5000" rows="4" />
                     </label>
                 </details>
                 <ImageField
                     v-if="canReadMedia"
                     v-model="image"
-                    :label="t('Immagine facoltativa', 'Optional image')"
+                    :label="tr('Optional image')"
                     :preview-only="!canWrite"
                 />
                 <label
-                    >{{ t('Link “Scopri di più”', '“Learn more” link')
+                    >{{ tr('“Learn more” link')
                     }}<input v-model.trim="form.href" class="form-field" placeholder="/promotions"
                 /></label>
             </Card>
-            <Card :title="t('Pubblicazione', 'Publication')">
-                <FormSwitch v-model="form.active" :label="t('Attivo', 'Enabled')" />
+            <Card :title="tr('Publication')">
+                <FormSwitch v-model="form.active" :label="tr('Enabled [2]')" />
                 <label
-                    >{{ t('Pagine di destinazione', 'Target pages')
-                    }}<textarea
-                        v-model="form.targets"
-                        class="form-field"
-                        rows="3"
-                        :placeholder="t('Tutte le pagine', 'All pages')"
-                    />
+                    >{{ tr('Target pages')
+                    }}<textarea v-model="form.targets" class="form-field" rows="3" :placeholder="tr('All pages')" />
                 </label>
                 <p class="text-sm text-zinc-600">
                     {{
-                        t(
-                            'Lascia vuoto per tutto il negozio. Un percorso per riga, ad esempio / per la home, /cart per il carrello o /products/* per le schede prodotto.',
+                        tr(
                             'Leave blank for the whole store. Enter one path per line, e.g. / for home, /cart for cart or /products/* for product pages.',
                         )
                     }}
                 </p>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <label
-                        >{{ t('Priorità', 'Priority')
+                        >{{ tr('Priority')
                         }}<input
                             v-model.number="form.priority"
                             class="form-field"
@@ -228,7 +212,7 @@ function remove() {
                             required
                     /></label>
                     <label v-if="form.kind !== 'fixed'"
-                        >{{ t('Ritardo in secondi', 'Delay in seconds')
+                        >{{ tr('Delay in seconds')
                         }}<input
                             v-model.number="form.delay"
                             class="form-field"
@@ -238,20 +222,15 @@ function remove() {
                             required
                     /></label>
                     <label
-                        >{{ t('Inizio', 'Start')
-                        }}<input v-model="form.starts" class="form-field" type="datetime-local"
+                        >{{ tr('Start') }}<input v-model="form.starts" class="form-field" type="datetime-local"
                     /></label>
-                    <label
-                        >{{ t('Fine', 'End') }}<input v-model="form.ends" class="form-field" type="datetime-local"
-                    /></label>
+                    <label>{{ tr('End') }}<input v-model="form.ends" class="form-field" type="datetime-local" /></label>
                 </div>
-                <p class="text-sm text-zinc-600">
-                    {{ timezone }} · {{ t('Date facoltative.', 'Dates are optional.') }}
-                </p>
+                <p class="text-sm text-zinc-600">{{ timezone }} · {{ tr('Dates are optional.') }}</p>
             </Card>
         </fieldset>
         <div class="grid min-w-0 gap-4 xl:sticky xl:top-20">
-            <Card :title="t('Anteprima', 'Preview')">
+            <Card :title="tr('Preview')">
                 <template #actions><FormSwitch v-model="english" label="EN" /></template>
                 <div class="rounded-xl bg-zinc-100 p-3">
                     <PopupMessage
@@ -264,19 +243,14 @@ function remove() {
                 <p class="text-sm text-zinc-600">
                     {{
                         form.kind === 'fixed'
-                            ? t('Sempre visibile sulle pagine selezionate.', 'Always visible on selected pages.')
-                            : t(
-                                  'Una volta per cliente e ogni 7 giorni per gli ospiti. Ogni salvataggio riavvia le visualizzazioni.',
-                                  'Once per customer and every 7 days for guests. Saving resets views.',
-                              )
+                            ? tr('Always visible on selected pages.')
+                            : tr('Once per customer and every 7 days for guests. Saving resets views.')
                     }}
                 </p>
                 <template v-if="canWrite" #footer>
-                    <Button type="submit" :disabled="form.processing">{{
-                        t('Salva messaggio', 'Save message')
-                    }}</Button>
+                    <Button type="submit" :disabled="form.processing">{{ tr('Save message') }}</Button>
                     <Button v-if="form.id" variant="danger-text" :disabled="form.processing" @click="remove">{{
-                        t('Elimina', 'Delete')
+                        tr('Delete')
                     }}</Button>
                 </template>
             </Card>

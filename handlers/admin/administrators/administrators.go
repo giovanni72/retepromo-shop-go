@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -99,7 +100,7 @@ func Store(r *web.Request) *web.Response {
 		return model.Create(ctx, &user)
 	})
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("email", "Esiste già un utente con questo indirizzo email.")
+		return web.Invalid("email", lang.Get(r, "There is already a user with this email address."))
 	}
 	return saved(r, err)
 }
@@ -118,7 +119,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Active == nil || input.Revision == nil {
-		return web.Invalid("revision", "Riapri l’amministratore e riprova.")
+		return web.Invalid("revision", lang.Get(r, "Reopen the administrator and try again."))
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		actor, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.UsersWrite)
@@ -136,7 +137,7 @@ func Update(r *web.Request) *web.Response {
 			return err
 		}
 		if *input.Revision != user.AdminAccessVersion {
-			return catalog.Invalid("revision", "L’accesso è cambiato. Riapri la modifica e riprova.")
+			return catalog.Invalid("revision", lang.Get(r, "Access has changed. Reopen the change and try again."))
 		}
 		if user.AdminActive == *input.Active && *user.AdminRoleID == input.RoleID {
 			return nil
@@ -147,7 +148,7 @@ func Update(r *web.Request) *web.Response {
 				return err
 			}
 			if count < 2 {
-				return catalog.Invalid("active", "Deve rimanere almeno un proprietario attivo.")
+				return catalog.Invalid("active", lang.Get(r, "You have to stay at least an active owner."))
 			}
 		}
 		return model.Update(ctx, &user, db.Values{"admin_role_id": input.RoleID, "admin_active": *input.Active,
@@ -160,7 +161,7 @@ func assignable(ctx context.Context, actor adminaccess.Role, id int64) error {
 	role, err := adminaccess.Roles.Find[adminaccess.Role](ctx, id)
 	var missing *db.NotFoundError
 	if errors.As(err, &missing) {
-		return catalog.Invalid("role_id", "Scegli un ruolo disponibile.")
+		return catalog.Invalid("role_id", lang.Get(ctx, "Choose a role available."))
 	}
 	if err != nil {
 		return err
@@ -170,11 +171,11 @@ func assignable(ctx context.Context, actor adminaccess.Role, id int64) error {
 
 func saved(r *web.Request, err error) *web.Response {
 	if catalog.Constraint(err) == "shop_limit_admins" {
-		return web.Invalid("role_id", "Limite amministratori del piano raggiunto. Disattiva un altro account o richiedi un posto aggiuntivo.")
+		return web.Invalid("role_id", lang.Get(r, "Limit administrators of the plan reached. Disable another account or request an additional place."))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Accesso amministrativo aggiornato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Updated administrative access."))
 	return web.RedirectRoute("settings.administrators")
 }

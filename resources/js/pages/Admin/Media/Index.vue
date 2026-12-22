@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import { Head } from '@inertiajs/vue3';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -6,7 +9,6 @@ import { computed, onMounted, ref } from 'vue';
 
 import MediaBrowser from '../../../components/media/MediaBrowser.vue';
 import MediaLibraryForms from '../../../components/media/MediaLibraryForms.vue';
-import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import {
     mediaPath,
@@ -16,6 +18,7 @@ import {
     type MediaMaintenanceRun,
 } from '../../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     personal: boolean;
     listing: MediaListing;
@@ -25,11 +28,9 @@ const props = defineProps<{
 }>();
 const enhanced = ref(false);
 onMounted(() => (enhanced.value = true));
-const { t } = useAdminLanguage();
+
 const allowed = useAdminPermissions();
-const title = computed(() =>
-    props.personal ? t('File personali', 'Personal files') : t('Libreria media', 'Media library'),
-);
+const title = computed(() => (props.personal ? tr('Personal files') : tr('Media library')));
 </script>
 
 <template>
@@ -39,24 +40,18 @@ const title = computed(() =>
             :title="title"
             :description="
                 personal
-                    ? t(
-                          'Immagini caricate da te, visibili solo nel tuo account.',
-                          'Images you uploaded, visible only in your account.',
-                      )
-                    : t(
-                          'Immagini condivise usate da prodotti, banner e pagine.',
-                          'Shared images used by products, banners and pages.',
-                      )
+                    ? tr('Images you uploaded, visible only in your account.')
+                    : tr('Shared images used by products, banners and pages.')
             "
         >
             <template #actions>
                 <ButtonLink v-if="!personal" :href="personalMediaPath" variant="secondary" icon="folder">
-                    {{ t('File personali', 'Personal files') }}
+                    {{ tr('Personal files') }}
                 </ButtonLink>
                 <template v-else>
-                    <ButtonLink href="/admin/account" variant="secondary">{{ t('Profilo', 'Profile') }}</ButtonLink>
+                    <ButtonLink href="/admin/account" variant="secondary">{{ tr('Profile') }}</ButtonLink>
                     <ButtonLink v-if="allowed('media.read')" :href="mediaPath" variant="secondary" icon="folder">
-                        {{ t('Libreria condivisa', 'Shared library') }}
+                        {{ tr('Shared library') }}
                     </ButtonLink>
                 </template>
             </template>

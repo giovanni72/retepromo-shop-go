@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import ShopOffer from '../../components/admin/ShopOffer.vue';
 import Icon from '../../components/Icon.vue';
 import { buttonBase, buttonClasses } from '../../components/buttonStyles';
@@ -36,6 +39,7 @@ import FormCheckbox from '../../components/FormCheckbox.vue';
 import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     nodes: NodeInfo[];
     moves: Move[];
@@ -126,15 +130,15 @@ const online = computed(() => (props.nodes ?? []).filter((item) => item.online).
 const views = computed<ShopView[]>(() => {
     const nodes = props.nodes ?? [];
     return [
-        { id: 'panoramica', label: 'Panoramica', error: !props.centralReady },
-        { id: 'infrastruttura', label: 'Tutti i nodi', error: nodes.some((item) => !item.online) },
-        { id: 'spazio', label: 'Spazio media', disabled: !stores.value.length },
+        { id: 'panoramica', label: tr('Overview'), error: !props.centralReady },
+        { id: 'infrastruttura', label: tr('All nodes'), error: nodes.some((item) => !item.online) },
+        { id: 'spazio', label: tr('Media storage'), disabled: !stores.value.length },
         {
             id: 'backup',
             label: 'Backup',
             error: nodes.some((item) => (item.backups ?? []).some((b) => backupOutcome(b) === 'error')),
         },
-        { id: 'attivita', label: 'Attività' },
+        { id: 'attivita', label: tr('Activity') },
     ];
 });
 function show(next: ShopTab, id = '') {
@@ -240,21 +244,21 @@ const invitationRevision = ref(0);
 const creating = ref(!props.fleet && !props.stores.length);
 if (creating.value) tab.value = 'negozi';
 const formTitle = computed(() => {
-    if (!renew.value) return 'Nuovo negozio';
-    if (assistance.value) return assistance.value === 'open' ? 'Entra in assistenza' : 'Revoca assistenza';
-    if (restarting.value) return 'Riavvia negozio';
-    if (accessMode.value) return 'Accesso al pannello';
-    return renew.value.status === 'assisted' ? 'Consegna al cliente' : 'Invito alla configurazione';
+    if (!renew.value) return tr('New store');
+    if (assistance.value) return assistance.value === 'open' ? tr('Get in assistance') : tr('Revoca assistance');
+    if (restarting.value) return tr('Restart shop');
+    if (accessMode.value) return tr('Access to the panel');
+    return renew.value.status === 'assisted' ? tr('Delivery to customer') : tr('Invitation to configuration');
 });
 const accessMode = ref(false);
 const replace = ref(false);
 const actionLabel = computed(() => {
     if (assistance.value) return formTitle.value;
-    if (restarting.value) return 'Riavvia negozio';
-    if (accessMode.value) return replace.value ? 'Sostituisci e mostra credenziali' : 'Mostra credenziali';
-    if (renew.value && sendInvite.value) return 'Invia email';
-    if (renew.value) return renew.value.status === 'assisted' ? 'Genera codice di consegna' : 'Rigenera codice';
-    return form.value.assisted ? 'Crea e configura' : 'Crea negozio';
+    if (restarting.value) return tr('Restart shop');
+    if (accessMode.value) return replace.value ? tr('Replace and show credentials') : tr('Show Credentials');
+    if (renew.value && sendInvite.value) return tr('Send email [2]');
+    if (renew.value) return renew.value.status === 'assisted' ? tr('Generate delivery code') : tr('Regenerate code');
+    return form.value.assisted ? tr('Create and configure') : tr('Create store');
 });
 const busy = ref(false);
 const assistance = ref<'open' | 'revoke'>();
@@ -264,7 +268,7 @@ async function enterShop(store: Store) {
     const revoke = assistance.value === 'revoke';
     const tab = revoke ? null : window.open('about:blank', '_blank');
     if (!revoke && !tab) {
-        error.value = 'Consenti le nuove schede per entrare in assistenza.';
+        error.value = tr('Allow new tabs to get into assistance.');
         return;
     }
     if (tab) tab.opener = null;
@@ -286,7 +290,7 @@ async function enterShop(store: Store) {
         logLine('ok', store.domain + ': assistenza ' + (revoke ? 'revocata' : 'autorizzata'));
     } catch (e) {
         tab?.close();
-        error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+        error.value = e instanceof Error ? e.message : tr('The operation failed.');
         logLine('error', formTitle.value + ': ' + error.value);
     } finally {
         password.value = '';
@@ -323,7 +327,7 @@ function removed(store: Store, backup: string) {
     removalNotice.value =
         store.domain +
         ' eliminato. ' +
-        (backup ? 'Backup salvato sul server in SHOPS_ROOT/' + backup : 'Nessun backup creato.');
+        (backup ? 'Backup salvato sul server in SHOPS_ROOT/' + backup : tr('No backup created.'));
     logLine('ok', removalNotice.value);
 }
 function choose(shop?: Store, access = false, restart = false) {
@@ -457,7 +461,7 @@ async function submit() {
         noticeBox.value?.focus();
         resultBox.value?.focus();
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+        error.value = e instanceof Error ? e.message : tr('The operation failed.');
         logLine('error', formTitle.value + ': ' + error.value);
     } finally {
         progress.value = '';
@@ -467,19 +471,19 @@ async function submit() {
 }
 </script>
 <template>
-    <Head title="Gestione negozi" />
+    <Head :title="tr('Store management')" />
     <div
         class="shop-console -mx-4 -my-4 flex min-h-[calc(100dvh-4rem)] flex-col bg-white text-[13px] sm:-mx-6 sm:-my-6 lg:-mx-8 lg:-my-8 lg:h-[calc(100dvh-4rem)]"
     >
         <header class="flex flex-wrap items-center gap-2 border-b border-zinc-300 bg-zinc-100 px-4 py-2">
-            <h1 class="mr-3 text-sm font-semibold text-zinc-950">Gestione negozi</h1>
+            <h1 class="mr-3 text-sm font-semibold text-zinc-950">{{ tr('Store management') }}</h1>
             <label class="min-w-0 grow basis-60 sm:max-w-md">
-                <span class="sr-only">Cerca negozi</span>
+                <span class="sr-only">{{ tr('Search for shops') }}</span>
                 <input
                     v-model="search"
                     type="search"
                     class="form-field h-8"
-                    placeholder="Nome, dominio, piano, modulo o problema"
+                    :placeholder="tr('Name, domain, plan, module or problem')"
                     @keydown.enter="openFirst"
                 />
             </label>
@@ -490,13 +494,13 @@ async function submit() {
                     rel="noopener noreferrer"
                     :class="[buttonBase, buttonClasses('secondary', 'sm', false, true)]"
                 >
-                    Guida SaaS <span aria-hidden="true">↗</span>
-                    <span class="sr-only">(si apre in una nuova finestra)</span>
+                    {{ tr('SaaS Guide') }} <span aria-hidden="true">↗</span>
+                    <span class="sr-only">{{ tr('(Opens in new window)') }}</span>
                 </a>
                 <Button size="sm" variant="secondary" :disabled="inspecting" @click="inspectNetwork">{{
-                    inspecting ? 'Verifica in corso…' : 'Verifica integrità rete'
+                    inspecting ? tr('Check in progress…') : tr('Network Integrity Check')
                 }}</Button>
-                <Button v-if="!creating" size="sm" :disabled="busy" @click="create">Nuovo negozio</Button>
+                <Button v-if="!creating" size="sm" :disabled="busy" @click="create">{{ tr('New store') }}</Button>
             </div>
         </header>
 
@@ -541,9 +545,9 @@ async function submit() {
                     </div>
 
                     <div v-if="view === 'panoramica'">
-                        <Alert v-if="inspectionError" tone="error" class="m-4"
-                            >Verifica non completata. Riprova tra poco.</Alert
-                        >
+                        <Alert v-if="inspectionError" tone="error" class="m-4">{{
+                            tr('Check not completed. Try again soon.')
+                        }}</Alert>
                         <ShopOverview
                             :entries="entries"
                             :nodes="nodes ?? []"
@@ -573,11 +577,9 @@ async function submit() {
                                         <div v-if="!renew" class="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
                                             <div class="grid gap-4">
                                                 <label class="grid gap-1.5 font-medium text-zinc-900" v-if="fleet"
-                                                    >Server di destinazione<select
-                                                        v-model="form.node"
-                                                        class="form-field"
-                                                    >
-                                                        <option value="auto">Automatico</option>
+                                                    >{{ tr('Target server')
+                                                    }}<select v-model="form.node" class="form-field">
+                                                        <option value="auto">{{ tr('Automatic') }}</option>
                                                         <option
                                                             v-for="n in nodes.filter(
                                                                 (n) => n.online && n.status === 'active',
@@ -590,30 +592,36 @@ async function submit() {
                                                     </select></label
                                                 >
                                                 <label class="grid gap-1.5 font-medium text-zinc-900"
-                                                    >Nome del negozio<input
+                                                    >{{ tr('Store name')
+                                                    }}<input
                                                         v-model.trim="form.name"
                                                         required
                                                         maxlength="80"
                                                         class="form-field font-normal"
                                                 /></label>
                                                 <label class="grid gap-1.5 font-medium text-zinc-900"
-                                                    >Dominio o sottodominio<input
+                                                    >{{ tr('Dominion or subdomain')
+                                                    }}<input
                                                         v-model.trim="form.domain"
                                                         required
                                                         maxlength="253"
-                                                        placeholder="negozio.esempio.it"
+                                                        :placeholder="tr('shop.example.it')"
                                                         class="form-field font-normal"
                                                         autocapitalize="off"
                                                         aria-describedby="shop-domain-hint"
                                                     /><span
                                                         id="shop-domain-hint"
                                                         class="text-xs font-normal text-zinc-600"
-                                                        >Configura DNS e HTTPS per il dominio. Link e codici vanno
-                                                        comunicati a mano.</span
+                                                        >{{
+                                                            tr(
+                                                                'Configure DNS and HTTPS for domain. Links and codes must be hand communicated.',
+                                                            )
+                                                        }}</span
                                                     ></label
                                                 >
                                                 <label class="grid gap-1.5 font-medium text-zinc-900"
-                                                    >Email del proprietario<input
+                                                    >{{ tr('Email of the owner')
+                                                    }}<input
                                                         v-model.trim="form.email"
                                                         type="email"
                                                         required
@@ -629,12 +637,16 @@ async function submit() {
                                                     v-if="!planned"
                                                     class="grid gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4"
                                                 >
-                                                    <legend class="sr-only">Moduli</legend>
-                                                    <strong class="font-semibold text-zinc-900"
-                                                        >Moduli aggiuntivi</strong
-                                                    >
+                                                    <legend class="sr-only">{{ tr('Modules') }}</legend>
+                                                    <strong class="font-semibold text-zinc-900">{{
+                                                        tr('Additional modules')
+                                                    }}</strong>
                                                     <p class="text-xs text-zinc-600">
-                                                        Senza moduli aggiuntivi resta disponibile la vendita ordinaria.
+                                                        {{
+                                                            tr(
+                                                                'The ordinary sale is available without additional forms.',
+                                                            )
+                                                        }}
                                                     </p>
                                                     <label
                                                         v-for="id in assignableModules"
@@ -651,18 +663,21 @@ async function submit() {
                                                         "
                                                         class="text-xs text-zinc-600"
                                                     >
-                                                        Dopo la creazione, configura le credenziali del negozio per
-                                                        ricevere i pagamenti.
+                                                        {{
+                                                            tr(
+                                                                'After creating, configure store credentials to receive payments.',
+                                                            )
+                                                        }}
                                                     </p>
                                                     <p v-if="!assignableModules.length" class="text-zinc-600">
-                                                        Nessun modulo assegnabile attivo nel centrale.
+                                                        {{ tr('No active assignable module in the central panel.') }}
                                                     </p>
                                                 </fieldset>
                                             </div>
                                             <div class="grid gap-4">
                                                 <fieldset class="grid gap-2">
                                                     <legend class="mb-2 font-semibold text-zinc-900">
-                                                        Chi configura il negozio?
+                                                        {{ tr('Who configures the store?') }}
                                                     </legend>
                                                     <label
                                                         v-for="option in [false, true]"
@@ -683,12 +698,16 @@ async function submit() {
                                                         />
                                                         <span
                                                             ><strong class="font-semibold text-zinc-900">{{
-                                                                option ? 'Noi per il cliente' : 'Il cliente'
+                                                                option ? tr('We for the customer') : tr('The customer')
                                                             }}</strong
                                                             ><span class="mt-1 block text-xs text-zinc-600">{{
                                                                 option
-                                                                    ? 'Accedi al pannello e prepara il negozio. Consegna l’accesso quando è pronto.'
-                                                                    : 'Il cliente riceve un invito o un codice per il setup autonomo.'
+                                                                    ? tr(
+                                                                          'Login to the panel and prepare the store. Delivery the access when ready.',
+                                                                      )
+                                                                    : tr(
+                                                                          'The customer receives an invitation or code for the autonomous setup.',
+                                                                      )
                                                             }}</span></span
                                                         >
                                                     </label>
@@ -699,36 +718,41 @@ async function submit() {
                                                         type="checkbox"
                                                         class="mt-1 accent-mare-600"
                                                     /><span
-                                                        >Invia l’email di configurazione appena il negozio è pronto
+                                                        >{{
+                                                            tr(
+                                                                'Send the configuration email as soon as the store is ready',
+                                                            )
+                                                        }}
                                                         <span class="block text-xs text-zinc-600"
-                                                            >{{ form.email }} · Link monouso valido 24 ore</span
+                                                            >{{ form.email }}
+                                                            {{ tr('· Disposable Link valid 24 hours') }}</span
                                                         ></span
                                                     ></label
                                                 >
                                                 <div v-if="form.assisted" class="grid gap-4">
                                                     <label class="grid gap-1.5 font-medium text-zinc-900"
-                                                        >Nome del proprietario<input
+                                                        >{{ tr("Owner's name")
+                                                        }}<input
                                                             v-model.trim="form.owner_name"
                                                             required
                                                             maxlength="255"
                                                             class="form-field font-normal"
                                                     /></label>
                                                     <label class="grid gap-1.5 font-medium text-zinc-900"
-                                                        >Lingua principale<select
-                                                            v-model="form.primary"
-                                                            class="form-field font-normal"
-                                                        >
+                                                        >{{ tr('Primary language')
+                                                        }}<select v-model="form.primary" class="form-field font-normal">
                                                             <option value="it">Italiano</option>
-                                                            <option value="en">Inglese</option>
+                                                            <option value="en">{{ tr('English') }}</option>
                                                         </select></label
                                                     >
                                                     <label class="flex cursor-pointer items-center gap-2"
-                                                        ><FormCheckbox v-model="form.bilingual" /> Abilita anche
+                                                        ><FormCheckbox v-model="form.bilingual" />
+                                                        {{ tr('Enable also') }}
                                                         {{ form.primary === 'it' ? 'l’inglese' : 'l’italiano' }}</label
                                                     >
                                                     <label class="flex cursor-pointer items-center gap-2"
-                                                        ><FormCheckbox v-model="form.demo" /> Carica il catalogo
-                                                        dimostrativo</label
+                                                        ><FormCheckbox v-model="form.demo" />
+                                                        {{ tr('Load the demo catalogue') }}</label
                                                     >
                                                 </div>
                                             </div>
@@ -736,83 +760,98 @@ async function submit() {
                                         <div v-else-if="assistance" class="grid gap-3">
                                             <strong>{{ renew.domain }}</strong>
                                             <label v-if="assistance === 'open'" class="grid gap-2"
-                                                >Motivo dell’intervento (senza dati riservati)
+                                                >{{ tr('Reason for intervention (without confidential data)') }}
                                                 <input
                                                     v-model.trim="reason"
                                                     maxlength="240"
                                                     required
                                                     class="form-field"
                                                 />
-                                                La sessione dura al massimo 45 minuti. Un nuovo accesso sostituisce il
-                                                precedente.
+                                                {{
+                                                    tr(
+                                                        'The session lasts 45 minutes. A new access replaces the previous one.',
+                                                    )
+                                                }}
                                             </label>
                                             <p v-else>
-                                                Alla prossima richiesta verranno bloccati il codice e la sessione di
-                                                assistenza di questo negozio.
+                                                {{
+                                                    tr(
+                                                        'The code and service session of this store will be blocked at the next request.',
+                                                    )
+                                                }}
                                             </p>
                                         </div>
                                         <p v-else-if="restarting">
-                                            Conferma il riavvio di <strong>{{ renew.domain }}</strong>. Solo questo
-                                            negozio sarà brevemente indisponibile.
+                                            {{ tr('Confirm reboot') }} <strong>{{ renew.domain }}</strong
+                                            >{{ tr('. Only this store will be briefly indisposable.') }}
                                         </p>
                                         <div v-else-if="accessMode" class="grid gap-2">
                                             <strong class="break-all">{{ renew.domain }}</strong>
                                             <span class="break-all">{{ renew.email }}</span>
                                             <Alert v-if="replace" tone="warning">
-                                                La password iniziale di questo negozio non è recuperabile. Conferma di
-                                                nuovo per sostituirla. La vecchia password smetterà di funzionare. Il
-                                                codice di consegna resta valido.
+                                                {{
+                                                    tr(
+                                                        'The initial password of this store is not recoverable. Confirm again to replace it.The old password will stop working.The delivery code remains valid.',
+                                                    )
+                                                }}
                                             </Alert>
                                             <p v-else>
-                                                Conferma la tua identità per vedere la password iniziale del negozio.
+                                                {{ tr("Confirm your identity to see the store's initial password.") }}
                                             </p>
                                         </div>
                                         <p v-else-if="sendInvite">
-                                            Invia a <strong>{{ renew.email }}</strong> il link per
+                                            {{ tr('Send to') }} <strong>{{ renew.email }}</strong>
+                                            {{ tr('the link to') }}
                                             {{
                                                 renew.status === 'assisted'
-                                                    ? 'impostare la password'
-                                                    : 'configurare il negozio'
-                                            }}. Il link vale 24 ore e sostituisce il codice precedente.
+                                                    ? tr('set the password')
+                                                    : tr('configure the store')
+                                            }}{{ tr('. The link is worth 24 hours and replaces the previous code.') }}
                                         </p>
                                         <p v-else-if="renew.status === 'assisted'">
-                                            Genera un codice per <strong>{{ renew.email }}</strong> su
-                                            <strong>{{ renew.domain }}</strong>. Sostituirà eventuali codici precedenti.
-                                            Quando il cliente imposta la password, il tuo accesso iniziale termina.
+                                            {{ tr('Generate a code for') }} <strong>{{ renew.email }}</strong>
+                                            {{ tr('of') }} <strong>{{ renew.domain }}</strong
+                                            >{{
+                                                tr(
+                                                    '. It will replace any previous codes. When the customer sets the password, your initial access ends.',
+                                                )
+                                            }}
                                         </p>
                                         <p v-else>
-                                            Il codice precedente di <strong>{{ renew.domain }}</strong> smetterà di
-                                            funzionare.
+                                            {{ tr('The previous code of') }} <strong>{{ renew.domain }}</strong>
+                                            {{ tr("It'll stop working.") }}
                                         </p>
 
                                         <label
                                             v-if="renew && !assistance && !accessMode && !restarting"
                                             class="flex items-center gap-2"
-                                            ><input type="checkbox" v-model="sendInvite" class="accent-mare-600" />Invia
-                                            al cliente l’email di
+                                            ><input type="checkbox" v-model="sendInvite" class="accent-mare-600" />{{
+                                                tr('Send to the customer the email')
+                                            }}
                                             {{ renew.status === 'assisted' ? 'consegna' : 'configurazione' }}</label
                                         >
                                         <div class="grid gap-4 border-t border-zinc-100 pt-5">
                                             <p v-if="progress" role="status" class="text-mare-800">
-                                                {{ progress }} · Puoi lasciare la pagina e controllare l’esito in
-                                                Negozi.
+                                                {{ progress }}
+                                                {{ tr('· You can leave the page and check the outcome in Stores.') }}
                                             </p>
                                             <Alert v-if="error" tone="error">{{ error }}</Alert>
                                             <div class="flex flex-wrap items-end gap-3">
                                                 <label class="grid w-full gap-1.5 font-medium text-zinc-900 sm:w-80"
-                                                    >La tua password di amministratore<input
+                                                    >{{ tr('Your admin password')
+                                                    }}<input
                                                         v-model="password"
                                                         type="password"
                                                         required
                                                         autocomplete="current-password"
                                                         class="form-field font-normal"
                                                 /></label>
-                                                <Button type="submit">{{ busy ? 'Attendi…' : actionLabel }}</Button>
+                                                <Button type="submit">{{ busy ? tr('Wait…') : actionLabel }}</Button>
                                                 <Button
                                                     v-if="fleet || renew || stores.length"
                                                     variant="secondary"
                                                     @click="choose()"
-                                                    >Annulla</Button
+                                                    >{{ tr('Cancel') }}</Button
                                                 >
                                             </div>
                                         </div>
@@ -829,12 +868,19 @@ async function submit() {
                                 >
                                     <strong>{{ setup.store.name }} · {{ setup.store.domain }}</strong>
                                     <p v-if="setup.kind === 'handover'">
-                                        Comunica al cliente il link e il codice monouso tramite un canale riservato. Ha
-                                        30 minuti per scegliere la sua password. Potrà poi accedere da
+                                        {{
+                                            tr(
+                                                'It has 30 minutes to choose its password. It can then be accessed from a private channel',
+                                            )
+                                        }}
                                         {{ setup.store.url }}/admin/login.
                                     </p>
                                     <p v-else-if="setup.kind === 'setup'">
-                                        Consegna al proprietario il link e il codice monouso. Il codice vale un’ora.
+                                        {{
+                                            tr(
+                                                'Delivery to the owner the link and the disposable code. The code is worth an hour.',
+                                            )
+                                        }}
                                     </p>
                                     <dl
                                         class="grid gap-4 rounded-xl border border-mare-600/20 bg-mare-500/10 p-4 sm:grid-cols-2"
@@ -843,8 +889,8 @@ async function submit() {
                                             <dt class="text-xs text-zinc-700">
                                                 {{
                                                     setup.kind === 'login'
-                                                        ? 'Email di accesso'
-                                                        : 'Email del proprietario'
+                                                        ? tr('Email access')
+                                                        : tr('Email of the owner')
                                                 }}
                                             </dt>
                                             <dd class="mt-1 font-semibold break-all select-all">
@@ -853,7 +899,11 @@ async function submit() {
                                         </div>
                                         <div class="min-w-0">
                                             <dt class="text-xs text-zinc-700">
-                                                {{ setup.kind === 'login' ? 'Password iniziale' : 'Codice monouso' }}
+                                                {{
+                                                    setup.kind === 'login'
+                                                        ? tr('Initial password')
+                                                        : tr('Disposable code')
+                                                }}
                                             </dt>
                                             <dd class="mt-1">
                                                 <code class="text-base font-semibold break-all select-all">{{
@@ -863,21 +913,22 @@ async function submit() {
                                         </div>
                                     </dl>
                                     <p v-if="setup.kind === 'login'" class="text-xs text-zinc-600">
-                                        La password si nasconde dopo un minuto. Le nuove credenziali iniziali scadono
-                                        dopo 24 ore o quando il cliente sceglie la propria password.
+                                        {{
+                                            tr(
+                                                'The password is hidden after a minute. New initial credentials expire after 24 hours or when the customer chooses their password.',
+                                            )
+                                        }}
                                     </p>
                                     <a
                                         :href="setup.url"
                                         target="_blank"
                                         rel="noreferrer"
                                         class="w-fit font-semibold break-all text-mare-800 underline"
-                                        >{{
-                                            setup.kind === 'login' ? 'Apri pannello di amministrazione ↗' : setup.url
-                                        }}</a
+                                        >{{ setup.kind === 'login' ? tr('Open administration panel ') : setup.url }}</a
                                     >
-                                    <Button variant="secondary" class="w-fit" @click="setup = undefined"
-                                        >Nascondi</Button
-                                    >
+                                    <Button variant="secondary" class="w-fit" @click="setup = undefined">{{
+                                        tr('Hide')
+                                    }}</Button>
                                 </div>
                             </Card>
                         </Teleport>
@@ -920,13 +971,13 @@ async function submit() {
                                 <p class="text-zinc-700">
                                     {{
                                         directoryBusy
-                                            ? 'Caricamento del negozio…'
-                                            : 'Negozio non trovato. Potrebbe essere stato eliminato o trasferito.'
+                                            ? tr('Loading the store…')
+                                            : tr('Store not found. It could have been deleted or transferred.')
                                     }}
                                 </p>
-                                <Button size="sm" variant="secondary" @click="show('panoramica')"
-                                    >Torna alla panoramica</Button
-                                >
+                                <Button size="sm" variant="secondary" @click="show('panoramica')">{{
+                                    tr('Back to overview')
+                                }}</Button>
                             </div>
                         </template>
                     </div>
@@ -964,9 +1015,9 @@ async function submit() {
                             :domains="stores.map((store) => store.domain)"
                             @close="centralHistory = false"
                         />
-                        <Button v-else size="sm" variant="secondary" class="w-fit" @click="centralHistory = true"
-                            >Storico aggiornamenti database</Button
-                        >
+                        <Button v-else size="sm" variant="secondary" class="w-fit" @click="centralHistory = true">{{
+                            tr('Historical database updates')
+                        }}</Button>
                     </div>
                 </div>
                 <ShopConsoleLog />
@@ -974,10 +1025,10 @@ async function submit() {
         </div>
 
         <footer class="flex flex-wrap gap-x-5 gap-y-0.5 bg-mare-600 px-4 py-1 text-xs text-white tabular-nums">
-            <span>{{ failures }} con errori, {{ warnings }} con avvisi</span>
-            <span v-if="nodes?.length">{{ online }}/{{ nodes.length }} nodi raggiungibili</span>
-            <span>Centrale {{ release }}</span>
-            <span>{{ target }} migrazioni</span>
+            <span>{{ failures }} {{ tr('with errors,') }} {{ warnings }} {{ tr('with alerts') }}</span>
+            <span v-if="nodes?.length">{{ online }}/{{ nodes.length }} {{ tr('Accessible nodes') }}</span>
+            <span>{{ tr('Central') }} {{ release }}</span>
+            <span>{{ target }} {{ tr('migration') }}</span>
         </footer>
     </div>
 </template>

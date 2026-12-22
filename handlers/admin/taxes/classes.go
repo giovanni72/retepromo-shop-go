@@ -5,6 +5,7 @@ import (
 	"database/sql"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -54,7 +55,7 @@ func saveClass(r *web.Request, id int64, editor *entryEditor) *web.Response {
 			return err
 		}
 		if !exists {
-			return catalog.Invalid("rate_id", "Scegli un’aliquota esistente, attiva se la classe è attiva.")
+			return catalog.Invalid("rate_id", lang.Get(r, "Choose an existing rate, active if the class is active."))
 		}
 		values := db.Values{"name": input.Name, "description": input.Description, "active": input.Active, "rate_id": input.RateID}
 		if id == 0 {
@@ -64,10 +65,10 @@ func saveClass(r *web.Request, id int64, editor *entryEditor) *web.Response {
 		}
 		if !input.Active {
 			if settings.DefaultClassID != nil && *settings.DefaultClassID == id {
-				return catalog.Invalid("active", "Scegli un’altra classe predefinita prima di disattivarla.")
+				return catalog.Invalid("active", lang.Get(r, "Choose another default class before deactivating it."))
 			}
 			if settings.ChargeClasses.Uses(id) {
-				return catalog.Invalid("active", "La classe è assegnata a spedizioni o commissioni di pagamento.")
+				return catalog.Invalid("active", lang.Get(r, "The class is assigned to shipments or payment fees."))
 			}
 			products, err := db.Table("catalog_products").WhereEq("tax_class_id", id).WhereEq("status", models.CatalogPublished).Exists(ctx)
 			if err != nil {
@@ -86,10 +87,10 @@ func saveClass(r *web.Request, id int64, editor *entryEditor) *web.Response {
 				return err
 			}
 			if methods {
-				return catalog.Invalid("active", "La classe è assegnata a un metodo di checkout attivo.")
+				return catalog.Invalid("active", lang.Get(r, "The class is assigned to an active checkout method."))
 			}
 			if products || rules || zoneRules {
-				return catalog.Invalid("active", "La classe è usata da un prodotto pubblicato o da una regola fiscale geografica.")
+				return catalog.Invalid("active", lang.Get(r, "The class is used by a product published or by a geographical tax rule."))
 			}
 		}
 		return update(ctx, fiscal.Classes, id, values)

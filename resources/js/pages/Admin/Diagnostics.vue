@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Head, router } from '@inertiajs/vue3';
 import Alert from '../../components/Alert.vue';
 import PageHeader from '../../components/PageHeader.vue';
@@ -9,6 +12,7 @@ import Button from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
 import { useRegionalDate } from '../../composables/regionalDate';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Check = { label: string; status: 'ok' | 'attention' | 'error'; message: string };
 
 const props = defineProps<{ report: { infrastructure: Check[]; commerce: Check[]; checked_at: string } }>();
@@ -17,8 +21,8 @@ const refreshing = ref(false);
 const refreshFailed = ref(false);
 const regionalDate = useRegionalDate();
 const sections = computed(() => [
-    { title: 'Infrastruttura', checks: props.report.infrastructure },
-    { title: 'Configurazione di vendita', checks: props.report.commerce },
+    { title: tr('Infrastructure'), checks: props.report.infrastructure },
+    { title: tr('Configuration of sale'), checks: props.report.commerce },
 ]);
 const outcomes = {
     ok: { text: 'OK', variant: 'cielo' },
@@ -44,31 +48,31 @@ function refresh() {
 </script>
 
 <template>
-    <Head title="Diagnostica" />
+    <Head :title="tr('Diagnostics')" />
 
     <div class="grid gap-4" :aria-busy="refreshing">
-        <PageHeader title="Diagnostica">
+        <PageHeader :title="tr('Diagnostics')">
             <template #description>
-                Stato del database, dell’archivio immagini e delle impostazioni di vendita.
+                {{ tr('State of database, image archive and sales settings.') }}
                 <span role="status" class="block">
-                    Ultima verifica
+                    {{ tr('Last Verification') }}
                     <time :datetime="report.checked_at">{{ regionalDate(report.checked_at) }}</time>
                 </span>
             </template>
             <template #actions>
                 <Button variant="secondary" icon="refresh" :disabled="refreshing" @click="refresh">
-                    {{ refreshing ? 'Verifica in corso…' : 'Ripeti controlli' }}
+                    {{ refreshing ? tr('Check in progress…') : tr('Repeat controls') }}
                 </Button>
             </template>
         </PageHeader>
 
         <Alert v-if="refreshFailed" tone="error">
-            Verifica non riuscita. Sono visibili i risultati dell’ultima verifica completata.
+            {{ tr('Unsuccessful verification. The results of the last completed verification are visible.') }}
         </Alert>
 
         <Card v-for="section in sections" :key="section.title" :title="section.title" icon="check">
             <p v-if="!section.checks.length" class="text-sm text-zinc-600">
-                Ripeti i controlli dopo aver ripristinato database e schema.
+                {{ tr('Repeat the controls after restoring database and schema.') }}
             </p>
             <dl v-else class="divide-y divide-zinc-100">
                 <div
@@ -89,7 +93,7 @@ function refresh() {
                 v-if="section.title === 'Configurazione di vendita' && section.checks.length"
                 class="text-xs text-zinc-500"
             >
-                Il checkout verifica soglie, costi e limiti dei provider sul singolo carrello.
+                {{ tr('Checkout checks thresholds, costs and limits of providers on the individual cart.') }}
             </p>
         </Card>
     </div>

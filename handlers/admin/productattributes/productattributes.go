@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -84,11 +85,11 @@ func save(r *web.Request, remove bool) *web.Response {
 	var invalid validation.Errors
 	if remove {
 		if !input.Confirm {
-			invalid.Add("confirm", "Conferma la rimozione dell’attributo dal prodotto.")
+			invalid.Add("confirm", lang.Get(r, "Confirm removal of the attribute from the product."))
 		}
 	} else {
 		if path.attribute == 0 && input.AttributeID < 1 {
-			invalid.Add("attribute_id", "Scegli un attributo da assegnare.")
+			invalid.Add("attribute_id", lang.Get(r, "Choose an attribute to be assigned."))
 		}
 		catalog.CheckAttributeValue(&invalid, "", input.AttributeValue)
 	}
@@ -107,7 +108,7 @@ func save(r *web.Request, remove bool) *web.Response {
 			return err
 		}
 		if input.Revision == nil || *input.Revision != product.Revision {
-			return catalog.Invalid("revision", "Il prodotto è cambiato. Riapri la scheda prima di riprovare.")
+			return catalog.Invalid("revision", lang.Get(r, "The product has changed. Reopen the card before retrying."))
 		}
 		rows := catalog.ProductAttributeValues(path.product)
 		if remove {
@@ -127,9 +128,9 @@ func save(r *web.Request, remove bool) *web.Response {
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		err = catalog.Invalid("attribute_id", "Questo attributo è già assegnato al prodotto.")
+		err = catalog.Invalid("attribute_id", lang.Get(r, "This attribute is already assigned to the product."))
 	} else if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" {
-		err = catalog.Invalid("attribute_id", "L’attributo selezionato non è disponibile.")
+		err = catalog.Invalid("attribute_id", lang.Get(r, "The selected attribute is not available."))
 	}
 	if err != nil {
 		var inputError *web.InputError
@@ -142,7 +143,7 @@ func save(r *web.Request, remove bool) *web.Response {
 		return web.Fail(err)
 	}
 	if remove {
-		inertia.Flash(r, "toast", "Attributo rimosso dal prodotto.")
+		inertia.Flash(r, "toast", lang.Get(r, "Attributed removed from the product."))
 		return web.Redirect(path.productURL() + "?section=attributes")
 	}
 	if path.attribute == 0 {
@@ -168,7 +169,7 @@ func writeValue(ctx context.Context, path assignmentPath, rows *db.Query, input 
 		return err
 	}
 	if count >= catalog.MaxProductAttributes {
-		return catalog.Invalid("attribute_id", "Puoi assegnare fino a 100 attributi.")
+		return catalog.Invalid("attribute_id", lang.Get(ctx, "You can assign up to 100 attributes."))
 	}
 	values["product_id"], values["attribute_id"] = path.product, input.AttributeID
 	if input.SortOrder == nil {

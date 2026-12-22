@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Link } from '@inertiajs/vue3';
 
 import Badge from '../Badge.vue';
@@ -6,6 +9,7 @@ import Icon from '../Icon.vue';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { previewUrl } from '../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 export type TaxonomyRow = {
     id: number;
     name: string;
@@ -30,7 +34,7 @@ const can = useAdminPermissions();
 
 <template>
     <ul
-        :aria-label="parent ? 'Sottocategorie di ' + parent.name : category ? 'Categorie' : 'Marchi'"
+        :aria-label="parent ? 'Sottocategorie di ' + parent.name : category ? tr('Categories') : tr('Brands')"
         class="grid gap-2"
         :class="
             parent
@@ -66,10 +70,10 @@ const can = useAdminPermissions();
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
-                    <span v-if="row.context" class="text-zinc-600">Antenata</span>
-                    <span class="text-zinc-600">Posizione {{ row.sort_order }}</span>
+                    <span v-if="row.context" class="text-zinc-600">{{ tr('Parent') }}</span>
+                    <span class="text-zinc-600">{{ tr('Position') }} {{ row.sort_order }}</span>
                     <Badge :variant="row.active ? 'cielo' : 'sabbia'">{{
-                        row.active ? 'Attivo' : 'Disattivato'
+                        row.active ? tr('Active') : tr('Inactive')
                     }}</Badge>
                 </div>
             </div>

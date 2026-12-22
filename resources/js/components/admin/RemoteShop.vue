@@ -14,6 +14,9 @@ export type RemoteAction =
 </script>
 
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import ShopInvitations from './ShopInvitations.vue';
 import { ref, watch } from 'vue';
 import { logLine } from '../../composables/shopConsole';
@@ -21,6 +24,8 @@ import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import PayPalSettings from './PayPalSettings.vue';
 import Alert from '../Alert.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const assist = ref(false);
 const stripe = ref({ account: '', secret: '', webhook: '', publishable: '' });
 const paypalSettings = ref<InstanceType<typeof PayPalSettings>>();
@@ -108,7 +113,7 @@ async function submit(verify = false) {
     const old = s.modules ?? [];
     const tab = action.value === 'support' ? window.open('about:blank', '_blank') : null;
     if (action.value === 'support' && !tab) {
-        error.value = 'Consenti le nuove schede per aprire l’assistenza.';
+        error.value = tr('Allow new tabs to open support.');
         return;
     }
     if (tab) tab.opener = null;
@@ -158,7 +163,7 @@ async function submit(verify = false) {
         emit('changed');
     } catch (e) {
         tab?.close();
-        error.value = e instanceof Error ? e.message : 'Operazione non confermata.';
+        error.value = e instanceof Error ? e.message : tr('Unconfirmed operation.');
         logLine('error', s.domain + ': ' + error.value);
     } finally {
         password.value = '';
@@ -178,27 +183,30 @@ async function submit(verify = false) {
         <form class="grid gap-3" @submit.prevent="submit()">
             <fieldset :disabled="busy" class="grid gap-2 sm:grid-cols-2">
                 <label v-if="action === 'setup' || action === 'handover'"
-                    ><input v-model="sendInvite" type="checkbox" /> Invia email a {{ shop.email }} · Link monouso di 24
-                    ore. Deseleziona per il codice manuale. Ogni nuovo codice sostituisce il precedente.</label
+                    ><input v-model="sendInvite" type="checkbox" /> {{ tr('Send email to') }} {{ shop.email }}
+                    {{
+                        tr(
+                            '· 24 hour disposable link. Uncheck for manual code. Each new code replaces the previous one.',
+                        )
+                    }}</label
                 >
                 <label v-if="action === 'support'"
-                    >Motivo<input v-model.trim="reason" required maxlength="240" class="form-field"
+                    >{{ tr('Reason') }}<input v-model.trim="reason" required maxlength="240" class="form-field"
                 /></label>
                 <label v-if="action === 'ssr'"
-                    >Il cambio effettivo riavvia il negozio sul nodo assegnato.<select
-                        class="form-field"
-                        v-model="mode"
-                    >
-                        <option value="">Eredita</option>
-                        <option value="on">Attivo</option>
-                        <option value="off">Disattivato</option>
+                    >{{ tr('The actual change restarts the store on the assigned node.')
+                    }}<select class="form-field" v-model="mode">
+                        <option value="">{{ tr('Inherit') }}</option>
+                        <option value="on">{{ tr('Active') }}</option>
+                        <option value="off">{{ tr('Inactive') }}</option>
                     </select></label
                 >
                 <label v-if="action === 'storefront'"
-                    >Vetrina<select v-model="next" class="form-field">
-                        <option value="">Aperta</option>
-                        <option value="maintenance">Manutenzione</option>
-                        <option value="suspended">Sospesa</option>
+                    >{{ tr('Storefront')
+                    }}<select v-model="next" class="form-field">
+                        <option value="">{{ tr('Open [2]') }}</option>
+                        <option value="maintenance">{{ tr('Maintenance') }}</option>
+                        <option value="suspended">{{ tr('Suspended') }}</option>
                     </select></label
                 >
                 <template v-if="action === 'modules'">
@@ -210,29 +218,31 @@ async function submit(verify = false) {
                     v-if="action === 'modules' && (modules.includes('stripe') || modules.includes('payment-paypal'))"
                 >
                     <p>
-                        Il proprietario può collegare i conti in Vendite → Pagamenti. Le chiavi conservate vengono
-                        ripristinate con la riassegnazione.
+                        {{
+                            tr(
+                                'The owner can connect the accounts in Sales → Payments. The saved keys are restored with reassignment.',
+                            )
+                        }}
                     </p>
                     <label v-if="shop.status === 'assisted'"
-                        ><input v-model="assist" type="checkbox" /> Configura durante l’allestimento</label
+                        ><input v-model="assist" type="checkbox" /> {{ tr('Set up during the setup') }}</label
                     >
                     <div v-if="assist && shop.status === 'assisted' && modules.includes('stripe')" class="grid gap-2">
                         <code class="break-all">{{ shop.url }}/api/payments/stripe/webhook</code>
-                        <label>ID account Stripe<input v-model.trim="stripe.account" autocomplete="off" /></label>
                         <label
-                            >Chiave segreta<input
-                                type="password"
-                                v-model.trim="stripe.secret"
-                                autocomplete="new-password"
+                            >{{ tr('Stripe account ID') }}<input v-model.trim="stripe.account" autocomplete="off"
                         /></label>
                         <label
-                            >Segreto webhook<input
-                                type="password"
-                                v-model.trim="stripe.webhook"
-                                autocomplete="new-password"
+                            >{{ tr('Secret key')
+                            }}<input type="password" v-model.trim="stripe.secret" autocomplete="new-password"
                         /></label>
                         <label
-                            >Chiave pubblicabile facoltativa<input v-model.trim="stripe.publishable" autocomplete="off"
+                            >{{ tr('Secret webhook')
+                            }}<input type="password" v-model.trim="stripe.webhook" autocomplete="new-password"
+                        /></label>
+                        <label
+                            >{{ tr('Optional Publishing Key')
+                            }}<input v-model.trim="stripe.publishable" autocomplete="off"
                         /></label>
                     </div>
                 </template>
@@ -251,10 +261,11 @@ async function submit(verify = false) {
                     @verify="submit(true)"
                 />
                 <p v-if="['backup', 'restart', 'modules', 'ssr'].includes(action)">
-                    Possibile fermo del negozio. Verifica prima ordini, pagamenti e importazioni.
+                    {{ tr('Possible store stop. Check first orders, payments and imports.') }}
                 </p>
                 <label
-                    >Password del proprietario<input
+                    >{{ tr("Owner's password")
+                    }}<input
                         type="password"
                         v-model="password"
                         autocomplete="current-password"
@@ -270,9 +281,9 @@ async function submit(verify = false) {
                             paypalSettings?.ready === false ||
                             (action === 'ssr' && mode === (shop.ssrMode ?? ''))
                         "
-                        >{{ busy ? 'Attendi…' : actions[action] }}</Button
+                        >{{ busy ? tr('Wait…') : actions[action] }}</Button
                     >
-                    <Button size="sm" variant="secondary" @click="emit('close')">Chiudi</Button>
+                    <Button size="sm" variant="secondary" @click="emit('close')">{{ tr('Close') }}</Button>
                 </div>
             </fieldset>
             <Alert v-if="error" tone="error">{{ error }}</Alert>

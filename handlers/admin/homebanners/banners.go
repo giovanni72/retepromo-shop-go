@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -63,7 +64,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := removeBanner(r, id, input); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Banner eliminato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Banner cleared."))
 	return web.RedirectRoute("content.banners")
 }
 
@@ -75,7 +76,7 @@ func saveLegacy(r *web.Request, id int64) *web.Response {
 	if _, err := save(r, id, input); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Banner salvato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Banner saved."))
 	return web.RedirectRoute("content.banners")
 }
 
@@ -91,10 +92,10 @@ func save(r *web.Request, id int64, input BannerInput) (int64, error) {
 		}
 	}
 	if input.SortOrder < 0 || input.SortOrder > 9999 {
-		invalid.Add("sort_order", "Inserisci una posizione da 0 a 9999.")
+		invalid.Add("sort_order", lang.Get(r, "Enter a position from 0 to 9999."))
 	}
 	if input.MediaID < 1 {
-		invalid.Add("media_id", "Scegli un’immagine dalla libreria.")
+		invalid.Add("media_id", lang.Get(r, "Choose an image from the library."))
 	}
 	if len(invalid) > 0 {
 		return 0, &web.InputError{Fields: invalid}
@@ -128,7 +129,7 @@ func save(r *web.Request, id int64, input BannerInput) (int64, error) {
 			promotion = *input.Promotion
 		}
 		if promotion && input.Href == "" {
-			return 0, catalog.Invalid("href", "Aggiungi il collegamento della promozione.")
+			return 0, catalog.Invalid("href", lang.Get(r, "Add the link to the promotion."))
 		}
 		if input.Active {
 			count, err := storecontent.Banners.WhereEq("active", true).Where("id", "<>", id).Count(ctx)
@@ -136,7 +137,7 @@ func save(r *web.Request, id int64, input BannerInput) (int64, error) {
 				return 0, err
 			}
 			if count >= 20 {
-				return 0, catalog.Invalid("active", "Puoi attivare fino a 20 banner.")
+				return 0, catalog.Invalid("active", lang.Get(r, "You can activate up to 20 banners."))
 			}
 		}
 		if err := media.CheckReferences(ctx, map[string]media.Reference{"media_id": {MediaID: &input.MediaID}}); err != nil {
@@ -158,7 +159,7 @@ func save(r *web.Request, id int64, input BannerInput) (int64, error) {
 
 func removeBanner(r *web.Request, id int64, input deleteInput) error {
 	if input.Revision == nil || !input.Confirm {
-		return catalog.Invalid("confirm", "Conferma l’eliminazione del banner.")
+		return catalog.Invalid("confirm", lang.Get(r, "Confirm deletion of the banner."))
 	}
 	return operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.PagesWrite); err != nil {

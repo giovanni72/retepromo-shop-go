@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import PayPalSettings from './PayPalSettings.vue';
 import Alert from '../Alert.vue';
 import { computed, ref, watch } from 'vue';
@@ -6,6 +9,7 @@ import Button from '../Button.vue';
 import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
 
+const tr = useInterfaceLanguage(messagesIT);
 type State = {
     modules: string[];
     revision: number;
@@ -36,20 +40,20 @@ const selected = ref([...props.store.modules]);
 const add = computed(() => selected.value.filter((id) => !props.store.modules.includes(id)));
 const remove = computed(() => props.store.modules.filter((id) => !selected.value.includes(id)));
 function moduleStatus(id: string) {
-    if (remove.value.includes(id)) return 'Da disattivare';
-    if (add.value.includes(id)) return 'Da attivare';
+    if (remove.value.includes(id)) return tr('To disable');
+    if (add.value.includes(id)) return tr('To activate');
     const assigned = props.store.modules.includes(id);
-    if (!props.available.includes(id)) return assigned ? 'Assegnato · non disponibile' : 'Non disponibile';
+    if (!props.available.includes(id)) return assigned ? tr('Assigned · not available') : tr('Unavailable');
     if (!assigned) return 'Inattivo';
     if (
         (id === 'stripe' && !props.store.stripeConfigured) ||
         (id === 'payment-paypal' && !props.store.paypalConfigured)
     )
-        return 'Da configurare';
+        return tr('To set up');
     if (props.store.status === 'unavailable') return 'Assegnato';
     if (id === 'payment-paypal' && (props.store.paypalUnavailable || props.store.paypalPackageBlocked))
-        return 'Non operativo';
-    if (id === 'stripe' && props.store.stripeUnavailable) return 'Non operativo';
+        return tr('Not operating');
+    if (id === 'stripe' && props.store.stripeUnavailable) return tr('Not operating');
     return 'Attivo';
 }
 const names = (ids: string[]) => ids.map((id) => props.labels[id] ?? id).join(', ');
@@ -74,7 +78,7 @@ async function verifyPaypal() {
         });
         paypalSettings.value?.verified();
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Verifica non riuscita.';
+        error.value = e instanceof Error ? e.message : tr('Unsuccessful verification.');
     } finally {
         busy.value = false;
     }
@@ -116,7 +120,7 @@ async function loadHistory(before = 0) {
         more.value = rows.length === 20;
         showHistory.value = true;
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Storico non disponibile.';
+        error.value = e instanceof Error ? e.message : tr('Historic not available.');
     } finally {
         busy.value = false;
     }
@@ -180,7 +184,7 @@ async function submit() {
         }
         close();
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+        error.value = e instanceof Error ? e.message : tr('The operation failed.');
         logLine('error', domain + ': ' + error.value);
     } finally {
         busy.value = false;
@@ -193,13 +197,16 @@ async function submit() {
     <div class="grid w-full min-w-0 gap-2 text-sm">
         <form class="grid min-w-0 gap-3" @submit.prevent="submit">
             <fieldset v-if="action === 'modules'" class="grid min-w-0 gap-3" :disabled="busy">
-                <legend class="mb-2 break-all font-semibold">Moduli di {{ store.domain }}</legend>
+                <legend class="mb-2 break-all font-semibold">{{ tr('Modules of') }} {{ store.domain }}</legend>
                 <p v-if="store.stripePackageBlocked" class="text-red-700">
-                    Il pacchetto Stripe è cambiato o non è verificabile. Ripristina la versione approvata o completa
-                    l’aggiornamento dal pannello Moduli del centrale.
+                    {{
+                        tr(
+                            'The Stripe package has changed or is not verifiable. Restores the approved or complete version of the upgrade from the Modules panel of the central.',
+                        )
+                    }}
                 </p>
                 <p v-else-if="store.stripeUnavailable" class="text-red-700">
-                    Stripe non operativo. Controlla pacchetto e credenziali.
+                    {{ tr('Stripe is unavailable. Check the package and credentials.') }}
                 </p>
                 <label
                     v-for="id in options"
@@ -229,11 +236,14 @@ async function submit() {
                 >
                 <template v-if="selected.includes('stripe') || selected.includes('payment-paypal')">
                     <p class="text-sm">
-                        Il proprietario gestisce i collegamenti in Vendite → Pagamenti. La riassegnazione ripristina le
-                        credenziali conservate e può riattivare un metodo già attivo.
+                        {{
+                            tr(
+                                'The owner manages the links in Sales → Payments. The reassignment restores the stored credentials and can reactivate an already active method.',
+                            )
+                        }}
                     </p>
                     <label v-if="store.status === 'assisted'" class="flex items-center gap-2"
-                        ><input type="checkbox" v-model="assist" />Configura durante l’allestimento</label
+                        ><input type="checkbox" v-model="assist" />{{ tr('Set up during the setup') }}</label
                     >
                 </template>
                 <PayPalSettings
@@ -249,16 +259,19 @@ async function submit() {
                     class="grid min-w-0 gap-2 rounded-lg bg-zinc-50 p-3"
                 >
                     <p class="text-xs">
-                        Usa un account dedicato a questo negozio. Configura il webhook su
-                        <code class="select-all break-all">{{ store.url }}/api/payments/stripe/webhook</code>. Abilita
-                        poi il metodo di pagamento nel negozio.
+                        {{ tr('Use an account dedicated to this store. Set up the webhook on') }}
+                        <code class="select-all break-all">{{ store.url }}/api/payments/stripe/webhook</code
+                        >{{ tr('. Enable the payment method in the store.') }}
                     </p>
                     <label v-if="store.stripeConfigured" class="flex items-center gap-2"
-                        ><input v-model="rotate" type="checkbox" />Aggiorna credenziali dello stesso account</label
+                        ><input v-model="rotate" type="checkbox" />{{
+                            tr('Update the same account credentials')
+                        }}</label
                     >
                     <template v-if="needsKeys">
                         <label class="grid gap-1"
-                            >ID account Stripe<textarea
+                            >{{ tr('Stripe account ID')
+                            }}<textarea
                                 rows="1"
                                 spellcheck="false"
                                 autocapitalize="none"
@@ -270,7 +283,8 @@ async function submit() {
                             />
                         </label>
                         <label class="grid gap-1"
-                            >Chiave segreta<input
+                            >{{ tr('Secret key')
+                            }}<input
                                 v-model.trim="keys.secret"
                                 type="password"
                                 required
@@ -278,7 +292,8 @@ async function submit() {
                                 class="form-field"
                         /></label>
                         <label class="grid gap-1"
-                            >Segreto webhook<input
+                            >{{ tr('Secret webhook')
+                            }}<input
                                 v-model.trim="keys.webhook"
                                 type="password"
                                 required
@@ -286,7 +301,8 @@ async function submit() {
                                 class="form-field"
                         /></label>
                         <label class="grid gap-1"
-                            >Chiave pubblicabile per Elements (facoltativa)<textarea
+                            >{{ tr('Publishing key for Elements (optional)')
+                            }}<textarea
                                 rows="1"
                                 spellcheck="false"
                                 autocapitalize="none"
@@ -299,61 +315,63 @@ async function submit() {
                             v-if="keys.secret.startsWith('sk_live_') && !store.url.startsWith('https://')"
                             tone="error"
                         >
-                            Per le chiavi live serve HTTPS. In locale usa chiavi di test.
+                            {{ tr('For live keys, use HTTPS. In local use test keys.') }}
                         </Alert>
                         <p v-else-if="!keysReady" class="text-xs text-zinc-600">
-                            Per salvare servono ID account, chiave segreta e segreto webhook.
+                            {{ tr('To save you need ID accounts, secret key and webhook secret.') }}
                         </p>
                     </template>
                 </div>
                 <p class="text-xs">
                     {{
                         store.status === 'unavailable'
-                            ? 'Le modifiche saranno attive al prossimo avvio.'
-                            : 'Al salvataggio si riavvierà soltanto questo negozio.'
+                            ? tr('The changes will be active at the next start.')
+                            : tr('The rescue will only get this store back.')
                     }}
-                    La disattivazione conserva dati e impostazioni.
+                    {{ tr('Deactivation keeps data and settings.') }}
                 </p>
                 <p v-if="remove.includes('central-catalog')" class="text-xs">
-                    I prodotti e le immagini importati resteranno disponibili.
+                    {{ tr('Imported products and images will remain available.') }}
                 </p>
                 <Button
                     size="sm"
                     variant="text"
                     class="justify-self-start"
                     @click="showHistory ? (showHistory = false) : loadHistory()"
-                    >{{ showHistory ? 'Nascondi storico' : 'Storico moduli' }}</Button
+                    >{{ showHistory ? tr('Historical Hide') : tr('Historical forms') }}</Button
                 >
                 <div v-if="showHistory" class="grid max-h-56 gap-2 overflow-auto text-xs">
-                    <p v-if="!history.length">Nessuna variazione registrata.</p>
+                    <p v-if="!history.length">{{ tr('No changes recorded.') }}</p>
                     <div v-for="row in history" :key="row.id" class="border-b border-zinc-100 pb-2">
                         <p class="text-zinc-500">
                             {{ new Date(row.at).toLocaleString('it-IT') }} ·
-                            {{ row.actor ? 'Proprietario #' + row.actor : 'Configurazione iniziale' }}
+                            {{ row.actor ? 'Proprietario #' + row.actor : tr('Initial setup') }}
                         </p>
-                        <p v-if="row.added.length">Attivati · {{ names(row.added) }}</p>
-                        <p v-if="row.removed.length">Disattivati · {{ names(row.removed) }}</p>
-                        <p v-if="row.credentialsChanged">Credenziali di pagamento salvate</p>
+                        <p v-if="row.added.length">{{ tr('Enable ·') }} {{ names(row.added) }}</p>
+                        <p v-if="row.removed.length">{{ tr('Disable ·') }} {{ names(row.removed) }}</p>
+                        <p v-if="row.credentialsChanged">{{ tr('Saved payment credentials') }}</p>
                     </div>
-                    <Button v-if="more" size="sm" variant="text" @click="loadHistory(history[history.length - 1].id)"
-                        >Precedenti</Button
-                    >
+                    <Button v-if="more" size="sm" variant="text" @click="loadHistory(history[history.length - 1].id)">{{
+                        tr('Previous [2]')
+                    }}</Button>
                 </div>
             </fieldset>
             <template v-else>
-                <strong class="break-all text-red-800">Eliminazione definitiva di {{ store.domain }}</strong>
-                <p>Verranno cancellati il database e i file privati. Le immagini condivise resteranno nel centrale.</p>
+                <strong class="break-all text-red-800">{{ tr('Final elimination of') }} {{ store.domain }}</strong>
+                <p>
+                    {{ tr('The database and private files will be deleted. Shared images will remain in the center.') }}
+                </p>
                 <p v-if="store.removal" class="break-all">
                     {{
                         store.removal === 'purge'
-                            ? 'La cancellazione definitiva comprende i backup precedenti e le copie su tutti i nodi.'
+                            ? tr('The final cancellation includes previous backups and copies on all nodes.')
                             : store.removal === 'none'
-                              ? 'Eliminazione già avviata senza backup.'
+                              ? tr('Elimination already started without backup.')
                               : 'Backup già creato in SHOPS_ROOT/deleted-backups/' + store.removal
                     }}
                 </p>
                 <fieldset v-else class="grid gap-2" :disabled="busy">
-                    <legend class="mb-2 font-semibold">Backup prima di eliminare</legend>
+                    <legend class="mb-2 font-semibold">{{ tr('Backup before deleting') }}</legend>
                     <label v-for="[value, title, description] in choices" :key="value" class="flex items-start gap-2">
                         <input
                             v-model="backup"
@@ -366,7 +384,7 @@ async function submit() {
                     </label>
                 </fieldset>
                 <label class="grid gap-1 break-all"
-                    >Digita {{ store.domain }} per confermare
+                    >{{ tr('Type') }} {{ store.domain }} {{ tr('to confirm') }}
                     <input
                         type="text"
                         spellcheck="false"
@@ -380,7 +398,7 @@ async function submit() {
                 </label>
             </template>
             <label class="grid gap-1"
-                >Password del proprietario centrale
+                >{{ tr('Password of the central owner') }}
                 <input
                     v-model="password"
                     required
@@ -402,20 +420,20 @@ async function submit() {
                         (!add.length && !remove.length && !needsKeys && !needsPaypal) ||
                         !password
                     "
-                    >{{ busy ? 'Salvataggio…' : 'Salva modifiche' }}</Button
+                    >{{ busy ? tr('Rescue…') : tr('Save changes') }}</Button
                 >
                 <Button v-else type="submit" size="sm" variant="danger" :disabled="!canDelete">
                     {{
                         busy
-                            ? 'Operazione in corso…'
+                            ? tr('Working…')
                             : store.removal
-                              ? 'Completa eliminazione'
+                              ? tr('Complete deletion')
                               : backup === 'none'
-                                ? 'Elimina senza backup'
-                                : 'Crea backup ed elimina'
+                                ? tr('Delete without backup')
+                                : tr('Back up and delete')
                     }}
                 </Button>
-                <Button size="sm" variant="secondary" :disabled="busy" @click="close">Annulla</Button>
+                <Button size="sm" variant="secondary" :disabled="busy" @click="close">{{ tr('Cancel') }}</Button>
             </div>
         </form>
     </div>

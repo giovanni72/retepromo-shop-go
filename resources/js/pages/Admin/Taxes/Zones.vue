@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
@@ -12,6 +15,7 @@ import FormSelect from '../../../components/FormSelect.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import type { TaxZone } from './zones';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Option = { value: string; label: string };
 const props = defineProps<{
     path: string;
@@ -44,7 +48,7 @@ const available = computed(() => {
     );
     return props.countryOptions.filter(({ value }) => !assigned.has(value));
 });
-const baseRate = { value: '', label: 'Aliquota base' };
+const baseRate = { value: '', label: tr('Base tax rate') };
 
 function edit(item?: TaxZone) {
     zoneID.value = item?.id;
@@ -112,28 +116,30 @@ const canWrite = () => allowed('taxes.write');
 
 <template>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <Card title="Zone fiscali" icon="tag">
-            <p v-if="!zones.length" class="text-sm text-zinc-600">Nessuna zona fiscale.</p>
+        <Card :title="tr('Taxation [3]')" icon="tag">
+            <p v-if="!zones.length" class="text-sm text-zinc-600">{{ tr('No tax zone.') }}</p>
             <ul class="divide-y divide-zinc-100">
                 <li v-for="item in zones" :key="item.id" class="flex flex-wrap justify-between gap-3 py-3 text-sm">
                     <div class="min-w-0 flex-1 basis-48">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-medium break-words">{{ item.name }}</span>
-                            <Badge v-if="!item.active" variant="sabbia">Disattivata</Badge>
+                            <Badge v-if="!item.active" variant="sabbia">{{ tr('Disabled [2]') }}</Badge>
                         </div>
                         <p class="mt-1 break-words text-zinc-600">
                             {{ item.countries.map((code) => countryLabels.get(code) ?? code).join(', ') }}
                         </p>
                     </div>
                     <div class="flex items-start gap-2">
-                        <Button v-if="canWrite()" size="sm" variant="secondary" @click="open(item)">Modifica</Button>
+                        <Button v-if="canWrite()" size="sm" variant="secondary" @click="open(item)">{{
+                            tr('Edit')
+                        }}</Button>
                         <Button
                             v-if="canWrite()"
                             variant="danger-text"
                             :disabled="removal.processing"
                             @click="remove(item)"
                         >
-                            Elimina
+                            {{ tr('Delete') }}
                         </Button>
                     </div>
                 </li>
@@ -142,12 +148,12 @@ const canWrite = () => allowed('taxes.write');
                 {{ removal.errors.revision }}
             </Alert>
         </Card>
-        <Card :title="zoneID ? 'Modifica zona fiscale' : 'Nuova zona fiscale'" icon="tag">
+        <Card :title="zoneID ? tr('Change of tax zone') : tr('New tax area')" icon="tag">
             <form ref="editor" class="grid gap-4" @submit.prevent="save">
                 <ModelInput
                     id="tax-zone-name"
                     v-model="zoneForm.name"
-                    label="Nome"
+                    :label="tr('Name')"
                     :error="zoneForm.errors.name"
                     maxlength="80"
                     required
@@ -155,27 +161,33 @@ const canWrite = () => allowed('taxes.write');
                 <ModelInput
                     id="tax-zone-description"
                     v-model="zoneForm.description"
-                    label="Descrizione"
+                    :label="tr('Description')"
                     :error="zoneForm.errors.description"
                     maxlength="1000"
                 />
                 <label class="flex items-center gap-2 text-sm">
-                    <FormCheckbox v-model="zoneForm.active" /> Zona attiva
+                    <FormCheckbox v-model="zoneForm.active" /> {{ tr('Active zone') }}
                 </label>
                 <fieldset class="grid min-w-0 gap-2">
-                    <legend class="mb-1 text-sm font-semibold">Paesi della zona</legend>
+                    <legend class="mb-1 text-sm font-semibold">{{ tr('Countries of the area') }}</legend>
                     <div class="flex flex-wrap items-end gap-2">
                         <FormSelect
                             id="tax-zone-country"
                             v-model="country"
                             class="min-w-0 flex-1"
-                            label="Paese da aggiungere"
+                            :label="tr('Country to be added')"
                             :options="[{ value: '', label: 'Seleziona un paese' }, ...available]"
                             :error="zoneForm.errors.countries"
                         />
-                        <Button variant="secondary" :disabled="!country" @click="addCountry">Aggiungi paese</Button>
+                        <Button variant="secondary" :disabled="!country" @click="addCountry">{{
+                            tr('Add country')
+                        }}</Button>
                     </div>
-                    <ul v-if="zoneForm.countries.length" class="flex flex-wrap gap-2" aria-label="Paesi selezionati">
+                    <ul
+                        v-if="zoneForm.countries.length"
+                        class="flex flex-wrap gap-2"
+                        :aria-label="tr('Selected countries')"
+                    >
                         <li v-for="code in zoneForm.countries" :key="code">
                             <Button
                                 size="sm"
@@ -188,8 +200,8 @@ const canWrite = () => allowed('taxes.write');
                     </ul>
                 </fieldset>
                 <fieldset class="grid min-w-0 gap-3">
-                    <legend class="mb-1 text-sm font-semibold">Aliquote per classe fiscale</legend>
-                    <p v-if="!classOptions.length" class="text-sm text-zinc-600">Nessuna classe fiscale attiva.</p>
+                    <legend class="mb-1 text-sm font-semibold">{{ tr('Tax rates [2]') }}</legend>
+                    <p v-if="!classOptions.length" class="text-sm text-zinc-600">{{ tr('No active tax class.') }}</p>
                     <FormSelect
                         v-for="item in classOptions"
                         :id="`tax-zone-class-${item.value}`"
@@ -209,8 +221,10 @@ const canWrite = () => allowed('taxes.write');
                     {{ zoneForm.errors.revision }}
                 </Alert>
                 <div class="flex flex-wrap gap-2">
-                    <Button v-if="canWrite()" type="submit" :disabled="zoneForm.processing">Salva zona</Button>
-                    <Button v-if="zoneID" variant="secondary" @click="edit()">Annulla</Button>
+                    <Button v-if="canWrite()" type="submit" :disabled="zoneForm.processing">{{
+                        tr('Save Area')
+                    }}</Button>
+                    <Button v-if="zoneID" variant="secondary" @click="edit()">{{ tr('Cancel') }}</Button>
                 </div>
             </form>
         </Card>

@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { shownDraft, type Plan, type PlanFilter } from '../../composables/subscriptionPlans';
 import Icon from '../Icon.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{
     plans: Plan[];
     visible: Plan[];
@@ -27,7 +31,7 @@ function move(event: KeyboardEvent) {
 </script>
 
 <template>
-    <nav aria-label="Listino e piani" class="py-2" @keydown="move">
+    <nav :aria-label="tr('List and plans')" class="py-2" @keydown="move">
         <ul class="border-b border-zinc-300 pb-2">
             <li>
                 <button
@@ -39,7 +43,7 @@ function move(event: KeyboardEvent) {
                     @click="emit('overview')"
                 >
                     <Icon name="dashboard" size="sm" class="shrink-0 text-zinc-500" />
-                    Panoramica
+                    {{ tr('Overview') }}
                 </button>
             </li>
             <li>
@@ -52,20 +56,20 @@ function move(event: KeyboardEvent) {
                     @click="emit('settings')"
                 >
                     <Icon name="settings" size="sm" class="shrink-0 text-zinc-500" />
-                    Impostazioni
+                    {{ tr('Settings') }}
                 </button>
             </li>
         </ul>
 
         <div class="flex items-center gap-1.5 px-3 pt-2 pb-1">
-            <select v-model="filter" class="form-field h-8 min-w-0 grow px-2 text-xs" aria-label="Stato del piano">
-                <option value="active">In gestione</option>
-                <option value="draft">Con bozza</option>
-                <option value="published">Pubblicati</option>
-                <option value="archived">Archiviati</option>
+            <select v-model="filter" class="form-field h-8 min-w-0 grow px-2 text-xs" :aria-label="tr('Plan status')">
+                <option value="active">{{ tr('In management') }}</option>
+                <option value="draft">{{ tr('With draft') }}</option>
+                <option value="published">{{ tr('Published') }}</option>
+                <option value="archived">{{ tr('Archived') }}</option>
             </select>
             <span role="status" class="text-xs whitespace-nowrap text-zinc-600 tabular-nums"
-                >{{ visible.length }}/{{ plans.length }}<span class="sr-only"> piani</span></span
+                >{{ visible.length }}/{{ plans.length }}<span class="sr-only"> {{ tr('plans') }}</span></span
             >
         </div>
 
@@ -84,16 +88,16 @@ function move(event: KeyboardEvent) {
                         <span class="font-semibold">{{ shownDraft(plan).terms.name }}</span>
                         <span class="ml-2 font-mono text-[12.5px] text-zinc-600">{{ plan.code }}</span>
                     </span>
-                    <span v-if="plan.id === defaultPlan" class="text-xs text-mare-800">Predefinito</span>
-                    <span v-if="plan.draft && !plan.archived" class="text-xs text-amber-800">Bozza</span>
+                    <span v-if="plan.id === defaultPlan" class="text-xs text-mare-800">{{ tr('Default') }}</span>
+                    <span v-if="plan.draft && !plan.archived" class="text-xs text-amber-800">{{ tr('Draft') }}</span>
                 </button>
             </li>
         </ul>
         <p v-if="!visible.length" class="px-3 py-2 text-zinc-600">
             {{
                 plans.length
-                    ? 'Nessun piano corrisponde ai filtri.'
-                    : 'Il listino è vuoto. Scegli un modello o crea un nuovo piano.'
+                    ? tr('No plan matches the filters.')
+                    : tr('The list is empty. Choose a model or create a new plan.')
             }}
         </p>
     </nav>

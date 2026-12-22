@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { useRegionalDate } from '../../composables/regionalDate';
 import { Head, Link, usePage } from '@inertiajs/vue3';
@@ -17,6 +20,7 @@ import StatusLabel from '../../components/orders/StatusLabel.vue';
 import { minorMoney } from '../../types/catalog';
 import { orderStatus, type Order } from '../../types/orders';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     setupProgress?: SetupProgress;
     mediaSpace?: Space | null;
@@ -49,7 +53,9 @@ type Group = {
     links?: { label: string; value: number; href: string; attention?: boolean }[];
 };
 const page = usePage<{ admin?: { name: string } | null }>();
-const greeting = computed(() => (page.props.admin?.name ? `Ciao, ${page.props.admin.name}` : 'Dashboard'));
+const greeting = computed(() =>
+    page.props.admin?.name ? tr('Hello, :name', { name: page.props.admin.name }) : 'Dashboard',
+);
 const can = useAdminPermissions();
 const groups = computed<Group[]>(() => {
     const overview = props.overview;
@@ -57,23 +63,23 @@ const groups = computed<Group[]>(() => {
     const published = overview.products ? (overview.published_products / overview.products) * 100 : 0;
     const groups: Group[] = [
         {
-            title: 'Ordini',
+            title: tr('Orders'),
             permission: 'orders.read',
             icon: 'cart',
             href: '/admin/orders',
             value: overview.orders.total,
-            label: 'ordini totali',
+            label: tr('total orders'),
             surface: 'border-mare-600/20 from-mare-500/20 to-mare-500/5',
             chip: 'bg-mare-600',
             links: [
                 {
-                    label: 'Da incassare',
+                    label: tr('Awaiting payment'),
                     value: overview.orders.payment,
                     href: '/admin/orders?work=payment',
                     attention: true,
                 },
                 {
-                    label: 'Da evadere',
+                    label: tr('Awaiting fulfilment'),
                     value: overview.orders.shipment,
                     href: '/admin/orders?work=shipment',
                     attention: true,
@@ -81,37 +87,41 @@ const groups = computed<Group[]>(() => {
             ],
         },
         {
-            title: 'Clienti',
+            title: tr('Customers'),
             permission: 'customers.read',
             icon: 'users',
             href: '/admin/catalog/customers',
             value: overview.customers,
-            label: 'clienti registrati',
+            label: tr('registered customers'),
             surface: 'border-cielo-700/20 from-cielo-200 to-cielo-200/25',
             chip: 'bg-cielo-700',
             links: [
-                { label: 'Nuovi in 30 giorni', value: overview.recent_customers, href: '/admin/catalog/customers' },
+                {
+                    label: tr('New in the last 30 days'),
+                    value: overview.recent_customers,
+                    href: '/admin/catalog/customers',
+                },
             ],
         },
         {
-            title: 'Catalogo',
+            title: tr('Catalogue'),
             permission: 'products.read',
             icon: 'box',
             href: '/admin/catalog/products?status=published',
             value: overview.published_products,
-            label: 'prodotti pubblicati',
+            label: tr('published products'),
             surface: 'border-sabbia-700/25 from-sabbia-200 to-sabbia-200/25',
             chip: 'bg-sabbia-700',
-            meter: { percent: published, label: 'Prodotti pubblicati sul totale' },
-            links: [{ label: 'Prodotti totali', value: overview.products, href: '/admin/catalog/products' }],
+            meter: { percent: published, label: tr('Products published in total') },
+            links: [{ label: tr('Total products'), value: overview.products, href: '/admin/catalog/products' }],
         },
         {
-            title: 'Contenuti',
+            title: tr('Content [2]'),
             permission: 'pages.read',
             icon: 'document',
             href: '/admin/content/pages',
             value: overview.published_pages,
-            label: 'pagine pubblicate',
+            label: tr('pages published'),
             surface: 'border-corallo-600/20 from-corallo-200/80 to-corallo-200/20',
             chip: 'bg-corallo-600',
         },
@@ -136,16 +146,16 @@ const avatarTone = (name: string) =>
 const integer = new Intl.NumberFormat('it-IT');
 const storefront = [
     {
-        label: 'Sito pubblico',
-        description: 'Guarda il negozio come lo vedono i clienti',
+        label: tr('Public Website'),
+        description: tr('See the store as your customers see it'),
         href: '/',
         icon: 'home' as const,
         surface: 'border-mare-600/20 bg-mare-500/10 hover:bg-mare-500/15',
         chip: 'bg-mare-600',
     },
     {
-        label: 'Promozioni',
-        description: 'Controlla le offerte visibili sul sito',
+        label: tr('Promotions'),
+        description: tr('Check the available offers on the site'),
         href: '/promotions',
         icon: 'tag' as const,
         surface: 'border-corallo-600/20 bg-corallo-200/40 hover:bg-corallo-200/60',
@@ -153,14 +163,14 @@ const storefront = [
     },
 ];
 const centralLinks = computed(() => [
-    { ...storefront[0], href: page.props.centralSite, description: 'Apri il sito di RetePromo' },
+    { ...storefront[0], href: page.props.centralSite, description: tr('Open the website of RetePromo') },
     ...(can('products.read')
         ? [
               {
                   ...storefront[1],
-                  label: 'Catalogo centrale',
+                  label: tr('Central catalogue'),
                   href: '/admin/open-catalog',
-                  description: 'Visualizza i prodotti pubblicati',
+                  description: tr('View published products'),
               },
           ]
         : []),
@@ -170,7 +180,7 @@ const regionalDate = useRegionalDate();
 
 <template>
     <Head title="Dashboard" />
-    <PageHeader :title="greeting" description="Ecco come sta andando il negozio." />
+    <PageHeader :title="greeting" :description="tr('Here is how your store is performing.')" />
 
     <FirstSteps v-if="setupProgress && page.props.firstSteps" :progress="setupProgress" />
     <div v-if="groups.length" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -235,16 +245,16 @@ const regionalDate = useRegionalDate();
     <SalesHistory v-if="sales" :sales="sales" />
 
     <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Card v-if="recentOrders" title="Ultimi ordini" icon="cart">
+        <Card v-if="recentOrders" :title="tr('Latest orders')" icon="cart">
             <template #actions>
                 <Link
                     href="/admin/orders"
                     class="text-sm font-semibold whitespace-nowrap text-mare-800 hover:underline"
                 >
-                    Tutti gli ordini
+                    {{ tr('All orders') }}
                 </Link>
             </template>
-            <p v-if="!recentOrders.length" class="text-sm text-zinc-600">Nessun ordine registrato.</p>
+            <p v-if="!recentOrders.length" class="text-sm text-zinc-600">{{ tr('No order registered.') }}</p>
             <ul v-else class="divide-y divide-zinc-100">
                 <li
                     v-for="order in recentOrders"
@@ -286,7 +296,7 @@ const regionalDate = useRegionalDate();
             </ul>
         </Card>
 
-        <Card title="Vetrina" icon="home">
+        <Card :title="tr('Storefront')" icon="home">
             <component
                 :is="page.props.centralSite ? 'a' : Link"
                 :target="page.props.centralSite ? '_blank' : undefined"

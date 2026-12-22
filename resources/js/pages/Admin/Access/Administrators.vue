@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import Alert from '../../../components/Alert.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -18,6 +21,7 @@ import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Administrator = {
     id: number;
     name: string;
@@ -39,7 +43,7 @@ const creation = useForm({ name: '', email: '', password: '', role_id: 0 });
 const access = useForm({ role_id: 0, active: true, revision: 0 });
 const path = '/admin/settings/administrators';
 const choices = computed(() => [
-    { value: '', label: 'Seleziona un ruolo' },
+    { value: '', label: tr('Select a role') },
     ...props.roles.map(({ id, name }) => ({ value: String(id), label: name })),
 ]);
 
@@ -48,21 +52,21 @@ const tiles = computed(() => {
     return [
         {
             icon: 'users' as const,
-            label: 'Amministratori',
+            label: tr('Administrators'),
             value: props.administrators.total,
             surface: 'border-mare-600/20 from-mare-500/20 to-mare-500/5',
             chip: 'bg-mare-600',
         },
         {
             icon: 'check' as const,
-            label: 'Accessi attivi',
+            label: tr('Active access [2]'),
             value: props.active,
             surface: 'border-cielo-700/20 from-cielo-200 to-cielo-200/25',
             chip: 'bg-cielo-700',
         },
         {
             icon: 'pause' as const,
-            label: 'Accessi disattivati',
+            label: tr('Access disabled'),
             value: disabled,
             surface: disabled
                 ? 'border-sabbia-700/25 from-sabbia-200 to-sabbia-200/25'
@@ -121,33 +125,33 @@ function save() {
 </script>
 
 <template>
-    <Head title="Amministratori" />
+    <Head :title="tr('Administrators')" />
     <PageHeader
-        :title="editing ? (current ? 'Modifica accesso' : 'Nuovo amministratore') : 'Amministratori'"
+        :title="editing ? (current ? tr('Change of access') : tr('New Administrator')) : tr('Administrators')"
         :description="
             editing
                 ? current
-                    ? 'Cambia il ruolo o sospendi l’accesso al pannello.'
-                    : 'Crea un account che può entrare nel pannello con il ruolo scelto.'
-                : 'Account che accedono al pannello, con il loro ruolo.'
+                    ? tr('Change the role or suspend access to the panel.')
+                    : tr('Create an account that can enter the panel with the chosen role.')
+                : tr('Accounts that access the panel, with their role.')
         "
     >
         <template v-if="can('users.write') && roles.length" #actions>
-            <Button v-if="editing" variant="secondary" icon="arrow-left" :disabled="saving" @click="close"
-                >Torna agli amministratori</Button
-            >
-            <Button v-else icon="plus" @click="open()">Nuovo amministratore</Button>
+            <Button v-if="editing" variant="secondary" icon="arrow-left" :disabled="saving" @click="close">{{
+                tr('Return to administrators')
+            }}</Button>
+            <Button v-else icon="plus" @click="open()">{{ tr('New Administrator') }}</Button>
         </template>
     </PageHeader>
     <form v-if="editing" class="grid gap-6" @submit.prevent="save">
         <EditorLayout :aside-first="!!current">
             <template v-if="!current">
-                <Card title="Dati dell’account" icon="users">
+                <Card :title="tr('Account data')" icon="users">
                     <div class="grid gap-4 md:grid-cols-2">
                         <ModelInput
                             id="admin-name"
                             v-model="creation.name"
-                            label="Nome"
+                            :label="tr('Name')"
                             :error="creation.errors.name"
                             maxlength="255"
                             required
@@ -166,8 +170,8 @@ function save() {
                             id="admin-password"
                             v-model="creation.password"
                             type="password"
-                            label="Password iniziale"
-                            hint="Usa almeno 12 caratteri."
+                            :label="tr('Initial password')"
+                            :hint="tr('Use at least 12 characters.')"
                             :error="creation.errors.password"
                             minlength="12"
                             autocomplete="new-password"
@@ -175,7 +179,7 @@ function save() {
                         />
                         <FormSelect
                             id="admin-new-role"
-                            label="Ruolo"
+                            :label="tr('Role')"
                             :options="choices"
                             :model-value="String(creation.role_id || '')"
                             :error="creation.errors.role_id"
@@ -185,10 +189,10 @@ function save() {
                     </div>
                 </Card>
             </template>
-            <Card v-else title="Ruolo e accesso" icon="settings">
+            <Card v-else :title="tr('Role and access')" icon="settings">
                 <FormSelect
                     id="admin-access-role"
-                    label="Ruolo"
+                    :label="tr('Role')"
                     :options="choices"
                     :model-value="String(access.role_id || '')"
                     :error="access.errors.role_id"
@@ -196,12 +200,12 @@ function save() {
                     @update:model-value="access.role_id = Number($event)"
                 />
                 <div class="rounded-lg bg-zinc-50 px-4 py-2.5">
-                    <FormSwitch v-model="access.active" label="Accesso attivo" />
+                    <FormSwitch v-model="access.active" :label="tr('Active access')" />
                     <p class="pb-1 text-sm text-zinc-600">
                         {{
                             access.active
-                                ? 'L’account può entrare nel pannello.'
-                                : 'L’account resta salvato ma non può entrare nel pannello.'
+                                ? tr('The account can enter the panel.')
+                                : tr('The account remains saved but cannot enter the panel.')
                         }}
                     </p>
                 </div>
@@ -219,23 +223,27 @@ function save() {
                     <div class="mt-2 flex flex-wrap justify-center gap-2">
                         <Badge variant="cielo">{{ current.role_name }}</Badge>
                         <Badge :variant="current.active ? 'primary' : 'sabbia'" dot>{{
-                            current.active ? 'Attivo' : 'Disattivato'
+                            current.active ? tr('Active') : tr('Inactive')
                         }}</Badge>
                     </div>
                 </section>
-                <Card v-else title="Buono a sapersi" icon="info">
+                <Card v-else :title="tr('Good to know')" icon="info">
                     <ul class="grid gap-3 text-sm text-zinc-600">
-                        <li>L’accesso è attivo appena crei l’account.</li>
+                        <li>{{ tr('Access is active as soon as you create your account.') }}</li>
                         <li>
-                            Non parte alcuna email: comunica tu la password iniziale. Si cambia poi da «Il mio account».
+                            {{
+                                tr(
+                                    'No email leaves: you communicate the initial password. You then change from “My account”.',
+                                )
+                            }}
                         </li>
                         <li>
-                            Il ruolo decide cosa può vedere e modificare.
+                            {{ tr('The role decides what it can see and change.') }}
                             <Link
                                 v-if="can('roles.read')"
                                 href="/admin/settings/roles"
                                 class="font-medium text-mare-800 hover:underline"
-                                >Guarda i ruoli</Link
+                                >{{ tr('Watch the roles') }}</Link
                             >
                         </li>
                     </ul>
@@ -249,14 +257,14 @@ function save() {
             <div v-if="changed" class="rounded-xl bg-white shadow-lg shadow-zinc-900/5">
                 <Alert tone="warning">{{
                     access.active
-                        ? 'Dopo il salvataggio l’account dovrà accedere di nuovo.'
-                        : 'Dopo il salvataggio l’account non potrà più entrare nel pannello.'
+                        ? tr('After saving the account will have to log in again.')
+                        : tr('After saving the account will no longer be able to enter the panel.')
                 }}</Alert>
             </div>
             <FormActionBar :message="current ? undefined : 'Tutti i campi sono obbligatori.'">
-                <Button variant="secondary" :disabled="saving" @click="close">Annulla</Button>
+                <Button variant="secondary" :disabled="saving" @click="close">{{ tr('Cancel') }}</Button>
                 <Button type="submit" :disabled="saving">{{
-                    current ? 'Salva accesso' : 'Crea amministratore'
+                    current ? tr('Save access') : tr('Create administrator')
                 }}</Button>
             </FormActionBar>
         </div>
@@ -281,7 +289,7 @@ function save() {
                 </div>
             </div>
         </dl>
-        <EmptyState v-if="!administrators.data.length" title="Nessun amministratore" />
+        <EmptyState v-if="!administrators.data.length" :title="tr('No administrator')" />
         <section v-else class="surface-frame overflow-hidden">
             <ul class="divide-y divide-zinc-100">
                 <li
@@ -307,7 +315,7 @@ function save() {
                         </div>
                         <div>
                             <Badge :variant="item.active ? 'primary' : 'sabbia'" dot>{{
-                                item.active ? 'Attivo' : 'Disattivato'
+                                item.active ? tr('Active') : tr('Inactive')
                             }}</Badge>
                         </div>
                     </div>
@@ -319,14 +327,14 @@ function save() {
                         class="justify-self-start max-md:col-start-2 md:justify-self-end"
                         :aria-label="`Modifica accesso di ${item.name}`"
                         @click="open(item)"
-                        >Modifica accesso</Button
+                        >{{ tr('Change of access') }}</Button
                     >
                 </li>
             </ul>
             <CatalogPager
                 v-if="administrators.last_page > 1"
                 :page="administrators"
-                label="Paginazione amministratori"
+                :label="tr('Admin Page')"
                 class="px-5"
             />
         </section>

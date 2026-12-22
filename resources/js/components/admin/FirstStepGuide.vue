@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { setupSteps, type SetupProgress, type SetupState } from '../../composables/firstSteps';
@@ -7,6 +10,7 @@ import Alert from '../Alert.vue';
 import Button from '../Button.vue';
 import ButtonLink from '../ButtonLink.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const page = usePage();
 const storageKey = 'shop:first-step';
 const active = ref('');
@@ -120,54 +124,59 @@ onUnmounted(stopRefresh);
 <template>
     <aside
         v-if="active && (current || failed)"
-        aria-label="Guida alla configurazione"
+        :aria-label="tr('Configuration Guide')"
         class="surface-frame grid gap-3 bg-linear-to-r from-mare-500/10 to-white p-4 text-sm sm:p-5"
     >
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="font-semibold text-zinc-900">Primi passi · {{ current?.label }}</h2>
-            <Link href="/admin?first_steps=1" class="font-semibold text-mare-800 hover:underline"
-                >Torna a Primi passi</Link
-            >
+            <h2 class="font-semibold text-zinc-900">{{ tr('First steps ·') }} {{ current?.label }}</h2>
+            <Link href="/admin?first_steps=1" class="font-semibold text-mare-800 hover:underline">{{
+                tr('Back to Primi steps')
+            }}</Link>
         </div>
-        <Alert v-if="failed" tone="error">Impossibile aggiornare i progressi. Riprova.</Alert>
+        <Alert v-if="failed" tone="error">{{ tr("It's impossible to update progress.") }}</Alert>
         <div v-else-if="current?.done" class="flex flex-wrap items-center justify-between gap-3" aria-live="polite">
             <p>
                 {{
                     !next
-                        ? 'Hai completato tutti i passaggi.'
+                        ? tr('You have completed all the steps.')
                         : current.action === 'restore-logo'
-                          ? 'Logo rimandato.'
-                          : 'Passaggio completato.'
+                          ? tr('Logo postponed.')
+                          : tr('Passage completed.')
                 }}
             </p>
             <ButtonLink v-if="next?.href" :href="next.href" size="sm" icon="arrow-right"
-                >Prosegui · {{ next.label }}</ButtonLink
+                >{{ tr('Continue ·') }} {{ next.label }}</ButtonLink
             >
-            <ButtonLink v-else href="/admin" size="sm">Vai alla dashboard</ButtonLink>
+            <ButtonLink v-else href="/admin" size="sm">{{ tr('Go to the dashboard') }}</ButtonLink>
         </div>
         <template v-else>
             <p v-if="active === 'email' && snapshot?.progress.emailPending" role="status" class="text-zinc-700">
                 {{
                     timedOut
-                        ? 'Invio ancora in attesa. Controlla il Registro invii o aggiorna lo stato manualmente.'
-                        : 'Email di prova in corso. Controllo automatico ogni 5 secondi per un massimo di 2 minuti.'
+                        ? tr('Please check the Register send or update the status manually.')
+                        : tr('Test emails in progress. Automatic control every 5 seconds for a maximum of 2 minutes.')
                 }}
             </p>
             <template v-else-if="active === 'product' && page.component === 'Admin/Catalog/Central'">
                 <template v-if="snapshot?.progress.draft && current?.href">
                     <p class="text-zinc-700">{{ current.hint }}</p>
-                    <ButtonLink :href="current.href" size="sm" class="justify-self-start">Apri la bozza</ButtonLink>
+                    <ButtonLink :href="current.href" size="sm" class="justify-self-start">{{
+                        tr('Open the draft')
+                    }}</ButtonLink>
                 </template>
                 <template v-else>
                     <p class="text-zinc-700">
-                        In Nuova importazione seleziona un prodotto e scegli «Importa in bozza». Controlla il prezzo, la
-                        classe fiscale e la categoria prima di pubblicarlo.
+                        {{
+                            tr(
+                                'In New Import, select a product and choose «Import in draft». Check the price, the tax class and the category before posting it.',
+                            )
+                        }}
                     </p>
                     <Link
                         href="/admin/catalog/products/new?guide=product"
                         class="justify-self-start font-semibold text-mare-800 hover:underline"
                     >
-                        Crea un prodotto da zero
+                        {{ tr('Create a product from scratch') }}
                     </Link>
                 </template>
             </template>
@@ -186,7 +195,7 @@ onUnmounted(stopRefresh);
                 href="/admin/settings/shipping?guide=shipping"
                 class="justify-self-start"
                 size="sm"
-                >Configura le spedizioni</ButtonLink
+                >{{ tr('Configure shipments') }}</ButtonLink
             >
         </template>
         <Button
@@ -196,7 +205,7 @@ onUnmounted(stopRefresh);
             variant="secondary"
             :disabled="busy"
             @click="refresh()"
-            >Aggiorna stato</Button
+            >{{ tr('Refresh status') }}</Button
         >
     </aside>
 </template>

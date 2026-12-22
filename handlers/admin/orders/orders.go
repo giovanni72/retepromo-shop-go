@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -189,7 +190,7 @@ func StoreReceipt(r *web.Request) *web.Response {
 	if err := checkout.QueueCurrentReceipt(r, id); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Richiesta di riepilogo registrata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Request for registered summary."))
 	return web.RedirectRoute("orders.show", "order", id)
 }
 
@@ -220,7 +221,7 @@ func StoreEvent(r *web.Request) *web.Response {
 	if input.Fulfillment() {
 		key, err := hex.DecodeString(input.RequestKey)
 		if err != nil || len(key) != 16 {
-			invalid.Add("request_key", "Ricarica la pagina e riprova.")
+			invalid.Add("request_key", lang.Get(r, "Reload the page and try again."))
 		}
 	}
 	if input.Action == checkout.RecordPayment {
@@ -234,13 +235,13 @@ func StoreEvent(r *web.Request) *web.Response {
 		if input.URL != "" {
 			link, err := url.Parse(input.URL)
 			if err != nil || link.Scheme != "https" || link.Hostname() == "" || link.User != nil || input.Code == "" {
-				invalid.Add("tracking_url", "Inserisci un link HTTPS e il relativo codice di tracciamento.")
+				invalid.Add("tracking_url", lang.Get(r, "Enter an HTTPS link and its tracking code."))
 			}
 		}
 	}
 	catalog.CheckText(&invalid, "reason", input.Reason, 1000, input.Action == checkout.CancelOrder, true)
 	if !input.Confirm {
-		invalid.Add("confirm", "Conferma l’operazione.")
+		invalid.Add("confirm", lang.Get(r, "Confirm the operation."))
 	}
 	if len(invalid) > 0 {
 		return web.InvalidErrors(invalid)
@@ -254,7 +255,7 @@ func StoreEvent(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Ordine aggiornato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Order up to date."))
 	if input.Quick {
 		return web.Back()
 	}

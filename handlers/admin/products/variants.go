@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/catalog"
@@ -24,7 +25,7 @@ func saveVariants(ctx context.Context, productID int64, axes []int64, changes []
 	seen := map[int64]bool{}
 	for _, row := range changes {
 		if row.ID < 0 || seen[row.ID] || (row.ID == 0 && row.Remove) {
-			return catalog.Invalid("variants", "Variante non valida o ripetuta.")
+			return catalog.Invalid("variants", lang.Get(ctx, "Variant not valid or repeated."))
 		}
 		if row.ID > 0 {
 			seen[row.ID] = true
@@ -38,7 +39,7 @@ func saveVariants(ctx context.Context, productID int64, axes []int64, changes []
 			return err
 		}
 		if len(locked) != len(ids) {
-			return catalog.Invalid("variants", "Una variante non appartiene più al prodotto. Ricarica la scheda.")
+			return catalog.Invalid("variants", lang.Get(ctx, "A variant no longer belongs to the product. Reload the card."))
 		}
 	}
 	// Remove rows first so the same SKU or combination can be reused.
@@ -47,7 +48,7 @@ func saveVariants(ctx context.Context, productID int64, axes []int64, changes []
 			continue
 		}
 		if row.Revision == nil {
-			return catalog.Invalid("variants", "Ricarica la scheda prima di eliminare una variante.")
+			return catalog.Invalid("variants", lang.Get(ctx, "Reload the card before deleting a variant."))
 		}
 		n, err := owned.WhereEq("id", row.ID).WhereEq("revision", *row.Revision).Delete(ctx)
 		if err != nil {

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/pagination"
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
@@ -183,17 +184,17 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Image != nil && input.File != nil {
-		return web.Invalid("file", adminaccess.Text(r, "Carica un solo file per volta.", "Upload one file at a time."))
+		return web.Invalid("file", lang.Get(r, "Upload one file at a time."))
 	}
 	upload := input.File
 	if input.Image != nil {
 		upload = input.Image
 	}
 	if input.Image != nil && (input.Image.Size == 0 || input.Image.Size > media.MaxBytes) {
-		return web.Invalid("image", adminaccess.Text(r, "Seleziona un’immagine fino a 8 MB.", "Choose an image up to 8 MB."))
+		return web.Invalid("image", lang.Get(r, "Choose an image up to 8 MB."))
 	}
 	if upload == nil || upload.Size == 0 || upload.Size > media.MaxDocumentBytes {
-		return web.Invalid("file", adminaccess.Text(r, "Seleziona un file fino a 10 MB.", "Choose a file up to 10 MB."))
+		return web.Invalid("file", lang.Get(r, "Choose a file up to 10 MB."))
 	}
 	name := strings.TrimSpace(upload.Name)
 	if err := media.CheckFileName(r, name); err != nil {
@@ -209,12 +210,12 @@ func Store(r *web.Request) *web.Response {
 	if input.Image != nil {
 		file, copies, err = media.InspectImage(r, source, upload.Size)
 		if err != nil {
-			return web.Invalid("image", adminaccess.Text(r, "Usa un file JPEG, PNG o WebP valido, fino a 16 megapixel.", "Choose a valid JPEG, PNG or WebP image up to 16 megapixels."))
+			return web.Invalid("image", lang.Get(r, "Choose a valid JPEG, PNG or WebP image up to 16 megapixels."))
 		}
 	} else {
 		file, copies, err = media.InspectFile(r, name, source, upload.Size)
 		if err != nil {
-			return web.Invalid("file", adminaccess.Text(r, "Usa un’immagine JPEG, PNG o WebP valida fino a 8 MB e 16 megapixel, oppure un documento compatibile fino a 10 MB.", "Choose a valid JPEG, PNG or WebP image up to 8 MB and 16 megapixels, or a supported document up to 10 MB."))
+			return web.Invalid("file", lang.Get(r, "Choose a valid JPEG, PNG or WebP image up to 8 MB and 16 megapixels, or a supported document up to 10 MB."))
 		}
 	}
 	if _, err := source.Seek(0, io.SeekStart); err != nil {
@@ -264,10 +265,10 @@ func Update(r *web.Request) *web.Response {
 	}
 	return change(r, func(ctx context.Context, file media.File) error {
 		if file.TrashedAt != nil {
-			return catalog.Invalid("name", adminaccess.Text(ctx, "Ripristina prima il file.", "Restore the file first."))
+			return catalog.Invalid("name", lang.Get(ctx, "Restore the file first."))
 		}
 		if !file.IsImage() && !strings.EqualFold(path.Ext(file.Name), path.Ext(input.Name)) {
-			return catalog.Invalid("name", adminaccess.Text(ctx, "Mantieni l’estensione del documento.", "Keep the document extension."))
+			return catalog.Invalid("name", lang.Get(ctx, "Keep the document extension."))
 		}
 		if err := checkFolder(ctx, input.FolderID); err != nil {
 			return err
@@ -293,7 +294,7 @@ func Destroy(r *web.Request) *web.Response {
 func Restore(r *web.Request) *web.Response {
 	return change(r, func(ctx context.Context, file media.File) error {
 		if file.Purging {
-			return catalog.Invalid("file", adminaccess.Text(ctx, "Completa l’eliminazione definitiva già avviata.", "Complete the permanent deletion already in progress."))
+			return catalog.Invalid("file", lang.Get(ctx, "Complete the permanent deletion already in progress."))
 		}
 		_, err := media.LibraryFiles(ctx).WhereEq("id", file.ID).Update(ctx, db.Values{"trashed_at": nil})
 		return err
@@ -308,7 +309,7 @@ func Purge(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !confirmation.Confirm {
-		return web.Invalid("confirm", adminaccess.Text(r, "Conferma l’eliminazione definitiva.", "Confirm permanent deletion."))
+		return web.Invalid("confirm", lang.Get(r, "Confirm permanent deletion."))
 	}
 	id, err := r.PathInt("file")
 	if err != nil {
@@ -316,12 +317,12 @@ func Purge(r *web.Request) *web.Response {
 	}
 	switch err := media.PurgeTrashed(r, id, adminaccess.MediaPurgeGuard(r)); {
 	case errors.Is(err, media.ErrNotInTrash):
-		return web.Invalid("file", adminaccess.Text(r, "Sposta prima il file nel cestino.", "Move the file to the trash first."))
+		return web.Invalid("file", lang.Get(r, "Move the file to the trash first."))
 	case errors.Is(err, media.ErrInUse):
-		return web.Invalid("file", adminaccess.Text(r, "L’immagine è in uso. Rimuovi prima le assegnazioni.", "The image is in use. Remove its assignments first."))
+		return web.Invalid("file", lang.Get(r, "The image is in use. Remove its assignments first."))
 	case errors.Is(err, media.ErrPurgeDisk):
 		r.Report(err)
-		return web.Invalid("file", adminaccess.Text(r, "Eliminazione incompleta. Riprova dal cestino.", "Deletion is incomplete. Try again from the trash."))
+		return web.Invalid("file", lang.Get(r, "Deletion is incomplete. Try again from the trash."))
 	case err != nil:
 		return web.Fail(err)
 	}
@@ -401,7 +402,7 @@ func requireUnused(ctx context.Context, id int64) error {
 		return err
 	}
 	if used {
-		return catalog.Invalid("file", adminaccess.Text(ctx, "L’immagine è in uso. Rimuovi prima le assegnazioni.", "The image is in use. Remove its assignments first."))
+		return catalog.Invalid("file", lang.Get(ctx, "The image is in use. Remove its assignments first."))
 	}
 	return nil
 }
@@ -409,7 +410,7 @@ func requireUnused(ctx context.Context, id int64) error {
 func checkFolder(ctx context.Context, id int64) error {
 	_, err := media.LibraryFolders(ctx).SharedLock().Find[media.Folder](ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return catalog.Invalid("folder_id", adminaccess.Text(ctx, "Seleziona una cartella esistente.", "Choose an existing folder."))
+		return catalog.Invalid("folder_id", lang.Get(ctx, "Choose an existing folder."))
 	}
 	return err
 }

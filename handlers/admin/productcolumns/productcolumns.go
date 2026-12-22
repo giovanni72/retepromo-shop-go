@@ -1,6 +1,7 @@
 package productcolumns
 
 import (
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -16,7 +17,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Hidden == nil {
-		return web.Invalid("hidden", "Indica le colonne da nascondere.")
+		return web.Invalid("hidden", lang.Get(r, "Indicates the columns to hide."))
 	}
 	if err := adminaccess.SaveProductColumns(r, models.CurrentUser(r), *input.Hidden, services.From(r).ConfiguratorReady(r)); err != nil {
 		return web.Fail(err)

@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -73,10 +74,10 @@ func save(r *web.Request, variantID int64) *web.Response {
 			return err
 		}
 		if form.Native && form.Currency == "" {
-			return catalog.Invalid("currency", "Ricarica la scheda per verificare la valuta del negozio.")
+			return catalog.Invalid("currency", lang.Get(r, "Reload the card to check the store currency."))
 		}
 		if (form.Native || form.PriceMode != "") && form.PriceMode != settings.PriceMode {
-			return catalog.Invalid("price_mode", "La modalità IVA dei prezzi è cambiata. Ricarica la scheda e ricontrolla l’importo.")
+			return catalog.Invalid("price_mode", lang.Get(r, "The VAT mode has changed. Reload the card and recheck the amount."))
 		}
 		product, err := catalog.ProductForUpdate(ctx, productID)
 		if err != nil {
@@ -84,7 +85,7 @@ func save(r *web.Request, variantID int64) *web.Response {
 		}
 		if (form.Native && form.ProductStockRevision == nil) ||
 			(form.ProductStockRevision != nil && *form.ProductStockRevision != product.StockRevision) {
-			return catalog.Invalid("revision", "La gestione della giacenza del prodotto è cambiata. Ricarica la pagina prima di riprovare.")
+			return catalog.Invalid("revision", lang.Get(r, "The management of the product's deposit has changed. Reload the page before retrying."))
 		}
 		axes, err := catalog.OptionIDs(ctx, productID)
 		if err != nil {
@@ -102,7 +103,7 @@ func save(r *web.Request, variantID int64) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Variante salvata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Saved variant."))
 	return redirectToVariants(r, productID)
 }
 
@@ -123,7 +124,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !form.Confirm || form.Revision == nil {
-		return web.Invalid("confirm", "Conferma l’eliminazione della variante.")
+		return web.Invalid("confirm", lang.Get(r, "Confirm deletion of the variant."))
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.CheckActor(ctx, adminaccess.VariantsDelete); err != nil {
@@ -139,14 +140,14 @@ func Destroy(r *web.Request) *web.Response {
 			return err
 		}
 		if count == 0 {
-			return catalog.Invalid("confirm", "La variante è già stata rimossa o modificata. Ricarica la pagina.")
+			return catalog.Invalid("confirm", lang.Get(r, "The variant has already been removed or modified. Reload the page."))
 		}
 		return touchProduct(ctx, product)
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Variante eliminata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Disposed variant."))
 	return redirectToVariants(r, productID)
 }
 

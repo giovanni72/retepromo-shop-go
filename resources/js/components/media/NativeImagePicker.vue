@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Button from '../Button.vue';
 import FormInput from '../FormInput.vue';
 import { mediaRef, previewUrl } from '../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{
     search?: string;
     candidates?: { id: number; name: string }[];
@@ -19,16 +23,16 @@ defineProps<{
                 id="product-image-search"
                 name="image_search"
                 :value="search ?? ''"
-                label="Nome file in libreria"
+                :label="tr('File name in library')"
                 type="search"
                 maxlength="120"
                 class="grow"
             />
             <Button type="submit" name="editor_action" value="image-search" variant="secondary" formnovalidate>
-                Cerca immagini
+                {{ tr('Search images') }}
             </Button>
         </div>
-        <p v-if="candidates && !candidates.length" class="text-sm">Nessuna immagine trovata.</p>
+        <p v-if="candidates && !candidates.length" class="text-sm">{{ tr('No images found.') }}</p>
         <ul v-if="candidates?.length" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <li
                 v-for="image in candidates"
@@ -45,7 +49,7 @@ defineProps<{
                     formnovalidate
                     :disabled="primary === mediaRef(image.id) || gallery?.includes(mediaRef(image.id))"
                 >
-                    {{ chooseLabel ?? (gallery ? 'Usa come principale' : 'Usa per la variante') }}
+                    {{ chooseLabel ?? (gallery ? tr('Use as primary') : tr('Use for variant')) }}
                 </Button>
                 <Button
                     v-if="gallery"
@@ -59,7 +63,7 @@ defineProps<{
                         gallery.length >= 12 || primary === mediaRef(image.id) || gallery.includes(mediaRef(image.id))
                     "
                 >
-                    Aggiungi alla galleria
+                    {{ tr('Add to gallery') }}
                 </Button>
             </li>
         </ul>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { jsonRequest } from '../../types/requests';
@@ -16,6 +19,7 @@ import Button from '../Button.vue';
 import FormSwitch from '../FormSwitch.vue';
 import type { ContractStore as Store } from '../../composables/shopProvisioning';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store?: Store; starts?: string; available?: string[] }>();
 const active = defineModel<boolean>({ default: false });
 const page = usePage();
@@ -280,13 +284,14 @@ defineExpose({ confirmed, preview, confirmedRemoval });
         class="col-span-full min-w-0 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm"
     >
         <label
-            >Piano di abbonamento<select
+            >{{ tr('Subscription plan')
+            }}<select
                 class="form-field"
                 :value="target ?? plan?.id ?? 0"
                 @change="choose(Number(($event.target as HTMLSelectElement).value))"
             >
                 <option :value="0">
-                    {{ store ? 'Mantieni contratto attuale' : 'Senza piano · gestione manuale' }}
+                    {{ store ? tr('Maintain current contract') : tr('Without plan · manual management') }}
                 </option>
                 <option v-for="p in plans" :key="p.id" :value="p.id">
                     {{ p.current.terms.name }} · {{ p.code }} {{ p.published ? '· v' + p.published : '' }}
@@ -302,7 +307,7 @@ defineExpose({ confirmed, preview, confirmedRemoval });
             variant="secondary"
             size="sm"
             @click="reuseAgreement"
-            >Riprendi le personalizzazioni sul listino attuale</Button
+            >{{ tr('Resume customizations on the current list') }}</Button
         >
         <p v-if="conflict" class="text-amber-900">{{ conflict }}</p>
         <div v-if="target && plan" class="space-y-1">
@@ -311,13 +316,13 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                 {{
                     p.current.terms.rates.monthly
                         ? money(p.current.terms.rates.monthly.cents) + '/mese'
-                        : 'Mensile non disponibile'
+                        : tr('Mesh not available')
                 }}
                 ·
                 {{
                     p.current.terms.rates.annual
                         ? money(p.current.terms.rates.annual.cents) + '/anno'
-                        : 'Annuale non disponibile'
+                        : tr('Annual not available')
                 }}
                 ·
                 {{
@@ -329,31 +334,32 @@ defineExpose({ confirmed, preview, confirmedRemoval });
             </p>
         </div>
         <div v-if="target !== undefined" class="flex flex-wrap gap-2">
-            <Button size="sm" @click="select(target)">Usa i nuovi valori</Button>
-            <Button v-if="target" size="sm" variant="secondary" @click="select(target, true)"
-                >Mantieni personalizzazioni compatibili</Button
-            >
-            <Button size="sm" variant="text" @click="target = undefined">Annulla</Button>
+            <Button size="sm" @click="select(target)">{{ tr('Use new values') }}</Button>
+            <Button v-if="target" size="sm" variant="secondary" @click="select(target, true)">{{
+                tr('Maintain compatible customizations')
+            }}</Button>
+            <Button size="sm" variant="text" @click="target = undefined">{{ tr('Cancel') }}</Button>
         </div>
         <template v-if="offer && plan">
-            <p v-if="!store && page.props.fleet" class="text-xs">Per questo piano scegli il server locale.</p>
+            <p v-if="!store && page.props.fleet" class="text-xs">{{ tr('For this plan, choose the local server.') }}</p>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <strong>{{ terms.name }} {{ plan.published ? '· revisione ' + plan.published : '' }}</strong
-                ><Button size="sm" variant="secondary" @click="select(plan.id)">Ripristina piano</Button>
+                ><Button size="sm" variant="secondary" @click="select(plan.id)">{{ tr('Restore plan') }}</Button>
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
                 <label
-                    >Periodicità<select
+                    >{{ tr('Periodical')
+                    }}<select
                         :value="s.period"
                         class="form-field"
                         @change="period(($event.target as HTMLSelectElement).value as Period)"
                     >
-                        <option v-if="terms.rates.monthly" value="monthly">Mensile</option>
-                        <option v-if="terms.rates.annual" value="annual">Annuale</option>
+                        <option v-if="terms.rates.monthly" value="monthly">{{ tr('Monthly') }}</option>
+                        <option v-if="terms.rates.annual" value="annual">{{ tr('Annual') }}</option>
                     </select></label
                 >
                 <label
-                    >Giorni di prova · da piano {{ terms.trialDays
+                    >{{ tr('Trial days · from plan') }} {{ terms.trialDays
                     }}<input
                         type="number"
                         min="0"
@@ -364,7 +370,8 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                         @change="offer.ends = ''"
                 /></label>
                 <label
-                    >Decorrenza<input
+                    >{{ tr('Effective date')
+                    }}<input
                         type="date"
                         class="form-field"
                         v-model="s.starts"
@@ -373,17 +380,16 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                         @change="offer.ends = ''"
                 /></label>
                 <label v-if="!offer.trialDays"
-                    >Scadenza · automatica se vuota<input
-                        type="date"
-                        class="form-field"
-                        :min="s.starts"
-                        v-model="offer.ends"
+                    >{{ tr('Expiry · automatic if empty')
+                    }}<input type="date" class="form-field" :min="s.starts" v-model="offer.ends"
                 /></label>
-                <label>Assistenza<input class="form-field" v-model="offer.support" maxlength="500" /></label>
-                <label>Nota commerciale<input class="form-field" v-model.trim="offer.reason" maxlength="250" /></label>
+                <label>{{ tr('Support') }}<input class="form-field" v-model="offer.support" maxlength="500" /></label>
+                <label
+                    >{{ tr('Trade Note') }}<input class="form-field" v-model.trim="offer.reason" maxlength="250"
+                /></label>
             </div>
             <div class="flex flex-wrap items-center justify-between">
-                <strong>Moduli e prezzi</strong
+                <strong>{{ tr('Modules and prices') }}</strong
                 ><Button
                     size="sm"
                     variant="text"
@@ -392,7 +398,7 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                         s.modules = {};
                         s.modulePrices = {};
                     "
-                    >Ripristina moduli</Button
+                    >{{ tr('Reset Modules') }}</Button
                 >
             </div>
             <div
@@ -403,40 +409,42 @@ defineExpose({ confirmed, preview, confirmedRemoval });
             >
                 <FormSwitch :model-value="included(id)" :label="label" @update:model-value="toggle(id, $event)" />
                 <p class="text-xs">
-                    Da piano ·
+                    {{ tr('From plan ·') }}
                     {{
                         terms.modules?.[id]?.mode === 'included'
-                            ? 'Incluso'
+                            ? tr('Included')
                             : terms.modules?.[id]?.mode === 'extra'
                               ? money(modulePrice(id))
-                              : 'Escluso'
+                              : tr('Excluded')
                     }}
-                    <span v-if="available && !available.includes(id)" class="text-red-700"> · Non disponibile</span>
+                    <span v-if="available && !available.includes(id)" class="text-red-700">
+                        {{ tr('· Not available') }}</span
+                    >
                 </p>
                 <div class="flex flex-wrap items-center gap-2">
                     <PlanPrice
                         v-if="included(id) && id in s.modulePrices"
                         v-model="s.modulePrices[id]"
-                        label="Extra concordato"
+                        :label="tr('Extras agreed')"
                     />
                     <Button
                         v-else-if="included(id)"
                         size="sm"
                         variant="text"
                         @click="s.modulePrices[id] = modulePrice(id)"
-                        >Modifica prezzo</Button
+                        >{{ tr('Change price') }}</Button
                     >
                     <Button
                         v-if="id in s.modules || id in s.modulePrices"
                         size="sm"
                         variant="text"
                         @click="resetModule(id)"
-                        >Ripristina {{ label }}</Button
+                        >{{ tr('Restore [2]') }} {{ label }}</Button
                     >
                 </div>
             </div>
             <div class="flex flex-wrap items-center justify-between">
-                <strong>Risorse</strong
+                <strong>{{ tr('Resources') }}</strong
                 ><Button
                     size="sm"
                     variant="text"
@@ -445,17 +453,17 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                         s.packs = {};
                         s.packPrices = {};
                     "
-                    >Ripristina risorse</Button
+                    >{{ tr('Restore Resources') }}</Button
                 >
             </div>
             <div v-for="(name, id) in limitNames" :key="id" class="space-y-1">
-                <p>{{ name }} · da piano {{ terms.limits?.[id]?.value ?? 'Illimitato' }}</p>
+                <p>{{ name }} {{ tr('· from plan') }} {{ terms.limits?.[id]?.value ?? 'Illimitato' }}</p>
                 <Button
                     v-if="!s.limits[id]"
                     size="sm"
                     variant="secondary"
                     @click="s.limits[id] = copy(terms.limits?.[id] ?? { ...unlimited, blocking: id === 'mediaMiB' })"
-                    >Modifica {{ name }}</Button
+                    >{{ tr('Edit') }} {{ name }}</Button
                 >
                 <div v-else class="flex flex-wrap items-center gap-2 bg-amber-50">
                     <label
@@ -464,14 +472,15 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                             :checked="s.limits[id].value === null"
                             @change="s.limits[id].value = s.limits[id].value === null ? 1 : null"
                         />
-                        Illimitato</label
+                        {{ tr('Unlimited') }}</label
                     >
                     <label v-if="s.limits[id].value !== null"
                         >{{ name
                         }}<input v-model.number="s.limits[id].value" type="number" min="1" required class="form-field"
                     /></label>
                     <label
-                        >Avviso %<input
+                        >{{ tr('Notice %')
+                        }}<input
                             v-model.number="s.limits[id].warningPercent"
                             type="number"
                             min="0"
@@ -479,8 +488,8 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                             required
                             class="form-field"
                     /></label>
-                    <FormSwitch v-model="s.limits[id].blocking" label="Bloccante" />
-                    <Button size="sm" variant="text" @click="delete s.limits[id]">Ripristina</Button>
+                    <FormSwitch v-model="s.limits[id].blocking" :label="tr('Blocking')" />
+                    <Button size="sm" variant="text" @click="delete s.limits[id]">{{ tr('Restore [2]') }}</Button>
                 </div>
             </div>
             <div v-for="(b, id) in terms.packs" :key="id" class="grid gap-2 sm:grid-cols-2">
@@ -493,75 +502,76 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                         :value="s.packs[id] ?? 0"
                         @input="pack(id, ($event.target as HTMLInputElement).valueAsNumber)"
                 /></label>
-                <PlanPrice v-if="id in s.packPrices" v-model="s.packPrices[id]" label="Prezzo unitario" />
+                <PlanPrice v-if="id in s.packPrices" v-model="s.packPrices[id]" :label="tr('Unit price')" />
                 <Button
                     v-else-if="s.packs[id]"
                     size="sm"
                     variant="text"
                     @click="s.packPrices[id] = b.prices[s.period] ?? 0"
-                    >Modifica prezzo pacchetto</Button
+                    >{{ tr('Change package price') }}</Button
                 >
             </div>
             <label
-                >Canone · {{ rate.mode === 'quote' ? 'Su preventivo' : money(rate.cents)
+                >{{ tr('Fee ·') }} {{ rate.mode === 'quote' ? tr('On request') : money(rate.cents)
                 }}<select
                     class="form-field"
                     :value="priceMode"
                     @change="pricing(($event.target as HTMLSelectElement).value)"
                 >
-                    <option value="plan">Prezzo del piano + extra</option>
-                    <option value="base">Canone personalizzato + extra</option>
-                    <option value="total">Totale concordato</option>
+                    <option value="plan">{{ tr('Plan price + extra') }}</option>
+                    <option value="base">{{ tr('Custom Fee + extra') }}</option>
+                    <option value="total">{{ tr('Total agreed') }}</option>
                 </select></label
             >
-            <PlanPrice v-if="priceMode === 'base'" v-model="s.baseCents!" label="Canone personalizzato" />
-            <PlanPrice v-if="priceMode === 'total'" v-model="s.totalCents!" label="Totale concordato" />
-            <Button size="sm" variant="text" @click="refresh">Aggiorna listino</Button>
+            <PlanPrice v-if="priceMode === 'base'" v-model="s.baseCents!" :label="tr('Custom Fee')" />
+            <PlanPrice v-if="priceMode === 'total'" v-model="s.totalCents!" :label="tr('Total agreed')" />
+            <Button size="sm" variant="text" @click="refresh">{{ tr('Update list') }}</Button>
             <p v-if="s.totalCents != null" class="text-xs">
-                Il totale concordato include tutti gli extra. Verifica l’importo dopo ogni modifica.
+                {{ tr('The agreed total includes all extras. Check the amount after each change.') }}
             </p>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div v-if="store" class="space-y-2">
-                <p v-if="additions.length">Da attivare · {{ additions.map((id) => context.labels[id]).join(' · ') }}</p>
+                <p v-if="additions.length">
+                    {{ tr('To activate ·') }} {{ additions.map((id) => context.labels[id]).join(' · ') }}
+                </p>
                 <div v-if="removals.length" class="space-y-2 rounded-lg bg-amber-50 p-3">
-                    <strong>Moduli da rimuovere</strong>
+                    <strong>{{ tr('Modules to remove') }}</strong>
                     <p v-for="id in removals" :key="id">
                         {{ context.labels[id] ?? id }}
                         {{
                             !store.contract.subscription || !store.contract.included?.includes(id)
-                                ? '· assegnazione manuale'
+                                ? tr('· Manual assignment')
                                 : ''
                         }}
                         <Button size="sm" variant="text" @click="toggle(id, true)"
-                            >Mantieni {{ context.labels[id] }}</Button
+                            >{{ tr('Keep') }} {{ context.labels[id] }}</Button
                         >
                     </p>
                     <label
-                        ><input v-model="confirmedRemoval" type="checkbox" /> Confermo la rimozione dei moduli indicati
-                        alla decorrenza</label
+                        ><input v-model="confirmedRemoval" type="checkbox" />
+                        {{ tr('I confirm the removal of the modules indicated to the additive') }}</label
                     >
                 </div>
                 <p v-if="additions.length || removals.length" class="text-xs">
-                    Il cambio riavvia il negozio. Se ci sono operazioni incompatibili, il contratto precedente resta
-                    attivo.
+                    {{ tr('If there are incompatible operations, the previous contract remains active.') }}
                 </p>
             </div>
             <div v-if="preview" class="space-y-1 rounded-lg bg-white p-3">
                 <p v-if="store">
-                    Attuale · {{ store.contract.plan || 'Senza piano' }} ·
+                    {{ tr('Current ·') }} {{ store.contract.plan || 'Senza piano' }} ·
                     {{
                         store.contract.subscription
                             ? money(store.contract.subscription.quote.totalCents)
-                            : 'Prezzo non registrato'
+                            : tr('Price not registered')
                     }}
                     · {{ store.contract.quotaMiB || 'Illimitato' }} MiB
                 </p>
                 <p v-if="s.totalCents != null">
-                    Differenza dal calcolato · {{ money(s.totalCents - preview.quote.calculatedCents) }}
+                    {{ tr('Difference from calculated ·') }} {{ money(s.totalCents - preview.quote.calculatedCents) }}
                 </p>
                 <p>
-                    Dal {{ s.starts }} al {{ preview.offer.ends }} ·
-                    {{ offer.trialDays ? 'Prova gratuita' : 'Periodo a pagamento' }}
+                    {{ tr('From the') }} {{ s.starts }} {{ tr('to') }} {{ preview.offer.ends }} ·
+                    {{ offer.trialDays ? tr('Free trial') : tr('Period for payment') }}
                 </p>
                 <p>
                     {{ (preview.quote.included ?? []).map((id) => context.labels[id]).join(' · ') || 'Nessun modulo' }}
@@ -570,17 +580,19 @@ defineExpose({ confirmed, preview, confirmedRemoval });
                     {{ limitNames[id] }} · {{ l.value ?? 'Illimitato' }} {{ l.blocking ? '' : '(informativo)' }}
                 </p>
                 <p>
-                    Extra {{ money(preview.quote.extrasCents) }} · Calcolato {{ money(preview.quote.calculatedCents) }}
+                    {{ tr('Extras') }} {{ money(preview.quote.extrasCents) }} {{ tr('· Calculated') }}
+                    {{ money(preview.quote.calculatedCents) }}
                 </p>
                 <strong class="text-lg"
-                    >{{ offer.trialDays ? 'Dopo la prova' : 'Totale' }} · {{ money(preview.quote.totalCents) }} /
-                    {{ s.period === 'annual' ? 'anno' : 'mese' }}</strong
+                    >{{ offer.trialDays ? tr('After the test') : tr('Total [2]') }} ·
+                    {{ money(preview.quote.totalCents) }} / {{ s.period === 'annual' ? 'anno' : 'mese' }}</strong
                 >
                 <p v-if="preview.quote.promoPeriods">
-                    Per {{ preview.quote.promoPeriods }} periodi, poi {{ money(preview.quote.renewalCents) }}
+                    {{ tr('For') }} {{ preview.quote.promoPeriods }} {{ tr('periods, then') }}
+                    {{ money(preview.quote.renewalCents) }}
                 </p>
             </div>
-            <p v-else-if="!error">Calcolo in corso…</p>
+            <p v-else-if="!error">{{ tr('Calculation in progress…') }}</p>
         </template>
     </section>
 </template>

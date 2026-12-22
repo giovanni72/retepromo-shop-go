@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -29,7 +30,7 @@ func Store(r *web.Request) *web.Response {
 		Positions     []int64                     `json:"positions"`
 	}
 	if json.Unmarshal([]byte(form.Payload), &input) != nil || input.Revision == nil {
-		return web.Invalid("configuration", "Controlla i dati della bozza.")
+		return web.Invalid("configuration", lang.Get(r, "Check the draft data."))
 	}
 	input.Configuration.Files, err = checkout.ReadArtwork(input.Positions, form.Files)
 	if err != nil {
@@ -38,6 +39,6 @@ func Store(r *web.Request) *web.Response {
 	if err := checkout.SaveConfiguredDraft(r, id, *input.Revision, models.CurrentUser(r).ID, input.Details, input.Configuration); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Configurazione aggiunta e bozza salvata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Added configuration and saved draft."))
 	return web.RedirectRoute("orders.drafts.edit", "draft", id, "section", "items")
 }

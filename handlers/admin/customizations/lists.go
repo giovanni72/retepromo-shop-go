@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	p "app/internal/configprotocol"
@@ -61,7 +62,7 @@ func saveList(r *web.Request, id int64) *web.Response {
 	f.Code = strings.ToUpper(strings.TrimSpace(f.Code))
 	f.Name = strings.TrimSpace(f.Name)
 	if f.Code == "" || f.Name == "" || utf8.RuneCountInString(f.Code) > 64 || utf8.RuneCountInString(f.Name) > 120 {
-		return web.Invalid("code", "Inserisci codice (massimo 64 caratteri) e descrizione (massimo 120).")
+		return web.Invalid("code", lang.Get(r, "Enter code (max 64 characters) and description (max 120 characters)."))
 	}
 	decision, err := services.From(r).Configurator.Active().Evaluate(r, p.Request{Operation: "matrix", Matrix: &f.MatrixInput})
 	if err != nil {
@@ -115,7 +116,7 @@ func saveList(r *web.Request, id int64) *web.Response {
 		})
 	})
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("code", "Codice listino già utilizzato.")
+		return web.Invalid("code", lang.Get(r, "List code already used."))
 	}
 	if db.FailureOf(err) == db.ForeignKeyViolation {
 		return web.Invalid("rates", stale)
@@ -135,7 +136,7 @@ func lockPrices(ctx context.Context, currency, mode string) error {
 		return err
 	}
 	if settings.Currency != currency || settings.PriceMode != mode {
-		return catalog.Invalid("currency", "Valuta o modalità IVA cambiata. Ricarica il listino.")
+		return catalog.Invalid("currency", lang.Get(ctx, "Currency or changed VAT mode. Reload the price list."))
 	}
 	return nil
 }
@@ -190,7 +191,7 @@ func Assign(r *web.Request) *web.Response {
 
 func (f listAssignment) applyAll(ctx context.Context) error {
 	if len(f.Targets) < 1 || len(f.Targets) > 500 || f.CodeID <= 0 {
-		return catalog.Invalid("targets", "Seleziona da 1 a 500 combinazioni.")
+		return catalog.Invalid("targets", lang.Get(ctx, "Select from 1 to 500 combinations."))
 	}
 	seen := map[int64]bool{}
 	changed := map[int64]bool{}
@@ -226,7 +227,7 @@ func (f listAssignment) applyAll(ctx context.Context) error {
 		}
 	}
 	if len(seen) == 0 {
-		return catalog.Invalid("targets", "Le combinazioni esistono già. Ricarica la matrice.")
+		return catalog.Invalid("targets", lang.Get(ctx, "The combinations already exist. Reload the matrix."))
 	}
 	return nil
 }
@@ -241,7 +242,7 @@ func (f listAssignment) apply(ctx context.Context, changed map[int64]bool) error
 	}
 	old := rows[0].ListID
 	if f.Action == "detach" && old == 0 {
-		return catalog.Invalid("list_id", "Lavorazione già indipendente.")
+		return catalog.Invalid("list_id", lang.Get(ctx, "Work already independent."))
 	}
 	values := db.Values{"revision": f.Revision + 1, "list_id": nil}
 	switch f.Action {
@@ -270,7 +271,7 @@ func (f listAssignment) apply(ctx context.Context, changed map[int64]bool) error
 		}
 	case "detach":
 	default:
-		return catalog.Invalid("action", "Operazione non valida.")
+		return catalog.Invalid("action", lang.Get(ctx, "Operation not valid."))
 	}
 	if _, err = db.Table("print_combinations").WhereEq("id", f.ID).Update(ctx, values); err != nil {
 		return err

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -164,7 +165,7 @@ func validateZoneReferences(ctx context.Context, id int64, input zoneInput) erro
 		return err
 	}
 	if classes != len(classIDs) || rates != len(rateIDs) {
-		return catalog.Invalid("rules", "Scegli classi fiscali e aliquote esistenti e attive.")
+		return catalog.Invalid("rules", lang.Get(ctx, "Choose existing and active tax classes and rates."))
 	}
 	return nil
 }
@@ -175,7 +176,7 @@ func checkZoneRevision(ctx context.Context, id, revision int64) error {
 		return err
 	}
 	if revision != current {
-		return catalog.Invalid("revision", "La zona è cambiata. Riapri la modifica e riprova.")
+		return catalog.Invalid("revision", lang.Get(ctx, "The area has changed. Reopen the change and try again."))
 	}
 	return nil
 }

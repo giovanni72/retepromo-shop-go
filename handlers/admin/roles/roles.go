@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -90,7 +91,7 @@ func save(r *web.Request, id int64) *web.Response {
 				return err
 			}
 			if count >= 100 {
-				return catalog.Invalid("name", "Hai raggiunto il limite di 100 ruoli.")
+				return catalog.Invalid("name", lang.Get(r, "You have reached the limit of 100 roles."))
 			}
 			return adminaccess.Roles.Insert(ctx, values)
 		}
@@ -110,7 +111,7 @@ func save(r *web.Request, id int64) *web.Response {
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("name", "Esiste già un ruolo con questo nome.")
+		return web.Invalid("name", lang.Get(r, "There is already a role with this name."))
 	}
 	return saved(r, err)
 }
@@ -139,7 +140,7 @@ func Destroy(r *web.Request) *web.Response {
 			return err
 		}
 		if assigned {
-			return catalog.Invalid("revision", "Il ruolo è assegnato a uno o più amministratori.")
+			return catalog.Invalid("revision", lang.Get(r, "The role is assigned to one or more administrators."))
 		}
 		_, err = adminaccess.Roles.WhereEq("id", id).Delete(ctx)
 		return err
@@ -156,7 +157,7 @@ func editable(ctx context.Context, actor adminaccess.Role, id int64, revision *i
 		return role, web.Errorf(403, "Questo ruolo è protetto.")
 	}
 	if revision == nil || *revision != role.Revision {
-		return role, catalog.Invalid("revision", "Il ruolo è cambiato. Riapri la modifica e riprova.")
+		return role, catalog.Invalid("revision", lang.Get(ctx, "The role has changed. Reopen the change and try again."))
 	}
 	return role, nil
 }
@@ -165,10 +166,10 @@ func saved(r *web.Request, err error) *web.Response {
 	if err != nil {
 		var failure interface{ SQLState() string }
 		if errors.As(err, &failure) && failure.SQLState() == "23503" {
-			return web.Invalid("revision", "Il ruolo è assegnato a uno o più amministratori.")
+			return web.Invalid("revision", lang.Get(r, "The role is assigned to one or more administrators."))
 		}
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Ruoli amministrativi aggiornati.")
+	inertia.Flash(r, "toast", lang.Get(r, "Up-to-date administrative roles."))
 	return web.RedirectRoute("settings.roles")
 }

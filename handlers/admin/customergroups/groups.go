@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -80,7 +81,7 @@ func saveLegacy(r *web.Request, id int64) *web.Response {
 	if _, err := save(r, id, form, false); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Gruppi cliente salvati.")
+	inertia.Flash(r, "toast", lang.Get(r, "Saved customer groups."))
 	return web.RedirectRoute("catalog.customer-groups")
 }
 
@@ -114,7 +115,7 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 				return 0, err
 			}
 			if count >= 100 {
-				return 0, catalog.Invalid("group", "Puoi configurare al massimo 100 gruppi cliente.")
+				return 0, catalog.Invalid("group", lang.Get(r, "You can configure up to 100 customer groups."))
 			}
 		}
 		if err := checkNames(ctx, current, form); err != nil {

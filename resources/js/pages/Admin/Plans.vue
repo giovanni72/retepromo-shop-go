@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import Button from '../../components/Button.vue';
@@ -25,6 +28,7 @@ import {
 } from '../../composables/subscriptionPlans';
 import { jsonRequest } from '../../types/requests';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     plans: Plan[];
     templates: Record<string, Draft>;
@@ -99,7 +103,7 @@ function leave() {
     return (
         screen.value !== 'edit' ||
         draftState() === snapshot.value ||
-        window.confirm('Le modifiche alla bozza non sono salvate. Vuoi abbandonarle?')
+        window.confirm(tr('Changes to the draft are not saved. Do you want to leave them?'))
     );
 }
 function showOverview() {
@@ -173,12 +177,12 @@ function blankPrices() {
 function addPack() {
     const id = packCode.value.trim();
     if (!/^[a-z][a-z0-9-]{0,62}$/.test(id) || id in terms.value.packs) {
-        error.value = 'Usa un codice univoco con lettere minuscole, numeri e trattini.';
+        error.value = tr('Use a unique code with tiny letters, numbers and strokes.');
         return;
     }
     const resource = ['mediaMiB', 'products', 'admins'].find((key) => terms.value.limits[key].value !== null);
     if (!resource) {
-        error.value = 'Imposta un limite finito prima di aggiungere un pacchetto.';
+        error.value = tr('Set a finite limit before adding a package.');
         return;
     }
     terms.value.packs[id] = { resource, units: resource === 'mediaMiB' ? 1024 : 1, prices: blankPrices() };
@@ -207,7 +211,7 @@ function valid() {
     }
     if (screen.value === 'edit' && !enabledPeriods.value.length) {
         tab.value = 1;
-        error.value = 'Abilita almeno una periodicità.';
+        error.value = tr('Enable at least one periodicity.');
         return false;
     }
     if (screen.value === 'edit') {
@@ -287,23 +291,23 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
 }
 </script>
 <template>
-    <Head title="Piani di abbonamento" />
+    <Head :title="tr('Subscription plans')" />
     <div
         class="shop-console -mx-4 -my-4 flex min-h-[calc(100dvh-4rem)] flex-col bg-white text-[13px] sm:-mx-6 sm:-my-6 lg:-mx-8 lg:-my-8 lg:h-[calc(100dvh-4rem)]"
     >
         <header class="flex flex-wrap items-center gap-2 border-b border-zinc-300 bg-zinc-100 px-4 py-2">
-            <h1 class="mr-3 text-sm font-semibold text-zinc-950">Piani di abbonamento</h1>
+            <h1 class="mr-3 text-sm font-semibold text-zinc-950">{{ tr('Subscription plans') }}</h1>
             <label class="min-w-0 grow basis-60 sm:max-w-md">
-                <span class="sr-only">Cerca piano</span>
+                <span class="sr-only">{{ tr('Search for plan') }}</span>
                 <input
                     v-model="search"
                     type="search"
                     class="form-field h-8"
-                    placeholder="Nome o codice"
+                    :placeholder="tr('Name or code')"
                     @keydown.enter="filtered[0] && !busy && showPlan(filtered[0])"
                 />
             </label>
-            <Button size="sm" class="sm:ml-auto" :disabled="busy" @click="open()">Nuovo piano</Button>
+            <Button size="sm" class="sm:ml-auto" :disabled="busy" @click="open()">{{ tr('New plan') }}</Button>
         </header>
 
         <div class="grid min-h-0 grow lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -357,29 +361,35 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                         >
                             <template #archive>
                                 <p>
-                                    Il piano non sarà più assegnabile. Lo storico e i contratti esistenti saranno
-                                    conservati.
+                                    {{
+                                        tr(
+                                            'The plan will no longer be assignable. The history and existing contracts will be preserved.',
+                                        )
+                                    }}
                                 </p>
                                 <div class="mt-3 flex flex-wrap items-end gap-3">
                                     <label class="w-full sm:w-80"
-                                        >Password del centrale<input
+                                        >{{ tr('Central admin password [2]')
+                                        }}<input
                                             v-model="password"
                                             type="password"
                                             autocomplete="current-password"
                                             maxlength="1024"
                                             required
                                     /></label>
-                                    <Button variant="danger" @click="submit('archive')">Conferma archiviazione</Button>
+                                    <Button variant="danger" @click="submit('archive')">{{
+                                        tr('Confirm archiving')
+                                    }}</Button>
                                 </div>
                             </template>
                         </PlanDetail>
                         <section v-if="screen === 'edit' && draft">
                             <h2 class="border-b border-zinc-300 px-4 py-3">
-                                {{ editing ? 'Modifica ' + editing.code : 'Nuova bozza' }}
+                                {{ editing ? 'Modifica ' + editing.code : tr('New draft') }}
                             </h2>
                             <nav
                                 class="flex flex-wrap gap-x-5 border-b border-zinc-300 bg-zinc-50 px-4"
-                                aria-label="Sezioni piano"
+                                :aria-label="tr('Plan sections')"
                             >
                                 <button
                                     v-for="(name, i) in tabs"
@@ -394,41 +404,44 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                             </nav>
                             <div v-show="tab === 0" data-tab="0" class="panel fields">
                                 <label
-                                    >Nome del piano<input v-model.trim="terms.name" required maxlength="160"
+                                    >{{ tr('Plan name') }}<input v-model.trim="terms.name" required maxlength="160"
                                 /></label>
                                 <label
-                                    >Codice univoco<input
+                                    >{{ tr('Unique code')
+                                    }}<input
                                         v-model.trim="code"
                                         required
                                         :disabled="!!editing"
                                         pattern="[a-z][a-z0-9\-]{0,62}"
-                                        placeholder="es. pro"
+                                        :placeholder="tr('e.g. pro')"
                                 /></label>
                                 <label class="sm:col-span-2"
-                                    >Descrizione<textarea v-model="terms.description" rows="3" />
+                                    >{{ tr('Description') }}<textarea v-model="terms.description" rows="3" />
                                 </label>
                                 <label
-                                    >Assistenza<input
-                                        v-model="terms.support"
-                                        maxlength="500"
-                                        placeholder="Es. prioritaria"
+                                    >{{ tr('Support')
+                                    }}<input v-model="terms.support" maxlength="500" :placeholder="tr('Priority')"
                                 /></label>
                                 <label
-                                    >Ordine di visualizzazione<input
-                                        v-model.number="draft.position"
-                                        required
-                                        type="number"
-                                        min="0"
+                                    >{{ tr('Order of display')
+                                    }}<input v-model.number="draft.position" required type="number" min="0"
                                 /></label>
-                                <FormSwitch v-model="draft.visible" label="Visibile sul sito alla pubblicazione" />
+                                <FormSwitch
+                                    v-model="draft.visible"
+                                    :label="tr('Visible on the site to the publication')"
+                                />
                                 <p>
-                                    Un piano privato resta assegnabile dal centrale. Il collegamento alla pagina
-                                    pubblica è previsto nella fase 6.
+                                    {{
+                                        tr(
+                                            'A private plan remains assignable from the central panel. The link to the public page is expected in phase 6.',
+                                        )
+                                    }}
                                 </p>
                             </div>
                             <div v-show="tab === 1" data-tab="1" class="panel space-y-4">
                                 <label
-                                    >Giorni di prova<input
+                                    >{{ tr('Days of trial')
+                                    }}<input
                                         v-model.number="terms.trialDays"
                                         type="number"
                                         min="0"
@@ -442,10 +455,10 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                             :value="terms.rates[k]?.mode ?? ''"
                                             @change="setPeriod(k, ($event.target as HTMLSelectElement).value)"
                                         >
-                                            <option value="">Disabilitato</option>
-                                            <option value="fixed">Prezzo fisso</option>
-                                            <option value="free">Gratuito</option>
-                                            <option value="quote">Su preventivo</option>
+                                            <option value="">{{ tr('Disabled') }}</option>
+                                            <option value="fixed">{{ tr('Fixed price') }}</option>
+                                            <option value="free">{{ tr('Free [2]') }}</option>
+                                            <option value="quote">{{ tr('On request') }}</option>
                                         </select></label
                                     >
                                     <template v-if="terms.rates[k]?.mode === 'fixed'">
@@ -459,28 +472,28 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                                     ? undefined
                                                     : { cents: 0, periods: 1, from: '', until: '' }
                                             "
-                                            >{{ terms.rates[k]!.promotion ? 'Rimuovi' : 'Aggiungi' }} promozione
-                                            {{ name.toLowerCase() }}</Button
+                                            >{{ terms.rates[k]!.promotion ? tr('Remove') : tr('Add') }}
+                                            {{ tr('promotion') }} {{ name.toLowerCase() }}</Button
                                         >
                                         <template v-if="terms.rates[k]!.promotion">
                                             <PlanPrice
                                                 v-model="terms.rates[k]!.promotion!.cents"
-                                                label="Prezzo promozionale"
+                                                :label="tr('Promotional price')"
                                             />
                                             <label
-                                                >Adesione dal<input
-                                                    v-model="terms.rates[k]!.promotion!.from"
-                                                    type="date"
-                                                    required
+                                                >{{ tr('Accession from')
+                                                }}<input v-model="terms.rates[k]!.promotion!.from" type="date" required
                                             /></label>
                                             <label
-                                                >Adesione fino al<input
+                                                >{{ tr('Accession up to')
+                                                }}<input
                                                     v-model="terms.rates[k]!.promotion!.until"
                                                     type="date"
                                                     required
                                             /></label>
                                             <label
-                                                >Periodi scontati<input
+                                                >{{ tr('Discounted periods')
+                                                }}<input
                                                     v-model.number="terms.rates[k]!.promotion!.periods"
                                                     type="number"
                                                     min="1"
@@ -491,8 +504,11 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                             </div>
                             <div v-show="tab === 2" data-tab="2" class="panel space-y-4">
                                 <p>
-                                    1 GiB = 1.024 MiB. Le immagini condivise del catalogo centrale sono escluse dalla
-                                    quota privata.
+                                    {{
+                                        tr(
+                                            '1 GiB = 1.024 MiB. Shared images of the central catalogue are excluded from the private quota.',
+                                        )
+                                    }}
                                 </p>
                                 <div
                                     v-for="(l, id) in terms.limits"
@@ -507,11 +523,11 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                                 :checked="l.value === null"
                                                 @change="l.value = l.value === null ? 1 : null"
                                             />
-                                            Illimitato</label
+                                            {{ tr('Unlimited') }}</label
                                         >
                                     </div>
                                     <label v-if="l.value !== null"
-                                        >Limite {{ resources[id]
+                                        >{{ tr('Limit') }} {{ resources[id]
                                         }}<input
                                             v-model.number="l.value"
                                             type="number"
@@ -520,21 +536,22 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                             :max="id === 'mediaMiB' ? 100000000 : undefined"
                                     /></label>
                                     <label
-                                        >Avviso (%)<input
+                                        >{{ tr('Notice (%)')
+                                        }}<input
                                             v-model.number="l.warningPercent"
                                             type="number"
                                             required
                                             min="0"
                                             max="100"
                                     /></label>
-                                    <FormSwitch v-model="l.blocking" label="Bloccante" />
+                                    <FormSwitch v-model="l.blocking" :label="tr('Blocking')" />
                                 </div>
                             </div>
                             <div v-show="tab === 3" data-tab="3" class="panel space-y-4">
                                 <p>
-                                    Configuratore e Catalogo centrale insieme richiedono almeno
-                                    {{ euro(props.settings.minimumCents) }} al mese. Le disponibilità riguardano il
-                                    centrale attuale.
+                                    {{ tr('Central Configurator and Catalogue together require at least') }}
+                                    {{ euro(props.settings.minimumCents) }}
+                                    {{ tr('a month. The availability concerns the current central panel.') }}
                                 </p>
                                 <div
                                     v-for="(m, id) in terms.modules"
@@ -544,17 +561,17 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                     <div>
                                         <strong>{{ labels[id] ?? id }}</strong>
                                         <p :class="available[id] ? 'text-mare-800' : 'text-amber-800'">
-                                            {{ available[id] ? 'Disponibile' : 'Non assegnabile al momento' }}
+                                            {{ available[id] ? tr('In stock') : tr('Not assignable at the moment') }}
                                         </p>
                                         <p v-if="id === 'central-catalog'">
-                                            Richiede catalogo condivisibile e autorizzazione ai prodotti.
+                                            {{ tr('Requires shared catalogue and product authorization.') }}
                                         </p>
                                         <p v-if="id === 'stripe' || id === 'payment-paypal'">
-                                            Il commerciante configura le credenziali prima degli incassi.
+                                            {{ tr('The trader configures the credentials before stocks.') }}
                                         </p>
                                     </div>
                                     <label
-                                        >Accesso {{ labels[id]
+                                        >{{ tr('Access [2]') }} {{ labels[id]
                                         }}<select
                                             v-model="m.mode"
                                             @change="m.prices = m.mode === 'extra' ? blankPrices() : undefined"
@@ -572,14 +589,15 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                             :label="periods[k] + ' · ' + labels[id]"
                                     /></template>
                                 </div>
-                                <h2>Pacchetti aggiuntivi</h2>
+                                <h2>{{ tr('Additional packages') }}</h2>
                                 <div v-for="(b, id) in terms.packs" :key="id" class="fields">
                                     <strong>{{ id }}</strong
-                                    ><Button variant="danger-text" @click="delete terms.packs[id]"
-                                        >Rimuovi pacchetto</Button
-                                    >
+                                    ><Button variant="danger-text" @click="delete terms.packs[id]">{{
+                                        tr('Remove package')
+                                    }}</Button>
                                     <label
-                                        >Risorsa<select v-model="b.resource">
+                                        >{{ tr('Resource')
+                                        }}<select v-model="b.resource">
                                             <option
                                                 v-for="(label, key) in resources"
                                                 :key="key"
@@ -591,11 +609,8 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                         </select></label
                                     >
                                     <label
-                                        >Quantità aggiuntiva<input
-                                            type="number"
-                                            min="1"
-                                            v-model.number="b.units"
-                                            required
+                                        >{{ tr('Additional amount')
+                                        }}<input type="number" min="1" v-model.number="b.units" required
                                     /></label>
                                     <PlanPrice
                                         v-for="k in enabledPeriods"
@@ -606,10 +621,9 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                 </div>
                                 <div class="flex flex-wrap items-end gap-3">
                                     <label
-                                        >Codice pacchetto<input
-                                            v-model="packCode"
-                                            placeholder="es. spazio-10gb" /></label
-                                    ><Button variant="secondary" @click="addPack">Aggiungi pacchetto</Button>
+                                        >{{ tr('Package code')
+                                        }}<input v-model="packCode" :placeholder="tr('e.g. space-10gb')" /></label
+                                    ><Button variant="secondary" @click="addPack">{{ tr('Add package') }}</Button>
                                 </div>
                             </div>
                         </section>
@@ -618,18 +632,20 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                             class="panel space-y-3"
                         >
                             <h2>
-                                {{ screen === 'publish' ? 'Conferma pubblicazione' : 'Anteprima' }} · {{ terms.name }}
+                                {{ screen === 'publish' ? tr('Confirmation of publication') : tr('Preview') }} ·
+                                {{ terms.name }}
                             </h2>
                             <p v-if="saving !== null">
-                                Equivalente mensile {{ euro(terms.rates.annual!.cents / 12) }} ·
-                                {{ saving >= 0 ? 'Risparmio' : 'Maggior costo' }} annuo {{ euro(Math.abs(saving)) }}
+                                {{ tr('Monthly equivalent') }} {{ euro(terms.rates.annual!.cents / 12) }} ·
+                                {{ saving >= 0 ? tr('Savings') : tr('More cost') }} {{ tr('year') }}
+                                {{ euro(Math.abs(saving)) }}
                             </p>
                             <p v-if="editing?.current">
-                                I contratti esistenti conservano la versione concordata. Il numero di negozi associati a
-                                ciascuna versione è nello storico.
+                                {{ tr('The number of shops associated with each version is in the historical.') }}
                             </p>
                             <div class="comparison bg-zinc-50 font-semibold">
-                                <span>Voce</span><span>Pubblicato</span><span>Bozza</span>
+                                <span>{{ tr('Entry') }}</span><span>{{ tr('Published [2]') }}</span
+                                ><span>{{ tr('Draft') }}</span>
                             </div>
                             <div
                                 v-for="row in comparison"
@@ -642,11 +658,12 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                             </div>
                         </section>
                         <section v-if="screen === 'settings'" class="panel space-y-4">
-                            <h2>Impostazioni del listino</h2>
+                            <h2>{{ tr('List settings') }}</h2>
                             <div class="fields">
                                 <label
-                                    >Piano predefinito<select v-model="settings.defaultPlan">
-                                        <option :value="null">Nessuna preselezione</option>
+                                    >{{ tr('Default plan')
+                                    }}<select v-model="settings.defaultPlan">
+                                        <option :value="null">{{ tr('No pre-election') }}</option>
                                         <option
                                             v-for="p in plans.filter((p) => p.current && !p.archived)"
                                             :key="p.id"
@@ -658,29 +675,31 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                 >
                                 <PlanPrice
                                     v-model="settings.minimumCents"
-                                    label="Minimo mensile configuratore e catalogo"
+                                    :label="tr('Minimo monthly configurator and catalog')"
                                 />
                             </div>
                             <p>
-                                Soglia minima {{ euro(floor) }} al mese. Il minimo annuo applicato sarà
-                                {{ euro(settings.minimumCents * 12) }}. Un aumento incompatibile con un piano pubblicato
-                                viene respinto.
+                                {{ tr('Minimum threshold') }} {{ euro(floor) }}
+                                {{ tr('per month. The annual minimum applied will be') }}
+                                {{ euro(settings.minimumCents * 12)
+                                }}{{ tr('An increase incompatible with a published plan is rejected.') }}
                             </p>
                         </section>
                         <div
                             v-if="screen === 'edit'"
                             class="flex max-w-4xl flex-wrap justify-end gap-2 border-t border-zinc-200 px-4 py-3"
                         >
-                            <Button variant="text" class="mr-auto" @click="cancel">Annulla</Button>
-                            <Button variant="secondary" @click="tab = 4">Confronta</Button>
-                            <Button @click="submit('draft')">Salva bozza</Button>
+                            <Button variant="text" class="mr-auto" @click="cancel">{{ tr('Cancel') }}</Button>
+                            <Button variant="secondary" @click="tab = 4">{{ tr('Compare') }}</Button>
+                            <Button @click="submit('draft')">{{ tr('Save the draft') }}</Button>
                         </div>
                         <div
                             v-if="screen === 'publish' || screen === 'settings'"
                             class="flex max-w-4xl flex-wrap items-end gap-3 border-t border-zinc-200 px-4 py-4"
                         >
                             <label class="w-full sm:w-80"
-                                >Password del centrale<input
+                                >{{ tr('Central admin password [2]')
+                                }}<input
                                     v-model="password"
                                     type="password"
                                     autocomplete="current-password"
@@ -688,9 +707,11 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                     required
                             /></label>
                             <Button @click="submit(screen)">{{
-                                screen === 'publish' ? 'Pubblica versione' : 'Salva impostazioni'
+                                screen === 'publish' ? tr('Public version') : tr('Save Settings')
                             }}</Button>
-                            <Button v-if="screen === 'publish'" variant="secondary" @click="cancel">Annulla</Button>
+                            <Button v-if="screen === 'publish'" variant="secondary" @click="cancel">{{
+                                tr('Cancel')
+                            }}</Button>
                         </div>
                     </fieldset>
                 </div>
@@ -698,9 +719,9 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
         </div>
 
         <footer class="flex flex-wrap gap-x-5 gap-y-0.5 bg-mare-600 px-4 py-1 text-xs text-white tabular-nums">
-            <span>{{ count('published') }} pubblicati, {{ count('draft') }} con bozza</span>
-            <span>{{ count('archived') }} archiviati</span>
-            <span>Importi in euro per negozio, IVA esclusa</span>
+            <span>{{ count('published') }} {{ tr('published,') }} {{ count('draft') }} {{ tr('with draft') }}</span>
+            <span>{{ count('archived') }} {{ tr('archived') }}</span>
+            <span>{{ tr('Imports in euro per store, excluding VAT') }}</span>
         </footer>
     </div>
 </template>

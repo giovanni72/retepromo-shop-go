@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -53,7 +54,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Data e ora del negozio aggiornate.")
+	inertia.Flash(r, "toast", lang.Get(r, "Up-to-date store date and time."))
 	return web.RedirectRoute("settings.regional")
 }
 
@@ -64,13 +65,13 @@ func Save(ctx context.Context, input Input) error {
 	}
 	var invalid validation.Errors
 	if !validZone {
-		invalid.Add("time_zone", "Scegli un fuso orario disponibile.")
+		invalid.Add("time_zone", lang.Get(ctx, "Choose a time zone available."))
 	}
 	if !regional.ValidDateFormat(input.DateFormat) {
-		invalid.Add("date_format", "Scegli un formato data disponibile.")
+		invalid.Add("date_format", lang.Get(ctx, "Choose a date format available."))
 	}
 	if input.Revision == nil || *input.Revision < 0 {
-		invalid.Add("revision", "Ricarica le impostazioni e riprova.")
+		invalid.Add("revision", lang.Get(ctx, "Reload the settings and try again."))
 	}
 	if len(invalid) != 0 {
 		return &web.InputError{Fields: invalid}
@@ -79,7 +80,7 @@ func Save(ctx context.Context, input Input) error {
 		"time_zone": input.TimeZone, "date_format": input.DateFormat, "revision": *input.Revision + 1,
 	})
 	if err == nil && count == 0 {
-		return catalog.Invalid("revision", "Le impostazioni sono cambiate. Ricarica e riprova.")
+		return catalog.Invalid("revision", lang.Get(ctx, "The settings have changed. Reload and try again."))
 	}
 	return err
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -38,7 +39,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Vetrina salvata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Vetrina saved."))
 	return web.RedirectRoute("settings.storefront")
 }
 
@@ -49,7 +50,7 @@ func Save(ctx context.Context, input storecontent.Presentation) error {
 	count, err := storecontent.IdentityTable.WhereEq("id", 1).WhereEq("presentation_revision", *input.PresentationRevision).
 		Update(ctx, input.Values())
 	if err == nil && count == 0 {
-		return catalog.Invalid("presentation_revision", "La vetrina è cambiata. Ricarica la pagina.")
+		return catalog.Invalid("presentation_revision", lang.Get(ctx, "The window has changed. Reload the page."))
 	}
 	return err
 }

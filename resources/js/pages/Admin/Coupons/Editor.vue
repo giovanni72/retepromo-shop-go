@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import { couponCodeError, discountError } from '../../../composables/formValidation';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head } from '@inertiajs/vue3';
@@ -14,6 +17,7 @@ import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     coupon: { id: number; code: string; uses: number; usage_limit: number | null };
     form: {
@@ -34,10 +38,10 @@ const props = defineProps<{
     notice?: string | null;
     issues?: Record<string, string[]>;
 }>();
-const title = props.coupon.id ? 'Coupon ' + props.coupon.code : 'Nuovo coupon';
+const title = props.coupon.id ? 'Coupon ' + props.coupon.code : tr('New coupon');
 const kinds = [
-    { value: 'percent', label: 'Percentuale' },
-    { value: 'fixed', label: 'Importo fisso' },
+    { value: 'percent', label: tr('Percent') },
+    { value: 'fixed', label: tr('Fixed amount') },
 ];
 const kind = ref(props.form.kind);
 const error = (key: string) => props.issues?.[key]?.[0];
@@ -55,9 +59,11 @@ const stale = error('revision') || error('currency');
     <Head :title="title" />
     <PageHeader :title="title" :back-href="backPath" back-label="Coupon">
         <template v-if="coupon.id" #badges>
-            <Badge :variant="form.active ? 'cielo' : 'sabbia'" dot>{{ form.active ? 'Attivo' : 'Disattivato' }}</Badge>
+            <Badge :variant="form.active ? 'cielo' : 'sabbia'" dot>{{
+                form.active ? tr('Active') : tr('Inactive')
+            }}</Badge>
         </template>
-        <template #description>Codice, valore dello sconto, validità e limite di utilizzi.</template>
+        <template #description>{{ tr('Code, discount value, validity and limit of use.') }}</template>
     </PageHeader>
     <PageNotices
         :notice="notice"
@@ -67,9 +73,10 @@ const stale = error('revision') || error('currency');
         :read-only="canWrite ? null : 'Puoi consultare il coupon ma non modificarlo.'"
     />
     <form method="post" :action="action" class="grid gap-6">
-        <Card title="Dati del coupon" description="Come e quando il coupon si applica al carrello." icon="tag">
+        <Card :title="tr('Coupon Data')" :description="tr('How and when the coupon applies to the cart.')" icon="tag">
             <p v-if="coupon.id" class="text-sm text-zinc-600">
-                Utilizzi {{ coupon.uses }}<span v-if="coupon.usage_limit !== null"> / {{ coupon.usage_limit }}</span>
+                {{ tr('Uses') }} {{ coupon.uses
+                }}<span v-if="coupon.usage_limit !== null"> / {{ coupon.usage_limit }}</span>
             </p>
             <input v-if="coupon.id" type="hidden" name="_method" value="PUT" />
             <input type="hidden" name="_token" :value="csrfToken" />
@@ -79,7 +86,7 @@ const stale = error('revision') || error('currency');
                 <FormInput
                     id="coupon-code"
                     name="code"
-                    label="Codice"
+                    :label="tr('Code')"
                     maxlength="40"
                     :value="code ?? form.code"
                     @input="code = ($event.target as HTMLInputElement).value"
@@ -90,14 +97,14 @@ const stale = error('revision') || error('currency');
                     id="coupon-kind"
                     v-model="kind"
                     name="kind"
-                    label="Tipo di sconto"
+                    :label="tr('Type of discount')"
                     :options="kinds"
                     :error="error('kind')"
                 />
                 <FormInput
                     id="coupon-value"
                     name="value"
-                    label="Valore dello sconto"
+                    :label="tr('Discount value')"
                     inputmode="decimal"
                     :hint="'Percentuale o importo in ' + currency + ', secondo il tipo selezionato.'"
                     :value="amount ?? form.value"
@@ -108,26 +115,26 @@ const stale = error('revision') || error('currency');
                 <FormInput
                     id="coupon-expiry"
                     name="expires_on"
-                    label="Scadenza"
+                    :label="tr('Deadline')"
                     type="date"
                     :value="form.expires_on"
                     :error="error('expires_on')"
-                    hint="L’ultimo giorno in cui il coupon è valido, nel fuso orario del negozio."
+                    :hint="tr('The last day the coupon is valid, in the time zone of the store.')"
                 />
                 <FormInput
                     id="coupon-limit"
                     name="usage_limit"
-                    label="Limite di utilizzi"
+                    :label="tr('Limit of use')"
                     type="number"
                     min="1"
                     max="1000000000"
                     :value="form.usage_limit ?? ''"
                     :error="error('usage_limit')"
-                    hint="Lascia vuoto per consentire utilizzi illimitati."
+                    :hint="tr('Leaves blank to allow unlimited use.')"
                 />
                 <label class="flex items-center gap-2 text-sm sm:col-span-2">
                     <FormCheckbox name="active" value="true" :checked="form.active" />
-                    Attivo
+                    {{ tr('Active') }}
                 </label>
             </fieldset>
         </Card>
@@ -136,7 +143,7 @@ const stale = error('revision') || error('currency');
             :message="stale ? 'Riapri la scheda per salvare.' : 'Salva per applicare le modifiche al coupon.'"
             :cancel-href="backPath"
         >
-            <Button type="submit" icon="check" :disabled="!!stale">Salva coupon</Button>
+            <Button type="submit" icon="check" :disabled="!!stale">{{ tr('Save coupon') }}</Button>
         </FormActionBar>
     </form>
 </template>

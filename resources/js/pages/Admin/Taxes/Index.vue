@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import Alert from '../../../components/Alert.vue';
 import { priceDisplayOptions } from '../../../types/priceDisplay';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
@@ -21,6 +24,7 @@ import type { TaxCoverageRow, TaxZone } from './zones';
 import ChargeTable from '../../../components/checkout/ChargeTable.vue';
 import TaxNav from './TaxNav.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Rate = { id: number; name: string; description: string; basis_points: number; active: boolean };
 type TaxClass = { id: number; name: string; description: string; rate_id: number; active: boolean };
 type Rule = { id: number; country: string; class_id: number; rate_id: number };
@@ -59,17 +63,17 @@ const props = defineProps<{
 const path = '/admin/catalog/taxes';
 const tab = ref(props.chargeInput ? 'charges' : props.quoteInput.class_id ? 'quote' : 'settings');
 const tabs = [
-    { id: 'settings', label: 'Impostazioni' },
-    { id: 'rates', label: 'Aliquote' },
-    { id: 'classes', label: 'Classi fiscali' },
-    { id: 'rules', label: 'Regole per paese' },
-    { id: 'zones', label: 'Zone fiscali' },
-    { id: 'coverage', label: 'Copertura fiscale' },
-    { id: 'charges', label: 'Spedizioni e commissioni' },
-    { id: 'quote', label: 'Simulatore' },
+    { id: 'settings', label: tr('Settings') },
+    { id: 'rates', label: tr('Tax rates') },
+    { id: 'classes', label: tr('Tax classes') },
+    { id: 'rules', label: tr('Rules by country') },
+    { id: 'zones', label: tr('Taxation [3]') },
+    { id: 'coverage', label: tr('Tax cover') },
+    { id: 'charges', label: tr('Shipments and fees') },
+    { id: 'quote', label: tr('Simulator') },
 ];
 const countryNames = new Intl.DisplayNames('it', { type: 'region' });
-const destinationLabel = (country: string) => (country ? (countryNames.of(country) ?? country) : 'Aliquota base');
+const destinationLabel = (country: string) => (country ? (countryNames.of(country) ?? country) : tr('Base tax rate'));
 const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
 const rateLabel = (rate: Rate) => `${rate.name} · ${percent.format(rate.basis_points / 100)}%`;
 const countryOptions = props.countries
@@ -118,14 +122,14 @@ const charges = ref(
     props.chargeInput ?? { preview_charges: true, charge_country: '', shipping: '0,00', payment: '0,00' },
 );
 const chargeFields = [
-    { field: 'shipping_class_id', label: 'Classe IVA della spedizione' },
-    { field: 'payment_class_id', label: 'Classe IVA della commissione' },
+    { field: 'shipping_class_id', label: tr('Shipping VAT class') },
+    { field: 'payment_class_id', label: tr('VAT class of the commission') },
 ] as const;
 const chargeRows = computed(() => {
     if (!props.chargeQuote) return [];
     return [
-        { label: 'Spedizione', line: props.chargeQuote.shipping },
-        { label: 'Commissione di pagamento', line: props.chargeQuote.payment },
+        { label: tr('Shipping [2]'), line: props.chargeQuote.shipping },
+        { label: tr('Payment Commission'), line: props.chargeQuote.payment },
     ];
 });
 const rate = useForm({
@@ -147,7 +151,7 @@ const removal = useForm<{ reference?: string; fiscal_revision: number }>({ fisca
 const preview = ref({ ...props.quoteInput, quantity: props.quoteInput.quantity || 1 });
 const rateID = ref<number>();
 const classID = ref<number>();
-const blank = { label: 'Seleziona', value: '' };
+const blank = { label: tr('Select'), value: '' };
 const zoneEditor = ref<InstanceType<typeof Zones>>();
 
 function openZone(zone: TaxZone) {
@@ -215,7 +219,7 @@ function saveClass() {
     else taxClass.post(`${path}/classes`, options);
 }
 function remove(kind: 'rates' | 'classes' | 'rules', id: number) {
-    if (!window.confirm('Eliminare questa voce fiscale?')) return;
+    if (!window.confirm(tr('Eliminate this tax item?'))) return;
     removal.fiscal_revision = props.settings.revision;
     removal.delete(`${path}/${kind}/${id}`, {
         preserveScroll: true,
@@ -231,10 +235,10 @@ const page = usePage();
 </script>
 
 <template>
-    <Head title="Fiscalità" />
+    <Head :title="tr('Taxes')" />
     <PageHeader
-        title="Fiscalità"
-        description="Panoramica di aliquote, classi e zone fiscali applicate a prezzi e costi."
+        :title="tr('Taxes')"
+        :description="tr('Overview of rates, classes and tax areas applied at prices and costs.')"
     >
         <template #nav><TaxNav current="overview" /></template>
     </PageHeader>
@@ -243,9 +247,9 @@ const page = usePage();
         :reload-href="path"
         reload-label="Ricarica configurazione"
     />
-    <Tabs v-model="tab" label="Sezioni fiscalità" :items="tabs" @update:model-value="removal.clearErrors()">
+    <Tabs v-model="tab" :label="tr('Taxation [2]')" :items="tabs" @update:model-value="removal.clearErrors()">
         <template #panel-settings>
-            <Card title="Impostazioni prezzi e IVA" icon="tag">
+            <Card :title="tr('Prices and VAT settings')" icon="tag">
                 <form
                     class="grid max-w-xl gap-4"
                     @submit.prevent="
@@ -255,17 +259,19 @@ const page = usePage();
                     <FormSelect
                         id="store-currency"
                         v-model="settings.currency"
-                        label="Valuta del negozio"
+                        :label="tr('Shop currency')"
                         :options="currencyOptions"
                         :disabled="currencyLocked"
-                        :hint="currencyLocked ? 'Vincolata da prodotti, ordini o importi già salvati.' : undefined"
+                        :hint="
+                            currencyLocked ? tr('Contained by products, orders or amounts already saved.') : undefined
+                        "
                         :error="settings.errors.currency"
                     />
                     <FormSelect
                         id="tax-mode"
                         :disabled="priceModeLocked"
                         v-model="settings.price_mode"
-                        label="Inserimento prezzi"
+                        :label="tr('Price insert')"
                         :options="[
                             { value: 'inclusive', label: 'IVA inclusa' },
                             { value: 'exclusive', label: 'IVA esclusa' },
@@ -275,28 +281,32 @@ const page = usePage();
                     <FormSelect
                         id="price-display"
                         v-model="settings.price_display"
-                        label="Prezzi visibili nel negozio"
+                        :label="tr('Prices visible in the store')"
                         :options="priceDisplayOptions"
                         :error="settings.errors.price_display"
-                        hint="Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati."
+                        :hint="tr('The saved prices and the total to be paid remain unchanged.')"
                     />
                     <FormSelect
                         id="base-country"
                         v-model="settings.country"
-                        label="Paese predefinito"
+                        :label="tr('Default country')"
                         :options="[{ value: '', label: 'Nessun paese · usa l’aliquota base' }, ...countryOptions]"
                         :error="settings.errors.country"
                     />
                     <FormSelect
                         id="default-class"
-                        label="Classe fiscale dei nuovi prodotti"
+                        :label="tr('Tax class of new products')"
                         :model-value="String(settings.default_class_id ?? '')"
                         :options="[{ value: '', label: 'Nessuna' }, ...classOptions]"
                         :error="settings.errors.default_class_id"
                         @update:model-value="settings.default_class_id = Number($event) || null"
                     />
-                    <Button v-if="canWrite()" type="submit" class="justify-self-start" :disabled="settings.processing"
-                        >Salva impostazioni</Button
+                    <Button
+                        v-if="canWrite()"
+                        type="submit"
+                        class="justify-self-start"
+                        :disabled="settings.processing"
+                        >{{ tr('Save Settings') }}</Button
                     >
                 </form>
             </Card>
@@ -304,8 +314,8 @@ const page = usePage();
 
         <template #panel-rates>
             <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                <Card title="Aliquote" icon="tag">
-                    <p v-if="!rates.length" class="text-sm text-zinc-600">Nessuna aliquota.</p>
+                <Card :title="tr('Tax rates')" icon="tag">
+                    <p v-if="!rates.length" class="text-sm text-zinc-600">{{ tr('No rate.') }}</p>
                     <ul class="divide-y divide-zinc-100">
                         <li
                             v-for="item in rates"
@@ -314,18 +324,18 @@ const page = usePage();
                         >
                             <span
                                 >{{ rateLabel(item) }}
-                                <Badge v-if="!item.active" variant="sabbia">Disattivata</Badge></span
+                                <Badge v-if="!item.active" variant="sabbia">{{ tr('Disabled [2]') }}</Badge></span
                             >
                             <div class="flex gap-2">
-                                <Button v-if="canWrite()" size="sm" variant="secondary" @click="editRate(item)"
-                                    >Modifica</Button
-                                >
+                                <Button v-if="canWrite()" size="sm" variant="secondary" @click="editRate(item)">{{
+                                    tr('Edit')
+                                }}</Button>
                                 <Button
                                     v-if="canWrite()"
                                     variant="danger-text"
                                     :disabled="removal.processing"
                                     @click="remove('rates', item.id)"
-                                    >Elimina</Button
+                                    >{{ tr('Delete') }}</Button
                                 >
                             </div>
                         </li>
@@ -334,12 +344,12 @@ const page = usePage();
                         {{ removal.errors.reference }}
                     </Alert>
                 </Card>
-                <Card :title="rateID ? 'Modifica aliquota' : 'Nuova aliquota'" icon="tag">
+                <Card :title="rateID ? tr('Change rate') : tr('New rate')" icon="tag">
                     <form class="grid gap-3" @submit.prevent="saveRate">
                         <ModelInput
                             id="rate-name"
                             v-model="rate.name"
-                            label="Nome"
+                            :label="tr('Name')"
                             :error="rate.errors.name"
                             maxlength="80"
                             required
@@ -347,7 +357,7 @@ const page = usePage();
                         <ModelInput
                             id="rate-percent"
                             v-model="rate.percentage"
-                            label="Percentuale IVA"
+                            :label="tr('Percentage VAT')"
                             inputmode="decimal"
                             :error="rate.errors.percentage"
                             required
@@ -355,19 +365,21 @@ const page = usePage();
                         <ModelInput
                             id="rate-description"
                             v-model="rate.description"
-                            label="Descrizione"
+                            :label="tr('Description')"
                             :error="rate.errors.description"
                             maxlength="500"
                         />
                         <label class="flex items-center gap-2 text-sm"
-                            ><FormCheckbox v-model="rate.active" /> Attiva</label
+                            ><FormCheckbox v-model="rate.active" /> {{ tr('Enable') }}</label
                         >
                         <Alert v-if="rate.errors.active" tone="error">
                             {{ rate.errors.active }}
                         </Alert>
                         <div class="flex flex-wrap gap-2">
-                            <Button v-if="canWrite()" type="submit" :disabled="rate.processing">Salva aliquota</Button>
-                            <Button v-if="rateID" variant="secondary" @click="editRate()">Annulla</Button>
+                            <Button v-if="canWrite()" type="submit" :disabled="rate.processing">{{
+                                tr('Save rate')
+                            }}</Button>
+                            <Button v-if="rateID" variant="secondary" @click="editRate()">{{ tr('Cancel') }}</Button>
                         </div>
                     </form>
                 </Card>
@@ -376,8 +388,8 @@ const page = usePage();
 
         <template #panel-classes>
             <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                <Card title="Classi fiscali" icon="tag">
-                    <p v-if="!classes.length" class="text-sm text-zinc-600">Nessuna classe fiscale.</p>
+                <Card :title="tr('Tax classes')" icon="tag">
+                    <p v-if="!classes.length" class="text-sm text-zinc-600">{{ tr('No tax class.') }}</p>
                     <ul class="divide-y divide-zinc-100">
                         <li
                             v-for="item in classes"
@@ -386,20 +398,21 @@ const page = usePage();
                         >
                             <div>
                                 <p class="font-medium">
-                                    {{ item.name }} <Badge v-if="!item.active" variant="sabbia">Disattivata</Badge>
+                                    {{ item.name }}
+                                    <Badge v-if="!item.active" variant="sabbia">{{ tr('Disabled [2]') }}</Badge>
                                 </p>
                                 <p class="text-zinc-600">{{ rates.find((rate) => rate.id === item.rate_id)?.name }}</p>
                             </div>
                             <div class="flex gap-2">
-                                <Button v-if="canWrite()" size="sm" variant="secondary" @click="editClass(item)"
-                                    >Modifica</Button
-                                >
+                                <Button v-if="canWrite()" size="sm" variant="secondary" @click="editClass(item)">{{
+                                    tr('Edit')
+                                }}</Button>
                                 <Button
                                     v-if="canWrite()"
                                     variant="danger-text"
                                     :disabled="removal.processing"
                                     @click="remove('classes', item.id)"
-                                    >Elimina</Button
+                                    >{{ tr('Delete') }}</Button
                                 >
                             </div>
                         </li>
@@ -408,12 +421,12 @@ const page = usePage();
                         {{ removal.errors.reference }}
                     </Alert>
                 </Card>
-                <Card :title="classID ? 'Modifica classe' : 'Nuova classe'" icon="tag">
+                <Card :title="classID ? tr('Edit class') : tr('New class')" icon="tag">
                     <form class="grid gap-3" @submit.prevent="saveClass">
                         <ModelInput
                             id="class-name"
                             v-model="taxClass.name"
-                            label="Nome"
+                            :label="tr('Name')"
                             :error="taxClass.errors.name"
                             maxlength="80"
                             required
@@ -421,13 +434,13 @@ const page = usePage();
                         <ModelInput
                             id="class-description"
                             v-model="taxClass.description"
-                            label="Descrizione"
+                            :label="tr('Description')"
                             :error="taxClass.errors.description"
                             maxlength="1000"
                         />
                         <FormSelect
                             id="class-rate"
-                            label="Aliquota di base"
+                            :label="tr('Basic rate')"
                             :options="[
                                 blank,
                                 ...rates
@@ -440,16 +453,16 @@ const page = usePage();
                             @update:model-value="taxClass.rate_id = Number($event)"
                         />
                         <label class="flex items-center gap-2 text-sm"
-                            ><FormCheckbox v-model="taxClass.active" /> Attiva</label
+                            ><FormCheckbox v-model="taxClass.active" /> {{ tr('Enable') }}</label
                         >
                         <Alert v-if="taxClass.errors.active" tone="error">
                             {{ taxClass.errors.active }}
                         </Alert>
                         <div class="flex flex-wrap gap-2">
-                            <Button v-if="canWrite()" type="submit" :disabled="taxClass.processing"
-                                >Salva classe</Button
-                            >
-                            <Button v-if="classID" variant="secondary" @click="editClass()">Annulla</Button>
+                            <Button v-if="canWrite()" type="submit" :disabled="taxClass.processing">{{
+                                tr('Save class')
+                            }}</Button>
+                            <Button v-if="classID" variant="secondary" @click="editClass()">{{ tr('Cancel') }}</Button>
                         </div>
                     </form>
                 </Card>
@@ -458,10 +471,13 @@ const page = usePage();
 
         <template #panel-rules>
             <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                <Card title="Regole per paese" icon="tag">
+                <Card :title="tr('Rules by country')" icon="tag">
                     <p class="text-sm text-zinc-600">
-                        La regola per paese ha precedenza su quella della zona. In assenza di entrambe si applica
-                        l’aliquota base della classe.
+                        {{
+                            tr(
+                                'The rule by country has precedence over that of the area. In the absence of both the basic rate of the class applies.',
+                            )
+                        }}
                     </p>
                     <ul class="divide-y divide-zinc-100">
                         <li
@@ -481,7 +497,7 @@ const page = usePage();
                                 variant="danger-text"
                                 :disabled="removal.processing"
                                 @click="remove('rules', item.id)"
-                                >Elimina</Button
+                                >{{ tr('Delete') }}</Button
                             >
                         </li>
                     </ul>
@@ -489,7 +505,7 @@ const page = usePage();
                         {{ removal.errors.reference }}
                     </Alert>
                 </Card>
-                <Card title="Salva regola" icon="tag">
+                <Card :title="tr('Save rule')" icon="tag">
                     <form
                         class="grid gap-3"
                         @submit.prevent="
@@ -499,14 +515,14 @@ const page = usePage();
                         <FormSelect
                             id="rule-country"
                             v-model="rule.country"
-                            label="Paese"
+                            :label="tr('Country')"
                             :options="[blank, ...countryOptions]"
                             :error="rule.errors.country"
                             required
                         />
                         <FormSelect
                             id="rule-class"
-                            label="Classe fiscale"
+                            :label="tr('Tax class')"
                             :options="[blank, ...classOptions]"
                             :model-value="String(rule.class_id || '')"
                             :error="rule.errors.class_id"
@@ -515,15 +531,19 @@ const page = usePage();
                         />
                         <FormSelect
                             id="rule-rate"
-                            label="Aliquota"
+                            :label="tr('Tax rate')"
                             :options="[blank, ...rateOptions]"
                             :model-value="String(rule.rate_id || '')"
                             :error="rule.errors.rate_id"
                             required
                             @update:model-value="rule.rate_id = Number($event)"
                         />
-                        <Button v-if="canWrite()" type="submit" class="justify-self-start" :disabled="rule.processing"
-                            >Salva regola</Button
+                        <Button
+                            v-if="canWrite()"
+                            type="submit"
+                            class="justify-self-start"
+                            :disabled="rule.processing"
+                            >{{ tr('Save rule') }}</Button
                         >
                     </form>
                 </Card>
@@ -548,7 +568,7 @@ const page = usePage();
 
         <template #panel-charges>
             <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-                <Card title="Classi fiscali predefinite" icon="tag">
+                <Card :title="tr('Predefined tax classes')" icon="tag">
                     <form
                         class="grid gap-4"
                         @submit.prevent="
@@ -569,19 +589,22 @@ const page = usePage();
                             @update:model-value="chargeClasses[field] = Number($event) || null"
                         />
                         <p class="text-sm text-zinc-600">
-                            Per un costo positivo serve una classe fiscale. Per applicare IVA zero, assegna una classe
-                            con aliquota 0%.
+                            {{
+                                tr(
+                                    'For a positive cost, you need a tax class. To apply zero VAT, assign a class with a rate of 0%.',
+                                )
+                            }}
                         </p>
                         <Button
                             v-if="canWrite()"
                             type="submit"
                             class="justify-self-start"
                             :disabled="chargeClasses.processing"
-                            >Salva classi</Button
+                            >{{ tr('Save classes') }}</Button
                         >
                     </form>
                 </Card>
-                <Card title="Simulatore dei costi accessori" icon="sliders">
+                <Card :title="tr('Accessories cost simulator')" icon="sliders">
                     <form
                         class="grid gap-3 sm:grid-cols-2"
                         @submit.prevent="router.get(path, charges, { preserveScroll: true })"
@@ -603,10 +626,10 @@ const page = usePage();
                         <FormSelect
                             id="charge-country"
                             v-model="charges.charge_country"
-                            label="Paese"
+                            :label="tr('Country')"
                             :options="[{ value: '', label: 'Paese predefinito' }, ...countryOptions]"
                         />
-                        <Button type="submit" class="self-end justify-self-start">Calcola costi</Button>
+                        <Button type="submit" class="self-end justify-self-start">{{ tr('Calculate costs') }}</Button>
                     </form>
                     <Alert v-if="chargeError" tone="error">{{ chargeError }}</Alert>
                     <div v-if="chargeQuote" aria-live="polite" class="grid gap-2 text-sm">
@@ -629,7 +652,7 @@ const page = usePage();
         </template>
 
         <template #panel-quote>
-            <Card title="Simulatore IVA" icon="sliders">
+            <Card :title="tr('VAT simulator')" icon="sliders">
                 <form
                     class="grid max-w-2xl gap-3 sm:grid-cols-2"
                     @submit.prevent="router.get(path, preview, { preserveScroll: true })"
@@ -644,7 +667,7 @@ const page = usePage();
                     <ModelInput
                         id="quote-quantity"
                         v-model="preview.quantity"
-                        label="Quantità"
+                        :label="tr('Quantity')"
                         type="number"
                         min="1"
                         max="999999"
@@ -652,7 +675,7 @@ const page = usePage();
                     />
                     <FormSelect
                         id="quote-class"
-                        label="Classe fiscale"
+                        :label="tr('Tax class')"
                         :options="[blank, ...classOptions]"
                         :model-value="String(preview.class_id || '')"
                         required
@@ -661,14 +684,14 @@ const page = usePage();
                     <FormSelect
                         id="quote-country"
                         v-model="preview.country"
-                        label="Paese"
+                        :label="tr('Country')"
                         :options="[
                             { value: '', label: 'Paese predefinito' },
                             { value: 'BASE', label: 'Aliquota base della classe' },
                             ...countryOptions,
                         ]"
                     />
-                    <Button type="submit" class="justify-self-start">Calcola IVA</Button>
+                    <Button type="submit" class="justify-self-start">{{ tr('VAT calculation') }}</Button>
                 </form>
                 <Alert v-if="quoteError" tone="error">{{ quoteError }}</Alert>
                 <div v-if="quote" class="grid gap-2 border-t border-zinc-200 pt-4 text-sm" role="status">
@@ -678,7 +701,7 @@ const page = usePage();
                     </p>
                     <dl class="grid grid-cols-3 gap-3">
                         <div>
-                            <dt>Imponibile</dt>
+                            <dt>{{ tr('Taxable amount') }}</dt>
                             <dd class="font-semibold">{{ money(quote.net) }}</dd>
                         </div>
                         <div>
@@ -686,7 +709,7 @@ const page = usePage();
                             <dd class="font-semibold">{{ money(quote.tax) }}</dd>
                         </div>
                         <div>
-                            <dt>Totale</dt>
+                            <dt>{{ tr('Total [2]') }}</dt>
                             <dd class="font-semibold">{{ money(quote.gross) }}</dd>
                         </div>
                     </dl>

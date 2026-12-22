@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import Alert from '../../../components/Alert.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -12,6 +15,7 @@ import FormSelect from '../../../components/FormSelect.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { OptionValue, Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Value = OptionValue & { name_en: string; in_use: boolean };
 type Option = { id: number; name: string; name_en: string; kind: 'list' | 'color'; sort_order: number };
 const props = defineProps<{ option: Option; values: Page<Value>; search: string; nextOrder: number; inUse: boolean }>();
@@ -25,8 +29,8 @@ const form = useForm({
     sort_order: props.option.sort_order as number | null,
 });
 const kinds = [
-    { value: 'list', label: 'Elenco' },
-    { value: 'color', label: 'Colore con pallini' },
+    { value: 'list', label: tr('List') },
+    { value: 'color', label: tr('Color with balls') },
 ];
 const valueForm = useForm({ value_name: '', value_name_en: '', value_sort_order: props.nextOrder as number | null });
 const removal = useForm({ confirm: true });
@@ -109,7 +113,7 @@ function remove(value?: Value) {
 <template>
     <Head :title="option.name" />
     <PageHeader :title="option.name" :back-href="base" back-label="Opzioni prodotto" />
-    <Card title="Opzione riutilizzabile" icon="box">
+    <Card :title="tr('Reusable option')" icon="box">
         <form
             class="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem_8rem]"
             @submit.prevent="saveOption"
@@ -117,7 +121,7 @@ function remove(value?: Value) {
             <ModelInput
                 v-model="form.name"
                 id="option-name"
-                label="Nome"
+                :label="tr('Name')"
                 maxlength="80"
                 :readonly="!can('products.write')"
                 :error="form.errors.name"
@@ -126,7 +130,7 @@ function remove(value?: Value) {
             <ModelInput
                 v-model="form.name_en"
                 id="option-name-en"
-                label="Nome in inglese"
+                :label="tr('Name in English')"
                 lang="en"
                 maxlength="80"
                 :readonly="!can('products.write')"
@@ -135,7 +139,7 @@ function remove(value?: Value) {
             <FormSelect
                 v-model="form.kind"
                 id="option-kind"
-                label="Tipo"
+                :label="tr('Type')"
                 :options="kinds"
                 :disabled="!can('products.write')"
                 :error="form.errors.kind"
@@ -143,7 +147,7 @@ function remove(value?: Value) {
             <ModelInput
                 v-model="form.sort_order"
                 id="option-order"
-                label="Posizione"
+                :label="tr('Position')"
                 type="number"
                 min="0"
                 max="9999"
@@ -152,44 +156,46 @@ function remove(value?: Value) {
                 required
             />
             <div v-if="can('products.write')" class="flex flex-wrap items-center gap-3 md:col-span-4">
-                <Button type="submit" :disabled="form.processing">Salva opzione</Button>
+                <Button type="submit" :disabled="form.processing">{{ tr('Save option') }}</Button>
                 <Button v-if="!inUse" type="button" variant="danger" :disabled="removal.processing" @click="remove()">
-                    Elimina opzione
+                    {{ tr('Delete option') }}
                 </Button>
-                <span v-else class="text-sm text-zinc-600">Opzione assegnata a prodotti</span>
+                <span v-else class="text-sm text-zinc-600">{{ tr('Option assigned to products') }}</span>
             </div>
         </form>
-        <p class="text-sm text-zinc-600">Nel negozio vengono mostrate prima le opzioni con il numero più basso.</p>
+        <p class="text-sm text-zinc-600">
+            {{ tr('In the store are shown first the options with the lowest number.') }}
+        </p>
         <p v-if="option.kind === 'color'" class="text-sm text-zinc-600">
-            I valori di questa opzione compaiono come pallini.
-            <Link href="/admin/catalog/colors" class="font-semibold text-mare-800 hover:underline"
-                >Gestisci i colori generali e dei marchi</Link
-            >
+            {{ tr('The values of this option appear as balls.') }}
+            <Link href="/admin/catalog/colors" class="font-semibold text-mare-800 hover:underline">{{
+                tr('Manage general colors and brands')
+            }}</Link>
         </p>
         <Alert v-if="removal.errors.confirm" tone="error"> {{ removing }} · {{ removal.errors.confirm }} </Alert>
     </Card>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <Card title="Valori dell’opzione" icon="layers">
+        <Card :title="tr('Values of the option')" icon="layers">
             <form role="search" class="flex flex-wrap items-end gap-3" @submit.prevent="findValues">
                 <ModelInput
                     v-model="search"
                     id="value-search"
-                    label="Cerca in italiano o in inglese"
+                    :label="tr('Search in English or Italian')"
                     type="search"
                     maxlength="80"
                 />
-                <Button type="submit" variant="secondary">Cerca</Button>
+                <Button type="submit" variant="secondary">{{ tr('Search') }}</Button>
                 <Link
                     v-if="props.search"
                     :href="path"
                     preserve-scroll
                     class="py-2 text-sm font-semibold text-mare-800 hover:underline"
                 >
-                    Azzera ricerca
+                    {{ tr('Azzera research') }}
                 </Link>
             </form>
             <p v-if="!values.data.length" class="text-sm text-zinc-600">
-                {{ props.search ? 'Nessun valore corrisponde alla ricerca.' : 'Nessun valore ancora inserito.' }}
+                {{ props.search ? tr('No value corresponds to the search.') : tr('No value yet entered.') }}
             </p>
             <ul v-else class="divide-y divide-zinc-100">
                 <li
@@ -220,7 +226,7 @@ function remove(value?: Value) {
                             :aria-label="'Modifica ' + value.name"
                             @click="editValue(value)"
                         >
-                            Modifica
+                            {{ tr('Edit') }}
                         </Button>
                         <Button
                             v-if="!value.in_use"
@@ -230,20 +236,20 @@ function remove(value?: Value) {
                             :aria-label="'Elimina ' + value.name"
                             @click="remove(value)"
                         >
-                            Elimina
+                            {{ tr('Delete') }}
                         </Button>
-                        <span v-else class="text-sm text-zinc-600">In uso</span>
+                        <span v-else class="text-sm text-zinc-600">{{ tr('In use') }}</span>
                     </div>
                 </li>
             </ul>
-            <CatalogPager :page="values" label="Pagine dei valori" />
+            <CatalogPager :page="values" :label="tr('Pages of values')" />
         </Card>
-        <Card v-if="can('products.write')" :title="editing ? 'Modifica valore' : 'Nuovo valore'" icon="layers">
+        <Card v-if="can('products.write')" :title="editing ? tr('Change value') : tr('New value')" icon="layers">
             <form class="grid gap-3" @submit.prevent="saveValue">
                 <ModelInput
                     v-model="valueForm.value_name"
                     id="value-name"
-                    label="Valore"
+                    :label="tr('Value')"
                     maxlength="80"
                     :error="valueForm.errors.value_name"
                     required
@@ -251,7 +257,7 @@ function remove(value?: Value) {
                 <ModelInput
                     v-model="valueForm.value_name_en"
                     id="value-name-en"
-                    label="Valore in inglese"
+                    :label="tr('Value in English')"
                     lang="en"
                     maxlength="80"
                     :error="valueForm.errors.value_name_en"
@@ -259,7 +265,7 @@ function remove(value?: Value) {
                 <ModelInput
                     v-model="valueForm.value_sort_order"
                     id="value-order"
-                    label="Posizione"
+                    :label="tr('Position')"
                     type="number"
                     min="0"
                     max="9999"
@@ -268,9 +274,11 @@ function remove(value?: Value) {
                 />
                 <div class="flex flex-wrap gap-2">
                     <Button type="submit" :disabled="valueForm.processing">{{
-                        editing ? 'Salva valore' : 'Aggiungi valore'
+                        editing ? tr('Save value') : tr('Add value')
                     }}</Button>
-                    <Button v-if="editing" type="button" variant="secondary" @click="editValue()">Annulla</Button>
+                    <Button v-if="editing" type="button" variant="secondary" @click="editValue()">{{
+                        tr('Cancel')
+                    }}</Button>
                 </div>
             </form>
         </Card>

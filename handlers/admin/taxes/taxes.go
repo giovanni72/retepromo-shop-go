@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -177,10 +178,10 @@ func writeFiscal(r *web.Request, revision *int64, change func(context.Context, f
 		return change(ctx, settings)
 	})
 	if db.IsUniqueViolation(err) {
-		return catalog.Invalid("name", "Esiste già una voce con questo nome.")
+		return catalog.Invalid("name", lang.Get(r, "There is already an entry with this name."))
 	}
 	if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" {
-		return catalog.Invalid("reference", "La voce è in uso. Rimuovi prima i collegamenti.")
+		return catalog.Invalid("reference", lang.Get(r, "The item is in use. Remove links first."))
 	}
 	return err
 }
@@ -189,7 +190,7 @@ func savedFiscal(r *web.Request, err error) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Configurazione fiscale salvata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Saved tax configuration."))
 	return web.RedirectRoute("catalog.taxes")
 }
 

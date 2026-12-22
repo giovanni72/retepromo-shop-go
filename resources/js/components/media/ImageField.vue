@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../Alert.vue';
 import { useId } from 'vue';
 
@@ -7,6 +10,7 @@ import Icon from '../Icon.vue';
 import ImagePickerButton from './ImagePickerButton.vue';
 import { mediaRef, previewUrl } from '../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ label: string; error?: string; excluded?: string[]; previewOnly?: boolean }>();
 const value = defineModel<string>({ required: true });
 const title = useId();
@@ -29,7 +33,7 @@ const title = useId();
                     :excluded="excluded"
                     @select="value = mediaRef($event.id)"
                 />
-                <Button v-if="value" variant="secondary" @click="value = ''">Rimuovi immagine</Button>
+                <Button v-if="value" variant="secondary" @click="value = ''">{{ tr('Remove image') }}</Button>
             </div>
         </div>
         <Alert v-if="error" tone="error">{{ error }}</Alert>

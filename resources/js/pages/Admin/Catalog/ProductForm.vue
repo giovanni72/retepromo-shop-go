@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import Alert from '../../../components/Alert.vue';
 import { productIdentity, productIdentityError } from '../../../composables/formValidation';
 import { useProductTabs, sections, fieldBelongsTo, sectionHasErrors } from '../../../composables/productTabs';
@@ -44,6 +47,7 @@ import {
     type Translation,
 } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type EditorInput = Translation & {
     promotion?: {
         enabled: boolean;
@@ -115,7 +119,7 @@ const props = defineProps<{
 const path = '/admin/catalog/products';
 const editing = props.product.id !== 0;
 const productUrl = `${path}/${props.product.id}`;
-const title = editing ? 'Modifica prodotto' : 'Nuovo prodotto';
+const title = editing ? tr('Edit product') : tr('New product');
 const { locale, t } = useAdminLanguage();
 const numberLocale = computed(() => (locale.value === 'en' ? 'en-GB' : 'it-IT'));
 const commerce = computed(() => {
@@ -329,7 +333,7 @@ const axes = computed(() => form.option_ids.flatMap((id) => props.options.filter
 const hasOptions = computed(() => form.option_ids.some(Boolean));
 const persistedOptions = computed(() => Boolean(props.optionIds?.length));
 const optionChoices = computed(() => [
-    { value: '0', label: 'Nessuna' },
+    { value: '0', label: tr('None') },
     ...props.options.map((option) => ({ value: String(option.id), label: option.name })),
 ]);
 
@@ -407,7 +411,7 @@ function save() {
         persistedOptions.value &&
         !hasOptions.value &&
         props.printCatalog?.assignment.code_id &&
-        !window.confirm('Rimuovendo tutte le opzioni perderai il codice stampa e le sue esclusioni. Continuare?')
+        !window.confirm(tr('By removing all options you will lose the print code and its exclusions. Continue?'))
     )
         return;
     const removals = form.variants.filter((row) => row.remove).length;
@@ -449,9 +453,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
         <PageHeader :title="editing ? product.name : title" :back-href="path" back-label="Prodotti">
             <template v-if="editing" #badges>
                 <Badge :variant="product.status === 'published' ? 'cielo' : 'sabbia'" dot>
-                    {{ product.status === 'published' ? 'Pubblicato' : 'Bozza' }}
+                    {{ product.status === 'published' ? tr('Published') : tr('Draft') }}
                 </Badge>
-                <Badge variant="secondary">{{ persistedOptions ? 'Con varianti' : 'Semplice' }}</Badge>
+                <Badge variant="secondary">{{ persistedOptions ? tr('With variants') : tr('Simple') }}</Badge>
             </template>
             <template v-if="editing" #description>
                 <span class="font-mono text-xs">{{ product.model }}</span>
@@ -462,7 +466,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                     target="_blank"
                     rel="noopener"
                     class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-800 shadow-xs hover:bg-zinc-50"
-                    >{{ t('Apri in vetrina', 'View in store') }}</a
+                    >{{ tr('View in store') }}</a
                 >
             </template>
         </PageHeader>
@@ -484,18 +488,18 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
             <input type="hidden" name="revision" :value="form.revision" />
             <input type="hidden" name="image_key" :value="form.image_key" />
             <button v-if="!enhanced && canWrite()" type="submit" class="hidden" :disabled="stale">
-                {{ editing ? 'Salva prodotto' : 'Crea prodotto' }}
+                {{ editing ? tr('Save product') : tr('Create product') }}
             </button>
             <Alert v-if="stale" class="mb-4" tone="error">
                 {{ errors.revision ?? errors.currency ?? errors.price_mode }}
                 <Link :href="editing ? productUrl : path + '/new'" class="w-fit font-semibold text-mare-800 underline">
-                    Riapri la scheda prodotto
+                    {{ tr('Reopen product sheet') }}
                 </Link>
             </Alert>
             <fieldset :disabled="stale || form.processing || (!enhanced && !canWrite())" class="min-w-0">
-                <Tabs v-model="activeTab" label="Sezioni prodotto" :items="tabs" :expanded="!enhanced">
+                <Tabs v-model="activeTab" :label="tr('Product Sections')" :items="tabs" :expanded="!enhanced">
                     <template #panel-general>
-                        <Card title="Dati generali" icon="box">
+                        <Card :title="tr('General data')" icon="box">
                             <ProductCopy v-model="form.copy" prefix="" :errors="errors" required>
                                 <template #identity>
                                     <div class="grid gap-3 md:grid-cols-2">
@@ -505,7 +509,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             name="model"
                                             @input="editIdentity('model')"
                                             @blur="checkAvailability('model')"
-                                            label="Codice modello"
+                                            :label="tr('Model code')"
                                             maxlength="64"
                                             :error="errors.model"
                                             required
@@ -529,7 +533,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                         variant="text"
                                         @click="generateSlug"
                                     >
-                                        Genera slug dal nome
+                                        {{ tr('Generate slug from the name') }}
                                     </Button>
                                 </template>
                             </ProductCopy>
@@ -538,7 +542,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     v-model="form.ean"
                                     id="ean"
                                     name="ean"
-                                    label="Codice EAN/UPC"
+                                    :label="tr('EAN/UPC code')"
                                     maxlength="20"
                                     :error="errors.ean"
                                 />
@@ -546,7 +550,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     v-model="form.weight"
                                     id="weight"
                                     name="weight"
-                                    label="Peso (kg)"
+                                    :label="tr('Weight (kg)')"
                                     inputmode="decimal"
                                     pattern="[0-9]{1,6}([.,][0-9]{1,4})?"
                                     placeholder="0,0000"
@@ -556,7 +560,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     v-model="form.location"
                                     id="location"
                                     name="location"
-                                    label="Posizione in magazzino"
+                                    :label="tr('Position in stock')"
                                     maxlength="100"
                                     :error="errors.location"
                                 />
@@ -564,7 +568,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         </Card>
                     </template>
                     <template #panel-commerce>
-                        <Card title="Prezzo e disponibilità" icon="tag">
+                        <Card :title="tr('Price and availability')" icon="tag">
                             <details
                                 v-if="allowed('products.promotions')"
                                 class="rounded-xl border border-zinc-200 p-4"
@@ -574,9 +578,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 "
                             >
                                 <summary class="cursor-pointer font-semibold">
-                                    Promozione sulla merce
+                                    {{ tr('Promotion on the goods') }}
                                     <span class="ml-2 text-sm font-normal text-zinc-600">{{
-                                        form.promotion.enabled ? 'Abilitata' : 'Disattivata'
+                                        form.promotion.enabled ? tr('Enabled') : tr('Disabled')
                                     }}</span>
                                 </summary>
                                 <div class="mt-3 grid gap-3">
@@ -584,7 +588,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                         v-model="form.promotion.enabled"
                                         name="promotion[enabled]"
                                         value="true"
-                                        label="Attiva promozione"
+                                        :label="tr('Active promotion')"
                                     />
                                     <div class="grid gap-3 md:grid-cols-2">
                                         <FormSelect
@@ -595,7 +599,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                                 form.promotion.mode = String($event);
                                                 form.promotion.value = '';
                                             "
-                                            label="Tipo di promozione"
+                                            :label="tr('Type of promotion')"
                                             :error="errors['promotion.mode']"
                                             :options="[
                                                 { value: 'fixed', label: 'Prezzo speciale fisso' },
@@ -612,24 +616,27 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             name="promotion[value]"
                                             :label="
                                                 !enhanced
-                                                    ? 'Prezzo fisso o percentuale'
+                                                    ? tr('Fixed price or percentage')
                                                     : form.promotion.mode === 'percent'
-                                                      ? 'Sconto (%)'
+                                                      ? tr('Discount (%)')
                                                       : 'Prezzo speciale (' + currency + ')'
                                             "
                                             inputmode="decimal"
                                             :error="errors['promotion.value']"
                                         />
                                         <p v-if="form.promotion.mode === 'variant'" class="text-sm text-zinc-600">
-                                            Imposta i prezzi nella scheda Varianti. Lascia vuoti quelli che mantengono
-                                            il prezzo ordinario.
+                                            {{
+                                                tr(
+                                                    'Set prices in the Variants tab. Leave empty those that keep the ordinary price.',
+                                                )
+                                            }}
                                         </p>
                                         <ModelInput
                                             v-model="form.promotion.from"
                                             id="promotion_from"
                                             name="promotion[from]"
                                             type="date"
-                                            label="Data inizio"
+                                            :label="tr('Start date')"
                                             :error="errors['promotion.from']"
                                         />
                                         <ModelInput
@@ -637,30 +644,35 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             id="promotion_to"
                                             name="promotion[to]"
                                             type="date"
-                                            label="Data fine inclusa"
+                                            :label="tr('End date included')"
                                             :error="errors['promotion.to']"
                                         />
                                     </div>
                                     <p class="text-sm text-zinc-600">
-                                        Le date sono facoltative e seguono il fuso orario del negozio. Lo sconto
-                                        riguarda solo la merce, esclusi stampa e impianto. Il prezzo fisso si applica
-                                        solo se più basso del prezzo ordinario.
+                                        {{
+                                            tr(
+                                                'The dates are optional and follow the time zone of the store. The discount only covers the goods, excluding printing and setup fee. The fixed price applies only if lower than the ordinary price.',
+                                            )
+                                        }}
                                     </p>
                                     <FormSwitch
                                         v-model="form.promotion.stack"
                                         name="promotion[stack]"
                                         value="true"
-                                        label="Cumula con sconti quantità e coupon"
+                                        :label="tr('Cumula with discounts quantity and coupons')"
                                     />
                                     <p v-if="!form.promotion.stack" class="text-sm text-zinc-600">
-                                        Si applica il prezzo migliore tra promozione e scaglione. Il coupon non si
-                                        applica alla merce già scontata dalla promozione.
+                                        {{
+                                            tr(
+                                                'The coupon does not apply to the goods already discounted by the promotion.',
+                                            )
+                                        }}
                                     </p>
                                     <FormSwitch
                                         v-model="form.promotion.badge"
                                         name="promotion[badge]"
                                         value="true"
-                                        label="Mostra badge automatico durante la promozione"
+                                        :label="tr('Show automatic badge during promotion')"
                                     />
                                 </div>
                             </details>
@@ -668,14 +680,14 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 v-model="form.manage_stock"
                                 name="manage_stock"
                                 value="true"
-                                label="Gestisci giacenza"
+                                :label="tr('Manage lies')"
                             />
                             <div class="grid gap-3 md:grid-cols-2">
                                 <ModelInput
                                     v-model="form.minimum_quantity"
                                     id="minimum_quantity"
                                     name="minimum_quantity"
-                                    label="Quantità minima"
+                                    :label="tr('Minimum amount')"
                                     type="number"
                                     min="1"
                                     max="999999"
@@ -686,7 +698,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     v-model="form.packs"
                                     id="packs"
                                     name="packs"
-                                    label="Multiplo di acquisto"
+                                    :label="tr('Multiple purchases')"
                                     type="number"
                                     min="1"
                                     max="999999"
@@ -697,7 +709,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                             <FormSelect
                                 id="tax_class_id"
                                 name="tax_class_id"
-                                label="Classe fiscale"
+                                :label="tr('Tax class')"
                                 :model-value="String(form.tax_class_id ?? '')"
                                 :options="choiceOptions(references.taxClasses, 'Nessuna')"
                                 :error="errors.tax_class_id"
@@ -709,14 +721,8 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                         <dt class="text-zinc-600">
                                             {{
                                                 priceMode === 'inclusive'
-                                                    ? t(
-                                                          'Prezzo delle varianti attive IVA inclusa',
-                                                          'Active variant prices including VAT',
-                                                      )
-                                                    : t(
-                                                          'Prezzo delle varianti attive IVA esclusa',
-                                                          'Active variant prices excluding VAT',
-                                                      )
+                                                    ? tr('Active variant prices including VAT')
+                                                    : tr('Active variant prices excluding VAT')
                                             }}
                                         </dt>
                                         <dd class="mt-1 font-semibold tabular-nums text-zinc-900">
@@ -725,48 +731,36 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     </div>
                                     <div>
                                         <dt class="text-zinc-600">
-                                            {{
-                                                t(
-                                                    'Giacenza totale delle varianti attive',
-                                                    'Total stock across active variants',
-                                                )
-                                            }}
+                                            {{ tr('Total stock across active variants') }}
                                         </dt>
                                         <dd class="mt-1 font-semibold tabular-nums text-zinc-900">
                                             {{
                                                 form.manage_stock
                                                     ? new Intl.NumberFormat(numberLocale).format(commerce.stock)
-                                                    : t('Giacenza non gestita', 'Stock not managed')
+                                                    : tr('Stock not managed')
                                             }}
                                         </dd>
                                     </div>
                                 </dl>
                                 <p v-else class="text-sm text-zinc-600">
-                                    {{ t('Nessuna variante attiva.', 'There are no active variants.') }}
+                                    {{ tr('There are no active variants.') }}
                                 </p>
                                 <p v-if="variantPrice && form.manage_stock" class="text-sm text-zinc-600">
-                                    {{
-                                        t(
-                                            'La disponibilità si verifica per singola combinazione.',
-                                            'Availability is checked for each combination.',
-                                        )
-                                    }}
+                                    {{ tr('Availability is checked for each combination.') }}
                                 </p>
-                                <Button v-if="enhanced" class="w-fit" variant="text" @click="activeTab = 'variants'"
-                                    >Vai a Varianti</Button
-                                >
+                                <Button v-if="enhanced" class="w-fit" variant="text" @click="activeTab = 'variants'">{{
+                                    tr('Go to Variants')
+                                }}</Button>
                             </div>
                             <p v-else-if="hasOptions" class="text-sm text-zinc-600">
-                                {{
-                                    t(
-                                        'Aggiungi le combinazioni nella scheda Varianti e salva il prodotto.',
-                                        'Add combinations in the Variants tab and save the product.',
-                                    )
-                                }}
+                                {{ tr('Add combinations in the Variants tab and save the product.') }}
                             </p>
                             <p v-else-if="persistedOptions" class="text-sm text-zinc-600">
-                                Salvando senza opzioni, il prodotto torna in bozza. Potrai quindi impostare prezzo e
-                                giacenza del prodotto semplice.
+                                {{
+                                    tr(
+                                        'Save without options, the product returns to the draft. You can then set the price and stock of the simple product.',
+                                    )
+                                }}
                             </p>
                             <div v-else class="grid gap-3 md:grid-cols-2">
                                 <ModelInput
@@ -787,7 +781,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     v-model="form.stock"
                                     id="stock"
                                     name="stock"
-                                    label="Giacenza"
+                                    :label="tr('Stock')"
                                     type="number"
                                     min="0"
                                     max="999999"
@@ -821,11 +815,14 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             v-if="persistedOptions"
                                             :href="`${productUrl}/customizations`"
                                             class="font-semibold text-mare-800 underline"
-                                            >Personalizzazioni di stampa</Link
+                                            >{{ tr('Printing Customizations') }}</Link
                                         >
                                         <p v-else>
-                                            Aggiorna il modulo configuratore per assegnare il codice stampa durante la
-                                            creazione.
+                                            {{
+                                                tr(
+                                                    'Update the configurator module to assign the print code during creation.',
+                                                )
+                                            }}
                                         </p>
                                     </template>
                                 </ModuleView>
@@ -833,7 +830,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     v-else-if="persistedOptions"
                                     :href="`${productUrl}/customizations`"
                                     class="font-semibold text-mare-800 underline"
-                                    >Personalizzazioni di stampa</Link
+                                    >{{ tr('Printing Customizations') }}</Link
                                 >
                             </template>
                             <Alert v-if="errors.printing" tabindex="-1" data-panel-error tone="error">
@@ -842,14 +839,14 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         </Card>
                     </template>
                     <template #panel-organization>
-                        <Card title="Organizzazione" icon="box">
+                        <Card :title="tr('Organization')" icon="box">
                             <div class="grid items-end gap-3 md:grid-cols-3">
                                 <ModelInput
                                     v-model="form.sort_order"
                                     type="number"
                                     id="sort_order"
                                     name="sort_order"
-                                    label="Ordinamento in vetrina"
+                                    :label="tr('Order in showcase')"
                                     min="0"
                                     max="2147483647"
                                     required
@@ -861,16 +858,18 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     value="true"
                                     label="Best seller"
                                 />
-                                <FormSwitch v-model="form.promo" name="promo" value="true" label="In promozione" />
+                                <FormSwitch v-model="form.promo" name="promo" value="true" :label="tr('Promotion')" />
                             </div>
                             <p class="text-sm text-zinc-600">
-                                I numeri più bassi vengono prima. Questi badge manuali restano visibili anche fuori
-                                dalle date della promozione e non modificano il prezzo.
+                                {{
+                                    tr(
+                                        'The lowest numbers come first. These manual badges remain visible even outside the promotion dates and do not change the price.',
+                                    )
+                                }}
                             </p>
                             <p v-if="product.status === 'published' && !publicUrl" class="text-sm text-zinc-600">
                                 {{
-                                    t(
-                                        'Il prodotto è pubblicato, ma al momento è nascosto in vetrina. Controlla categoria, marchio, classe fiscale e varianti.',
+                                    tr(
                                         'The product is published and currently hidden in the store. Check its category, brand, tax class and variants.',
                                     )
                                 }}
@@ -880,14 +879,14 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     id="status"
                                     name="status"
                                     v-model="form.status"
-                                    label="Stato"
+                                    :label="tr('Status')"
                                     :options="statuses"
                                     :error="errors.status"
                                 />
                                 <FormSelect
                                     id="category_id"
                                     name="category_id"
-                                    label="Categoria primaria"
+                                    :label="tr('Primary category')"
                                     :model-value="String(form.category_id ?? '')"
                                     :options="choiceOptions(references.categories, 'Nessuna')"
                                     :error="errors.category_id"
@@ -896,7 +895,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 <FormSelect
                                     id="brand_id"
                                     name="brand_id"
-                                    label="Marchio"
+                                    :label="tr('Brand')"
                                     :model-value="String(form.brand_id ?? '')"
                                     :options="choiceOptions(references.brands)"
                                     :error="errors.brand_id"
@@ -905,7 +904,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                             </div>
                             <div class="grid gap-3 border-t border-zinc-100 pt-3">
                                 <div v-if="enhanced" class="flex flex-wrap items-center justify-between gap-2">
-                                    <h3 class="font-semibold text-zinc-900">Categorie aggiuntive</h3>
+                                    <h3 class="font-semibold text-zinc-900">{{ tr('Additional Categories') }}</h3>
                                     <Button
                                         size="sm"
                                         variant="secondary"
@@ -915,7 +914,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             form.category_ids.length >= 50
                                         "
                                         @click="form.category_ids.push(0)"
-                                        >Aggiungi categoria</Button
+                                        >{{ tr('Add category') }}</Button
                                     >
                                 </div>
                                 <Alert v-if="errors.category_ids" tabindex="-1" data-panel-error tone="error">
@@ -925,7 +924,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     v-if="!enhanced"
                                     id="additional-categories"
                                     name="category_ids[]"
-                                    label="Categorie aggiuntive"
+                                    :label="tr('Additional Categories')"
                                     size="5"
                                     v-model="form.category_ids"
                                     :options="references.categories.map((c) => ({ value: c.id, label: c.name }))"
@@ -938,7 +937,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     >
                                         <FormSelect
                                             :id="'secondary-category-' + index"
-                                            label="Categoria aggiuntiva"
+                                            :label="tr('Added category')"
                                             class="min-w-52"
                                             :model-value="String(id || '')"
                                             :options="
@@ -957,7 +956,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             v-if="canWrite()"
                                             variant="secondary"
                                             @click="form.category_ids.splice(index, 1)"
-                                            >Rimuovi</Button
+                                            >{{ tr('Remove') }}</Button
                                         >
                                     </div>
                                 </template>
@@ -965,11 +964,11 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         </Card>
                     </template>
                     <template #panel-image>
-                        <Card title="Immagini" icon="image">
+                        <Card :title="tr('Images')" icon="image">
                             <div ref="primaryImageField">
                                 <ImageField
                                     v-model="form.image_key"
-                                    label="Immagine principale"
+                                    :label="tr('Main image')"
                                     :error="errors.image_key"
                                     :excluded="form.gallery"
                                     :preview-only="!enhanced"
@@ -983,13 +982,13 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     variant="secondary"
                                     formnovalidate
                                 >
-                                    Rimuovi immagine principale
+                                    {{ tr('Remove Main Image') }}
                                 </Button>
                             </div>
                             <div
                                 class="flex flex-wrap items-center justify-between gap-3 border-t border-sabbia-400/60 pt-3"
                             >
-                                <h3 class="font-semibold text-zinc-900">Galleria</h3>
+                                <h3 class="font-semibold text-zinc-900">{{ tr('Gallery') }}</h3>
                                 <span class="text-sm text-zinc-600">{{ form.gallery.length }} / 12</span>
                             </div>
                             <Alert v-if="errors.gallery" tabindex="-1" data-panel-error tone="error">
@@ -1027,7 +1026,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             :value="'gallery-promote:' + index"
                                             @click="enhanced && makePrimaryImage(index)"
                                         >
-                                            {{ t('Usa come principale', 'Use as primary') }}
+                                            {{ tr('Use as primary') }}
                                         </Button>
                                         <Button
                                             :type="enhanced ? 'button' : 'submit'"
@@ -1039,7 +1038,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             :value="'gallery-before:' + index"
                                             @click="enhanced && moveImage(index, -1)"
                                         >
-                                            Prima
+                                            {{ tr('First') }}
                                         </Button>
                                         <Button
                                             :type="enhanced ? 'button' : 'submit'"
@@ -1051,7 +1050,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             :value="'gallery-after:' + index"
                                             @click="enhanced && moveImage(index, 1)"
                                         >
-                                            Dopo
+                                            {{ tr('After') }}
                                         </Button>
                                         <Button
                                             :type="enhanced ? 'button' : 'submit'"
@@ -1062,7 +1061,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             :value="'gallery-remove:' + index"
                                             @click="enhanced && form.gallery.splice(index, 1)"
                                         >
-                                            Rimuovi
+                                            {{ tr('Remove') }}
                                         </Button>
                                     </div>
                                     <Alert
@@ -1081,7 +1080,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 variant="secondary"
                                 icon="plus"
                                 @click="galleryPicker = true"
-                                >Aggiungi dalla libreria</Button
+                                >{{ tr('Add to bookcase') }}</Button
                             >
                             <NativeImagePicker
                                 v-if="!enhanced && canChooseMedia()"
@@ -1103,10 +1102,10 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         </Card>
                     </template>
                     <template #panel-options>
-                        <Card title="Opzioni" icon="box">
+                        <Card :title="tr('Options')" icon="box">
                             <div>
                                 <Badge :variant="hasOptions ? 'cielo' : 'sabbia'">{{
-                                    hasOptions ? 'Con varianti' : 'Semplice'
+                                    hasOptions ? tr('With variants') : tr('Simple')
                                 }}</Badge>
                             </div>
                             <div class="grid gap-3 md:grid-cols-3">
@@ -1131,16 +1130,16 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     variant="secondary"
                                     size="sm"
                                     @click="activeTab = 'variants'"
-                                    >Vai a Varianti</Button
+                                    >{{ tr('Go to Variants') }}</Button
                                 >
                                 <Link
                                     href="/admin/catalog/options"
                                     class="w-fit text-sm font-semibold text-mare-800 hover:underline"
-                                    >Gestisci le opzioni del catalogo</Link
+                                    >{{ tr('Manage catalog options') }}</Link
                                 >
                             </div>
                             <p v-if="variantCount > 0 || form.variants.length" class="text-sm text-zinc-600">
-                                Le opzioni sono bloccate mentre il prodotto ha varianti.
+                                {{ tr('Options are blocked while the product has variants.') }}
                             </p>
                         </Card>
                     </template>
@@ -1165,9 +1164,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                             v-else-if="persistedOptions"
                             :href="`${productUrl}/variants`"
                             class="text-sm font-semibold text-mare-800 underline"
-                            >Gestisci varianti</Link
+                            >{{ tr('Manage variants') }}</Link
                         >
-                        <p v-else>Salva prima le opzioni del prodotto.</p>
+                        <p v-else>{{ tr('Save your product options first.') }}</p>
                     </template>
                     <template #panel-attributes>
                         <AttributeFields
@@ -1194,14 +1193,14 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                         />
                     </template>
                     <template #panel-english>
-                        <Card title="Traduzione inglese" icon="box">
+                        <Card :title="tr('English translation')" icon="box">
                             <ProductCopy v-model="form.english" prefix="english." :errors="errors" />
                         </Card>
                     </template>
                     <template #panel-delete>
-                        <Card title="Elimina prodotto" icon="trash" tone="danger">
+                        <Card :title="tr('Delete product')" icon="trash" tone="danger">
                             <p class="text-sm text-zinc-700">
-                                L’eliminazione è definitiva e rimuove anche le varianti del prodotto.
+                                {{ tr('The elimination is definitive and also removes the variants of the product.') }}
                             </p>
                             <label class="flex w-fit items-center gap-2 text-sm text-zinc-900">
                                 <FormCheckbox
@@ -1212,7 +1211,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     required
                                     danger
                                 />
-                                Confermo l’eliminazione
+                                {{ tr('I confirm the elimination') }}
                             </label>
                             <Button
                                 v-if="canWrite()"
@@ -1224,7 +1223,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     stale || (enhanced && !deletion.confirm) || deletion.processing || form.processing
                                 "
                                 >{{
-                                    deletion.processing ? 'Eliminazione in corso…' : 'Elimina definitivamente'
+                                    deletion.processing ? tr('Elimination in progress…') : tr('Delete permanently')
                                 }}</Button
                             >
                             <Alert v-if="deletionIssue" id="product-delete-error" tabindex="-1" tone="error">
@@ -1244,7 +1243,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                 <p v-if="unmappedError" ref="saveError" role="alert" tabindex="-1" class="text-sm text-red-700">
                     {{ unmappedError }}
                 </p>
-                <p v-else-if="form.isDirty" class="text-sm text-zinc-600">Modifiche da salvare</p>
+                <p v-else-if="form.isDirty" class="text-sm text-zinc-600">{{ tr('Changes to save') }}</p>
             </div>
             <Button
                 v-if="canWrite()"
@@ -1252,7 +1251,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                 type="submit"
                 :icon="editing ? 'check' : 'plus'"
                 :disabled="stale || form.processing || deletion.processing"
-                >{{ form.processing ? 'Salvataggio in corso…' : editing ? 'Salva prodotto' : 'Crea prodotto' }}</Button
+                >{{ form.processing ? tr('Saving…') : editing ? tr('Save product') : tr('Create product') }}</Button
             >
         </div>
         <form

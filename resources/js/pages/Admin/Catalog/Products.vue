@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import FilterActions from '../../../components/admin/FilterActions.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
@@ -29,6 +32,7 @@ import {
     type Status,
 } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Row = {
     selection?: boolean;
     revision: number;
@@ -88,20 +92,20 @@ watch(
 );
 
 const columns: (DataTableColumn<Row> & { sortKey?: string })[] = [
-    { key: 'selection', label: 'Seleziona' },
+    { key: 'selection', label: tr('Select') },
     { key: 'id', label: 'ID', align: 'right', sortKey: 'id' },
-    { key: 'image_key', label: 'Immagine', sortKey: 'image' },
-    { key: 'name', label: 'Prodotto', sortKey: 'name' },
-    { key: 'model', label: 'Modello', sortKey: 'model' },
-    { key: 'has_options', label: 'Tipo', sortKey: 'type' },
-    { key: 'category', label: 'Categoria', sortKey: 'category' },
-    { key: 'brand', label: 'Marchio', sortKey: 'brand' },
-    { key: 'display_price', label: 'Prezzo', align: 'right', sortKey: 'price' },
-    { key: 'variant_count', label: 'Varianti', align: 'right', sortKey: 'variants' },
-    { key: 'print_code', label: 'Codice stampa', align: 'center' },
-    { key: 'display_stock', label: 'Giacenza', align: 'right', sortKey: 'stock' },
-    { key: 'status', label: 'Stato', sortKey: 'status' },
-    { key: 'updated_at', label: 'Modificato', sortKey: 'updated_at' },
+    { key: 'image_key', label: tr('Image'), sortKey: 'image' },
+    { key: 'name', label: tr('Product'), sortKey: 'name' },
+    { key: 'model', label: tr('Model'), sortKey: 'model' },
+    { key: 'has_options', label: tr('Type'), sortKey: 'type' },
+    { key: 'category', label: tr('Category'), sortKey: 'category' },
+    { key: 'brand', label: tr('Brand'), sortKey: 'brand' },
+    { key: 'display_price', label: tr('Price'), align: 'right', sortKey: 'price' },
+    { key: 'variant_count', label: tr('Variants'), align: 'right', sortKey: 'variants' },
+    { key: 'print_code', label: tr('Print code'), align: 'center' },
+    { key: 'display_stock', label: tr('Stock'), align: 'right', sortKey: 'stock' },
+    { key: 'status', label: tr('Status'), sortKey: 'status' },
+    { key: 'updated_at', label: tr('Modified'), sortKey: 'updated_at' },
 ];
 const allowed = useAdminPermissions();
 const canWrite = () => allowed('products.bulk');
@@ -153,33 +157,33 @@ function saveColumns() {
     });
 }
 const sorts = [
-    { value: 'name', label: 'Nome' },
+    { value: 'name', label: tr('Name') },
     { value: 'id', label: 'ID' },
-    { value: 'image', label: 'Immagine' },
-    { value: 'model', label: 'Codice modello' },
-    { value: 'type', label: 'Tipo' },
-    { value: 'category', label: 'Categoria' },
-    { value: 'brand', label: 'Marchio' },
-    { value: 'price', label: 'Prezzo' },
-    { value: 'stock', label: 'Giacenza' },
-    { value: 'variants', label: 'Varianti' },
-    { value: 'status', label: 'Stato' },
-    { value: 'updated_at', label: 'Ultima modifica' },
+    { value: 'image', label: tr('Image') },
+    { value: 'model', label: tr('Model code') },
+    { value: 'type', label: tr('Type') },
+    { value: 'category', label: tr('Category') },
+    { value: 'brand', label: tr('Brand') },
+    { value: 'price', label: tr('Price') },
+    { value: 'stock', label: tr('Stock') },
+    { value: 'variants', label: tr('Variants') },
+    { value: 'status', label: tr('Status') },
+    { value: 'updated_at', label: tr('Last modified') },
 ];
 const directions = [
-    { value: 'asc', label: 'Crescente' },
-    { value: 'desc', label: 'Decrescente' },
+    { value: 'asc', label: tr('Ascending') },
+    { value: 'desc', label: tr('Descending') },
 ];
 const sizes = props.pageSizes.map((value) => ({ value: String(value), label: String(value) }));
 const comparisons = [
-    { value: '', label: 'Uguale' },
-    { value: 'gt', label: 'Maggiore' },
-    { value: 'lt', label: 'Minore' },
+    { value: '', label: tr('Equal') },
+    { value: 'gt', label: tr('Major') },
+    { value: 'lt', label: tr('Minor') },
 ];
 const types = [
-    { value: '', label: 'Tutti' },
-    { value: 'simple', label: 'Semplice' },
-    { value: 'variable', label: 'Con varianti' },
+    { value: '', label: tr('All') },
+    { value: 'simple', label: tr('Simple') },
+    { value: 'variable', label: tr('With variants') },
 ];
 const regionalDate = useRegionalDate();
 
@@ -228,15 +232,15 @@ const advancedOpen = ref(advancedCount.value > 0);
 </script>
 
 <template>
-    <Head title="Prodotti" />
+    <Head :title="tr('Products')" />
     <PageHeader
-        title="Prodotti"
-        description="Catalogo del negozio: cerca, filtra e modifica i prodotti e le loro varianti."
+        :title="tr('Products')"
+        :description="tr('Shop catalog: search, filter and change products and their variants.')"
     >
         <template #actions>
-            <Button variant="secondary" icon="columns" aria-haspopup="dialog" @click="columnsDialog?.showModal()"
-                >Colonne</Button
-            >
+            <Button variant="secondary" icon="columns" aria-haspopup="dialog" @click="columnsDialog?.showModal()">{{
+                tr('Columns')
+            }}</Button>
             <Button
                 v-if="canWrite()"
                 variant="secondary"
@@ -244,37 +248,39 @@ const advancedOpen = ref(advancedCount.value > 0);
                 :disabled="batch.processing || !selected.length"
                 @click="reviewBatch"
             >
-                <span aria-live="polite">Azioni multiple{{ selected.length ? ` (${selected.length})` : '' }}</span>
+                <span aria-live="polite"
+                    >{{ tr('Multiple Actions') }}{{ selected.length ? ` (${selected.length})` : '' }}</span
+                >
             </Button>
             <ButtonLink v-if="allowed('products.create')" :href="`${path}/new`" icon="plus">
-                Nuovo prodotto
+                {{ tr('New product') }}
             </ButtonLink>
         </template>
     </PageHeader>
     <Alert v-if="batch.errors.products" tone="error">{{ batch.errors.products }}</Alert>
-    <form aria-label="Filtri catalogo" class="admin-filters" @submit.prevent="search">
+    <form :aria-label="tr('Filters catalogue')" class="admin-filters" @submit.prevent="search">
         <div class="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-[3fr_6rem_1.2fr_1.5fr_2.7fr] [&>*]:min-w-0">
             <div class="col-span-2 @min-[54rem]:col-span-1">
                 <ModelInput
                     v-model="filters.q"
                     id="q"
                     type="search"
-                    label="Cerca"
-                    placeholder="Nome, modello, SKU o slug"
+                    :label="tr('Search')"
+                    :placeholder="tr('Name, model, SKU or slug')"
                     maxlength="120"
                 />
             </div>
-            <ModelInput v-model="filters.id" id="id" type="number" label="ID prodotto" min="1" />
+            <ModelInput v-model="filters.id" id="id" type="number" :label="tr('Product ID')" min="1" />
             <FormSelect
                 id="status"
                 v-model="filters.status"
-                label="Stato"
+                :label="tr('Status')"
                 :options="[{ value: '', label: 'Tutti' }, ...statuses]"
             />
-            <FormSelect id="type" v-model="filters.type" label="Tipo" :options="types" />
+            <FormSelect id="type" v-model="filters.type" :label="tr('Type')" :options="types" />
             <FormSelect
                 id="category"
-                label="Categoria"
+                :label="tr('Category')"
                 :model-value="String(filters.category_id || '')"
                 :options="choiceOptions(references.categories, 'Tutte')"
                 @update:model-value="filters.category_id = Number($event ?? 0)"
@@ -285,16 +291,16 @@ const advancedOpen = ref(advancedCount.value > 0);
         >
             <FormSelect
                 id="brand"
-                label="Marchio"
+                :label="tr('Brand')"
                 :model-value="String(filters.brand_id || '')"
                 :options="choiceOptions(references.brands, 'Tutti')"
                 @update:model-value="filters.brand_id = Number($event ?? 0)"
             />
-            <FormSelect id="sort" v-model="filters.sort" label="Ordina per" :options="sorts" />
-            <FormSelect id="direction" v-model="filters.direction" label="Direzione" :options="directions" />
+            <FormSelect id="sort" v-model="filters.sort" :label="tr('Sort by')" :options="sorts" />
+            <FormSelect id="direction" v-model="filters.direction" :label="tr('Direction')" :options="directions" />
             <FormSelect
                 id="size"
-                label="Per pagina"
+                :label="tr('Per page')"
                 :model-value="String(filters.per_page)"
                 :options="sizes"
                 @update:model-value="filters.per_page = Number($event ?? 20)"
@@ -312,11 +318,17 @@ const advancedOpen = ref(advancedCount.value > 0);
             "
             @invalid.capture="advancedOpen = true"
         >
-            <ModelInput v-model="filters.model" id="model-filter" type="search" label="Solo modello" maxlength="120" />
+            <ModelInput
+                v-model="filters.model"
+                id="model-filter"
+                type="search"
+                :label="tr('Only model')"
+                maxlength="120"
+            />
             <FormSelect
                 v-if="references.printCodes"
                 id="print-code-filter"
-                label="Codice stampa"
+                :label="tr('Print code')"
                 :model-value="String(filters.print_code_id || '')"
                 :options="[...choiceOptions(references.printCodes, 'Tutti'), { value: '-1', label: 'Senza codice' }]"
                 @update:model-value="filters.print_code_id = Number($event ?? 0)"
@@ -325,33 +337,38 @@ const advancedOpen = ref(advancedCount.value > 0);
                 v-model="filters.modified_date"
                 id="modified-date"
                 type="date"
-                label="Modificato il"
+                :label="tr('Modified the')"
                 min="0001-01-01"
                 max="9999-12-31"
             />
             <div class="grid grid-cols-2 gap-2">
-                <FormSelect id="price-op" v-model="filters.price_op" label="Confronto prezzo" :options="comparisons" />
+                <FormSelect
+                    id="price-op"
+                    v-model="filters.price_op"
+                    :label="tr('Price comparison')"
+                    :options="comparisons"
+                />
                 <ModelInput
                     v-model="filters.price"
                     id="price-filter"
-                    label="Prezzo"
+                    :label="tr('Price')"
                     inputmode="decimal"
                     maxlength="13"
                     pattern="[0-9]{1,10}([.,][0-9]{1,2})?"
-                    title="Inserisci fino a 10 cifre intere e 2 decimali."
+                    :title="tr('Enter up to 10 full digits and 2 decimals.')"
                 />
             </div>
             <div class="grid grid-cols-2 gap-2">
                 <FormSelect
                     id="stock-op"
                     v-model="filters.stock_op"
-                    label="Confronto giacenza"
+                    :label="tr('Comparison of lies')"
                     :options="comparisons"
                 />
                 <ModelInput
                     v-model="filters.stock"
                     id="stock-filter"
-                    label="Giacenza"
+                    :label="tr('Stock')"
                     inputmode="numeric"
                     maxlength="19"
                     pattern="[0-9]+"
@@ -367,7 +384,7 @@ const advancedOpen = ref(advancedCount.value > 0);
         @close="columnPreferences.resetAndClearErrors()"
     >
         <form class="grid gap-5" @submit.prevent="saveColumns">
-            <h2 id="columns-title" class="text-lg font-semibold text-zinc-900">Colonne visibili</h2>
+            <h2 id="columns-title" class="text-lg font-semibold text-zinc-900">{{ tr('Visible columns') }}</h2>
             <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
                 <label v-for="column in availableColumns" :key="column.key" class="flex items-center gap-2">
                     <FormCheckbox
@@ -383,30 +400,30 @@ const advancedOpen = ref(advancedCount.value > 0);
                 {{ columnPreferences.errors.hidden }}
             </Alert>
             <div class="flex justify-end gap-2">
-                <Button variant="secondary" :disabled="columnPreferences.processing" @click="columnsDialog?.close()"
-                    >Annulla</Button
-                >
+                <Button variant="secondary" :disabled="columnPreferences.processing" @click="columnsDialog?.close()">{{
+                    tr('Cancel')
+                }}</Button>
                 <Button type="submit" :disabled="!columnPreferences.isDirty || columnPreferences.processing">
-                    Salva colonne
+                    {{ tr('Save columns') }}
                 </Button>
             </div>
         </form>
     </dialog>
-    <CatalogPager compact :page="products" label="Paginazione prodotti sopra la tabella" />
+    <CatalogPager compact :page="products" :label="tr('Page produced above table')" />
     <DataTable
         :columns="tableColumns"
         :rows="products.data"
         row-key="id"
         caption="Prodotti del catalogo"
-        empty="Nessun prodotto corrisponde ai filtri."
+        :empty="tr('No product matches the filters.')"
     >
         <template #header-selection>
             <FormCheckbox
                 :checked="allSelected"
                 :indeterminate="selected.length > 0 && !allSelected"
                 :disabled="!products.data.length"
-                aria-label="Seleziona tutti i prodotti di questa pagina"
-                title="Seleziona tutti i prodotti di questa pagina"
+                :aria-label="tr('Select all products of this page')"
+                :title="tr('Select all products of this page')"
                 @change="toggleAll"
             />
         </template>
@@ -420,12 +437,12 @@ const advancedOpen = ref(advancedCount.value > 0);
             <Link :href="`${path}/${row.id}`" class="font-semibold text-mare-800 hover:underline">{{ row.name }}</Link>
             <ProductDescriptionPreview v-if="row.description" :description="row.description" :name="row.name" />
         </template>
-        <template #cell-has_options="{ row }">{{ row.has_options ? 'Con varianti' : 'Semplice' }}</template>
+        <template #cell-has_options="{ row }">{{ row.has_options ? tr('With variants') : tr('Simple') }}</template>
         <template #cell-category="{ row }">{{ row.category ?? '—' }}</template>
         <template #cell-brand="{ row }">{{ row.brand ?? '—' }}</template>
         <template #cell-display_price="{ row }"
             ><span class="whitespace-nowrap">{{
-                row.display_price == null ? '—' : `${row.has_options ? 'Da ' : ''}${money(row.display_price)}`
+                row.display_price == null ? '—' : `${row.has_options ? tr('From ') : ''}${money(row.display_price)}`
             }}</span></template
         >
         <template #cell-variant_count="{ row }">
@@ -438,7 +455,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             >
             <span v-else>—</span>
         </template>
-        <template #header-print_code>Cod.Stampa</template>
+        <template #header-print_code>{{ tr('Print code [2]') }}</template>
         <template #cell-print_code="{ row }">
             <Tooltip
                 v-if="row.print_code && row.print_code_name"
@@ -456,11 +473,11 @@ const advancedOpen = ref(advancedCount.value > 0);
             <span v-else>{{ row.print_code ?? '—' }}</span>
         </template>
         <template #cell-display_stock="{ row }">{{
-            row.manage_stock ? (row.display_stock ?? '—') : 'Non gestita'
+            row.manage_stock ? (row.display_stock ?? '—') : tr('Not managed')
         }}</template>
         <template #cell-status="{ row }"
             ><Badge :variant="row.status === 'published' ? 'cielo' : 'sabbia'">{{
-                row.status === 'published' ? 'Pubblicato' : 'Bozza'
+                row.status === 'published' ? tr('Published') : tr('Draft')
             }}</Badge></template
         >
         <template #cell-updated_at="{ row }">
@@ -475,9 +492,9 @@ const advancedOpen = ref(advancedCount.value > 0);
                 :aria-label="`Apri ${row.name}`"
                 class="font-semibold text-mare-800 hover:underline"
             >
-                Apri
+                {{ tr('Open') }}
             </Link>
         </template>
     </DataTable>
-    <CatalogPager compact :page="products" label="Paginazione prodotti" />
+    <CatalogPager compact :page="products" :label="tr('Product page')" />
 </template>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { describeModule } from '../../components/admin/moduleInfo';
 import ModuleMount, { type ModuleExtension } from '../../components/ModuleMount.vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
@@ -20,13 +23,14 @@ import ModuleReadiness from '../../components/admin/ModuleReadiness.vue';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { jsonRequest } from '../../types/requests';
 
+const tr = useInterfaceLanguage(messagesIT);
 const states = {
-    not_installed: { label: 'Da installare', variant: 'sabbia' },
-    disabled: { label: 'Disabilitato', variant: 'sabbia' },
-    unavailable: { label: 'Servizio non raggiungibile', variant: 'secondary' },
-    ready: { label: 'Operativo', variant: 'primary' },
-    embedded: { label: 'Integrato', variant: 'cielo' },
-    unknown: { label: 'Stato sconosciuto', variant: 'secondary' },
+    not_installed: { label: tr('To install'), variant: 'sabbia' },
+    disabled: { label: tr('Disabled'), variant: 'sabbia' },
+    unavailable: { label: tr('Non-reachable service'), variant: 'secondary' },
+    ready: { label: tr('Operational'), variant: 'primary' },
+    embedded: { label: tr('Integrated'), variant: 'cielo' },
+    unknown: { label: tr('Unknown State'), variant: 'secondary' },
 } as const;
 
 function moduleInfo(id: string) {
@@ -118,9 +122,9 @@ async function openPackages() {
 }
 const packagePanel = useTemplateRef<HTMLFormElement>('packagePanel');
 const tabs = computed<TabItem[]>(() => {
-    const items: TabItem[] = [{ id: 'modules', label: 'Moduli', count: inventory.value.modules.length }];
-    if (inventory.value.packages || inventory.value.installation) items.push({ id: 'install', label: 'Pacchetti' });
-    if (inventory.value.publishers) items.push({ id: 'publishers', label: 'Firmatari' });
+    const items: TabItem[] = [{ id: 'modules', label: tr('Modules'), count: inventory.value.modules.length }];
+    if (inventory.value.packages || inventory.value.installation) items.push({ id: 'install', label: tr('Packages') });
+    if (inventory.value.publishers) items.push({ id: 'publishers', label: tr('Signers') });
     return items;
 });
 const packageFile = ref<File>();
@@ -225,7 +229,7 @@ async function inspectPackage() {
         packagePreview.value = preview;
         packageFile.value = undefined;
     } catch (cause) {
-        uploadError.value = cause instanceof Error ? cause.message : 'Impossibile leggere il pacchetto.';
+        uploadError.value = cause instanceof Error ? cause.message : tr("Can't read the package.");
     } finally {
         uploading.value = false;
     }
@@ -257,7 +261,7 @@ async function submit() {
         await nextTick();
         operationStatus.value?.scrollIntoView({ block: 'center' });
     } catch (cause) {
-        error.value = cause instanceof Error ? cause.message : 'Operazione non riuscita.';
+        error.value = cause instanceof Error ? cause.message : tr('The operation failed.');
     } finally {
         password.value = '';
         submitting.value = false;
@@ -272,7 +276,7 @@ async function refresh() {
         const updated = await jsonRequest<Inventory>('/admin/modules');
         if (submission.value !== submitted) return;
         if (pending.value && !updated.job) {
-            refreshError.value = 'In attesa dello stato del supervisore…';
+            refreshError.value = tr("Waiting for the supervisor's status…");
             return;
         }
         inventory.value = updated;
@@ -286,7 +290,7 @@ async function refresh() {
             cancel();
         submission.value = undefined;
     } catch {
-        refreshError.value = 'Stato temporaneamente non disponibile. Riprova tra poco.';
+        refreshError.value = tr('Temporarily unavailable state. Try again shortly.');
     } finally {
         refreshing.value = false;
     }
@@ -294,22 +298,22 @@ async function refresh() {
 </script>
 
 <template>
-    <Head title="Moduli" />
+    <Head :title="tr('Modules')" />
 
     <div class="grid w-full min-w-0 grid-cols-1 gap-6" :aria-busy="refreshing">
         <PageHeader
-            title="Moduli"
-            description="Funzionalità aggiuntive del negozio: installazione, attivazione e aggiornamenti."
+            :title="tr('Modules')"
+            :description="tr('Additional features of the store: installation, activation and updates.')"
         />
         <Alert v-if="refreshError" tone="error">{{ refreshError }}</Alert>
         <Alert v-if="inventory.registry === 'unconfigured'">
-            Per installare i moduli configura il registro sul server.
+            {{ tr('To install the modules configure the log on the server.') }}
         </Alert>
         <Alert v-else-if="inventory.registry === 'invalid'" tone="error">
-            Il registro dei moduli non è leggibile. Verifica la configurazione sul server.
+            {{ tr('The module log is not readable. Check the configuration on the server.') }}
         </Alert>
         <Alert v-if="inventory.readinessError" tone="error">
-            La configurazione di disponibilità è illeggibile. I moduli abilitati sono trattati come necessari.
+            {{ tr('The availability configuration is unreadable. The enabled modules are treated as necessary.') }}
         </Alert>
 
         <div
@@ -336,8 +340,11 @@ async function refresh() {
                         }}</strong>
                         · {{ actions[operation.proposal.action] }} · {{ phases[operation.phase] }}
                         <span v-if="operation.phase === 'failed' && inventory.job?.incompatible" class="block">
-                            Configuratore incompatibile. Verifica le versioni di API, interfaccia e schema prima di
-                            installare un altro pacchetto.</span
+                            {{
+                                tr(
+                                    'Incompatible Configurator. Check API versions, interface and schema before installing another package.',
+                                )
+                            }}</span
                         >
                     </p>
                 </div>
@@ -350,7 +357,7 @@ async function refresh() {
                     :disabled="uploading || submitting"
                     @click="chooseRetry"
                 >
-                    Riprova
+                    {{ tr('Retry') }}
                 </Button>
             </div>
             <ol v-if="pending" class="grid grid-cols-5 gap-1.5" aria-hidden="true">
@@ -372,16 +379,18 @@ async function refresh() {
             </ol>
         </div>
 
-        <Tabs v-model="section" label="Gestione moduli" :items="tabs">
+        <Tabs v-model="section" :label="tr('Module Management')" :items="tabs">
             <template #panel-modules>
                 <div class="grid gap-5">
                     <header class="flex flex-wrap items-end justify-between gap-3">
                         <div class="grid gap-0.5">
-                            <h2 class="text-base font-semibold text-zinc-950">Moduli del negozio</h2>
-                            <p class="text-sm text-zinc-600">Estensioni installate, stato e disponibilità.</p>
+                            <h2 class="text-base font-semibold text-zinc-950">{{ tr('Store Modules') }}</h2>
+                            <p class="text-sm text-zinc-600">
+                                {{ tr('Installed extensions, status and availability.') }}
+                            </p>
                         </div>
                         <Button size="sm" icon="refresh" variant="secondary" :disabled="refreshing" @click="refresh">{{
-                            refreshing ? 'Verifica in corso…' : 'Aggiorna stato'
+                            refreshing ? tr('Check in progress…') : tr('Refresh status')
                         }}</Button>
                     </header>
 
@@ -435,7 +444,7 @@ async function refresh() {
                                         v-if="module.pricing_engine"
                                         class="flex w-fit items-center gap-1.5 rounded-full bg-mare-500/10 px-2.5 py-1 text-xs font-medium text-mare-800"
                                     >
-                                        <Icon name="check" size="sm" />Motore attivo per preventivi e listini
+                                        <Icon name="check" size="sm" />{{ tr('Active motor for quotes and lists') }}
                                     </p>
                                     <ModuleMount
                                         v-if="module.extension"
@@ -509,7 +518,7 @@ async function refresh() {
                                         variant="secondary"
                                         icon="plus"
                                         @click="openPackages"
-                                        >Carica pacchetto</Button
+                                        >{{ tr('Loading package') }}</Button
                                     >
                                 </div>
                             </footer>
@@ -520,8 +529,12 @@ async function refresh() {
                         class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-dashed border-zinc-300 px-5 py-4"
                     >
                         <div class="grid gap-0.5">
-                            <h3 class="text-sm font-semibold text-zinc-900">Incluso in RetePromo Shop</h3>
-                            <p class="text-xs text-zinc-600">Funzioni di base sempre attive, senza moduli.</p>
+                            <h3 class="text-sm font-semibold text-zinc-900">
+                                {{ tr('Included in RetePromo Shop') }}
+                            </h3>
+                            <p class="text-xs text-zinc-600">
+                                {{ tr('Basic functions always active, without modules.') }}
+                            </p>
                         </div>
                         <ul class="flex flex-wrap gap-1.5 sm:ml-auto">
                             <li
@@ -536,11 +549,14 @@ async function refresh() {
                 </div>
             </template>
             <template #panel-install>
-                <Card title="Installa o aggiorna un modulo" icon="box">
+                <Card :title="tr('Install or update a form')" icon="box">
                     <template v-if="inventory.packages && !submission">
                         <p class="text-sm text-zinc-600">
-                            Carica un pacchetto firmato fino a 128 MB. Potrai verificare versione e firmatario prima di
-                            confermare.
+                            {{
+                                tr(
+                                    'Upload a package signed up to 128 MB. You can verify version and signatories before confirming.',
+                                )
+                            }}
                         </p>
                         <form
                             class="grid max-w-2xl min-w-0 grid-cols-1 gap-4"
@@ -550,7 +566,7 @@ async function refresh() {
                             <fieldset :disabled="uploading" class="min-w-0">
                                 <FormFile
                                     v-model="packageFile"
-                                    label="Pacchetto .rpmodule"
+                                    :label="tr('Package .rpmodule')"
                                     accept=".rpmodule"
                                     required
                                 />
@@ -561,19 +577,19 @@ async function refresh() {
                                 icon="check"
                                 class="w-fit"
                                 :disabled="!packageFile || uploading || submitting"
-                                >{{ uploading ? 'Verifica in corso…' : 'Verifica pacchetto' }}</Button
+                                >{{ uploading ? tr('Check in progress…') : tr('Check package') }}</Button
                             >
                         </form>
                     </template>
                     <Alert v-else-if="inventory.installation === 'cli'">
-                        L’installazione e l’aggiornamento dei moduli sono disponibili solo da terminale.
+                        {{ tr('The installation and updating of the modules are only available from terminal.') }}
                     </Alert>
-                    <Alert v-else tone="warning">Il caricamento dei pacchetti non è disponibile al momento.</Alert>
+                    <Alert v-else tone="warning">{{ tr('Packing is not available at the moment.') }}</Alert>
                     <Link
                         v-if="inventory.installation"
                         href="/admin/settings?section=modules"
                         class="mt-2 inline-flex w-fit items-center gap-2 text-sm font-semibold text-mare-800 hover:underline"
-                        ><Icon name="settings" size="md" />Modalità di installazione</Link
+                        ><Icon name="settings" size="md" />{{ tr('Installation mode') }}</Link
                     >
                 </Card>
             </template>
@@ -595,25 +611,28 @@ async function refresh() {
         >
             <div class="grid gap-4">
                 <h2 id="module-confirmation-title" class="text-lg font-semibold text-zinc-900">
-                    {{ selectedRetry ? 'Riprova' : actions[selected.action] }} · {{ moduleInfo(selected.id).name }}
+                    {{ selectedRetry ? tr('Retry') : actions[selected.action] }} · {{ moduleInfo(selected.id).name }}
                 </h2>
                 <Alert v-if="disablingConfigurator" tone="warning">
                     <p v-if="impactPending">
                         {{
                             refreshing
-                                ? 'Verifica dei carrelli in corso…'
-                                : 'Aggiorna lo stato per verificare i carrelli coinvolti.'
+                                ? tr('Checking carts in progress…')
+                                : tr('Update the status to check the trucks involved.')
                         }}
                     </p>
                     <template v-else-if="inventory.configuratorImpact">
                         <p class="font-semibold">
-                            Carrelli attivi coinvolti {{ inventory.configuratorImpact.carts }} · Configurazioni
+                            {{ tr('Active trolleys involved') }} {{ inventory.configuratorImpact.carts }}
+                            {{ tr('· Configurations') }}
                             {{ inventory.configuratorImpact.groups }}
                         </p>
                         <p>
-                            Le configurazioni e gli allegati resteranno salvati. Per completare l’acquisto occorrerà
-                            riattivare il configuratore e ricalcolare i prezzi oppure rimuovere le configurazioni dal
-                            carrello.
+                            {{
+                                tr(
+                                    'The configurations and attachments will remain saved. To complete the purchase, you will need to re-activate the configurator and recalculate the prices or remove the configurations from the shopping cart.',
+                                )
+                            }}
                         </p>
                     </template>
                 </Alert>
@@ -622,7 +641,7 @@ async function refresh() {
                     class="grid gap-3 rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700 ring-1 ring-zinc-200 ring-inset sm:grid-cols-2"
                 >
                     <div>
-                        <dt class="text-xs font-medium text-zinc-500">Versione</dt>
+                        <dt class="text-xs font-medium text-zinc-500">{{ tr('Version') }}</dt>
                         <dd>
                             <template v-if="packagePreview.current_version"
                                 >{{ packagePreview.current_version }} →
@@ -631,27 +650,32 @@ async function refresh() {
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-medium text-zinc-500">Piattaforma</dt>
+                        <dt class="text-xs font-medium text-zinc-500">{{ tr('Platform') }}</dt>
                         <dd>{{ packagePreview.platform }}</dd>
                     </div>
                     <div class="sm:col-span-2">
-                        <dt class="text-xs font-medium text-zinc-500">Impronta del firmatario autorizzato</dt>
+                        <dt class="text-xs font-medium text-zinc-500">
+                            {{ tr('Approval of the authorized signatory') }}
+                        </dt>
                         <dd class="font-mono text-xs break-all">{{ packagePreview.signer_sha256 }}</dd>
                     </div>
                 </dl>
                 <p v-if="selectedRetry" class="text-sm text-zinc-700">
-                    Il supervisore ricontrolla lo stato del modulo e usa il pacchetto già approvato, se previsto
-                    dall’operazione.
+                    {{
+                        tr(
+                            'The supervisor rechecks the form status and uses the package already approved, if provided by the operation.',
+                        )
+                    }}
                 </p>
-                <p class="text-sm text-zinc-700">L’operazione riavvia i servizi del negozio.</p>
+                <p class="text-sm text-zinc-700">{{ tr('The operation restarts the store’s services.') }}</p>
                 <p v-if="selected.action === 'remove'" class="text-sm text-zinc-700">
-                    Rimuove il modulo dal registro. I dati del negozio vengono conservati.
+                    {{ tr('Removes the form from the register. Store data is stored.') }}
                 </p>
                 <form class="grid max-w-md gap-4" @submit.prevent="submit">
                     <ModelInput
                         id="module-owner-password"
                         autofocus
-                        label="Conferma con la tua password"
+                        :label="tr('Confirm with your password')"
                         :error="error"
                         v-model="password"
                         type="password"
@@ -660,11 +684,11 @@ async function refresh() {
                     />
                     <div class="flex flex-wrap gap-2">
                         <Button type="submit" :disabled="submitting || impactPending">
-                            {{ selectedRetry ? 'Conferma tentativo' : actions[selected.action] }}
+                            {{ selectedRetry ? tr('Confirmed attempt') : actions[selected.action] }}
                         </Button>
-                        <Button type="button" variant="secondary" :disabled="submitting" @click="cancel"
-                            >Annulla</Button
-                        >
+                        <Button type="button" variant="secondary" :disabled="submitting" @click="cancel">{{
+                            tr('Cancel')
+                        }}</Button>
                     </div>
                 </form>
             </div>

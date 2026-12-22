@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -98,13 +99,13 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 	catalog.CheckText(&invalid, "name_it", input.NameIT, 120, true, false)
 	catalog.CheckText(&invalid, "name_en", input.NameEN, 120, true, false)
 	if checkout.PaymentLabel(input.NameIT, input.NameEN) {
-		invalid.Add("name_it", "Pagato è riservato allo stato di pagamento.")
+		invalid.Add("name_it", lang.Get(r, "Paid is reserved for payment."))
 	}
 	if !checkout.ValidStatusColor(input.Color) {
-		invalid.Add("color", "Usa un colore esadecimale a sei cifre.")
+		invalid.Add("color", lang.Get(r, "Use a six-digit hexadecimal color."))
 	}
 	if input.SortOrder < 0 || input.SortOrder > 9999 {
-		invalid.Add("sort_order", "Inserisci una posizione da 0 a 9999.")
+		invalid.Add("sort_order", lang.Get(r, "Enter a position from 0 to 9999."))
 	}
 	catalog.CheckText(&invalid, "description", input.Description, 500, false, true)
 	catalog.CheckText(&invalid, "icon", input.Icon, 12, false, false)
@@ -115,7 +116,7 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 		catalog.CheckText(&invalid, key, value, 3000, false, true)
 	}
 	if input.Hidden && input.Notify || (input.Disabled || input.Production) && input.IsDefault {
-		invalid.Add("options", "Uno stato interno non può inviare email e uno stato disattivato o di produzione non può essere predefinito.")
+		invalid.Add("options", lang.Get(r, "An internal state cannot send emails and a deactivated or production status cannot be defaulted."))
 	}
 	if len(invalid) > 0 {
 		return 0, &web.InputError{Fields: invalid}
@@ -153,7 +154,7 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 				return 0, err
 			}
 			if count >= 1000 {
-				return 0, catalog.Invalid("name_it", "È stato raggiunto il limite di 1000 stati ordine.")
+				return 0, catalog.Invalid("name_it", lang.Get(r, "It has been reached the limit of 1000 states order."))
 			}
 			return checkout.OrderStatuses.InsertGetID(ctx, values)
 		}
@@ -166,7 +167,7 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 				values["lock_edits"] = true
 			}
 			if current.Role != checkout.StatusCustom && (input.Disabled || input.Hidden || input.Production || !current.Manual() && (input.IsDefault || input.Notify && current.Role != checkout.StatusCompleted)) {
-				return 0, catalog.Invalid("options", "Questa opzione non è disponibile per lo stato di sistema.")
+				return 0, catalog.Invalid("options", lang.Get(r, "This option is not available for system status."))
 			}
 			if input.Disabled || input.Production {
 				used, err := checkout.Methods.WhereEq("initial_status_id", id).Exists(ctx)
@@ -174,7 +175,7 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 					return 0, err
 				}
 				if used {
-					return 0, catalog.Invalid("options", "Cambia prima lo stato iniziale del metodo di pagamento.")
+					return 0, catalog.Invalid("options", lang.Get(r, "Change the initial status of the payment method first."))
 				}
 			}
 		}
@@ -184,16 +185,16 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 	})
 	switch catalog.Constraint(err) {
 	case "shop_order_status_name_it":
-		err = catalog.Invalid("name_it", "Esiste già uno stato con questo nome italiano.")
+		err = catalog.Invalid("name_it", lang.Get(r, "There is already a state with this Italian name."))
 	case "shop_order_status_name_en":
-		err = catalog.Invalid("name_en", "Esiste già uno stato con questo nome inglese.")
+		err = catalog.Invalid("name_en", lang.Get(r, "There is already a state with this English name."))
 	}
 	return savedID, err
 }
 
 func destroy(r *web.Request, id int64, input deleteInput, native bool) error {
 	if !input.Confirm {
-		return catalog.Invalid("confirm", "Conferma l’eliminazione dello stato.")
+		return catalog.Invalid("confirm", lang.Get(r, "Confirm deletion of the state."))
 	}
 	err := operationlog.Transaction(r, func(ctx context.Context) error {
 		if err := lockConfiguration(ctx, models.CurrentUser(r), input.PaymentRevision, native); err != nil {
@@ -210,7 +211,7 @@ func destroy(r *web.Request, id int64, input deleteInput, native bool) error {
 		return err
 	})
 	if db.FailureOf(err) == db.ForeignKeyViolation {
-		return catalog.Invalid("confirm", "Lo stato è usato da un metodo di pagamento o nello storico degli ordini.")
+		return catalog.Invalid("confirm", lang.Get(r, "The state is used by a payment method or in the order history."))
 	}
 	return err
 }
@@ -230,7 +231,7 @@ func lockConfiguration(ctx context.Context, user *models.User, revision *int64, 
 		return err
 	}
 	if revision == nil || *revision != revisions.Payment {
-		return catalog.Invalid("payment_revision", "Gli stati ordine o i metodi di pagamento sono cambiati. Riapri la scheda prima di salvare.")
+		return catalog.Invalid("payment_revision", lang.Get(ctx, "Order states or payment methods have changed. Open the card before saving."))
 	}
 	return nil
 }
@@ -241,7 +242,7 @@ func lockStatus(ctx context.Context, id int64, revision *int64) (checkout.OrderS
 		return status, err
 	}
 	if revision == nil || *revision != status.Revision {
-		return status, catalog.Invalid("revision", "Lo stato è cambiato. Riapri la scheda prima di salvare.")
+		return status, catalog.Invalid("revision", lang.Get(ctx, "The state has changed. Reopen the card before saving."))
 	}
 	return status, nil
 }
@@ -255,6 +256,6 @@ func saved(r *web.Request, err error) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Stati ordine aggiornati.")
+	inertia.Flash(r, "toast", lang.Get(r, "updated order states."))
 	return web.RedirectRoute("settings.order-statuses")
 }

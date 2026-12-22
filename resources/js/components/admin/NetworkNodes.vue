@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { shopCount } from '../../composables/networkNodes';
@@ -8,6 +11,8 @@ import NodeHistory from './NodeHistory.vue';
 import Card from '../Card.vue';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 export type NodeInfo = {
     backups: {
         domain: string;
@@ -158,23 +163,23 @@ function resourceMetrics({ resources, freeMiB }: NodeInfo) {
             label: 'CPU',
             percent: cpu,
             color: 'bg-sky-600',
-            detail: cpu == null ? 'Dato in attesa' : 'Utilizzo del processore',
+            detail: cpu == null ? tr('Waiting given') : tr('Using the processor'),
         },
         {
             label: 'RAM',
             percent: totalRAM ? (usedRAM / totalRAM) * 100 : null,
             color: 'bg-violet-600',
-            detail: totalRAM ? `${gib(usedRAM)} GiB in uso su ${gib(totalRAM)} GiB` : 'Non disponibile',
+            detail: totalRAM ? `${gib(usedRAM)} GiB in uso su ${gib(totalRAM)} GiB` : tr('Unavailable'),
         },
         {
-            label: 'Disco',
+            label: tr('Disk'),
             percent: diskMiB ? ((diskMiB - freeMiB) / diskMiB) * 100 : null,
             color: 'bg-emerald-600',
             detail: diskMiB
                 ? `${gib(freeMiB)} GiB liberi su ${gib(diskMiB)} GiB`
                 : freeMiB
                   ? `${gib(freeMiB)} GiB liberi`
-                  : 'Non disponibile',
+                  : tr('Unavailable'),
         },
     ];
 }
@@ -236,8 +241,8 @@ async function submit() {
                 return;
             }
             notice.value = approval.value
-                ? 'Richiesta inviata. Verifica la nuova versione prima di proseguire.'
-                : 'Nessuna versione approvabile.';
+                ? tr('Request sent. Check the new version before continuing.')
+                : tr('No approved version.');
         } else if (action.value === 'node')
             await jsonRequest('/admin/shops/nodes', 'put', {
                 ID: d.source,
@@ -268,7 +273,7 @@ async function submit() {
         action.value = undefined;
         refresh();
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Operazione non confermata.';
+        error.value = e instanceof Error ? e.message : tr('Unconfirmed operation.');
         logLine('error', (d.domain || d.source) + ': ' + error.value);
     } finally {
         saving.value = false;
@@ -277,10 +282,10 @@ async function submit() {
 }
 </script>
 <template>
-    <Card title="Nodi e trasferimenti" icon="layers" class="text-sm">
+    <Card :title="tr('Nodes and transfers')" icon="layers" class="text-sm">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <p>{{ nodes.length }} nodi · Canoni registrati {{ euro(total) }}/mese</p>
-            <span v-if="tracking" role="status">Aggiornamento automatico ogni 2 secondi</span>
+            <p>{{ nodes.length }} {{ tr('nodes · Registered fees') }} {{ euro(total) }}{{ tr('/month') }}</p>
+            <span v-if="tracking" role="status">{{ tr('Automatic update every 2 seconds') }}</span>
             <Button
                 v-if="fleet"
                 variant="secondary"
@@ -292,19 +297,20 @@ async function submit() {
                     password = '';
                     error = '';
                 "
-                >Verifica assegnazione</Button
+                >{{ tr('Check assignment') }}</Button
             >
-            <Button variant="secondary" size="sm" :disabled="refreshing" @click="refresh()">Aggiorna</Button>
+            <Button variant="secondary" size="sm" :disabled="refreshing" @click="refresh()">{{ tr('Update') }}</Button>
         </div>
         <div v-if="proposal && !blocked" class="my-3 rounded bg-sky-50 p-3">
-            <strong>Redistribuzione suggerita · {{ proposal.reason }}</strong>
+            <strong>{{ tr('Suggested redistribution ·') }} {{ proposal.reason }}</strong>
             <p class="my-2">
-                {{ proposal.domain }} · {{ proposal.source }} → {{ proposal.target }} · circa {{ proposal.sizeMiB }} MiB
+                {{ proposal.domain }} · {{ proposal.source }} → {{ proposal.target }} {{ tr('· about') }}
+                {{ proposal.sizeMiB }} MiB
             </p>
-            <Button size="sm" variant="secondary" :disabled="saving || !!action" @click="prepare"
-                >Prepara trasferimento</Button
-            >
-            <p class="mt-1 text-xs">L’avvio richiede la conferma del proprietario.</p>
+            <Button size="sm" variant="secondary" :disabled="saving || !!action" @click="prepare">{{
+                tr('Pre-transfer')
+            }}</Button>
+            <p class="mt-1 text-xs">{{ tr('The start requires the owner’s confirmation.') }}</p>
         </div>
         <p v-else-if="recommendation" class="my-2 text-xs">{{ recommendation }}</p>
         <p role="status" v-if="notice">{{ notice }}</p>
@@ -321,14 +327,20 @@ async function submit() {
                               : 'bg-amber-50 text-amber-800'
                     "
                     >{{
-                        !node.online ? 'Irraggiungibile' : node.status === 'active' ? 'Operativo' : 'In svuotamento'
+                        !node.online
+                            ? tr('Unreachable')
+                            : node.status === 'active'
+                              ? tr('Operational')
+                              : tr('In emptiness')
                     }}</span
                 >
                 <span>{{ shopCount(node.shops) }} {{ node.maxShops ? 'su ' + node.maxShops : '' }}</span>
                 <span>Budget PostgreSQL {{ node.budget || 'disattivato' }}</span>
-                <span>{{ node.release }}</span><span>{{ euro(node.monthlyCents) }}/mese</span>
+                <span>{{ node.release }}</span><span>{{ euro(node.monthlyCents) }}{{ tr('/month') }}</span>
                 <div v-if="fleet" class="flex flex-wrap gap-2 lg:ml-auto">
-                    <Button size="sm" variant="secondary" :disabled="saving" @click="edit(node)">Impostazioni</Button
+                    <Button size="sm" variant="secondary" :disabled="saving" @click="edit(node)">{{
+                        tr('Settings')
+                    }}</Button
                     ><Button
                         v-if="node.id !== 'local'"
                         size="sm"
@@ -340,12 +352,12 @@ async function submit() {
                             approval = undefined;
                             notice = '';
                         "
-                        >Aggiornamenti</Button
+                        >{{ tr('Updates') }}</Button
                     >
                 </div>
             </div>
             <Alert v-if="node.alerts.length" tone="warning" class="mt-2">
-                <strong>Avvisi attivi · {{ node.name }}</strong> · {{ node.alerts.join(' · ') }}
+                <strong>{{ tr('Active notices ·') }} {{ node.name }}</strong> · {{ node.alerts.join(' · ') }}
             </Alert>
             <dl
                 v-if="node.online"
@@ -362,7 +374,7 @@ async function submit() {
                     >
                         {{ metric.label }}
                         <span class="text-base"
-                            ><span class="sr-only">Utilizzo </span
+                            ><span class="sr-only">{{ tr('Usage') }} </span
                             >{{ metric.percent == null ? '—' : decimal.format(metric.percent) + '%' }}</span
                         >
                     </dt>
@@ -379,10 +391,10 @@ async function submit() {
                     </dd>
                 </div>
             </dl>
-            <p v-else class="mt-2 text-xs">Misure non aggiornate</p>
+            <p v-else class="mt-2 text-xs">{{ tr('Measures not updated') }}</p>
             <NodeHistory :node="node.id" />
             <details v-if="fleet && node.shops" class="mt-2">
-                <summary class="cursor-pointer">Domini sul nodo</summary>
+                <summary class="cursor-pointer">{{ tr('Domains on the knot') }}</summary>
                 <div
                     v-for="domain in node.id === 'local' ? local : node.domains"
                     :key="domain"
@@ -396,12 +408,12 @@ async function submit() {
                             saving || !node.online || moves.some((m) => m.domain === domain && m.step !== 'done')
                         "
                         @click="edit(node, domain)"
-                        >Trasferisci</Button
+                        >{{ tr('Transfers') }}</Button
                     >
                 </div>
             </details>
         </div>
-        <h3 v-if="shownMoves.length" class="mt-4 mb-2 font-semibold text-zinc-900">Trasferimenti</h3>
+        <h3 v-if="shownMoves.length" class="mt-4 mb-2 font-semibold text-zinc-900">{{ tr('Transfers [2]') }}</h3>
         <div
             v-for="move in shownMoves"
             :key="move.id"
@@ -410,11 +422,15 @@ async function submit() {
             <strong class="wrap-anywhere">{{ move.domain }}</strong
             ><span
                 >{{ move.source }} → {{ move.target }} ·
-                {{ move.cancelled ? (move.step === 'done' ? 'Annullato' : 'Annullamento') : labels[move.step] }}
-                {{ move.paused ? '· Sospeso' : '' }}</span
+                {{ move.cancelled ? (move.step === 'done' ? tr('Cancelled') : tr('Cancellation')) : labels[move.step] }}
+                {{ move.paused ? tr('· Suspended') : '' }}</span
             >
             <span v-if="move.cleanupPending" class="text-sm text-amber-800">
-                Origine riattivata · Pulizia della destinazione in attesa. Il centrale riproverà automaticamente.
+                {{
+                    tr(
+                        'Reactivated origin · Cleaning of the expected destination. The central panel will automatically try again.',
+                    )
+                }}
             </span>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-600 tabular-nums">
                 <template v-if="!move.cancelled && steps.includes(move.step)">
@@ -424,14 +440,14 @@ async function submit() {
                         :max="steps.length - 1"
                         :value="steps.indexOf(move.step)"
                     />
-                    <span>{{ steps.indexOf(move.step) }}/{{ steps.length - 1 }} fasi concluse</span>
+                    <span>{{ steps.indexOf(move.step) }}/{{ steps.length - 1 }} {{ tr('phases completed') }}</span>
                 </template>
-                <span>Durata {{ decimal.format(move.elapsedMs / 1000) }} s</span>
+                <span>{{ tr('Duration') }} {{ decimal.format(move.elapsedMs / 1000) }} s</span>
                 <span v-if="move.archiveBytes" :title="move.archiveBytes + ' byte'"
-                    >Archivio {{ decimal.format(move.archiveBytes / 1048576) }} MiB</span
+                    >{{ tr('Archive') }} {{ decimal.format(move.archiveBytes / 1048576) }} MiB</span
                 >
-                <span v-else-if="move.estimateMiB">Stima origine {{ move.estimateMiB }} MiB</span>
-                <span v-else>Dimensione non disponibile</span>
+                <span v-else-if="move.estimateMiB">{{ tr('Estimated origin') }} {{ move.estimateMiB }} MiB</span>
+                <span v-else>{{ tr('Size not available') }}</span>
             </div>
             <Button
                 v-if="move.paused && !move.cancelled"
@@ -444,7 +460,7 @@ async function submit() {
                     draft.domain = move.domain;
                     error = '';
                 "
-                >Riprendi</Button
+                >{{ tr('Resume') }}</Button
             >
             <Button
                 v-if="move.paused && ['check', 'freeze', 'copy', 'seal'].includes(move.step)"
@@ -458,49 +474,58 @@ async function submit() {
                     draft.domain = move.domain;
                     error = '';
                 "
-                >{{ move.cancelled ? 'Riprendi annullamento' : 'Annulla trasferimento' }}</Button
+                >{{ move.cancelled ? tr('Resume cancellation') : tr('Cancel transfer') }}</Button
             >
         </div>
         <form v-if="action" ref="editor" class="grid gap-3 rounded-lg bg-zinc-50 p-4" @submit.prevent="submit">
             <strong>{{
                 action === 'update'
-                    ? (approval ? 'Approva ' + approval.version + ' su ' : 'Controlla aggiornamenti su ') + draft.source
+                    ? (approval ? 'Approva ' + approval.version + ' su ' : tr('Check updates on ')) + draft.source
                     : action === 'node'
                       ? 'Impostazioni di ' + draft.source
                       : action === 'placement'
-                        ? 'Verifica assegnazione del dominio'
+                        ? tr('Check domain assignment')
                         : action === 'cancel'
                           ? 'Annulla il trasferimento di ' + draft.domain
-                          : (action === 'resume' ? 'Riprendi il trasferimento di ' : 'Trasferisci ') + draft.domain
+                          : (action === 'resume' ? tr('Resume transfer ') : tr('Transfers ')) + draft.domain
             }}</strong>
             <p v-if="action === 'update'" class="break-all">{{ approval?.digest }}</p>
             <template v-else-if="action === 'placement'"
                 ><label
-                    >Dominio del negozio<input
+                    >{{ tr('Store domain')
+                    }}<input
                         v-model.trim="draft.domain"
                         required
                         maxlength="253"
-                        placeholder="negozio.esempio.it"
+                        :placeholder="tr('shop.example.it')"
                         class="form-field"
                 /></label>
                 <p>
-                    Se il negozio è attivo sul nodo assegnato, il centrale ripristina il collegamento. Se tutti i nodi
-                    confermano che è assente, libera il dominio.
+                    {{
+                        tr(
+                            'If the store is active on the assigned node, the central restores the connection. If all nodes confirm that it is absent, frees the domain.',
+                        )
+                    }}
                 </p></template
             >
             <p v-else-if="action === 'cancel'">
-                Prima dell’esclusione definitiva, il centrale riattiva l’origine e rimuove la copia provvisoria appena
-                possibile. Dopo l’esclusione puoi solo completare il trasferimento.
+                {{
+                    tr(
+                        'Before the definitive exclusion, the central reactivates the origin and removes the temporary copy as soon as possible. After exclusion, you can only complete the transfer.',
+                    )
+                }}
             </p>
             <template v-else-if="action === 'node'">
                 <label
-                    >Stato<select v-model="draft.status" class="form-field">
-                        <option value="active">Operativo</option>
-                        <option value="draining">In svuotamento</option>
+                    >{{ tr('Status')
+                    }}<select v-model="draft.status" class="form-field">
+                        <option value="active">{{ tr('Operational') }}</option>
+                        <option value="draining">{{ tr('In emptiness') }}</option>
                     </select></label
                 >
                 <label
-                    >Canone mensile in centesimi<input
+                    >{{ tr('Monthly fee in cents')
+                    }}<input
                         v-model.number="draft.cents"
                         class="form-field"
                         type="number"
@@ -511,12 +536,16 @@ async function submit() {
             </template>
             <template v-else>
                 <p>
-                    Il negozio resterà fermo durante la copia. Verifica prima pagamenti, importazioni e code. Dopo la
-                    conferma della copia, l’origine resterà disattivata.
+                    {{
+                        tr(
+                            'The store will remain still during the copy. Check first payments, imports and queues. After confirming the copy, the origin will remain deactivated.',
+                        )
+                    }}
                 </p>
                 <label v-if="action === 'move'"
-                    >Destinazione<select v-model="draft.target" required class="form-field">
-                        <option value="">Scegli un VPS</option>
+                    >{{ tr('Destination')
+                    }}<select v-model="draft.target" required class="form-field">
+                        <option value="">{{ tr('Choose a VPS') }}</option>
                         <option
                             v-for="n in nodes.filter((n) => n.id !== draft.source && n.online && n.status === 'active')"
                             :key="n.id"
@@ -528,12 +557,8 @@ async function submit() {
                 >
             </template>
             <label
-                >Password del proprietario<input
-                    v-model="password"
-                    class="form-field"
-                    type="password"
-                    autocomplete="current-password"
-                    required
+                >{{ tr("Owner's password")
+                }}<input v-model="password" class="form-field" type="password" autocomplete="current-password" required
             /></label>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div class="flex gap-2">
@@ -541,15 +566,15 @@ async function submit() {
                     {{
                         action === 'update'
                             ? approval
-                                ? 'Approva aggiornamento'
-                                : 'Controlla'
+                                ? tr('Approval update')
+                                : tr('Check')
                             : action === 'node'
-                              ? 'Salva'
+                              ? tr('Save')
                               : action === 'placement'
-                                ? 'Verifica e correggi'
+                                ? tr('Verification and correction')
                                 : action === 'cancel'
-                                  ? 'Conferma annullamento'
-                                  : 'Conferma trasferimento'
+                                  ? tr('Cancellation Confirmation')
+                                  : tr('Transfer confirmation')
                     }}</button
                 ><Button
                     variant="secondary"
@@ -558,7 +583,7 @@ async function submit() {
                         action = undefined;
                         password = '';
                     "
-                    >Annulla</Button
+                    >{{ tr('Cancel') }}</Button
                 >
             </div>
         </form>

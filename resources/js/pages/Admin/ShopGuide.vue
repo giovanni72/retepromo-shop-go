@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Head } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import Icon from '../../components/Icon.vue';
 import { chapters } from './shopGuide';
 
+const tr = useInterfaceLanguage(messagesIT);
 const query = ref('');
 const active = ref('');
 const expanded = ref<string[]>([]);
@@ -49,23 +53,23 @@ onMounted(() => {
 onUnmounted(() => window.removeEventListener('hashchange', jump));
 </script>
 <template>
-    <Head title="Guida SaaS · Gestione negozi" />
+    <Head :title="tr('SaaS Guide · Store management')" />
     <main class="min-h-screen bg-[#f6f7f5] pb-24 text-zinc-900">
         <header class="bg-[#103c40] text-white">
             <div class="mx-auto max-w-6xl px-5 py-9 sm:px-10 sm:py-12">
                 <div class="flex items-center gap-2 text-xs font-semibold tracking-widest text-teal-200 uppercase">
-                    <Icon name="book-open" /> RetePromo · Manuale operativo
+                    <Icon name="book-open" /> {{ tr('RetePromo · Operating Manual') }}
                 </div>
-                <h1 class="mt-5 text-4xl font-semibold tracking-tight sm:text-5xl">Guida SaaS</h1>
-                <p class="mt-3 text-teal-50">Gestione dei negozi, dei nodi e dell’infrastruttura</p>
+                <h1 class="mt-5 text-4xl font-semibold tracking-tight sm:text-5xl">{{ tr('SaaS Guide') }}</h1>
+                <p class="mt-3 text-teal-50">{{ tr('Management of shops, nodes and infrastructure') }}</p>
                 <div
                     class="mt-7 flex max-w-2xl items-center gap-3 rounded-xl bg-white px-4 text-zinc-800 focus-within:ring-4 focus-within:ring-teal-300"
                 >
                     <Icon name="search" /><input
                         v-model="query"
                         type="search"
-                        aria-label="Cerca nella guida"
-                        placeholder="Cerca una procedura, un comando o un errore…"
+                        :aria-label="tr('Search the guide')"
+                        :placeholder="tr('Search for a procedure, command or error…')"
                         class="min-w-0 flex-1 bg-transparent py-4 outline-none"
                     />
                 </div>
@@ -89,8 +93,10 @@ onUnmounted(() => window.removeEventListener('hashchange', jump));
         <div
             class="mx-auto grid max-w-6xl items-start gap-8 px-5 pt-9 sm:px-10 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-14"
         >
-            <nav aria-label="Indice dei capitoli" class="lg:sticky lg:top-6">
-                <h2 class="mb-3 text-xs font-bold tracking-widest text-zinc-500 uppercase">Indice dei capitoli</h2>
+            <nav :aria-label="tr('Index of chapters')" class="lg:sticky lg:top-6">
+                <h2 class="mb-3 text-xs font-bold tracking-widest text-zinc-500 uppercase">
+                    {{ tr('Index of chapters') }}
+                </h2>
                 <a
                     v-for="(chapter, i) in chapters"
                     :key="chapter.id"
@@ -100,14 +106,14 @@ onUnmounted(() => window.removeEventListener('hashchange', jump));
                     @click.prevent="navigate(chapter.id)"
                     ><span class="font-mono text-teal-700">0{{ i + 1 }}</span>{{ chapter.title }}</a
                 >
-                <a href="#" class="mt-4 block border-t border-zinc-200 pt-4 text-sm text-teal-800"
-                    >↑ Torna alla ricerca</a
-                >
+                <a href="#" class="mt-4 block border-t border-zinc-200 pt-4 text-sm text-teal-800">{{
+                    tr('↑ Back to search')
+                }}</a>
             </nav>
             <div class="min-w-0">
                 <div class="mb-6 flex items-center justify-between gap-2 text-sm">
                     <span role="status" class="text-zinc-600"
-                        >{{ results.length }} capitoli · {{ ids.length }}
+                        >{{ results.length }} {{ tr('Chapters ·') }} {{ ids.length }}
                         {{ ids.length === 1 ? 'argomento' : 'argomenti' }}</span
                     >
                     <button
@@ -115,12 +121,14 @@ onUnmounted(() => window.removeEventListener('hashchange', jump));
                         class="cursor-pointer font-semibold text-teal-800 hover:underline"
                         @click="expanded = allOpen ? [] : ids"
                     >
-                        {{ allOpen ? 'Chiudi tutto' : 'Espandi tutto' }}
+                        {{ allOpen ? tr('Close it all') : tr('Expand everything') }}
                     </button>
                 </div>
                 <div v-if="!ids.length" class="rounded-xl bg-white p-6">
-                    Nessun risultato. Prova con meno parole.
-                    <button class="cursor-pointer text-teal-800 underline" @click="query = ''">Azzera ricerca</button>
+                    {{ tr('No results. Try less words.') }}
+                    <button class="cursor-pointer text-teal-800 underline" @click="query = ''">
+                        {{ tr('Azzera research') }}
+                    </button>
                 </div>
                 <section
                     v-for="chapter in results"
@@ -176,7 +184,7 @@ onUnmounted(() => window.removeEventListener('hashchange', jump));
                                     :href="'#' + topic.id"
                                     class="mt-5 inline-block text-sm font-medium text-teal-800 underline underline-offset-4"
                                     @click.prevent="navigate(topic.id)"
-                                    >Link diretto all’argomento</a
+                                    >{{ tr('Direct links to the topic') }}</a
                                 >
                             </div>
                         </article>

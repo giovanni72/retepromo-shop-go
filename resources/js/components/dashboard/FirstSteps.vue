@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
@@ -8,6 +11,8 @@ import ButtonLink from '../ButtonLink.vue';
 import Icon from '../Icon.vue';
 
 import { setupSteps, type SetupProgress } from '../../composables/firstSteps';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ progress: SetupProgress }>();
 const page = usePage();
 const state = computed(() => page.props.firstSteps!);
@@ -31,7 +36,7 @@ async function update(action: string) {
             },
         });
     } catch {
-        error.value = 'Salvataggio non riuscito. Riprova tra poco.';
+        error.value = tr('Rescue failed, try again soon.');
         busy.value = false;
     }
 }
@@ -45,19 +50,19 @@ async function update(action: string) {
         <div class="grid gap-4 bg-linear-to-r from-mare-500/10 to-white p-5 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 id="first-steps-title" class="text-lg font-semibold text-zinc-900">Primi passi</h2>
+                    <h2 id="first-steps-title" class="text-lg font-semibold text-zinc-900">{{ tr('First steps') }}</h2>
                     <p class="text-zinc-600">
-                        {{ next ? 'Completa la configurazione del negozio.' : 'Hai completato tutti i passaggi.' }}
+                        {{ next ? tr('Complete the store configuration.') : tr('You have completed all the steps.') }}
                     </p>
                 </div>
-                <ButtonLink v-if="next?.href" :href="next.href" icon="arrow-right" size="sm"
-                    >Continua la configurazione</ButtonLink
-                >
+                <ButtonLink v-if="next?.href" :href="next.href" icon="arrow-right" size="sm">{{
+                    tr('Continue setup')
+                }}</ButtonLink>
             </div>
             <div class="flex items-center gap-4">
                 <div
                     role="progressbar"
-                    aria-label="Configurazione negozio"
+                    :aria-label="tr('Configuration store')"
                     :aria-valuenow="done"
                     :aria-valuemax="steps.length"
                     class="h-2 grow overflow-hidden rounded-full bg-zinc-200"
@@ -68,7 +73,7 @@ async function update(action: string) {
                     ></div>
                 </div>
                 <span class="font-semibold whitespace-nowrap text-mare-800 tabular-nums"
-                    >{{ done }} di {{ steps.length }} ·
+                    >{{ done }} {{ tr('of [2]') }} {{ steps.length }} ·
                     {{ ((done / steps.length) * 100).toLocaleString('it-IT') }}%</span
                 >
             </div>
@@ -82,9 +87,11 @@ async function update(action: string) {
                         ><Icon v-if="step.done" name="check" size="sm"
                     /></span>
                     <div>
-                        <span class="sr-only">{{ step.done ? 'Completato' : 'Da completare' }}</span>
+                        <span class="sr-only">{{ step.done ? tr('Completed') : tr('Incomplete') }}</span>
                         <span class="font-medium text-zinc-900">{{ step.label }}</span>
-                        <span v-if="step.action === 'restore-logo'" class="ml-2 text-xs text-zinc-500">Saltato</span>
+                        <span v-if="step.action === 'restore-logo'" class="ml-2 text-xs text-zinc-500">{{
+                            tr('Skipped')
+                        }}</span>
                         <p v-if="!step.done" class="mt-0.5 text-xs break-words text-zinc-600">{{ step.hint }}</p>
                     </div>
                 </div>
@@ -98,24 +105,30 @@ async function update(action: string) {
                         >{{ step.button }}</Button
                     >
                     <Link v-if="step.href" :href="step.href" class="font-semibold text-mare-800 hover:underline"
-                        >{{ step.done ? 'Modifica' : (step.linkLabel ?? 'Configura')
+                        >{{ step.done ? tr('Edit') : (step.linkLabel ?? 'Configura')
                         }}<span class="sr-only"> {{ step.label }}</span></Link
                     >
                 </div>
             </li>
         </ol>
         <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 px-5 py-3 sm:px-6">
-            <span v-if="state.operator" class="text-xs text-zinc-600">I progressi sono condivisi con il cliente.</span>
-            <span v-else class="text-xs text-zinc-600">Riapri l’elenco da Impostazioni negozio → Primi passi.</span>
+            <span v-if="state.operator" class="text-xs text-zinc-600">{{
+                tr('Progress is shared with the customer.')
+            }}</span>
+            <span v-else class="text-xs text-zinc-600">{{
+                tr('Open the list from Store Settings → First Steps.')
+            }}</span>
             <Button
                 v-if="next && !state.operator"
                 size="sm"
                 variant="text"
                 :disabled="busy"
                 @click="update(state.hidden ? 'show' : 'hide')"
-                >{{ state.hidden ? 'Mostra nella dashboard' : 'Nascondi suggerimenti' }}</Button
+                >{{ state.hidden ? tr('Show in the dashboard') : tr('Hide tips') }}</Button
             >
-            <ButtonLink v-else-if="!state.operator" href="/admin" size="sm" variant="text">Chiudi</ButtonLink>
+            <ButtonLink v-else-if="!state.operator" href="/admin" size="sm" variant="text">{{
+                tr('Close')
+            }}</ButtonLink>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
         </footer>
     </section>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -11,6 +14,7 @@ import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import { minorMoney, type Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Coupon = {
     id: number;
     code: string;
@@ -32,9 +36,9 @@ const props = defineProps<{
 const path = '/admin/settings/coupons';
 const status = ref(props.filters.status);
 const statuses = [
-    { value: '', label: 'Tutti' },
-    { value: 'active', label: 'Attivi' },
-    { value: 'inactive', label: 'Disattivati' },
+    { value: '', label: tr('All') },
+    { value: 'active', label: tr('Active [2]') },
+    { value: 'inactive', label: tr('Inactive [2]') },
 ];
 const percent = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
 const valueLabel = (coupon: Coupon) =>
@@ -43,34 +47,35 @@ const dateLabel = (date: string) => date.split('-').reverse().join('/');
 </script>
 
 <template>
-    <Head title="Coupon" />
-    <PageHeader title="Coupon" description="Codici sconto utilizzabili dai clienti al checkout.">
+    <Head :title="tr('Coupons')" />
+    <PageHeader :title="tr('Coupons')" :description="tr('Discount codes that can be used by customers at checkout.')">
         <template #actions>
-            <ButtonLink v-if="canWrite" :href="path + '/new' + suffix" icon="plus">Nuovo coupon</ButtonLink>
+            <ButtonLink v-if="canWrite" :href="path + '/new' + suffix" icon="plus">{{ tr('New coupon') }}</ButtonLink>
         </template>
     </PageHeader>
     <Card>
         <form method="get" :action="path" class="flex flex-wrap items-end gap-3">
-            <FormInput id="coupon-search" name="q" label="Cerca per codice" maxlength="40" :value="filters.q" />
-            <FormSelect id="coupon-status" v-model="status" name="status" label="Stato" :options="statuses" />
-            <Button type="submit">Filtra</Button>
+            <FormInput id="coupon-search" name="q" :label="tr('Search by code')" maxlength="40" :value="filters.q" />
+            <FormSelect id="coupon-status" v-model="status" name="status" :label="tr('Status')" :options="statuses" />
+            <Button type="submit">{{ tr('Filter') }}</Button>
             <Link v-if="suffix" :href="path" class="self-end pb-3 text-sm font-medium text-mare-800 hover:underline">
-                Azzera filtri
+                {{ tr('Clear filters') }}
             </Link>
         </form>
-        <p v-if="!coupons.data.length" class="text-sm text-zinc-600">Nessun coupon trovato.</p>
+        <p v-if="!coupons.data.length" class="text-sm text-zinc-600">{{ tr('No coupons found.') }}</p>
         <ul v-else class="divide-y divide-zinc-100">
             <li v-for="item in coupons.data" :key="item.id" class="grid gap-1 py-3 text-sm">
                 <Link :href="path + '/' + item.id + suffix" class="w-fit font-semibold text-mare-800 hover:underline">{{
                     item.code
                 }}</Link>
-                <p class="text-zinc-700">{{ valueLabel(item) }} · {{ item.active ? 'Attivo' : 'Disattivato' }}</p>
+                <p class="text-zinc-700">{{ valueLabel(item) }} · {{ item.active ? tr('Active') : tr('Inactive') }}</p>
                 <p class="text-zinc-600">
-                    Utilizzi {{ item.uses }}<span v-if="item.usage_limit !== null"> / {{ item.usage_limit }}</span>
-                    <template v-if="item.expires_on"> · Scadenza {{ dateLabel(item.expires_on) }}</template>
+                    {{ tr('Uses') }} {{ item.uses
+                    }}<span v-if="item.usage_limit !== null"> / {{ item.usage_limit }}</span>
+                    <template v-if="item.expires_on"> {{ tr('· Deadline') }} {{ dateLabel(item.expires_on) }}</template>
                 </p>
             </li>
         </ul>
-        <CatalogPager :page="coupons" label="Pagine coupon" />
+        <CatalogPager :page="coupons" :label="tr('Pages coupon')" />
     </Card>
 </template>

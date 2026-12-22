@@ -3,6 +3,7 @@ package modulereadiness
 import (
 	"errors"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -32,10 +33,10 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if shopmodules.Capability(input.ID) == "" {
-		return web.Invalid("id", "Seleziona un modulo valido.")
+		return web.Invalid("id", lang.Get(r, "Select a valid module."))
 	}
 	if !input.ModuleReadinessChange.Valid() {
-		return web.Invalid("required", "Ricarica la pagina e seleziona la disponibilità del modulo.")
+		return web.Invalid("required", lang.Get(r, "Reload the page and select module availability."))
 	}
 	if err := adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
 		return web.Fail(err)
@@ -43,9 +44,9 @@ func Update(r *web.Request) *web.Response {
 	err = releaseagent.UpdateModuleReadiness(r, services.From(r).Updates.Socket, input.ModuleReadinessChange)
 	switch {
 	case errors.Is(err, releaseagent.ErrConflict):
-		return web.Invalid("required", "Il modulo è cambiato o c’è già un’operazione in corso. Aggiorna lo stato.")
+		return web.Invalid("required", lang.Get(r, "The module has changed or there is already an ongoing operation."))
 	case err != nil:
-		return web.Invalid("required", "La configurazione di disponibilità dei moduli non è disponibile.")
+		return web.Invalid("required", lang.Get(r, "Module availability configuration is not available."))
 	default:
 		if r.ExpectsJSON() {
 			return web.NoContent().WithHeader("Cache-Control", "no-store")

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { Store } from '../../composables/shopProvisioning';
 import { shopCount } from '../../composables/networkNodes';
@@ -7,6 +10,7 @@ import { mediaSize, spaceSummary, type Space } from '../dashboard/mediaSpace';
 import Button from '../Button.vue';
 import Icon from '../Icon.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ stores: Store[] }>();
 defineEmits<{ manage: [reference: string] }>();
 const samples = ref<Record<string, Space | null>>({});
@@ -93,52 +97,52 @@ watch(pages, (count) => {
         <header class="flex flex-wrap items-center justify-between gap-3 p-5">
             <div>
                 <h2 id="network-media-title" class="flex items-center gap-2 text-base font-semibold text-zinc-900">
-                    <Icon name="folder" class="text-mare-700" />Spazio media dei negozi locali
+                    <Icon name="folder" class="text-mare-700" />{{ tr('Average area of local shops') }}
                 </h2>
                 <p class="mt-1 text-xs text-zinc-600">
-                    Inclusi cestino e formati generati. Escluse le foto condivise del catalogo centrale.
+                    {{ tr('Including basket and generated formats. Excluding shared photos of the central catalog.') }}
                 </p>
             </div>
-            <Button icon="refresh" size="sm" variant="secondary" :disabled="loading" @click="load"
-                >Aggiorna consumi</Button
-            >
+            <Button icon="refresh" size="sm" variant="secondary" :disabled="loading" @click="load">{{
+                tr('Updated consumption')
+            }}</Button>
         </header>
         <div role="status" class="px-5 pb-5">
             <dl class="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-4">
                 <div class="rounded-lg bg-mare-500/10 px-4 py-3 text-mare-800">
-                    <dt class="text-xs font-medium tabular-nums">Spazio occupato</dt>
+                    <dt class="text-xs font-medium tabular-nums">{{ tr('Area occupied') }}</dt>
                     <dd class="mt-1 text-lg font-semibold">
                         {{ loading || missing === stores.length ? '—' : mediaSize(used) }}
                     </dd>
                     <dd class="text-xs">
                         {{ shopCount(stores.length) }} ·
-                        {{ loading ? 'Lettura in corso' : missing ? 'Totale parziale' : 'Totale locale' }}
+                        {{ loading ? tr('Reading in progress') : missing ? tr('Subtotal') : tr('Local total') }}
                     </dd>
                 </div>
                 <div
                     class="rounded-lg px-4 py-3"
                     :class="warning ? 'bg-amber-50 text-amber-900' : 'bg-zinc-50 text-zinc-700'"
                 >
-                    <dt class="text-xs font-medium tabular-nums">Quota quasi esaurita</dt>
+                    <dt class="text-xs font-medium tabular-nums">{{ tr('Almost exhausted quota') }}</dt>
                     <dd class="mt-1 text-lg font-semibold">{{ warning }}</dd>
-                    <dd class="text-xs">Dal 90% al 99%</dd>
+                    <dd class="text-xs">{{ tr('From 90% to 99%') }}</dd>
                 </div>
                 <div
                     class="rounded-lg px-4 py-3"
                     :class="blocked ? 'bg-red-50 text-red-800' : 'bg-zinc-50 text-zinc-700'"
                 >
-                    <dt class="text-xs font-medium tabular-nums">Quota raggiunta</dt>
+                    <dt class="text-xs font-medium tabular-nums">{{ tr('Height reached') }}</dt>
                     <dd class="mt-1 text-lg font-semibold">{{ blocked }}</dd>
-                    <dd class="text-xs">Al 100% o oltre</dd>
+                    <dd class="text-xs">{{ tr('100% or more') }}</dd>
                 </div>
                 <div class="rounded-lg bg-zinc-50 px-4 py-3 text-zinc-700">
-                    <dt class="text-xs font-medium tabular-nums">Dati mancanti</dt>
+                    <dt class="text-xs font-medium tabular-nums">{{ tr('Missing data') }}</dt>
                     <dd class="mt-1 text-lg font-semibold">{{ missing }}</dd>
                     <dd class="text-xs">
                         {{
                             loading
                                 ? Object.keys(samples).length + ' / ' + stores.length + ' letti'
-                                : 'Consumi non rilevati'
+                                : tr('Undetected consumption')
                         }}
                     </dd>
                 </div>
@@ -154,25 +158,27 @@ watch(pages, (count) => {
                     type="search"
                     v-model="query"
                     class="form-field w-full pl-10!"
-                    placeholder="Cerca per nome o dominio"
-                    aria-label="Cerca per nome o dominio"
+                    :placeholder="tr('Search by name or domain')"
+                    :aria-label="tr('Search by name or domain')"
                 />
             </div>
-            <select v-model="filter" class="form-field sm:max-w-xs" aria-label="Filtra per consumo">
-                <option value="all">Tutti i negozi</option>
-                <option value="alerts">Dal 90% in su ({{ warning + blocked }})</option>
-                <option value="missing">Non disponibili ({{ missing }})</option>
-                <option value="unlimited">Senza limite</option>
+            <select v-model="filter" class="form-field sm:max-w-xs" :aria-label="tr('Filter for consumption')">
+                <option value="all">{{ tr('All shops') }}</option>
+                <option value="alerts">{{ tr('From 90% up (') }}{{ warning + blocked }})</option>
+                <option value="missing">{{ tr('Not available (') }}{{ missing }})</option>
+                <option value="unlimited">{{ tr('Without limit') }}</option>
             </select>
-            <span class="text-xs text-zinc-600 sm:ml-auto">{{ filtered.length }} di {{ stores.length }} negozi</span>
+            <span class="text-xs text-zinc-600 sm:ml-auto"
+                >{{ filtered.length }} {{ tr('of [2]') }} {{ stores.length }} {{ tr('stores') }}</span
+            >
         </div>
         <div class="max-h-[32rem] overflow-auto">
             <div
                 class="sticky top-0 hidden grid-cols-[1.6fr_1fr_1fr_1fr_1.65fr] gap-3 border-y border-zinc-200 bg-zinc-50 px-5 py-2 text-xs font-medium text-zinc-600 lg:grid"
                 aria-hidden="true"
             >
-                <span>Negozio</span><span>Occupato</span><span>Disponibile</span><span>Quota totale</span
-                ><span>Stato</span>
+                <span>{{ tr('Store') }}</span><span>{{ tr('Used') }}</span><span>{{ tr('In stock') }}</span
+                ><span>{{ tr('Total') }}</span><span>{{ tr('Status') }}</span>
             </div>
             <ul class="divide-y divide-zinc-100">
                 <li
@@ -191,27 +197,33 @@ watch(pages, (count) => {
                         class="grid grid-cols-3 gap-2 rounded-lg bg-zinc-50 p-3 text-xs tabular-nums sm:text-sm lg:contents"
                     >
                         <div>
-                            <dt class="text-xs text-zinc-500 lg:sr-only">Occupato</dt>
+                            <dt class="text-xs text-zinc-500 lg:sr-only">{{ tr('Used') }}</dt>
                             <dd class="mt-1 font-medium wrap-anywhere lg:mt-0">
                                 {{ row.space ? mediaSize(row.space.used) : '—' }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-zinc-500 lg:sr-only">Disponibile</dt>
+                            <dt class="text-xs text-zinc-500 lg:sr-only">{{ tr('In stock') }}</dt>
                             <dd class="mt-1 font-medium wrap-anywhere lg:mt-0">
                                 {{
                                     row.summary
                                         ? row.summary.available === null
-                                            ? 'Senza limite'
+                                            ? tr('Without limit')
                                             : mediaSize(row.summary.available)
                                         : '—'
                                 }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-zinc-500 lg:sr-only">Quota totale</dt>
+                            <dt class="text-xs text-zinc-500 lg:sr-only">{{ tr('Total') }}</dt>
                             <dd class="mt-1 font-medium wrap-anywhere lg:mt-0">
-                                {{ row.space ? (row.space.limit ? mediaSize(row.space.limit) : 'Senza limite') : '—' }}
+                                {{
+                                    row.space
+                                        ? row.space.limit
+                                            ? mediaSize(row.space.limit)
+                                            : tr('Without limit')
+                                        : '—'
+                                }}
                             </dd>
                         </div>
                     </dl>
@@ -260,17 +272,17 @@ watch(pages, (count) => {
                 </li>
             </ul>
             <p v-if="!current.length" class="p-5 text-zinc-600">
-                {{ loading ? 'Lettura in corso…' : 'Nessun negozio con questo filtro.' }}
+                {{ loading ? tr('Reading in progress…') : tr('No shop with this filter.') }}
             </p>
         </div>
         <nav
             v-if="pages > 1"
             class="flex flex-wrap items-center justify-end gap-3 border-t border-zinc-100 p-3"
-            aria-label="Pagine dei consumi"
+            :aria-label="tr('Pages of consumption')"
         >
-            <Button size="sm" :disabled="page === 1" variant="secondary" @click="page--">Precedente</Button>
+            <Button size="sm" :disabled="page === 1" variant="secondary" @click="page--">{{ tr('Previous') }}</Button>
             {{ page }} / {{ pages }}
-            <Button size="sm" :disabled="page === pages" variant="secondary" @click="page++">Successiva</Button>
+            <Button size="sm" :disabled="page === pages" variant="secondary" @click="page++">{{ tr('Next') }}</Button>
         </nav>
     </section>
 </template>

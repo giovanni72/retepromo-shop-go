@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminSettings.json';
+
 import Alert from '../../../components/Alert.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { koalaImportRoutes } from '../../../types/catalog-import';
@@ -13,6 +16,7 @@ import KoalaFTP, { type KoalaFTPSettings } from '../../../components/admin/Koala
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 
+const tr = useInterfaceLanguage(messagesIT);
 type SourceSettings = {
     revision: number;
     host: string;
@@ -29,9 +33,9 @@ const props = defineProps<{ settings: SourceSettings; ftp: KoalaFTPSettings }>()
 const allowed = useAdminPermissions();
 const form = useForm({ ...props.settings, password: '' });
 const tlsModes = [
-    { value: 'verify_identity', label: 'TLS con verifica del server' },
-    { value: 'required', label: 'TLS senza verifica del server' },
-    { value: 'disabled', label: 'Connessione senza TLS' },
+    { value: 'verify_identity', label: tr('TLS with server verification') },
+    { value: 'required', label: tr('TLS without server verification') },
+    { value: 'disabled', label: tr('Connection without TLS') },
 ];
 
 function save() {
@@ -47,14 +51,14 @@ function save() {
 </script>
 
 <template>
-    <Head title="Sorgente Koala" />
+    <Head :title="tr('Source Koala')" />
     <PageHeader
-        title="Sorgente Koala"
-        description="Connessione in sola lettura al database Koala e accesso FTP alle immagini."
+        :title="tr('Source Koala')"
+        :description="tr('Read-only connection to the Koala database and FTP access to images.')"
     >
         <template #nav>
             <PageNav
-                label="Importazione Koala"
+                :label="tr('Koala import')"
                 :items="[
                     { label: 'Panoramica', href: koalaImportRoutes.index, exact: true },
                     { label: 'Prodotti', href: koalaImportRoutes.products },
@@ -66,11 +70,13 @@ function save() {
             />
         </template>
     </PageHeader>
-    <Card title="Connessione MySQL" icon="settings">
+    <Card :title="tr('MySQL connection')" icon="settings">
         <Badge class="w-fit" :variant="settings.configured ? 'cielo' : 'sabbia'">
-            {{ settings.configured ? 'Configurata' : 'Da configurare' }}
+            {{ settings.configured ? tr('Configured') : tr('To set up') }}
         </Badge>
-        <p class="text-sm text-zinc-700">Usa un utente MySQL con permessi di sola lettura sul database Koala.</p>
+        <p class="text-sm text-zinc-700">
+            {{ tr('Use a MySQL user with read-only permissions on the Koala database.') }}
+        </p>
         <form class="grid max-w-xl gap-4" @submit.prevent="save">
             <fieldset :disabled="!allowed('integrations.write') || form.processing" class="grid gap-4">
                 <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
@@ -85,7 +91,7 @@ function save() {
                     <ModelInput
                         id="koala-port"
                         v-model="form.port"
-                        label="Porta"
+                        :label="tr('Port')"
                         type="number"
                         min="1"
                         max="65535"
@@ -104,7 +110,7 @@ function save() {
                 <ModelInput
                     id="koala-username"
                     v-model="form.username"
-                    label="Utente MySQL"
+                    :label="tr('User MySQL')"
                     autocomplete="off"
                     maxlength="64"
                     :error="form.errors.username"
@@ -113,7 +119,7 @@ function save() {
                 <ModelInput
                     id="koala-password"
                     v-model="form.password"
-                    label="Password MySQL"
+                    :label="tr('MySQL')"
                     type="password"
                     autocomplete="new-password"
                     maxlength="1024"
@@ -121,14 +127,14 @@ function save() {
                     :error="form.errors.password"
                     :hint="
                         settings.configured
-                            ? 'Lascia vuoto per mantenere la password della connessione salvata.'
+                            ? tr('Leave empty to keep the password of the saved connection.')
                             : undefined
                     "
                 />
                 <FormSelect
                     id="koala-tls"
                     v-model="form.tls_mode"
-                    label="Sicurezza della connessione"
+                    :label="tr('Security of connection')"
                     :options="tlsModes"
                     :error="form.errors.tls_mode"
                 />
@@ -136,8 +142,8 @@ function save() {
                     <ModelInput
                         id="koala-language"
                         v-model="form.language_id"
-                        label="ID lingua in Koala"
-                        hint="Usa un ID italiano o inglese presente in Koala."
+                        :label="tr('Language ID in Koala')"
+                        :hint="tr('Use an Italian or English ID present in Koala.')"
                         type="number"
                         min="1"
                         :error="form.errors.language_id"
@@ -146,7 +152,7 @@ function save() {
                     <ModelInput
                         id="koala-currency"
                         v-model="form.currency"
-                        label="Valuta della sorgente"
+                        :label="tr('Rate of source')"
                         maxlength="3"
                         :error="form.errors.currency"
                         required
@@ -160,7 +166,7 @@ function save() {
                 class="justify-self-start"
                 :disabled="form.processing"
             >
-                Salva sorgente
+                {{ tr('Save Source') }}
             </Button>
         </form>
     </Card>

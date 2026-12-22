@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import { useAdminPermissions } from '../../composables/adminPermissions';
@@ -6,6 +9,7 @@ import Button from '../Button.vue';
 import Icon from '../Icon.vue';
 import { mediaSize, spaceSummary, type Space } from './mediaSpace';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ space?: Space | null }>();
 const can = useAdminPermissions();
 const summary = computed(() => props.space && spaceSummary(props.space));
@@ -26,14 +30,14 @@ function refresh() {
     >
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="media-space-title" class="flex items-center gap-2 font-semibold text-zinc-900">
-                <Icon name="folder" class="text-mare-700" /> Spazio media
+                <Icon name="folder" class="text-mare-700" /> {{ tr('Media storage') }}
             </h2>
             <div class="flex flex-wrap items-center gap-4">
                 <Link
                     v-if="can('media.read')"
                     href="/admin/media"
                     class="text-sm font-semibold text-mare-800 hover:underline"
-                    >Libreria media</Link
+                    >{{ tr('Media library') }}</Link
                 >
                 <Button
                     size="sm"
@@ -42,29 +46,29 @@ function refresh() {
                     :disabled="refreshing || space === undefined"
                     @click="refresh"
                 >
-                    {{ refreshing ? 'Aggiornamento…' : 'Aggiorna' }}
+                    {{ refreshing ? tr('Update…') : tr('Update') }}
                 </Button>
             </div>
         </div>
         <div class="mt-4 text-sm" aria-live="polite">
-            <p v-if="space === undefined" class="text-zinc-600">Calcolo dello spazio in corso…</p>
+            <p v-if="space === undefined" class="text-zinc-600">{{ tr('Calculation of space in progress…') }}</p>
             <p v-else-if="!space || !summary" class="text-amber-900">
-                Spazio temporaneamente non disponibile. Riprova tra poco.
+                {{ tr('Temporarily unavailable space. Try again shortly.') }}
             </p>
             <template v-else>
                 <dl class="grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-3">
                     <div>
-                        <dt class="text-zinc-600">Occupato</dt>
+                        <dt class="text-zinc-600">{{ tr('Used') }}</dt>
                         <dd class="text-lg font-semibold">{{ mediaSize(space.used) }}</dd>
                     </div>
                     <div>
-                        <dt class="text-zinc-600">Disponibile</dt>
+                        <dt class="text-zinc-600">{{ tr('In stock') }}</dt>
                         <dd class="text-lg font-semibold">
-                            {{ summary.available === null ? 'Senza limite' : mediaSize(summary.available) }}
+                            {{ summary.available === null ? tr('Without limit') : mediaSize(summary.available) }}
                         </dd>
                     </div>
                     <div v-if="space.limit">
-                        <dt class="text-zinc-600">Quota totale</dt>
+                        <dt class="text-zinc-600">{{ tr('Total') }}</dt>
                         <dd class="text-lg font-semibold">{{ mediaSize(space.limit) }}</dd>
                     </div>
                 </dl>
@@ -72,7 +76,7 @@ function refresh() {
                     <div
                         class="h-2 flex-1 overflow-hidden rounded-full bg-zinc-100"
                         role="meter"
-                        aria-label="Quota media utilizzata"
+                        :aria-label="tr('Average quote used')"
                         aria-valuemin="0"
                         aria-valuemax="100"
                         :aria-valuenow="summary.percent"
@@ -95,17 +99,20 @@ function refresh() {
                     <Icon name="warning" class="shrink-0" />
                     <span>
                         <strong v-if="summary.state === 'over'"
-                            >Quota superata di {{ mediaSize(space.used - space.limit) }}.</strong
+                            >{{ tr('Overtaken share') }} {{ mediaSize(space.used - space.limit) }}.</strong
                         >
-                        <strong v-else-if="blocked">Spazio esaurito.</strong>
-                        <strong v-else>Spazio in esaurimento.</strong>
-                        <template v-if="blocked"> I nuovi caricamenti sono bloccati. </template>
-                        Libera spazio svuotando il cestino o richiedi un aumento della quota.
+                        <strong v-else-if="blocked">{{ tr('Exhausted space.') }}</strong>
+                        <strong v-else>{{ tr('Exhaust space.') }}</strong>
+                        <template v-if="blocked"> {{ tr('The new loads are blocked.') }} </template>
+                        {{ tr('Clear space by emptying the basket or request an increase in the share.') }}
                     </span>
                 </p>
                 <p class="mt-3 text-xs text-zinc-600">
-                    Il conteggio include il cestino e i formati generati. Le foto condivise del catalogo centrale sono
-                    escluse.
+                    {{
+                        tr(
+                            'The count includes the basket and the formats generated. Shared photos of the central catalog are excluded.',
+                        )
+                    }}
                 </p>
             </template>
         </div>

@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -149,14 +150,14 @@ func save(r *web.Request, kind string, id int64, filters *directoryFilters) *web
 	catalog.CheckText(&invalid, "name", input.Name, 120, true, false)
 	catalog.CheckText(&invalid, "description", input.Description, 4000, false, true)
 	if !catalog.ValidSlug(input.Slug) {
-		invalid.Add("slug", "Usa lettere minuscole, numeri e trattini.")
+		invalid.Add("slug", lang.Get(r, "Use tiny letters, numbers and hyphens."))
 	}
 	if input.SortOrder < 0 || input.SortOrder > catalog.MaxQuantity {
-		invalid.Add("sort_order", "Inserisci una posizione da 0 a 999999.")
+		invalid.Add("sort_order", lang.Get(r, "Enter a position from 0 to 999999."))
 	}
 	logo, validLogo := media.ParseReference(input.LogoKey.Value, catalog.ValidImage)
 	if kind == "brands" && !validLogo {
-		invalid.Add("logo_key", "Scegli un’immagine dalla libreria oppure inserisci un URL HTTP(S) valido.")
+		invalid.Add("logo_key", lang.Get(r, "Choose an image from the library or enter a valid HTTP(S) URL."))
 	}
 	if len(invalid) > 0 {
 		return respond(&web.InputError{Fields: invalid})
@@ -221,7 +222,7 @@ func save(r *web.Request, kind string, id int64, filters *directoryFilters) *web
 		return nil
 	})
 	if db.IsUniqueViolation(err) {
-		err = catalog.Invalid("slug", "Questo indirizzo è già in uso.")
+		err = catalog.Invalid("slug", lang.Get(r, "This address is already in use."))
 	}
 	return respond(err)
 }
@@ -257,11 +258,11 @@ func checkParent(ctx context.Context, id, parentID int64) error {
 		return err
 	}
 	if len(ancestors) == 0 {
-		return catalog.Invalid("parent_id", "Scegli una categoria esistente.")
+		return catalog.Invalid("parent_id", lang.Get(ctx, "Choose an existing category."))
 	}
 	for _, ancestor := range ancestors {
 		if ancestor == id {
-			return catalog.Invalid("parent_id", "La categoria superiore non può essere la stessa categoria o una sua discendente.")
+			return catalog.Invalid("parent_id", lang.Get(ctx, "The upper category cannot be the same category or its descendant."))
 		}
 	}
 	return nil
@@ -340,6 +341,6 @@ func saved(r *web.Request, err error) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Voci di catalogo aggiornate.")
+	inertia.Flash(r, "toast", lang.Get(r, "Up-to-date catalogue entries."))
 	return web.RedirectRoute("catalog.references")
 }

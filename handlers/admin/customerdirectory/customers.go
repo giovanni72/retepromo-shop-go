@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -66,7 +67,7 @@ func Update(r *web.Request) *web.Response {
 			return err
 		}
 		if input.Revision == nil || *input.Revision != row.Revision {
-			return catalog.Invalid("revision", "Il cliente è cambiato. Ricarica la pagina.")
+			return catalog.Invalid("revision", lang.Get(r, "The customer has changed. Reload the page."))
 		}
 		if err := requireGroup(ctx, input.GroupID); err != nil {
 			return err
@@ -110,12 +111,12 @@ func Update(r *web.Request) *web.Response {
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("email", "Esiste già un account con questo indirizzo email.")
+		return web.Invalid("email", lang.Get(r, "An account with this email address already exists."))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Cliente aggiornato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Updated customer."))
 	if input.Values != nil || input.Kind != "" {
 		return web.RedirectRoute("catalog.customers.edit", "customer", id)
 	}
@@ -132,7 +133,7 @@ func profile(customer *models.Customer) map[string]string {
 
 func validateProfile(ctx context.Context, kind models.CustomerType, input map[string]string) (db.Values, error) {
 	if kind != models.PrivateCustomer && kind != models.BusinessCustomer {
-		return nil, catalog.Invalid("customer_type", "Seleziona Privato o Azienda.")
+		return nil, catalog.Invalid("customer_type", lang.Get(ctx, "Select Individual or Business."))
 	}
 	email := strings.ToLower(strings.TrimSpace(input["email"]))
 	if !validEmail(email) {
@@ -163,7 +164,7 @@ func webInvalid(fields validation.Errors) error { return &web.InputError{Fields:
 func requireGroup(ctx context.Context, id int64) error {
 	exists, err := customergroups.Groups.WhereEq("id", id).Exists(ctx)
 	if err == nil && !exists {
-		return catalog.Invalid("group_id", "Scegli un gruppo esistente.")
+		return catalog.Invalid("group_id", lang.Get(ctx, "Choose an existing group."))
 	}
 	return err
 }

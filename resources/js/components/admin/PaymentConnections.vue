@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import Badge from '../Badge.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Connection = {
     provider: string;
     mode: string;
@@ -78,7 +82,7 @@ async function reveal(field: string) {
         shown.value = { field, value: result.value };
         timeout = window.setTimeout(hide, 30000);
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Impossibile mostrare il valore.';
+        error.value = e instanceof Error ? e.message : tr("Can't show the value.");
     } finally {
         password.value = '';
         busy.value = false;
@@ -153,7 +157,7 @@ onMounted(async () => {
     try {
         await refresh();
     } catch {
-        error.value = 'Collegamenti non disponibili. Verifica la consegna del negozio e ricarica la pagina.';
+        error.value = tr('Unavailable connections. Check the store delivery and reload the page.');
     }
 });
 async function copyHook() {
@@ -162,7 +166,7 @@ async function copyHook() {
         await navigator.clipboard.writeText(hook.value);
         notice.value = 'URL copiato.';
     } catch {
-        notice.value = 'Seleziona e copia il testo dell’indirizzo.';
+        notice.value = tr('Select and copy the address text.');
     }
 }
 function open(c?: Connection, edit = false) {
@@ -212,7 +216,7 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
             window.location.reload();
             return;
         }
-        notice.value = 'Verifica in corso. Il negozio potrebbe riavviarsi durante il salvataggio.';
+        notice.value = tr('Check in progress. The store could restart during the rescue.');
         for (let i = 0; i < 115 && !signal.signal.aborted; i++) {
             await new Promise((resolve) => setTimeout(resolve, i < 5 ? 700 : 2000));
             let result = '';
@@ -231,8 +235,10 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
             if (result === 'verified') {
                 verified.value =
                     (paypal.value
-                        ? 'Accesso e configurazione del webhook verificati. Il beneficiario viene controllato sull’ordine.'
-                        : 'Conto Stripe verificato. La firma richiede un evento valido.') +
+                        ? tr(
+                              'Access and configuration of the webhook verified. The beneficiary is checked on the order.',
+                          )
+                        : tr('Checked Stripe Account. Signature requires a valid event.')) +
                     ' ' +
                     new Date().toLocaleString('it-IT');
                 return;
@@ -243,7 +249,7 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
         throw new Error('Esito non confermato. Ricarica la pagina e controlla il collegamento prima di riprovare.');
     } catch (e) {
         notice.value = '';
-        error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+        error.value = e instanceof Error ? e.message : tr('The operation failed.');
     } finally {
         busy.value = false;
         password.value = '';
@@ -251,7 +257,7 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
 }
 </script>
 <template>
-    <Card v-if="state?.connections.length || error" title="Conti di pagamento" icon="card">
+    <Card v-if="state?.connections.length || error" :title="tr('Payment accounts')" icon="card">
         <div class="grid gap-3 lg:grid-cols-2">
             <section
                 v-for="c in state?.connections"
@@ -261,7 +267,7 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h3 class="font-semibold">{{ label(c) }}</h3>
                     <Badge :variant="c.account && !c.unavailable ? 'cielo' : 'sabbia'">{{
-                        c.unavailable ? 'Non operativo' : c.account ? 'Collegato' : 'Da configurare'
+                        c.unavailable ? tr('Not operating') : c.account ? tr('Connected') : tr('To set up')
                     }}</Badge>
                 </div>
                 <p class="text-sm">
@@ -269,17 +275,17 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                     {{ active(c) ? 'attivo' : 'sospeso' }}
                 </p>
                 <p v-if="c.mode && c.mode !== 'live'" class="text-sm text-amber-800">
-                    Ambiente di prova · gli incassi sono simulati.
+                    {{ tr('Test environment · recesses are simulated.') }}
                 </p>
                 <p v-if="c.account" class="text-sm text-zinc-600">
                     {{
                         c.eventAt
                             ? 'Ultimo evento firmato · ' + new Date(c.eventAt * 1000).toLocaleString('it-IT')
-                            : 'Nessun evento firmato ricevuto dall’ultimo avvio.'
+                            : tr('No signed event received from the last start.')
                     }}
                 </p>
                 <Button class="justify-self-start" :disabled="busy" @click="open(c, !c.account)"
-                    >{{ c.account ? 'Gestisci' : 'Configura' }} {{ label(c) }}</Button
+                    >{{ c.account ? tr('Manage') : tr('Configure') }} {{ label(c) }}</Button
                 >
             </section>
         </div>
@@ -289,8 +295,10 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
             class="mt-4 grid min-w-0 gap-3 border-t border-zinc-200 pt-4 text-sm"
         >
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="font-semibold">{{ label(selected) }} · {{ editing ? 'Collegamento' : 'Gestione' }}</h3>
-                <button type="button" class="underline" @click="open()">Chiudi</button>
+                <h3 class="font-semibold">
+                    {{ label(selected) }} · {{ editing ? tr('Destination [2]') : tr('Management') }}
+                </h3>
+                <button type="button" class="underline" @click="open()">{{ tr('Close') }}</button>
             </div>
             <div v-if="!editing && selected.account" class="grid min-w-0 gap-3 sm:grid-cols-2">
                 <div v-for="(name, field) in fields" :key="field" class="grid min-w-0 gap-1">
@@ -309,8 +317,8 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                         <button
                             type="button"
                             class="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-zinc-600 hover:bg-zinc-100"
-                            :aria-label="(shown?.field === field ? 'Nascondi ' : 'Mostra ') + name"
-                            :title="shown?.field === field ? 'Nascondi' : 'Mostra'"
+                            :aria-label="(shown?.field === field ? tr('Hide ') : tr('Show ')) + name"
+                            :title="shown?.field === field ? tr('Hide') : tr('Show')"
                             :aria-pressed="shown?.field === field"
                             @click="reveal(field)"
                         >
@@ -330,19 +338,23 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                             </svg>
                         </button>
                     </div>
-                    <p v-else class="rounded-lg bg-zinc-50 p-3 text-zinc-600">Non configurata</p>
+                    <p v-else class="rounded-lg bg-zinc-50 p-3 text-zinc-600">{{ tr('Not configured') }}</p>
                 </div>
                 <p class="text-xs text-zinc-600 sm:col-span-2">
-                    Conferma la password per mostrare un valore per 30 secondi. Premi di nuovo l’occhio per nasconderlo.
+                    {{ tr('Confirm the password to show a value for 30 seconds. Press the eye again to hide it.') }}
                 </p>
             </div>
-            <p>Registra questo webhook nel tuo conto {{ label(selected) }}.</p>
+            <p>{{ tr('Register this webhook in your account') }} {{ label(selected) }}.</p>
             <code class="min-w-0 select-all break-all rounded-lg bg-zinc-100 p-3">{{ hook }}</code>
-            <button type="button" class="justify-self-start underline" @click="copyHook">Copia URL webhook</button>
+            <button type="button" class="justify-self-start underline" @click="copyHook">
+                {{ tr('Copy URL webhook') }}
+            </button>
             <details class="min-w-0 rounded-lg bg-zinc-50 p-3">
-                <summary class="cursor-pointer font-medium">Dove trovo le chiavi e quali eventi seleziono?</summary>
+                <summary class="cursor-pointer font-medium">
+                    {{ tr('Where do I find the keys and what events do they select?') }}
+                </summary>
                 <p v-if="paypal" class="my-2">
-                    Apri
+                    {{ tr('Open') }}
                     <a
                         href="https://developer.paypal.com/dashboard/applications/"
                         target="_blank"
@@ -350,40 +362,50 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                         class="underline"
                         >PayPal Developer</a
                     >
-                    e scegli l’app REST del venditore nell’ambiente corretto. Copia Client ID e Client Secret, registra
-                    l’URL e recupera il Webhook ID. Usa il Merchant ID del venditore.
+                    {{
+                        tr(
+                            'and choose the REST app of the seller in the correct environment. Copy Client ID and Client Secret, register the URL and retrieve the Webhook ID. Use the Merchant ID of the seller.',
+                        )
+                    }}
                 </p>
                 <p v-else class="my-2">
-                    Apri la
+                    {{ tr('Open the') }}
                     <a
                         href="https://dashboard.stripe.com/apikeys"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="underline"
-                        >sezione chiavi di Stripe</a
+                        >{{ tr('Key section of Stripe') }}</a
                     >
-                    e usa lo stesso ambiente del conto. Registra l’URL in Webhook e copia il segreto di firma
-                    dell’endpoint. Per il checkout ospitato lascia vuota la chiave pubblicabile.
+                    {{
+                        tr(
+                            'and use the same environment of the account. Record the URL in Webhook and copy the signature secret of the endpoint.',
+                        )
+                    }}
                 </p>
-                <p>Seleziona questi eventi per il negozio.</p>
+                <p>{{ tr('Select these events for the store.') }}</p>
                 <ul class="mt-1 grid gap-1 break-all font-mono text-xs">
                     <li v-for="event in paypal ? paypalEvents : stripeEvents" :key="event">{{ event }}</li>
                 </ul>
             </details>
             <template v-if="editing">
                 <p>
-                    Usa un conto dedicato al negozio. Dopo il salvataggio potrai consultare i valori con la tua
-                    password.
+                    {{
+                        tr(
+                            'Use an account dedicated to the store. After saving, you can consult the values with your password.',
+                        )
+                    }}
                 </p>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label v-if="paypal"
-                        >Ambiente<select v-model="keys.mode">
+                        >{{ tr('Environment')
+                        }}<select v-model="keys.mode">
                             <option value="sandbox">Sandbox</option>
                             <option value="live" :disabled="!selected.url.startsWith('https://')">Live</option>
                         </select></label
                     >
                     <label
-                        >{{ paypal ? 'Merchant ID' : 'ID conto Stripe'
+                        >{{ paypal ? 'Merchant ID' : tr('Account ID Stripe')
                         }}<input autocomplete="off" spellcheck="false" maxlength="160" v-model.trim="keys.account"
                     /></label>
                     <label v-if="paypal"
@@ -394,11 +416,11 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                             v-model.trim="keys.client"
                     /></label>
                     <label
-                        >{{ paypal ? 'Client Secret' : 'Chiave segreta'
+                        >{{ paypal ? tr('Secret client') : tr('Secret key')
                         }}<input type="password" maxlength="512" autocomplete="new-password" v-model.trim="keys.secret"
                     /></label>
                     <label
-                        >{{ paypal ? 'Webhook ID' : 'Segreto di firma webhook'
+                        >{{ paypal ? 'Webhook ID' : tr('Secret of webhook signature')
                         }}<input
                             type="password"
                             maxlength="512"
@@ -406,31 +428,37 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                             v-model.trim="keys.webhook"
                     /></label>
                     <label v-if="!paypal"
-                        >Chiave pubblicabile per Elements (facoltativa)<input
-                            maxlength="512"
-                            autocomplete="off"
-                            v-model.trim="keys.publishable"
+                        >{{ tr('Publishing key for Elements (optional)')
+                        }}<input maxlength="512" autocomplete="off" v-model.trim="keys.publishable"
                     /></label>
                 </div>
                 <p class="text-amber-800">
-                    {{ live ? 'Live · incassi reali dopo l’attivazione.' : 'Ambiente di prova · pagamenti simulati.' }}
+                    {{
+                        live ? tr('Live · Real income after activation.') : tr('Test environment · simulated payments.')
+                    }}
                 </p>
                 <label v-if="selected.account" class="flex items-start gap-2"
-                    ><input type="checkbox" v-model="confirmChange" />Cambio conto o ambiente. Per gli ordini precedenti
-                    gestirò i rimborsi direttamente sul conto originale {{ label(selected) }}.</label
+                    ><input type="checkbox" v-model="confirmChange" />{{
+                        tr(
+                            'Change of account or environment. For previous orders I will manage the refunds directly on the original account',
+                        )
+                    }}
+                    {{ label(selected) }}.</label
                 >
             </template>
             <template v-else>
                 <p v-if="active(selected)">
-                    Sospendi gli incassi prima di sostituire le credenziali. Puoi continuare a gestire gli ordini
-                    precedenti.
+                    {{
+                        tr('Suspend cash before replacing the credentials. You can continue to handle previous orders.')
+                    }}
                 </p>
                 <button v-else type="button" class="justify-self-start underline" @click="open(selected, true)">
-                    Aggiorna credenziali o cambia conto
+                    {{ tr('Update Credentials or Change Account') }}
                 </button>
             </template>
             <label
-                >Password personale del proprietario<input
+                >{{ tr("Owner's personal password")
+                }}<input
                     ref="passwordInput"
                     type="password"
                     @keydown.enter.prevent="pending && reveal(pending)"
@@ -439,18 +467,18 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                     v-model="password"
             /></label>
             <div v-if="pending" class="flex flex-wrap gap-2">
-                <Button :disabled="!password" @click="reveal(pending)">Mostra valore</Button>
-                <Button variant="secondary" @click="conceal">Annulla</Button>
+                <Button :disabled="!password" @click="reveal(pending)">{{ tr('Show value') }}</Button>
+                <Button variant="secondary" @click="conceal">{{ tr('Cancel') }}</Button>
             </div>
             <div v-else class="flex flex-wrap gap-2">
-                <Button variant="secondary" :disabled="!password || (editing && !ready)" @click="submit('verify')"
-                    >Verifica connessione</Button
-                >
-                <Button v-if="editing" :disabled="!password || !ready" @click="submit('save')"
-                    >Salva credenziali</Button
-                >
+                <Button variant="secondary" :disabled="!password || (editing && !ready)" @click="submit('verify')">{{
+                    tr('Verify connection')
+                }}</Button>
+                <Button v-if="editing" :disabled="!password || !ready" @click="submit('save')">{{
+                    tr('Save Credentials')
+                }}</Button>
                 <Button v-else :disabled="!password" @click="submit('toggle')">{{
-                    active(selected) ? 'Sospendi' : 'Attiva al checkout'
+                    active(selected) ? tr('Suspend') : tr('Activate at checkout')
                 }}</Button>
             </div>
         </fieldset>

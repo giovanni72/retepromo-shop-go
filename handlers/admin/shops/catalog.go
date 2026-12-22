@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/internal/shopmodules"
@@ -30,13 +31,13 @@ func (Catalog) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if f.Revision == nil || len(f.Reference) != 32 || f.Enabled == nil || len(f.Domain) > 253 || len(f.Password) > 1024 {
-		return web.Invalid("domain", "Controlla i dati del negozio.")
+		return web.Invalid("domain", lang.Get(r, "Check the store's data."))
 	}
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
 		return web.Fail(err)
 	}
 	if *f.Enabled && !svc.CanShare(r, shopmodules.CentralCatalog) {
-		return web.Invalid("enabled", "Attiva il modulo Catalogo centrale prima di assegnarlo.")
+		return web.Invalid("enabled", lang.Get(r, "Activate the Central Catalogue module before assigning it."))
 	}
 	change := shops.ModuleChange{Revision: f.Revision, Actor: models.CurrentUser(r).ID}
 	if *f.Enabled {
@@ -46,7 +47,7 @@ func (Catalog) Store(r *web.Request) *web.Response {
 	}
 	store, err := svc.Network.ChangeModules(r, f.Domain, f.Reference, change)
 	if err != nil {
-		return web.Invalid("domain", "Assegnazione non riuscita. Ricarica l’elenco dei negozi.")
+		return web.Invalid("domain", lang.Get(r, "Unsuccessful assignment. Reload the list of shops."))
 	}
 	return web.JSON(map[string]any{"enabled": *f.Enabled, "revision": store.Revision}).WithHeader("Cache-Control", "no-store")
 }

@@ -71,3 +71,11 @@ text('Consegna', 'Shipping');
 Usare parametri con nomi identici e nella stessa grafia in entrambi i testi. Per Go usare lang.Get e lang.Choice. Il supporto Vue copre i conteggi interi non negativi IT/EN. Il vecchio formato resta valido anche quando due contesti usano la stessa frase inglese. I moduli autonomi conservano i propri asset.
 
 Dimensioni locali dopo la build SSR con du -sk, 2824 KiB per public/build e 15856 KiB per bootstrap/ssr. I test Vue verificano cambio lingua, compatibilità, interpolazione e rendering concorrente. Ripetere sulla preview le richieste alla home e ai login con verifica della lingua e degli asset caricati.
+
+## Fase 5 — Amministrazione
+
+La lingua del profilo o del cookie guida le etichette del pannello centrale e dei negozi. I messaggi Go sono in administration.json. I componenti usano useInterfaceLanguage e i cataloghi locali in resources/translations/ui, separati per pannello, catalogo, contenuti, clienti, ordini e impostazioni. Il controllo translations:check valida anche i file UI. In caso di omonimia usare una chiave distinta e un oggetto con it ed en espliciti. Le chiavi contestuali non vanno visualizzate.
+
+Il passaggio riguarda testi e validazioni. I valori dei form, le autorizzazioni e le rotte rimangono invariati. I contenuti editoriali, inclusi i capitoli della guida operativa, conservano il testo originale. La prima stesura inglese delle stringhe prima disponibili solo in italiano è stata assistita da un modello locale, con correzioni terminologiche su ordini, piani, imposte e operazioni sui moduli. Resta utile una revisione editoriale dei testi lunghi e dei messaggi dinamici.
+
+Per verificare le autorizzazioni e il cambio lingua usare i test AdminAccessForms, AdminAccount, AdminModule e AdminLanguageValidationFollowsProfile. Quest’ultimo effettua il login prima di cambiare lingua per rileggere il profilo aggiornato a ogni richiesta. Controllare anche tests/translations.test.mjs per le omonimie. Eseguiti suite Go breve, test mirati, controlli Vue, test Node e build SSR.

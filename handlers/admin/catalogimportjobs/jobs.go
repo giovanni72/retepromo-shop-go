@@ -2,6 +2,7 @@ package catalogimportjobs
 
 import (
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/jobs"
@@ -96,7 +97,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Generation == nil || *input.Generation < 0 || input.Paused == nil {
-		return web.Invalid("generation", "Ricarica il lotto prima di riprovare.")
+		return web.Invalid("generation", lang.Get(r, "Reload the lot before you try again."))
 	}
 	if svc := services.From(r); !*input.Paused && svc.Managed && !svc.Koala.ModuleEnabled() {
 		job, err := catalogimport.VisibleJobs(r, models.CurrentUser(r).ID).Find[catalogimport.Job](r, id)
@@ -104,7 +105,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if catalogimport.IsKoala(job) {
-			return web.Invalid("generation", "Le importazioni Koala non sono abilitate nel contratto.")
+			return web.Invalid("generation", lang.Get(r, "Koala imports are not allowed in the contract."))
 		}
 	}
 	if err := catalogimport.SetPaused(r, models.CurrentUser(r), id, *input.Generation, *input.Paused); err != nil {

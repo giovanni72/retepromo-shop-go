@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -47,7 +48,7 @@ func Update(r *web.Request) *web.Response {
 	var returnTo string
 	if form.Preview != "" {
 		if len(form.Products) != 0 {
-			return web.Invalid("products", "Usa la selezione del riepilogo.")
+			return web.Invalid("products", lang.Get(r, "Use the list selection."))
 		}
 		preview, found, err := loadPreview(r, form.Preview)
 		if err != nil {
@@ -96,7 +97,7 @@ func Update(r *web.Request) *web.Response {
 	})
 	if err != nil {
 		if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" && form.Delete {
-			return web.Invalid("action", "Almeno un prodotto selezionato è ancora in uso e non può essere eliminato.")
+			return web.Invalid("action", lang.Get(r, "At least one selected product is still in use and cannot be eliminated."))
 		}
 		return web.Fail(err)
 	}

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../Alert.vue';
 import ModelInput from '../catalog/ModelInput.vue';
 import { ref } from 'vue';
@@ -8,6 +11,7 @@ import Card from '../Card.vue';
 import FormTextarea from '../FormTextarea.vue';
 import { jsonRequest } from '../../types/requests';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ fingerprints: string[]; editable: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 
@@ -46,7 +50,8 @@ async function submit() {
         cancel();
         emit('changed');
     } catch (cause) {
-        error.value = cause instanceof Error ? cause.message : 'Impossibile aggiornare il registro dei firmatari.';
+        error.value =
+            cause instanceof Error ? cause.message : tr('It is impossible to update the register of signatories.');
     } finally {
         password.value = '';
         saving.value = false;
@@ -55,8 +60,8 @@ async function submit() {
 </script>
 
 <template>
-    <Card title="Firmatari dei moduli" icon="box">
-        <p v-if="!fingerprints.length" class="text-sm text-zinc-600">Nessun firmatario autorizzato.</p>
+    <Card :title="tr('Signatories of modules')" icon="box">
+        <p v-if="!fingerprints.length" class="text-sm text-zinc-600">{{ tr('No authorized signatories.') }}</p>
         <ul v-else class="grid gap-2">
             <li
                 v-for="fingerprint in fingerprints"
@@ -73,23 +78,25 @@ async function submit() {
                     :disabled="saving"
                     @click="choose(fingerprint)"
                 >
-                    Revoca
+                    {{ tr('Revoke') }}
                 </Button>
             </li>
         </ul>
-        <Button v-if="editable && !selected" type="button" class="w-fit" @click="choose()">Autorizza firmatario</Button>
+        <Button v-if="editable && !selected" type="button" class="w-fit" @click="choose()">{{
+            tr('Signatory authorization')
+        }}</Button>
 
         <form v-if="editable && selected" class="grid max-w-xl gap-3" @submit.prevent="submit">
             <div v-if="selected.fingerprint" class="grid gap-1">
                 <p class="text-sm text-zinc-700">
-                    La revoca blocca l’uso di questa firma per i pacchetti da installare.
+                    {{ tr('The revocation blocks the use of this signature for the packages to be installed.') }}
                 </p>
                 <code class="text-xs break-all text-zinc-700">{{ selected.fingerprint }}</code>
             </div>
             <FormTextarea
                 v-else
                 id="module-publisher-key"
-                label="Chiave pubblica Ed25519 in formato PEM"
+                :label="tr('Public key Ed25519 in PEM format')"
                 v-model="key"
                 class="min-h-24 font-mono"
                 spellcheck="false"
@@ -98,7 +105,7 @@ async function submit() {
             />
             <ModelInput
                 id="module-publisher-password"
-                label="Conferma con la tua password"
+                :label="tr('Confirm with your password')"
                 v-model="password"
                 type="password"
                 autocomplete="current-password"
@@ -107,9 +114,9 @@ async function submit() {
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" :disabled="saving">{{
-                    selected.fingerprint ? 'Conferma revoca' : 'Conferma autorizzazione'
+                    selected.fingerprint ? tr('Revocation confirmation') : tr('Confirmation of authorisation')
                 }}</Button>
-                <Button type="button" variant="secondary" :disabled="saving" @click="cancel">Annulla</Button>
+                <Button type="button" variant="secondary" :disabled="saving" @click="cancel">{{ tr('Cancel') }}</Button>
             </div>
         </form>
     </Card>

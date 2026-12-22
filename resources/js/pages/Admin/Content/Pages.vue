@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminContent.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import PageNotices from '../../../components/PageNotices.vue';
@@ -12,33 +15,29 @@ import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { PageBody } from '../../../types/content';
 import type { Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ pages: Page<PageBody>; notice?: string | null }>();
 
 const allowed = useAdminPermissions();
-const { t, locale } = useAdminLanguage();
+const { locale } = useAdminLanguage();
 </script>
 
 <template>
-    <Head :title="t('Pagine del negozio', 'Store pages')" />
+    <Head :title="tr('Store pages')" />
     <PageHeader
-        :title="t('Pagine del negozio', 'Store pages')"
-        :description="
-            t(
-                'Pagine informative della vetrina, come Chi siamo o Condizioni di vendita.',
-                'Storefront information pages, such as About us or Terms of sale.',
-            )
-        "
+        :title="tr('Store pages')"
+        :description="tr('Storefront information pages, such as About us or Terms of sale.')"
     >
         <template #actions>
             <ButtonLink v-if="allowed('pages.write')" href="/admin/content/pages/new" icon="plus">
-                {{ t('Nuova pagina', 'New page') }}
+                {{ tr('New page') }}
             </ButtonLink>
         </template>
     </PageHeader>
     <PageNotices :notice="notice" />
     <Card>
         <p v-if="!pages.data.length" class="text-sm text-zinc-600">
-            {{ t('Nessuna pagina configurata.', 'No pages configured.') }}
+            {{ tr('No pages configured.') }}
         </p>
         <ul v-else class="divide-y divide-zinc-100">
             <li
@@ -58,16 +57,16 @@ const { t, locale } = useAdminLanguage();
                         v-if="page.header_menu || page.footer_menu"
                         class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-600"
                     >
-                        <span v-if="page.header_menu">{{ t('Menu principale', 'Main menu') }}</span>
-                        <span v-if="page.footer_menu">{{ t('Menu a piè di pagina', 'Footer menu') }}</span>
-                        <span>{{ t('Posizione', 'Position') }} {{ page.sort_order }}</span>
+                        <span v-if="page.header_menu">{{ tr('Main menu') }}</span>
+                        <span v-if="page.footer_menu">{{ tr('Footer menu') }}</span>
+                        <span>{{ tr('Position') }} {{ page.sort_order }}</span>
                     </p>
                 </div>
                 <Badge :variant="page.published ? 'cielo' : 'sabbia'">
-                    {{ page.published ? t('Pubblicata', 'Published') : t('Bozza', 'Draft') }}
+                    {{ page.published ? tr('Published') : tr('Draft') }}
                 </Badge>
             </li>
         </ul>
-        <CatalogPager :page="pages" :label="t('Paginazione pagine', 'Store page pagination')" :locale="locale" />
+        <CatalogPager :page="pages" :label="tr('Store page pagination')" :locale="locale" />
     </Card>
 </template>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminOrders.json';
+
 import OrderStatusDialog from '@/components/orders/OrderStatusDialog.vue';
 import type { OrderRules } from '@/components/orders/statusOptions';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
@@ -28,6 +31,8 @@ import {
 } from '../../../types/orders';
 
 import { mockupLabels, type Mockup } from '@/types/mockups';
+
+const tr = useInterfaceLanguage(messagesIT);
 const modulePage = usePage();
 type Filters = Record<
     | 'q'
@@ -95,9 +100,17 @@ const advancedOpen = ref(
 const draft = useForm({});
 const regionalDate = useRegionalDate();
 const allowed = useAdminPermissions();
-const all = { value: '', label: 'Tutti' };
-const commercialStates = [all, { value: 'placed', label: 'Confermati' }, { value: 'cancelled', label: 'Annullati' }];
-const queues = [all, { value: 'payment', label: 'Da incassare' }, { value: 'shipment', label: 'Da evadere' }];
+const all = { value: '', label: tr('All') };
+const commercialStates = [
+    all,
+    { value: 'placed', label: tr('Confirmed') },
+    { value: 'cancelled', label: tr('Cancelled') },
+];
+const queues = [
+    all,
+    { value: 'payment', label: tr('Awaiting payment') },
+    { value: 'shipment', label: tr('Awaiting fulfilment') },
+];
 const paymentStates = [
     all,
     ...Object.entries({ ...paymentStatus, not_due: 'Nessun importo dovuto' }).map(([value, label]) => ({
@@ -108,12 +121,12 @@ const paymentStates = [
 const fulfillmentStates = [
     all,
     ...Object.entries(fulfillmentStatus).map(([value, label]) => ({ value, label })),
-    { value: 'unshipped', label: 'Annullato' },
+    { value: 'unshipped', label: tr('Cancelled [2]') },
 ];
 const comparisons = [
-    { value: 'eq', label: 'Uguale a' },
-    { value: 'gt', label: 'Maggiore di' },
-    { value: 'lt', label: 'Minore di' },
+    { value: 'eq', label: tr('Equal to') },
+    { value: 'gt', label: tr('Major') },
+    { value: 'lt', label: tr('Less than') },
 ];
 function sortableColumn(key: keyof Entry, label: string, sort: Sort): DataTableColumn<Entry> {
     return {
@@ -132,7 +145,7 @@ const tableColumns = computed<DataTableColumn<Entry>[]>(() => [
     sortableColumn('customer_name', 'Cliente', 'customer'),
     sortableColumn('status', 'Stato ordine', 'state'),
     sortableColumn('payment_status', 'Pagamento', 'payment'),
-    ...(showMockups.value ? [{ key: 'mockup_state' as const, label: 'Stato mockup' }] : []),
+    ...(showMockups.value ? [{ key: 'mockup_state' as const, label: tr('State of Mockup') }] : []),
     sortableColumn('gross_cents', 'Totale', 'total'),
 ]);
 
@@ -171,8 +184,11 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
 </script>
 
 <template>
-    <Head title="Ordini" />
-    <PageHeader title="Ordini" description="Ordini ricevuti dal negozio, con stato, pagamento e totale.">
+    <Head :title="tr('Orders')" />
+    <PageHeader
+        :title="tr('Orders')"
+        :description="tr('Orders received from the store, with status, payment and total.')"
+    >
         <template #actions>
             <form
                 v-if="allowed('orders.write')"
@@ -181,7 +197,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 @submit.prevent="draft.post('/admin/orders/drafts')"
             >
                 <input type="hidden" name="_token" :value="csrfToken" />
-                <Button type="submit" icon="plus" :disabled="draft.processing">Nuovo ordine</Button>
+                <Button type="submit" icon="plus" :disabled="draft.processing">{{ tr('New order') }}</Button>
             </form>
         </template>
     </PageHeader>
@@ -190,14 +206,14 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
         action="/admin/orders"
         method="get"
         role="search"
-        aria-label="Cerca ordini"
+        :aria-label="tr('Search orders')"
         class="admin-filters"
         @submit.prevent="applyFilters"
     >
         <input type="hidden" name="sort" :value="filters.sort" />
         <input type="hidden" name="dir" :value="filters.dir" />
         <Alert v-if="Object.keys(filterIssues).length" tone="error">
-            Correggi i filtri indicati per vedere gli ordini.
+            {{ tr('Correct the filters indicated to see the orders.') }}
             {{ filterIssues.sort?.[0] ?? filterIssues.dir?.[0] }}
         </Alert>
 
@@ -208,7 +224,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 id="order-search"
                 name="reference"
                 type="search"
-                label="Riferimento o ID ordine"
+                :label="tr('Reference or order ID')"
                 maxlength="120"
                 :value="filters.reference || filters.q"
                 :error="filterIssues.reference?.[0] ?? filterIssues.q?.[0]"
@@ -217,7 +233,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 id="order-customer"
                 name="customer"
                 type="search"
-                label="Nome o email del cliente"
+                :label="tr('Customer name or email')"
                 maxlength="120"
                 :value="filters.customer"
                 :error="filterIssues.customer?.[0]"
@@ -226,14 +242,14 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 id="order-date"
                 name="date"
                 type="date"
-                label="Data ordine"
+                :label="tr('Date order')"
                 :value="filters.date"
                 :error="filterIssues.date?.[0]"
             />
             <FormSelect
                 id="order-display-status"
                 name="status_id"
-                label="Stato visibile"
+                :label="tr('Visible state')"
                 :options="[all, ...statuses.map((status) => ({ value: String(status.id), label: status.name_it }))]"
                 :model-value="filters.status_id"
                 :error="filterIssues.status_id?.[0]"
@@ -243,7 +259,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
             <FormSelect
                 id="order-payment"
                 name="payment"
-                label="Pagamento"
+                :label="tr('Payment')"
                 :options="paymentStates"
                 :model-value="filters.payment"
                 :error="filterIssues.payment?.[0]"
@@ -252,7 +268,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 v-if="showMockups"
                 id="order-mockup"
                 name="mockup"
-                label="Stato mockup"
+                :label="tr('State of Mockup')"
                 :options="[all, ...Object.entries(mockupStatusLabels).map(([value, label]) => ({ value, label }))]"
                 v-model="mockupStatus"
                 :error="filterIssues.mockup?.[0]"
@@ -260,7 +276,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
             <FormSelect
                 id="order-work"
                 name="work"
-                label="Coda operativa"
+                :label="tr('Operational code')"
                 :options="queues"
                 :model-value="filters.work"
                 :error="filterIssues.work?.[0]"
@@ -268,7 +284,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
             <FormSelect
                 id="order-per-page"
                 name="per_page"
-                label="Per pagina"
+                :label="tr('Per page')"
                 :options="pageSizes.map((size) => ({ value: String(size), label: String(size) }))"
                 :model-value="filters.per_page"
                 :error="filterIssues.per_page?.[0]"
@@ -284,7 +300,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
             <FormSelect
                 id="order-fulfillment"
                 name="fulfillment"
-                label="Evasione"
+                :label="tr('Fulfilment')"
                 :options="fulfillmentStates"
                 :model-value="filters.fulfillment"
                 :error="filterIssues.fulfillment?.[0]"
@@ -292,7 +308,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
             <FormSelect
                 id="order-status"
                 name="status"
-                label="Stato commerciale"
+                :label="tr('Commercial status')"
                 :options="commercialStates"
                 v-model="commercialStatus"
                 :error="filterIssues.status?.[0]"
@@ -300,7 +316,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
             <FormSelect
                 id="order-total-op"
                 name="total_op"
-                label="Confronto sul totale"
+                :label="tr('Comparison of total')"
                 :options="comparisons"
                 :model-value="filters.total_op"
                 :error="filterIssues.total_op?.[0]"
@@ -309,7 +325,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 v-model="total"
                 id="order-total"
                 name="total"
-                label="Totale ordine"
+                :label="tr('Order total')"
                 maxlength="20"
                 inputmode="decimal"
                 :error="filterIssues.total?.[0]"
@@ -318,7 +334,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
     </form>
 
     <p v-if="!orders.data.length && !Object.keys(filterIssues).length" class="text-sm text-zinc-600">
-        Nessun ordine trovato.
+        {{ tr('No order found.') }}
     </p>
     <DataTable v-if="orders.data.length" :rows="orders.data" row-key="id" :columns="tableColumns" caption="Ordini">
         <template #cell-reference="{ row: order }">
@@ -330,9 +346,9 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
         <template #cell-customer_name="{ row: order }">
             <div class="flex flex-wrap items-center gap-2">
                 <span>{{ order.customer_name }}</span>
-                <Badge v-if="order.account_type === 'guest'" variant="sabbia">Ospite</Badge>
-                <Badge v-else-if="order.account_type === 'registered'" variant="cielo">Registrato</Badge>
-                <Badge v-else variant="secondary">Non associato</Badge>
+                <Badge v-if="order.account_type === 'guest'" variant="sabbia">{{ tr('Guest') }}</Badge>
+                <Badge v-else-if="order.account_type === 'registered'" variant="cielo">{{ tr('Registered') }}</Badge>
+                <Badge v-else variant="secondary">{{ tr('Not associated') }}</Badge>
             </div>
             <p v-if="order.customer_email" class="text-xs text-zinc-600">{{ order.customer_email }}</p>
         </template>
@@ -341,7 +357,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 type="button"
                 class="inline-flex items-center gap-1 enabled:cursor-pointer"
                 :disabled="!canChange"
-                :title="canChange ? 'Modifica stato ordine' : undefined"
+                :title="canChange ? tr('Edit order status') : undefined"
                 @click="dialog?.open(order)"
             >
                 <StatusLabel
@@ -363,5 +379,5 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
         </template>
     </DataTable>
     <OrderStatusDialog ref="dialog" :statuses="statuses" :rules="orderRules" :can-override="canOverride" />
-    <CatalogPager :page="orders" label="Pagine ordini" />
+    <CatalogPager :page="orders" :label="tr('Order pages')" />
 </template>

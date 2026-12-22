@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	p "app/internal/configprotocol"
@@ -92,10 +93,10 @@ func saveCombination(r *web.Request, id int64) *web.Response {
 		})
 	})
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("combination", "Questo abbinamento esiste già nel codice stampa.")
+		return web.Invalid("combination", lang.Get(r, "This combination already exists in the print code."))
 	}
 	if db.FailureOf(err) == db.ForeignKeyViolation {
-		return web.Invalid("combination", "Seleziona un codice, una tecnica, una posizione e scaglioni esistenti.")
+		return web.Invalid("combination", lang.Get(r, "Select a code, a technique, a position and existing scallions."))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -126,13 +127,13 @@ func updateCodeLinks(ctx context.Context, code int64, changes []codeLinkChange) 
 	for _, link := range changes {
 		key := [2]int64{link.PositionID, link.TypeID}
 		if seen[key] || link.PositionID <= 0 || link.TypeID <= 0 || link.Active == nil || link.ID < 0 {
-			return catalog.Invalid("changes", "Abbinamento non valido o duplicato.")
+			return catalog.Invalid("changes", lang.Get(ctx, "Not valid or duplicated matching."))
 		}
 		seen[key] = true
 		table := db.Table("print_combinations")
 		if link.ID == 0 {
 			if !*link.Active || link.Revision != nil {
-				return catalog.Invalid("changes", "Nuovo abbinamento non valido.")
+				return catalog.Invalid("changes", lang.Get(ctx, "New match is not valid."))
 			}
 			err := table.Insert(ctx, db.Values{"code_id": code, "position_id": link.PositionID, "type_id": link.TypeID, "active": true})
 			if db.IsUniqueViolation(err) {

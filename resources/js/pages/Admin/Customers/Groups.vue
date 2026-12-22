@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCustomers.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 
 import Badge from '../../../components/Badge.vue';
@@ -9,6 +12,7 @@ import PageHeader from '../../../components/PageHeader.vue';
 import PageNotices from '../../../components/PageNotices.vue';
 import type { Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Group = {
     id: number;
     name_it: string;
@@ -29,15 +33,15 @@ const path = '/admin/catalog/customer-groups';
 </script>
 
 <template>
-    <Head title="Gruppi clienti" />
+    <Head :title="tr('Customer groups')" />
     <PageHeader
-        title="Gruppi clienti"
+        :title="tr('Customer groups')"
         back-href="/admin/catalog/customers"
         back-label="Clienti"
-        description="Gruppi assegnati ai clienti, con il gruppo predefinito e i prezzi per quantità di ciascuno."
+        :description="tr('Groups assigned to customers, with the default group and prices per quantity of each.')"
     >
         <template #actions>
-            <ButtonLink v-if="canWrite" :href="path + '/new'" icon="plus">Nuovo gruppo</ButtonLink>
+            <ButtonLink v-if="canWrite" :href="path + '/new'" icon="plus">{{ tr('New group') }}</ButtonLink>
         </template>
     </PageHeader>
     <PageNotices :notice="notice" />
@@ -50,7 +54,7 @@ const path = '/admin/catalog/customer-groups';
             { key: 'tier_count', label: 'Prezzi per quantità' },
         ]"
         caption="Gruppi clienti"
-        empty="Nessun gruppo clienti."
+        :empty="tr('No customer group.')"
     >
         <template #cell-name_it="{ row: group }">
             <Link :href="path + '/' + group.id" class="font-semibold text-mare-800 hover:underline">
@@ -62,17 +66,23 @@ const path = '/admin/catalog/customer-groups';
         </template>
         <template #cell-id="{ row: group }">
             <span class="flex flex-wrap gap-1.5">
-                <Badge v-if="group.id === defaultGroupID" variant="primary" dot>Predefinito</Badge>
-                <Badge v-if="group.id === guestGroupID" variant="cielo">Ospiti</Badge>
+                <Badge v-if="group.id === defaultGroupID" variant="primary" dot>{{ tr('Default') }}</Badge>
+                <Badge v-if="group.id === guestGroupID" variant="cielo">{{ tr('Guests') }}</Badge>
                 <span v-if="group.id !== defaultGroupID && group.id !== guestGroupID" class="text-zinc-600">
-                    Manuale
+                    {{ tr('Manual') }}
                 </span>
             </span>
         </template>
         <template #cell-tier_count="{ row: group }">
-            {{ group.quantity_discounts_enabled ? (group.quantity_markup ? 'Ricarico' : 'Sconto') : 'Disattivati' }}
+            {{
+                group.quantity_discounts_enabled
+                    ? group.quantity_markup
+                        ? tr('Markup')
+                        : tr('Discount')
+                    : tr('Inactive [2]')
+            }}
             · {{ group.tier_count }} {{ group.tier_count === 1 ? 'fascia' : 'fasce' }}
         </template>
     </DataTable>
-    <CatalogPager :page="groups" label="Pagine gruppi cliente" />
+    <CatalogPager :page="groups" :label="tr('Pages group customer')" />
 </template>

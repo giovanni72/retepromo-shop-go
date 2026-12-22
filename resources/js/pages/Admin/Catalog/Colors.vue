@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
@@ -16,6 +19,7 @@ import { previewUrl } from '../../../types/media';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page, Swatch } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Color = Swatch & { id: number; media: string; active: boolean; imported: boolean; edited: boolean };
 type Value = { id: number; name: string; name_en: string; in_use: boolean; color: Color | null; general: Color | null };
 type Filter = { brand: number; q: string; missing: boolean };
@@ -29,7 +33,7 @@ const form = useForm({ code: '', hex_codes: ['#000000'], image: '', active: true
 const removal = useForm({});
 
 const palettes = computed(() => [
-    { value: '0', label: 'Colori generali' },
+    { value: '0', label: tr('General colors') },
     ...props.brands.map((brand) => ({ value: String(brand.id), label: brand.name })),
 ]);
 const paletteName = computed(
@@ -90,42 +94,48 @@ function remove(value: Value) {
 </script>
 
 <template>
-    <Head title="Colori" />
+    <Head :title="tr('Colours')" />
     <PageHeader
-        title="Colori"
+        :title="tr('Colours')"
         back-href="/admin/catalog/options"
         back-label="Opzioni prodotto"
-        description="Pallini colore mostrati in vetrina, generali o specifici per marchio."
+        :description="tr('Pallini color shown in showcase, general or specific for brand.')"
     />
-    <Card title="Tavolozza" icon="image">
+    <Card :title="tr('Palette')" icon="image">
         <form role="search" class="flex flex-wrap items-end gap-3" @submit.prevent="visit({ q: search.trim() })">
             <FormSelect
                 id="color-palette"
-                label="Colori di"
+                :label="tr('Colors of')"
                 :options="palettes"
                 :model-value="String(filter.brand)"
                 @update:model-value="visit({ brand: Number($event) })"
             />
-            <ModelInput v-model="search" id="color-search" label="Cerca un colore" type="search" maxlength="80" />
-            <Button type="submit">Cerca</Button>
+            <ModelInput
+                v-model="search"
+                id="color-search"
+                :label="tr('Search for colour')"
+                type="search"
+                maxlength="80"
+            />
+            <Button type="submit">{{ tr('Search') }}</Button>
             <label class="flex items-center gap-2 py-2 text-sm">
                 <FormCheckbox
                     :checked="filter.missing"
                     @change="visit({ missing: ($event.target as HTMLInputElement).checked })"
                 />
-                Solo colori usati senza pallino
+                {{ tr('Only used colors without ball') }}
             </label>
         </form>
         <p class="text-sm text-zinc-600">
-            Un prodotto mostra il colore del suo marchio e, se manca, il colore generale.
-            <template v-if="filter.brand"
-                >Qui trovi i colori usati dai prodotti del marchio o già definiti per lui.</template
-            >
+            {{ tr('A product shows the color of its brand and, if it fails, the general color.') }}
+            <template v-if="filter.brand">{{
+                tr('Here you will find the colors used by the brand products or already defined for him.')
+            }}</template>
         </p>
     </Card>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
         <Card :title="paletteName" icon="layers">
-            <p v-if="!values.data.length" class="text-sm text-zinc-600">Nessun colore corrisponde ai filtri.</p>
+            <p v-if="!values.data.length" class="text-sm text-zinc-600">{{ tr('No color matches the filters.') }}</p>
             <ul v-else class="divide-y divide-zinc-100">
                 <li
                     v-for="value in values.data"
@@ -151,15 +161,17 @@ function remove(value: Value) {
                                             ? (value.color.hex_codes?.length ? ' · ' : '') + 'immagine'
                                             : ''
                                     }}
-                                    <template v-if="value.color.code"> · codice {{ value.color.code }}</template>
-                                    <template v-if="!value.color.active"> · disattivato</template>
+                                    <template v-if="value.color.code">
+                                        {{ tr('· code') }} {{ value.color.code }}</template
+                                    >
+                                    <template v-if="!value.color.active"> {{ tr('· disabled') }}</template>
                                     <template v-if="value.color.imported && value.color.edited">
-                                        · modificato qui, l’importazione non lo cambia</template
+                                        {{ tr('· amended here, import does not change it') }}</template
                                     >
                                 </template>
-                                <template v-else-if="value.general">Usa il colore generale</template>
-                                <template v-else>Nessun colore</template>
-                                <template v-if="!value.in_use"> · non usato</template>
+                                <template v-else-if="value.general">{{ tr('Use general color') }}</template>
+                                <template v-else>{{ tr('No colour') }}</template>
+                                <template v-if="!value.in_use"> {{ tr('· not used') }}</template>
                             </p>
                         </div>
                     </div>
@@ -171,7 +183,7 @@ function remove(value: Value) {
                             :aria-label="'Modifica il colore di ' + value.name"
                             @click="edit(value)"
                         >
-                            {{ value.color ? 'Modifica' : 'Imposta' }}
+                            {{ value.color ? tr('Edit') : tr('Set') }}
                         </Button>
                         <Button
                             v-if="value.color && (value.color.active || !value.color.imported)"
@@ -182,12 +194,12 @@ function remove(value: Value) {
                             :aria-label="'Rimuovi il colore di ' + value.name"
                             @click="remove(value)"
                         >
-                            Rimuovi
+                            {{ tr('Remove') }}
                         </Button>
                     </div>
                 </li>
             </ul>
-            <CatalogPager :page="values" label="Pagine dei colori" />
+            <CatalogPager :page="values" :label="tr('Color pages')" />
         </Card>
         <Card v-if="can('products.write') && editing" :title="editing.name" icon="pencil">
             <form class="grid gap-3" @submit.prevent="save">
@@ -200,7 +212,7 @@ function remove(value: Value) {
                             image: form.image ? previewUrl(form.image) : '',
                         }"
                     />
-                    <span class="text-sm text-zinc-600">Anteprima</span>
+                    <span class="text-sm text-zinc-600">{{ tr('Preview') }}</span>
                 </div>
                 <div v-for="(_, index) in form.hex_codes" :key="index" class="flex items-end gap-2">
                     <input
@@ -212,7 +224,7 @@ function remove(value: Value) {
                     <ModelInput
                         v-model="form.hex_codes[index]"
                         :id="`color-hex-${index}`"
-                        :label="index ? `Colore ${index + 1}` : 'Colore'"
+                        :label="index ? `Colore ${index + 1}` : tr('Colour')"
                         maxlength="7"
                         pattern="#[0-9a-fA-F]{6}"
                         required
@@ -225,13 +237,13 @@ function remove(value: Value) {
                         :aria-label="`Togli il colore ${index + 1}`"
                         @click="form.hex_codes.splice(index, 1)"
                     >
-                        Togli
+                        {{ tr('Remove [2]') }}
                     </Button>
                 </div>
                 <ImageField
                     v-if="can('media.read')"
                     v-model="form.image"
-                    label="Immagine (stampe, mimetico, texture)"
+                    :label="tr('Image (print, camouflage, texture)')"
                     :error="form.errors.image"
                 />
                 <Alert v-if="form.errors.hex_codes" tone="error">
@@ -245,22 +257,22 @@ function remove(value: Value) {
                     class="justify-self-start"
                     @click="form.hex_codes.push(form.hex_codes.at(-1) ?? '#000000')"
                 >
-                    Aggiungi un colore (bicolore o mélange)
+                    {{ tr('Add a color (bicolor or mélange)') }}
                 </Button>
                 <ModelInput
                     v-model="form.code"
                     id="color-code"
-                    label="Codice del fornitore"
+                    :label="tr('Supplier Code')"
                     maxlength="40"
                     :error="form.errors.code"
                 />
                 <label class="flex items-center gap-2 text-sm">
                     <FormCheckbox v-model="form.active" />
-                    Attivo nel negozio
+                    {{ tr('Active in the store') }}
                 </label>
                 <div class="flex flex-wrap gap-2">
-                    <Button type="submit" :disabled="form.processing">Salva colore</Button>
-                    <Button type="button" variant="secondary" @click="editing = undefined">Annulla</Button>
+                    <Button type="submit" :disabled="form.processing">{{ tr('Save Color') }}</Button>
+                    <Button type="button" variant="secondary" @click="editing = undefined">{{ tr('Cancel') }}</Button>
                 </div>
             </form>
         </Card>

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -79,7 +80,7 @@ func Update(r *web.Request) *web.Response {
 		svc := services.From(r)
 		views := svc.ConfiguratorViews()
 		if views == nil || input.ConfiguratorVersion != views.Digest || svc.ConfiguratorState(r) != customization.Ready {
-			err = catalog.Invalid("configurator.revision", "Il configuratore è cambiato o non è disponibile. Ricarica le impostazioni.")
+			err = catalog.Invalid("configurator.revision", lang.Get(r, "The configurator has changed or is not available. Reload settings."))
 		}
 	}
 	if err == nil && input.SearchImage {
@@ -117,7 +118,7 @@ func (input settingsForm) save(r *web.Request) error {
 	general := input.OrderRules != nil || input.Checkout != nil || input.changesConfigurator() || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
 		input.Languages != nil || input.Destinations != nil || input.ModuleInstall != nil
 	if !general && input.Taxes == nil {
-		return catalog.Invalid("settings", "Scegli le impostazioni da salvare.")
+		return catalog.Invalid("settings", lang.Get(r, "Choose the settings to save."))
 	}
 	permission := adminaccess.TaxesWrite
 	if general {
@@ -166,7 +167,7 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 		}
 		rules := *input.OrderRules
 		if rules.Revision != currentRules.OrderRules.V.Revision {
-			return catalog.Invalid("order_rules.revision", "Le regole sono cambiate. Ricarica le impostazioni.")
+			return catalog.Invalid("order_rules.revision", lang.Get(ctx, "The rules have changed. Reload the settings."))
 		}
 		if rules != currentRules.OrderRules.V {
 			rules.Revision++
@@ -233,7 +234,7 @@ func (access checkoutAccess) save(ctx context.Context) error {
 		return err
 	}
 	if access.Revision == nil || *access.Revision != registration.Revision {
-		return catalog.Invalid("revision", "Le impostazioni di accesso sono cambiate. Ricarica e riprova.")
+		return catalog.Invalid("revision", lang.Get(ctx, "The access settings have changed. Reload and try again."))
 	}
 	settings, err := checkout.LoadSettings(ctx)
 	if err != nil || settings.GuestEnabled == access.GuestEnabled {

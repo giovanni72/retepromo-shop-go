@@ -5,6 +5,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 )
 
@@ -39,7 +40,7 @@ func (Backups) Store(r *web.Request) *web.Response {
 		return web.Invalid("archive", "Backup creato in deleted-backups/"+name+". Il negozio non è ripartito. Consulta lo storico.")
 	}
 	if err != nil {
-		return web.Invalid("archive", "Operazione non completata. Verifica dominio, destinazione libera, archivio, chiave e versioni dei moduli.")
+		return web.Invalid("archive", lang.Get(r, "Non-completed operation. Domain verification, free destination, archive, key and module versions."))
 	}
 	return web.JSON(map[string]string{"archive": name}).WithHeader("Cache-Control", "no-store")
 }

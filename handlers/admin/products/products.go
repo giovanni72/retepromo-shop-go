@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -288,11 +289,11 @@ func save(r *web.Request, id int64) *web.Response {
 		svc := services.From(r)
 		views := svc.ConfiguratorViews()
 		if views == nil || svc.ConfiguratorState(r) != customization.Ready || r.Header.Get("X-Configurator-Version") != views.Digest {
-			return web.Invalid("printing", "Configuratore non disponibile o aggiornato. Ricarica la pagina prima di salvare.")
+			return web.Invalid("printing", lang.Get(r, "Configurator not available or updated. Reload the page before saving."))
 		}
 		decision, err := svc.Configurator.Active().Evaluate(r, p.Request{Operation: "assignment", Assignment: form.Printing})
 		if err != nil {
-			return web.Invalid("printing", "Configuratore non disponibile. Riprova tra poco.")
+			return web.Invalid("printing", lang.Get(r, "Configurator not available. Try again soon."))
 		}
 		if issue := decision.Issue; issue != nil {
 			return web.Invalid("printing", issue.Message)
@@ -326,7 +327,7 @@ func save(r *web.Request, id int64) *web.Response {
 			return err
 		}
 		if form.PriceMode != "" && form.PriceMode != settings.PriceMode {
-			return catalog.Invalid("price_mode", "La modalità IVA dei prezzi è cambiata. Ricarica la scheda e ricontrolla l’importo.")
+			return catalog.Invalid("price_mode", lang.Get(r, "The VAT mode has changed. Reload the card and recheck the amount."))
 		}
 		var existing models.CatalogProduct
 		if id != 0 {
@@ -336,7 +337,7 @@ func save(r *web.Request, id int64) *web.Response {
 				return err
 			}
 			if form.Revision == nil || *form.Revision != existing.Revision {
-				return catalog.Invalid("revision", "Il prodotto è cambiato. Ricarica la scheda prima di riprovare.")
+				return catalog.Invalid("revision", lang.Get(r, "The product has changed. Reload the card before retrying."))
 			}
 		}
 		previousOptions, err := catalog.OptionIDs(ctx, id)
@@ -374,7 +375,7 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		if form.RelatedMode != nil {
 			if !slices.Contains([]string{"none", "category", "brand", "either"}, *form.RelatedMode) {
-				return catalog.Invalid("related_mode", "Scegli una modalità di suggerimento valida.")
+				return catalog.Invalid("related_mode", lang.Get(r, "Choose a valid suggestion mode."))
 			}
 			values["related_mode"] = *form.RelatedMode
 		}
@@ -400,18 +401,18 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		if f := form.Printing; f != nil {
 			if !variable && *f.CodeID != 0 {
-				return catalog.Invalid("printing", "Seleziona le opzioni del prodotto prima di assegnare un codice stampa.")
+				return catalog.Invalid("printing", lang.Get(r, "Select the product options before assigning a print code."))
 			}
 			if err := customization.SaveAssignment(ctx, productID, *f); err != nil {
 				if errors.Is(err, customization.ErrInvalidAssignment) || db.IsUniqueViolation(err) || db.FailureOf(err) == db.ForeignKeyViolation {
-					return catalog.Invalid("printing", "Verifica il codice stampa e le combinazioni escluse per il prodotto.")
+					return catalog.Invalid("printing", lang.Get(r, "Check the print code and combinations excluded for the product."))
 				}
 				return err
 			}
 		}
 		if len(form.Variants) > 0 {
 			if !variable || form.Currency == "" || form.PriceMode == "" {
-				return catalog.Invalid("variants", "Verifica le opzioni e le impostazioni dei prezzi.")
+				return catalog.Invalid("variants", lang.Get(r, "Check the options and price settings."))
 			}
 			if err := saveVariants(ctx, productID, optionIDs, form.Variants, form.ManageStock, role.Has(adminaccess.MediaRead)); err != nil {
 				return err
@@ -445,7 +446,7 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Prodotto salvato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Saved product."))
 	if input.Native {
 		return web.RedirectRoute("catalog.products.edit", "product", productID, "section", editorSection(input.Section))
 	}
@@ -465,10 +466,10 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !form.Confirm {
-		return web.Invalid("confirm", "Conferma l’eliminazione del prodotto.")
+		return web.Invalid("confirm", lang.Get(r, "Confirm deletion of the product."))
 	}
 	if form.Revision == nil {
-		return web.Invalid("confirm", "Ricarica la scheda prodotto prima di confermare l’eliminazione.")
+		return web.Invalid("confirm", lang.Get(r, "Reload the product sheet before confirming the removal."))
 	}
 	count, err := operationlog.TransactionValue(r, func(ctx context.Context) (int64, error) {
 		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsDelete); err != nil {
@@ -480,8 +481,8 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if count == 0 {
-		return web.Invalid("confirm", "Il prodotto è già stato rimosso o modificato. Ricarica la pagina.")
+		return web.Invalid("confirm", lang.Get(r, "The product has already been removed or modified. Reload the page."))
 	}
-	inertia.Flash(r, "toast", "Prodotto eliminato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Deleted product."))
 	return web.RedirectRoute("catalog.products")
 }

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed } from 'vue';
 import {
     planFilters,
@@ -13,6 +16,7 @@ import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
 import PropertyRow from '../PropertyRow.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     plans: Plan[];
     visible: Plan[];
@@ -35,14 +39,14 @@ const tiles = computed(() =>
 const tones = { error: 'text-red-700', warning: 'text-amber-800', info: 'text-mare-800', ok: '' };
 
 function state(plan: Plan) {
-    if (!plan.current) return 'Mai pubblicato';
+    if (!plan.current) return tr('Never published');
     return 'Versione ' + plan.published + ' · ' + (plan.current.visible ? 'Pubblico' : 'Privato');
 }
 </script>
 
 <template>
     <div class="pb-6">
-        <h2 class="sr-only">Panoramica</h2>
+        <h2 class="sr-only">{{ tr('Overview') }}</h2>
         <div class="grid grid-cols-2 gap-px border-b border-zinc-300 bg-zinc-200 xl:grid-cols-4">
             <button
                 v-for="tile in tiles"
@@ -56,10 +60,10 @@ function state(plan: Plan) {
             </button>
         </div>
 
-        <PropertyGroup title="Piani">
+        <PropertyGroup :title="tr('Plans')">
             <PropertyRow v-for="plan in visible" :key="plan.id" :label="shownDraft(plan).terms.name">
-                {{ price(shownDraft(plan).terms.rates.monthly) }} al mese ·
-                {{ price(shownDraft(plan).terms.rates.annual) }} all’anno
+                {{ price(shownDraft(plan).terms.rates.monthly) }} {{ tr('per month ·') }}
+                {{ price(shownDraft(plan).terms.rates.annual) }} {{ tr('a year') }}
                 <p class="font-sans text-zinc-600">{{ state(plan) }}</p>
                 <p
                     v-for="issue in planIssues(plan, labels, available)"
@@ -75,25 +79,25 @@ function state(plan: Plan) {
                         variant="secondary"
                         :aria-label="'Apri piano ' + plan.code"
                         @click="emit('open', plan)"
-                        >Apri</Button
+                        >{{ tr('Open') }}</Button
                     >
                 </template>
             </PropertyRow>
         </PropertyGroup>
         <p v-if="!visible.length" class="px-4 text-zinc-600">
-            {{ plans.length ? 'Nessun piano corrisponde ai filtri.' : 'Il listino è vuoto.' }}
+            {{ plans.length ? tr('No plan matches the filters.') : tr('The list is empty.') }}
         </p>
 
-        <PropertyGroup title="Modelli di partenza">
+        <PropertyGroup :title="tr('Departure models')">
             <PropertyRow v-for="(draft, key) in templates" :key="key" :label="draft.terms.name">
-                {{ price(draft.terms.rates.monthly) }} al mese
+                {{ price(draft.terms.rates.monthly) }} {{ tr('per month') }}
                 <template #actions>
                     <Button
                         size="sm"
                         variant="secondary"
                         :aria-label="'Usa modello ' + draft.terms.name"
                         @click="emit('template', key)"
-                        >Usa modello</Button
+                        >{{ tr('Use model') }}</Button
                     >
                 </template>
             </PropertyRow>

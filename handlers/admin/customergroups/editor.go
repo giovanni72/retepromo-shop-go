@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -93,7 +94,7 @@ func Destroy(r *web.Request) *web.Response {
 			return err
 		}
 		if !form.Confirm {
-			return catalog.Invalid("delete", "Conferma l’eliminazione del gruppo.")
+			return catalog.Invalid("delete", lang.Get(r, "Confirm deletion of the group."))
 		}
 		reason, err := deletionBlocked(ctx, id, settings)
 		if err != nil {

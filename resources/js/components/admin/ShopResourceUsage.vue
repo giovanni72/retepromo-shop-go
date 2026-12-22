@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, onMounted, ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import type { ContractStore as Store, Contract } from '../../composables/shopProvisioning';
 import type { Limit } from '../../types/subscription';
 import Button from '../Button.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store: Store; proposed?: Record<string, Limit> }>();
 type Recovery = { id: number; target: Contract; step: string };
 const emit = defineEmits<{ recovery: [value: Recovery | undefined] }>();
@@ -78,28 +82,28 @@ onMounted(refresh);
 <template>
     <section
         class="col-span-full min-w-0 space-y-3 rounded-xl border border-zinc-200 p-3"
-        aria-label="Consumi del negozio"
+        :aria-label="tr('Store consumption')"
     >
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <strong>Consumi e limiti</strong
+            <strong>{{ tr('Consumption and limits') }}</strong
             ><Button size="sm" variant="secondary" :disabled="loading" @click="refresh">{{
-                loading ? 'Calcolo…' : 'Aggiorna consumi'
+                loading ? tr('Calculation…') : tr('Updated consumption')
             }}</Button>
         </div>
         <p v-if="data" class="text-xs text-zinc-600">
-            Misurazione del {{ new Date(data.measured).toLocaleString('it-IT') }}
+            {{ tr('Measuring') }} {{ new Date(data.measured).toLocaleString('it-IT') }}
         </p>
-        <p v-else-if="!loading" role="alert">Dati non disponibili. Verifica il negozio e aggiorna la scheda.</p>
+        <p v-else-if="!loading" role="alert">{{ tr('Data not available. Check the store and update the card.') }}</p>
         <div v-for="r in rows" :key="r.id" class="grid gap-1 border-t border-zinc-100 pt-2 sm:grid-cols-2">
             <div>
                 <strong>{{ r.label }}</strong>
-                <p v-if="r.used == null">Consumo non disponibile</p>
+                <p v-if="r.used == null">{{ tr('Consumption not available') }}</p>
                 <p v-else class="tabular-nums">
-                    {{ number(r.used) }} / {{ r.original.value == null ? 'Illimitato' : number(r.original.value) }}
-                    {{ r.original.value != null && !r.original.blocking ? '· Informativo' : '' }}
+                    {{ number(r.used) }} / {{ r.original.value == null ? tr('Unlimited') : number(r.original.value) }}
+                    {{ r.original.value != null && !r.original.blocking ? tr('· Information') : '' }}
                 </p>
                 <p v-if="r.id === 'admins' && data?.reserved" class="text-xs">
-                    Un posto riservato per l’invito iniziale.
+                    {{ tr('A reserved place for the initial invitation.') }}
                 </p>
             </div>
             <div>
@@ -111,16 +115,20 @@ onMounted(refresh);
                         r.remaining < 0
                             ? 'Eccedenza ' + number(-r.remaining)
                             : r.remaining === 0
-                              ? 'Limite raggiunto'
+                              ? tr('Limit reached')
                               : 'Residuo ' + number(r.remaining)
                     }}
-                    <span v-if="r.warning && r.remaining > 0"> · Avviso {{ r.original.warningPercent }}%</span>
+                    <span v-if="r.warning && r.remaining > 0">
+                        {{ tr('· Notice') }} {{ r.original.warningPercent }}%</span
+                    >
                 </p>
                 <p v-if="r.proposed">
-                    Nuovo limite · {{ r.proposed.value == null ? 'Illimitato' : number(r.proposed.value) }}
+                    {{ tr('New limit ·') }} {{ r.proposed.value == null ? tr('Unlimited') : number(r.proposed.value) }}
                     {{ !r.proposed.blocking ? '(informativo)' : '' }}
                 </p>
-                <p v-if="r.excess > 0" class="text-red-700">Oltre il nuovo limite di {{ number(r.excess) }}</p>
+                <p v-if="r.excess > 0" class="text-red-700">
+                    {{ tr('Beyond the new limit of') }} {{ number(r.excess) }}
+                </p>
             </div>
         </div>
     </section>

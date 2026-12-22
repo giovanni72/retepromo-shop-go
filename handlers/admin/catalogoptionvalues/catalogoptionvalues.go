@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -52,7 +53,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !input.Confirm {
-		return web.Invalid("confirm", "Conferma l’eliminazione del valore.")
+		return web.Invalid("confirm", lang.Get(r, "Confirm deletion of value."))
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
@@ -65,7 +66,7 @@ func Destroy(r *web.Request) *web.Response {
 		return err
 	})
 	if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" {
-		return web.Invalid("confirm", "Il valore è assegnato a una o più varianti.")
+		return web.Invalid("confirm", lang.Get(r, "The value is assigned to one or more variants."))
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return web.Abort(404)
@@ -73,7 +74,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Valore eliminato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Value cleared."))
 	return web.Redirect(catalog.OptionEditURL(option, filter.Search, filter.Page))
 }
 
@@ -145,10 +146,10 @@ func save(r *web.Request, valueID int64) *web.Response {
 			return web.Abort(404)
 		}
 		if db.IsUniqueViolation(err) {
-			return web.Invalid("value_name", "Questa opzione contiene già un valore con lo stesso nome.")
+			return web.Invalid("value_name", lang.Get(r, "This option already contains a value with the same name."))
 		}
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Valore salvato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Saved value."))
 	return web.Redirect(catalog.OptionEditURL(id, filter.Search, filter.Page))
 }

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import FormCheckbox from '../FormCheckbox.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
@@ -8,6 +11,7 @@ import Card from '../Card.vue';
 import FormSelect from '../FormSelect.vue';
 import SalesChart from './SalesChart.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 export type SalesHistory = {
     metric: 'amount' | 'orders';
     period: '7d' | '30d' | '90d' | '12m';
@@ -24,14 +28,14 @@ const period = ref<string>(props.sales.period);
 const selected = ref([...props.sales.selected]);
 const processing = ref(false);
 const periods = [
-    { value: '7d', label: 'Ultimi 7 giorni' },
-    { value: '30d', label: 'Ultimi 30 giorni' },
-    { value: '90d', label: 'Ultimi 90 giorni' },
-    { value: '12m', label: 'Ultimi 12 mesi' },
+    { value: '7d', label: tr('Last 7 days') },
+    { value: '30d', label: tr('Last 30 days') },
+    { value: '90d', label: tr('Last 90 days') },
+    { value: '12m', label: tr('Last 12 months') },
 ];
 const metrics = [
-    { value: 'amount', label: 'Importo degli ordini' },
-    { value: 'orders', label: 'Numero di ordini' },
+    { value: 'amount', label: tr('Import of orders') },
+    { value: 'orders', label: tr('Number of orders') },
 ];
 
 watch(
@@ -62,7 +66,7 @@ function apply(event: SubmitEvent) {
 </script>
 
 <template>
-    <Card title="Andamento vendite" icon="trend-up">
+    <Card :title="tr('Sales trend')" icon="trend-up">
         <form
             action="/admin"
             method="get"
@@ -70,15 +74,15 @@ function apply(event: SubmitEvent) {
             @submit.prevent="apply"
         >
             <input type="hidden" name="filtered" value="1" />
-            <FormSelect id="sales-metric" v-model="metric" name="metric" label="Misura" :options="metrics" />
-            <FormSelect id="sales-period" v-model="period" name="period" label="Periodo" :options="periods" />
+            <FormSelect id="sales-metric" v-model="metric" name="metric" :label="tr('Size [2]')" :options="metrics" />
+            <FormSelect id="sales-period" v-model="period" name="period" :label="tr('Period')" :options="periods" />
             <fieldset class="min-w-0">
-                <legend class="mb-1.5 text-sm font-medium text-zinc-900">Stati ordine</legend>
+                <legend class="mb-1.5 text-sm font-medium text-zinc-900">{{ tr('Order statuses') }}</legend>
                 <details class="relative">
                     <summary class="form-field flex cursor-pointer items-center justify-between gap-2">
-                        <span>Seleziona stati</span>
+                        <span>{{ tr('Select states') }}</span>
                         <span class="text-xs tabular-nums text-zinc-600"
-                            >{{ selected.length }} di {{ sales.statuses.length }}</span
+                            >{{ selected.length }} {{ tr('of [2]') }} {{ sales.statuses.length }}</span
                         >
                     </summary>
                     <div
@@ -96,14 +100,14 @@ function apply(event: SubmitEvent) {
                 </details>
             </fieldset>
             <div class="flex flex-wrap items-center gap-3">
-                <Button type="submit" :disabled="processing">{{ processing ? 'Aggiornamento…' : 'Applica' }}</Button>
+                <Button type="submit" :disabled="processing">{{ processing ? tr('Update…') : tr('Apply') }}</Button>
                 <Link
                     href="/admin"
                     :only="['sales', 'storeRegional']"
                     preserve-scroll
                     preserve-state
                     class="text-sm font-semibold text-brand-800 hover:underline"
-                    >Azzera filtri</Link
+                    >{{ tr('Clear filters') }}</Link
                 >
             </div>
         </form>
@@ -116,8 +120,8 @@ function apply(event: SubmitEvent) {
             >
                 {{
                     sales.selected.length
-                        ? 'Nessun ordine nel periodo per gli stati selezionati.'
-                        : 'Seleziona almeno uno stato per visualizzare gli ordini.'
+                        ? tr('No order in the period for selected states.')
+                        : tr('Select at least one state to view orders.')
                 }}
             </p>
             <SalesChart
@@ -129,8 +133,12 @@ function apply(event: SubmitEvent) {
                 :monthly="sales.period === '12m'"
             />
             <p class="text-xs text-zinc-600">
-                I dati seguono la data di creazione e lo stato attuale dell’ordine. Gli importi includono IVA,
-                spedizione e commissioni. Fuso orario {{ sales.time_zone }}.
+                {{
+                    tr(
+                        'The data follow the date of creation and the current status of the order. The amounts include VAT, shipping and fees',
+                    )
+                }}
+                {{ sales.time_zone }}.
             </p>
         </div>
     </Card>

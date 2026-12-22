@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -161,10 +162,10 @@ func (input *editorInput) pickImage(r *web.Request, props inertia.Props) error {
 	props["imageSearch"], props["imageFolder"] = input.ImageSearch, input.ImageFolder
 	query, err := media.SearchImages(input.ImageSearch)
 	if err != nil {
-		return catalog.Invalid("image_search", "Inserisci un nome file valido.")
+		return catalog.Invalid("image_search", lang.Get(r, "Enter a valid file name."))
 	}
 	if input.ImageFolder < 0 {
-		return catalog.Invalid("image_folder", "Scegli una cartella valida.")
+		return catalog.Invalid("image_folder", lang.Get(r, "Choose a valid folder."))
 	}
 	if input.ImageFolder > 0 {
 		query = query.WhereEq("folder_id", input.ImageFolder)
@@ -176,25 +177,25 @@ func (input *editorInput) pickImage(r *web.Request, props inertia.Props) error {
 	case "image-page":
 		page.Number, err = strconv.Atoi(value)
 		if err != nil || page.Number < 1 || page.Number > 1000000 {
-			return catalog.Invalid("image_search", "Scegli una pagina valida.")
+			return catalog.Invalid("image_search", lang.Get(r, "Choose a valid page."))
 		}
 	case "image-choose":
 		id, err := strconv.ParseInt(value, 10, 64)
 		if err != nil || id < 1 {
-			return catalog.Invalid("media_id", "Scegli nuovamente un’immagine dalla libreria.")
+			return catalog.Invalid("media_id", lang.Get(r, "Choose an image from the library again."))
 		}
 		valid, err := query.WhereEq("id", id).Exists(ctx)
 		if err != nil {
 			return err
 		}
 		if !valid {
-			return catalog.Invalid("media_id", "L’immagine non è più disponibile. Scegline un’altra dalla libreria.")
+			return catalog.Invalid("media_id", lang.Get(r, "The image is no longer available. Choose another from the library."))
 		}
 		input.MediaID = id
 		props["pickerOpen"] = false
 		return nil
 	default:
-		return catalog.Invalid("image_search", "Scegli un’azione valida.")
+		return catalog.Invalid("image_search", lang.Get(r, "Choose a valid action."))
 	}
 	results, err := query.Select("id", "name").OrderByDesc("id").Paginate[media.ImageChoice](ctx, page)
 	if err != nil {

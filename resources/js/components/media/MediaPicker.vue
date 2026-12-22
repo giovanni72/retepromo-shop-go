@@ -1,16 +1,18 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { onBeforeUnmount, onMounted, useId, useTemplateRef } from 'vue';
 
-import { useAdminLanguage } from '../../composables/adminLanguage';
 import { mediaRef, type MediaFile } from '../../types/media';
 import Button from '../Button.vue';
 import MediaBrowser from './MediaBrowser.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ limit: number; excluded?: string[]; personal?: boolean }>();
 const emit = defineEmits<{ close: []; select: [refs: string[], files: MediaFile[]] }>();
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const title = useId();
-const { t } = useAdminLanguage();
 
 function select(files: MediaFile[]) {
     emit(
@@ -34,15 +36,9 @@ onBeforeUnmount(() => dialog.value?.close());
         >
             <header class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-sabbia-500/50 pb-3">
                 <h2 :id="title" class="text-xl font-semibold text-zinc-900">
-                    {{
-                        limit === 1
-                            ? t('Scegli un’immagine', 'Choose an image')
-                            : t('Scegli le immagini', 'Choose images')
-                    }}
+                    {{ limit === 1 ? tr('Choose an image') : tr('Choose images') }}
                 </h2>
-                <Button variant="secondary" icon="close" size="sm" @click="emit('close')">{{
-                    t('Chiudi', 'Close')
-                }}</Button>
+                <Button variant="secondary" icon="close" size="sm" @click="emit('close')">{{ tr('Close') }}</Button>
             </header>
             <MediaBrowser :selection-limit="limit" :excluded="excluded" :personal="personal" @select="select" />
         </dialog>

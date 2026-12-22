@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 	"go.laravel.com/web"
 
@@ -162,14 +163,14 @@ func Retry(r *web.Request) *web.Response {
 		}).Update(ctx, db.Values{"attempt_limit": db.Raw("attempts + CASE WHEN kind = ? THEN ?::integer ELSE ?::integer END",
 			checkout.EmailTestKind, checkout.TestReceiptAttempts, checkout.ReceiptAttempts), "next_attempt_at": now})
 		if err == nil && count == 0 {
-			return catalog.Invalid("notification", "Il messaggio non è disponibile per un nuovo tentativo.")
+			return catalog.Invalid("notification", lang.Get(r, "The message is not available for a new attempt."))
 		}
 		return err
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Nuovo tentativo di invio accodato.")
+	inertia.Flash(r, "toast", lang.Get(r, "New attempt to send in."))
 	return web.RedirectRoute("settings.email", "view", "log", "notification", id)
 }
 

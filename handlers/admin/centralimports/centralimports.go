@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/services"
@@ -58,7 +59,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	f.Search = strings.TrimSpace(f.Search)
 	if len(f.Search) > 240 || f.After < 0 || f.Brand < -1 {
-		return web.Invalid("q", "Controlla i filtri.")
+		return web.Invalid("q", lang.Get(r, "Check the filters."))
 	}
 	if f.Status == "" {
 		f.Status = "pending"
@@ -127,7 +128,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if f.ID <= 0 || f.Markup < -100 || f.Markup > 1000 || (f.Action != "import" && f.Action != "sync") || (f.Action == "sync" && !f.Images && !f.Prices && !f.Stock && !f.Colors) || (f.Restore && (!f.Images || f.Action != "sync")) {
-		return web.Invalid("id", "Controlla prodotto, campi e percentuale.")
+		return web.Invalid("id", lang.Get(r, "Check product, fields and percentage."))
 	}
 	if svc.ModuleCentral.Ready(r) != nil {
 		return web.Abort(503)
@@ -141,7 +142,7 @@ func Store(r *web.Request) *web.Response {
 		return catalogBusy()
 	}
 	if err != nil {
-		return web.Invalid("id", "Prodotto non disponibile. Controlla immagini e percentuale.")
+		return web.Invalid("id", lang.Get(r, "Product not available. Check images and percentage."))
 	}
 	if !svc.CentralEnabled() {
 		return web.Abort(404)
@@ -154,7 +155,7 @@ func Store(r *web.Request) *web.Response {
 			return e
 		}
 		if f.Restore && !role.Has(adminaccess.MediaRead) {
-			return catalog.Invalid("restore", "Serve il permesso di lettura dei media.")
+			return catalog.Invalid("restore", lang.Get(r, "Media read permission is required."))
 		}
 		if sync != nil {
 			e = p.Sync(ctx, *sync)
@@ -182,7 +183,7 @@ func Store(r *web.Request) *web.Response {
 		if errors.As(err, &invalid) {
 			return web.Fail(invalid)
 		}
-		return web.Invalid("id", "Operazione annullata. Nessuna modifica salvata. Se il problema persiste, comunica il codice prodotto all’assistenza.")
+		return web.Invalid("id", lang.Get(r, "If the problem persists, send the product code to support."))
 	}
 	return web.JSON(map[string]any{"created": created, "missing_colors": missing}).WithHeader("Cache-Control", "no-store")
 }

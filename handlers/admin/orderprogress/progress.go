@@ -2,6 +2,7 @@ package orderprogress
 
 import (
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -40,14 +41,14 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Revision == nil {
-		return web.Invalid("status_revision", "Ricarica l’ordine prima di modificare lo stato.")
+		return web.Invalid("status_revision", lang.Get(r, "Reload the order before changing the state."))
 	}
 	user := models.CurrentUser(r)
 	actor := checkout.EventActor{ID: user.ID, Name: user.Name}
 	if err := checkout.SetOrderStatus(r, id, input.StatusID, input.Revision, input.Commercial, actor, input.StatusChange); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Stato dell’ordine aggiornato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Status of the order updated."))
 	if input.Quick {
 		return web.Back()
 	}

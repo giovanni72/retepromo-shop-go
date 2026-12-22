@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import PaymentConnections from '../../../components/admin/PaymentConnections.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import { Head, Link } from '@inertiajs/vue3';
@@ -13,6 +16,7 @@ import { freeShippingKind, shippingKinds } from '../../../types/cart';
 import { minorMoney, moneyInput } from '../../../types/catalog';
 import { countryLabel, methodKinds, type CheckoutMethod } from '../../../types/checkout-methods';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     ownerPayments?: boolean;
     family: 'shipping' | 'payments';
@@ -37,13 +41,13 @@ const price = (cents: number) => minorMoney(cents, props.currency);
         :title="title"
         :description="
             shipping
-                ? 'Metodi di consegna offerti al checkout, con zone e costi.'
-                : 'Metodi di pagamento offerti al checkout.'
+                ? tr('Delivery methods offered at checkout, with areas and costs.')
+                : tr('Payment methods offered at checkout.')
         "
     />
     <PageNotices :notice="notice" />
     <PaymentConnections v-if="ownerPayments" :methods="methods" />
-    <Card :title="shipping ? 'Metodi di consegna' : 'Metodi di pagamento'" icon="card">
+    <Card :title="shipping ? tr('Methods of delivery') : tr('Payment Methods')" icon="card">
         <ul v-if="methods.length" class="divide-y divide-zinc-100">
             <li
                 v-for="method in methods"
@@ -59,29 +63,31 @@ const price = (cents: number) => minorMoney(cents, props.currency);
                         <span v-if="method.countries?.length">
                             · {{ method.countries.map(countryLabel).join(', ') }}</span
                         >
-                        <span v-else-if="!shipping"> · Tutti i paesi abilitati</span>
+                        <span v-else-if="!shipping"> {{ tr('· All countries enabled') }}</span>
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3 text-sm text-zinc-600">
-                    <span v-if="method.kind === freeShippingKind">Gratuita</span>
+                    <span v-if="method.kind === freeShippingKind">{{ tr('Free') }}</span>
                     <span v-else>{{
                         method.fee_kind === 'percent' ? moneyInput(method.fee_value) + '%' : price(method.fee_value)
                     }}</span>
                     <span v-if="method.threshold_cents">
-                        {{ shipping ? 'Gratuita da ' : 'Minimo ' }}{{ price(method.threshold_cents) }}
+                        {{ shipping ? tr('Free from ') : tr('Minimum ') }}{{ price(method.threshold_cents) }}
                     </span>
-                    <Badge v-if="method.bank_needs_setup" variant="sabbia">Coordinate da verificare</Badge>
+                    <Badge v-if="method.bank_needs_setup" variant="sabbia">{{
+                        tr('Coordinates to be verified')
+                    }}</Badge>
                     <Badge v-else :variant="method.active ? 'cielo' : 'sabbia'">{{
-                        method.active ? 'Attivo' : 'Disattivato'
+                        method.active ? tr('Active') : tr('Inactive')
                     }}</Badge>
                 </div>
             </li>
         </ul>
-        <p v-else class="py-4 text-sm text-zinc-600">Nessun metodo configurato.</p>
+        <p v-else class="py-4 text-sm text-zinc-600">{{ tr('No configured method.') }}</p>
     </Card>
     <Card
         v-if="can(shipping ? 'shipping.write' : 'payment_methods.write')"
-        :title="shipping ? 'Aggiungi una spedizione' : 'Aggiungi un pagamento'"
+        :title="shipping ? tr('Add a shipment') : tr('Add a payment')"
         icon="card"
     >
         <div class="flex flex-wrap gap-3">

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -33,7 +34,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !input.ModuleRetry.Valid() {
-		return web.Invalid("attempt", "Ricarica la pagina per riprovare l’operazione.")
+		return web.Invalid("attempt", lang.Get(r, "Reload the page to retry the operation."))
 	}
 	var requestError error
 	socket := services.From(r).Updates.Socket
@@ -60,9 +61,9 @@ func Store(r *web.Request) *web.Response {
 	}
 	switch {
 	case errors.Is(requestError, releaseagent.ErrConflict):
-		return web.Invalid("attempt", "L’operazione non può più essere riprovata. Aggiorna lo stato dei moduli.")
+		return web.Invalid("attempt", lang.Get(r, "The operation can no longer be repeated. Update the status of the modules."))
 	case requestError != nil:
-		return web.Invalid("attempt", "Il supervisore dei moduli non è disponibile.")
+		return web.Invalid("attempt", lang.Get(r, "The module supervisor is not available."))
 	default:
 		if r.ExpectsJSON() {
 			return web.JSON(map[string]string{"phase": releaseagent.Queued}).WithStatus(http.StatusAccepted).

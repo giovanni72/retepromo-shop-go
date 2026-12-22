@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -48,7 +49,7 @@ func Store(r *web.Request) *web.Response {
 		}
 		approval := releaseagent.PackageApproval{Token: input.Token, Owner: current.PreviewOwner(r, actor)}
 		if !approval.Valid() {
-			return catalog.Invalid("token", "Carica di nuovo il pacchetto e controlla l’anteprima.")
+			return catalog.Invalid("token", lang.Get(r, "Charge the package again and check the preview."))
 		}
 		requestError = releaseagent.ApproveModulePackage(ctx, services.From(ctx).Updates.Socket, approval)
 		return nil
@@ -57,9 +58,9 @@ func Store(r *web.Request) *web.Response {
 	}
 	switch {
 	case errors.Is(requestError, releaseagent.ErrConflict):
-		return web.Invalid("token", "L’anteprima è scaduta, il modulo è cambiato o c’è già un’operazione in corso.")
+		return web.Invalid("token", lang.Get(r, "The preview has expired, the module has changed or there is already an ongoing operation."))
 	case requestError != nil:
-		return web.Invalid("token", "Il supervisore dei pacchetti non è disponibile.")
+		return web.Invalid("token", lang.Get(r, "Package supervisor is not available."))
 	default:
 		if r.ExpectsJSON() {
 			return web.JSON(map[string]string{"phase": releaseagent.Queued}).WithStatus(http.StatusAccepted).

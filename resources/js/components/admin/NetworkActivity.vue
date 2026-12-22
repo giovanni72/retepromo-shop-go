@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { onMounted, ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 type Event = { id: number; at: string; domain: string; actor: number; action: string; detail: string };
 const rows = ref<Event[]>([]);
 const domain = ref('');
@@ -30,7 +35,7 @@ async function load(append = false) {
         more.value = page.length === 50;
         loaded.value = true;
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Storico non disponibile.';
+        error.value = e instanceof Error ? e.message : tr('Historic not available.');
     } finally {
         busy.value = false;
     }
@@ -39,8 +44,8 @@ onMounted(() => load());
 </script>
 <template>
     <Card
-        title="Storico operazioni SaaS"
-        description="Creazioni, assistenze, moduli, trasferimenti ed eliminazioni registrate dal centrale."
+        :title="tr('Historical operations SaaS')"
+        :description="tr('Creations, assistants, modules, transfers and deletions recorded by the central panel.')"
         icon="list"
         class="text-sm"
     >
@@ -48,13 +53,13 @@ onMounted(() => load());
             <input
                 v-model="domain"
                 class="form-field sm:max-w-sm"
-                aria-label="Dominio esatto"
-                placeholder="Tutti i domini"
+                :aria-label="tr('Exact domain')"
+                :placeholder="tr('All domains')"
             />
-            <Button type="submit" :disabled="busy">Aggiorna storico</Button>
+            <Button type="submit" :disabled="busy">{{ tr('Historical Update') }}</Button>
         </form>
         <p v-if="error" role="alert">{{ error }}</p>
-        <p v-else-if="loaded && !rows.length">Nessuna operazione registrata.</p>
+        <p v-else-if="loaded && !rows.length">{{ tr('No registered operation.') }}</p>
         <div
             v-for="row in rows"
             :key="row.id"
@@ -62,10 +67,10 @@ onMounted(() => load());
         >
             <time>{{ new Date(row.at).toLocaleString('it-IT') }}</time>
             <strong>{{ row.domain }}</strong><span>{{ row.action }}</span
-            ><span>{{ row.actor ? 'Proprietario #' + row.actor : 'Sistema' }}</span>
+            ><span>{{ row.actor ? 'Proprietario #' + row.actor : tr('System') }}</span>
             <span v-if="row.detail" class="text-zinc-600 md:col-span-4">{{ row.detail }}</span>
         </div>
-        <p v-if="busy" role="status">Caricamento…</p>
-        <Button v-else-if="more" class="w-fit" @click="load(true)">Operazioni precedenti</Button>
+        <p v-if="busy" role="status">{{ tr('Loading…') }}</p>
+        <Button v-else-if="more" class="w-fit" @click="load(true)">{{ tr('Previous operations') }}</Button>
     </Card>
 </template>

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -93,7 +94,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !input.Confirm {
-		return web.Invalid("confirm", "Conferma l’eliminazione dell’opzione.")
+		return web.Invalid("confirm", lang.Get(r, "Confirm removal of the option."))
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
@@ -106,7 +107,7 @@ func Destroy(r *web.Request) *web.Response {
 		return err
 	})
 	if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" {
-		return web.Invalid("confirm", "L’opzione è assegnata a uno o più prodotti.")
+		return web.Invalid("confirm", lang.Get(r, "The option is assigned to one or more products."))
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return web.Abort(404)
@@ -114,7 +115,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Opzione eliminata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Eliminated option."))
 	return web.RedirectRoute("catalog.options")
 }
 
@@ -147,11 +148,11 @@ func save(r *web.Request, id int64) *web.Response {
 		input.Kind = catalog.OptionKind(input.Name)
 	}
 	if input.Kind != catalog.OptionList && input.Kind != catalog.OptionColor {
-		invalid.Add("kind", "Scegli elenco o colore.")
+		invalid.Add("kind", lang.Get(r, "Choose list or color."))
 	}
 	if id == 0 {
 		if len(input.Values) > 100 {
-			invalid.Add("values", "Inserisci al massimo 100 valori iniziali.")
+			invalid.Add("values", lang.Get(r, "Insert 100 initial values to the maximum."))
 		}
 		for i, value := range input.Values {
 			input.Values[i] = strings.TrimSpace(value)
@@ -190,16 +191,16 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		switch catalog.Constraint(err) {
 		case "catalog_options_unique_name":
-			return web.Invalid("name", "Esiste già un’opzione con questo nome.")
+			return web.Invalid("name", lang.Get(r, "There is already an option with this name."))
 		case "catalog_option_values_unique_name":
-			return web.Invalid("values", "I valori dell’opzione devono essere diversi.")
+			return web.Invalid("values", lang.Get(r, "The option values must be different."))
 		}
 		return web.Fail(err)
 	}
 	if id != 0 {
-		inertia.Flash(r, "toast", "Opzione aggiornata.")
+		inertia.Flash(r, "toast", lang.Get(r, "Updated option."))
 		return web.Redirect(catalog.OptionEditURL(id, filter.Search, filter.Page))
 	}
-	inertia.Flash(r, "toast", "Opzione creata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Created option."))
 	return web.RedirectRoute("catalog.options")
 }

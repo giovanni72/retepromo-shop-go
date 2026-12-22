@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head } from '@inertiajs/vue3';
@@ -20,6 +23,7 @@ import {
 } from '../../../types/checkout-methods';
 import type { OrderStatus } from '../../../types/orders';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     family: 'shipping' | 'payments';
     path: string;
@@ -92,24 +96,25 @@ const stale = computed(() => errors.value.method_revision || errors.value.curren
                         :errors="errors"
                     />
                 </fieldset>
-                <Button v-if="canWrite" class="justify-self-start" type="submit" :disabled="!!stale"
-                    >Salva metodo</Button
-                >
+                <Button v-if="canWrite" class="justify-self-start" type="submit" :disabled="!!stale">{{
+                    tr('Save method')
+                }}</Button>
             </form>
         </Card>
-        <Card v-if="method.id && !method.provider_id && canWrite" title="Eliminazione" icon="trash" tone="danger">
+        <Card v-if="method.id && !method.provider_id && canWrite" :title="tr('Removal')" icon="trash" tone="danger">
             <form method="post" :action="editorPath" class="grid gap-3">
                 <input type="hidden" name="_method" value="DELETE" />
                 <input type="hidden" name="_token" :value="csrfToken" />
                 <input type="hidden" name="shipping_revision" :value="form.shipping_revision" />
                 <input type="hidden" name="payment_revision" :value="form.payment_revision" />
                 <label class="flex items-center gap-2 text-sm">
-                    <FormCheckbox name="confirm" value="true" required /> Confermo l’eliminazione del metodo
+                    <FormCheckbox name="confirm" value="true" required />
+                    {{ tr('I confirm the elimination of the method') }}
                 </label>
                 <Alert v-if="errors.confirm" tone="error">{{ errors.confirm }}</Alert>
-                <Button class="justify-self-start" type="submit" variant="danger" :disabled="!!stale"
-                    >Elimina metodo</Button
-                >
+                <Button class="justify-self-start" type="submit" variant="danger" :disabled="!!stale">{{
+                    tr('Delete method')
+                }}</Button>
             </form>
         </Card>
     </div>

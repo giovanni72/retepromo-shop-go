@@ -35,3 +35,12 @@ test('Concurrent SSR renders keep separate dictionaries and escape values', asyn
         '<p>Welcome, &lt;Ada&gt;! Sign in</p>',
     ]);
 });
+
+test('Contextual keys preserve two Italian labels for the same English phrase', () => {
+    const area = { Shipping: 'Spedizione', 'Shipping [2]': { it: 'Consegna', en: 'Shipping' } };
+    const it = translator(() => 'it', area);
+    const en = translator(() => 'en', area);
+    assert.equal(it.text('Shipping'), 'Spedizione');
+    assert.equal(it.text('Shipping [2]'), 'Consegna');
+    assert.equal(en.text('Shipping [2]'), 'Shipping');
+});

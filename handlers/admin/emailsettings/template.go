@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -104,7 +105,7 @@ func (Template) Update(r *web.Request) *web.Response {
 			return err
 		}
 		if current.Revision != *i.Revision {
-			return catalog.Invalid("revision", "Il template è cambiato. Ricarica la pagina prima di salvare.")
+			return catalog.Invalid("revision", lang.Get(r, "The template has changed. Reload the page before saving."))
 		}
 		if changedLogo(current.LogoMediaID, i.LogoMediaID) {
 			if err := auth.Allow(role.Has(adminaccess.MediaRead)); err != nil {
@@ -120,7 +121,7 @@ func (Template) Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Template email aggiornato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Updated email template."))
 	return web.RedirectRoute("settings.email", "view", "template")
 }
 
@@ -133,7 +134,7 @@ func (Preview) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !validTemplate(i.Kind) || (i.Locale != "it" && i.Locale != "en") {
-		return web.Invalid("kind", "Scegli un messaggio e una lingua disponibili.")
+		return web.Invalid("kind", lang.Get(r, "Choose a message and language available."))
 	}
 	if i.LogoMediaID != nil && !adminaccess.Current(r).Has(adminaccess.MediaRead) {
 		saved, err := mails.LoadSettings(r)

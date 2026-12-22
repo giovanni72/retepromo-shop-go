@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -153,7 +154,7 @@ func save(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Messaggio salvato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Message saved."))
 	return web.Redirect(path)
 }
 
@@ -172,7 +173,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Revision == nil || !input.Confirm {
-		return web.Fail(catalog.Invalid("confirm", "Conferma l’eliminazione."))
+		return web.Fail(catalog.Invalid("confirm", lang.Get(r, "Confirm deletion.")))
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.PagesWrite); err != nil {
@@ -187,6 +188,6 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Messaggio eliminato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Message deleted."))
 	return web.Redirect(path)
 }

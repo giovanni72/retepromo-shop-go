@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Head, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -40,6 +43,7 @@ import Tabs, { type TabItem } from '../../components/Tabs.vue';
 import { toast } from '../../components/toast';
 import Tooltip from '../../components/Tooltip.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const gallery = usePage();
 const pagination = computed(() => {
     const url = new URL(gallery.url, 'http://localhost');
@@ -64,17 +68,17 @@ const pagination = computed(() => {
 const buttonStatus = ref('');
 const buttonSizes = [
     { value: 'md', label: 'Media' },
-    { value: 'sm', label: 'Molto piccola' },
+    { value: 'sm', label: tr('Very small') },
 ] as const;
 const buttonColors = [
-    { value: 'cielo', label: 'Cielo', icon: 'pencil' },
-    { value: 'sabbia', label: 'Sabbia', icon: 'settings' },
+    { value: 'cielo', label: tr('Heavens'), icon: 'pencil' },
+    { value: 'sabbia', label: tr('Sand'), icon: 'settings' },
 ] as const;
 const orderStatus = ref('Bozza');
 const orderStatusOptions = [
-    { value: 'Bozza', label: 'Bozza' },
-    { value: 'In lavorazione', label: 'In lavorazione' },
-    { value: 'Completato', label: 'Completato' },
+    { value: 'Bozza', label: tr('Draft') },
+    { value: 'In lavorazione', label: tr('In working') },
+    { value: 'Completato', label: tr('Completed') },
 ];
 
 interface Order extends Record<string, unknown> {
@@ -84,10 +88,10 @@ interface Order extends Record<string, unknown> {
     total: number;
 }
 const orderColumns: DataTableColumn<Order>[] = [
-    { key: 'code', label: 'Ordine' },
-    { key: 'customer', label: 'Cliente' },
-    { key: 'status', label: 'Stato' },
-    { key: 'total', label: 'Totale', align: 'right' },
+    { key: 'code', label: tr('Order') },
+    { key: 'customer', label: tr('Customer') },
+    { key: 'status', label: tr('Status') },
+    { key: 'total', label: tr('Total [2]'), align: 'right' },
 ];
 const orders: Order[] = [
     { code: 'ORD-1042', customer: 'Lido Azzurro', status: 'Completato', total: 1280.5 },
@@ -102,23 +106,23 @@ const statusVariants: Record<Order['status'], ButtonVariant> = {
 };
 const dropdownStatus = ref('');
 const orderActions: DropdownItem[] = [
-    { value: 'edit', label: 'Modifica', icon: 'pencil' },
-    { value: 'duplicate', label: 'Duplica', icon: 'plus' },
-    { value: 'send', label: 'Invia al cliente', icon: 'envelope' },
+    { value: 'edit', label: tr('Edit'), icon: 'pencil' },
+    { value: 'duplicate', label: tr('Duplicate'), icon: 'plus' },
+    { value: 'send', label: tr('Send to the customer'), icon: 'envelope' },
 ];
 const faq: AccordionItem[] = [
     {
         id: 'spedizioni',
-        title: 'Quando partono le spedizioni?',
+        title: tr('When do shipments leave?'),
         content: 'Gli ordini confermati entro le 12 partono in giornata, dal lunedì al venerdì.',
         open: true,
     },
     {
         id: 'resi',
-        title: 'Come funzionano i resi?',
+        title: tr('How do the returns work?'),
         content: 'Hai 30 giorni per richiedere il reso dalla tua area riservata.',
     },
-    { id: 'pagamenti', title: 'Quali pagamenti accettate?' },
+    { id: 'pagamenti', title: tr('What payments do you accept?') },
 ];
 const productTab = ref('general');
 const initialProductName = 'Shopper in cotone';
@@ -130,19 +134,19 @@ const productVariants = ['Cotone naturale', 'Blu mare'];
 const productTabs = computed<TabItem[]>(() => [
     {
         id: 'general',
-        label: 'Generale',
+        label: tr('General'),
         icon: 'box',
         indicator: productName.value === initialProductName ? undefined : 'changes',
     },
-    { id: 'commerce', label: 'Prezzo e disponibilità', icon: 'tag' },
-    { id: 'organization', label: 'Organizzazione', icon: 'settings' },
-    { id: 'variants', label: 'Varianti', icon: 'cart', count: productVariants.length },
-    { id: 'delete', label: 'Eliminazione', disabled: true },
+    { id: 'commerce', label: tr('Price and availability'), icon: 'tag' },
+    { id: 'organization', label: tr('Organization'), icon: 'settings' },
+    { id: 'variants', label: tr('Variants'), icon: 'cart', count: productVariants.length },
+    { id: 'delete', label: tr('Removal'), disabled: true },
 ]);
 const priceMode = ref('discount');
 const priceModes = [
-    { value: 'discount', label: 'Sconto', icon: 'trend-down', description: 'Riduce il prezzo di listino' },
-    { value: 'markup', label: 'Ricarico', icon: 'trend-up', description: 'Aumenta il prezzo di listino' },
+    { value: 'discount', label: tr('Discount'), icon: 'trend-down', description: tr('Reduces price list') },
+    { value: 'markup', label: tr('Markup'), icon: 'trend-up', description: tr('Increases price list') },
 ] as const;
 const viewMode = ref('grid');
 const notifications = ref(true);
@@ -173,15 +177,15 @@ const visibleIcons = computed(() =>
 );
 
 const sectionNav = [
-    { label: 'Componenti', href: '/admin/components' },
-    { label: 'Icone', href: '/admin/components#icone' },
-    { label: 'Filtri', href: '/admin/components#filtri' },
+    { label: tr('Components'), href: '/admin/components' },
+    { label: tr('Icons'), href: '/admin/components#icone' },
+    { label: tr('Filters'), href: '/admin/components#filtri' },
 ];
 
 const pageSchemas = [
     {
         id: 'elenco',
-        title: 'Elenco',
+        title: tr('List'),
         example: 'Prodotti, Ordini, Coupon',
         blocks: [
             'PageHeader · azione «Nuovo…» con ButtonLink primario',
@@ -193,7 +197,7 @@ const pageSchemas = [
     },
     {
         id: 'scheda',
-        title: 'Scheda di modifica',
+        title: tr('Editing card'),
         example: 'Gruppo cliente, Coupon, Stato ordine',
         blocks: [
             'PageHeader con back-href e badge di stato',
@@ -205,7 +209,7 @@ const pageSchemas = [
     },
     {
         id: 'impostazioni',
-        title: 'Impostazioni',
+        title: tr('Settings'),
         example: 'Impostazioni negozio, Email, Fiscalità',
         blocks: [
             'PageHeader con PageNav nello slot #nav se ci sono sottosezioni',
@@ -216,7 +220,7 @@ const pageSchemas = [
     },
     {
         id: 'strumento',
-        title: 'Dettaglio o strumento',
+        title: tr('Detail or instrument'),
         example: 'Ordine, Importazioni, Diagnostica',
         blocks: [
             'PageHeader con azioni sulla risorsa',
@@ -231,17 +235,17 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
 </script>
 
 <template>
-    <Head title="Componenti" />
+    <Head :title="tr('Components')" />
 
     <PageHeader
-        title="Componenti"
-        description="Componenti condivisi e regole d’uso per costruire le pagine del pannello in modo uniforme."
+        :title="tr('Components')"
+        :description="tr('Shared components and usage rules to build the panel pages evenly.')"
     />
 
     <Card
         id="schemi"
-        title="Schemi di pagina"
-        description="Ogni pagina del pannello segue uno di questi quattro schemi, dall’alto verso il basso."
+        :title="tr('Page diagrams')"
+        :description="tr('Each page of the panel follows one of these four patterns, from top to bottom.')"
         icon="layers"
     >
         <div class="grid gap-4 md:grid-cols-2">
@@ -269,53 +273,61 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
         </div>
         <ul class="grid gap-1.5 border-t border-zinc-100 pt-4 text-sm text-zinc-600">
             <li>
-                I link e gli accenti del pannello usano i colori <code>mare-*</code>; <code>brand-*</code> è il colore
-                della vetrina.
+                {{ tr('Panel links and accents use colors') }} <code>mare-*</code>; <code>brand-*</code>
+                {{ tr('is the color of the window.') }}
             </li>
             <li>
-                Le Card principali hanno icona e descrizione. Un form che occupa la pagina salva dalla FormActionBar; un
-                form dentro una singola Card salva con il pulsante in fondo alla Card.
+                {{
+                    tr(
+                        'The main cards have icon and description. A form that occupies the page saved by FormActionBar; a form inside a single Card saves with the button at the bottom of the Card.',
+                    )
+                }}
             </li>
             <li>
-                Badge di stato: <code>cielo</code> per attivo o pubblicato, <code>sabbia</code> per disattivato o bozza,
-                <code>primary</code> per un ruolo speciale (Predefinito), <code>secondary</code> per informazioni
-                neutre.
+                {{ tr('Status Badge:') }} <code>cielo</code> {{ tr('for active or published,') }} <code>sabbia</code>
+                {{ tr('to disable or draft,') }} <code>primary</code> {{ tr('for a special role (Predefinite),') }}
+                <code>secondary</code> {{ tr('for neutral information.') }}
             </li>
             <li>
-                I messaggi passano sempre da <code>Alert</code> o <code>PageNotices</code>, mai da paragrafi colorati
-                scritti a mano.
+                {{ tr('Messages always pass by') }} <code>Alert</code> o <code>PageNotices</code
+                >{{ tr(', never by handwritten colored paragraphs.') }}
             </li>
         </ul>
     </Card>
 
-    <Card title="Intestazione pagina" description="Titolo, badge, descrizione e azioni di una scheda." icon="document">
+    <Card
+        :title="tr('Header page')"
+        :description="tr('Title, badge, description and actions of a card.')"
+        icon="document"
+    >
         <PageHeader
-            title="Rivenditori"
+            :title="tr('Resellers')"
             back-href="/admin/components"
             back-label="Gruppi clienti"
-            description="Prezzi riservati ai rivenditori con sconti per quantità."
+            :description="tr('Prices reserved for retailers with discounts per quantity.')"
         >
             <template #badges>
-                <Badge variant="primary" dot>Predefinito</Badge>
-                <Badge variant="cielo" dot>Fasce attive</Badge>
+                <Badge variant="primary" dot>{{ tr('Default') }}</Badge>
+                <Badge variant="cielo" dot>{{ tr('Active phase') }}</Badge>
             </template>
             <template #actions>
-                <Button variant="secondary" icon="pencil">Modifica</Button>
-                <Button icon="check">Salva</Button>
+                <Button variant="secondary" icon="pencil">{{ tr('Edit') }}</Button>
+                <Button icon="check">{{ tr('Save') }}</Button>
             </template>
             <template #nav>
-                <PageNav label="Sezioni del gruppo" :items="sectionNav" current="/admin/components" />
+                <PageNav :label="tr('Group Sections')" :items="sectionNav" current="/admin/components" />
             </template>
         </PageHeader>
         <p class="text-sm text-zinc-600">
-            Ogni pagina inizia con <code>PageHeader</code>, che è il titolo <code>h1</code>: la barra in alto mostra
-            solo il percorso. Lo slot <code>#nav</code> ospita <code>PageNav</code> per le sottosezioni.
+            {{ tr('Each page starts with') }} <code>PageHeader</code>{{ tr(', which is the title') }} <code>h1</code
+            >{{ tr(': the top bar shows only the path. The slot') }} <code>#nav</code> {{ tr('host') }}
+            <code>PageNav</code> {{ tr('for subsections.') }}
         </p>
     </Card>
 
     <Card
-        title="Avvisi di pagina"
-        description="PageNotices raccoglie conferme, errori, schede non aggiornate e accesso in sola lettura."
+        :title="tr('Page Notices')"
+        :description="tr('PageNotices collects confirmations, errors, unregistered cards and read-only access.')"
         icon="info"
     >
         <PageNotices
@@ -327,57 +339,61 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
     </Card>
 
     <Card
-        title="Scheda con colonna laterale"
-        description="EditorLayout affianca il modulo a una colonna di riepilogo; FormActionBar resta in fondo mentre scorri."
+        :title="tr('Card with side column')"
+        :description="
+            tr(
+                'EditorLayout supports the form to a summary column; FormActionBar remains at the bottom while you scroll.',
+            )
+        "
         icon="columns"
     >
         <EditorLayout>
             <div class="grid gap-3 rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-600">
-                Card del modulo
+                {{ tr('Card of the module') }}
             </div>
             <FormActionBar message="Salva per applicare le modifiche." cancel-href="/admin/components">
-                <Button icon="check">Salva</Button>
+                <Button icon="check">{{ tr('Save') }}</Button>
             </FormActionBar>
             <template #aside>
                 <div class="rounded-xl border border-dashed border-zinc-300 p-4 text-sm text-zinc-600">
-                    Riepilogo ed eliminazione
+                    {{ tr('Summary and elimination') }}
                 </div>
             </template>
         </EditorLayout>
     </Card>
 
     <div class="grid gap-6 lg:grid-cols-2">
-        <Card title="Controllo segmentato" icon="sliders">
-            <SegmentedControl v-model="priceMode" label="Tipo di variazione" :options="[...priceModes]" />
+        <Card :title="tr('Segmented control')" icon="sliders">
+            <SegmentedControl v-model="priceMode" :label="tr('Type of variation')" :options="[...priceModes]" />
             <SegmentedControl
                 v-model="viewMode"
-                label="Vista"
+                :label="tr('View')"
                 :options="[
                     { value: 'grid', label: 'Griglia', icon: 'dashboard' },
                     { value: 'list', label: 'Elenco', icon: 'list' },
                 ]"
             />
         </Card>
-        <Card title="Stato vuoto" icon="layers">
-            <EmptyState icon="layers" title="Nessuna fascia" description="Aggiungi una fascia per iniziare.">
-                <Button variant="secondary" icon="plus">Aggiungi fascia</Button>
+        <Card :title="tr('Empty state')" icon="layers">
+            <EmptyState icon="layers" :title="tr('No band')" :description="tr('Add a band to start.')">
+                <Button variant="secondary" icon="plus">{{ tr('Add band') }}</Button>
             </EmptyState>
         </Card>
     </div>
 
     <Card
-        title="Zona pericolosa"
-        description="Card con tono di pericolo per azioni irreversibili."
+        :title="tr('Dangerous zone')"
+        :description="tr('Card with tone of danger for irreversible actions.')"
         icon="trash"
         tone="danger"
     >
         <div class="flex flex-wrap items-center gap-3">
-            <Button variant="danger" icon="trash">Elimina</Button>
-            <Button variant="danger-text">Annulla ordine</Button>
+            <Button variant="danger" icon="trash">{{ tr('Delete') }}</Button>
+            <Button variant="danger-text">{{ tr('Cancel order') }}</Button>
         </div>
     </Card>
 
-    <Card title="Pulsanti">
+    <Card :title="tr('Buttons')">
         <div class="grid gap-5 divide-y divide-zinc-100">
             <section
                 v-for="size in buttonSizes"
@@ -390,7 +406,7 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                 </h3>
                 <div class="flex flex-wrap items-center gap-4">
                     <Button :size="size.value" icon="plus" @click="buttonStatus = 'Pulsante primario attivato.'">
-                        Primario
+                        {{ tr('Primary') }}
                     </Button>
                     <Button
                         :size="size.value"
@@ -398,7 +414,7 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                         icon="pencil"
                         @click="buttonStatus = 'Azione Modifica attivata.'"
                     >
-                        Modifica
+                        {{ tr('Edit') }}
                     </Button>
                     <Button
                         v-for="color in buttonColors"
@@ -414,36 +430,50 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                         :size="size.value"
                         variant="primary"
                         icon="settings"
-                        aria-label="Impostazioni"
+                        :aria-label="tr('Settings')"
                         @click="buttonStatus = 'Azione Impostazioni attivata.'"
                     />
-                    <Button :size="size.value" disabled>Disabilitato</Button>
+                    <Button :size="size.value" disabled>{{ tr('Disabled') }}</Button>
                 </div>
             </section>
         </div>
         <p v-if="buttonStatus" role="status" class="text-sm text-zinc-600">{{ buttonStatus }}</p>
         <ul class="grid gap-1.5 border-t border-zinc-100 pt-4 text-sm text-zinc-600">
             <li>
-                <strong class="text-zinc-900">Primario</strong>: l’azione principale, una per area (Salva, Nuovo…,
-                Filtra o Cerca nella barra filtri di un elenco).
+                <strong class="text-zinc-900">{{ tr('Primary') }}</strong
+                >{{
+                    tr(': the main action, one per area (Save, New..., Filter or Search in the filter bar of a list).')
+                }}
             </li>
             <li>
-                <strong class="text-zinc-900">Secondario</strong>: azioni di supporto (Modifica, Annulla, Colonne, Altri
-                filtri, ricerche dentro un modulo o un selettore).
+                <strong class="text-zinc-900">{{ tr('Secondary') }}</strong
+                >{{
+                    tr(': support actions (Edit, Cancel, Columns, Other filters, search within a module or selector).')
+                }}
             </li>
-            <li><strong class="text-zinc-900">Cielo e sabbia</strong>: solo come accento di stato, mai per salvare.</li>
-            <li><strong class="text-zinc-900">Pericolo</strong>: eliminazioni e annullamenti irreversibili.</li>
-            <li><strong class="text-zinc-900">Testo</strong>: azioni in linea dentro righe e tabelle.</li>
+            <li>
+                <strong class="text-zinc-900">{{ tr('Sky and sand') }}</strong
+                >{{ tr(': only as a state accent, never to save.') }}
+            </li>
+            <li>
+                <strong class="text-zinc-900">{{ tr('Danger') }}</strong
+                >{{ tr(': irreversible cancellations and cancellations.') }}
+            </li>
+            <li>
+                <strong class="text-zinc-900">{{ tr('Text') }}</strong>{{ tr(': Online actions in rows and tables.') }}
+            </li>
         </ul>
     </Card>
 
-    <Card title="Link a pulsante" description="Stesse varianti di Button, per azioni che aprono una pagina.">
+    <Card :title="tr('Link to button')" :description="tr('Same variants of Button, for actions opening a page.')">
         <div class="flex flex-wrap items-center gap-3">
-            <ButtonLink href="/admin/components#icone" icon="plus">Nuovo gruppo</ButtonLink>
-            <ButtonLink href="/admin/components#icone" variant="secondary" icon="layers">Vai alle icone</ButtonLink>
+            <ButtonLink href="/admin/components#icone" icon="plus">{{ tr('New group') }}</ButtonLink>
+            <ButtonLink href="/admin/components#icone" variant="secondary" icon="layers">{{
+                tr('Go to icons')
+            }}</ButtonLink>
         </div>
     </Card>
-    <Card title="Tabella">
+    <Card :title="tr('Table')">
         <DataTable :columns="orderColumns" :rows="orders" row-key="code" caption="Ultimi ordini">
             <template #cell-code="{ value }">
                 <span class="font-mono text-xs font-semibold text-mare-800">{{ value }}</span>
@@ -461,46 +491,46 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
         <DataTable :columns="orderColumns" :rows="[]" row-key="code" caption="Ordini vuoti" />
     </Card>
 
-    <Card id="paginazione" title="Paginazione">
-        <CatalogPager :page="pagination" label="Paginazione di esempio" preserve-state />
+    <Card id="paginazione" :title="tr('Page')">
+        <CatalogPager :page="pagination" :label="tr('Sample Page')" preserve-state />
     </Card>
 
     <Card title="Toast">
         <div class="flex flex-wrap items-center gap-3">
-            <Button icon="check" @click="toast.success('Modifiche salvate.')"> Successo </Button>
+            <Button icon="check" @click="toast.success('Modifiche salvate.')"> {{ tr('Success') }} </Button>
             <Button variant="cielo" icon="info" @click="toast.info('Nuova promozione disponibile per il weekend.')">
-                Informazione
+                {{ tr('Information') }}
             </Button>
             <Button variant="sabbia" icon="warning" @click="toast.warning('Scorte basse: restano 3 ombrelloni.')">
-                Avviso
+                {{ tr('Notice') }}
             </Button>
             <Button variant="secondary" icon="close" @click="toast.error('Impossibile salvare. Riprova tra poco.')">
-                Errore
+                {{ tr('Error') }}
             </Button>
         </div>
     </Card>
 
     <Card title="Badge">
         <div class="flex flex-wrap items-center gap-3">
-            <Badge variant="primary">Mare</Badge>
-            <Badge variant="cielo">Cielo</Badge>
-            <Badge variant="sabbia">Sabbia</Badge>
-            <Badge variant="secondary">Sand</Badge>
-            <Badge variant="primary" dot>Completato</Badge>
-            <Badge variant="cielo" dot>In lavorazione</Badge>
-            <Badge dot>Bozza</Badge>
+            <Badge variant="primary">{{ tr('Sea') }}</Badge>
+            <Badge variant="cielo">{{ tr('Heavens') }}</Badge>
+            <Badge variant="sabbia">{{ tr('Sand') }}</Badge>
+            <Badge variant="secondary">{{ tr('Sandals') }}</Badge>
+            <Badge variant="primary" dot>{{ tr('Completed') }}</Badge>
+            <Badge variant="cielo" dot>{{ tr('In working') }}</Badge>
+            <Badge dot>{{ tr('Draft') }}</Badge>
         </div>
     </Card>
 
-    <Card title="Avvisi">
+    <Card :title="tr('Alerts')">
         <div class="grid gap-3">
-            <Alert>Per installare i moduli configura il registro sul server.</Alert>
-            <Alert tone="success">Gruppo cliente salvato.</Alert>
-            <Alert tone="warning">Il caricamento dei pacchetti non è disponibile al momento.</Alert>
+            <Alert>{{ tr('To install the modules configure the log on the server.') }}</Alert>
+            <Alert tone="success">{{ tr('Customer group saved.') }}</Alert>
+            <Alert tone="warning">{{ tr('Packing is not available at the moment.') }}</Alert>
             <Alert tone="error">
-                <strong class="font-semibold">Operazione non riuscita</strong>
-                <span>Verifica la configurazione e riprova.</span>
-                <template #actions><Button size="sm" variant="sabbia">Riprova</Button></template>
+                <strong class="font-semibold">{{ tr('Unsuccessful operation') }}</strong>
+                <span>{{ tr('Check the configuration and try again.') }}</span>
+                <template #actions><Button size="sm" variant="sabbia">{{ tr('Retry') }}</Button></template>
             </Alert>
         </div>
     </Card>
@@ -509,13 +539,13 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
         <Card title="Tooltip">
             <div class="flex flex-wrap items-center gap-4 py-8">
                 <Tooltip v-slot="{ describedBy }" text="Crea un nuovo ordine">
-                    <Button icon="plus" :aria-describedby="describedBy">Nuovo</Button>
+                    <Button icon="plus" :aria-describedby="describedBy">{{ tr('New') }}</Button>
                 </Tooltip>
                 <Tooltip v-slot="{ describedBy }" text="Impostazioni del negozio" placement="bottom">
                     <Button
                         variant="sabbia"
                         icon="settings"
-                        aria-label="Impostazioni"
+                        :aria-label="tr('Settings')"
                         :aria-describedby="describedBy"
                     />
                 </Tooltip>
@@ -524,9 +554,9 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
 
         <Card title="Dropdown">
             <div class="flex flex-wrap items-start gap-4 pb-36">
-                <Dropdown label="Azioni" :items="orderActions" @select="dropdownStatus = `Scelto: ${$event}`" />
+                <Dropdown :label="tr('Actions')" :items="orderActions" @select="dropdownStatus = `Scelto: ${$event}`" />
                 <Dropdown
-                    label="Altro"
+                    :label="tr('Other')"
                     variant="cielo"
                     :items="orderActions"
                     @select="dropdownStatus = `Scelto: ${$event}`"
@@ -536,45 +566,52 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
         </Card>
     </div>
 
-    <Card id="tabs" title="Navigazione a schede">
+    <Card id="tabs" :title="tr('Tab navigation')">
         <form
             class="flex min-w-0 flex-col gap-4"
             @input="productCheck = ''"
             @submit.prevent="productCheck = 'I campi dell’esempio sono validi.'"
         >
-            <Tabs v-model="productTab" label="Sezioni del prodotto di esempio" :items="productTabs">
+            <Tabs v-model="productTab" :label="tr('Sample Product Sections')" :items="productTabs">
                 <template #panel-general>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <FormInput
                             id="tab-product-name"
-                            label="Nome prodotto"
+                            :label="tr('Product Name')"
                             :value="productName"
                             required
                             @input="productName = ($event.target as HTMLInputElement).value"
                         />
-                        <FormInput id="tab-product-code" label="Modello" value="SHOPPER-COTONE" readonly />
+                        <FormInput id="tab-product-code" :label="tr('Model')" value="SHOPPER-COTONE" readonly />
                     </div>
                 </template>
                 <template #panel-commerce>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <FormInput
                             id="tab-product-price"
-                            label="Prezzo unitario (€)"
+                            :label="tr('Unit price (€)')"
                             :value="productPrice"
                             inputmode="decimal"
                             required
                             @input="productPrice = ($event.target as HTMLInputElement).value"
                         />
-                        <FormInput id="tab-product-stock" label="Giacenza" type="number" value="42" min="0" required />
+                        <FormInput
+                            id="tab-product-stock"
+                            :label="tr('Stock')"
+                            type="number"
+                            value="42"
+                            min="0"
+                            required
+                        />
                     </div>
                 </template>
                 <template #panel-organization>
                     <div class="grid gap-3 sm:grid-cols-2">
-                        <FormInput id="tab-product-category" label="Categoria" value="Accessori" readonly />
+                        <FormInput id="tab-product-category" :label="tr('Category')" value="Accessori" readonly />
                         <FormSelect
                             id="tab-product-status"
                             v-model="productStatus"
-                            label="Stato"
+                            :label="tr('Status')"
                             :options="[
                                 { value: 'draft', label: 'Bozza' },
                                 { value: 'published', label: 'Pubblicato' },
@@ -589,7 +626,7 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                 </template>
             </Tabs>
             <div class="flex flex-wrap items-center gap-3">
-                <Button type="submit" variant="cielo">Verifica esempio</Button>
+                <Button type="submit" variant="cielo">{{ tr('Check for example') }}</Button>
                 <p v-if="productCheck" role="status" class="text-sm text-zinc-600">{{ productCheck }}</p>
             </div>
         </form>
@@ -597,33 +634,35 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
 
     <Card title="Accordion">
         <Accordion :items="faq" exclusive>
-            <template #item-pagamenti> Carta, bonifico e <Badge variant="cielo">PayPal</Badge> </template>
+            <template #item-pagamenti>
+                {{ tr('Card, bank transfer and') }} <Badge variant="cielo">PayPal</Badge>
+            </template>
         </Accordion>
     </Card>
 
     <div class="grid gap-5 lg:grid-cols-2">
         <Card id="switch" title="Switch">
             <div class="flex flex-col gap-2">
-                <FormSwitch v-model="notifications" label="Notifiche email" />
-                <FormSwitch :model-value="true" label="Avvisi di sistema" disabled />
-                <FormSwitch :model-value="false" label="Notifiche SMS" disabled />
+                <FormSwitch v-model="notifications" :label="tr('Email notifications')" />
+                <FormSwitch :model-value="true" :label="tr('System notices')" disabled />
+                <FormSwitch :model-value="false" :label="tr('SMS notifications')" disabled />
             </div>
         </Card>
         <Card title="Checkbox">
             <div class="grid gap-4 text-sm">
                 <label class="flex items-center gap-2"
-                    ><FormCheckbox v-model="confirmed" /> Confermo la selezione</label
+                    ><FormCheckbox v-model="confirmed" /> {{ tr('Confirm the selection') }}</label
                 >
-                <label class="flex items-center gap-2"><FormCheckbox danger /> Elimina la bozza</label>
+                <label class="flex items-center gap-2"><FormCheckbox danger /> {{ tr('Delete the draft') }}</label>
                 <label class="flex items-center gap-2 text-zinc-500"
-                    ><FormCheckbox checked disabled /> Opzione obbligatoria</label
+                    ><FormCheckbox checked disabled /> {{ tr('Compulsory option') }}</label
                 >
             </div>
         </Card>
     </div>
-    <Card title="Campi di input">
+    <Card :title="tr('Input fields')">
         <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            <FormInput id="example-input" label="Nome" placeholder="Mario Rossi" />
+            <FormInput id="example-input" :label="tr('Name')" placeholder="Mario Rossi" />
             <FormInput
                 id="example-input-invalid"
                 label="Email"
@@ -631,9 +670,9 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                 value="mario@"
                 error="Inserisci un indirizzo email valido."
             />
-            <FormInput id="example-input-disabled" label="Codice cliente" value="CL-001" disabled />
-            <FormInput id="example-input-suffix" label="Sconto" suffix="%" inputmode="decimal" value="12,50" />
-            <FormInput id="example-input-quantity" label="Quantità minima" suffix="pz" type="number" value="10" />
+            <FormInput id="example-input-disabled" :label="tr('Client code')" value="CL-001" disabled />
+            <FormInput id="example-input-suffix" :label="tr('Discount')" suffix="%" inputmode="decimal" value="12,50" />
+            <FormInput id="example-input-quantity" :label="tr('Minimum amount')" suffix="pz" type="number" value="10" />
         </div>
     </Card>
 
@@ -642,14 +681,14 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
             <FormSelect
                 id="example-select"
                 v-model="orderStatus"
-                label="Stato ordine"
+                :label="tr('Order status')"
                 :options="orderStatusOptions"
                 :hint="`Selezione corrente · ${orderStatus}`"
             />
             <FormSelect
                 id="example-select-disabled"
                 model-value="Bozza"
-                label="Stato ordine (disabilitato)"
+                :label="tr('Order status (disabled)')"
                 :options="orderStatusOptions"
                 disabled
             />
@@ -657,47 +696,54 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
     </Card>
 
     <div class="grid gap-5 lg:grid-cols-2">
-        <Card title="Selezione multipla">
+        <Card :title="tr('Multiple selection')">
             <FormMultiSelect
                 id="demo-statuses"
                 v-model="selectedStatuses"
-                label="Stati ordine"
+                :label="tr('Order statuses')"
                 :options="orderStatusOptions"
                 :size="3"
                 :hint="selectedStatuses.join(', ')"
                 :error="selectedStatuses.length ? undefined : 'Seleziona almeno uno stato.'"
             />
         </Card>
-        <Card title="Testo multilinea">
+        <Card :title="tr('Multi-line text')">
             <div class="grid gap-4">
                 <FormTextarea
                     id="demo-notes"
                     v-model="notes"
-                    label="Note"
+                    :label="tr('Notes')"
                     :rows="3"
                     :hint="notes.length + ' / 100'"
                     :error="notes.length > 100 ? 'Usa al massimo 100 caratteri.' : undefined"
                 />
                 <FormTextarea
                     id="demo-disabled"
-                    label="Note archiviate"
+                    :label="tr('Notes archived')"
                     value="Ordine consegnato."
                     disabled
                     :rows="2"
                 />
             </div>
         </Card>
-        <Card title="Password" description="Usa solo dati di prova.">
+        <Card title="Password" :description="tr('Just use test data.')">
             <div class="grid gap-4"><PasswordFields /></div>
         </Card>
-        <Card title="Selezione file" description="Il file rimane sul dispositivo.">
-            <FormFile label="Allegato PDF" accept="application/pdf" />
+        <Card :title="tr('File selection')" :description="tr('The file remains on the device.')">
+            <FormFile :label="tr('Annex PDF')" accept="application/pdf" />
         </Card>
     </div>
-    <Card title="Editor di testo">
-        <RichEditor id="demo-editor" v-model="description" label="Descrizione prodotto" rich :limit="2000" :rows="5" />
+    <Card :title="tr('Text editor')">
+        <RichEditor
+            id="demo-editor"
+            v-model="description"
+            :label="tr('Product Description')"
+            rich
+            :limit="2000"
+            :rows="5"
+        />
     </Card>
-    <Card id="filtri" title="Azioni dei filtri">
+    <Card id="filtri" :title="tr('Filter actions')">
         <form
             class="grid gap-4"
             @submit.prevent="
@@ -706,27 +752,27 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
         >
             <FilterActions v-model="filtersOpen" :count="Number(completedOnly)" reset-href="/admin/components#filtri" />
             <label v-show="filtersOpen" id="advanced-filters" class="flex items-center gap-2 text-sm"
-                ><FormCheckbox v-model="completedOnly" /> Solo ordini completati</label
+                ><FormCheckbox v-model="completedOnly" /> {{ tr('Only completed orders') }}</label
             >
             <p aria-live="polite" class="text-sm">
-                Ordini trovati · {{ filteredOrders.length }} di {{ orders.length }}
+                {{ tr('Orders found ·') }} {{ filteredOrders.length }} {{ tr('of [2]') }} {{ orders.length }}
             </p>
         </form>
     </Card>
     <div class="grid gap-5 lg:grid-cols-2">
         <Card
-            title="Selezione immagine"
-            description="La selezione aggiorna solo la miniatura di prova. La libreria è quella del negozio."
+            :title="tr('Image selection')"
+            :description="tr('The selection only updates the miniature test. The library is that of the store.')"
         >
-            <ImageField v-model="productImage" label="Immagine prodotto" />
+            <ImageField v-model="productImage" :label="tr('Product image')" />
         </Card>
-        <Card title="Miniatura prodotto" description="Passa sulla miniatura o selezionala per ingrandirla.">
+        <Card :title="tr('Product Miniature')" :description="tr('Switch to the thumbnail or select it to enlarge it.')">
             <div class="flex items-center gap-3 text-sm">
-                <ProductThumbnail :src="previewUrl(productImage)" name="Prodotto di prova" /> Prodotto di prova
-                <ProductThumbnail src="" name="Senza foto" /> Senza foto
+                <ProductThumbnail :src="previewUrl(productImage)" name="Prodotto di prova" /> {{ tr('Test product') }}
+                <ProductThumbnail src="" name="Senza foto" /> {{ tr('Without photos') }}
             </div>
         </Card>
-        <Card title="Campioni colore">
+        <Card :title="tr('Color samples')">
             <div class="grid gap-3">
                 <div v-for="item in colors" :key="item.id" class="flex items-center gap-3 text-sm">
                     <ColorSwatch
@@ -739,20 +785,26 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                 </div>
             </div>
         </Card>
-        <Card title="Selettore colore">
+        <Card :title="tr('Color Selector')">
             <div class="grid gap-4">
-                <ColorChoices v-model="color" name="demo-color" label="Colore" :values="colors" />
-                <ColorChoices model-value="2" name="demo-fixed" label="Colore bloccato" :values="colors" disabled />
+                <ColorChoices v-model="color" name="demo-color" :label="tr('Colour')" :values="colors" />
+                <ColorChoices
+                    model-value="2"
+                    name="demo-fixed"
+                    :label="tr('Color blocked')"
+                    :values="colors"
+                    disabled
+                />
             </div>
         </Card>
     </div>
-    <Card id="icone" title="Icone">
+    <Card id="icone" :title="tr('Icons')">
         <FormInput
             id="icon-search"
             :value="iconSearch"
             @input="iconSearch = ($event.target as HTMLInputElement).value"
             type="search"
-            label="Cerca per nome"
+            :label="tr('Search by name')"
             :hint="visibleIcons.length + ' di ' + icons.length"
         />
         <ul class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2">
@@ -764,6 +816,6 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
                 <Icon :name="name" /><code class="break-all text-xs">{{ name }}</code>
             </li>
         </ul>
-        <p v-if="!visibleIcons.length" class="text-sm">Nessuna icona trovata.</p>
+        <p v-if="!visibleIcons.length" class="text-sm">{{ tr('No icon found.') }}</p>
     </Card>
 </template>

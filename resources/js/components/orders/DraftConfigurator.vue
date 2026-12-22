@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { onMounted, ref, shallowRef } from 'vue';
 import { router } from '@inertiajs/vue3';
 import ModuleView from '../ModuleView.vue';
@@ -6,8 +9,8 @@ import type { ModuleExtension } from '../ModuleMount.vue';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
 import type { Item, Line } from '../../composables/draftSearch';
-import { useAdminLanguage } from '../../composables/adminLanguage';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     extension: ModuleExtension;
     path: string;
@@ -18,7 +21,7 @@ const props = defineProps<{
     csrfToken: string;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const { t } = useAdminLanguage();
+
 const dialog = ref<HTMLDialogElement>();
 const data = shallowRef<object>();
 const saving = ref(false);
@@ -45,14 +48,12 @@ onMounted(async () => {
         if (!res.ok) {
             const issues = res.status === 422 ? (await res.json()).errors : null;
             error.value =
-                issues?.lines?.[0] ??
-                issues?.review?.[0] ??
-                t('Configuratore non disponibile. Ricarica la bozza.', 'Configurator unavailable. Reload the draft.');
+                issues?.lines?.[0] ?? issues?.review?.[0] ?? tr('Configurator unavailable. Reload the draft.');
             return;
         }
         data.value = await res.json();
     } catch {
-        error.value = t('Impossibile caricare le varianti.', 'Could not load variants.');
+        error.value = tr('Could not load variants.');
     }
 });
 type Quote = { lines: unknown[]; prints: unknown[]; currency: string; revision: string; totalGross: string };
@@ -104,7 +105,7 @@ function addToDraft(quote: Quote, attachments: Record<string, File>) {
             <div class="flex items-center justify-between gap-3">
                 <h2 id="configure-title" class="font-semibold wrap-anywhere">{{ item.name }}</h2>
                 <Button variant="secondary" size="sm" :disabled="saving" @click="dialog?.close()">{{
-                    t('Chiudi', 'Close')
+                    tr('Close')
                 }}</Button>
             </div>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
@@ -117,7 +118,7 @@ function addToDraft(quote: Quote, attachments: Record<string, File>) {
                 view="draftWizard"
                 :data="{ ...data, draft, csrfToken, addToDraft, saving }"
             />
-            <p v-else-if="!error" role="status">{{ t('Caricamento varianti…', 'Loading variants…') }}</p>
+            <p v-else-if="!error" role="status">{{ tr('Loading variants…') }}</p>
         </div>
     </dialog>
 </template>

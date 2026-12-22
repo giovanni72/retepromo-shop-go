@@ -1,30 +1,27 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 
 import AuthForm from '../../components/AuthForm.vue';
 import Button from '../../components/Button.vue';
 import FormInput from '../../components/FormInput.vue';
-import { useAdminLanguage } from '../../composables/adminLanguage';
 import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ csrfToken: string; oldEmail: string }>();
-const { t } = useAdminLanguage();
 </script>
 
 <template>
-    <Head :title="t('Recupera password', 'Forgot password')" />
+    <Head :title="tr('Forgot password')" />
 
     <AdminAuthLayout
         access-target="forgot"
         :csrf-token="csrfToken"
-        :title="t('Recupera password', 'Forgot password')"
-        :description="
-            t(
-                'Inserisci l’indirizzo email del tuo account amministratore.',
-                'Enter the email address for your administrator account.',
-            )
-        "
-        :return-link="{ label: t('Torna all’accesso', 'Back to sign-in'), href: '/admin/login' }"
+        :title="tr('Forgot password')"
+        :description="tr('Enter the email address for your administrator account.')"
+        :return-link="{ label: tr('Back to sign-in'), href: '/admin/login' }"
     >
         <AuthForm
             action="/admin/forgot-password"
@@ -45,15 +42,11 @@ const { t } = useAdminLanguage();
             />
 
             <Button type="submit" icon="envelope" :disabled="processing">
-                {{
-                    processing
-                        ? t('Richiesta in corso…', 'Sending request…')
-                        : t('Invia link di recupero', 'Send reset link')
-                }}
+                {{ processing ? tr('Sending request…') : tr('Send reset link') }}
             </Button>
         </AuthForm>
         <Link href="/admin/reset" class="w-fit text-sm font-medium text-mare-800 hover:underline">
-            {{ t('Usa un codice di recupero', 'Use a recovery code') }}
+            {{ tr('Use a recovery code') }}
         </Link>
     </AdminAuthLayout>
 </template>

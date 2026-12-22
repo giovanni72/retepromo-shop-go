@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref } from 'vue';
 import { nodeIssues, type Issue, type ShopEntry, type ShopTab } from '../../composables/shopNetwork';
 import { creationLabels } from '../../composables/shopProvisioning';
@@ -8,6 +11,7 @@ import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
 import PropertyRow from '../PropertyRow.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Finding = { id: string; domain: string; step: string; issues: string[] };
 const props = defineProps<{
     entries: ShopEntry[];
@@ -33,7 +37,7 @@ const items = computed<Item[]>(() => {
         list.push({
             key: 'central',
             tone: 'error',
-            title: 'Database centrale',
+            title: tr('Central database'),
             text: 'Migrazioni del centrale da verificare',
         });
     for (const node of props.nodes)
@@ -41,7 +45,7 @@ const items = computed<Item[]>(() => {
             list.push({
                 ...issue,
                 key: 'node-' + node.id + issue.text,
-                title: 'Infrastruttura',
+                title: tr('Infrastructure'),
                 tab: 'infrastruttura',
             });
     for (const creation of props.creations)
@@ -70,15 +74,15 @@ const tiles = computed(() => {
     const attention = count((entry) => entry.issues.some((issue) => issue.tone !== 'info'));
     const due = count((entry) => ['Scaduto', 'In scadenza'].includes(entry.commercial));
     return [
-        { filter: '', label: 'Negozi', value: props.entries.length, color: 'text-zinc-950' },
+        { filter: '', label: tr('Stores'), value: props.entries.length, color: 'text-zinc-950' },
         {
             filter: 'attention',
-            label: 'Richiedono attenzione',
+            label: tr('Request attention'),
             value: attention,
             color: attention ? 'text-amber-800' : 'text-zinc-950',
         },
-        { filter: 'errors', label: 'Con errori', value: errors, color: errors ? 'text-red-700' : 'text-zinc-950' },
-        { filter: 'due', label: 'Contratti in scadenza', value: due, color: due ? 'text-amber-800' : 'text-zinc-950' },
+        { filter: 'errors', label: tr('With errors'), value: errors, color: errors ? 'text-red-700' : 'text-zinc-950' },
+        { filter: 'due', label: tr('Contracts expiry'), value: due, color: due ? 'text-amber-800' : 'text-zinc-950' },
     ];
 });
 const tones = { error: 'text-red-700', warning: 'text-amber-800', info: 'text-cielo-900' };
@@ -87,7 +91,7 @@ const names = { error: 'errore', warning: 'avviso', info: 'info' };
 
 <template>
     <div class="pb-6">
-        <h2 class="sr-only">Panoramica</h2>
+        <h2 class="sr-only">{{ tr('Overview') }}</h2>
         <div class="grid grid-cols-2 gap-px border-b border-zinc-300 bg-zinc-200 xl:grid-cols-4">
             <button
                 v-for="tile in tiles"
@@ -102,12 +106,13 @@ const names = { error: 'errore', warning: 'avviso', info: 'info' };
         </div>
 
         <section v-if="findings" class="max-w-4xl px-4 pt-4">
-            <h3 class="font-semibold text-zinc-900">Verifica integrità della rete</h3>
-            <p v-if="!findings.length" class="mt-1.5 text-green-800">Nessuna anomalia rilevata.</p>
+            <h3 class="font-semibold text-zinc-900">{{ tr('Network integrity check') }}</h3>
+            <p v-if="!findings.length" class="mt-1.5 text-green-800">{{ tr('No anomaly detected.') }}</p>
             <template v-else>
                 <p class="mt-1.5">
-                    Controlla le risorse segnalate anche negli altri registri del cluster. Nessuna risorsa è stata
-                    modificata.
+                    {{
+                        tr('Check out the resources reported in the other cluster logs. No resource has been modified.')
+                    }}
                 </p>
                 <ul class="mt-1.5 border-t border-zinc-200 font-mono text-[13px]">
                     <li v-for="row in findings" :key="row.id" class="border-b border-zinc-200 py-2 break-all">
@@ -118,8 +123,10 @@ const names = { error: 'errore', warning: 'avviso', info: 'info' };
         </section>
 
         <section class="max-w-4xl">
-            <h3 class="px-4 pt-4 pb-1.5 font-semibold text-zinc-900">Problemi</h3>
-            <p v-if="!items.length" class="px-4 text-green-800">Nessun problema aperto su negozi e infrastruttura.</p>
+            <h3 class="px-4 pt-4 pb-1.5 font-semibold text-zinc-900">{{ tr('Problems') }}</h3>
+            <p v-if="!items.length" class="px-4 text-green-800">
+                {{ tr('No problem open on shops and infrastructure.') }}
+            </p>
             <ul v-else>
                 <li
                     v-for="item in shown"
@@ -133,29 +140,29 @@ const names = { error: 'errore', warning: 'avviso', info: 'info' };
                         <strong class="font-semibold break-words text-zinc-900">{{ item.title }}</strong>
                         <span class="text-zinc-700"> · {{ item.text }}</span>
                     </span>
-                    <Button v-if="item.domain" size="sm" variant="secondary" @click="emit('open', item.domain)"
-                        >Apri</Button
-                    >
-                    <Button v-else-if="item.tab" size="sm" variant="secondary" @click="emit('tab', item.tab)"
-                        >Vai</Button
-                    >
+                    <Button v-if="item.domain" size="sm" variant="secondary" @click="emit('open', item.domain)">{{
+                        tr('Open')
+                    }}</Button>
+                    <Button v-else-if="item.tab" size="sm" variant="secondary" @click="emit('tab', item.tab)">{{
+                        tr('Go')
+                    }}</Button>
                 </li>
             </ul>
             <Button v-if="items.length > 8" size="sm" variant="text" class="mx-4 mt-2" @click="expanded = !expanded">{{
-                expanded ? 'Mostra meno' : 'Mostra tutti (' + items.length + ')'
+                expanded ? tr('Show less') : 'Mostra tutti (' + items.length + ')'
             }}</Button>
         </section>
 
-        <PropertyGroup v-if="todo.length" title="Da completare">
+        <PropertyGroup v-if="todo.length" :title="tr('Incomplete')">
             <PropertyRow v-for="entry in todo" :key="entry.domain" :label="entry.name">
                 {{ entry.issues.find((issue) => issue.tone === 'info')?.text }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" @click="emit('open', entry.domain)">Apri</Button>
+                    <Button size="sm" variant="secondary" @click="emit('open', entry.domain)">{{ tr('Open') }}</Button>
                 </template>
             </PropertyRow>
         </PropertyGroup>
 
-        <PropertyGroup v-if="creations.length" title="Creazioni recenti">
+        <PropertyGroup v-if="creations.length" :title="tr('Recent creations')">
             <PropertyRow v-for="(creation, i) in creations" :key="i" :label="creation.domain">
                 <span :class="['failed', 'interrupted'].includes(creation.state) && 'text-red-700'">{{
                     creationLabels[creation.state]
@@ -163,24 +170,26 @@ const names = { error: 'errore', warning: 'avviso', info: 'info' };
             </PropertyRow>
         </PropertyGroup>
 
-        <PropertyGroup title="Sistema">
-            <PropertyRow label="Centrale">{{ release }}</PropertyRow>
+        <PropertyGroup :title="tr('System')">
+            <PropertyRow :label="tr('Central')">{{ release }}</PropertyRow>
             <PropertyRow label="Database">
                 <span :class="centralReady ? 'text-green-800' : 'text-red-700'">{{
-                    centralReady ? 'Aggiornato' : 'Da verificare'
+                    centralReady ? tr('Updated') : tr('To check')
                 }}</span>
-                · {{ target }} migrazioni previste
+                · {{ target }} {{ tr('planned migration') }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" @click="emit('history')">Storico aggiornamenti</Button>
+                    <Button size="sm" variant="secondary" @click="emit('history')">{{
+                        tr('Historical updates')
+                    }}</Button>
                 </template>
             </PropertyRow>
             <PropertyRow v-for="node in nodes" :key="node.id" :label="node.name">
                 <span :class="node.online ? 'text-green-800' : 'text-red-700'">{{
-                    node.online ? 'Raggiungibile' : 'Irraggiungibile'
+                    node.online ? tr('Reachable') : tr('Unreachable')
                 }}</span>
                 · {{ shopCount(node.shops) }}{{ node.maxShops ? ' su ' + node.maxShops : '' }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" @click="emit('node', node.id)">Apri nodo</Button>
+                    <Button size="sm" variant="secondary" @click="emit('node', node.id)">{{ tr('Open node') }}</Button>
                 </template>
             </PropertyRow>
         </PropertyGroup>

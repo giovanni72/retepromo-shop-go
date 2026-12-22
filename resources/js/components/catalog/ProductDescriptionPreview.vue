@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref } from 'vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ description: string; name: string }>();
 const expanded = ref(false);
 const compact = computed(() => props.description.replace(/\s+/gu, ' '));
@@ -24,8 +28,8 @@ const preview = computed(() => {
             :aria-expanded="expanded"
             @click="expanded = !expanded"
         >
-            {{ expanded ? 'Mostra meno' : 'Leggi tutto' }}
-            <span class="sr-only">la descrizione di {{ name }}</span>
+            {{ expanded ? tr('Show less') : tr('Read more') }}
+            <span class="sr-only">{{ tr('the description of') }} {{ name }}</span>
         </button>
     </p>
 </template>

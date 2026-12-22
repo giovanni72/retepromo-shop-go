@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	fields "app/support/customerfields"
@@ -49,7 +50,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	overrides, valid := fields.Overrides(input.Choices)
 	if !valid || input.Revision == nil || *input.Revision < 0 {
-		return web.Invalid("choices", "Controlla le impostazioni e riprova.")
+		return web.Invalid("choices", lang.Get(r, "Check the settings and try again."))
 	}
 	updated, err := operationlog.TransactionValue(r, func(ctx context.Context) (bool, error) {
 		return fields.Save(ctx, *input.Revision, overrides)
@@ -58,8 +59,8 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !updated {
-		return web.Invalid("revision", "Le impostazioni sono cambiate. Ricarica la pagina prima di riprovare.")
+		return web.Invalid("revision", lang.Get(r, "The settings have changed. Reload the page before retrying."))
 	}
-	inertia.Flash(r, "toast", "Impostazioni dei campi cliente salvate.")
+	inertia.Flash(r, "toast", lang.Get(r, "Client fields settings saved."))
 	return web.RedirectRoute("settings.customer-fields")
 }

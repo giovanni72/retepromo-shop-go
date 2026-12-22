@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -42,6 +43,6 @@ func Store(r *web.Request) *web.Response {
 	if err := checkout.AddOrderNote(r, id, actor, input.RequestKey, body); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Nota interna salvata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Internal note saved."))
 	return web.RedirectRoute("orders.show", "order", id)
 }

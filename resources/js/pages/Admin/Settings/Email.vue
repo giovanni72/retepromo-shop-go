@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminSettings.json';
+
 import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
@@ -19,18 +22,19 @@ import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useRegionalDate } from '../../../composables/regionalDate';
 import type { Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 const customerNotices = [
-    { field: 'order_receipt_enabled', label: 'Riepilogo ordine' },
-    { field: 'payment_notice_enabled', label: 'Pagamento ricevuto' },
-    { field: 'shipment_notice_enabled', label: 'Ordine spedito' },
-    { field: 'delivery_notice_enabled', label: 'Ordine consegnato' },
-    { field: 'tracking_notice_enabled', label: 'Tracciamento aggiornato' },
-    { field: 'order_cancel_notice_enabled', label: 'Ordine annullato' },
-    { field: 'order_refund_notice_enabled', label: 'Rimborso confermato' },
+    { field: 'order_receipt_enabled', label: tr('Order summary') },
+    { field: 'payment_notice_enabled', label: tr('Payment received') },
+    { field: 'shipment_notice_enabled', label: tr('Order shipped') },
+    { field: 'delivery_notice_enabled', label: tr('Order delivered') },
+    { field: 'tracking_notice_enabled', label: tr('Updated Tracking') },
+    { field: 'order_cancel_notice_enabled', label: tr('Order cancelled') },
+    { field: 'order_refund_notice_enabled', label: tr('Refund confirmed') },
 ] as const;
 const staffNotices = [
-    { field: 'order_staff_notice_enabled', label: 'Nuovo ordine' },
-    { field: 'cancel_staff_notice_enabled', label: 'Ordine annullato' },
+    { field: 'order_staff_notice_enabled', label: tr('New order') },
+    { field: 'cancel_staff_notice_enabled', label: tr('Order cancelled') },
 ] as const;
 type NoticeSetting = (typeof customerNotices | typeof staffNotices)[number]['field'];
 type Settings = Record<NoticeSetting, boolean> & { revision: number; locale: string; recipients: string[] };
@@ -69,15 +73,15 @@ const path = '/admin/settings/email';
 const can = useAdminPermissions();
 const regionalDate = useRegionalDate();
 const tabs = [
-    { id: 'settings', label: 'Notifiche' },
-    { id: 'transport', label: 'Trasporto SMTP' },
-    { id: 'template', label: 'Template grafico' },
-    { id: 'preview', label: 'Anteprime' },
-    { id: 'log', label: 'Registro invii' },
+    { id: 'settings', label: tr('Notifications') },
+    { id: 'transport', label: tr('SMTP transport') },
+    { id: 'template', label: tr('Graphical Template') },
+    { id: 'preview', label: tr('Previews') },
+    { id: 'log', label: tr('Register sends') },
 ];
 const languages = [
     { value: 'it', label: 'Italiano' },
-    { value: 'en', label: 'Inglese' },
+    { value: 'en', label: tr('English') },
 ];
 const labels: Record<State | Outcome, string> = {
     accepted: 'Accettata dal server',
@@ -130,7 +134,7 @@ function save() {
     });
 }
 function retryNotice(id: number) {
-    if (window.confirm('Accodare un altro tentativo di invio per questa email?')) {
+    if (window.confirm(tr('Sign in for another attempt to send this email?'))) {
         retry.post(`${path}/notifications/${id}/retry`, { preserveScroll: true });
     }
 }
@@ -141,8 +145,8 @@ function sendTest() {
     test.post(path + '/test', { preserveScroll: true, onSuccess: () => test.reset('recipient') });
 }
 function templateName(value: string) {
-    if (value === 'test') return 'Prova SMTP';
-    if (value === 'confirmation') return 'Attivazione account cliente';
+    if (value === 'test') return tr('Testing SMTP');
+    if (value === 'confirmation') return tr('Customer account activation');
     return props.templates.find(({ kind }) => kind === value)?.label ?? value;
 }
 </script>
@@ -151,15 +155,15 @@ function templateName(value: string) {
     <Head title="Email" />
     <PageHeader
         title="Email"
-        description="Notifiche inviate a clienti e amministratori, server di invio, anteprime e registro."
+        :description="tr('Notifications sent to customers and administrators, sending servers, previews and logs.')"
     />
-    <Tabs label="Email del negozio" :items="tabs" :model-value="tab" @update:model-value="navigate">
+    <Tabs :label="tr('Email the store')" :items="tabs" :model-value="tab" @update:model-value="navigate">
         <template #panel-settings>
-            <Card title="Notifiche per evento" icon="envelope">
+            <Card :title="tr('Notifications for event')" icon="envelope">
                 <form class="grid gap-5" @submit.prevent="save">
                     <fieldset :disabled="!can('email.write')" class="grid gap-6 lg:grid-cols-2">
                         <div class="grid content-start gap-3">
-                            <h3 class="font-semibold text-zinc-900">Clienti</h3>
+                            <h3 class="font-semibold text-zinc-900">{{ tr('Customers') }}</h3>
                             <label
                                 v-for="notice in customerNotices"
                                 :key="notice.field"
@@ -170,7 +174,7 @@ function templateName(value: string) {
                             </label>
                         </div>
                         <div class="grid content-start gap-3">
-                            <h3 class="font-semibold text-zinc-900">Personale</h3>
+                            <h3 class="font-semibold text-zinc-900">{{ tr('Staff') }}</h3>
                             <label
                                 v-for="notice in staffNotices"
                                 :key="notice.field"
@@ -181,8 +185,8 @@ function templateName(value: string) {
                             </label>
                             <FormTextarea
                                 id="mail-recipients"
-                                label="Destinatari interni"
-                                hint="Un indirizzo per riga."
+                                :label="tr('Internal addresses')"
+                                :hint="tr('An address per line.')"
                                 :error="settings.errors.recipients"
                                 v-model="settings.recipients"
                                 rows="3"
@@ -192,7 +196,7 @@ function templateName(value: string) {
                         <FormSelect
                             id="mail-locale"
                             v-model="settings.locale"
-                            label="Lingua delle email"
+                            :label="tr('Language of emails')"
                             :options="languages"
                             :error="settings.errors.locale"
                         />
@@ -206,7 +210,7 @@ function templateName(value: string) {
                         class="justify-self-start"
                         :disabled="settings.processing"
                     >
-                        Salva notifiche
+                        {{ tr('Save Notifications') }}
                     </Button>
                 </form>
             </Card>
@@ -225,7 +229,7 @@ function templateName(value: string) {
             />
         </template>
         <template #panel-preview>
-            <Card title="Anteprima dei messaggi" icon="envelope">
+            <Card :title="tr('Preview messages')" icon="envelope">
                 <form
                     class="flex flex-wrap items-end gap-3"
                     @submit.prevent="navigate('preview', { template: kind, locale: language })"
@@ -233,42 +237,42 @@ function templateName(value: string) {
                     <FormSelect
                         id="mail-template"
                         v-model="kind"
-                        label="Messaggio"
+                        :label="tr('Message')"
                         class="min-w-52"
                         :options="templates.map(({ kind, label }) => ({ value: kind, label }))"
                     />
-                    <FormSelect id="preview-locale" v-model="language" label="Lingua" :options="languages" />
-                    <Button type="submit">Mostra anteprima</Button>
+                    <FormSelect id="preview-locale" v-model="language" :label="tr('Language')" :options="languages" />
+                    <Button type="submit">{{ tr('Show preview') }}</Button>
                 </form>
                 <div class="mt-4 divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200">
                     <div class="bg-sabbia-100 px-4 py-3">
-                        <p class="text-xs font-medium text-zinc-600">Oggetto · Dati dimostrativi</p>
+                        <p class="text-xs font-medium text-zinc-600">{{ tr('Subject · Demonstration data') }}</p>
                         <p class="font-semibold text-zinc-900">{{ preview.subject }}</p>
                     </div>
                     <iframe
                         sandbox=""
                         :srcdoc="preview.html"
-                        title="Anteprima HTML della notifica"
+                        :title="tr('HTML Preview of the notification')"
                         class="h-[65vh] w-full bg-white"
                     />
                     <details class="px-4 py-3 text-sm">
-                        <summary class="cursor-pointer font-semibold">Versione testo</summary>
+                        <summary class="cursor-pointer font-semibold">{{ tr('Text version') }}</summary>
                         <p class="mt-2 whitespace-pre-wrap">{{ preview.text }}</p>
                     </details>
                 </div>
             </Card>
-            <Card v-if="can('email.write') && transport.enabled" title="Invia questa anteprima" icon="envelope">
+            <Card v-if="can('email.write') && transport.enabled" :title="tr('Send this preview')" icon="envelope">
                 <form class="flex flex-wrap items-end gap-3" @submit.prevent="sendTest">
                     <ModelInput
                         id="mail-test-recipient"
                         v-model="test.recipient"
                         type="email"
-                        label="Destinatario della prova"
+                        :label="tr('Recipient of the test')"
                         maxlength="254"
                         required
                         :error="test.errors.recipient"
                     />
-                    <Button type="submit" :disabled="test.processing">Accoda email di prova</Button>
+                    <Button type="submit" :disabled="test.processing">{{ tr('E-mail confirmation') }}</Button>
                     <Alert
                         v-if="test.errors.key || test.errors.locale || test.errors.template"
                         class="basis-full"
@@ -280,15 +284,21 @@ function templateName(value: string) {
             </Card>
         </template>
         <template #panel-log>
-            <Card title="Registro invii" icon="envelope">
+            <Card :title="tr('Register sends')" icon="envelope">
                 <form
                     class="mb-4 flex flex-wrap items-end gap-3"
                     @submit.prevent="navigate('log', order ? { order } : {})"
                 >
-                    <ModelInput id="notice-order-id" v-model="order" label="Numero ordine" type="number" min="1" />
-                    <Button type="submit">Filtra</Button>
+                    <ModelInput
+                        id="notice-order-id"
+                        v-model="order"
+                        :label="tr('Order number')"
+                        type="number"
+                        min="1"
+                    />
+                    <Button type="submit">{{ tr('Filter') }}</Button>
                 </form>
-                <p v-if="!log.data.length" class="text-sm text-zinc-600">Nessun invio per questa ricerca.</p>
+                <p v-if="!log.data.length" class="text-sm text-zinc-600">{{ tr('No sending for this search.') }}</p>
                 <DataTable
                     v-else
                     caption="Registro invii"
@@ -308,9 +318,9 @@ function templateName(value: string) {
                             :href="'/admin/orders/' + item.order_id"
                             class="text-mare-800 hover:underline"
                         >
-                            Ordine #{{ item.order_id }}
+                            {{ tr('Order #') }}{{ item.order_id }}
                         </Link>
-                        <p v-else-if="item.order_id">Ordine #{{ item.order_id }}</p>
+                        <p v-else-if="item.order_id">{{ tr('Order #') }}{{ item.order_id }}</p>
                     </template>
                     <template #cell-recipient="{ row: item }">
                         <div class="break-all">
@@ -346,7 +356,7 @@ function templateName(value: string) {
                             preserve-scroll
                             class="block text-mare-800 hover:underline"
                         >
-                            Tentativi ({{ item.attempts }})
+                            {{ tr('Tentatives (') }}{{ item.attempts }})
                         </Link>
                         <form
                             v-if="item.state === 'failed' && can('email.write')"
@@ -355,20 +365,20 @@ function templateName(value: string) {
                             @submit.prevent="retryNotice(item.id)"
                         >
                             <input type="hidden" name="_token" :value="csrfToken" />
-                            <Button size="sm" type="submit" :disabled="retry.processing">Riprova</Button>
+                            <Button size="sm" type="submit" :disabled="retry.processing">{{ tr('Retry') }}</Button>
                         </form>
                     </template>
                 </DataTable>
                 <Alert v-if="retry.errors.notification" class="mt-3" tone="error">
                     {{ retry.errors.notification }}
                 </Alert>
-                <CatalogPager :page="log" label="Pagine del registro invii" />
+                <CatalogPager :page="log" :label="tr('Register pages send')" />
             </Card>
-            <Card v-if="selected" title="Tentativi di invio" icon="envelope">
-                <p v-if="!attempts?.length" class="text-sm text-zinc-600">Nessun dettaglio disponibile.</p>
+            <Card v-if="selected" :title="tr('Sending Tents')" icon="envelope">
+                <p v-if="!attempts?.length" class="text-sm text-zinc-600">{{ tr('No details available.') }}</p>
                 <ul v-else class="divide-y divide-zinc-100 text-sm">
                     <li v-for="attempt in attempts" :key="attempt.number" class="flex flex-wrap gap-x-3 py-2">
-                        <span class="font-semibold">Tentativo {{ attempt.number }}</span>
+                        <span class="font-semibold">{{ tr('Attempt') }} {{ attempt.number }}</span>
                         <span>{{ labels[attempt.outcome] }}</span>
                         <span>{{ regionalDate(attempt.finished_at ?? attempt.started_at) }}</span>
                     </li>

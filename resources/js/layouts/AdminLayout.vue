@@ -7,6 +7,9 @@ const sidebarHidden = ref(false);
 </script>
 
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
+import messagesIT from '../../translations/ui/adminPanel.json';
+
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, useTemplateRef, watch, watchEffect } from 'vue';
 
@@ -23,6 +26,7 @@ import { useAdminPermissions } from '../composables/adminPermissions';
 import { koalaImportRoutes } from '../types/catalog-import';
 import { activeNavItem, type NavGroup, type NavItem } from '../types/navigation';
 
+const tr = useInterfaceLanguage(messagesIT);
 type AdminNavLink = NavItem & { localOnly?: boolean; permission?: string[]; owner?: boolean };
 type AdminNavGroup = Omit<NavGroup, 'children'> & { needsKoala?: boolean; children: AdminNavLink[] };
 
@@ -30,8 +34,7 @@ const props = defineProps<{ title?: string }>();
 
 const can = useAdminPermissions();
 const page = usePage();
-const { locale, t } = useAdminLanguage();
-const contentLanguage = computed(() => (page.component === 'Admin/Account' ? locale.value : 'it'));
+const { locale } = useAdminLanguage();
 
 watchEffect(() => {
     if (typeof document !== 'undefined') document.documentElement.lang = locale.value;
@@ -40,27 +43,27 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     ...(page.props.shopNetwork
         ? [
               {
-                  label: t('Piani di abbonamento', 'Subscription plans'),
+                  label: tr('Subscription plans'),
                   href: '/admin/plans',
                   icon: 'tag' as const,
                   owner: true,
               },
-              { label: t('Negozi', 'Stores'), href: '/admin/shops', icon: 'box' as const, owner: true },
+              { label: tr('Stores'), href: '/admin/shops', icon: 'box' as const, owner: true },
           ]
         : []),
     { label: 'Dashboard', href: '/admin', icon: 'dashboard', exact: true },
     {
-        label: t('Catalogo', 'Catalogue'),
+        label: tr('Catalogue'),
         icon: 'tag',
         children: [
             {
-                label: t('Prodotti', 'Products'),
+                label: tr('Products'),
                 href: '/admin/catalog/products',
                 permission: ['products.read'],
                 excludes: ['/admin/catalog/products/import'],
             },
             {
-                label: t('Importa prodotti', 'Import products'),
+                label: tr('Import products'),
                 href: '/admin/catalog/products/import',
                 permission: ['products.import'],
                 excludes: [koalaImportRoutes.products],
@@ -68,72 +71,72 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             ...(page.props.centralCatalogEnabled
                 ? [
                       {
-                          label: t('Catalogo centrale', 'Central catalogue'),
+                          label: tr('Central catalogue'),
                           href: '/admin/catalog/central',
                           permission: ['products.import'],
                       },
                   ]
                 : []),
             {
-                label: t('Marchi', 'Brands'),
+                label: tr('Brands'),
                 href: '/admin/catalog/brands',
                 permission: ['brands.read'],
             },
             {
-                label: t('Categorie', 'Categories'),
+                label: tr('Categories'),
                 href: '/admin/catalog/categories',
                 permission: ['categories.read'],
             },
             {
-                label: t('Opzioni', 'Options'),
+                label: tr('Options'),
                 href: '/admin/catalog/options',
                 permission: ['products.read'],
             },
             {
-                label: t('Attributi', 'Attributes'),
+                label: tr('Attributes'),
                 href: '/admin/catalog/attributes',
                 permission: ['products.read'],
             },
             {
-                label: t('Colori', 'Colours'),
+                label: tr('Colours'),
                 href: '/admin/catalog/colors',
                 permission: ['products.read'],
             },
         ],
     },
     {
-        label: t('Personalizzazioni', 'Customizations'),
+        label: tr('Customizations'),
         icon: 'pencil',
         children:
             page.props.configuratorViews && page.props.configuratorState === 'ready'
                 ? [
                       {
-                          label: t('Tecniche', 'Techniques'),
+                          label: tr('Techniques'),
                           href: '/admin/catalog/customizations/types',
                           permission: ['products.read'],
                       },
                       {
-                          label: t('Posizioni', 'Positions'),
+                          label: tr('Positions'),
                           href: '/admin/catalog/customizations/positions',
                           permission: ['products.read'],
                       },
                       {
-                          label: t('Codici Stampa', 'Print codes'),
+                          label: tr('Print codes'),
                           href: '/admin/catalog/customizations/codes',
                           permission: ['products.read'],
                       },
                       {
-                          label: t('Scaglioni', 'Quantity tiers'),
+                          label: tr('Quantity tiers'),
                           href: '/admin/catalog/customizations/tiers',
                           permission: ['products.read'],
                       },
                       {
-                          label: t('Listini di stampa', 'Print price lists'),
+                          label: tr('Print price lists'),
                           href: '/admin/catalog/customizations/lists',
                           permission: ['products.read'],
                       },
                       {
-                          label: t('Matrice', 'Matrix'),
+                          label: tr('Matrix'),
                           href: '/admin/catalog/customizations/matrix',
                           permission: ['products.read'],
                       },
@@ -142,16 +145,16 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     },
     {
         needsKoala: true,
-        label: t('Importazione Koala', 'Koala import'),
+        label: tr('Koala import'),
         icon: 'box',
         children: [
             {
-                label: t('Impostazioni', 'Settings'),
+                label: tr('Settings'),
                 href: koalaImportRoutes.settings,
                 permission: ['integrations.read'],
             },
             {
-                label: t('Importazioni', 'Imports'),
+                label: tr('Imports'),
                 href: koalaImportRoutes.index,
                 permission: ['products.import', 'categories.write', 'brands.write'],
                 matches: [koalaImportRoutes.products, koalaImportRoutes.taxonomy],
@@ -159,46 +162,46 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         ],
     },
     {
-        label: t('Vendite', 'Sales'),
+        label: tr('Sales'),
         icon: 'cart',
         children: [
             {
-                label: t('Ordini', 'Orders'),
+                label: tr('Orders'),
                 href: '/admin/orders',
                 permission: ['orders.read'],
                 excludes: ['/admin/orders/drafts'],
             },
-            { label: t('Bozze ordini', 'Order drafts'), href: '/admin/orders/drafts', permission: ['orders.write'] },
+            { label: tr('Order drafts'), href: '/admin/orders/drafts', permission: ['orders.write'] },
             {
-                label: t('Stati ordine', 'Order statuses'),
+                label: tr('Order statuses'),
                 href: '/admin/settings/order-statuses',
                 permission: ['statuses.read'],
             },
-            { label: t('Coupon', 'Coupons'), href: '/admin/settings/coupons', permission: ['promotions.read'] },
+            { label: tr('Coupons'), href: '/admin/settings/coupons', permission: ['promotions.read'] },
             {
-                label: t('Spedizioni', 'Shipping'),
+                label: tr('Shipping'),
                 href: '/admin/settings/shipping',
                 permission: ['shipping.read'],
             },
             {
-                label: t('Pagamenti', 'Payments'),
+                label: tr('Payments'),
                 href: '/admin/settings/payments',
                 permission: ['payment_methods.read'],
             },
         ],
     },
     {
-        label: t('Clienti', 'Customers'),
+        label: tr('Customers'),
         icon: 'users',
         children: [
-            { label: t('Clienti', 'Customers'), href: '/admin/catalog/customers', permission: ['customers.read'] },
+            { label: tr('Customers'), href: '/admin/catalog/customers', permission: ['customers.read'] },
             {
-                label: t('Campi clienti', 'Customer fields'),
+                label: tr('Customer fields'),
                 href: '/admin/settings/customer-fields',
                 permission: ['registration.read'],
             },
             {
-                label: t('Gruppi clienti', 'Customer groups'),
+                label: tr('Customer groups'),
                 href: '/admin/catalog/customer-groups',
                 permission: ['groups.read'],
             },
@@ -210,34 +213,34 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         children: [{ label: 'SEO', href: '/admin/marketing/seo', permission: ['settings.read'] }],
     },
     {
-        label: t('Impostazioni', 'Settings'),
+        label: tr('Settings'),
         icon: 'settings',
         children: [
             {
-                label: t('Impostazioni negozio', 'Store settings'),
+                label: tr('Store settings'),
                 href: '/admin/settings',
                 permission: ['settings.read'],
                 exact: true,
             },
-            { label: t('Fiscalità', 'Taxes'), href: '/admin/settings/taxes', permission: ['taxes.read'] },
+            { label: tr('Taxes'), href: '/admin/settings/taxes', permission: ['taxes.read'] },
             { label: 'Email', href: '/admin/settings/email', permission: ['email.read'] },
         ],
     },
     {
-        label: t('Utenti', 'Users'),
+        label: tr('Users'),
         icon: 'users',
         children: [
             {
-                label: t('Amministratori', 'Administrators'),
+                label: tr('Administrators'),
                 href: '/admin/settings/administrators',
                 permission: ['users.read'],
             },
-            { label: t('Ruoli', 'Roles'), href: '/admin/settings/roles', permission: ['roles.read'] },
+            { label: tr('Roles'), href: '/admin/settings/roles', permission: ['roles.read'] },
         ],
     },
     {
         localOnly: true,
-        label: t('Moduli', 'Modules'),
+        label: tr('Modules'),
         href: '/admin/modules',
         icon: 'box',
         permission: ['operations.read'],
@@ -246,22 +249,22 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         label: 'Utility',
         icon: 'folder',
         children: [
-            { label: t('Libreria media', 'Media library'), href: '/admin/media', permission: ['media.read'] },
+            { label: tr('Media library'), href: '/admin/media', permission: ['media.read'] },
             {
-                label: t('Popup e messaggi', 'Popups and messages'),
+                label: tr('Popups and messages'),
                 href: '/admin/content/popups',
                 permission: ['pages.read'],
             },
-            { label: t('Banner home', 'Home banners'), href: '/admin/content/banners', permission: ['pages.read'] },
-            { label: t('Pagine del negozio', 'Store pages'), href: '/admin/content/pages', permission: ['pages.read'] },
-            { label: t('Diagnostica', 'Diagnostics'), href: '/admin/diagnostics', permission: ['operations.read'] },
+            { label: tr('Home banners'), href: '/admin/content/banners', permission: ['pages.read'] },
+            { label: tr('Store pages'), href: '/admin/content/pages', permission: ['pages.read'] },
+            { label: tr('Diagnostics'), href: '/admin/diagnostics', permission: ['operations.read'] },
             ...(page.props.errorJournalEnabled
-                ? [{ label: t('Registro errori', 'Error log'), href: '/admin/error-logs', owner: true }]
+                ? [{ label: tr('Error log'), href: '/admin/error-logs', owner: true }]
                 : []),
-            { localOnly: true, label: t('Aggiornamenti', 'Updates'), href: '/admin/updates', owner: true },
-            { label: t('Componenti', 'Components'), href: '/admin/components', permission: ['operations.read'] },
+            { localOnly: true, label: tr('Updates'), href: '/admin/updates', owner: true },
+            { label: tr('Components'), href: '/admin/components', permission: ['operations.read'] },
             {
-                label: t('Registro operazioni', 'Operation log'),
+                label: tr('Operation log'),
                 href: '/admin/operations',
                 permission: ['operations.read'],
             },
@@ -357,7 +360,7 @@ watch(
                 <button
                     type="button"
                     class="grid size-8 shrink-0 place-items-center rounded text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 lg:hidden"
-                    :aria-label="t('Chiudi menu', 'Close menu')"
+                    :aria-label="tr('Close menu')"
                     @click="sidebarOpen = false"
                 >
                     <Icon name="close" />
@@ -366,15 +369,15 @@ watch(
 
             <nav
                 class="flex grow flex-col gap-[3px] overflow-y-auto px-3 pt-7 pb-4"
-                :aria-label="t('Navigazione amministrazione', 'Admin navigation')"
+                :aria-label="tr('Admin navigation')"
             >
                 <div class="px-2.5 pb-4">
-                    <p class="text-[15px] font-semibold">{{ t('Pannello di controllo', 'Control panel') }}</p>
+                    <p class="text-[15px] font-semibold">{{ tr('Control panel') }}</p>
                     <p class="mt-0.5 text-xs text-zinc-400">
                         {{
                             page.props.shopNetwork && page.props.admin?.owner
-                                ? t('Gestisci la tua rete di negozi', 'Manage your store network')
-                                : t('Gestisci il tuo negozio', 'Manage your store')
+                                ? tr('Manage your store network')
+                                : tr('Manage your store')
                         }}
                     </p>
                 </div>
@@ -387,13 +390,9 @@ watch(
                         rel="noopener noreferrer"
                         class="admin-menu-row"
                     >
-                        <Icon name="external" size="md" /> {{ t('Vai al sito', 'View site') }}
+                        <Icon name="external" size="md" /> {{ tr('View site') }}
                     </a>
-                    <NavLink
-                        v-else
-                        :item="{ label: t('Vai al sito', 'View store'), href: '/', icon: 'external' }"
-                        variant="side"
-                    />
+                    <NavLink v-else :item="{ label: tr('View store'), href: '/', icon: 'external' }" variant="side" />
                     <AuthForm
                         v-if="page.props.adminCsrfToken"
                         action="/admin/logout"
@@ -402,13 +401,13 @@ watch(
                     >
                         <button type="submit" :disabled="processing" class="admin-menu-row w-full">
                             <Icon name="logout" size="md" />
-                            {{ t('Esci', 'Sign out') }}
+                            {{ tr('Sign out') }}
                         </button>
                     </AuthForm>
                     <div v-if="enhanced" class="max-lg:hidden">
                         <button ref="hideButton" type="button" class="admin-menu-row w-full" @click="setHidden(true)">
                             <Icon name="columns" size="md" />
-                            {{ t('Nascondi menu', 'Hide menu') }}
+                            {{ tr('Hide menu') }}
                         </button>
                     </div>
                 </div>
@@ -428,20 +427,20 @@ watch(
                     type="button"
                     class="grid size-9 place-items-center rounded-lg text-zinc-600 hover:bg-zinc-100"
                     :class="!sidebarHidden && 'lg:hidden'"
-                    :aria-label="t('Apri menu', 'Open menu')"
+                    :aria-label="tr('Open menu')"
                     @click="openMenu"
                 >
                     <Icon name="menu" />
                 </button>
                 <details v-else class="lg:hidden">
                     <summary
-                        :aria-label="t('Menu amministrazione', 'Admin menu')"
+                        :aria-label="tr('Admin menu')"
                         class="grid size-9 cursor-pointer list-none place-items-center rounded-lg text-zinc-600 hover:bg-zinc-100 [&::-webkit-details-marker]:hidden"
                     >
                         <Icon name="menu" />
                     </summary>
                     <nav
-                        :aria-label="t('Navigazione amministrazione', 'Admin navigation')"
+                        :aria-label="tr('Admin navigation')"
                         class="admin-sidebar-surface absolute inset-x-0 top-full grid max-h-[calc(100dvh-4rem)] gap-[3px] overflow-y-auto p-3 shadow-lg"
                     >
                         <AdminNavItems :items="navigation" />
@@ -452,11 +451,11 @@ watch(
                             rel="noopener noreferrer"
                             class="admin-menu-row"
                         >
-                            <Icon name="external" size="md" /> {{ t('Vai al sito', 'View site') }}
+                            <Icon name="external" size="md" /> {{ tr('View site') }}
                         </a>
                         <NavLink
                             v-else
-                            :item="{ label: t('Vai al sito', 'View store'), href: '/', icon: 'external' }"
+                            :item="{ label: tr('View store'), href: '/', icon: 'external' }"
                             variant="side"
                         />
                         <AuthForm
@@ -466,7 +465,7 @@ watch(
                         >
                             <button type="submit" class="admin-menu-row w-full">
                                 <Icon name="logout" size="md" />
-                                {{ t('Esci', 'Sign out') }}
+                                {{ tr('Sign out') }}
                             </button>
                         </AuthForm>
                     </nav>
@@ -474,7 +473,7 @@ watch(
                 <div class="flex min-w-0 grow items-center gap-2 text-sm">
                     <nav
                         v-if="trail.section || trail.item"
-                        :aria-label="t('Percorso', 'Breadcrumb')"
+                        :aria-label="tr('Breadcrumb')"
                         class="min-w-0"
                         :class="{ 'max-sm:hidden': title }"
                     >
@@ -508,7 +507,7 @@ watch(
                         /
                     </span>
                     <!-- Pages not yet on PageHeader still get their heading from the layout title. -->
-                    <h1 v-if="title" :lang="contentLanguage" class="truncate font-semibold text-zinc-900">
+                    <h1 v-if="title" :lang="locale" class="truncate font-semibold text-zinc-900">
                         {{ title }}
                     </h1>
                 </div>
@@ -519,12 +518,12 @@ watch(
                     rel="noopener noreferrer"
                     class="rounded-lg px-2 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
                 >
-                    {{ t('Visualizza catalogo', 'View catalogue') }}
+                    {{ tr('View catalogue') }}
                 </a>
                 <Link
                     v-if="page.props.admin"
                     href="/admin/account"
-                    :aria-label="t('Il mio account', 'My account')"
+                    :aria-label="tr('My account')"
                     :aria-current="page.component === 'Admin/Account' ? 'page' : undefined"
                     class="flex max-w-[55%] items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100 aria-[current=page]:bg-zinc-100"
                 >
@@ -547,12 +546,12 @@ watch(
                 class="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-100 admin-gutter py-2 text-sm text-amber-950"
             >
                 <span
-                    ><strong>{{ t('Assistenza attiva', 'Support mode') }} · {{ page.props.supportShop }}</strong> —
-                    {{ t('Stai agendo come', 'Acting as') }} {{ page.props.admin?.name }}</span
+                    ><strong>{{ tr('Support mode') }} · {{ page.props.supportShop }}</strong> — {{ tr('Acting as') }}
+                    {{ page.props.admin?.name }}</span
                 >
                 <AuthForm action="/admin/logout" :csrf-token="page.props.adminCsrfToken ?? ''" v-slot="{ processing }">
                     <button type="submit" class="font-semibold underline underline-offset-2" :disabled="processing">
-                        {{ t('Termina assistenza', 'End support') }}
+                        {{ tr('End support') }}
                     </button>
                 </AuthForm>
             </div>
@@ -561,7 +560,7 @@ watch(
                 <Toaster />
                 <ShopWelcome v-if="page.props.firstSteps && !page.props.firstSteps.operator" />
                 <FirstStepGuide v-if="page.props.firstSteps" />
-                <div :lang="contentLanguage" class="contents">
+                <div :lang="locale" class="contents">
                     <slot />
                 </div>
             </main>

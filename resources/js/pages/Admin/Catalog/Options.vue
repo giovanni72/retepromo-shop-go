@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import ButtonLink from '../../../components/ButtonLink.vue';
@@ -11,6 +14,7 @@ import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import type { CatalogOption, Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ options: Page<CatalogOption & { name_en: string }> }>();
 const path = '/admin/catalog/options';
 const form = useForm({ name: '', name_en: '', sort_order: 0 as number | null, values: '' });
@@ -29,19 +33,19 @@ const canWrite = () => allowed('products.write');
 </script>
 
 <template>
-    <Head title="Opzioni prodotto" />
+    <Head :title="tr('Product options')" />
     <PageHeader
-        title="Opzioni prodotto"
-        description="Opzioni riutilizzabili, come Taglia o Colore, con i valori usati nelle varianti."
+        :title="tr('Product options')"
+        :description="tr('Reusable options, such as Size or Color, with the values used in variants.')"
     >
         <template #actions>
-            <ButtonLink href="/admin/catalog/colors" variant="secondary">Colori</ButtonLink>
+            <ButtonLink href="/admin/catalog/colors" variant="secondary">{{ tr('Colours') }}</ButtonLink>
         </template>
     </PageHeader>
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
-        <Card title="Opzioni riutilizzabili" icon="box" class="self-start">
+        <Card :title="tr('Reusable options')" icon="box" class="self-start">
             <p v-if="!options.data.length" class="text-sm text-zinc-600">
-                Crea un’opzione, ad esempio Taglia o Colore, con i valori che userai nelle varianti.
+                {{ tr('Create an option, such as Size or Color, with the values you will use in variants.') }}
             </p>
             <ul v-else class="divide-y divide-zinc-100">
                 <li
@@ -60,26 +64,26 @@ const canWrite = () => allowed('products.write');
                             {{ option.name_en }}
                         </p>
                     </div>
-                    <span class="shrink-0 text-sm text-zinc-600">Posizione {{ option.sort_order }}</span>
+                    <span class="shrink-0 text-sm text-zinc-600">{{ tr('Position') }} {{ option.sort_order }}</span>
                 </li>
             </ul>
-            <CatalogPager :page="options" label="Pagine delle opzioni" />
+            <CatalogPager :page="options" :label="tr('Pages of options')" />
         </Card>
-        <Card v-if="canWrite()" title="Nuova opzione" class="self-start" icon="plus">
+        <Card v-if="canWrite()" :title="tr('New option')" class="self-start" icon="plus">
             <form class="flex flex-col gap-4" @submit.prevent="create">
                 <ModelInput
                     v-model="form.name"
                     id="name"
-                    label="Nome"
+                    :label="tr('Name')"
                     maxlength="80"
                     :error="form.errors.name"
-                    placeholder="Es. Colore"
+                    :placeholder="tr('E.g. Colour')"
                     required
                 />
                 <ModelInput
                     v-model="form.name_en"
                     id="name-en"
-                    label="Nome in inglese"
+                    :label="tr('Name in English')"
                     lang="en"
                     maxlength="80"
                     :error="form.errors.name_en"
@@ -87,7 +91,7 @@ const canWrite = () => allowed('products.write');
                 <ModelInput
                     v-model="form.sort_order"
                     id="sort_order"
-                    label="Posizione"
+                    :label="tr('Position')"
                     type="number"
                     min="0"
                     max="9999"
@@ -96,14 +100,14 @@ const canWrite = () => allowed('products.write');
                 />
                 <FormTextarea
                     id="values"
-                    label="Valori iniziali"
-                    hint="Facoltativi, un valore per riga"
+                    :label="tr('Initial values')"
+                    :hint="tr('Optional, a value per line')"
                     :error="form.errors.values"
                     v-model="form.values"
                     rows="4"
                     maxlength="8100"
                 />
-                <Button type="submit" :disabled="form.processing">Crea opzione</Button>
+                <Button type="submit" :disabled="form.processing">{{ tr('Create option') }}</Button>
             </form>
         </Card>
     </div>

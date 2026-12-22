@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import Alert from '../../../components/Alert.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -13,6 +16,7 @@ import { countryLabel, countryOptions } from '../../../types/checkout-methods';
 import ChargeTable from '../../../components/checkout/ChargeTable.vue';
 import TaxNav from './TaxNav.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Totals = { net: string | number; tax: string | number; gross: string | number };
 type Rate = { rate_name: string; basis_points: number; zone_name?: string };
 type Destination = { country: string; currency: string; price_mode: string };
@@ -31,13 +35,13 @@ const props = defineProps<{
 }>();
 const settingsPath = '/admin/settings/taxes';
 const path = settingsPath + '/preview';
-const destinationLabel = (country: string) => (country ? countryLabel(country) : 'Aliquota base');
+const destinationLabel = (country: string) => (country ? countryLabel(country) : tr('Base tax rate'));
 const storeDestination = { value: '', label: 'Impostazione del negozio · ' + destinationLabel(props.settings.country) };
 const destinations = countryOptions(props.countries);
-const productDestinations = [storeDestination, { value: 'BASE', label: 'Aliquota base della classe' }, ...destinations];
+const productDestinations = [storeDestination, { value: 'BASE', label: tr('Basic class rate') }, ...destinations];
 const chargeDestinations = [storeDestination, ...destinations];
 const classes = [
-    { value: '', label: 'Scegli una classe fiscale' },
+    { value: '', label: tr('Choose a tax class') },
     ...props.classes.map(({ id, name }) => ({ value: String(id), label: name })),
 ];
 const productCountry = ref(props.quoteInput.country);
@@ -51,14 +55,14 @@ const selectedClass = ref(
 );
 const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
 const amounts = [
-    { key: 'net', label: 'Imponibile' },
+    { key: 'net', label: tr('Taxable amount') },
     { key: 'tax', label: 'IVA' },
-    { key: 'gross', label: 'Totale' },
+    { key: 'gross', label: tr('Total [2]') },
 ] as const;
 const charges = props.chargeQuote
     ? [
-          { key: 'shipping', label: 'Spedizione', line: props.chargeQuote.shipping },
-          { key: 'payment', label: 'Commissione', line: props.chargeQuote.payment },
+          { key: 'shipping', label: tr('Shipping [2]'), line: props.chargeQuote.shipping },
+          { key: 'payment', label: tr('Fee'), line: props.chargeQuote.payment },
       ]
     : [];
 const rateLabel = (rate: Rate) =>
@@ -66,23 +70,23 @@ const rateLabel = (rate: Rate) =>
 </script>
 
 <template>
-    <Head title="Simulatore IVA" />
-    <PageHeader title="Simulatore IVA">
+    <Head :title="tr('VAT simulator')" />
+    <PageHeader :title="tr('VAT simulator')">
         <template #description
-            >Importi in {{ settings.currency }} con IVA
+            >{{ tr('Amounts in') }} {{ settings.currency }} {{ tr('with VAT') }}
             {{ settings.price_mode === 'inclusive' ? 'inclusa' : 'esclusa' }}.</template
         >
         <template #nav><TaxNav current="preview" /></template>
     </PageHeader>
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card title="Prodotto" icon="box">
+        <Card :title="tr('Product')" icon="box">
             <form method="get" :action="path" class="grid gap-4">
                 <input type="hidden" name="preview_product" value="true" />
                 <FormSelect
                     id="preview-class"
                     v-model="selectedClass"
                     name="class_id"
-                    label="Classe fiscale"
+                    :label="tr('Tax class')"
                     :options="classes"
                     required
                 />
@@ -90,7 +94,7 @@ const rateLabel = (rate: Rate) =>
                     <FormInput
                         id="preview-unit"
                         name="amount"
-                        label="Importo unitario"
+                        :label="tr('Unitary amount')"
                         inputmode="decimal"
                         :value="quoteInput.amount"
                         required
@@ -98,7 +102,7 @@ const rateLabel = (rate: Rate) =>
                     <FormInput
                         id="preview-quantity"
                         name="quantity"
-                        label="Quantità"
+                        :label="tr('Quantity')"
                         type="number"
                         min="1"
                         :max="maxQuantity"
@@ -110,19 +114,19 @@ const rateLabel = (rate: Rate) =>
                     id="preview-country"
                     v-model="productCountry"
                     name="country"
-                    label="Paese di destinazione"
+                    :label="tr('Country of destination')"
                     :options="productDestinations"
                 />
-                <Button type="submit" class="w-fit" :disabled="classes.length === 1">Calcola IVA prodotto</Button>
+                <Button type="submit" class="w-fit" :disabled="classes.length === 1">{{ tr('VAT calculator') }}</Button>
             </form>
             <p v-if="classes.length === 1" class="text-sm text-zinc-600">
-                <Link :href="settingsPath + '/classes'" class="underline">Configura una classe fiscale attiva</Link>
-                per simulare l’IVA di un prodotto.
+                <Link :href="settingsPath + '/classes'" class="underline">{{ tr('Set up an active tax class') }}</Link>
+                {{ tr('to simulate the VAT of a product.') }}
             </p>
             <Alert v-if="quoteError" tone="error">{{ quoteError }}</Alert>
             <section
                 v-if="quote"
-                aria-label="Risultato IVA prodotto"
+                :aria-label="tr('Result Product VAT')"
                 class="mt-1 grid gap-2 rounded-lg bg-zinc-50 p-4 text-sm"
             >
                 <p class="font-semibold">{{ destinationLabel(quote.country) }} · {{ rateLabel(quote) }}</p>
@@ -134,9 +138,9 @@ const rateLabel = (rate: Rate) =>
                 </dl>
             </section>
         </Card>
-        <Card title="Spedizione e pagamento" icon="card">
+        <Card :title="tr('Shipping and payment')" icon="card">
             <p class="text-sm text-zinc-600">
-                Il simulatore usa le classi IVA predefinite per spedizione e commissione.
+                {{ tr('The simulator uses predefined VAT classes for shipping and commission.') }}
             </p>
             <form method="get" :action="path" class="grid gap-4">
                 <input type="hidden" name="preview_charges" value="true" />
@@ -144,7 +148,7 @@ const rateLabel = (rate: Rate) =>
                     <FormInput
                         id="preview-shipping"
                         name="shipping"
-                        label="Costo di spedizione"
+                        :label="tr('Shipping cost')"
                         inputmode="decimal"
                         :value="chargeInput?.shipping ?? '0,00'"
                         required
@@ -152,7 +156,7 @@ const rateLabel = (rate: Rate) =>
                     <FormInput
                         id="preview-payment"
                         name="payment"
-                        label="Commissione di pagamento"
+                        :label="tr('Payment Commission')"
                         inputmode="decimal"
                         :value="chargeInput?.payment ?? '0,00'"
                         required
@@ -162,15 +166,15 @@ const rateLabel = (rate: Rate) =>
                     id="preview-charge-country"
                     v-model="chargeCountry"
                     name="charge_country"
-                    label="Paese di destinazione"
+                    :label="tr('Country of destination')"
                     :options="chargeDestinations"
                 />
-                <Button type="submit" class="w-fit">Calcola IVA sui costi</Button>
+                <Button type="submit" class="w-fit">{{ tr('VAT calculation on costs') }}</Button>
             </form>
             <Alert v-if="chargeError" tone="error">{{ chargeError }}</Alert>
             <section
                 v-if="chargeQuote"
-                aria-label="Risultato IVA spedizione e pagamento"
+                :aria-label="tr('Result VAT shipment and payment')"
                 class="mt-1 grid gap-2 rounded-lg bg-zinc-50 p-4 text-sm"
             >
                 <p class="font-semibold">{{ destinationLabel(chargeQuote.country) }}</p>

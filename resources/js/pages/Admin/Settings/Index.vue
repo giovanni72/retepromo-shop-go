@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminSettings.json';
+
 import { priceDisplayOptions } from '../../../types/priceDisplay';
 import FormSwitch from '../../../components/FormSwitch.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
@@ -22,6 +25,7 @@ import { countryOptions } from '../../../types/checkout-methods';
 import { storeLogoLabel } from '../../../components/catalog/photos';
 import { mediaRef } from '../../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Identity = {
     name: string;
     legal_name: string;
@@ -112,22 +116,22 @@ const props = defineProps<{
 const base = '/admin/settings';
 const draft = { ...props.current, ...props.pending };
 const sectors = [
-    { id: 'general', label: 'Generale', visible: !!props.current.identity, fields: ['identity', 'regional'] },
-    { id: 'appearance', label: 'Aspetto', visible: !!props.current.presentation, fields: [] },
+    { id: 'general', label: tr('General'), visible: !!props.current.identity, fields: ['identity', 'regional'] },
+    { id: 'appearance', label: tr('Appearance'), visible: !!props.current.presentation, fields: [] },
     {
         id: 'storefront',
-        label: 'Vetrina',
+        label: tr('Storefront'),
         visible: !!props.current.presentation,
         fields: ['presentation', 'languages', 'configurator', 'artwork_required', 'mockup_enabled', 'quantity_layout'],
     },
-    { id: 'taxes', label: 'Fiscalità', visible: !!props.current.taxes, fields: ['taxes'] },
+    { id: 'taxes', label: tr('Taxes'), visible: !!props.current.taxes, fields: ['taxes'] },
     {
         id: 'checkout',
         label: 'Checkout',
         visible: !!props.current.destinations,
         fields: ['order_rules', 'checkout', 'destinations'],
     },
-    { id: 'modules', label: 'Moduli', visible: !!props.current.module_install, fields: ['module_install'] },
+    { id: 'modules', label: tr('Modules'), visible: !!props.current.module_install, fields: ['module_install'] },
 ];
 const fieldErrors = Object.keys(props.issues ?? {});
 const appearanceErrors = new Set(['theme_id', 'palette', 'typography', 'density']);
@@ -183,84 +187,84 @@ const orderRules = ref(draft.order_rules ? { ...draft.order_rules } : undefined)
 const guestEnabled = ref(draft.checkout?.guest_enabled ?? false);
 const destinations = ref([...(draft.destinations?.countries ?? [])]);
 const countries = countryOptions(props.countries);
-const noCountry = [{ value: '', label: 'Nessun paese' }, ...countries];
+const noCountry = [{ value: '', label: tr('No country') }, ...countries];
 const yesNo = [
-    { value: 'true', label: 'Sì' },
+    { value: 'true', label: tr('Yes') },
     { value: 'false', label: 'No' },
 ];
 const locales = [
     { value: 'it', label: 'Italiano' },
-    { value: 'en', label: 'Inglese' },
+    { value: 'en', label: tr('English') },
 ];
 const dateFormats = [
-    { value: 'dmy', label: 'Giorno/mese/anno' },
-    { value: 'ymd', label: 'Anno-mese-giorno' },
-    { value: 'mdy', label: 'Mese/giorno/anno' },
+    { value: 'dmy', label: tr('Day/month/year') },
+    { value: 'ymd', label: tr('Year-month-day') },
+    { value: 'mdy', label: tr('Month/day/year') },
 ];
 const moduleModes = [
-    { value: 'panel', label: 'Dal pannello' },
-    { value: 'cli', label: 'Solo da terminale' },
+    { value: 'panel', label: tr('From the panel') },
+    { value: 'cli', label: tr('Only from terminal') },
 ];
 const moduleMode = ref(draft.module_install?.mode ?? '');
 const priceModes = [
-    { value: 'inclusive', label: 'Prezzi IVA inclusa' },
-    { value: 'exclusive', label: 'Prezzi IVA esclusa' },
+    { value: 'inclusive', label: tr('VAT rates included') },
+    { value: 'exclusive', label: tr('Price (excluding VAT)') },
 ];
 const identityFields = [
-    { key: 'name', label: 'Nome del negozio', max: 80, type: 'text' },
-    { key: 'legal_name', label: 'Ragione sociale', max: 160, type: 'text' },
-    { key: 'contact_email', label: 'Email di contatto', max: 254, type: 'email' },
-    { key: 'phone', label: 'Telefono', max: 40, type: 'tel' },
-    { key: 'address', label: 'Indirizzo', max: 160, type: 'text' },
+    { key: 'name', label: tr('Store name'), max: 80, type: 'text' },
+    { key: 'legal_name', label: tr('Social reasons'), max: 160, type: 'text' },
+    { key: 'contact_email', label: tr('Contact Email'), max: 254, type: 'email' },
+    { key: 'phone', label: tr('Phone'), max: 40, type: 'tel' },
+    { key: 'address', label: tr('Address'), max: 160, type: 'text' },
     { key: 'postal_code', label: 'CAP', max: 20, type: 'text' },
-    { key: 'city', label: 'Comune', max: 80, type: 'text' },
-    { key: 'region', label: 'Provincia o regione', max: 80, type: 'text' },
+    { key: 'city', label: tr('City'), max: 80, type: 'text' },
+    { key: 'region', label: tr('Province or region'), max: 80, type: 'text' },
 ] as const;
 const appearance = [
     {
         key: 'theme_id',
-        label: 'Tema',
+        label: tr('Theme'),
         options: [
             { value: 'default', label: 'Standard' },
-            { value: 'essential', label: 'Essenziale' },
+            { value: 'essential', label: tr('Essential') },
         ],
     },
     {
         key: 'palette',
-        label: 'Tavolozza',
+        label: tr('Palette'),
         options: [
             { value: 'retepromo', label: 'RetePromo' },
-            { value: 'forest', label: 'Foresta' },
-            { value: 'ocean', label: 'Oceano' },
+            { value: 'forest', label: tr('Forest') },
+            { value: 'ocean', label: tr('Ocean') },
             { value: 'clay', label: 'Terracotta' },
         ],
     },
     {
         key: 'typography',
-        label: 'Tipografia dei titoli',
+        label: tr('Type of titles'),
         options: [
-            { value: 'modern', label: 'Moderno' },
-            { value: 'editorial', label: 'Editoriale' },
+            { value: 'modern', label: tr('Modern') },
+            { value: 'editorial', label: tr('Editorial') },
         ],
     },
     {
         key: 'density',
-        label: 'Spaziatura',
+        label: tr('Spacing'),
         options: [
-            { value: 'comfortable', label: 'Comoda' },
-            { value: 'compact', label: 'Compatta' },
+            { value: 'comfortable', label: tr('Comfortable') },
+            { value: 'compact', label: tr('Compact') },
         ],
     },
 ] as const;
 const textFields = [
-    { key: 'heading', label: 'Titolo della home', max: 120 },
-    { key: 'introduction', label: 'Introduzione', max: 500 },
-    { key: 'seo_title', label: 'Titolo SEO', max: 120 },
-    { key: 'seo_description', label: 'Descrizione SEO', max: 320 },
+    { key: 'heading', label: tr('Title of the home'), max: 120 },
+    { key: 'introduction', label: tr('Introduction'), max: 500 },
+    { key: 'seo_title', label: tr('SEO title'), max: 120 },
+    { key: 'seo_description', label: tr('SEO description'), max: 320 },
 ] as const;
 const textLanguages = [
     { label: 'Italiano', suffix: '' },
-    { label: 'Inglese', suffix: '_en' },
+    { label: tr('English'), suffix: '_en' },
 ] as const;
 const style = reactive({
     theme_id: draft.presentation?.theme_id ?? '',
@@ -297,11 +301,11 @@ const imageOpts = computed(() => {
     for (const id of Object.values(selectedImages)) {
         if (id && !choices.has(id)) choices.set(id, { value: id, label: 'Immagine #' + id });
     }
-    return [{ value: '', label: 'Nessuna immagine' }, ...choices.values()];
+    return [{ value: '', label: tr('No images') }, ...choices.values()];
 });
 const imageFields = [
     { key: 'logo_media_id', label: storeLogoLabel },
-    { key: 'favicon_media_id', label: 'Icona della scheda' },
+    { key: 'favicon_media_id', label: tr('Icon of the card') },
 ] as const;
 const imageRef = (id: string) => (id ? mediaRef(Number(id)) : '');
 function selectImage(key: keyof typeof selectedImages, value: string) {
@@ -313,22 +317,22 @@ const currencies = (props.currencies ?? []).map((value) => ({
     label: value + ' · ' + (currencyNames.of(value) ?? value),
 }));
 const taxClasses = [
-    { value: '', label: 'Nessuna classe predefinita' },
+    { value: '', label: tr('No default class') },
     ...(props.taxClasses ?? []).map(({ id, name }) => ({ value: String(id), label: name })),
 ];
 const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.replaceAll('_', ' ') }));
 </script>
 
 <template>
-    <Head title="Impostazioni negozio" />
+    <Head :title="tr('Store settings')" />
     <PageHeader
-        title="Impostazioni negozio"
-        description="Identità, aspetto, catalogo, ordini e comunicazioni del negozio, divisi per sezione."
+        :title="tr('Store settings')"
+        :description="tr('Identity, appearance, catalog, orders and communication of the store, divided by section.')"
     >
         <template v-if="modulePage.props.firstSteps" #actions
-            ><ButtonLink href="/admin?first_steps=1" icon="checklist" variant="secondary"
-                >Primi passi</ButtonLink
-            ></template
+            ><ButtonLink href="/admin?first_steps=1" icon="checklist" variant="secondary">{{
+                tr('First steps')
+            }}</ButtonLink></template
         ></PageHeader
     >
     <PageNotices
@@ -349,10 +353,10 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
             <input v-if="artworkChanged" type="hidden" name="artwork_required" :value="String(artworkRequired)" />
             <input v-if="layoutChanged" type="hidden" name="quantity_layout" :value="quantityLayout" />
         </template>
-        <Tabs v-model="selectedTab" label="Impostazioni negozio" :items="tabs" :expanded="!enhanced">
+        <Tabs v-model="selectedTab" :label="tr('Store settings')" :items="tabs" :expanded="!enhanced">
             <template #panel-general>
                 <div v-if="draft.identity && draft.regional" class="grid grid-cols-1 gap-6 2xl:grid-cols-2">
-                    <Card title="Identità e contatti" class="2xl:row-span-2" icon="settings">
+                    <Card :title="tr('Identity and contacts')" class="2xl:row-span-2" icon="settings">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input type="hidden" name="identity[revision]" :value="draft.identity.revision" />
                             <FormInput
@@ -370,13 +374,13 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                 id="settings-country"
                                 v-model="selections.identityCountry"
                                 name="identity[country]"
-                                label="Paese nei recapiti"
+                                :label="tr('Country in contact details')"
                                 :options="noCountry"
                                 :error="error('identity.country')"
                             />
                         </fieldset>
                     </Card>
-                    <Card id="marchio" class="scroll-mt-24" title="Marchio" icon="box">
+                    <Card id="marchio" class="scroll-mt-24" :title="tr('Brand')" icon="box">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <div
                                 v-if="!enhanced && canUseMedia && allowGeneral"
@@ -385,7 +389,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                 <FormInput
                                     id="settings-image-query"
                                     name="image_query"
-                                    label="Cerca immagini per nome"
+                                    :label="tr('Search images by name')"
                                     :value="draft.image_query"
                                     :error="error('identity.image_query')"
                                     maxlength="180"
@@ -396,7 +400,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                     value="true"
                                     variant="secondary"
                                     formnovalidate
-                                    >Cerca immagini</Button
+                                    >{{ tr('Search images') }}</Button
                                 >
                             </div>
                             <template v-for="field in imageFields" :key="field.key">
@@ -426,14 +430,14 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             </template>
                         </fieldset>
                     </Card>
-                    <Card title="Data e ora" icon="settings">
+                    <Card :title="tr('Date and time')" icon="settings">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input type="hidden" name="regional[revision]" :value="draft.regional.revision" />
                             <FormSelect
                                 id="settings-time-zone"
                                 v-model="selections.zone"
                                 name="regional[time_zone]"
-                                label="Fuso orario"
+                                :label="tr('Time zone')"
                                 :options="timeZones"
                                 :error="error('regional.time_zone')"
                             />
@@ -441,7 +445,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                 id="settings-date-format"
                                 v-model="selections.dateFormat"
                                 name="regional[date_format]"
-                                label="Formato data"
+                                :label="tr('Date format')"
                                 :options="dateFormats"
                                 :error="error('regional.date_format')"
                             />
@@ -450,7 +454,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                 </div>
             </template>
             <template #panel-appearance>
-                <Card v-if="draft.presentation" title="Aspetto della vetrina" icon="home">
+                <Card v-if="draft.presentation" :title="tr('Appearance of the window')" icon="home">
                     <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                         <FormSelect
                             v-for="field in appearance"
@@ -487,7 +491,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             stale,
                         }"
                     />
-                    <Card title="Visibilità e sezioni della home" icon="home">
+                    <Card :title="tr('Visibility and sections of the home')" icon="home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input
                                 type="hidden"
@@ -497,7 +501,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             <FormInput
                                 v-if="publicOrigin"
                                 id="settings-origin"
-                                label="Indirizzo pubblico"
+                                :label="tr('Public Address')"
                                 :value="publicOrigin"
                                 readonly
                                 class="sm:col-span-2"
@@ -506,7 +510,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                 id="settings-indexing"
                                 v-model="selections.indexing"
                                 name="identity[indexing_enabled]"
-                                label="Consenti l’indicizzazione"
+                                :label="tr('Allow indexing')"
                                 :options="yesNo"
                                 :error="error('identity.indexing_enabled')"
                             />
@@ -514,26 +518,26 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                 id="settings-maintenance"
                                 v-model="selections.maintenance"
                                 name="identity[maintenance_enabled]"
-                                label="Manutenzione vetrina"
+                                :label="tr('Featured Maintenance')"
                                 :options="yesNo"
                             />
                             <FormSelect
                                 id="settings-hero"
                                 v-model="selections.hero"
                                 name="presentation[show_hero]"
-                                label="Mostra l’introduzione"
+                                :label="tr('Show the introduction')"
                                 :options="yesNo"
                             />
                             <FormSelect
                                 id="settings-featured"
                                 v-model="selections.featured"
                                 name="presentation[show_featured]"
-                                label="Mostra i prodotti in evidenza"
+                                :label="tr('Show the products listed')"
                                 :options="yesNo"
                             />
                         </fieldset>
                     </Card>
-                    <Card title="Lingue della vetrina" icon="home">
+                    <Card :title="tr('Showcase Languages')" icon="home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-3">
                             <input type="hidden" name="languages[revision]" :value="draft.languages.revision" />
                             <FormSelect
@@ -547,14 +551,14 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                 id="settings-english"
                                 v-model="selections.english"
                                 name="languages[english]"
-                                label="Inglese"
+                                :label="tr('English')"
                                 :options="yesNo"
                             />
                             <FormSelect
                                 id="settings-locale"
                                 v-model="selections.locale"
                                 name="languages[primary]"
-                                label="Lingua principale"
+                                :label="tr('Primary language')"
                                 :options="locales"
                                 :error="error('languages.primary')"
                             />
@@ -582,7 +586,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                 </div>
             </template>
             <template #panel-taxes>
-                <Card v-if="draft.taxes" title="Preferenze IVA" icon="tag">
+                <Card v-if="draft.taxes" :title="tr('VAT Preferences')" icon="tag">
                     <fieldset :disabled="!allowTaxes || stale" class="grid gap-4 sm:grid-cols-2">
                         <input type="hidden" name="taxes[fiscal_revision]" :value="draft.taxes.fiscal_revision" />
                         <input type="hidden" name="taxes[expected_currency]" :value="draft.taxes.expected_currency" />
@@ -602,7 +606,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             id="settings-tax-country"
                             v-model="selections.taxCountry"
                             name="taxes[country]"
-                            label="Paese fiscale del negozio"
+                            :label="tr('Fiscal country of the store')"
                             :options="[{ value: '', label: 'Nessun paese · usa l’aliquota base' }, ...countries]"
                             :error="error('taxes.country')"
                         />
@@ -610,23 +614,25 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             id="settings-currency"
                             v-model="selections.currency"
                             name="taxes[currency]"
-                            label="Valuta"
+                            :label="tr('Currency')"
                             :options="currencies"
                             :error="error('taxes.currency')"
                             :disabled="currencyLocked"
-                            :hint="currencyLocked ? 'Vincolata dagli importi già salvati.' : undefined"
+                            :hint="currencyLocked ? tr('It has been won by the amounts already saved.') : undefined"
                         />
                         <FormSelect
                             id="settings-price-mode"
                             v-model="selections.priceMode"
                             name="taxes[price_mode]"
-                            label="Inserimento prezzi"
+                            :label="tr('Price insert')"
                             :options="priceModes"
                             :error="error('taxes.price_mode')"
                             :disabled="priceModeLocked"
                             :hint="
                                 priceModeLocked
-                                    ? 'Cambiare modalità richiede la conversione dei prezzi di catalogo o di stampa già salvati.'
+                                    ? tr(
+                                          'Changing mode requires the conversion of catalogue or print prices already saved.',
+                                      )
                                     : undefined
                             "
                         />
@@ -634,43 +640,49 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             id="price-display"
                             name="taxes[price_display]"
                             v-model="selections.priceDisplay"
-                            label="Prezzi visibili nel negozio"
+                            :label="tr('Prices visible in the store')"
                             :options="priceDisplayOptions"
                             :error="error('taxes.price_display')"
-                            hint="Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati."
+                            :hint="tr('The saved prices and the total to be paid remain unchanged.')"
                         />
                         <FormSelect
                             id="settings-default-class"
                             v-model="selections.taxClass"
                             name="taxes[default_class_id]"
-                            label="Classe IVA dei nuovi prodotti"
+                            :label="tr('VAT class of new products')"
                             :options="taxClasses"
                             :error="error('taxes.default_class_id')"
                         />
                     </fieldset>
-                    <Link href="/admin/settings/taxes" class="w-fit text-sm font-semibold text-mare-800 hover:underline"
-                        >Apri la gestione fiscale</Link
+                    <Link
+                        href="/admin/settings/taxes"
+                        class="w-fit text-sm font-semibold text-mare-800 hover:underline"
+                        >{{ tr('Open Tax Management') }}</Link
                     >
                 </Card>
             </template>
             <template #panel-checkout>
                 <div class="grid gap-6">
-                    <Card v-if="draft.checkout" title="Accesso al checkout" icon="cart">
+                    <Card v-if="draft.checkout" :title="tr('Access to checkout')" icon="cart">
                         <fieldset :disabled="!allowGeneral || stale">
                             <input type="hidden" name="checkout[revision]" :value="draft.checkout.revision" />
                             <FormSwitch
                                 v-model="guestEnabled"
                                 name="checkout[guest_enabled]"
                                 value="true"
-                                label="Consenti ordini senza account"
+                                :label="tr('Allow orders without accounts')"
                             />
                         </fieldset>
                     </Card>
                     <Card
                         v-if="orderRules"
-                        title="Gestione ordini"
+                        :title="tr('Order management')"
                         icon="cart"
-                        description="La produzione parte dagli stati contrassegnati come produzione. La preparazione della bozza resta libera. Per spedire un ordine online serve sempre il pagamento confermato."
+                        :description="
+                            tr(
+                                'Production starts from the states marked as production. Preparation of the draft remains free. To send an online order always serves the confirmed payment.',
+                            )
+                        "
                     >
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-1">
                             <input type="hidden" name="order_rules[revision]" :value="orderRules.revision" />
@@ -678,68 +690,68 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                 v-model="orderRules.mockup_production"
                                 name="order_rules[mockup_production]"
                                 value="true"
-                                label="Richiedi conferma mockup prima della produzione"
+                                :label="tr('Request confirmation mockup before production')"
                             />
                             <FormSwitch
                                 v-model="orderRules.mockup_shipping"
                                 name="order_rules[mockup_shipping]"
                                 value="true"
-                                label="Richiedi conferma mockup prima della spedizione"
+                                :label="tr('Request confirmation mockup before shipment')"
                             />
                             <FormSwitch
                                 v-model="orderRules.manual_approval"
                                 name="order_rules[manual_approval]"
                                 value="true"
-                                label="Consenti di registrare una conferma esterna del mockup"
+                                :label="tr('Allows you to register an external confirmation of the mockup')"
                             />
                             <FormSwitch
                                 v-model="orderRules.bank_production"
                                 name="order_rules[bank_production]"
                                 value="true"
-                                label="Bonifico incassato prima della produzione"
+                                :label="tr('Recessed pipeline before production')"
                             />
                             <FormSwitch
                                 v-model="orderRules.online_production"
                                 name="order_rules[online_production]"
                                 value="true"
-                                label="Pagamento online confermato prima della produzione"
+                                :label="tr('Online payment confirmed before production')"
                             />
                             <FormSwitch
                                 v-model="orderRules.cod_production"
                                 name="order_rules[cod_production]"
                                 value="true"
-                                label="Contrassegno incassato prima della produzione"
+                                :label="tr('Recessed mark before production')"
                             />
                             <FormSwitch
                                 v-model="orderRules.bank_shipping"
                                 name="order_rules[bank_shipping]"
                                 value="true"
-                                label="Bonifico incassato prima della spedizione"
+                                :label="tr('Transfer cashed before shipment')"
                             />
                             <FormSwitch
                                 v-model="orderRules.cod_shipping"
                                 name="order_rules[cod_shipping]"
                                 value="true"
-                                label="Contrassegno incassato prima della spedizione"
+                                :label="tr('Cashed mark before shipment')"
                             />
                             <FormSwitch
                                 v-model="orderRules.tracking_required"
                                 name="order_rules[tracking_required]"
                                 value="true"
-                                label="Richiedi codice di tracking per spedire"
+                                :label="tr('Request tracking code to ship')"
                             />
                             <FormSwitch
                                 v-model="orderRules.allow_override"
                                 name="order_rules[allow_override]"
                                 value="true"
-                                label="Consenti al titolare deroghe motivate per produzione e spedizione"
+                                :label="tr('Allows the motivated deductible holder for production and shipping')"
                             />
                             <p v-if="error('order_rules.revision')" class="text-red-700">
                                 {{ error('order_rules.revision') }}
                             </p>
                         </fieldset></Card
                     >
-                    <Card v-if="draft.destinations" title="Paesi abilitati agli ordini" icon="layers">
+                    <Card v-if="draft.destinations" :title="tr('Order-enabled countries')" icon="layers">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4">
                             <input
                                 type="hidden"
@@ -749,7 +761,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             <p class="text-sm text-zinc-600">
                                 {{
                                     destinations.length === 1
-                                        ? '1 paese selezionato'
+                                        ? tr('1 selected country')
                                         : destinations.length + ' paesi selezionati'
                                 }}
                             </p>
@@ -774,40 +786,47 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                 </div>
             </template>
             <template #panel-modules>
-                <Card v-if="draft.module_install" title="Installazione dei moduli" icon="box">
+                <Card v-if="draft.module_install" :title="tr('Installation of modules')" icon="box">
                     <fieldset :disabled="stale" class="grid max-w-xl gap-4">
                         <input type="hidden" name="module_install[revision]" :value="draft.module_install.revision" />
                         <FormSelect
                             id="settings-module-mode"
                             v-model="moduleMode"
                             name="module_install[mode]"
-                            label="Modalità di installazione"
+                            :label="tr('Installation mode')"
                             :options="moduleModes"
                             :error="error('module_install.mode')"
                         />
                         <p class="text-sm text-zinc-600">
-                            Il pannello accetta pacchetti firmati quando il supervisore è configurato. La modalità
-                            terminale riserva al server l’installazione e gli aggiornamenti.
+                            {{
+                                tr(
+                                    'The panel accepts signed packages when the supervisor is configured. The terminal mode reserves the installation and updates to the server.',
+                                )
+                            }}
                         </p>
                         <FormInput
                             id="settings-module-password"
                             name="module_install[password]"
                             type="password"
-                            label="Password attuale del proprietario"
+                            :label="tr('Current password of the owner')"
                             autocomplete="current-password"
                             maxlength="1024"
                             :error="error('module_install.password')"
-                            hint="Serve per cambiare modalità."
+                            :hint="tr('It\'s for a change of mode.')"
                         />
                     </fieldset>
-                    <Link href="/admin/modules" class="w-fit text-sm font-semibold text-mare-800 hover:underline"
-                        >Apri gestione moduli</Link
-                    >
+                    <Link href="/admin/modules" class="w-fit text-sm font-semibold text-mare-800 hover:underline">{{
+                        tr('Open Module Management')
+                    }}</Link>
                 </Card>
             </template>
         </Tabs>
-        <Button v-if="allowGeneral || allowTaxes" type="submit" class="w-fit" :disabled="stale || checkingConfigurator"
-            >Salva impostazioni</Button
+        <Button
+            v-if="allowGeneral || allowTaxes"
+            type="submit"
+            class="w-fit"
+            :disabled="stale || checkingConfigurator"
+            >{{ tr('Save Settings') }}</Button
         >
     </form>
 </template>

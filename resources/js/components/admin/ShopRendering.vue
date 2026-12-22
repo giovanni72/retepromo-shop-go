@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import type { Store } from '../../composables/shopProvisioning';
 import { logLine } from '../../composables/shopConsole';
 import Button from '../Button.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store: Store }>();
 const emit = defineEmits<{ changed: [Partial<Store>] }>();
 const labels: Record<string, string> = { '': 'Eredita', on: 'Attivo', off: 'Disattivato' };
@@ -27,7 +32,7 @@ async function save() {
         logLine('ok', domain + ': SSR ' + labels[next.value].toLowerCase());
         emit('changed', result);
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+        error.value = e instanceof Error ? e.message : tr('The operation failed.');
         logLine('error', props.store.domain + ': ' + error.value);
     } finally {
         password.value = '';
@@ -38,23 +43,24 @@ async function save() {
 <template>
     <div class="grid gap-3">
         <form class="grid gap-3" @submit.prevent="save">
-            <p>Il cambio effettivo riavvia il negozio. Le statistiche ripartono da zero.</p>
+            <p>{{ tr('The actual change restarts the store. Statistics start from scratch.') }}</p>
             <fieldset class="flex flex-wrap items-end gap-3" :disabled="busy">
                 <label
-                    >Stato di {{ store.domain
+                    >{{ tr('State of') }} {{ store.domain
                     }}<select v-model="next" class="form-field">
                         <option v-for="(label, id) in labels" :key="id" :value="id">{{ label }}</option>
                     </select></label
                 >
                 <label
-                    >Password centrale<input
+                    >{{ tr('Central admin password')
+                    }}<input
                         v-model="password"
                         class="form-field"
                         type="password"
                         autocomplete="current-password"
                         required
                 /></label>
-                <Button type="submit" :disabled="next === (store.ssrMode ?? '')">Applica SSR</Button>
+                <Button type="submit" :disabled="next === (store.ssrMode ?? '')">{{ tr('Apply SSR') }}</Button>
             </fieldset>
             <p v-if="error" role="alert">{{ error }}</p>
         </form>

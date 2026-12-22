@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -132,12 +133,12 @@ func (d Directory) save(r *web.Request, id int64, legacy bool) *web.Response {
 	catalog.CheckText(&invalid, "name", input.Name, 120, true, false)
 	catalog.CheckText(&invalid, "name_en", input.NameEN, 120, false, false)
 	if input.SortOrder < 0 || input.SortOrder > catalog.MaxQuantity {
-		invalid.Add("sort_order", "Inserisci una posizione da 0 a 999999.")
+		invalid.Add("sort_order", lang.Get(r, "Enter a position from 0 to 999999."))
 	}
 	values := db.Values{"name": input.Name, "name_en": input.NameEN, "sort_order": input.SortOrder}
 	if d == Items {
 		if input.GroupID < 1 {
-			invalid.Add("group_id", "Scegli un gruppo di attributi esistente.")
+			invalid.Add("group_id", lang.Get(r, "Choose an existing attribute group."))
 		}
 		values["group_id"] = input.GroupID
 	}
@@ -164,9 +165,9 @@ func (d Directory) save(r *web.Request, id int64, legacy bool) *web.Response {
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		err = catalog.Invalid("name", "Esiste già una voce con questo nome.")
+		err = catalog.Invalid("name", lang.Get(r, "There is already an entry with this name."))
 	} else if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" {
-		err = catalog.Invalid("group_id", "Il gruppo selezionato non è disponibile.")
+		err = catalog.Invalid("group_id", lang.Get(r, "The selected group is not available."))
 	}
 	if err != nil {
 		return d.failure(r, page, id, legacy, &input, err)
@@ -192,7 +193,7 @@ func (d Directory) destroy(r *web.Request, legacy bool) *web.Response {
 		return web.Fail(err)
 	}
 	if !legacy && !input.Confirm {
-		return d.failure(r, page, id, false, nil, catalog.Invalid("confirm", "Conferma l’eliminazione della voce."))
+		return d.failure(r, page, id, false, nil, catalog.Invalid("confirm", lang.Get(r, "Confirm deletion of the entry.")))
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite); err != nil {
@@ -242,7 +243,7 @@ func (d Directory) failure(r *web.Request, page int, id int64, legacy bool, inpu
 
 func (d Directory) saved(r *web.Request, path string, legacy bool, message string) *web.Response {
 	if legacy {
-		inertia.Flash(r, "toast", "Attributi aggiornati.")
+		inertia.Flash(r, "toast", lang.Get(r, "Updated Attributes."))
 		return web.RedirectRoute("catalog.attributes")
 	}
 	return web.Redirect(path).With("attribute_notice", message)

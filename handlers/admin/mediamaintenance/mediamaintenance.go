@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/adminaccess"
@@ -27,14 +28,14 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !input.Kind.Valid() || (media.LibraryOwner(r) != 0 && input.Kind != media.MaintenancePurge) {
-		return web.Invalid("kind", adminaccess.Text(r, "Seleziona un’operazione di manutenzione.", "Choose a maintenance operation."))
+		return web.Invalid("kind", lang.Get(r, "Choose a maintenance operation."))
 	}
 	if !input.Confirm {
-		return web.Invalid("confirm", adminaccess.Text(r, "Conferma l’operazione di manutenzione.", "Confirm the maintenance operation."))
+		return web.Invalid("confirm", lang.Get(r, "Confirm the maintenance operation."))
 	}
 	run, err := media.StartMaintenance(r, input.Kind, adminaccess.MediaPurgeGuard(r))
 	if errors.Is(err, media.ErrMaintenanceActive) {
-		return web.Invalid("kind", adminaccess.Text(r, "Attendi la conclusione della manutenzione in corso.", "Wait for the current operation to finish."))
+		return web.Invalid("kind", lang.Get(r, "Wait for the current operation to finish."))
 	}
 	if err != nil {
 		return web.Fail(err)

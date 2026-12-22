@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import Alert from '../../../components/Alert.vue';
 import { Head, Link, useForm, usePoll } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -18,6 +21,7 @@ import {
 } from '../../../types/catalog-import';
 import type { Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     resumeBlocked?: boolean;
     job: ImportJob;
@@ -31,7 +35,7 @@ const active = computed(() => props.job.state === 'queued' || props.job.state ==
 const entryLabel = computed(
     () => ({ products: 'articolo', categories: 'categoria', brands: 'marchio' })[props.job.kind],
 );
-const mediaLabel = computed(() => (props.job.kind === 'brands' ? 'Loghi dei marchi' : 'Immagini per prodotto'));
+const mediaLabel = computed(() => (props.job.kind === 'brands' ? tr('Trademark logos') : tr('Images for product')));
 const mediaStates: Record<MediaState, string> = {
     pending: 'In attesa',
     completed: 'Completati',
@@ -83,9 +87,9 @@ function changeState(paused: boolean) {
                 variant="secondary"
                 @click="changeState(true)"
             >
-                Sospendi
+                {{ tr('Suspend') }}
             </Button>
-            <span v-else-if="resumeBlocked && job.state === 'paused'">Importazioni Koala disabilitate</span>
+            <span v-else-if="resumeBlocked && job.state === 'paused'">{{ tr('Imports Koala disabled') }}</span>
             <Button
                 v-else-if="job.state === 'paused'"
                 :disabled="form.processing"
@@ -93,17 +97,17 @@ function changeState(paused: boolean) {
                 size="sm"
                 @click="changeState(false)"
             >
-                Riprendi
+                {{ tr('Resume') }}
             </Button>
         </div>
         <p v-if="pauseMessages[job.pause_reason]" class="text-sm text-zinc-700">
             {{ pauseMessages[job.pause_reason] }}
         </p>
         <p v-else-if="job.state === 'queued' && job.source_pending" class="text-sm text-zinc-700">
-            Il lotto è in coda per la lettura della sorgente.
+            {{ tr('The lot is in the queue for reading the source.') }}
         </p>
         <p v-else-if="active && job.source_pending" class="text-sm text-zinc-700">
-            La sorgente è in lettura. Il totale sarà disponibile al termine.
+            {{ tr('The source is read. The total will be available at the end.') }}
         </p>
         <Alert v-if="form.errors.generation" tone="error">{{ form.errors.generation }}</Alert>
         <dl class="grid grid-cols-2 gap-3 rounded-lg bg-sabbia-100 px-4 py-3 sm:grid-cols-4">
@@ -154,16 +158,16 @@ function changeState(paused: boolean) {
                 <Badge :variant="item.state === 'imported' ? 'cielo' : 'sabbia'">
                     {{
                         item.state === 'imported'
-                            ? 'Importato'
+                            ? tr('Imported')
                             : item.state === 'skipped'
-                              ? 'Già ricevuto'
+                              ? tr('Already received')
                               : item.state === 'failed'
-                                ? 'Errore'
-                                : 'In attesa'
+                                ? tr('Error')
+                                : tr('Pending')
                     }}
                 </Badge>
             </li>
         </ul>
-        <CatalogPager :page="items" label="Pagine dei risultati" />
+        <CatalogPager :page="items" :label="tr('Pages of results')" />
     </Card>
 </template>

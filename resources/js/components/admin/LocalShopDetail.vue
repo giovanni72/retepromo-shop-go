@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed } from 'vue';
 import type { Store } from '../../composables/shopProvisioning';
 import { storeIssues } from '../../composables/shopNetwork';
@@ -13,6 +16,7 @@ import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
 import PropertyRow from '../PropertyRow.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 export type ShopAction = 'assist-open' | 'assist-revoke' | 'credentials' | 'code' | 'restart';
 const props = defineProps<{
     invitationRevision: number;
@@ -50,8 +54,8 @@ const statuses = {
 };
 const storefronts = { '': 'Aperta', maintenance: 'In manutenzione', suspended: 'Sospesa' };
 const mail = computed(() => {
-    if (!props.store.healthAt) return 'In verifica';
-    return props.store.smtpReady ? 'SMTP configurato' : 'Da configurare';
+    if (!props.store.healthAt) return tr('In Verification');
+    return props.store.smtpReady ? 'SMTP configurato' : tr('To set up');
 });
 const checking = computed(() => props.checking === props.store.reference);
 
@@ -79,11 +83,11 @@ function dateTime(value?: string) {
                     variant="secondary"
                     :disabled="!!props.checking"
                     @click="emit('refresh')"
-                    >{{ checking ? 'Verifica in corso…' : 'Verifica servizi' }}</Button
+                    >{{ checking ? tr('Check in progress…') : tr('Verification of services') }}</Button
                 >
-                <Button size="sm" variant="secondary" :disabled="busy" @click="emit('action', 'restart')"
-                    >Riavvia negozio</Button
-                >
+                <Button size="sm" variant="secondary" :disabled="busy" @click="emit('action', 'restart')">{{
+                    tr('Restart shop')
+                }}</Button>
             </template>
             <Button
                 v-if="live"
@@ -92,14 +96,14 @@ function dateTime(value?: string) {
                 :disabled="busy"
                 :aria-label="'Entra in assistenza in ' + store.name + ' (nuova scheda)'"
                 @click="emit('action', 'assist-open')"
-                >Entra in assistenza</Button
+                >{{ tr('Get in assistance') }}</Button
             >
         </ShopHeader>
 
         <div :id="'shop-operation-' + store.reference" class="p-4 empty:hidden" />
 
-        <PropertyGroup title="Cliente">
-            <PropertyRow label="Proprietario" :open="section === 'accessi'">
+        <PropertyGroup :title="tr('Customer')">
+            <PropertyRow :label="tr('Owner')" :open="section === 'accessi'">
                 {{ store.email }}
                 <template v-if="!store.removal" #actions>
                     <Button
@@ -108,7 +112,7 @@ function dateTime(value?: string) {
                         variant="secondary"
                         :disabled="busy"
                         @click="emit('action', 'credentials')"
-                        >Mostra credenziali</Button
+                        >{{ tr('Show Credentials') }}</Button
                     >
                     <Button
                         v-if="pending"
@@ -116,19 +120,21 @@ function dateTime(value?: string) {
                         variant="secondary"
                         :disabled="busy"
                         @click="emit('action', 'code')"
-                        >{{ store.status === 'assisted' ? 'Consegna al cliente' : 'Invia invito o codice' }}</Button
+                        >{{
+                            store.status === 'assisted' ? tr('Delivery to customer') : tr('Send invitation or code')
+                        }}</Button
                     >
                     <Button
                         size="sm"
                         variant="secondary"
                         :aria-expanded="section === 'accessi'"
                         @click="toggle('accessi')"
-                        >Storico inviti</Button
+                        >{{ tr('Historical invitations') }}</Button
                     >
                 </template>
                 <template #panel><ShopInvitations :domain="store.domain" :revision="invitationRevision" /></template>
             </PropertyRow>
-            <PropertyRow label="Piano" :open="section === 'contratto' && !store.removal">
+            <PropertyRow :label="tr('Plan')" :open="section === 'contratto' && !store.removal">
                 {{ store.contract.plan || 'Nessun piano' }} · {{ store.commercial || 'Da assegnare' }}
                 {{ store.contract.ends }}
                 <template v-if="!store.removal" #actions>
@@ -137,7 +143,7 @@ function dateTime(value?: string) {
                         variant="secondary"
                         :aria-expanded="section === 'contratto'"
                         @click="toggle('contratto')"
-                        >Contratto e quota</Button
+                        >{{ tr('Contract and quota') }}</Button
                     >
                 </template>
                 <template #panel>
@@ -150,36 +156,36 @@ function dateTime(value?: string) {
                     />
                 </template>
             </PropertyRow>
-            <PropertyRow v-if="live" label="Assistenza">
-                Sessione di 45 minuti al massimo
+            <PropertyRow v-if="live" :label="tr('Support')">
+                {{ tr('45 minutes maximum session') }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" :disabled="busy" @click="emit('action', 'assist-revoke')"
-                        >Revoca assistenza</Button
-                    >
+                    <Button size="sm" variant="secondary" :disabled="busy" @click="emit('action', 'assist-revoke')">{{
+                        tr('Revoca assistance')
+                    }}</Button>
                 </template>
             </PropertyRow>
         </PropertyGroup>
 
-        <PropertyGroup title="Servizio">
-            <PropertyRow label="Stato">
-                {{ store.removal ? 'Eliminazione in sospeso' : statuses[store.status] }}
+        <PropertyGroup :title="tr('Service')">
+            <PropertyRow :label="tr('Status')">
+                {{ store.removal ? tr('Unexpected elimination') : statuses[store.status] }}
                 <template #actions>
                     <a
                         :href="store.url + '/admin/login'"
                         target="_blank"
                         rel="noreferrer"
                         class="text-xs font-semibold text-mare-800 hover:underline"
-                        >Pannello del negozio ↗</a
+                        >{{ tr('Shop panel ') }}</a
                     >
                 </template>
             </PropertyRow>
-            <PropertyRow v-if="store.status !== 'unavailable'" label="Ultima verifica">
-                <span v-if="checkError === store.reference" role="alert" class="text-red-700"
-                    >Verifica non riuscita</span
-                >
-                <template v-else>{{ store.healthAt ? dateTime(store.healthAt) : 'In attesa' }}</template>
+            <PropertyRow v-if="store.status !== 'unavailable'" :label="tr('Last Verification')">
+                <span v-if="checkError === store.reference" role="alert" class="text-red-700">{{
+                    tr('Unsuccessful verification')
+                }}</span>
+                <template v-else>{{ store.healthAt ? dateTime(store.healthAt) : tr('Pending') }}</template>
             </PropertyRow>
-            <PropertyRow v-if="!store.removal" label="Vetrina" :open="section === 'vetrina'">
+            <PropertyRow v-if="!store.removal" :label="tr('Storefront')" :open="section === 'vetrina'">
                 <span :class="store.storefront && 'text-amber-800'">{{ storefronts[store.storefront] }}</span>
                 <template #actions>
                     <Button
@@ -187,7 +193,7 @@ function dateTime(value?: string) {
                         variant="secondary"
                         :aria-expanded="section === 'vetrina'"
                         @click="toggle('vetrina')"
-                        >Cambia stato</Button
+                        >{{ tr('Changes') }}</Button
                     >
                 </template>
                 <template #panel>
@@ -199,13 +205,15 @@ function dateTime(value?: string) {
                 </template>
             </PropertyRow>
             <PropertyRow label="Rendering SSR" :open="section === 'ssr' && !store.removal">
-                {{ store.ssrMode === 'on' ? 'Attivo' : store.ssrMode === 'off' ? 'Disattivato' : 'Eredita' }} ·
+                {{ store.ssrMode === 'on' ? tr('Active') : store.ssrMode === 'off' ? tr('Inactive') : tr('Inherit') }} ·
                 {{ store.rendering?.state ?? 'Stato sconosciuto' }}
                 <span v-if="store.rendering">
                     · Media {{ store.rendering.meanMS }} ms · Fallback {{ store.rendering.fallbacks }}</span
                 >
                 <template v-if="!store.removal" #actions
-                    ><Button size="sm" variant="secondary" @click="toggle('ssr')">Configura SSR</Button></template
+                    ><Button size="sm" variant="secondary" @click="toggle('ssr')">{{
+                        tr('Configure SSR')
+                    }}</Button></template
                 >
                 <template #panel
                     ><ShopRendering
@@ -213,7 +221,7 @@ function dateTime(value?: string) {
                         :store="store"
                         @changed="emit('assigned', $event)" /></template
             ></PropertyRow>
-            <PropertyRow label="Moduli" :open="section === 'gestione' && !store.removal">
+            <PropertyRow :label="tr('Modules')" :open="section === 'gestione' && !store.removal">
                 {{ store.modules.map((id) => labels[id] ?? id).join(', ') || 'Solo funzioni base' }}
                 <template v-if="!store.removal" #actions>
                     <Button
@@ -221,7 +229,7 @@ function dateTime(value?: string) {
                         variant="secondary"
                         :aria-expanded="section === 'gestione'"
                         @click="toggle('gestione')"
-                        >Gestisci moduli</Button
+                        >{{ tr('Manage modules') }}</Button
                     >
                 </template>
                 <template #panel>
@@ -236,7 +244,7 @@ function dateTime(value?: string) {
                     />
                 </template>
             </PropertyRow>
-            <PropertyRow v-if="live" label="Invio email">
+            <PropertyRow v-if="live" :label="tr('Send email')">
                 <span :class="store.healthAt && !store.smtpReady && 'text-amber-800'">{{ mail }}</span>
                 <template #actions>
                     <a
@@ -244,17 +252,16 @@ function dateTime(value?: string) {
                         target="_blank"
                         rel="noreferrer"
                         class="text-xs font-semibold text-mare-800 hover:underline"
-                        >Impostazioni email ↗</a
+                        >{{ tr('Email Settings ') }}</a
                     >
                 </template>
             </PropertyRow>
             <PropertyRow label="Database" :open="section === 'database'">
                 <span :class="store.database.failure && 'text-red-700'">
                     <template v-if="!store.database.failure || store.database.applied"
-                        >{{ store.database.applied }}/{{ target }} migrazioni<template v-if="store.database.added">
-                            (+{{ store.database.added }})</template
-                        ></template
-                    ><template v-else>Verifica richiesta</template>
+                        >{{ store.database.applied }}/{{ target }} {{ tr('migration')
+                        }}<template v-if="store.database.added"> (+{{ store.database.added }})</template></template
+                    ><template v-else>{{ tr('Verification request') }}</template>
                 </span>
                 <p v-if="store.database.failure" class="text-red-700">{{ store.database.failure }}</p>
                 <template #actions>
@@ -263,15 +270,17 @@ function dateTime(value?: string) {
                         variant="secondary"
                         :aria-expanded="section === 'database'"
                         @click="toggle('database')"
-                        >Storico aggiornamenti</Button
+                        >{{ tr('Historical updates') }}</Button
                     >
                 </template>
                 <template #panel>
                     <div class="grid gap-3">
-                        <p>Controllo del {{ dateTime(store.database.checkedAt) }}</p>
-                        <p v-if="store.database.next" class="break-all">Da applicare · {{ store.database.next }}</p>
+                        <p>{{ tr('Control of') }} {{ dateTime(store.database.checkedAt) }}</p>
+                        <p v-if="store.database.next" class="break-all">
+                            {{ tr('To be applied ·') }} {{ store.database.next }}
+                        </p>
                         <p v-if="store.database.backup" class="break-all">
-                            Backup verificato · {{ store.database.backup }}
+                            {{ tr('Verified backup ·') }} {{ store.database.backup }}
                         </p>
                         <ShopDatabaseHistory
                             :key="store.reference"
@@ -284,35 +293,35 @@ function dateTime(value?: string) {
             </PropertyRow>
         </PropertyGroup>
 
-        <PropertyGroup title="Infrastruttura">
-            <PropertyRow label="Nodo">
+        <PropertyGroup :title="tr('Infrastructure')">
+            <PropertyRow :label="tr('Node')">
                 {{ nodeName }}
                 <template v-if="movable" #actions>
-                    <Button size="sm" variant="secondary" @click="emit('transfer')">Trasferisci</Button>
+                    <Button size="sm" variant="secondary" @click="emit('transfer')">{{ tr('Transfers') }}</Button>
                 </template>
             </PropertyRow>
-            <PropertyRow label="Ultimo backup">
-                {{ backup ? dateTime(backup) : 'Nessuna copia programmata' }}
+            <PropertyRow :label="tr('Last backup')">
+                {{ backup ? dateTime(backup) : tr('No planned copy') }}
                 <template v-if="!store.removal && store.status !== 'unavailable'" #actions>
-                    <Button size="sm" variant="secondary" @click="emit('backup')">Crea backup</Button>
+                    <Button size="sm" variant="secondary" @click="emit('backup')">{{ tr('Create backup') }}</Button>
                 </template>
             </PropertyRow>
-            <PropertyRow label="Creato il">
+            <PropertyRow :label="tr('Created on')">
                 {{ new Date(store.createdAt).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' }) }}
                 <template v-if="store.deliveredAt">
-                    · consegnato il
+                    {{ tr('· delivered the') }}
                     {{ new Date(store.deliveredAt).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' }) }}</template
                 >
             </PropertyRow>
-            <PropertyRow label="Eliminazione" :open="section === 'elimina'">
-                {{ store.removal ? 'Da completare' : 'Definitiva, con backup facoltativo' }}
+            <PropertyRow :label="tr('Removal')" :open="section === 'elimina'">
+                {{ store.removal ? tr('Incomplete') : tr('Definitive, with optional backup') }}
                 <template #actions>
                     <Button
                         size="sm"
                         variant="danger-text"
                         :aria-expanded="section === 'elimina'"
                         @click="toggle('elimina')"
-                        >{{ store.removal ? 'Completa eliminazione' : 'Elimina negozio' }}</Button
+                        >{{ store.removal ? tr('Complete deletion') : tr('Delete store') }}</Button
                     >
                 </template>
                 <template #panel>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import { Head, Link } from '@inertiajs/vue3';
@@ -15,6 +18,7 @@ import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page } from '../../../types/catalog';
 import TaxNav from './TaxNav.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     directory: 'rates' | 'classes' | 'zones';
     path: string;
@@ -46,7 +50,7 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
     <Head :title="title.plural" />
     <PageHeader
         :title="title.plural"
-        description="Voci fiscali usate per calcolare l’IVA su prodotti, spedizioni e pagamenti."
+        :description="tr('Tax rates used to calculate VAT on products, shipments and payments.')"
     >
         <template #actions>
             <ButtonLink v-if="can('taxes.write')" :href="path + '/new' + querySuffix" icon="plus">
@@ -63,12 +67,19 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
             role="search"
             class="grid items-end gap-3 sm:grid-cols-[minmax(12rem,2fr)_minmax(9rem,1fr)_auto]"
         >
-            <FormInput id="fiscal-q" name="q" type="search" label="Cerca per nome" :value="filters.q" maxlength="120" />
+            <FormInput
+                id="fiscal-q"
+                name="q"
+                type="search"
+                :label="tr('Search by name')"
+                :value="filters.q"
+                maxlength="120"
+            />
             <FormSelect
                 id="fiscal-status"
                 name="status"
                 v-model="status"
-                label="Stato"
+                :label="tr('Status')"
                 :options="[
                     { value: '', label: 'Tutti' },
                     { value: 'active', label: 'Attive' },
@@ -76,18 +87,18 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
                 ]"
             />
             <div class="flex min-h-11 items-center gap-3">
-                <Button type="submit">Filtra</Button>
-                <Link :href="path" class="text-sm font-semibold text-mare-800 hover:underline">Azzera</Link>
+                <Button type="submit">{{ tr('Filter') }}</Button>
+                <Link :href="path" class="text-sm font-semibold text-mare-800 hover:underline">{{ tr('Reset') }}</Link>
             </div>
         </form>
     </Card>
     <Card :title="title.plural" icon="tag">
         <template #actions
             ><span class="text-sm tabular-nums text-zinc-600">{{
-                rows.total === 1 ? '1 risultato' : rows.total + ' risultati'
+                rows.total === 1 ? tr('1 result') : rows.total + ' risultati'
             }}</span></template
         >
-        <p v-if="!rows.data.length" class="py-4 text-sm text-zinc-600">Nessun risultato.</p>
+        <p v-if="!rows.data.length" class="py-4 text-sm text-zinc-600">{{ tr('No results.') }}</p>
         <ul v-else class="divide-y divide-zinc-100">
             <li v-for="row in rows.data" :key="row.id" class="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div class="grid min-w-0 gap-1">
@@ -98,8 +109,8 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
                     >
                     <p class="text-sm text-zinc-600">
                         <template v-if="directory === 'zones'">
-                            {{ row.country_count === 1 ? '1 paese' : row.country_count + ' paesi' }} ·
-                            {{ row.rule_count === 1 ? '1 regola' : row.rule_count + ' regole' }}
+                            {{ row.country_count === 1 ? tr('1 country') : row.country_count + ' paesi' }} ·
+                            {{ row.rule_count === 1 ? tr('1 rule') : row.rule_count + ' regole' }}
                         </template>
                         <template v-else>
                             <span v-if="row.rate_name">{{ row.rate_name }} · </span
@@ -107,7 +118,9 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
                         </template>
                     </p>
                 </div>
-                <Badge :variant="row.active ? 'cielo' : 'sabbia'">{{ row.active ? 'Attiva' : 'Disattivata' }}</Badge>
+                <Badge :variant="row.active ? 'cielo' : 'sabbia'">{{
+                    row.active ? tr('Enable') : tr('Disabled [2]')
+                }}</Badge>
             </li>
         </ul>
         <CatalogPager

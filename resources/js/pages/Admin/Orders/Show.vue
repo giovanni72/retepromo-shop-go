@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminOrders.json';
+
 import OrderDocuments, { type OrderDocument } from '../../../components/orders/OrderDocuments.vue';
 import { type OrderForms, useOrderForms } from '../../../composables/orderForms';
 import ModuleView from '@/components/ModuleView.vue';
@@ -42,6 +45,7 @@ import {
     type OrderStatus,
 } from '../../../types/orders';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Event = {
     id: number;
     administrator_name: string;
@@ -286,13 +290,13 @@ const actions = computed(() => {
     const online = order.snapshot.payment.kind === 'online_checkout';
     const result = [];
     if (order.fulfillment_status === 'pending' && order.payment_status !== 'refunded')
-        result.push({ value: 'preparation', label: 'Avvia preparazione' });
+        result.push({ value: 'preparation', label: tr('Starting preparation') });
     if (
         order.gross_cents !== '0' &&
         ['bank_transfer', 'cash_on_delivery'].includes(order.snapshot.payment.kind) &&
         order.payment_status === 'pending'
     )
-        result.push({ value: 'payment', label: 'Registra pagamento' });
+        result.push({ value: 'payment', label: tr('Sign up') });
     if (
         order.fulfillment_status === 'preparing' &&
         !refundHold.value &&
@@ -303,13 +307,13 @@ const actions = computed(() => {
                 order.gross_cents === '0')) ||
             order.payment_status === 'paid')
     ) {
-        result.push({ value: 'shipment', label: 'Registra spedizione' });
+        result.push({ value: 'shipment', label: tr('Register Shipping') });
     }
-    if (order.fulfillment_status === 'shipped') result.push({ value: 'delivery', label: 'Registra consegna' });
+    if (order.fulfillment_status === 'shipped') result.push({ value: 'delivery', label: tr('Sign up [2]') });
     if (order.fulfillment_status === 'shipped' || order.fulfillment_status === 'delivered')
-        result.push({ value: 'tracking', label: 'Aggiorna tracciamento' });
+        result.push({ value: 'tracking', label: tr('Update tracking') });
     if (!online && order.payment_status === 'pending' && unshipped)
-        result.push({ value: 'cancel', label: 'Annulla ordine' });
+        result.push({ value: 'cancel', label: tr('Cancel order') });
     return result.filter((a) =>
         allowed(a.value === 'payment' ? 'payments.collect' : a.value === 'cancel' ? 'orders.write' : 'orders.status'),
     );
@@ -424,13 +428,15 @@ const canWrite = () => allowed('orders.write');
 <template>
     <Head :title="order.reference" />
     <PageHeader :title="order.reference" back-href="/admin/orders" back-label="Ordini">
-        <template #description> Ricevuto il {{ regionalDate(order.created_at) }} · {{ order.snapshot.name }} </template>
+        <template #description>
+            {{ tr('Copy that') }} {{ regionalDate(order.created_at) }} · {{ order.snapshot.name }}
+        </template>
         <template #actions>
             <a
                 class="font-medium text-mare-800 underline"
                 :href="`/admin/orders/${order.id}/documents/pdf?version=${order.commercial_revision}`"
                 download
-                >Scarica ordine PDF</a
+                >{{ tr('Download order PDF') }}</a
             >
             <form
                 v-if="canWrite() && revisable"
@@ -440,7 +446,7 @@ const canWrite = () => allowed('orders.write');
             >
                 <input type="hidden" name="_token" :value="csrfToken" />
                 <input type="hidden" name="order_id" :value="order.id" />
-                <Button type="submit" variant="secondary" :disabled="change.processing">Modifica ordine</Button>
+                <Button type="submit" variant="secondary" :disabled="change.processing">{{ tr('Edit order') }}</Button>
             </form>
             <form
                 v-if="
@@ -456,16 +462,18 @@ const canWrite = () => allowed('orders.write');
             >
                 <input type="hidden" name="_token" :value="csrfToken" />
                 <input type="hidden" name="native_form" :value="scopeFor('receipt')" />
-                <Button type="submit" :disabled="receipt.processing" variant="secondary">Invia riepilogo</Button>
+                <Button type="submit" :disabled="receipt.processing" variant="secondary">{{
+                    tr('Send summary')
+                }}</Button>
             </form>
         </template>
     </PageHeader>
     <Alert v-for="error in extraErrors" :key="error" tone="error">{{ error }}</Alert>
     <Alert v-if="orderForms?.stale || operationLost || paymentActionChanged" tone="error">
-        <p v-if="operationLost || paymentActionChanged">L’operazione selezionata non è più disponibile.</p>
+        <p v-if="operationLost || paymentActionChanged">{{ tr('The selected operation is no longer available.') }}</p>
         <p v-for="(message, field) in orderForms?.errors" :key="field">{{ message }}</p>
         <details v-if="submittedDetails.length" class="text-zinc-900">
-            <summary>Dati inviati</summary>
+            <summary>{{ tr('Data sent') }}</summary>
             <dl class="mt-1 grid gap-1">
                 <div v-for="entry in submittedDetails" :key="entry.label">
                     <dt class="font-semibold">{{ entry.label }}</dt>
@@ -473,13 +481,13 @@ const canWrite = () => allowed('orders.write');
                 </div>
             </dl>
         </details>
-        <Link :href="path" class="w-fit font-semibold text-mare-800 underline">Ricarica l’ordine</Link>
+        <Link :href="path" class="w-fit font-semibold text-mare-800 underline">{{ tr('Reload your order') }}</Link>
     </Alert>
     <Alert v-if="order.status === 'cancelled'" tone="warning">
-        Ordine annullato · Pagamento: {{ adminPaymentLabel(order).toLowerCase() }}
+        {{ tr('Order cancelled · Payment:') }} {{ adminPaymentLabel(order).toLowerCase() }}
     </Alert>
     <section
-        aria-label="Gestione ordine"
+        :aria-label="tr('Order Management')"
         :class="['grid gap-3 sm:grid-cols-2', modulePage.props.configuratorViews && mockup ? 'lg:grid-cols-3' : '']"
     >
         <div class="grid gap-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
@@ -490,13 +498,13 @@ const canWrite = () => allowed('orders.write');
                 @click="statusDialog?.open(statusOrder)"
             >
                 <span class="flex justify-between text-sm font-medium text-zinc-600"
-                    >Stato ordine <span class="group-disabled:hidden">Modifica ▾</span></span
+                    >{{ tr('Order status') }} <span class="group-disabled:hidden">{{ tr('Edit  ▾') }}</span></span
                 >
                 <StatusLabel :name="order.display_status.name_it" :color="order.display_status.color" />
             </button>
-            <Link :href="path + '/status/history'" class="w-fit text-xs font-semibold text-mare-800 hover:underline"
-                >Cronologia degli stati</Link
-            >
+            <Link :href="path + '/status/history'" class="w-fit text-xs font-semibold text-mare-800 hover:underline">{{
+                tr('Chronology of states')
+            }}</Link>
         </div>
         <a
             :href="manualAvailable ? path + '?operation=payment#manual-payment-reference' : '#order-payment'"
@@ -504,7 +512,7 @@ const canWrite = () => allowed('orders.write');
             @click.prevent="openPayment"
         >
             <span class="flex justify-between text-sm font-medium text-zinc-600"
-                >Pagamento <span>{{ manualAvailable ? 'Registra incasso' : 'Dettagli' }} →</span></span
+                >{{ tr('Payment') }} <span>{{ manualAvailable ? tr('Recessed record') : tr('Details') }} →</span></span
             >
             <span
                 class="font-semibold"
@@ -521,10 +529,12 @@ const canWrite = () => allowed('orders.write');
             @click="reveal('order-mockup')"
         >
             <span class="flex justify-between text-sm font-medium text-zinc-600"
-                >Mockup <span v-if="mockup.state !== 'none'">Gestisci →</span></span
+                >Mockup <span v-if="mockup.state !== 'none'">{{ tr('Manage →') }}</span></span
             >
             <span class="font-semibold">{{ mockupLabels[mockup.state] }}</span>
-            <span v-if="mockup.state !== 'none'" class="text-xs text-zinc-600">{{ mockup.files.length }} allegati</span>
+            <span v-if="mockup.state !== 'none'" class="text-xs text-zinc-600"
+                >{{ mockup.files.length }} {{ tr('Annex') }}</span
+            >
         </button>
     </section>
     <OrderStatusDialog
@@ -537,7 +547,7 @@ const canWrite = () => allowed('orders.write');
     />
 
     <EditorLayout aside-first>
-        <Card title="Articoli" :description="pieces + (pieces === 1 ? ' pezzo' : ' pezzi')" icon="cart">
+        <Card :title="tr('Items')" :description="pieces + (pieces === 1 ? tr(' piece') : tr(' pieces'))" icon="cart">
             <OrderItems :snapshot="order.snapshot" :line-ids="lineIds" />
             <OrderTotals
                 :snapshot="order.snapshot"
@@ -577,33 +587,37 @@ const canWrite = () => allowed('orders.write');
                 mockup.files.length &&
                 !['confirmed', 'none'].includes(mockup.state)
             "
-            title="Conferma ricevuta fuori dal sito"
+            :title="tr('Confirm receipt outside the site')"
             icon="document"
         >
             <form class="grid gap-3 text-sm" @submit.prevent="approve">
                 <FormSelect
                     id="approval-channel"
-                    label="Canale di conferma"
+                    :label="tr('Confirmation channel')"
                     v-model="approval.channel"
                     :options="[{ value: '', label: 'Scegli il canale' }, ...channels]"
                     required
                 />
                 <FormTextarea
                     id="approval-notes"
-                    label="Nota interna sulla conferma"
+                    :label="tr('Internal Note on Confirmation')"
                     v-model="approval.notes"
                     maxlength="1500"
                     required
                 />
                 <label
-                    ><FormCheckbox v-model="approval.confirm" required /> Il cliente ha approvato i file della proposta
-                    corrente. Il link inviato verrà disattivato.</label
+                    ><FormCheckbox v-model="approval.confirm" required />
+                    {{
+                        tr('The customer approved the files of the current proposal. The sent link will be disabled.')
+                    }}</label
                 >
                 <Alert v-if="approval.errors.mockup" tone="error">{{ approval.errors.mockup }}</Alert>
-                <Button type="submit" :disabled="approval.processing || !approval.confirm">Registra conferma</Button>
+                <Button type="submit" :disabled="approval.processing || !approval.confirm">{{
+                    tr('Register confirmation')
+                }}</Button>
             </form></Card
         >
-        <Card v-if="artworks.length" title="File di personalizzazione" icon="document">
+        <Card v-if="artworks.length" :title="tr('Customization files')" icon="document">
             <ul class="divide-y divide-zinc-100 text-sm">
                 <li v-for="file in artworks" :key="file.id" class="grid gap-1 py-3 first:pt-0 last:pb-0">
                     <a
@@ -611,23 +625,24 @@ const canWrite = () => allowed('orders.write');
                         download
                         class="w-fit font-semibold wrap-anywhere text-mare-800 hover:underline"
                     >
-                        Scarica {{ file.filename }}
+                        {{ tr('Download') }} {{ file.filename }}
                     </a>
                     <p class="text-zinc-600">{{ file.label }}</p>
                     <p v-for="line in file.lines" :key="line.id" class="text-xs text-zinc-600">
                         {{ line.name }} · {{ line.code }}<template v-if="line.variant"> · {{ line.variant }}</template>
-                        <strong v-if="line.quantity"> · {{ line.quantity }} pz</strong> · Riga originale #{{ line.id }}
+                        <strong v-if="line.quantity"> · {{ line.quantity }} {{ tr('pcs') }}</strong>
+                        {{ tr('· Original Riga #') }}{{ line.id }}
                     </p>
                 </li>
             </ul>
         </Card>
         <OrderParties :snapshot="order.snapshot" show-group>
             <template v-if="receiptStatus" #customer>
-                <p class="border-t border-zinc-100 pt-3 text-sm">Riepilogo via email · {{ receiptStatus }}</p>
+                <p class="border-t border-zinc-100 pt-3 text-sm">{{ tr('Summary by email ·') }} {{ receiptStatus }}</p>
             </template>
             <template v-if="order.tracking_carrier || order.tracking_code || order.tracking_url" #delivery>
                 <div class="grid gap-1 border-t border-zinc-100 pt-3 text-sm">
-                    <h3 class="font-semibold text-zinc-900">Tracciamento</h3>
+                    <h3 class="font-semibold text-zinc-900">{{ tr('Tracking') }}</h3>
                     <p class="wrap-anywhere">
                         {{ [order.tracking_carrier, order.tracking_code].filter(Boolean).join(' · ') }}
                     </p>
@@ -636,7 +651,7 @@ const canWrite = () => allowed('orders.write');
                         :href="order.tracking_url"
                         rel="noreferrer"
                         class="w-fit font-medium text-mare-800 hover:underline"
-                        >Segui la spedizione</a
+                        >{{ tr('Track shipment') }}</a
                     >
                 </div>
             </template>
@@ -648,20 +663,20 @@ const canWrite = () => allowed('orders.write');
             :revision="order.commercial_revision"
             :endpoint="`/admin/orders/${order.id}/documents`"
         />
-        <Card id="order-payment" tabindex="-1" title="Pagamento" icon="card">
+        <Card id="order-payment" tabindex="-1" :title="tr('Payment')" icon="card">
             <dl class="grid gap-3 text-sm sm:grid-cols-3">
                 <div>
-                    <dt class="text-zinc-600">Metodo</dt>
+                    <dt class="text-zinc-600">{{ tr('Method') }}</dt>
                     <dd class="font-medium text-zinc-900">{{ order.snapshot.payment.name }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-600">Importo</dt>
+                    <dt class="text-zinc-600">{{ tr('Amount') }}</dt>
                     <dd class="font-medium text-zinc-900 tabular-nums">
                         {{ minorMoney(order.gross_cents, order.currency) }}
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-600">Stato</dt>
+                    <dt class="text-zinc-600">{{ tr('Status') }}</dt>
                     <dd>
                         <Badge :variant="order.payment_status === 'paid' ? 'cielo' : 'sabbia'" dot>{{
                             adminPaymentLabel(order)
@@ -678,48 +693,50 @@ const canWrite = () => allowed('orders.write');
                 {{ order.snapshot.payment.instructions }}
             </p>
             <section v-if="manualPayment" class="grid gap-3 border-t border-zinc-200 pt-4">
-                <h3 class="text-sm font-semibold">Incasso registrato</h3>
+                <h3 class="text-sm font-semibold">{{ tr('Registered income') }}</h3>
                 <dl class="grid gap-3 text-sm sm:grid-cols-2">
                     <div>
-                        <dt class="font-semibold">Importo</dt>
+                        <dt class="font-semibold">{{ tr('Amount') }}</dt>
                         <dd>{{ minorMoney(manualPayment.amount_cents, manualPayment.currency) }}</dd>
                     </div>
                     <div>
-                        <dt class="font-semibold">Metodo</dt>
+                        <dt class="font-semibold">{{ tr('Method') }}</dt>
                         <dd>
-                            {{ manualPayment.method_code === 'bank_transfer' ? 'Bonifico bancario' : 'Contrassegno' }}
+                            {{ manualPayment.method_code === 'bank_transfer' ? tr('Bank transfer') : tr('Mark') }}
                         </dd>
                     </div>
                     <div>
-                        <dt class="font-semibold">Riferimento incasso</dt>
+                        <dt class="font-semibold">{{ tr('Recessed reference') }}</dt>
                         <dd class="break-words">{{ manualPayment.reference }}</dd>
                     </div>
                     <div>
-                        <dt class="font-semibold">Registrato da</dt>
+                        <dt class="font-semibold">{{ tr('Registered by') }}</dt>
                         <dd>{{ manualPayment.administrator_name }} · {{ regionalDate(manualPayment.recorded_at) }}</dd>
                     </div>
                 </dl>
             </section>
             <section v-if="onlinePayment" class="grid gap-3 border-t border-zinc-200 pt-4">
                 <h3 class="text-sm font-semibold">
-                    {{ onlinePayment.provider_id === 'payment-paypal' ? 'Pagamento PayPal' : 'Pagamento online' }}
+                    {{ onlinePayment.provider_id === 'payment-paypal' ? tr('PayPal Payment') : tr('Online payment') }}
                 </h3>
                 <p v-if="onlineRefund?.state !== 'succeeded'" class="text-sm">
                     {{ onlinePaymentStatus[onlinePayment.state] }}
                 </p>
                 <p v-if="onlineRefund" class="text-sm">{{ onlineRefundStatus[onlineRefund.state] }}</p>
                 <p v-if="refundIssue === 'original-account'" class="text-sm text-amber-800">
-                    Il conto o l’ambiente usato per questo pagamento non è collegato. Verifica lo stato e gestisci il
-                    rimborso dal conto originale presso il provider. Lo stato dell’ordine potrebbe non aggiornarsi
-                    automaticamente.
+                    {{
+                        tr(
+                            'The account or environment used for this payment is not connected. Check the status and manage the refund from the original account to the provider.',
+                        )
+                    }}
                 </p>
                 <p v-if="refundIssue && onlineRefund?.state === 'review'" class="text-sm text-zinc-600">
                     {{
                         refundIssue === 'capture-reversed'
-                            ? 'PayPal ha stornato l’incasso. Verifica la transazione prima di procedere.'
+                            ? tr('PayPal has discarded the cashout. Check the transaction before proceeding.')
                             : refundIssue === 'partial-or-ambiguous-refund'
-                              ? 'Il provider segnala un rimborso parziale o più rimborsi. Controlla il pagamento.'
-                              : 'Controlla il rimborso nel pannello del provider.'
+                              ? tr('The provider reports a partial refund or more refunds. Check the payment.')
+                              : tr("Check the refund in the provider's panel.")
                     }}
                 </p>
                 <p
@@ -730,34 +747,34 @@ const canWrite = () => allowed('orders.write');
                     "
                     class="text-sm"
                 >
-                    Annullamento in verifica.
+                    {{ tr('Cancellation is being verified.') }}
                 </p>
                 <dl v-if="paymentAttempt" class="grid gap-2 text-sm sm:grid-cols-[max-content_1fr]">
-                    <dt class="font-semibold">Tentativo</dt>
+                    <dt class="font-semibold">{{ tr('Attempt') }}</dt>
                     <dd>#{{ paymentAttempt.id }}</dd>
-                    <dt class="font-semibold">Riferimento provider</dt>
+                    <dt class="font-semibold">{{ tr('Reference provider') }}</dt>
                     <dd class="break-all">{{ paymentReference }}</dd>
                     <template v-if="paymentAttempt.session_id">
-                        <dt class="font-semibold">Sessione</dt>
+                        <dt class="font-semibold">{{ tr('Session') }}</dt>
                         <dd class="break-all">{{ paymentAttempt.session_id }}</dd>
                     </template>
                     <template v-if="paymentAttempt.transaction_id">
-                        <dt class="font-semibold">Transazione</dt>
+                        <dt class="font-semibold">{{ tr('Transaction') }}</dt>
                         <dd class="break-all">{{ paymentAttempt.transaction_id }}</dd>
                     </template>
                     <template v-if="paymentAttempt.refund_id">
-                        <dt class="font-semibold">Rimborso</dt>
+                        <dt class="font-semibold">{{ tr('Refund') }}</dt>
                         <dd class="break-all">{{ paymentAttempt.refund_id }}</dd>
                     </template>
                 </dl>
                 <p v-if="paymentIssue === 'paid-before-expiry'" class="text-sm text-zinc-600">
-                    Il pagamento è stato confermato prima della chiusura della sessione.
+                    {{ tr('The payment was confirmed before the end of the session.') }}
                 </p>
                 <p v-else-if="paymentIssue" class="text-sm text-zinc-600">
                     {{
                         onlinePayment.state === 'review'
-                            ? 'Verifica il tentativo nel pannello del provider.'
-                            : 'È prevista una nuova verifica automatica.'
+                            ? tr("Check the attempt in the provider's panel.")
+                            : tr('A new automatic verification is planned.')
                     }}
                 </p>
                 <form
@@ -772,9 +789,9 @@ const canWrite = () => allowed('orders.write');
                 >
                     <input type="hidden" name="_token" :value="csrfToken" />
                     <input type="hidden" name="native_form" :value="scopeFor('reconcile')" />
-                    <Button type="submit" :disabled="reconciliation.processing" variant="secondary"
-                        >Verifica con il provider</Button
-                    >
+                    <Button type="submit" :disabled="reconciliation.processing" variant="secondary">{{
+                        tr('Check with the provider')
+                    }}</Button>
                 </form>
                 <Alert v-if="reconcileErrors.payment" tone="error">
                     {{ reconcileErrors.payment }}
@@ -785,7 +802,7 @@ const canWrite = () => allowed('orders.write');
                     class="rounded-lg border border-zinc-200 p-3 text-sm"
                 >
                     <summary class="cursor-pointer font-semibold text-mare-800">
-                        Recupera una sessione dal provider
+                        {{ tr('Recovers a session from the provider') }}
                     </summary>
                     <form
                         :action="path + '/attempts/' + paymentAttempt.id + '/session'"
@@ -798,8 +815,8 @@ const canWrite = () => allowed('orders.write');
                         <FormInput
                             id="recover-provider-session"
                             name="session_id"
-                            label="ID sessione del provider"
-                            hint="Cerca nel pannello del provider usando il riferimento riportato sopra."
+                            :label="tr('Provider session ID')"
+                            :hint="tr('Search in the provider panel using the reference above.')"
                             :value="oldInput('recovery', 'session_id')"
                             :error="recoveryError"
                             maxlength="180"
@@ -808,9 +825,9 @@ const canWrite = () => allowed('orders.write');
                             :disabled="blocked('recovery')"
                             required
                         />
-                        <Button type="submit" variant="secondary" :disabled="blocked('recovery')"
-                            >Verifica e collega sessione</Button
-                        >
+                        <Button type="submit" variant="secondary" :disabled="blocked('recovery')">{{
+                            tr('Verification and colleague session')
+                        }}</Button>
                     </form>
                 </details>
                 <Alert v-else-if="recoveryError && !blocked('recovery')" tone="error">
@@ -841,7 +858,7 @@ const canWrite = () => allowed('orders.write');
                         id="online-action-reason"
                         name="reason"
                         v-model="paymentAction.reason"
-                        :label="actionKind === 'refund' ? 'Motivo del rimborso' : 'Motivo dell’annullamento'"
+                        :label="actionKind === 'refund' ? tr('Reason for reimbursement') : tr('Reason for annulment')"
                         maxlength="1000"
                         :error="paymentErrors.reason"
                         required
@@ -850,8 +867,8 @@ const canWrite = () => allowed('orders.write');
                         <FormCheckbox v-model="paymentAction.confirm" name="confirm" value="true" required />
                         {{
                             actionKind === 'refund'
-                                ? 'Confermo il rimborso integrale'
-                                : 'Confermo la chiusura della sessione di pagamento'
+                                ? tr('I confirm the full refund')
+                                : tr('I confirm the closure of the payment session')
                         }}
                     </label>
                     <Alert v-if="paymentErrors.confirm || paymentErrors.status_revision" tone="error">
@@ -865,12 +882,16 @@ const canWrite = () => allowed('orders.write');
                             paymentAction.processing || blocked('payment') || (enhanced && !paymentAction.confirm)
                         "
                     >
-                        {{ actionKind === 'refund' ? 'Richiedi rimborso' : 'Annulla pagamento' }}
+                        {{ actionKind === 'refund' ? tr('Request refund') : tr('Cancel payment') }}
                     </Button>
                 </form>
             </section>
         </Card>
-        <Card title="Cronologia e note" description="Le note interne non sono visibili al cliente." icon="list">
+        <Card
+            :title="tr('History and notes')"
+            :description="tr('The internal notes are not visible to the customer.')"
+            icon="list"
+        >
             <form
                 v-if="canWrite()"
                 :action="path + '/notes'"
@@ -883,7 +904,7 @@ const canWrite = () => allowed('orders.write');
                 <input type="hidden" name="request_key" :value="blocked('note') ? '' : orderForms?.note_key" />
                 <FormTextarea
                     id="order-note"
-                    label="Aggiungi una nota interna"
+                    :label="tr('Add an internal note')"
                     :error="noteErrors.body"
                     name="body"
                     v-model="note.body"
@@ -901,10 +922,10 @@ const canWrite = () => allowed('orders.write');
                     class="justify-self-start"
                     :disabled="note.processing || blocked('note') || (enhanced && !note.body.trim())"
                 >
-                    Aggiungi nota
+                    {{ tr('Add note') }}
                 </Button>
             </form>
-            <p v-if="!events.data.length" class="text-sm text-zinc-600">Nessuna operazione registrata.</p>
+            <p v-if="!events.data.length" class="text-sm text-zinc-600">{{ tr('No registered operation.') }}</p>
             <ol v-else class="text-sm">
                 <li
                     v-for="event in events.data"
@@ -926,39 +947,39 @@ const canWrite = () => allowed('orders.write');
                     <p v-if="event.note" class="wrap-anywhere whitespace-pre-wrap">{{ event.note }}</p>
                     <dl v-if="event.tracking" class="grid gap-1 text-zinc-700">
                         <div v-if="event.tracking.carrier" class="flex flex-wrap gap-x-2">
-                            <dt class="font-medium">Corriere</dt>
+                            <dt class="font-medium">{{ tr('Carrier') }}</dt>
                             <dd class="wrap-anywhere">{{ event.tracking.carrier }}</dd>
                         </div>
                         <div v-if="event.tracking.code" class="flex flex-wrap gap-x-2">
-                            <dt class="font-medium">Codice</dt>
+                            <dt class="font-medium">{{ tr('Code') }}</dt>
                             <dd class="wrap-anywhere">{{ event.tracking.code }}</dd>
                         </div>
                         <div v-if="event.tracking.url" class="flex flex-wrap gap-x-2">
-                            <dt class="font-medium">Link di tracciamento</dt>
+                            <dt class="font-medium">{{ tr('Tracking Links') }}</dt>
                             <dd class="wrap-anywhere">{{ event.tracking.url }}</dd>
                         </div>
                     </dl>
                 </li>
             </ol>
-            <CatalogPager page-key="events_page" :page="events" label="Pagine cronologia ordine" />
+            <CatalogPager page-key="events_page" :page="events" :label="tr('Pages order history')" />
         </Card>
-        <Card v-if="history.data.length" title="Storico commerciale" icon="list">
+        <Card v-if="history.data.length" :title="tr('Commercial history')" icon="list">
             <ul class="divide-y divide-zinc-100">
                 <li v-for="entry in history.data" :key="entry.revision" class="grid gap-1 py-2 text-sm">
                     <Link
                         :href="'/admin/orders/' + order.id + '/history/' + entry.revision"
                         class="w-fit font-semibold text-mare-800 hover:underline"
                     >
-                        {{ entry.revision ? 'Revisione ' + entry.revision : 'Creazione manuale' }}
+                        {{ entry.revision ? 'Revisione ' + entry.revision : tr('Manual creation') }}
                     </Link>
                     <p>
                         {{ regionalDate(entry.created_at) }}
-                        <span v-if="entry.admin_id">· Operatore #{{ entry.admin_id }}</span>
+                        <span v-if="entry.admin_id">{{ tr('- Operator #') }}{{ entry.admin_id }}</span>
                     </p>
                     <p>{{ entry.reason }}</p>
                 </li>
             </ul>
-            <CatalogPager :page="history" label="Pagine storico commerciale" />
+            <CatalogPager :page="history" :label="tr('Commercial historical pages')" />
         </Card>
         <details
             v-if="stockMovements.total"
@@ -973,7 +994,7 @@ const canWrite = () => allowed('orders.write');
                 >
                     <Icon name="box" size="md" />
                 </span>
-                <h2 class="grow text-sm font-semibold text-zinc-900">Movimenti di giacenza</h2>
+                <h2 class="grow text-sm font-semibold text-zinc-900">{{ tr('Livestock movements') }}</h2>
                 <span class="text-sm text-zinc-600">{{ stockMovements.total }}</span>
                 <Icon name="chevron-down" size="md" class="text-zinc-500 transition-transform group-open:rotate-180" />
             </summary>
@@ -983,10 +1004,10 @@ const canWrite = () => allowed('orders.write');
                         class="hidden border-b border-zinc-200 text-xs font-medium text-zinc-600 md:table-header-group"
                     >
                         <tr>
-                            <th scope="col" class="px-2 py-2">Articolo</th>
-                            <th scope="col" class="px-2 py-2">Operazione</th>
-                            <th scope="col" class="px-2 py-2 text-right">Variazione</th>
-                            <th scope="col" class="px-2 py-2 text-right">Giacenza dopo l’operazione</th>
+                            <th scope="col" class="px-2 py-2">{{ tr('Item') }}</th>
+                            <th scope="col" class="px-2 py-2">{{ tr('Operation') }}</th>
+                            <th scope="col" class="px-2 py-2 text-right">{{ tr('Variation') }}</th>
+                            <th scope="col" class="px-2 py-2 text-right">{{ tr('Giacenza after the operation') }}</th>
                         </tr>
                     </thead>
                     <tbody class="block divide-y divide-zinc-100 md:table-row-group" role="rowgroup">
@@ -1001,7 +1022,7 @@ const canWrite = () => allowed('orders.write');
                                     v-if="movement.line_id && movement.revision === order.commercial_revision"
                                     :href="'#order-line-' + movement.line_id"
                                     class="text-mare-800 underline underline-offset-2"
-                                    >{{ movement.code }} · Riga #{{ movement.line_id }}</a
+                                    >{{ movement.code }} {{ tr('- Riga! #') }}{{ movement.line_id }}</a
                                 >
                                 <a
                                     v-else-if="movement.line_id"
@@ -1009,33 +1030,37 @@ const canWrite = () => allowed('orders.write');
                                         path + '/history/' + (movement.revision + 1) + '#order-line-' + movement.line_id
                                     "
                                     class="text-mare-800 underline underline-offset-2"
-                                    >{{ movement.code }} · Riga #{{ movement.line_id }}</a
+                                    >{{ movement.code }} {{ tr('- Riga! #') }}{{ movement.line_id }}</a
                                 >
                                 <span v-else>{{ movement.code }}</span>
                             </td>
                             <td class="col-span-2 md:px-2 md:py-2" role="cell">
                                 {{ stockSources[movement.source] }}
-                                <span v-if="movement.revision"> · Riga della revisione {{ movement.revision }}</span>
+                                <span v-if="movement.revision">
+                                    {{ tr('· Revision Line') }} {{ movement.revision }}</span
+                                >
                                 <p class="text-xs text-zinc-600">{{ regionalDate(movement.created_at) }}</p>
                             </td>
                             <td class="tabular-nums md:px-2 md:py-2 md:text-right" role="cell">
-                                <span class="block text-xs text-zinc-600 md:hidden">Variazione</span>
+                                <span class="block text-xs text-zinc-600 md:hidden">{{ tr('Variation') }}</span>
                                 {{ movement.kind === 'debit' ? '−' : '+' }}{{ movement.quantity }}
                             </td>
                             <td class="tabular-nums md:px-2 md:py-2 md:text-right" role="cell">
-                                <span class="block text-xs text-zinc-600 md:hidden">Giacenza dopo l’operazione</span>
+                                <span class="block text-xs text-zinc-600 md:hidden">{{
+                                    tr('Giacenza after the operation')
+                                }}</span>
                                 {{ movement.stock_after ?? '—' }}
                             </td>
                         </tr>
                     </tbody>
                 </table>
-                <CatalogPager page-key="stock_page" :page="stockMovements" label="Pagine movimenti di giacenza" />
+                <CatalogPager page-key="stock_page" :page="stockMovements" :label="tr('Pages of stock movements')" />
             </div>
         </details>
         <template #aside>
             <Card
                 v-if="auxiliary.length || selectedAvailable"
-                :title="selectedAction?.label || (enhanced ? 'Tracciamento' : 'Prossima operazione')"
+                :title="selectedAction?.label || (enhanced ? tr('Tracking') : tr('Next operation'))"
                 icon="sliders"
             >
                 <div v-if="!selectedAvailable" class="grid gap-2">
@@ -1076,13 +1101,13 @@ const canWrite = () => allowed('orders.write');
                                 form.action = '';
                                 form.clearErrors();
                             "
-                            >Chiudi</a
+                            >{{ tr('Close') }}</a
                         >
                     </div>
                     <Alert v-if="eventErrors.action" tone="error">{{ eventErrors.action }}</Alert>
                     <template v-if="form.action === 'payment'">
                         <p class="text-sm">
-                            Importo da registrare:
+                            {{ tr('Amount to be recorded:') }}
                             <strong>{{ minorMoney(order.gross_cents, order.currency) }}</strong>
                         </p>
                         <ModelInput
@@ -1090,7 +1115,7 @@ const canWrite = () => allowed('orders.write');
                             name="payment_reference"
                             v-model="form.payment_reference"
                             maxlength="160"
-                            label="Riferimento incasso"
+                            :label="tr('Recessed reference')"
                             :error="eventErrors.payment_reference"
                             required
                         />
@@ -1101,7 +1126,7 @@ const canWrite = () => allowed('orders.write');
                             name="tracking_carrier"
                             v-model="form.tracking_carrier"
                             maxlength="100"
-                            label="Corriere"
+                            :label="tr('Carrier')"
                             :error="eventErrors.tracking_carrier"
                             required
                         />
@@ -1110,7 +1135,7 @@ const canWrite = () => allowed('orders.write');
                             name="tracking"
                             v-model="form.tracking"
                             maxlength="120"
-                            label="Codice di tracciamento"
+                            :label="tr('Tracking code')"
                             :error="eventErrors.tracking"
                         />
                         <ModelInput
@@ -1119,7 +1144,7 @@ const canWrite = () => allowed('orders.write');
                             v-model="form.tracking_url"
                             type="url"
                             maxlength="2048"
-                            label="Link di tracciamento"
+                            :label="tr('Tracking Links')"
                             :error="eventErrors.tracking_url"
                         />
                     </template>
@@ -1127,18 +1152,18 @@ const canWrite = () => allowed('orders.write');
                         id="order-reason"
                         name="reason"
                         v-model="form.reason"
-                        :label="form.action === 'cancel' ? 'Motivo dell’annullamento' : 'Nota interna'"
+                        :label="form.action === 'cancel' ? tr('Reason for annulment') : tr('Internal note')"
                         maxlength="1000"
                         :error="eventErrors.reason"
                         :required="form.action === 'cancel'"
                     />
                     <label v-if="canOverride && form.action === 'shipment'" class="text-sm"
-                        ><FormCheckbox v-model="form.override" name="override" value="true" /> Deroga alle regole del
-                        negozio · motiva nella nota</label
+                        ><FormCheckbox v-model="form.override" name="override" value="true" />
+                        {{ tr('Derogate to store rules · motivates in note') }}</label
                     >
                     <label class="flex items-center gap-2 text-sm"
-                        ><FormCheckbox v-model="form.confirm" name="confirm" value="true" required /> Confermo
-                        l’operazione</label
+                        ><FormCheckbox v-model="form.confirm" name="confirm" value="true" required />
+                        {{ tr('I confirm the operation') }}</label
                     >
                     <Alert v-if="eventErrors.confirm" tone="error">
                         {{ eventErrors.confirm }}
@@ -1165,7 +1190,7 @@ const canWrite = () => allowed('orders.write');
                     >
                 </form>
             </Card>
-            <Card v-if="!enhanced && fallbackStatuses.length" title="Stato ordine" icon="users">
+            <Card v-if="!enhanced && fallbackStatuses.length" :title="tr('Order status')" icon="users">
                 <form
                     v-if="allowed('orders.status') && statuses.length"
                     :action="path + '/status/current'"
@@ -1191,7 +1216,7 @@ const canWrite = () => allowed('orders.write');
                     <FormSelect
                         id="current-order-status"
                         name="status_id"
-                        label="Stato ordine"
+                        :label="tr('Order status')"
                         :model-value="String(progress.status_id)"
                         :options="
                             fallbackStatuses.map((status) => ({ value: String(status.id), label: status.name_it }))
@@ -1201,7 +1226,7 @@ const canWrite = () => allowed('orders.write');
                     />
                     <FormTextarea
                         id="status-comment"
-                        label="Commento interno"
+                        :label="tr('Internal comment')"
                         name="comment"
                         v-model="progress.comment"
                         maxlength="1500"
@@ -1210,16 +1235,16 @@ const canWrite = () => allowed('orders.write');
                     <label
                         v-if="canOverride && statuses.some((s) => s.id === progress.status_id && s.production)"
                         class="text-sm"
-                        ><FormCheckbox v-model="progress.override" name="override" value="true" /> Deroga alle regole di
-                        produzione · motiva nel commento interno</label
+                        ><FormCheckbox v-model="progress.override" name="override" value="true" />
+                        {{ tr('Derogate to production rules · motivates in the internal comment') }}</label
                     >
                     <label v-if="statuses.some((s) => s.id === progress.status_id && s.notify)" class="text-sm"
-                        ><FormCheckbox name="notify" value="true" v-model="progress.notify" /> Notifica il cliente via
-                        email</label
+                        ><FormCheckbox name="notify" value="true" v-model="progress.notify" />
+                        {{ tr('Notification of the customer by email') }}</label
                     >
                     <label v-if="progress.notify && progress.comment && !progress.override" class="text-sm"
-                        ><FormCheckbox name="include_comment" value="true" v-model="progress.include_comment" /> Includi
-                        il commento nell’email</label
+                        ><FormCheckbox name="include_comment" value="true" v-model="progress.include_comment" />
+                        {{ tr('Include comment in the email') }}</label
                     >
                     <Alert v-if="progressErrors.status_revision || progressErrors.commercial_revision" tone="error">
                         {{ progressErrors.status_revision || progressErrors.commercial_revision }}
@@ -1228,13 +1253,13 @@ const canWrite = () => allowed('orders.write');
                         type="submit"
                         variant="secondary"
                         :disabled="progress.processing || blocked('progress') || (enhanced && !progress.isDirty)"
-                        >Aggiorna stato</Button
+                        >{{ tr('Refresh status') }}</Button
                     >
                 </form>
                 <Link
                     :href="'/admin/orders/' + order.id + '/status/history'"
                     class="w-fit text-sm font-semibold text-mare-800 hover:underline"
-                    >Cronologia degli stati</Link
+                    >{{ tr('Chronology of states') }}</Link
                 >
             </Card>
         </template>

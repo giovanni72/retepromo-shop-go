@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCustomers.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -17,6 +20,7 @@ import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Customer = { id: number; name: string; email: string; group: string; kind: string; active: boolean };
 type Filters = Record<'q' | 'name' | 'email' | 'group' | 'kind' | 'state' | 'sort' | 'dir' | 'per_page', string>;
 type Sort = 'name' | 'email' | 'group' | 'kind' | 'state';
@@ -30,22 +34,22 @@ const props = defineProps<{
 }>();
 
 const path = '/admin/catalog/customers';
-const { locale, t } = useAdminLanguage();
+const { locale } = useAdminLanguage();
 const allowed = useAdminPermissions();
-const all = computed(() => ({ value: '', label: t('Tutti', 'All') }));
+const all = computed(() => ({ value: '', label: tr('All') }));
 const groups = computed(() => [
     all.value,
     ...props.groups.map((group) => ({ value: String(group.id), label: group.name })),
 ]);
 const kinds = computed(() => [
     all.value,
-    { value: 'private', label: t('Privato', 'Individual') },
-    { value: 'business', label: t('Azienda', 'Business') },
+    { value: 'private', label: tr('Individual') },
+    { value: 'business', label: tr('Business') },
 ]);
 const states = computed(() => [
     all.value,
-    { value: 'active', label: t('Attivi', 'Active') },
-    { value: 'inactive', label: t('Disattivati', 'Inactive') },
+    { value: 'active', label: tr('Active [3]') },
+    { value: 'inactive', label: tr('Inactive [2]') },
 ]);
 const pageSizes = computed(() => props.pageSizes.map((size) => ({ value: String(size), label: String(size) })));
 const advanced = ref({ name: props.filters.name, email: props.filters.email, kind: props.filters.kind });
@@ -69,38 +73,27 @@ function sortLink(key: Sort) {
 }
 
 const columns = computed<DataTableColumn<Customer>[]>(() => [
-    { key: 'name', label: t('Nome', 'Name'), sort: sortLink('name') },
+    { key: 'name', label: tr('Name'), sort: sortLink('name') },
     { key: 'email', label: 'Email', sort: sortLink('email') },
-    { key: 'group', label: t('Gruppo', 'Group'), sort: sortLink('group') },
-    { key: 'kind', label: t('Tipo', 'Type'), sort: sortLink('kind') },
-    { key: 'active', label: t('Stato', 'Status'), sort: sortLink('state') },
+    { key: 'group', label: tr('Group'), sort: sortLink('group') },
+    { key: 'kind', label: tr('Type'), sort: sortLink('kind') },
+    { key: 'active', label: tr('Status'), sort: sortLink('state') },
 ]);
 </script>
 
 <template>
-    <Head :title="t('Clienti', 'Customers')" />
+    <Head :title="tr('Customers')" />
     <PageHeader
-        :title="t('Clienti', 'Customers')"
-        :description="
-            t(
-                'Clienti registrati nel negozio, con gruppo, tipo e stato dell’account.',
-                'Customers registered in the store, with group, type and account status.',
-            )
-        "
+        :title="tr('Customers')"
+        :description="tr('Customers registered in the store, with group, type and account status.')"
     >
         <template #actions>
             <ButtonLink v-if="allowed('customers.create')" :href="path + '/new'" icon="plus">
-                {{ t('Nuovo cliente', 'New customer') }}
+                {{ tr('New customer') }}
             </ButtonLink>
         </template>
     </PageHeader>
-    <form
-        method="get"
-        :action="path"
-        role="search"
-        :aria-label="t('Filtra clienti', 'Filter customers')"
-        class="admin-filters"
-    >
+    <form method="get" :action="path" role="search" :aria-label="tr('Filter customers')" class="admin-filters">
         <input type="hidden" name="sort" :value="filters.sort" />
         <input type="hidden" name="dir" :value="filters.dir" />
         <div
@@ -110,8 +103,8 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
                 <FormInput
                     id="customer-search"
                     name="q"
-                    :label="t('Cerca', 'Search')"
-                    :placeholder="t('Nome o email', 'Name or email')"
+                    :label="tr('Search')"
+                    :placeholder="tr('Name or email')"
                     type="search"
                     maxlength="254"
                     :value="filters.q"
@@ -121,7 +114,7 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <FormSelect
                 id="customer-group"
                 name="group"
-                :label="t('Gruppo', 'Group')"
+                :label="tr('Group')"
                 :options="groups"
                 :model-value="filters.group"
                 :error="error('group')"
@@ -129,7 +122,7 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <FormSelect
                 id="customer-state"
                 name="state"
-                :label="t('Stato', 'Status')"
+                :label="tr('Status')"
                 :options="states"
                 :model-value="filters.state"
                 :error="error('state')"
@@ -137,7 +130,7 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <FormSelect
                 id="customer-page-size"
                 name="per_page"
-                :label="t('Per pagina', 'Per page')"
+                :label="tr('Per page')"
                 :options="pageSizes"
                 :model-value="filters.per_page"
                 :error="error('per_page')"
@@ -158,7 +151,7 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <ModelInput
                 id="customer-name"
                 name="name"
-                :label="t('Nome', 'Name')"
+                :label="tr('Name')"
                 type="search"
                 maxlength="120"
                 v-model="advanced.name"
@@ -176,7 +169,7 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <FormSelect
                 id="customer-kind"
                 name="kind"
-                :label="t('Tipo', 'Type')"
+                :label="tr('Type')"
                 :options="kinds"
                 v-model="advanced.kind"
                 :error="error('kind')"
@@ -184,18 +177,18 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
         </div>
     </form>
     <Alert v-if="error('sort') || error('dir')" tone="error">{{ error('sort') || error('dir') }}</Alert>
-    <DataTable :columns="columns" :rows="customers.data" row-key="id" :caption="t('Clienti', 'Customers')">
+    <DataTable :columns="columns" :rows="customers.data" row-key="id" :caption="tr('Customers')">
         <template #cell-name="{ row }">
             <Link :href="path + '/' + row.id" class="font-semibold whitespace-nowrap text-mare-800 hover:underline">
                 {{ row.name }}
             </Link>
         </template>
         <template #cell-kind="{ row }">
-            {{ row.kind === 'business' ? t('Azienda', 'Business') : t('Privato', 'Individual') }}
+            {{ row.kind === 'business' ? tr('Business') : tr('Individual') }}
         </template>
         <template #cell-active="{ row }">
             <Badge :variant="row.active ? 'cielo' : 'sabbia'">
-                {{ row.active ? t('Attivo', 'Active') : t('Disattivato', 'Inactive') }}
+                {{ row.active ? tr('Active') : tr('Inactive') }}
             </Badge>
         </template>
         <template v-if="allowed('customers.impersonate')" #actions="{ row }">
@@ -204,10 +197,10 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
         <template #empty>
             {{
                 Object.keys(filterIssues).length
-                    ? t('Correggi i filtri per visualizzare i clienti.', 'Correct the filters to view customers.')
-                    : t('Nessun cliente trovato.', 'No customers found.')
+                    ? tr('Correct the filters to view customers.')
+                    : tr('No customers found.')
             }}
         </template>
     </DataTable>
-    <CatalogPager :page="customers" :label="t('Pagine clienti', 'Customer pages')" :locale="locale" />
+    <CatalogPager :page="customers" :label="tr('Customer pages')" :locale="locale" />
 </template>

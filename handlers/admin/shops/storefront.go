@@ -4,6 +4,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 )
 
@@ -34,7 +35,7 @@ func (Storefront) Update(r *web.Request) *web.Response {
 		*input.Previous = ""
 	}
 	if err = services.From(r).Network.SetStorefront(r, input.Domain, input.Reference, *input.Previous, *input.Next, user.ID); err != nil {
-		return web.Invalid("domain", "Stato non aggiornato. Ricarica l’elenco.")
+		return web.Invalid("domain", lang.Get(r, "Not updated. Reload the list."))
 	}
 	return web.JSON(map[string]string{"storefront": *input.Next}).WithHeader("Cache-Control", "no-store")
 }
@@ -67,7 +68,7 @@ func (Rendering) Update(r *web.Request) *web.Response {
 	}
 	n := services.From(r).Network
 	if err = n.SetSSR(r, input.Domain, input.Reference, input.Previous, input.Next, user.ID); err != nil {
-		return web.Invalid("domain", "Applicazione SSR non confermata. Ricarica e verifica lo stato del negozio.")
+		return web.Invalid("domain", lang.Get(r, "Unconfirmed SSR application. Reload and verify the status of the store."))
 	}
 	for _, s := range n.Panel() {
 		if s.Reference == input.Reference {

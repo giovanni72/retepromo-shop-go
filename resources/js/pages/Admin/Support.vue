@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Head } from '@inertiajs/vue3';
 import { onMounted, ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ csrfToken: string; returnUrl: string | null }>();
 const failed = ref(false);
 onMounted(async () => {
@@ -26,18 +30,24 @@ onMounted(async () => {
 </script>
 
 <template>
-    <Head title="Assistenza negozio" />
+    <Head :title="tr('Shop service')" />
     <main class="grid min-h-screen place-items-center bg-zinc-50 p-6 text-center">
         <section class="surface-frame max-w-md space-y-3 p-8">
-            <h1 class="text-xl font-semibold">Assistenza negozio</h1>
+            <h1 class="text-xl font-semibold">{{ tr('Shop service') }}</h1>
             <div v-if="returnUrl" class="space-y-3">
-                <p role="status">Assistenza terminata. Puoi chiudere questa scheda.</p>
-                <a :href="returnUrl" class="font-semibold text-mare-800 underline">Torna al centrale</a>
+                <p role="status">{{ tr('End of service. You can close this tab.') }}</p>
+                <a :href="returnUrl" class="font-semibold text-mare-800 underline">{{
+                    tr('Back to the central panel')
+                }}</a>
             </div>
             <p v-else-if="failed" role="alert">
-                Accesso non riuscito. Torna all’elenco dei negozi e riprova. Il codice è monouso e scade dopo 5 minuti.
+                {{
+                    tr(
+                        'Unsuccessful access. Return to the list of shops and try again. The code is unused and expires after 5 minutes.',
+                    )
+                }}
             </p>
-            <p v-else role="status">Apertura del pannello in corso…</p>
+            <p v-else role="status">{{ tr('Opening of the current panel…') }}</p>
         </section>
     </main>
 </template>

@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref, useId, useTemplateRef, watch } from 'vue';
-import { useAdminLanguage } from '../../composables/adminLanguage';
 import { folderRows } from '../../composables/mediaFolders';
 import type { MediaFolder } from '../../types/media';
 import Icon from '../Icon.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     folders: MediaFolder[];
     crumbs: MediaFolder[];
@@ -14,7 +17,7 @@ const props = defineProps<{
     busy: boolean;
 }>();
 const emit = defineEmits<{ select: [id: number | null] }>();
-const { t } = useAdminLanguage();
+
 const panel = useId();
 const mobileOpen = ref(false);
 const search = ref('');
@@ -63,10 +66,10 @@ function select(id: number | null) {
 
 <template>
     <nav
-        :aria-label="t('Cartelle', 'Folders')"
+        :aria-label="tr('Folders')"
         class="min-w-0 rounded-xl border border-sabbia-700/30 bg-white p-2 text-sm text-zinc-800 md:sticky md:top-20"
     >
-        <h3 class="hidden px-2 py-2 font-semibold md:block">{{ t('Cartelle', 'Folders') }}</h3>
+        <h3 class="hidden px-2 py-2 font-semibold md:block">{{ tr('Folders') }}</h3>
         <button
             type="button"
             class="flex w-full items-center gap-2 p-2 font-semibold md:hidden"
@@ -74,7 +77,7 @@ function select(id: number | null) {
             :aria-controls="panel"
             @click="mobileOpen = !mobileOpen"
         >
-            <Icon name="folder" size="md" />{{ t('Cartelle', 'Folders')
+            <Icon name="folder" size="md" />{{ tr('Folders')
             }}<Icon name="chevron-down" size="sm" class="ml-auto" :class="{ 'rotate-180': mobileOpen }" />
         </button>
         <div :id="panel" :class="{ 'hidden md:block': !mobileOpen }">
@@ -86,8 +89,8 @@ function select(id: number | null) {
                     v-model="search"
                     type="search"
                     class="min-w-0 flex-1 py-2 outline-none"
-                    :aria-label="t('Cerca cartella', 'Search folders')"
-                    :placeholder="t('Cerca cartella', 'Search folders')"
+                    :aria-label="tr('Search folders')"
+                    :placeholder="tr('Search folders')"
                     @keydown.enter.prevent
                 />
             </label>
@@ -113,9 +116,7 @@ function select(id: number | null) {
                         type="button"
                         class="grid h-9 w-7 shrink-0 place-items-center rounded focus-visible:outline-offset-[-2px]"
                         :aria-expanded="row.open"
-                        :aria-label="
-                            row.open ? t('Comprimi ', 'Collapse ') + row.name : t('Espandi ', 'Expand ') + row.name
-                        "
+                        :aria-label="row.open ? tr('Collapse ') + row.name : tr('Expand ') + row.name"
                         @click="toggle(row.id)"
                     >
                         <Icon name="chevron-down" size="sm" :class="{ '-rotate-90': !row.open }" />
@@ -138,7 +139,7 @@ function select(id: number | null) {
                     </button>
                 </div>
                 <p v-if="search && !rows.length" class="p-2 text-zinc-600" role="status">
-                    {{ t('Nessuna cartella trovata.', 'No folders found.') }}
+                    {{ tr('No folders found.') }}
                 </p>
             </div>
         </div>

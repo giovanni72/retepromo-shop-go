@@ -7,6 +7,7 @@ import (
 
 	"app/support/catalog"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 )
 
 // Capture the exact tier order used to label the editor, including inactive rows.
@@ -49,7 +50,7 @@ func (g PriceGuard) protect(ctx context.Context, write func() error) error {
 		return err
 	}
 	if g.TierVersion != tierVersion(tiers) {
-		return catalog.Invalid("tier_version", "Gli scaglioni sono cambiati. Ricarica la pagina e ricontrolla i prezzi prima di salvare.")
+		return catalog.Invalid("tier_version", lang.Get(ctx, "Reload the page and check the prices before saving."))
 	}
 	before, err := availableCombinations(ctx)
 	if err != nil {

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import Alert from '../../../components/Alert.vue';
 import FormSwitch from '../../../components/FormSwitch.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
@@ -21,6 +24,7 @@ import { useStoreMoney } from '../../../composables/storeMoney';
 import { moneyInput, type CatalogOption, type Page, type Product, type Variant } from '../../../types/catalog';
 import { imageRef, previewUrl } from '../../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 type VariantInputs = {
     sku: string;
     value_ids: number[];
@@ -55,7 +59,7 @@ const props = defineProps<{
     imageCandidates?: { id: number; name: string }[];
 }>();
 const page = usePage();
-const title = props.editor ? (props.variant ? 'Modifica variante' : 'Nuova variante') : 'Varianti prodotto';
+const title = props.editor ? (props.variant ? tr('Modify variant') : tr('New variant')) : tr('Product variants');
 const productUrl = '/admin/catalog/products/' + props.product.id;
 const path = productUrl + '/variants';
 const filters = reactive({ ...props.filters });
@@ -64,17 +68,17 @@ onMounted(() => {
     enhanced.value = true;
 });
 const statusOptions = [
-    { value: '', label: 'Tutti' },
-    { value: 'active', label: 'Attive' },
-    { value: 'inactive', label: 'Disattivate' },
+    { value: '', label: tr('All') },
+    { value: 'active', label: tr('Active') },
+    { value: 'inactive', label: tr('Disabled [2]') },
 ];
 const columns: DataTableColumn<Variant>[] = [
-    { key: 'value_ids', label: 'Combinazione' },
-    { key: 'image_key', label: 'Immagine' },
+    { key: 'value_ids', label: tr('Combination') },
+    { key: 'image_key', label: tr('Image') },
     { key: 'sku', label: 'SKU' },
-    { key: 'price_cents', label: 'Prezzo', align: 'right' },
-    { key: 'stock', label: 'Giacenza', align: 'right' },
-    { key: 'active', label: 'Stato' },
+    { key: 'price_cents', label: tr('Price'), align: 'right' },
+    { key: 'stock', label: tr('Stock'), align: 'right' },
+    { key: 'active', label: tr('Status') },
 ];
 const editing = ref<number | null>(props.variant?.id ?? null);
 const showEditor = ref(!!props.editor);
@@ -185,24 +189,26 @@ const canWrite = () => allowed('products.write');
     >
         <template #badges>
             <Badge :variant="product.status === 'published' ? 'cielo' : 'sabbia'" dot>
-                {{ product.status === 'published' ? 'Pubblicato' : 'Bozza' }}
+                {{ product.status === 'published' ? tr('Published') : tr('Draft') }}
             </Badge>
         </template>
         <template v-if="!editor && canWrite() && allowed('variants.create') && canAdd" #actions>
-            <Button v-if="enhanced" icon="plus" @click="open()">Nuova variante</Button>
-            <ButtonLink v-else :href="withFilters(path + '/new')" icon="plus">Nuova variante</ButtonLink>
+            <Button v-if="enhanced" icon="plus" @click="open()">{{ tr('New variant') }}</Button>
+            <ButtonLink v-else :href="withFilters(path + '/new')" icon="plus">{{ tr('New variant') }}</ButtonLink>
         </template>
     </PageHeader>
     <p v-if="!axes.length" class="text-sm text-zinc-700">
-        Assegna almeno un’opzione nella scheda prodotto per creare delle varianti.
+        {{ tr('Assign at least one option in the product card to create variations.') }}
     </p>
     <p v-else-if="!canAdd" class="text-sm text-zinc-700">
-        Aggiungi almeno un valore a ogni opzione assegnata.
-        <Link href="/admin/catalog/options" class="font-semibold text-mare-800 hover:underline">Vai alle opzioni</Link>
+        {{ tr('Add at least one value to each given option.') }}
+        <Link href="/admin/catalog/options" class="font-semibold text-mare-800 hover:underline">{{
+            tr('Go to options')
+        }}</Link>
     </p>
     <Card
         v-if="showEditor && (canAdd || editing || draft)"
-        :title="editing ? 'Modifica variante' : 'Nuova variante'"
+        :title="editing ? tr('Modify variant') : tr('New variant')"
         icon="box"
     >
         <form :action="withFilters(variantURL)" method="post" class="flex flex-col gap-4" @submit.prevent="save">
@@ -215,12 +221,12 @@ const canWrite = () => allowed('products.write');
             <input type="hidden" name="price_mode" :value="form.price_mode" />
             <input type="hidden" name="image_key" :value="form.image_key" />
             <button v-if="!enhanced && canWrite()" type="submit" class="hidden" :disabled="stale">
-                Salva variante
+                {{ tr('Save variant') }}
             </button>
             <Alert v-if="revisionIssue" tone="error">
                 {{ revisionIssue }}
                 <Link v-if="stale" :href="withFilters(editorURL)" class="w-fit font-semibold text-mare-800 underline">
-                    Riapri la scheda variante
+                    {{ tr('Reopen the variant card') }}
                 </Link>
             </Alert>
             <fieldset :disabled="stale || !canWrite()" class="grid gap-4">
@@ -257,8 +263,8 @@ const canWrite = () => allowed('products.write');
                         name="price"
                         :label="
                             (form.price_mode === 'inclusive'
-                                ? 'Prezzo unitario IVA inclusa'
-                                : 'Prezzo unitario IVA esclusa') +
+                                ? tr('VAT unit price included')
+                                : tr('Price (excluding VAT)')) +
                             ' (' +
                             form.currency +
                             ')'
@@ -272,7 +278,7 @@ const canWrite = () => allowed('products.write');
                         v-model="form.special_price"
                         name="special_price"
                         id="special_price"
-                        label="Prezzo speciale"
+                        :label="tr('Special price')"
                         inputmode="decimal"
                         :error="errors.special_price"
                     />
@@ -281,23 +287,23 @@ const canWrite = () => allowed('products.write');
                         v-model="form.stock"
                         id="stock"
                         name="stock"
-                        label="Giacenza"
+                        :label="tr('Stock')"
                         type="number"
                         min="0"
                         max="999999"
                         :error="errors.stock"
                         required
                     />
-                    <p v-else class="self-end text-sm text-zinc-700">Giacenza non gestita</p>
+                    <p v-else class="self-end text-sm text-zinc-700">{{ tr('Stock not managed') }}</p>
                 </div>
                 <ImageField
                     v-model="form.image_key"
-                    label="Immagine variante"
+                    :label="tr('Image variant')"
                     :preview-only="!enhanced || !canWrite()"
                     :error="errors.image_key"
                 />
                 <p v-if="!form.image_key" class="text-sm text-zinc-600">
-                    La variante usa l’immagine principale del prodotto in vetrina.
+                    {{ tr('The variant uses the main image of the product in the showcase.') }}
                 </p>
                 <Button
                     v-if="!enhanced && form.image_key && canWrite()"
@@ -308,7 +314,7 @@ const canWrite = () => allowed('products.write');
                     value="image-clear"
                     formnovalidate
                 >
-                    Rimuovi immagine variante
+                    {{ tr('Remove variant image') }}
                 </Button>
                 <NativeImagePicker
                     v-if="!enhanced && canWrite() && allowed('media.read')"
@@ -316,7 +322,7 @@ const canWrite = () => allowed('products.write');
                     :candidates="imageCandidates"
                     :primary="form.image_key"
                 />
-                <FormSwitch v-model="form.active" name="active" value="true" label="Variante attiva" />
+                <FormSwitch v-model="form.active" name="active" value="true" :label="tr('Active change')" />
             </fieldset>
             <div class="flex items-center gap-4">
                 <Button
@@ -324,9 +330,9 @@ const canWrite = () => allowed('products.write');
                     type="submit"
                     :disabled="stale || (!editing && !canAdd) || form.processing || deletion.processing"
                 >
-                    Salva variante
+                    {{ tr('Save variant') }}
                 </Button>
-                <Button v-if="!editor" variant="text" @click="showEditor = false">Chiudi</Button>
+                <Button v-if="!editor" variant="text" @click="showEditor = false">{{ tr('Close') }}</Button>
             </div>
         </form>
         <form
@@ -341,14 +347,14 @@ const canWrite = () => allowed('products.write');
             <input type="hidden" name="revision" :value="stale ? '' : deletion.revision" />
             <label class="flex w-fit items-center gap-2 text-sm">
                 <FormCheckbox v-model="deletion.confirm" name="confirm" value="true" required danger />
-                Confermo l’eliminazione della variante
+                {{ tr('I confirm the elimination of the variant') }}
             </label>
             <Button
                 type="submit"
                 variant="secondary"
                 :disabled="stale || (enhanced && !deletion.confirm) || form.processing || deletion.processing"
             >
-                Elimina variante
+                {{ tr('Delete variant') }}
             </Button>
             <Alert v-if="deletionIssue" tone="error">{{ deletionIssue }}</Alert>
         </form>
@@ -359,7 +365,7 @@ const canWrite = () => allowed('products.write');
             :action="path"
             method="get"
             role="search"
-            aria-label="Filtra varianti"
+            :aria-label="tr('Filter variants')"
             class="flex flex-wrap items-end gap-3"
             @submit.prevent="applyFilters"
         >
@@ -369,7 +375,7 @@ const canWrite = () => allowed('products.write');
                 id="q"
                 name="q"
                 type="search"
-                label="Cerca SKU o valore"
+                :label="tr('Find SKU or value')"
                 maxlength="120"
             />
             <ModelInput
@@ -377,7 +383,7 @@ const canWrite = () => allowed('products.write');
                 id="variant-sku"
                 name="sku"
                 type="search"
-                label="Cerca SKU"
+                :label="tr('Search SKU')"
                 maxlength="120"
             />
             <ModelInput
@@ -385,24 +391,30 @@ const canWrite = () => allowed('products.write');
                 id="combination"
                 name="combination"
                 type="search"
-                label="Cerca combinazione"
+                :label="tr('Search combination')"
                 maxlength="120"
             />
-            <FormSelect id="status" v-model="filters.status" name="status" label="Stato" :options="statusOptions" />
+            <FormSelect
+                id="status"
+                v-model="filters.status"
+                name="status"
+                :label="tr('Status')"
+                :options="statusOptions"
+            />
             <FormSelect
                 id="per-page"
                 name="per_page"
-                label="Varianti per pagina"
+                :label="tr('Variants per page')"
                 :model-value="String(filters.per_page)"
                 :options="pageSizes.map((size) => ({ value: String(size), label: String(size) }))"
                 @update:model-value="filters.per_page = Number($event)"
             />
-            <Button type="submit">Filtra</Button>
+            <Button type="submit">{{ tr('Filter') }}</Button>
             <Link
                 v-if="filters.sku || filters.combination || filters.status || filters.q"
                 :href="path"
                 class="text-sm font-semibold text-mare-800 hover:underline"
-                >Azzera filtri</Link
+                >{{ tr('Clear filters') }}</Link
             >
         </form>
         <DataTable
@@ -410,7 +422,7 @@ const canWrite = () => allowed('products.write');
             :rows="variants.data"
             row-key="id"
             caption="Varianti del prodotto"
-            empty="Nessuna variante da mostrare."
+            :empty="tr('No variant to show.')"
         >
             <template #cell-image_key="{ row }">
                 <img
@@ -424,9 +436,11 @@ const canWrite = () => allowed('products.write');
             </template>
             <template #cell-value_ids="{ row }"><span class="font-medium">{{ label(row) }}</span></template>
             <template #cell-price_cents="{ row }">{{ money(row.price_cents) }}</template>
-            <template #cell-stock="{ row }">{{ product.manage_stock ? row.stock : 'Non gestita' }}</template>
+            <template #cell-stock="{ row }">{{ product.manage_stock ? row.stock : tr('Not managed') }}</template>
             <template #cell-active="{ row }">
-                <Badge :variant="row.active ? 'cielo' : 'sabbia'">{{ row.active ? 'Attiva' : 'Disattivata' }}</Badge>
+                <Badge :variant="row.active ? 'cielo' : 'sabbia'">{{
+                    row.active ? tr('Enable') : tr('Disabled')
+                }}</Badge>
             </template>
             <template #actions="{ row }">
                 <Button
@@ -435,18 +449,18 @@ const canWrite = () => allowed('products.write');
                     variant="secondary"
                     :aria-label="'Modifica variante ' + row.sku"
                     @click="open(row)"
-                    >Modifica</Button
+                    >{{ tr('Edit') }}</Button
                 >
                 <Link
                     v-else
                     :href="withFilters(path + '/' + row.id)"
-                    :aria-label="(canWrite() ? 'Modifica variante ' : 'Apri variante ') + row.sku"
+                    :aria-label="(canWrite() ? tr('Modify variant ') : tr('Open variant ')) + row.sku"
                     class="text-sm font-semibold text-mare-800 hover:underline"
                 >
-                    {{ canWrite() ? 'Modifica' : 'Apri' }}
+                    {{ canWrite() ? tr('Edit') : tr('Open') }}
                 </Link>
             </template>
         </DataTable>
-        <CatalogPager :page="variants" label="Paginazione varianti" />
+        <CatalogPager :page="variants" :label="tr('Page variants')" />
     </template>
 </template>

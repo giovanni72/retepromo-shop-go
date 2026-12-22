@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { minorMoney } from '../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ dates: string[]; values: string[]; currency: string; monthly: boolean }>();
 const activeIndex = ref<number>();
 const integer = new Intl.NumberFormat('it-IT');
@@ -14,7 +18,9 @@ const dateLabel = (value: string) =>
         : shortDate.format(new Date(value + 'T00:00:00Z'));
 const valueLabel = (value: bigint) =>
     props.currency ? minorMoney(value.toString(), props.currency) : integer.format(value);
-const chartTitle = computed(() => (props.currency ? `Importo degli ordini · ${props.currency}` : 'Numero di ordini'));
+const chartTitle = computed(() =>
+    props.currency ? `Importo degli ordini · ${props.currency}` : tr('Number of orders'),
+);
 const plot = ref<HTMLElement>();
 const plotWidth = ref(0);
 const width = computed(() => plotWidth.value || 900);
@@ -156,7 +162,7 @@ function track(event: PointerEvent) {
             <summary
                 class="w-fit cursor-pointer font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-                Tabella dati{{ currency ? ` · ${currency}` : '' }}
+                {{ tr('Data table') }}{{ currency ? ` · ${currency}` : '' }}
             </summary>
             <table class="mt-2 w-full text-left tabular-nums">
                 <caption class="sr-only">
@@ -164,8 +170,8 @@ function track(event: PointerEvent) {
                 </caption>
                 <thead class="border-b border-zinc-200">
                     <tr>
-                        <th scope="col" class="py-2">{{ monthly ? 'Mese' : 'Giorno' }}</th>
-                        <th scope="col" class="py-2 text-right">Valore</th>
+                        <th scope="col" class="py-2">{{ monthly ? tr('Month') : tr('Day') }}</th>
+                        <th scope="col" class="py-2 text-right">{{ tr('Value') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-zinc-100">

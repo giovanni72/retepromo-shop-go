@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import Card from '../Card.vue';
@@ -7,6 +10,7 @@ import FormFile from '../FormFile.vue';
 import FormSelect from '../FormSelect.vue';
 import FormCheckbox from '../FormCheckbox.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 export type OrderDocument = {
     id: number;
     filename: string;
@@ -53,7 +57,7 @@ function send() {
         class="print:hidden"
     >
         <div class="grid gap-4">
-            <p v-if="!files?.length" class="text-sm text-zinc-600">Nessun documento allegato.</p>
+            <p v-if="!files?.length" class="text-sm text-zinc-600">{{ tr('No attached document.') }}</p>
             <div
                 v-for="doc in files"
                 :key="doc.id"
@@ -66,45 +70,45 @@ function send() {
                     }}</a>
                     <span v-if="admin" class="text-xs text-zinc-600"
                         >Rev. {{ doc.revision }} · {{ doc.author }} ·
-                        {{ doc.shared && revision === doc.revision ? 'Visibile al cliente' : 'Interno' }}</span
+                        {{ doc.shared && revision === doc.revision ? tr('Visible to customer') : tr('Internal') }}</span
                     >
                 </div>
                 <template v-if="writable">
                     <div v-if="selected === doc.id" class="flex flex-wrap items-center gap-2">
-                        <span class="text-sm">Eliminare il file?</span>
-                        <Button variant="secondary" :disabled="remove.processing" @click="selected = undefined"
-                            >Annulla</Button
-                        >
+                        <span class="text-sm">{{ tr('Delete the file?') }}</span>
+                        <Button variant="secondary" :disabled="remove.processing" @click="selected = undefined">{{
+                            tr('Cancel')
+                        }}</Button>
                         <Button
                             :disabled="remove.processing"
                             @click="remove.delete(endpoint + '/' + doc.id, { preserveScroll: true })"
-                            >Elimina</Button
+                            >{{ tr('Delete') }}</Button
                         >
                     </div>
-                    <Button v-else variant="secondary" @click="selected = doc.id">Rimuovi</Button>
+                    <Button v-else variant="secondary" @click="selected = doc.id">{{ tr('Remove') }}</Button>
                 </template>
             </div>
             <form v-if="writable" class="grid gap-3" @submit.prevent="send">
                 <FormSelect
                     id="order-document-kind"
                     v-model="upload.kind"
-                    label="Tipo di documento"
+                    :label="tr('Type of document')"
                     :options="Object.entries(labels).map(([value, label]) => ({ value, label }))"
                 />
                 <FormFile
                     :key="picker"
                     v-model="upload.file"
-                    label="Documento PDF (massimo 10 MB)"
+                    :label="tr('PDF document (maximum 10 MB)')"
                     accept=".pdf,application/pdf"
                     required
                 />
                 <label class="flex items-center gap-2 text-sm"
-                    ><FormCheckbox v-model="upload.shared" /> Mostra al cliente per la revisione corrente</label
+                    ><FormCheckbox v-model="upload.shared" /> {{ tr('Show to customer for current review') }}</label
                 >
                 <p v-if="upload.errors.file" class="text-sm text-red-700" role="alert">{{ upload.errors.file }}</p>
-                <Button class="justify-self-start" type="submit" :disabled="upload.processing || !upload.file"
-                    >Allega documento</Button
-                >
+                <Button class="justify-self-start" type="submit" :disabled="upload.processing || !upload.file">{{
+                    tr('Attachment document')
+                }}</Button>
             </form>
         </div>
     </Card>

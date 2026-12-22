@@ -59,11 +59,24 @@ def check_handlers(messages):
                     raise ValueError(f"{path}: traduzione assente: {key}")
 
 
+def check_ui(source):
+    for path in sorted(source.glob("*.json")):
+        messages = json.loads(path.read_text(encoding="utf8"), object_pairs_hook=unique)
+        for key, entry in messages.items():
+            if isinstance(entry, str):
+                entry = {"it": entry, "en": key}
+            if not isinstance(entry, dict) or set(entry) != {"it", "en"} or not all(
+                isinstance(value, str) and value.strip() for value in entry.values()
+            ) or placeholders(entry["it"]) != placeholders(entry["en"]):
+                raise ValueError(f"{path}: testo o parametri non validi: {key}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     messages = catalogs(ROOT / "resources/translations")
+    check_ui(ROOT / "resources/translations/ui")
     check_handlers(messages["it"])
     for locale, data in messages.items():
         target = ROOT / "lang" / f"{locale}.json"

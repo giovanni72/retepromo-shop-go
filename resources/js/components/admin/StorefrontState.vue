@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import type { Store } from '../../composables/shopProvisioning';
 import { logLine } from '../../composables/shopConsole';
 import Button from '../Button.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store: Store }>();
 const emit = defineEmits<{ changed: [Store['storefront']] }>();
 const labels = { '': 'Aperta', maintenance: 'In manutenzione', suspended: 'Sospesa' };
@@ -27,7 +32,7 @@ async function save() {
         logLine('ok', domain + ': vetrina ' + labels[result.storefront].toLowerCase());
         emit('changed', result.storefront);
     } catch (e) {
-        error.value = e instanceof Error ? e.message : 'Operazione non riuscita.';
+        error.value = e instanceof Error ? e.message : tr('The operation failed.');
         logLine('error', props.store.domain + ': ' + error.value);
     } finally {
         password.value = '';
@@ -38,22 +43,26 @@ async function save() {
 <template>
     <div class="grid gap-3">
         <p class="font-medium" :class="store.storefront ? 'text-amber-800' : 'text-zinc-900'">
-            Vetrina · {{ labels[store.storefront] }}
+            {{ tr('Storefront ·') }} {{ labels[store.storefront] }}
         </p>
         <form class="grid gap-3" @submit.prevent="save">
             <p>
-                Durante la sospensione o la manutenzione la vetrina blocca le nuove richieste. Pannello, code e
-                notifiche Stripe e PayPal restano operativi.
+                {{
+                    tr(
+                        'When suspended or maintained, the window will block new requests. Panel, queues and Stripe and PayPal notifications remain operational.',
+                    )
+                }}
             </p>
             <fieldset class="flex flex-wrap items-end gap-3" :disabled="busy">
                 <label
-                    >Stato di {{ store.domain
+                    >{{ tr('State of') }} {{ store.domain
                     }}<select v-model="next" class="form-field">
                         <option v-for="(label, id) in labels" :key="id" :value="id">{{ label }}</option>
                     </select></label
                 >
                 <label
-                    >Password centrale<input
+                    >{{ tr('Central admin password')
+                    }}<input
                         v-model="password"
                         class="form-field"
                         type="password"
@@ -61,7 +70,11 @@ async function save() {
                         required
                 /></label>
                 <Button type="submit" :disabled="next === store.storefront">{{
-                    next === 'suspended' ? 'Sospendi' : next === 'maintenance' ? 'Avvia manutenzione' : 'Riattiva'
+                    next === 'suspended'
+                        ? tr('Suspend')
+                        : next === 'maintenance'
+                          ? tr('Start maintenance')
+                          : tr('Reactivate')
                 }}</Button>
             </fieldset>
             <p v-if="error" role="alert">{{ error }}</p>

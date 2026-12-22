@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -133,34 +134,33 @@ func (f *directoryFilters) validate(ctx context.Context, savedSize string) valid
 		}
 	}
 	f.Search, f.Name, f.Email = strings.TrimSpace(f.Search), strings.TrimSpace(f.Name), strings.TrimSpace(f.Email)
-	text := func(it, en string) string { return adminaccess.Text(ctx, it, en) }
 	if f.Group != "" {
 		id, err := strconv.ParseInt(f.Group, 10, 64)
 		if err != nil || id < 1 {
-			issues.Add("group", text("Scegli un gruppo cliente valido.", "Choose a valid customer group."))
+			issues.Add("group", lang.Get(ctx, "Choose a valid customer group."))
 		} else {
 			f.groupID = id
 		}
 	}
 	if f.Kind != "" && f.Kind != "private" && f.Kind != "business" {
-		issues.Add("kind", text("Scegli Privato o Azienda.", "Choose Individual or Business."))
+		issues.Add("kind", lang.Get(ctx, "Choose Individual or Business."))
 	}
 	if f.State != "" && f.State != "active" && f.State != "inactive" {
-		issues.Add("state", text("Scegli uno stato cliente valido.", "Choose a valid customer status."))
+		issues.Add("state", lang.Get(ctx, "Choose a valid customer status."))
 	}
 	switch f.Sort {
 	case "", "name":
 		f.Sort = "name"
 	case "email", "group", "kind", "state":
 	default:
-		issues.Add("sort", text("Scegli una colonna valida per l’ordinamento.", "Choose a valid sort column."))
+		issues.Add("sort", lang.Get(ctx, "Choose a valid sort column."))
 		f.Sort = "name"
 	}
 	if f.Direction == "" {
 		f.Direction = "asc"
 	}
 	if f.Direction != "asc" && f.Direction != "desc" {
-		issues.Add("dir", text("Scegli un verso di ordinamento valido.", "Choose a valid sort direction."))
+		issues.Add("dir", lang.Get(ctx, "Choose a valid sort direction."))
 		f.Direction = "asc"
 	}
 	f.pageSize, _ = strconv.Atoi(savedSize)
@@ -170,7 +170,7 @@ func (f *directoryFilters) validate(ctx context.Context, savedSize string) valid
 	if f.PerPage != "" {
 		size, err := strconv.Atoi(f.PerPage)
 		if err != nil || !slices.Contains(directoryPageSizes, size) {
-			issues.Add("per_page", text("Scegli un numero di clienti per pagina disponibile.", "Choose an available number of customers per page."))
+			issues.Add("per_page", lang.Get(ctx, "Choose an available number of customers per page."))
 		} else {
 			f.pageSize = size
 		}

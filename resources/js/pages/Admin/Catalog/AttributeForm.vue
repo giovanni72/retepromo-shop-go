@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import PageNotices from '../../../components/PageNotices.vue';
@@ -12,6 +15,7 @@ import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     kind: 'groups' | 'items' | 'product';
     entryID: number;
@@ -38,17 +42,17 @@ const onProduct = props.kind === 'product';
 const isGroup = props.kind === 'groups';
 const title = onProduct
     ? props.entryID
-        ? 'Valore attributo'
-        : 'Assegna attributo'
+        ? tr('Value attribute')
+        : tr('Assign attribute')
     : props.entryID
       ? props.savedName
       : isGroup
-        ? 'Nuovo gruppo di attributi'
-        : 'Nuovo attributo';
+        ? tr('New group of attributes')
+        : tr('New attribute');
 const choiceField = onProduct ? 'attribute_id' : 'group_id';
 const choice = ref(String(props.entry[choiceField] || ''));
 const choices = computed(() => [
-    { value: '', label: onProduct ? 'Scegli un attributo' : 'Scegli un gruppo' },
+    { value: '', label: onProduct ? tr('Choose an attribute') : tr('Choose a group') },
     ...(props.choices ?? []).map(({ id, name }) => ({ value: String(id), label: name })),
 ]);
 const noChoices = computed(() => !isGroup && !props.entryID && !props.choices?.length);
@@ -69,15 +73,15 @@ const error = (field: string) => props.issues?.[field]?.[0];
             <p>
                 {{
                     onProduct
-                        ? 'Nessun altro attributo assegnabile a questo prodotto.'
-                        : 'Crea un gruppo prima di aggiungere attributi.'
+                        ? tr('No other attribute assigned to this product.')
+                        : tr('Create a group before adding attributes.')
                 }}
             </p>
             <Link
                 :href="onProduct ? '/admin/catalog/attributes' : '/admin/catalog/attribute-groups'"
                 class="w-fit font-semibold text-mare-800 hover:underline"
             >
-                {{ onProduct ? 'Gestisci attributi' : 'Gestisci gruppi' }}
+                {{ onProduct ? tr('Manage attributes') : tr('Manage groups') }}
             </Link>
         </div>
         <form :action="editorURL" method="post" class="grid gap-4">
@@ -90,7 +94,7 @@ const error = (field: string) => props.issues?.[field]?.[0];
                         id="attribute-choice"
                         v-model="choice"
                         :name="choiceField"
-                        :label="onProduct ? 'Attributo' : 'Gruppo'"
+                        :label="onProduct ? tr('Attribute') : tr('Group')"
                         :options="choices"
                         :error="error(choiceField)"
                         :disabled="onProduct && !!entryID"
@@ -100,7 +104,7 @@ const error = (field: string) => props.issues?.[field]?.[0];
                 <FormInput
                     id="attribute-name"
                     :name="onProduct ? 'value' : 'name'"
-                    :label="onProduct ? 'Valore' : 'Nome'"
+                    :label="onProduct ? tr('Value') : tr('Name')"
                     :value="onProduct ? entry.value : entry.name"
                     :maxlength="onProduct ? 500 : 120"
                     :error="error(onProduct ? 'value' : 'name')"
@@ -109,7 +113,7 @@ const error = (field: string) => props.issues?.[field]?.[0];
                 <FormInput
                     id="attribute-name-en"
                     :name="onProduct ? 'value_en' : 'name_en'"
-                    :label="onProduct ? 'Valore in inglese' : 'Nome in inglese'"
+                    :label="onProduct ? tr('Value in English') : tr('Name in English')"
                     :value="onProduct ? entry.value_en : entry.name_en"
                     :maxlength="onProduct ? 500 : 120"
                     :error="error(onProduct ? 'value_en' : 'name_en')"
@@ -117,7 +121,7 @@ const error = (field: string) => props.issues?.[field]?.[0];
                 <FormInput
                     id="attribute-position"
                     name="sort_order"
-                    label="Posizione"
+                    :label="tr('Position')"
                     type="number"
                     min="0"
                     max="999999"
@@ -134,28 +138,28 @@ const error = (field: string) => props.issues?.[field]?.[0];
             >
                 {{
                     entryID
-                        ? 'Salva modifiche'
+                        ? tr('Save changes')
                         : onProduct
-                          ? 'Assegna attributo'
+                          ? tr('Assign attribute')
                           : isGroup
-                            ? 'Crea gruppo'
-                            : 'Crea attributo'
+                            ? tr('Create group')
+                            : tr('Create attribute')
                 }}
             </Button>
         </form>
     </Card>
-    <Card v-if="entryID && canWrite" title="Eliminazione" icon="trash" tone="danger">
+    <Card v-if="entryID && canWrite" :title="tr('Removal')" icon="trash" tone="danger">
         <form :action="editorURL" method="post" class="grid gap-3">
             <input type="hidden" name="_method" value="DELETE" />
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="revision" :value="entry.revision ?? ''" />
             <label class="flex items-center gap-2 text-sm">
                 <FormCheckbox name="confirm" value="true" required />
-                {{ onProduct ? 'Confermo la rimozione dal prodotto' : 'Confermo l’eliminazione' }}
+                {{ onProduct ? tr('I confirm removal from the product') : tr('I confirm the elimination') }}
             </label>
             <Alert v-if="error('confirm')" tone="error">{{ error('confirm') }}</Alert>
             <Button class="justify-self-start" variant="danger" type="submit" :disabled="!!error('revision')">
-                {{ onProduct ? 'Rimuovi dal prodotto' : isGroup ? 'Elimina gruppo' : 'Elimina attributo' }}
+                {{ onProduct ? tr('Remove from product') : isGroup ? tr('Delete group') : tr('Delete attribute') }}
             </Button>
         </form>
     </Card>

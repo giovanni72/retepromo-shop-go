@@ -7,6 +7,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 )
 
@@ -31,7 +32,7 @@ func (Transfers) Store(r *web.Request) *web.Response {
 	}
 	n := services.From(r).Network
 	if n == nil || n.ScheduleMove(r, shops.Move{Cancelled: input.Cancel, Domain: input.Domain, Source: input.Source, Target: input.Target, ID: input.ID, Actor: user.ID}) != nil {
-		return web.Invalid("domain", "Verifica nodo, certificato, dominio e operazioni in corso.")
+		return web.Invalid("domain", lang.Get(r, "Check node, certificate, domain and ongoing operations."))
 	}
 	return web.JSON(true).WithStatus(202)
 }
@@ -52,7 +53,7 @@ func (PlacementChecks) Store(r *web.Request) *web.Response {
 	}
 	n := services.From(r).Network
 	if n == nil || n.ReconcilePlacement(r, input.Domain, user.ID) != nil {
-		return web.Invalid("domain", "Verifica non completata. Controlla dominio, assegnazione, disponibilità dei nodi e trasferimenti in corso.")
+		return web.Invalid("domain", lang.Get(r, "Check not completed. Check domain, assignment, availability of nodes and current transfers."))
 	}
 	return web.JSON(true)
 }
@@ -69,7 +70,7 @@ func (Nodes) Update(r *web.Request) *web.Response {
 	}
 	n := services.From(r).Network
 	if n == nil || n.SetNode(r, input.ID, input.Status, input.Cents) != nil {
-		return web.Invalid("id", "Verifica stato, nodo e canone.")
+		return web.Invalid("id", lang.Get(r, "Check status, node and canon."))
 	}
 	n.Record(input.ID, models.CurrentUser(r).ID, "Impostazioni nodo", input.Status)
 	return web.JSON(true)
@@ -96,7 +97,7 @@ func (NodeUpdates) Store(r *web.Request) *web.Response {
 	}
 	p, e := n.NodeUpdate(r, input.ID, input.Approval)
 	if e != nil {
-		return web.Invalid("id", "Verifica configurazione aggiornamenti del VPS e trasferimenti in corso.")
+		return web.Invalid("id", lang.Get(r, "Check VPS update configuration and current transfers."))
 	}
 	if input.Approval != nil {
 		n.Record(input.ID, user.ID, "Aggiornamento richiesto", input.Approval.Version)
@@ -115,7 +116,7 @@ func (Archives) Index(r *web.Request) *web.Response {
 	}
 	rows, e := services.From(r).Network.Archives(r, input.Node)
 	if e != nil {
-		return web.Invalid("node", "Inventario delle copie non disponibile.")
+		return web.Invalid("node", lang.Get(r, "Inventory of copies not available."))
 	}
 	return web.JSON(rows)
 }
@@ -135,7 +136,7 @@ func (Archives) Destroy(r *web.Request) *web.Response {
 		return web.Fail(e)
 	}
 	if input.Domain == "" || input.Domain != input.Confirmation || services.From(r).Network.PurgeArchive(r, input.Node, input.Domain, input.Resource, user.ID) != nil {
-		return web.Invalid("confirmation", "Verifica dominio, scadenza, copia attiva e stato dei trasferimenti.")
+		return web.Invalid("confirmation", lang.Get(r, "Domain verification, expiry, active copy and status of transfers."))
 	}
 	return web.JSON(true)
 }
@@ -152,7 +153,7 @@ func (Samples) Index(r *web.Request) *web.Response {
 	}
 	rows, e := services.From(r).Network.Samples(r, input.Node, input.Hours)
 	if e != nil {
-		return web.Invalid("node", "Storico risorse non disponibile.")
+		return web.Invalid("node", lang.Get(r, "Historic resources not available."))
 	}
 	return web.JSON(rows)
 }
@@ -162,7 +163,7 @@ type Recommendations struct{}
 func (Recommendations) Index(r *web.Request) *web.Response {
 	proposal, err := services.From(r).Network.Suggest(r)
 	if err != nil {
-		return web.Invalid("node", "Proposta di trasferimento non disponibile.")
+		return web.Invalid("node", lang.Get(r, "Transfer proposal not available."))
 	}
 	return web.JSON(map[string]any{"proposal": proposal})
 }
@@ -211,7 +212,7 @@ func (RemoteOperations) Store(r *web.Request) *web.Response {
 	}
 	result, e := svc.Network.Administer(r, a, user.ID)
 	if e != nil {
-		return web.Invalid("domain", "Operazione non confermata. Controlla assegnazione, stato, parametri e storico prima di riprovare.")
+		return web.Invalid("domain", lang.Get(r, "Unconfirmed operation. Check assignment, status, parameters and history before retrying."))
 	}
 	return web.JSON(result).WithHeader("Cache-Control", "no-store")
 }

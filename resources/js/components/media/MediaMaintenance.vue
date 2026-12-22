@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../Alert.vue';
 import FormCheckbox from '../FormCheckbox.vue';
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
@@ -8,16 +11,17 @@ import FormSelect from '../FormSelect.vue';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import { mediaRequest, type MediaMaintenanceRun } from '../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ trash: boolean; libraryPath: string }>();
 const emit = defineEmits<{ completed: [] }>();
 const selectID = useId();
 const endpoint = `${props.libraryPath}/maintenance`;
 const { t } = useAdminLanguage();
 const operations = computed(() => ({
-    purge: t('Svuota cestino', 'Empty trash'),
-    repair: t('Ripara le copie mancanti o danneggiate', 'Repair missing or damaged copies'),
-    rebuild: t('Rigenera tutte le copie', 'Regenerate all copies'),
-    clear: t('Svuota e ricrea la cache', 'Clear and rebuild the cache'),
+    purge: tr('Empty trash'),
+    repair: tr('Repair missing or damaged copies [2]'),
+    rebuild: tr('Regenerate all copies'),
+    clear: tr('Clear and rebuild the cache'),
 }));
 const cacheModes = computed(() =>
     (['repair', 'rebuild', 'clear'] as const).map((value) => ({
@@ -55,10 +59,7 @@ async function refresh(first = false) {
         }
     } catch (cause) {
         if (!current.signal.aborted) {
-            error.value =
-                cause instanceof Error
-                    ? cause.message
-                    : t('Stato della manutenzione non disponibile.', 'Maintenance status is unavailable.');
+            error.value = cause instanceof Error ? cause.message : tr('Maintenance status is unavailable.');
         }
     } finally {
         if (!current.signal.aborted && first) busy.value = false;
@@ -86,7 +87,7 @@ async function start() {
         confirm.value = false;
     } catch (cause) {
         if (current.signal.aborted) return;
-        error.value = cause instanceof Error ? cause.message : t('Operazione non riuscita.', 'The operation failed.');
+        error.value = cause instanceof Error ? cause.message : tr('The operation failed.');
         await refresh(true);
     } finally {
         if (!current.signal.aborted) {
@@ -106,13 +107,12 @@ onBeforeUnmount(() => {
 <template>
     <details class="rounded-xl border border-sabbia-700/30 bg-white px-4 py-3">
         <summary class="cursor-pointer font-semibold text-sabbia-900">
-            {{ trash ? operations.purge : t('Manutenzione immagini', 'Image maintenance') }}
+            {{ trash ? operations.purge : tr('Image maintenance') }}
         </summary>
         <form class="mt-4 grid max-w-2xl gap-3" @submit.prevent="start">
             <p v-if="trash" class="text-sm text-sabbia-800">
                 {{
-                    t(
-                        'Elimina definitivamente i file già nel cestino in tutte le cartelle, anche fuori dai filtri. I file assegnati vengono conservati.',
+                    tr(
                         'Permanently deletes files already in the trash across all folders, regardless of filters. Files in use are kept.',
                     )
                 }}
@@ -120,8 +120,7 @@ onBeforeUnmount(() => {
             <template v-else>
                 <p class="text-sm text-sabbia-800">
                     {{
-                        t(
-                            'Gestisci miniature e copie responsive della libreria. Le immagini originali e le assegnazioni restano disponibili.',
+                        tr(
                             'Manage thumbnails and responsive copies. Original images and their assignments remain available.',
                         )
                     }}
@@ -129,18 +128,14 @@ onBeforeUnmount(() => {
                 <FormSelect
                     :id="selectID"
                     v-model="mode"
-                    :label="t('Operazione', 'Operation')"
+                    :label="tr('Operation')"
                     :options="cacheModes"
                     :disabled="busy || active"
                 />
             </template>
             <label class="flex items-center gap-2 text-sm text-sabbia-900">
                 <FormCheckbox v-model="confirm" :disabled="busy || active" />
-                {{
-                    trash
-                        ? t('Confermo l’eliminazione definitiva', 'Confirm permanent deletion')
-                        : t('Confermo la manutenzione', 'Confirm maintenance')
-                }}
+                {{ trash ? tr('Confirm permanent deletion') : tr('Confirm maintenance') }}
             </label>
             <Button
                 type="submit"
@@ -148,15 +143,15 @@ onBeforeUnmount(() => {
                 :disabled="busy || active || !confirm"
                 class="justify-self-start\"
             >
-                {{ trash ? operations.purge : t('Avvia manutenzione', 'Start maintenance') }}
+                {{ trash ? operations.purge : tr('Start maintenance') }}
             </Button>
         </form>
     </details>
     <p v-if="run" role="status" class="text-sm text-sabbia-800">
         <strong>{{ operations[run.kind] }}</strong>
-        <span v-if="run.state === 'queued'"> · {{ t('In coda.', 'Queued.') }}</span>
+        <span v-if="run.state === 'queued'"> · {{ tr('Queued.') }}</span>
         <span v-else>
-            · {{ run.state === 'running' ? t('In corso', 'In progress') : t('Conclusa', 'Completed') }} ·
+            · {{ run.state === 'running' ? tr('In progress') : tr('Completed [2]') }} ·
             {{
                 t(
                     `${run.changed} elaborati, ${run.skipped} saltati, ${run.failed} con errori.`,

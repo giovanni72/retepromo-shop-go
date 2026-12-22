@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -122,7 +123,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Revision == nil {
-		return web.Invalid("review", "Riapri la bozza prima di salvarla.")
+		return web.Invalid("review", lang.Get(r, "Reopen the draft before you save it."))
 	}
 	details := input.Details.DraftDetails
 	details.Customer = input.Details.Customer.Value()
@@ -144,7 +145,7 @@ func Update(r *web.Request) *web.Response {
 		args = append(args, "section", section)
 	}
 	if !input.Review {
-		inertia.Flash(r, "toast", "Bozza salvata.")
+		inertia.Flash(r, "toast", lang.Get(r, "Draft saved."))
 	}
 	return web.RedirectRoute("orders.drafts.edit", args...)
 }
@@ -176,14 +177,14 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !input.Confirm || input.Revision == nil {
-		return web.Invalid("review", "Conferma l’eliminazione della bozza.")
+		return web.Invalid("review", lang.Get(r, "Confirm deletion of the draft."))
 	}
 	deleted, err := checkout.AdminDrafts.WhereEq("id", id).WhereEq("revision", *input.Revision).WhereNull("published_order_id").Delete(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if deleted != 1 {
-		return web.Invalid("review", "La bozza è cambiata. Riaprila per continuare.")
+		return web.Invalid("review", lang.Get(r, "The draft has changed. Reopen it to continue."))
 	}
 	return web.RedirectRoute("orders.drafts")
 }
@@ -231,19 +232,19 @@ func Publish(r *web.Request) *web.Response {
 	var invalid validation.Errors
 	catalog.CheckText(&invalid, "reason", input.Reason, 1000, true, true)
 	if !input.Confirm {
-		invalid.Add("confirm", "Conferma il preventivo e l’aggiornamento della giacenza.")
+		invalid.Add("confirm", lang.Get(r, "Confirm the quote and stock update."))
 	}
 	if len(invalid) > 0 {
 		return web.InvalidErrors(invalid)
 	}
 	review, err := crypt.Decrypt[checkout.AdminReview](r, input.Token)
 	if err != nil || review.DraftID != id || review.AdminID != models.CurrentUser(r).ID {
-		return web.Invalid("review", "Riapri il preventivo prima di confermare.")
+		return web.Invalid("review", lang.Get(r, "Reopen the quote before confirming."))
 	}
 	orderID, err := checkout.PublishAdminDraft(r, review, input.Reason, input.Email)
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Ordine confermato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Order confirmed."))
 	return web.RedirectRoute("orders.show", "order", orderID)
 }

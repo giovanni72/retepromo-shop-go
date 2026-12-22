@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/adminaccess"
@@ -109,7 +110,7 @@ func Update(r *web.Request) *web.Response {
 func checkDestination(ctx context.Context, id, parent int64) error {
 	if _, err := media.LibraryFolders(ctx).SharedLock().Find[media.Folder](ctx, parent); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return catalog.Invalid("parent_id", adminaccess.Text(ctx, "Seleziona una cartella esistente.", "Choose an existing folder."))
+			return catalog.Invalid("parent_id", lang.Get(ctx, "Choose an existing folder."))
 		}
 		return err
 	}
@@ -122,7 +123,7 @@ func checkDestination(ctx context.Context, id, parent int64) error {
 		return err
 	}
 	if cycle {
-		return catalog.Invalid("parent_id", adminaccess.Text(ctx, "Scegli una cartella esterna a quella che stai spostando.", "Choose a folder outside the one you are moving."))
+		return catalog.Invalid("parent_id", lang.Get(ctx, "Choose a folder outside the one you are moving."))
 	}
 	return nil
 }
@@ -154,7 +155,7 @@ func Destroy(r *web.Request) *web.Response {
 			return err
 		}
 		if children || files {
-			return catalog.Invalid("folder", adminaccess.Text(ctx, "Puoi eliminare solo una cartella vuota. Controlla anche il cestino.", "You can only delete an empty folder. Check the trash as well."))
+			return catalog.Invalid("folder", lang.Get(ctx, "You can only delete an empty folder. Check the trash as well."))
 		}
 		_, err = folders.WhereEq("id", id).Delete(ctx)
 		return err
@@ -168,13 +169,13 @@ func Destroy(r *web.Request) *web.Response {
 func validateName(ctx context.Context, name string) error {
 	switch {
 	case name == "":
-		return catalog.Invalid("name", adminaccess.Text(ctx, "Compila questo campo.", "Fill in this field."))
+		return catalog.Invalid("name", lang.Get(ctx, "Fill in this field."))
 	case utf8.RuneCountInString(name) > 120:
-		return catalog.Invalid("name", adminaccess.Text(ctx, "Usa al massimo 120 caratteri.", "Use up to 120 characters."))
+		return catalog.Invalid("name", lang.Get(ctx, "Use up to 120 characters."))
 	case strings.ContainsFunc(name, unicode.IsControl):
-		return catalog.Invalid("name", adminaccess.Text(ctx, "Rimuovi i caratteri non validi.", "Remove invalid characters."))
+		return catalog.Invalid("name", lang.Get(ctx, "Remove invalid characters."))
 	case strings.ContainsAny(name, "/\\") || name == "." || name == "..":
-		return catalog.Invalid("name", adminaccess.Text(ctx, "Inserisci un nome di cartella valido.", "Enter a valid folder name."))
+		return catalog.Invalid("name", lang.Get(ctx, "Enter a valid folder name."))
 	}
 	return nil
 }
@@ -182,9 +183,9 @@ func validateName(ctx context.Context, name string) error {
 func folderError(r *web.Request, err error) *web.Response {
 	switch catalog.Constraint(err) {
 	case "media_folders_sibling_name":
-		return web.Invalid("name", adminaccess.Text(r, "Esiste già una cartella con questo nome.", "A folder with this name already exists."))
+		return web.Invalid("name", lang.Get(r, "A folder with this name already exists."))
 	case "media_folders_parent_id_foreign", "media_folders_parent_id_fkey":
-		return web.Invalid("parent_id", adminaccess.Text(r, "Seleziona una cartella esistente.", "Choose an existing folder."))
+		return web.Invalid("parent_id", lang.Get(r, "Choose an existing folder."))
 	}
 	return web.Fail(err)
 }

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../Alert.vue';
 import { useMediaFolders } from '../../composables/mediaFolders';
 import FormCheckbox from '../FormCheckbox.vue';
@@ -27,6 +30,7 @@ import {
     type MediaUsage,
 } from '../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     selectionLimit?: number;
     excluded?: string[];
@@ -78,30 +82,30 @@ const picker = computed(() => props.selectionLimit !== undefined);
 const { currentFolder, crumbs, folderOptions, parentOptions } = useMediaFolders(folders, folder, folderLabel);
 function folderLabel(item: MediaFolder) {
     if (item.parent_id !== null) return item.name;
-    return props.personal ? t('File personali', 'Personal files') : t('Libreria', 'Library');
+    return props.personal ? tr('Personal files') : tr('Library');
 }
 
 const formats = computed(() => [
-    { value: '', label: t('Tutti', 'All') },
+    { value: '', label: tr('All') },
     ...['png', 'jpeg', 'webp'].map((value) => ({ value, label: value.toUpperCase() })),
-    ...(picker.value ? [] : [{ value: 'document', label: t('Documenti', 'Documents') }]),
+    ...(picker.value ? [] : [{ value: 'document', label: tr('Documents') }]),
 ]);
 const imageFormats = 'image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp';
 const documentFormats = '.pdf,.txt,.md,.log,.csv,.tsv,.zip,.doc,.docx,.xls,.xlsx';
 const usages = computed(() => [
-    { value: '', label: t('Tutti', 'All') },
-    { value: 'used', label: t('In uso', 'In use') },
-    { value: 'unused', label: t('Non assegnate', 'Unassigned') },
+    { value: '', label: tr('All') },
+    { value: 'used', label: tr('In use') },
+    { value: 'unused', label: tr('Unassigned') },
 ]);
 const sortOptions = computed(() => [
-    { value: 'newest', label: t('Più recenti', 'Newest') },
-    { value: 'name', label: t('Nome', 'Name') },
-    { value: 'size', label: t('Peso del file', 'File size') },
-    { value: 'dimensions', label: t('Dimensioni', 'Dimensions') },
+    { value: 'newest', label: tr('Newest') },
+    { value: 'name', label: tr('Name') },
+    { value: 'size', label: tr('File size') },
+    { value: 'dimensions', label: tr('Dimensions') },
 ]);
 
 function message(cause: unknown) {
-    return cause instanceof Error ? cause.message : t('Operazione non riuscita.', 'The operation failed.');
+    return cause instanceof Error ? cause.message : tr('The operation failed.');
 }
 
 function isImage(file: MediaFile) {
@@ -234,10 +238,10 @@ function upload(event: Event) {
         if (uploaded.length) {
             notice.value = uploaded.every(isImage)
                 ? uploaded.length === 1
-                    ? t('Immagine caricata.', 'Image uploaded.')
+                    ? tr('Image uploaded.')
                     : t(`${uploaded.length} immagini caricate.`, `${uploaded.length} images uploaded.`)
                 : uploaded.length === 1
-                  ? t('File caricato.', 'File uploaded.')
+                  ? tr('File uploaded.')
                   : t(`${uploaded.length} file caricati.`, `${uploaded.length} files uploaded.`);
             page.value = 1;
             resetFilters();
@@ -309,7 +313,7 @@ function saveFolder() {
             });
         }
         folderAction.value = undefined;
-        notice.value = t('Cartella salvata.', 'Folder saved.');
+        notice.value = tr('Folder saved.');
     });
 }
 
@@ -321,7 +325,7 @@ function deleteFolder() {
         await mediaRequest(`${mediaPath}/folders/${folder.value}`, 'delete');
         folder.value = parent;
         page.value = 1;
-        notice.value = t('Cartella eliminata.', 'Folder deleted.');
+        notice.value = tr('Folder deleted.');
     });
 }
 
@@ -331,9 +335,7 @@ function saveFile() {
     void mutate(async () => {
         await mediaRequest(mediaFilePath(file.id), 'put', { name: fileName.value, folder_id: fileFolder.value });
         await show(file);
-        notice.value = isImage(file)
-            ? t('Immagine aggiornata.', 'Image updated.')
-            : t('Documento aggiornato.', 'Document updated.');
+        notice.value = isImage(file) ? tr('Image updated.') : tr('Document updated.');
     });
 }
 
@@ -350,7 +352,7 @@ function copyFile() {
         page.value = 1;
         resetFilters();
         await show(copy);
-        notice.value = t('Copia creata.', 'Copy created.');
+        notice.value = tr('Copy created.');
     });
 }
 
@@ -368,15 +370,9 @@ function changeFile(operation: 'trash' | 'restore' | 'purge') {
             );
         closeDetail();
         notice.value = {
-            trash: isImage(file)
-                ? t('Immagine spostata nel cestino.', 'Image moved to trash.')
-                : t('Documento spostato nel cestino.', 'Document moved to trash.'),
-            restore: isImage(file)
-                ? t('Immagine ripristinata.', 'Image restored.')
-                : t('Documento ripristinato.', 'Document restored.'),
-            purge: isImage(file)
-                ? t('Immagine eliminata.', 'Image deleted.')
-                : t('Documento eliminato.', 'Document deleted.'),
+            trash: isImage(file) ? tr('Image moved to trash.') : tr('Document moved to trash.'),
+            restore: isImage(file) ? tr('Image restored.') : tr('Document restored.'),
+            purge: isImage(file) ? tr('Image deleted.') : tr('Document deleted.'),
         }[operation];
     }, true);
 }
@@ -396,38 +392,32 @@ const canWrite = () => props.personal || allowed('media.write');
 <template>
     <div class="grid min-w-0 gap-4">
         <div class="flex flex-wrap items-end justify-between gap-3">
-            <div v-if="!picker" class="flex gap-2" :aria-label="t('Sezione della libreria', 'Library section')">
+            <div v-if="!picker" class="flex gap-2" :aria-label="tr('Library section')">
                 <Button
                     :variant="trash ? 'secondary' : 'primary'"
                     :aria-pressed="!trash"
                     :disabled="busy"
                     @click="browse(root, false, true)"
-                    >{{ t('Libreria', 'Library') }}</Button
+                    >{{ tr('Library') }}</Button
                 >
                 <Button
                     :variant="trash ? 'primary' : 'secondary'"
                     :aria-pressed="trash"
                     :disabled="busy"
                     @click="browse(root, true)"
-                    >{{ t('Cestino', 'Trash') }}</Button
+                    >{{ tr('Trash') }}</Button
                 >
             </div>
             <div v-if="canWrite() && !trash" class="flex flex-wrap gap-2">
                 <Button variant="secondary" icon="plus" :disabled="busy" @click="openFolderForm('create')">{{
-                    t('Nuova cartella', 'New folder')
+                    tr('New folder')
                 }}</Button>
                 <label
                     class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-mare-600 px-4 font-semibold text-white hover:bg-mare-800 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-mare-800"
                     :class="{ 'opacity-60': busy }"
                 >
                     <Icon name="plus" size="sm" />
-                    {{
-                        busy
-                            ? t('Operazione in corso…', 'Working…')
-                            : picker
-                              ? t('Carica immagini', 'Upload images')
-                              : t('Carica file', 'Upload files')
-                    }}
+                    {{ busy ? tr('Working…') : picker ? tr('Upload images') : tr('Upload files') }}
                     <input
                         type="file"
                         class="sr-only"
@@ -450,40 +440,23 @@ const canWrite = () => props.personal || allowed('media.write');
         <form
             class="grid min-w-0 grid-cols-2 items-end gap-3 rounded-xl border border-sabbia-700/30 bg-white p-3 lg:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))_auto]"
             role="search"
-            :aria-label="
-                picker ? t('Cerca immagini', 'Search images') : t('Cerca nella libreria', 'Search the library')
-            "
+            :aria-label="picker ? tr('Search images') : tr('Search the library')"
             @submit.prevent="find"
         >
             <div class="col-span-2 lg:col-span-1">
                 <FormInput
                     :id="`${uid}-search`"
-                    :label="t('Cerca per nome', 'Search by name')"
+                    :label="tr('Search by name')"
                     type="search"
                     :value="filters.q"
                     maxlength="180"
                     @input="filters.q = ($event.target as HTMLInputElement).value"
                 />
             </div>
-            <FormSelect
-                :id="`${uid}-format`"
-                v-model="filters.format"
-                :label="t('Formato', 'Format')"
-                :options="formats"
-            />
-            <FormSelect
-                :id="`${uid}-usage`"
-                v-model="filters.usage"
-                :label="t('Utilizzo', 'Usage')"
-                :options="usages"
-            />
-            <FormSelect
-                :id="`${uid}-sort`"
-                v-model="filters.sort"
-                :label="t('Ordina per', 'Sort by')"
-                :options="sortOptions"
-            />
-            <Button type="submit" :disabled="busy">{{ t('Applica filtri', 'Apply filters') }}</Button>
+            <FormSelect :id="`${uid}-format`" v-model="filters.format" :label="tr('Format')" :options="formats" />
+            <FormSelect :id="`${uid}-usage`" v-model="filters.usage" :label="tr('Usage')" :options="usages" />
+            <FormSelect :id="`${uid}-sort`" v-model="filters.sort" :label="tr('Sort by')" :options="sortOptions" />
+            <Button type="submit" :disabled="busy">{{ tr('Apply filters') }}</Button>
             <button
                 v-if="filtering || appliedFilters.sort !== defaultFilters.sort"
                 type="button"
@@ -494,7 +467,7 @@ const canWrite = () => props.personal || allowed('media.write');
                     find();
                 "
             >
-                {{ t('Azzera filtri', 'Reset filters') }}
+                {{ tr('Reset filters') }}
             </button>
         </form>
 
@@ -507,7 +480,7 @@ const canWrite = () => props.personal || allowed('media.write');
             v-if="!trash"
             class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sabbia-700/30 bg-sabbia-200/30 px-3 py-2"
         >
-            <nav class="flex flex-wrap items-center gap-2 text-sm" :aria-label="t('Percorso cartella', 'Folder path')">
+            <nav class="flex flex-wrap items-center gap-2 text-sm" :aria-label="tr('Folder path')">
                 <button
                     type="button"
                     class="font-semibold text-mare-800 hover:underline"
@@ -515,7 +488,7 @@ const canWrite = () => props.personal || allowed('media.write');
                     :disabled="busy"
                     @click="browse(root, false, true)"
                 >
-                    {{ picker ? t('Tutte le immagini', 'All images') : t('Tutti i file', 'All files') }}
+                    {{ picker ? tr('All images') : tr('All files') }}
                 </button>
                 <template v-for="item in all ? [] : crumbs" :key="item.id">
                     <span aria-hidden="true" class="text-sabbia-800">/</span>
@@ -537,7 +510,7 @@ const canWrite = () => props.personal || allowed('media.write');
                     :disabled="busy"
                     @click="openFolderForm('edit')"
                 >
-                    {{ t('Sposta o rinomina', 'Move or rename') }}
+                    {{ tr('Move or rename') }}
                 </button>
                 <button
                     type="button"
@@ -545,7 +518,7 @@ const canWrite = () => props.personal || allowed('media.write');
                     :disabled="busy"
                     @click="deleteFolder"
                 >
-                    {{ t('Elimina cartella', 'Delete folder') }}
+                    {{ tr('Delete folder') }}
                 </button>
             </div>
         </div>
@@ -553,7 +526,7 @@ const canWrite = () => props.personal || allowed('media.write');
         <form v-if="folderAction" class="flex flex-wrap items-end gap-3" @submit.prevent="saveFolder">
             <FormInput
                 :id="`${uid}-folder`"
-                :label="t('Nome cartella', 'Folder name')"
+                :label="tr('Folder name')"
                 required
                 maxlength="120"
                 :value="folderName"
@@ -562,13 +535,13 @@ const canWrite = () => props.personal || allowed('media.write');
             <FormSelect
                 v-if="folderAction === 'edit'"
                 :id="`${uid}-folder-parent`"
-                :label="t('Cartella di destinazione', 'Destination folder')"
+                :label="tr('Destination folder')"
                 :options="parentOptions"
                 :model-value="String(folderParent)"
                 @update:model-value="folderParent = Number($event)"
             />
-            <Button type="submit" :disabled="busy">{{ t('Salva cartella', 'Save folder') }}</Button>
-            <Button variant="secondary" @click="folderAction = undefined">{{ t('Annulla', 'Cancel') }}</Button>
+            <Button type="submit" :disabled="busy">{{ tr('Save folder') }}</Button>
+            <Button variant="secondary" @click="folderAction = undefined">{{ tr('Cancel') }}</Button>
         </form>
 
         <div
@@ -586,16 +559,12 @@ const canWrite = () => props.personal || allowed('media.write');
                 :label="folderLabel"
                 :active="all ? null : folder"
                 :busy="busy"
-                :all-label="picker ? t('Tutte le immagini', 'All images') : t('Tutti i file', 'All files')"
+                :all-label="picker ? tr('All images') : tr('All files')"
                 @select="browse($event ?? root, false, $event === null)"
             />
-            <section
-                class="min-w-0"
-                :aria-label="picker ? t('Immagini', 'Images') : t('File della libreria', 'Library files')"
-                :aria-busy="loading"
-            >
+            <section class="min-w-0" :aria-label="picker ? tr('Images') : tr('Library files')" :aria-busy="loading">
                 <p v-if="loading && !files" class="py-6 text-sm text-zinc-600" role="status">
-                    {{ t('Caricamento…', 'Loading…') }}
+                    {{ tr('Loading…') }}
                 </p>
                 <p
                     v-else-if="files && !files.data.length"
@@ -603,10 +572,10 @@ const canWrite = () => props.personal || allowed('media.write');
                 >
                     {{
                         trash && !filtering
-                            ? t('Il cestino è vuoto.', 'Trash is empty.')
+                            ? tr('Trash is empty.')
                             : picker
-                              ? t('Nessuna immagine trovata.', 'No images found.')
-                              : t('Nessun file trovato.', 'No files found.')
+                              ? tr('No images found.')
+                              : tr('No files found.')
                     }}
                 </p>
                 <ul v-else-if="files" class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
@@ -661,14 +630,14 @@ const canWrite = () => props.personal || allowed('media.write');
                 <nav
                     v-if="files && files.last_page > 1"
                     class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm"
-                    :aria-label="t('Pagine della libreria', 'Library pages')"
+                    :aria-label="tr('Library pages')"
                 >
                     <Button
                         variant="secondary"
                         size="sm"
                         :disabled="page === 1 || loading || busy"
                         @click="goToPage(page - 1)"
-                        >{{ t('Precedente', 'Previous') }}</Button
+                        >{{ tr('Previous') }}</Button
                     >
                     <span>{{ t(`Pagina ${page} di ${files.last_page}`, `Page ${page} of ${files.last_page}`) }}</span>
                     <Button
@@ -676,7 +645,7 @@ const canWrite = () => props.personal || allowed('media.write');
                         size="sm"
                         :disabled="page === files.last_page || loading || busy"
                         @click="goToPage(page + 1)"
-                        >{{ t('Successiva', 'Next') }}</Button
+                        >{{ tr('Next') }}</Button
                     >
                 </nav>
             </section>
@@ -685,22 +654,14 @@ const canWrite = () => props.personal || allowed('media.write');
                 v-if="detail"
                 :class="{ 'md:col-start-2 2xl:col-start-3': !trash }"
                 class="grid min-w-0 self-start gap-3 rounded-xl border border-sabbia-700/30 bg-white p-4"
-                :aria-label="
-                    isImage(detail.file)
-                        ? t('Dettaglio immagine', 'Image details')
-                        : t('Dettaglio documento', 'Document details')
-                "
+                :aria-label="isImage(detail.file) ? tr('Image details') : tr('Document details')"
             >
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-zinc-900">
-                        {{
-                            isImage(detail.file)
-                                ? t('Dettaglio immagine', 'Image details')
-                                : t('Dettaglio documento', 'Document details')
-                        }}
+                        {{ isImage(detail.file) ? tr('Image details') : tr('Document details') }}
                     </h2>
                     <Button variant="secondary" size="sm" :disabled="busy" @click="closeDetail">{{
-                        t('Chiudi', 'Close')
+                        tr('Close')
                     }}</Button>
                 </div>
                 <p class="break-all font-medium">{{ detail.file.name }}</p>
@@ -718,15 +679,15 @@ const canWrite = () => props.personal || allowed('media.write');
                         target="_blank"
                         rel="noopener"
                         class="hover:underline"
-                        >{{ t('Apri originale', 'Open original') }}</a
+                        >{{ tr('Open original') }}</a
                     >
                     <a :href="`${mediaFilePath(detail.file.id)}/download`" class="hover:underline">{{
-                        t('Scarica', 'Download')
+                        tr('Download')
                     }}</a>
                 </div>
                 <div v-if="isImage(detail.file)">
                     <Badge :variant="detail.in_use ? 'cielo' : 'sabbia'">{{
-                        detail.in_use ? t('In uso', 'In use') : t('Non assegnata', 'Unassigned')
+                        detail.in_use ? tr('In use') : tr('Unassigned [2]')
                     }}</Badge>
                     <ul v-if="detail.uses.length" class="mt-2 grid gap-1 text-sm">
                         <li v-for="(use, index) in detail.uses" :key="index">
@@ -747,11 +708,7 @@ const canWrite = () => props.personal || allowed('media.write');
                     <form class="grid gap-3 border-t border-sabbia-700/30 pt-3" @submit.prevent="saveFile">
                         <FormInput
                             :id="`${uid}-file-name`"
-                            :label="
-                                isImage(detail.file)
-                                    ? t('Nome immagine', 'Image name')
-                                    : t('Nome documento', 'Document name')
-                            "
+                            :label="isImage(detail.file) ? tr('Image name') : tr('Document name')"
                             :value="fileName"
                             required
                             maxlength="180"
@@ -759,17 +716,17 @@ const canWrite = () => props.personal || allowed('media.write');
                         />
                         <FormSelect
                             :id="`${uid}-file-folder`"
-                            :label="t('Cartella', 'Folder')"
+                            :label="tr('Folder')"
                             :options="folderOptions"
                             :model-value="String(fileFolder)"
                             @update:model-value="fileFolder = Number($event)"
                         />
                         <div class="flex flex-wrap gap-2">
                             <Button type="submit" variant="secondary" :disabled="busy">{{
-                                t('Salva nome e cartella', 'Save name and folder')
+                                tr('Save name and folder')
                             }}</Button>
                             <Button variant="secondary" :disabled="busy || !fileName.trim()" @click="copyFile">{{
-                                t('Copia nella cartella', 'Copy to folder')
+                                tr('Copy to folder')
                             }}</Button>
                         </div>
                     </form>
@@ -778,24 +735,19 @@ const canWrite = () => props.personal || allowed('media.write');
                         variant="secondary"
                         :disabled="busy || detail.in_use"
                         @click="changeFile('trash')"
-                        >{{ t('Sposta nel cestino', 'Move to trash') }}</Button
+                        >{{ tr('Move to trash') }}</Button
                     >
                 </template>
                 <template v-else-if="canWrite() && detail.file.trashed_at">
                     <Button v-if="canWrite() && !detail.file.purging" :disabled="busy" @click="changeFile('restore')">{{
-                        t('Ripristina', 'Restore')
+                        tr('Restore [2]')
                     }}</Button>
                     <p v-else class="text-sm text-zinc-600">
-                        {{
-                            t(
-                                'Eliminazione incompleta. Conferma per riprovare.',
-                                'Deletion is incomplete. Confirm to try again.',
-                            )
-                        }}
+                        {{ tr('Deletion is incomplete. Confirm to try again.') }}
                     </p>
                     <label v-if="canPurge" class="flex items-center gap-2 text-sm">
                         <FormCheckbox v-model="confirmPurge" />
-                        {{ t('Confermo l’eliminazione definitiva', 'Confirm permanent deletion') }}
+                        {{ tr('Confirm permanent deletion') }}
                     </label>
                     <Button
                         v-if="canPurge"
@@ -803,7 +755,7 @@ const canWrite = () => props.personal || allowed('media.write');
                         class="text-red-800"
                         :disabled="busy || !confirmPurge"
                         @click="changeFile('purge')"
-                        >{{ t('Elimina definitivamente', 'Delete permanently') }}</Button
+                        >{{ tr('Delete permanently') }}</Button
                     >
                 </template>
             </aside>
@@ -815,11 +767,11 @@ const canWrite = () => props.personal || allowed('media.write');
         >
             <span class="text-sm text-zinc-700" aria-live="polite">{{
                 selection.length === 1
-                    ? t('1 immagine selezionata', '1 image selected')
+                    ? tr('1 image selected')
                     : t(`${selection.length} immagini selezionate`, `${selection.length} images selected`)
             }}</span>
             <Button :disabled="!selection.length || busy" @click="emit('select', selectedFiles)">{{
-                selectionLimit === 1 ? t('Usa immagine', 'Use image') : t('Aggiungi alla galleria', 'Add to gallery')
+                selectionLimit === 1 ? tr('Use image') : tr('Add to gallery')
             }}</Button>
         </div>
     </div>

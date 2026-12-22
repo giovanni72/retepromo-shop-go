@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue';
 import Button from '../Button.vue';
 import Icon from '../Icon.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 export type CatalogBatch = {
     sync: boolean;
     total: number;
@@ -70,7 +74,9 @@ onBeforeUnmount(() => dialog.value?.close());
                     <Icon v-else name="check" />
                 </div>
                 <div>
-                    <p class="text-xs font-medium tracking-widest text-white/75 uppercase">Catalogo centrale</p>
+                    <p class="text-xs font-medium tracking-widest text-white/75 uppercase">
+                        {{ tr('Central catalogue') }}
+                    </p>
                     <h2 :id="title" class="mt-1 text-xl leading-tight font-semibold" aria-live="polite">
                         {{ heading }}
                     </h2>
@@ -80,13 +86,16 @@ onBeforeUnmount(() => dialog.value?.close());
                 <div>
                     <div class="mb-2 flex items-baseline justify-between gap-2 tabular-nums">
                         <span class="text-sm text-zinc-600"
-                            >Elaborati <strong class="text-zinc-900">{{ processed }} su {{ batch.total }}</strong></span
+                            >{{ tr('Processed') }}
+                            <strong class="text-zinc-900"
+                                >{{ processed }} {{ tr('of') }} {{ batch.total }}</strong
+                            ></span
                         >
                         <strong class="text-2xl font-semibold text-mare-800">{{ percentage }}%</strong>
                     </div>
                     <div
                         role="progressbar"
-                        aria-label="Prodotti elaborati"
+                        :aria-label="tr('Products processed')"
                         aria-valuemin="0"
                         :aria-valuemax="batch.total"
                         :aria-valuenow="processed"
@@ -111,7 +120,7 @@ onBeforeUnmount(() => dialog.value?.close());
                     </div>
                     <div class="min-w-0">
                         <p class="text-xs font-medium text-mare-600">
-                            In lavorazione · {{ processed + 1 }} di {{ batch.total }}
+                            {{ tr('In working ·') }} {{ processed + 1 }} {{ tr('of [2]') }} {{ batch.total }}
                         </p>
                         <p class="mt-1 line-clamp-2 text-sm font-semibold break-words">{{ batch.current.name }}</p>
                         <p class="text-xs break-all text-zinc-500">{{ batch.current.model }}</p>
@@ -119,19 +128,19 @@ onBeforeUnmount(() => dialog.value?.close());
                 </div>
                 <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-600">
                     <div class="flex items-center gap-1.5">
-                        <dt>{{ batch.sync ? 'Sincronizzati' : 'Importati in bozza' }}</dt>
+                        <dt>{{ batch.sync ? tr('Synchronized') : tr('Imported in draft') }}</dt>
                         <dd class="font-semibold text-mare-800">{{ batch.completed }}</dd>
                     </div>
                     <div v-if="batch.skipped" class="flex items-center gap-1.5">
-                        <dt>Già presenti</dt>
+                        <dt>{{ tr('Already present') }}</dt>
                         <dd class="font-semibold">{{ batch.skipped }}</dd>
                     </div>
                     <div v-if="batch.warnings.length" class="flex items-center gap-1.5 text-amber-800">
-                        <dt>Avvisi</dt>
+                        <dt>{{ tr('Alerts') }}</dt>
                         <dd class="font-semibold">{{ batch.warnings.length }}</dd>
                     </div>
                     <div class="flex items-center gap-1.5" :class="{ 'text-red-700': batch.failures.length }">
-                        <dt>Errori</dt>
+                        <dt>{{ tr('Errors') }}</dt>
                         <dd class="font-semibold">{{ batch.failures.length }}</dd>
                     </div>
                 </dl>
@@ -146,8 +155,11 @@ onBeforeUnmount(() => dialog.value?.close());
                     class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
                 >
                     <p class="font-medium">
-                        Verifica i campioni in Catalogo → Colori oppure ripeti la sincronizzazione quando saranno
-                        disponibili nel centrale.
+                        {{
+                            tr(
+                                'Check the samples in Catalogue → Colors or repeat synchronization when they are available in the central.',
+                            )
+                        }}
                     </p>
                     <ul class="mt-2 max-h-40 divide-y divide-amber-200 overflow-auto break-words">
                         <li v-for="warning in batch.warnings" :key="warning" class="py-2">{{ warning }}</li>
@@ -155,9 +167,9 @@ onBeforeUnmount(() => dialog.value?.close());
                 </section>
                 <footer class="border-t border-zinc-100 pt-4">
                     <p v-if="batch.current" class="text-sm text-zinc-600">
-                        Lascia aperta questa pagina fino al termine dell’operazione.
+                        {{ tr('Leave this page open until the end of the operation.') }}
                     </p>
-                    <Button v-else class="w-full" @click="emit('close')">Torna al catalogo</Button>
+                    <Button v-else class="w-full" @click="emit('close')">{{ tr('Back to the catalogue') }}</Button>
                 </footer>
             </div>
         </dialog>

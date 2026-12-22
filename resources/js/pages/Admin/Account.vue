@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../../components/Alert.vue';
 import { Form, Head, Link, useForm } from '@inertiajs/vue3';
 import PageHeader from '../../components/PageHeader.vue';
@@ -10,14 +13,14 @@ import FormInput from '../../components/FormInput.vue';
 import FormSelect from '../../components/FormSelect.vue';
 import Icon from '../../components/Icon.vue';
 import MediaPicker from '../../components/media/MediaPicker.vue';
-import { useAdminLanguage } from '../../composables/adminLanguage';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { personalMediaPath } from '../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     profile: { name: string; email: string; role: string; avatar: string; locale: 'it' | 'en' };
 }>();
-const { t } = useAdminLanguage();
+
 const allowed = useAdminPermissions();
 const picker = ref<'personal' | 'shared'>();
 const avatarMedia = useForm({ media_id: 0, personal: true });
@@ -47,16 +50,11 @@ watch(
 <template>
     <Head title="Account" />
     <PageHeader
-        :title="t('Il mio account', 'My account')"
-        :description="
-            t(
-                'Profilo, password, lingua del pannello e sessioni del tuo account.',
-                'Profile, password, panel language and sessions of your account.',
-            )
-        "
+        :title="tr('My account')"
+        :description="tr('Profile, password, panel language and sessions of your account.')"
     />
     <div class="grid grid-cols-1 content-start gap-6 xl:grid-cols-2">
-        <Card :title="t('Profilo', 'Profile')" icon="users">
+        <Card :title="tr('Profile')" icon="users">
             <Form
                 action="/admin/account"
                 method="put"
@@ -69,7 +67,7 @@ watch(
                 <FormInput
                     id="account-name"
                     name="name"
-                    :label="t('Nome', 'Name')"
+                    :label="tr('Name')"
                     :value="profile.name"
                     :error="errors.name"
                     autocomplete="name"
@@ -90,16 +88,16 @@ watch(
                 <FormInput
                     id="account-email-password"
                     name="current_password"
-                    :label="t('Password attuale', 'Current password')"
+                    :label="tr('Current password')"
                     type="password"
                     autocomplete="current-password"
-                    :hint="t('Richiesta per cambiare email.', 'Required to change your email address.')"
+                    :hint="tr('Required to change your email address.')"
                     :error="errors.current_password"
                 />
                 <div class="flex flex-wrap items-center gap-3">
-                    <Button type="submit" :disabled="processing">{{ t('Salva profilo', 'Save profile') }}</Button>
+                    <Button type="submit" :disabled="processing">{{ tr('Save profile') }}</Button>
                     <p class="text-sm text-zinc-600">
-                        {{ t('Ruolo', 'Role') }} · <span class="font-medium">{{ profile.role }}</span>
+                        {{ tr('Role') }} · <span class="font-medium">{{ profile.role }}</span>
                     </p>
                 </div>
             </Form>
@@ -119,7 +117,7 @@ watch(
                 <FormInput
                     id="account-current-password"
                     name="current_password"
-                    :label="t('Password attuale', 'Current password')"
+                    :label="tr('Current password')"
                     type="password"
                     autocomplete="current-password"
                     :error="errors.current_password"
@@ -128,10 +126,10 @@ watch(
                 <FormInput
                     id="account-password"
                     name="password"
-                    :label="t('Nuova password', 'New password')"
+                    :label="tr('New password')"
                     type="password"
                     autocomplete="new-password"
-                    :hint="t('Usa almeno 12 caratteri.', 'Use at least 12 characters.')"
+                    :hint="tr('Use at least 12 characters.')"
                     :error="errors.password"
                     minlength="12"
                     required
@@ -139,20 +137,20 @@ watch(
                 <FormInput
                     id="account-password-confirmation"
                     name="password_confirmation"
-                    :label="t('Conferma nuova password', 'Confirm new password')"
+                    :label="tr('Confirm new password')"
                     type="password"
                     autocomplete="new-password"
                     required
                 />
                 <div>
                     <Button type="submit" :disabled="processing">
-                        {{ t('Cambia password', 'Change password') }}
+                        {{ tr('Change password') }}
                     </Button>
                 </div>
             </Form>
         </Card>
 
-        <Card :title="t('Foto del profilo', 'Profile photo')" icon="image">
+        <Card :title="tr('Profile photo')" icon="image">
             <div class="flex items-start gap-4">
                 <img
                     v-if="profile.avatar"
@@ -176,20 +174,20 @@ watch(
                         <FormInput
                             id="account-avatar"
                             name="avatar"
-                            :label="t('Scegli una foto', 'Choose a photo')"
+                            :label="tr('Choose a photo')"
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
                             :error="errors.avatar"
-                            :hint="t('JPEG, PNG o WebP fino a 2 MB.', 'JPEG, PNG or WebP up to 2 MB.')"
+                            :hint="tr('JPEG, PNG or WebP up to 2 MB.')"
                             required
                         />
                         <div>
-                            <Button type="submit" :disabled="processing">{{ t('Carica foto', 'Upload photo') }}</Button>
+                            <Button type="submit" :disabled="processing">{{ tr('Upload photo') }}</Button>
                         </div>
                     </Form>
                     <div class="mt-4 flex flex-wrap gap-2">
                         <Button variant="secondary" :disabled="avatarMedia.processing" @click="picker = 'personal'">
-                            {{ t('Scegli dai file personali', 'Choose from personal files') }}
+                            {{ tr('Choose from personal files') }}
                         </Button>
                         <Button
                             v-if="allowed('media.read')"
@@ -197,7 +195,7 @@ watch(
                             :disabled="avatarMedia.processing"
                             @click="picker = 'shared'"
                         >
-                            {{ t('Scegli dalla libreria condivisa', 'Choose from shared library') }}
+                            {{ tr('Choose from shared library') }}
                         </Button>
                     </div>
                     <Alert v-if="avatarMedia.errors.media_id" class="mt-2" tone="error">
@@ -215,7 +213,7 @@ watch(
                         :href="personalMediaPath"
                         class="mt-4 inline-block text-sm font-medium underline underline-offset-4"
                     >
-                        {{ t('Gestisci file personali', 'Manage personal files') }}
+                        {{ tr('Manage personal files') }}
                     </Link>
                     <Form
                         v-if="profile.avatar"
@@ -226,14 +224,14 @@ watch(
                         v-slot="{ processing }"
                     >
                         <Button type="submit" variant="secondary" :disabled="processing">
-                            {{ t('Rimuovi foto', 'Remove photo') }}
+                            {{ tr('Remove photo') }}
                         </Button>
                     </Form>
                 </div>
             </div>
         </Card>
 
-        <Card :title="t('Lingua del pannello', 'Admin language')" icon="settings">
+        <Card :title="tr('Admin language')" icon="settings">
             <Form
                 action="/admin/account/language"
                 method="put"
@@ -243,7 +241,7 @@ watch(
                 <FormSelect
                     id="account-language"
                     v-model="language"
-                    :label="t('Lingua', 'Language')"
+                    :label="tr('Language')"
                     name="locale"
                     :options="languages"
                     :error="errors.locale"
@@ -251,7 +249,7 @@ watch(
                 />
                 <div>
                     <Button type="submit" :disabled="processing || profile.locale === language">
-                        {{ t('Salva lingua', 'Save language') }}
+                        {{ tr('Save language') }}
                     </Button>
                 </div>
             </Form>

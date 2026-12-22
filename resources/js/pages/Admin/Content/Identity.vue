@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminContent.json';
+
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { Head, useForm } from '@inertiajs/vue3';
@@ -15,6 +18,7 @@ import ImageField from '../../../components/media/ImageField.vue';
 import { storeLogoLabel } from '../../../components/catalog/photos';
 import { mediaRef } from '../../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Identity = {
     name: string;
     legal_name: string;
@@ -47,19 +51,19 @@ const favicon = computed({
 });
 const names = new Intl.DisplayNames('it', { type: 'region' });
 const countries = [
-    { value: '', label: 'Nessun paese' },
+    { value: '', label: tr('No country') },
     ...props.countries
         .map((value) => ({ value, label: names.of(value) ?? value }))
         .sort((a, b) => a.label.localeCompare(b.label, 'it')),
 ];
 const fields = [
-    { key: 'legal_name', label: 'Ragione sociale', max: 160 },
-    { key: 'contact_email', label: 'Email di contatto', max: 254, type: 'email' },
-    { key: 'phone', label: 'Telefono', max: 40, type: 'tel' },
-    { key: 'address', label: 'Indirizzo', max: 160 },
+    { key: 'legal_name', label: tr('Social reasons'), max: 160 },
+    { key: 'contact_email', label: tr('Contact Email'), max: 254, type: 'email' },
+    { key: 'phone', label: tr('Phone'), max: 40, type: 'tel' },
+    { key: 'address', label: tr('Address'), max: 160 },
     { key: 'postal_code', label: 'CAP', max: 20 },
-    { key: 'city', label: 'Comune', max: 80 },
-    { key: 'region', label: 'Provincia o regione', max: 80 },
+    { key: 'city', label: tr('City'), max: 80 },
+    { key: 'region', label: tr('Province or region'), max: 80 },
 ] as const;
 function save() {
     form.put('/admin/content/identity', {
@@ -71,27 +75,27 @@ const allowed = useAdminPermissions();
 const canWrite = () => allowed('settings.write');
 </script>
 <template>
-    <Head title="Identità del negozio" />
+    <Head :title="tr('Identity of the store')" />
     <PageHeader
-        title="Identità del negozio"
-        description="Nome, logo, icona e contatti pubblici mostrati in vetrina, nelle email e nei documenti."
+        :title="tr('Identity of the store')"
+        :description="tr('Name, logo, icon and public contacts displayed in the showcase, in emails and documents.')"
     />
     <form class="grid gap-6" @submit.prevent="save">
-        <Card title="Marchio" icon="box">
+        <Card :title="tr('Brand')" icon="box">
             <ModelInput
                 id="store-name"
                 v-model="form.name"
-                label="Nome del negozio"
+                :label="tr('Store name')"
                 :placeholder="defaultName"
                 maxlength="80"
                 :error="form.errors.name"
             />
             <div class="grid gap-4 sm:grid-cols-2">
                 <ImageField v-model="logo" :label="storeLogoLabel" :error="form.errors.logo_media_id" />
-                <ImageField v-model="favicon" label="Icona della scheda" :error="form.errors.favicon_media_id" />
+                <ImageField v-model="favicon" :label="tr('Icon of the card')" :error="form.errors.favicon_media_id" />
             </div>
         </Card>
-        <Card title="Contatti pubblici" icon="users">
+        <Card :title="tr('Public contacts')" icon="users">
             <div class="grid gap-3 sm:grid-cols-2">
                 <ModelInput
                     v-for="field in fields"
@@ -106,28 +110,30 @@ const canWrite = () => allowed('settings.write');
                 <FormSelect
                     id="store-country"
                     v-model="form.country"
-                    label="Paese"
+                    :label="tr('Country')"
                     :options="countries"
                     :error="form.errors.country"
                 />
             </div>
         </Card>
-        <Card title="Visibilità del negozio" icon="settings">
+        <Card :title="tr('Visibility of the store')" icon="settings">
             <label class="flex items-start gap-2 text-sm text-zinc-900">
                 <FormCheckbox v-model="form.indexing_enabled" class="mt-0.5" />
-                Consenti ai motori di ricerca di indicizzare le pagine pubbliche.
+                {{ tr('Allow search engines to index public pages.') }}
             </label>
             <Alert v-if="form.errors.indexing_enabled" tone="error">
                 {{ form.errors.indexing_enabled }}
             </Alert>
             <label class="flex items-start gap-2 text-sm text-zinc-900">
                 <FormCheckbox v-model="form.maintenance_enabled" class="mt-0.5" />
-                Attiva la manutenzione della vetrina. Il backoffice resta accessibile.
+                {{ tr('Activate window maintenance. Backoffice remains accessible.') }}
             </label>
         </Card>
         <Alert v-if="form.errors.revision" tone="error">{{ form.errors.revision }}</Alert>
         <FormActionBar v-if="canWrite()" message="Salva per aggiornare vetrina, email e documenti.">
-            <Button type="submit" icon="check" :disabled="form.processing || !form.isDirty">Salva impostazioni</Button>
+            <Button type="submit" icon="check" :disabled="form.processing || !form.isDirty">{{
+                tr('Save Settings')
+            }}</Button>
         </FormActionBar>
     </form>
 </template>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../Alert.vue';
 import type { Editor } from '@tiptap/core';
 import {
@@ -18,6 +21,7 @@ import Icon from '../Icon.vue';
 import Button from '../Button.vue';
 import FormField from '../FormField.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     id: string;
     name?: string;
@@ -43,9 +47,7 @@ const linkOpen = ref(false);
 const url = ref('');
 const linkError = ref(false);
 const tooLong = computed(() => Array.from(value.value).length > props.limit);
-const currentError = computed(
-    () => props.error || (tooLong.value ? t('Riduci la lunghezza del contenuto.', 'Shorten the content.') : ''),
-);
+const currentError = computed(() => props.error || (tooLong.value ? tr('Shorten the content.') : ''));
 let syncedHTML: string | undefined;
 let generation = 0;
 let insertionPoint = 0;
@@ -58,19 +60,19 @@ const toolbar = computed(() => {
         [
             {
                 icon: 'paragraph',
-                name: t('Paragrafo', 'Paragraph'),
+                name: tr('Paragraph'),
                 active: api.isActive('paragraph'),
                 apply: () => api.chain().focus().setParagraph().run(),
             },
             {
                 icon: 'heading2',
-                name: t('Titolo', 'Heading'),
+                name: tr('Heading'),
                 active: api.isActive('heading', { level: 2 }),
                 apply: () => api.chain().focus().toggleHeading({ level: 2 }).run(),
             },
             {
                 icon: 'heading3',
-                name: t('Sottotitolo', 'Subheading'),
+                name: tr('Subheading'),
                 active: api.isActive('heading', { level: 3 }),
                 apply: () => api.chain().focus().toggleHeading({ level: 3 }).run(),
             },
@@ -78,25 +80,25 @@ const toolbar = computed(() => {
         [
             {
                 icon: 'bold',
-                name: t('Grassetto', 'Bold'),
+                name: tr('Bold'),
                 active: api.isActive('bold'),
                 apply: () => api.chain().focus().toggleBold().run(),
             },
             {
                 icon: 'italic',
-                name: t('Corsivo', 'Italic'),
+                name: tr('Italic'),
                 active: api.isActive('italic'),
                 apply: () => api.chain().focus().toggleItalic().run(),
             },
             {
                 icon: 'underline',
-                name: t('Sottolineato', 'Underline'),
+                name: tr('Underline'),
                 active: api.isActive('underline'),
                 apply: () => api.chain().focus().toggleUnderline().run(),
             },
             {
                 icon: 'strike',
-                name: t('Barrato', 'Strikethrough'),
+                name: tr('Strikethrough'),
                 active: api.isActive('strike'),
                 apply: () => api.chain().focus().toggleStrike().run(),
             },
@@ -104,19 +106,19 @@ const toolbar = computed(() => {
         [
             {
                 icon: 'list',
-                name: t('Elenco puntato', 'Bulleted list'),
+                name: tr('Bulleted list'),
                 active: api.isActive('bulletList'),
                 apply: () => api.chain().focus().toggleBulletList().run(),
             },
             {
                 icon: 'orderedList',
-                name: t('Elenco numerato', 'Numbered list'),
+                name: tr('Numbered list'),
                 active: api.isActive('orderedList'),
                 apply: () => api.chain().focus().toggleOrderedList().run(),
             },
             {
                 icon: 'quote',
-                name: t('Citazione', 'Quote'),
+                name: tr('Quote'),
                 active: api.isActive('blockquote'),
                 apply: () => api.chain().focus().toggleBlockquote().run(),
             },
@@ -125,20 +127,20 @@ const toolbar = computed(() => {
         [
             {
                 icon: 'clearFormat',
-                name: t('Rimuovi formattazione', 'Clear formatting'),
+                name: tr('Clear formatting'),
                 active: undefined,
                 apply: () => api.chain().focus().unsetAllMarks().clearNodes().run(),
             },
             {
                 icon: 'undo',
-                name: t('Annulla', 'Undo'),
+                name: tr('Undo'),
                 active: undefined,
                 disabled: !api.can().undo(),
                 apply: () => api.chain().focus().undo().run(),
             },
             {
                 icon: 'redo',
-                name: t('Ripristina', 'Redo'),
+                name: tr('Redo'),
                 active: undefined,
                 disabled: !api.can().redo(),
                 apply: () => api.chain().focus().redo().run(),
@@ -301,7 +303,7 @@ watch([() => props.label, currentError], syncAttributes);
         <div
             v-if="rich && enhanced && !readonly"
             role="group"
-            :aria-label="t('Modalità di modifica', 'Editing mode')"
+            :aria-label="tr('Editing mode')"
             class="flex flex-wrap gap-2"
         >
             <Button
@@ -311,7 +313,7 @@ watch([() => props.label, currentError], syncAttributes);
                 :disabled="busy"
                 @click="showVisual(true)"
             >
-                {{ t('Visuale', 'Visual') }}
+                {{ tr('Visual') }}
             </Button>
             <Button
                 size="sm"
@@ -340,7 +342,7 @@ watch([() => props.label, currentError], syncAttributes);
         <input v-else-if="name" type="hidden" :name="name" :value="value" />
         <div v-show="mode === 'visual'" class="min-w-0 overflow-hidden rounded-lg border border-sabbia-700/40 bg-white">
             <div class="grid gap-2 border-b border-sabbia-700/30 bg-sabbia-200/50 px-2 py-2">
-                <div role="group" :aria-label="t('Formattazione', 'Formatting')" class="flex flex-wrap gap-1">
+                <div role="group" :aria-label="tr('Formatting')" class="flex flex-wrap gap-1">
                     <div
                         v-for="group in toolbar"
                         :key="group[0].icon"
@@ -368,9 +370,7 @@ watch([() => props.label, currentError], syncAttributes);
                     class="grid gap-2 rounded-md border border-sabbia-700/30 bg-white p-2"
                     @keydown.esc.stop.prevent="closeLink"
                 >
-                    <label :for="`${id}-link`" class="text-sm font-medium">{{
-                        t('Indirizzo del link', 'Link address')
-                    }}</label>
+                    <label :for="`${id}-link`" class="text-sm font-medium">{{ tr('Link address') }}</label>
                     <input
                         :id="`${id}-link`"
                         ref="linkInput"
@@ -390,11 +390,9 @@ watch([() => props.label, currentError], syncAttributes);
                         }}
                     </Alert>
                     <div class="flex flex-wrap gap-2">
-                        <Button size="sm" @click="applyLink">{{ t('Applica link', 'Apply link') }}</Button>
-                        <Button size="sm" variant="secondary" @click="removeLink">{{
-                            t('Rimuovi link', 'Remove link')
-                        }}</Button>
-                        <Button size="sm" variant="secondary" @click="closeLink">{{ t('Chiudi', 'Close') }}</Button>
+                        <Button size="sm" @click="applyLink">{{ tr('Apply link') }}</Button>
+                        <Button size="sm" variant="secondary" @click="removeLink">{{ tr('Remove link') }}</Button>
+                        <Button size="sm" variant="secondary" @click="closeLink">{{ tr('Close') }}</Button>
                     </div>
                 </div>
             </div>
@@ -402,20 +400,10 @@ watch([() => props.label, currentError], syncAttributes);
         </div>
         <p v-if="notice" role="status" class="text-sm text-zinc-700">
             <template v-if="notice === 'source'">{{
-                t(
-                    'Modifica questo contenuto in HTML per conservarne la struttura.',
-                    'Edit this content in HTML to preserve its structure.',
-                )
+                tr('Edit this content in HTML to preserve its structure.')
             }}</template>
-            <template v-else-if="notice === 'paste'">{{
-                t('Incolla il codice della tabella in modalità HTML.', 'Paste the table markup in HTML mode.')
-            }}</template>
-            <template v-else>{{
-                t(
-                    'L’editor visuale non è disponibile. Puoi usare la modalità HTML.',
-                    'The visual editor is unavailable. You can use HTML mode.',
-                )
-            }}</template>
+            <template v-else-if="notice === 'paste'">{{ tr('Paste the table markup in HTML mode.') }}</template>
+            <template v-else>{{ tr('The visual editor is unavailable. You can use HTML mode.') }}</template>
         </p>
     </FormField>
 </template>

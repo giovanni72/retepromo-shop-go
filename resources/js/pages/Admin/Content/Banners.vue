@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminContent.json';
+
 import { Head, Link } from '@inertiajs/vue3';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import PageNotices from '../../../components/PageNotices.vue';
@@ -11,6 +14,7 @@ import { useAdminLanguage } from '../../../composables/adminLanguage';
 import type { Page } from '../../../types/catalog';
 import { mediaRef, previewUrl } from '../../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Banner = {
     id: number;
     label: string;
@@ -22,33 +26,26 @@ type Banner = {
 defineProps<{ banners: Page<Banner>; canWrite: boolean; canReadMedia: boolean; notice?: string | null }>();
 
 const path = '/admin/content/banners';
-const { t, locale } = useAdminLanguage();
+const { locale } = useAdminLanguage();
 </script>
 
 <template>
-    <Head :title="t('Banner della home', 'Homepage banners')" />
+    <Head :title="tr('Homepage banners')" />
     <PageHeader
-        :title="t('Banner della home', 'Homepage banners')"
-        :description="
-            t(
-                'Immagini a scorrimento in cima alla home e nella pagina Promozioni.',
-                'Slides at the top of the homepage and the promotions page.',
-            )
-        "
+        :title="tr('Homepage banners')"
+        :description="tr('Slides at the top of the homepage and the promotions page.')"
     >
         <template #actions>
-            <ButtonLink href="/" variant="secondary" icon="external">{{
-                t('Apri la home', 'Open homepage')
-            }}</ButtonLink>
+            <ButtonLink href="/" variant="secondary" icon="external">{{ tr('Open homepage') }}</ButtonLink>
             <ButtonLink v-if="canWrite && canReadMedia" :href="path + '/new'" icon="plus">
-                {{ t('Nuovo banner', 'New banner') }}
+                {{ tr('New banner') }}
             </ButtonLink>
         </template>
     </PageHeader>
     <PageNotices :notice="notice" />
     <Card>
         <p v-if="!banners.data.length" class="text-sm text-zinc-600">
-            {{ t('Nessun banner configurato.', 'No banners configured.') }}
+            {{ tr('No banners configured.') }}
         </p>
         <ul v-else class="divide-y divide-zinc-100">
             <li
@@ -71,19 +68,17 @@ const { t, locale } = useAdminLanguage();
                         >
                             {{ banner.label }}
                         </Link>
-                        <span class="text-zinc-600">{{ t('Posizione', 'Position') }} {{ banner.sort_order }}</span>
+                        <span class="text-zinc-600">{{ tr('Position') }} {{ banner.sort_order }}</span>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <Badge :variant="banner.active ? 'cielo' : 'sabbia'">
-                        {{ banner.active ? t('Attivo', 'Active') : t('Disattivato', 'Inactive') }}
+                        {{ banner.active ? tr('Active') : tr('Inactive') }}
                     </Badge>
-                    <span v-if="banner.promotion" class="text-xs text-zinc-600">{{
-                        t('Promozioni', 'Promotions')
-                    }}</span>
+                    <span v-if="banner.promotion" class="text-xs text-zinc-600">{{ tr('Promotions') }}</span>
                 </div>
             </li>
         </ul>
-        <CatalogPager :page="banners" :label="t('Pagine banner', 'Banner pages')" :locale="locale" />
+        <CatalogPager :page="banners" :label="tr('Banner pages')" :locale="locale" />
     </Card>
 </template>

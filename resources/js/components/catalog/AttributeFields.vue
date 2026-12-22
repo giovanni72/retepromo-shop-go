@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Link } from '@inertiajs/vue3';
 
 import Button from '../Button.vue';
@@ -7,6 +10,7 @@ import FormSelect from '../FormSelect.vue';
 import ModelInput from './ModelInput.vue';
 import type { AttributeDefinition, AttributeGroup, AttributeValue } from '../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{
     native?: boolean;
     productId: number;
@@ -25,22 +29,22 @@ function append() {
 </script>
 
 <template>
-    <Card title="Specifiche prodotto">
+    <Card :title="tr('Product specifications')">
         <template #actions>
             <div class="flex flex-wrap gap-3 text-sm font-medium text-brand-800">
                 <Link
                     v-if="canWrite && productId && persisted.length < definitions.length && persisted.length < 100"
                     :href="`/admin/catalog/products/${productId}/attributes/new`"
                     class="hover:underline"
-                    >Assegna attributo</Link
+                    >{{ tr('Assign attribute') }}</Link
                 >
-                <Link href="/admin/catalog/attributes" class="hover:underline">Gestisci attributi</Link>
+                <Link href="/admin/catalog/attributes" class="hover:underline">{{ tr('Manage attributes') }}</Link>
             </div>
         </template>
         <p v-if="errors.attributes" role="alert" tabindex="-1" data-panel-error class="text-sm text-red-700">
             {{ errors.attributes }}
         </p>
-        <p v-if="!values.length" class="text-sm text-zinc-600">Nessun attributo assegnato.</p>
+        <p v-if="!values.length" class="text-sm text-zinc-600">{{ tr('No assigned attribute.') }}</p>
         <div
             v-for="(row, index) in values"
             :key="index"
@@ -49,7 +53,7 @@ function append() {
             <FormSelect
                 :id="'attribute-' + index"
                 :name="`attributes[${index}][attribute_id]`"
-                label="Attributo"
+                :label="tr('Attribute')"
                 :model-value="String(row.attribute_id || '')"
                 :options="[
                     { value: '', label: 'Scegli' },
@@ -70,7 +74,7 @@ function append() {
                 :id="'value-' + index"
                 :name="`attributes[${index}][value]`"
                 v-model="row.value"
-                label="Valore"
+                :label="tr('Value')"
                 maxlength="500"
                 :error="errors['attributes.' + index + '.value']"
                 :readonly="!canWrite"
@@ -79,7 +83,7 @@ function append() {
                 :id="'value-en-' + index"
                 :name="`attributes[${index}][value_en]`"
                 v-model="row.value_en"
-                label="Valore in inglese"
+                :label="tr('Value in English')"
                 maxlength="500"
                 :error="errors['attributes.' + index + '.value_en']"
                 :readonly="!canWrite"
@@ -88,7 +92,7 @@ function append() {
                 :id="'attribute-position-' + index"
                 :name="`attributes[${index}][sort_order]`"
                 v-model="row.sort_order"
-                label="Posizione"
+                :label="tr('Position')"
                 type="number"
                 min="0"
                 max="999999"
@@ -100,7 +104,7 @@ function append() {
                     v-if="productId && persisted.includes(row.attribute_id)"
                     :href="`/admin/catalog/products/${productId}/attributes/${row.attribute_id}`"
                     class="text-sm font-medium text-brand-800 hover:underline"
-                    >Apri scheda attributo</Link
+                    >{{ tr('Open attribute card') }}</Link
                 >
                 <Button
                     v-if="canWrite"
@@ -111,7 +115,7 @@ function append() {
                     :value="'attribute-remove:' + index"
                     formnovalidate
                     @click="!native && values.splice(index, 1)"
-                    >Rimuovi</Button
+                    >{{ tr('Remove') }}</Button
                 >
             </div>
         </div>
@@ -124,7 +128,7 @@ function append() {
             formnovalidate
             :disabled="values.length >= definitions.length || values.length >= 100"
             @click="!native && append()"
-            >Aggiungi attributo</Button
+            >{{ tr('Add attribute') }}</Button
         >
     </Card>
 </template>

@@ -1,34 +1,30 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../../components/Alert.vue';
 import { Head } from '@inertiajs/vue3';
 
 import AuthForm from '../../components/AuthForm.vue';
 import Button from '../../components/Button.vue';
 import FormInput from '../../components/FormInput.vue';
-import { useAdminLanguage } from '../../composables/adminLanguage';
 import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ email?: string; token?: string; csrfToken: string }>();
-
-const { t } = useAdminLanguage();
 </script>
 
 <template>
-    <Head :title="t('Reimposta password', 'Reset password')" />
+    <Head :title="tr('Reset password')" />
 
     <AdminAuthLayout
         v-if="email && token"
         access-target="reset"
         :csrf-token="csrfToken"
         :reset-access="{ email, token }"
-        :title="t('Reimposta password', 'Reset password')"
-        :description="
-            t(
-                'Scegli una nuova password per il tuo account amministratore.',
-                'Choose a new password for your administrator account.',
-            )
-        "
-        :return-link="{ label: t('Torna all’accesso', 'Back to sign-in'), href: '/admin/login' }"
+        :title="tr('Reset password')"
+        :description="tr('Choose a new password for your administrator account.')"
+        :return-link="{ label: tr('Back to sign-in'), href: '/admin/login' }"
     >
         <AuthForm
             action="/admin/reset-password"
@@ -53,18 +49,18 @@ const { t } = useAdminLanguage();
 
             <FormInput
                 id="password"
-                :label="t('Nuova password', 'New password')"
+                :label="tr('New password')"
                 name="password"
                 type="password"
                 autocomplete="new-password"
-                :hint="t('Usa almeno 12 caratteri.', 'Use at least 12 characters.')"
+                :hint="tr('Use at least 12 characters.')"
                 :error="errors.password"
                 minlength="12"
                 required
             />
             <FormInput
                 id="password_confirmation"
-                :label="t('Conferma nuova password', 'Confirm new password')"
+                :label="tr('Confirm new password')"
                 name="password_confirmation"
                 type="password"
                 autocomplete="new-password"
@@ -72,9 +68,7 @@ const { t } = useAdminLanguage();
             />
 
             <Button type="submit" :disabled="processing">
-                {{
-                    processing ? t('Salvataggio in corso…', 'Saving…') : t('Salva nuova password', 'Save new password')
-                }}
+                {{ processing ? tr('Saving…') : tr('Save new password') }}
             </Button>
         </AuthForm>
     </AdminAuthLayout>
@@ -83,10 +77,8 @@ const { t } = useAdminLanguage();
         v-else
         access-target="forgot"
         :csrf-token="csrfToken"
-        :title="t('Link di recupero non valido', 'Invalid reset link')"
-        :description="
-            t('Il link potrebbe essere scaduto o già utilizzato.', 'The link may have expired or already been used.')
-        "
-        :return-link="{ label: t('Richiedi un nuovo link', 'Request a new link'), href: '/admin/forgot-password' }"
+        :title="tr('Invalid reset link')"
+        :description="tr('The link may have expired or already been used.')"
+        :return-link="{ label: tr('Request a new link'), href: '/admin/forgot-password' }"
     />
 </template>

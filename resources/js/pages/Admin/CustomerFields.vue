@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../../components/Alert.vue';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -10,6 +13,7 @@ import Card from '../../components/Card.vue';
 import FormSelect from '../../components/FormSelect.vue';
 import { customerTypes, type CustomerField, type CustomerFieldChoices } from '../../types/customer-fields';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     revision: number;
     sections: { title: string; fields: CustomerField[] }[];
@@ -23,15 +27,15 @@ const form = useForm({
 });
 
 const modes = [
-    { value: 'hidden', label: 'Nascosto' },
-    { value: 'optional', label: 'Facoltativo' },
-    { value: 'required', label: 'Obbligatorio' },
+    { value: 'hidden', label: tr('Hidden') },
+    { value: 'optional', label: tr('Optional [2]') },
+    { value: 'required', label: tr('Obligation') },
 ];
 const registration = useForm({ revision: props.registration.revision, mode: props.registration.mode as string });
 const registrationModes = [
-    { value: 'session', label: 'Verifica email dopo l’accesso' },
-    { value: 'immediate', label: 'Attivazione immediata' },
-    { value: 'confirmation', label: 'Conferma email prima dell’accesso' },
+    { value: 'session', label: tr('Email check after login') },
+    { value: 'immediate', label: tr('Instant activation') },
+    { value: 'confirmation', label: tr('Email confirmation before login') },
 ];
 
 function saveRegistration() {
@@ -56,19 +60,21 @@ const canWrite = () => allowed('registration.write');
 </script>
 
 <template>
-    <Head title="Campi cliente" />
+    <Head :title="tr('Customer fields [2]')" />
     <PageHeader
-        title="Campi cliente"
-        description="Attivazione degli account e campi richiesti a privati e aziende in registrazione e al checkout."
+        :title="tr('Customer fields [2]')"
+        :description="
+            tr('Enable accounts and fields required to private individuals and companies in registration and checkout.')
+        "
     />
 
-    <Card title="Registrazione clienti" icon="list">
+    <Card :title="tr('Customer registration')" icon="list">
         <form class="grid max-w-xl gap-4" @submit.prevent="saveRegistration">
             <fieldset class="grid gap-4" :disabled="!canWrite()">
                 <FormSelect
                     id="customer-registration-mode"
                     v-model="registration.mode"
-                    label="Attivazione account"
+                    :label="tr('Account activation')"
                     :options="registrationModes"
                     :error="registration.errors.mode"
                 />
@@ -77,7 +83,7 @@ const canWrite = () => allowed('registration.write');
                     href="/admin/settings/email?view=transport"
                     class="w-fit text-sm font-medium text-mare-800 hover:underline"
                 >
-                    Impostazioni SMTP
+                    {{ tr('SMTP settings') }}
                 </Link>
             </fieldset>
             <Alert v-if="registration.errors.revision" tone="error">
@@ -89,7 +95,7 @@ const canWrite = () => allowed('registration.write');
                 class="justify-self-start"
                 :disabled="registration.processing || !registration.isDirty"
             >
-                Salva registrazione
+                {{ tr('Save registration') }}
             </Button>
         </form>
     </Card>
@@ -105,7 +111,7 @@ const canWrite = () => allowed('registration.write');
                 class="grid min-w-0 gap-2 border-b border-zinc-100 pb-3 last:border-0 last:pb-0 sm:grid-cols-2"
             >
                 <legend class="mb-1 text-sm font-semibold text-zinc-900">{{ field.label }}</legend>
-                <p v-if="field.locked" class="text-sm text-zinc-600 sm:col-span-2">Sempre obbligatorio</p>
+                <p v-if="field.locked" class="text-sm text-zinc-600 sm:col-span-2">{{ tr('Always mandatory') }}</p>
                 <template v-else>
                     <FormSelect
                         v-for="kind in customerTypes"
@@ -125,7 +131,9 @@ const canWrite = () => allowed('registration.write');
                 form.isDirty ? 'Ci sono modifiche da salvare.' : 'Scegli quali campi mostrare e quali richiedere.'
             "
         >
-            <Button type="submit" icon="check" :disabled="form.processing || !form.isDirty">Salva impostazioni</Button>
+            <Button type="submit" icon="check" :disabled="form.processing || !form.isDirty">{{
+                tr('Save Settings')
+            }}</Button>
         </FormActionBar>
     </form>
 </template>

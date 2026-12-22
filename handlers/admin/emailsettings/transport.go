@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -47,42 +48,42 @@ func UpdateTransport(r *web.Request) *web.Response {
 	input.Host = strings.ToLower(strings.TrimSuffix(input.Host, "."))
 	var invalid validation.Errors
 	if input.Revision == nil || *input.Revision < 0 {
-		invalid.Add("revision", "Ricarica le impostazioni SMTP.")
+		invalid.Add("revision", lang.Get(r, "Reload the SMTP settings."))
 	}
 	if (input.Enabled || input.Host != "") && !smtpHost(input.Host) {
-		invalid.Add("host", "Inserisci il nome o l’indirizzo IP del server SMTP.")
+		invalid.Add("host", lang.Get(r, "Enter the name or IP address of the SMTP server."))
 	}
 	if input.Port < 1 || input.Port > 65535 {
-		invalid.Add("port", "Inserisci una porta da 1 a 65535.")
+		invalid.Add("port", lang.Get(r, "Enter a port from 1 to 65535."))
 	}
 	switch input.Security {
 	case "tls", "starttls":
 	case "local":
 		if input.Host != "127.0.0.1" && input.Host != "::1" {
-			invalid.Add("host", "Per la connessione locale usa 127.0.0.1 o ::1.")
+			invalid.Add("host", lang.Get(r, "For the local connection use 127.0.0.1 or ::1."))
 		}
 		if input.Username != "" || input.Password != "" {
-			invalid.Add("username", "La connessione locale non usa credenziali.")
+			invalid.Add("username", lang.Get(r, "The local connection does not use credentials."))
 		}
 	default:
-		invalid.Add("security", "Scegli una modalità di connessione.")
+		invalid.Add("security", lang.Get(r, "Choose a connection mode."))
 	}
 	if input.TimeoutSeconds < 3 || input.TimeoutSeconds > 25 {
-		invalid.Add("timeout_seconds", "Inserisci un tempo da 3 a 25 secondi.")
+		invalid.Add("timeout_seconds", lang.Get(r, "Enter a time from 3 to 25 seconds."))
 	}
 	if (input.Enabled || input.SenderEmail != "") && !mailboxAddress(input.SenderEmail) {
-		invalid.Add("sender_email", "Inserisci l’indirizzo del mittente.")
+		invalid.Add("sender_email", lang.Get(r, "Enter the sender's address."))
 	}
 	if input.ReplyTo != "" && !mailboxAddress(input.ReplyTo) {
-		invalid.Add("reply_to", "Inserisci un indirizzo valido per le risposte.")
+		invalid.Add("reply_to", lang.Get(r, "Enter a valid address for answers."))
 	}
 	catalog.CheckText(&invalid, "username", input.Username, 254, false, false)
 	catalog.CheckText(&invalid, "sender_name", input.SenderName, 120, false, false)
 	if len(input.Password) > 1024 || strings.ContainsAny(input.Password, "\x00\r\n") || (input.ClearPassword && input.Password != "") {
-		invalid.Add("password", "Scegli se inserire una password nuova oppure rimuovere quella salvata.")
+		invalid.Add("password", lang.Get(r, "Choose whether to enter a new password or remove the saved password."))
 	}
 	if input.Password != "" && input.Username == "" {
-		invalid.Add("username", "Inserisci il nome utente per la password SMTP.")
+		invalid.Add("username", lang.Get(r, "Enter the username for the SMTP password."))
 	}
 	if len(invalid) != 0 {
 		return web.InvalidErrors(invalid)
@@ -99,15 +100,15 @@ func UpdateTransport(r *web.Request) *web.Response {
 	})
 	switch {
 	case errors.Is(err, mails.ErrSMTPRevision):
-		return web.Invalid("revision", "Le impostazioni SMTP sono cambiate. Ricarica e riprova.")
+		return web.Invalid("revision", lang.Get(r, "SMTP settings have changed. Charge and try again."))
 	case errors.Is(err, mails.ErrSMTPCredential):
-		return web.Invalid("password", "Inserisci la password SMTP oppure rimuovi le credenziali.")
+		return web.Invalid("password", lang.Get(r, "Enter the SMTP password or remove the credentials."))
 	case errors.Is(err, mails.ErrSMTPKey):
-		return web.Invalid("password", "Verifica la chiave privata dell’applicazione o inserisci una nuova password SMTP.")
+		return web.Invalid("password", lang.Get(r, "Check the private application key or enter a new SMTP password."))
 	case err != nil:
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Configurazione SMTP aggiornata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Configuration SMTP updated."))
 	return web.RedirectRoute("settings.email", "view", "transport")
 }
 
@@ -118,7 +119,7 @@ func CheckTransport(r *web.Request) *web.Response {
 	if err := services.From(r).SMTP.Check(r); err != nil {
 		return web.Invalid("connection", mails.SMTPCheckError(err))
 	}
-	inertia.Flash(r, "toast", "Connessione SMTP verificata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Verified SMTP connection."))
 	return web.RedirectRoute("settings.email", "view", "transport")
 }
 
@@ -137,16 +138,16 @@ func SendTest(r *web.Request) *web.Response {
 	}
 	var invalid validation.Errors
 	if !mailboxAddress(input.Recipient) {
-		invalid.Add("recipient", "Inserisci un indirizzo email valido.")
+		invalid.Add("recipient", lang.Get(r, "Enter a valid email address."))
 	}
 	if !validTemplate(input.Template) {
-		invalid.Add("template", "Scegli un modello per la prova.")
+		invalid.Add("template", lang.Get(r, "Choose a test model."))
 	}
 	if input.Locale != "it" && input.Locale != "en" {
-		invalid.Add("locale", "Scegli italiano o inglese.")
+		invalid.Add("locale", lang.Get(r, "Choose Italian or English."))
 	}
 	if !smtpTestKey.MatchString(input.Key) {
-		invalid.Add("key", "Ricarica la pagina e riprova.")
+		invalid.Add("key", lang.Get(r, "Reload the page and try again."))
 	}
 	if len(invalid) != 0 {
 		return web.InvalidErrors(invalid)
@@ -174,11 +175,11 @@ func SendTest(r *web.Request) *web.Response {
 	})
 	switch {
 	case errors.Is(err, mails.ErrSMTPInactive), errors.Is(err, mails.ErrSMTPPaused), errors.Is(err, mails.ErrSMTPKey):
-		return web.Invalid("recipient", "Attiva e verifica il trasporto SMTP per inviare un messaggio di prova.")
+		return web.Invalid("recipient", lang.Get(r, "Enable and verify SMTP transport to send a test message."))
 	case err != nil:
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Messaggio di prova accodato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Message of trial agreed."))
 	return web.RedirectRoute("settings.email", "view", "log", "notification", id)
 }
 

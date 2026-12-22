@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import type { Issue } from '../../composables/shopNetwork';
 import Icon from '../Icon.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ name: string; domain: string; url?: string; issues: Issue[] }>();
 const tones = { error: 'text-red-700', warning: 'text-amber-800', info: 'text-mare-800' };
 </script>
@@ -21,7 +25,7 @@ const tones = { error: 'text-red-700', warning: 'text-amber-800', info: 'text-ma
                 /></a>
                 <span v-else class="font-mono text-[13px] break-all text-zinc-600">{{ domain }}</span>
             </div>
-            <p v-if="!issues.length" class="text-green-800">Nessun problema</p>
+            <p v-if="!issues.length" class="text-green-800">{{ tr('No problem') }}</p>
             <p v-for="issue in issues" v-else :key="issue.text" :class="tones[issue.tone]">{{ issue.text }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2"><slot /></div>

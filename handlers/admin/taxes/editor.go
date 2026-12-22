@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -92,7 +93,7 @@ func (d Directory) Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !input.Confirm {
-		return e.failed(r, nil, catalog.Invalid("confirm", "Conferma l’eliminazione della voce."))
+		return e.failed(r, nil, catalog.Invalid("confirm", lang.Get(r, "Confirm deletion of the entry.")))
 	}
 	err = writeFiscal(r, input.FiscalRevision, func(ctx context.Context, _ fiscal.Settings) error {
 		if d == Zones {

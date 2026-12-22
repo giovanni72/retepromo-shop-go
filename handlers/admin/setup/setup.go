@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -34,19 +35,18 @@ type form struct {
 }
 
 func (f *form) Rules(r *web.Request) (validation.Rules, error) {
-	label := func(it, en string) string { return adminaccess.Text(r, it, en) }
 	email := rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255))
 	if services.From(r).Managed {
 		email = rule.Field(&f.Email, rule.Email, rule.Max(255))
 	}
 	return validation.For(f,
-		rule.Field(&f.StoreName, rule.Required, rule.Max(80)).Label(label("Nome del negozio", "Store name")),
-		rule.Field(&f.Token, rule.Required, rule.Min(adminsetup.CodeLength), rule.Max(adminsetup.CodeLength)).Label(label("Codice di configurazione", "Setup code")),
-		rule.Field(&f.Name, rule.Required, rule.Max(255)).Label(label("Nome del proprietario", "Owner name")),
+		rule.Field(&f.StoreName, rule.Required, rule.Max(80)).Label(lang.Get(r, "Store name")),
+		rule.Field(&f.Token, rule.Required, rule.Min(adminsetup.CodeLength), rule.Max(adminsetup.CodeLength)).Label(lang.Get(r, "Setup code")),
+		rule.Field(&f.Name, rule.Required, rule.Max(255)).Label(lang.Get(r, "Owner name")),
 		email.Label("Email"),
 		rule.Field(&f.Password, rule.Required, rule.Min(12), hash.Password).Label("Password"),
-		rule.Field(&f.PasswordConfirmation, rule.Required, rule.Same(&f.Password)).Label(label("Conferma password", "Confirm password")),
-		rule.Field(&f.Primary, rule.Required, rule.In("it", "en")).Label(label("Lingua principale", "Primary language")),
+		rule.Field(&f.PasswordConfirmation, rule.Required, rule.Same(&f.Password)).Label(lang.Get(r, "Confirm password")),
+		rule.Field(&f.Primary, rule.Required, rule.In("it", "en")).Label(lang.Get(r, "Primary language")),
 	), nil
 }
 
@@ -100,12 +100,12 @@ func Store(r *web.Request) *web.Response {
 	}
 	languages := shoplocale.Languages{Primary: input.Primary, Italian: input.Italian, English: input.English}
 	if !languages.Enabled(languages.Primary) {
-		return web.Invalid("primary", adminaccess.Text(r, "Scegli una lingua principale tra quelle abilitate.", "Choose one of the enabled languages as the primary language."))
+		return web.Invalid("primary", lang.Get(r, "Choose one of the enabled languages as the primary language."))
 	}
 
 	if svc := services.From(r); svc.Managed {
 		if svc.OwnerEmail == "" || (input.Email != "" && !strings.EqualFold(input.Email, svc.OwnerEmail)) {
-			return web.Invalid("token", adminaccess.Text(r, "Il codice di configurazione non è valido.", "The setup code is invalid."))
+			return web.Invalid("token", lang.Get(r, "The setup code is invalid."))
 		}
 		input.Owner.Email = svc.OwnerEmail
 	}
@@ -117,13 +117,13 @@ func Store(r *web.Request) *web.Response {
 	case errors.Is(err, adminsetup.ErrClosed):
 		return web.Abort(http.StatusConflict)
 	case errors.Is(err, adminsetup.ErrCode):
-		return web.Invalid("token", adminaccess.Text(r, "Il codice di configurazione non è valido.", "The setup code is invalid."))
+		return web.Invalid("token", lang.Get(r, "The setup code is invalid."))
 	case errors.Is(err, adminsetup.ErrEmail):
-		return web.Invalid("email", adminaccess.Text(r, "Esiste già un account con questo indirizzo email.", "An account already uses this email address."))
+		return web.Invalid("email", lang.Get(r, "An account already uses this email address."))
 	case catalog.Constraint(err) == "shop_limit_products":
-		return web.Invalid("demo", adminaccess.Text(r, "Il catalogo dimostrativo supera il limite prodotti. Prosegui senza dati dimostrativi.", "The sample catalog exceeds your product limit. Continue without sample data."))
+		return web.Invalid("demo", lang.Get(r, "The sample catalog exceeds your product limit. Continue without sample data."))
 	case errors.Is(err, adminsetup.ErrDemoCatalog):
-		return web.Invalid("demo", adminaccess.Text(r, "Il catalogo dimostrativo richiede un catalogo vuoto.", "The demo catalogue requires an empty catalogue."))
+		return web.Invalid("demo", lang.Get(r, "The demo catalogue requires an empty catalogue."))
 	case err != nil:
 		return web.Fail(media.WriteError(r, "demo", err))
 	}
@@ -133,6 +133,6 @@ func Store(r *web.Request) *web.Response {
 		response = response.WithHeader(adminsetup.CompletedHeader, "1")
 	}
 	inertia.ClearHistory(r)
-	inertia.Flash(r, "toast", adminaccess.Text(r, "Configurazione completata. Accedi con il nuovo account.", "Setup complete. Sign in with your new account."))
+	inertia.Flash(r, "toast", lang.Get(r, "Setup complete. Sign in with your new account."))
 	return response
 }

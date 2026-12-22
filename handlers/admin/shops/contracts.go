@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/internal/mediaquota"
@@ -47,12 +48,12 @@ func (Contracts) Store(r *web.Request) *web.Response {
 				return web.Invalid("contract", remote.Error())
 			}
 			if errors.Is(e, shops.ErrDomain) || errors.Is(e, shops.ErrNode) {
-				return web.Invalid("contract", "Esito non confermato. Aggiorna la scheda prima di riprovare.")
+				return web.Invalid("contract", lang.Get(r, "Update the card before retrying."))
 			}
 			return offerError(e)
 		}
 		if result.Contract == nil {
-			return web.Invalid("contract", "Esito non confermato. Aggiorna la scheda.")
+			return web.Invalid("contract", lang.Get(r, "Unconfirmed test. Update the tab."))
 		}
 		return web.JSON(result.Contract).WithHeader("Cache-Control", "no-store")
 	}

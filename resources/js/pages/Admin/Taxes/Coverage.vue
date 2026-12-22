@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { computed, ref, watch } from 'vue';
 
@@ -9,6 +12,7 @@ import DataTable from '../../../components/DataTable.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import type { TaxCoverageRow, TaxZone } from './zones';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     coverage: TaxCoverageRow[];
     zones: TaxZone[];
@@ -23,12 +27,12 @@ const zonesByID = computed(() => new Map(props.zones.map((zone) => [zone.id, zon
 const countries = computed(() => new Map(props.countryOptions.map(({ value, label }) => [value, label])));
 const countryName = (code: string) => countries.value.get(code) ?? code;
 const columns = [
-    { key: 'country', label: 'Paese' },
+    { key: 'country', label: tr('Country') },
     { key: 'enabled', label: 'Checkout' },
-    { key: 'zone_id', label: 'Zona fiscale' },
-    { key: 'direct_rules', label: 'Per paese', align: 'right' },
-    { key: 'zone_rules', label: 'Per zona', align: 'right' },
-    { key: 'fallback', label: 'Aliquota base', align: 'right' },
+    { key: 'zone_id', label: tr('Taxation') },
+    { key: 'direct_rules', label: tr('By country'), align: 'right' },
+    { key: 'zone_rules', label: tr('Per zone'), align: 'right' },
+    { key: 'fallback', label: tr('Base tax rate'), align: 'right' },
 ] as const;
 const filtered = computed(() => {
     const search = query.value.trim().toLocaleLowerCase('it');
@@ -48,21 +52,26 @@ watch(pages, (count) => (page.value = Math.min(page.value, count)));
 </script>
 
 <template>
-    <Card title="Copertura fiscale" icon="tag">
+    <Card :title="tr('Tax cover')" icon="tag">
         <p class="mb-4 text-sm text-zinc-600">
-            Per ogni paese vedi quante classi usano una regola specifica, una zona fiscale o l’aliquota base.
+            {{ tr('For each country see how many classes use a specific rule, a tax area or the basic rate.') }}
         </p>
         <div class="mb-4 flex flex-wrap items-end gap-4">
-            <ModelInput id="tax-coverage-search" v-model="query" label="Cerca per paese o codice" maxlength="80" />
+            <ModelInput
+                id="tax-coverage-search"
+                v-model="query"
+                :label="tr('Search by country or code')"
+                maxlength="80"
+            />
             <label class="flex min-h-11 items-center gap-2 text-sm">
-                <FormCheckbox v-model="all" /> Mostra tutti i paesi
+                <FormCheckbox v-model="all" /> {{ tr('Show all countries') }}
             </label>
         </div>
         <DataTable :columns="[...columns]" :rows="rows" row-key="country" caption="Copertura fiscale per paese">
             <template #cell-country="{ row }">{{ countryName(row.country) }} · {{ row.country }}</template>
             <template #cell-enabled="{ row }">
                 <Badge :variant="row.enabled ? 'primary' : 'sabbia'">{{
-                    row.enabled ? 'Abilitato' : 'Disabilitato'
+                    row.enabled ? tr('Enabled') : tr('Disabled')
                 }}</Badge>
             </template>
             <template #cell-zone_id="{ row }">
@@ -70,18 +79,20 @@ watch(pages, (count) => (page.value = Math.min(page.value, count)));
                     <Button v-if="zone" size="sm" variant="secondary" @click="emit('edit', zone)">{{
                         zone.name
                     }}</Button>
-                    <Badge v-if="zone && !zone.active" class="ml-1" variant="sabbia">Disattivata</Badge>
+                    <Badge v-if="zone && !zone.active" class="ml-1" variant="sabbia">{{ tr('Disabled [2]') }}</Badge>
                     <span v-if="!zone">—</span>
                 </template>
             </template>
             <template #empty>
-                {{ query || all ? 'Nessun paese corrisponde alla ricerca.' : 'Nessun paese abilitato al checkout.' }}
+                {{ query || all ? tr('No country matches the search.') : tr('No country allowed to checkout.') }}
             </template>
         </DataTable>
-        <nav v-if="pages > 1" class="mt-4 flex flex-wrap items-center gap-3" aria-label="Pagine copertura fiscale">
-            <Button size="sm" variant="secondary" :disabled="page === 1" @click="page--">Precedente</Button>
-            <span class="text-sm" aria-live="polite">Pagina {{ page }} di {{ pages }}</span>
-            <Button size="sm" variant="secondary" :disabled="page === pages" @click="page++">Successiva</Button>
+        <nav v-if="pages > 1" class="mt-4 flex flex-wrap items-center gap-3" :aria-label="tr('Pages fiscal coverage')">
+            <Button size="sm" variant="secondary" :disabled="page === 1" @click="page--">{{ tr('Previous') }}</Button>
+            <span class="text-sm" aria-live="polite"
+                >{{ tr('Page [2]') }} {{ page }} {{ tr('of [2]') }} {{ pages }}</span
+            >
+            <Button size="sm" variant="secondary" :disabled="page === pages" @click="page++">{{ tr('Next') }}</Button>
         </nav>
     </Card>
 </template>

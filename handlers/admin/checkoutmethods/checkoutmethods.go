@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -164,7 +165,7 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 			return err
 		}
 		if id == 0 && input.Kind == checkout.OnlineCheckout {
-			return catalog.Invalid("kind", "Il metodo online viene aggiunto dal provider.")
+			return catalog.Invalid("kind", lang.Get(r, "The online method is added by the provider."))
 		}
 		var current checkout.Method
 		if id != 0 {
@@ -181,26 +182,26 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 				}
 			}
 			if (current.ProviderID != nil || input.Kind == checkout.OnlineCheckout) && input.Kind != current.Kind {
-				return catalog.Invalid("kind", "Il tipo del metodo online è associato al provider.")
+				return catalog.Invalid("kind", lang.Get(r, "The type of online method is associated with the provider."))
 			}
 			if current.ProviderID != nil && services.From(r).Managed && input.Active != current.Active {
-				return catalog.Invalid("active", "Il proprietario può cambiare lo stato dalla sezione Pagamenti.")
+				return catalog.Invalid("active", lang.Get(r, "The owner can change the status from the Payments section."))
 			}
 			if current.ProviderID != nil && *current.ProviderID == "payment-paypal" {
 				if input.FeeValue != 0 {
-					return catalog.Invalid("fee", "Per PayPal la commissione deve essere zero.")
+					return catalog.Invalid("fee", lang.Get(r, "For PayPal the commission must be zero."))
 				}
 				if input.Active && settings.Currency == "RON" {
-					return catalog.Invalid("active", "PayPal non supporta la valuta RON.")
+					return catalog.Invalid("active", lang.Get(r, "PayPal does not support the RON currency."))
 				}
 			}
 			if input.Active && current.ProviderID != nil && checkout.OnlineGateway(ctx, *current.ProviderID) == nil {
-				return catalog.Invalid("active", "Configura il provider prima di attivare il metodo.")
+				return catalog.Invalid("active", lang.Get(r, "Configure the provider before you activate the method."))
 			}
 		}
 		class := input.Class(settings)
 		if input.Active && input.FeeValue > 0 && class == nil {
-			return catalog.Invalid("tax_class_id", "Assegna una classe IVA al metodo o nelle impostazioni fiscali.")
+			return catalog.Invalid("tax_class_id", lang.Get(r, "Assign a VAT class to the method or tax settings."))
 		}
 		if class != nil {
 			active, err := fiscal.Classes.WhereEq("id", *class).WhereEq("active", true).Exists(ctx)
@@ -208,7 +209,7 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 				return err
 			}
 			if !active {
-				return catalog.Invalid("tax_class_id", "Scegli una classe fiscale attiva.")
+				return catalog.Invalid("tax_class_id", lang.Get(r, "Choose an active tax class."))
 			}
 		}
 		values := db.Values{"name": input.Name, "kind": input.Kind, "instructions": input.Instructions, "active": input.Active,
@@ -223,7 +224,7 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 		if input.InitialStatus.Present && input.InitialStatus.Value != nil {
 			status, err := checkout.OrderStatuses.SharedLock().Find[checkout.OrderStatus](ctx, *input.InitialStatus.Value)
 			if errors.Is(err, sql.ErrNoRows) || (err == nil && (!checkout.IsCheckoutPayment(input.Kind) || !status.Manual() || status.Production)) {
-				return catalog.Invalid("initial_status_id", "Scegli uno stato iniziale disponibile per il pagamento.")
+				return catalog.Invalid("initial_status_id", lang.Get(r, "Choose an initial status available for payment."))
 			}
 			if err != nil {
 				return err
@@ -263,7 +264,7 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		err = catalog.Invalid("name", "Esiste già un metodo di questo tipo con lo stesso nome.")
+		err = catalog.Invalid("name", lang.Get(r, "There is already a method of this type with the same name."))
 	}
 	if err != nil {
 		return methodFailure(r, family, id, newKind, &input, err)
@@ -374,7 +375,7 @@ func destroy(r *web.Request, family Family) *web.Response {
 		return web.Fail(err)
 	}
 	if family != "" && !input.Confirm {
-		return methodFailure(r, family, id, "", nil, catalog.Invalid("confirm", "Conferma l’eliminazione del metodo."))
+		return methodFailure(r, family, id, "", nil, catalog.Invalid("confirm", lang.Get(r, "Confirm deletion of the method.")))
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), family.WritePermission()); err != nil {
@@ -398,7 +399,7 @@ func destroy(r *web.Request, family Family) *web.Response {
 			return err
 		}
 		if method.ProviderID != nil {
-			return catalog.Invalid("kind", "Disattiva il metodo online per toglierlo dal checkout.")
+			return catalog.Invalid("kind", lang.Get(r, "Disable the online method to remove it from checkout."))
 		}
 		_, err = checkout.Methods.WhereEq("id", id).Delete(ctx)
 		return err
@@ -416,6 +417,6 @@ func saved(r *web.Request, err error) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Metodi di checkout aggiornati.")
+	inertia.Flash(r, "toast", lang.Get(r, "Up-to-date checkout methods."))
 	return web.RedirectRoute("catalog.checkout-methods")
 }

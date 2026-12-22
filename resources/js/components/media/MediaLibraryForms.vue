@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../Alert.vue';
 import FormSelect from '../FormSelect.vue';
 import FormCheckbox from '../FormCheckbox.vue';
@@ -20,6 +23,7 @@ import Button from '../Button.vue';
 import FormInput from '../FormInput.vue';
 import MediaLibraryForm from './MediaLibraryForm.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     personal: boolean;
     listing: MediaListing;
@@ -52,13 +56,7 @@ function folderLabel(folder: MediaFolder) {
         entry = folderIndex.value.get(entry.parent_id ?? 0)
     ) {
         visited.add(entry.id);
-        names.unshift(
-            entry.parent_id
-                ? entry.name
-                : props.personal
-                  ? t('File personali', 'Personal files')
-                  : t('Libreria', 'Library'),
-        );
+        names.unshift(entry.parent_id ? entry.name : props.personal ? tr('Personal files') : tr('Library'));
     }
     return names.join(' / ');
 }
@@ -75,7 +73,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
 </script>
 
 <template>
-    <nav class="flex flex-wrap gap-4 text-sm font-medium" :aria-label="t('Vista della libreria', 'Library view')">
+    <nav class="flex flex-wrap gap-4 text-sm font-medium" :aria-label="tr('Library view')">
         <Link
             :href="libraryURL(path, false)"
             :aria-current="!filter.trash ? 'page' : undefined"
@@ -88,7 +86,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
             :aria-current="filter.trash ? 'page' : undefined"
             class="text-mare-800 underline underline-offset-4"
         >
-            {{ t('Cestino', 'Trash') }}
+            {{ tr('Trash') }}
         </Link>
     </nav>
 
@@ -105,7 +103,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
             id="media-search"
             name="q"
             type="search"
-            :label="t('Cerca per nome', 'Search by name')"
+            :label="tr('Search by name')"
             :value="filter.q"
             maxlength="180"
         />
@@ -113,11 +111,11 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
             v-if="!filter.trash"
             id="media-folder"
             name="folder"
-            :label="t('Cartella', 'Folder')"
+            :label="tr('Folder')"
             :model-value="String(filter.folder ?? 0)"
-            :options="[{ value: '0', label: t('Tutte le cartelle', 'All folders') }, ...folderOptions]"
+            :options="[{ value: '0', label: tr('All folders') }, ...folderOptions]"
         />
-        <Button type="submit" variant="secondary">{{ t('Cerca', 'Search') }}</Button>
+        <Button type="submit" variant="secondary">{{ tr('Search') }}</Button>
     </form>
 
     <div v-if="canWrite && !filter.trash" class="grid gap-3 rounded-xl border border-sabbia-400/60 bg-white p-4">
@@ -128,36 +126,24 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
             class="flex flex-wrap items-end gap-3"
         >
             <input type="hidden" name="folder_id" :value="filter.folder ?? listing.root_id" />
-            <FormInput
-                id="media-upload"
-                name="file"
-                type="file"
-                :label="t('File da caricare', 'File to upload')"
-                required
-            />
-            <Button type="submit">{{ t('Carica file', 'Upload file') }}</Button>
+            <FormInput id="media-upload" name="file" type="file" :label="tr('File to upload')" required />
+            <Button type="submit">{{ tr('Upload file') }}</Button>
         </MediaLibraryForm>
         <details>
-            <summary class="cursor-pointer text-sm font-medium">{{ t('Nuova cartella', 'New folder') }}</summary>
+            <summary class="cursor-pointer text-sm font-medium">{{ tr('New folder') }}</summary>
             <MediaLibraryForm
                 :action="libraryURL(`${path}/folders`)"
                 :csrf-token="csrfToken"
                 class="mt-3 flex flex-wrap items-end gap-3"
             >
                 <input type="hidden" name="parent_id" :value="filter.folder ?? listing.root_id" />
-                <FormInput
-                    id="media-folder-new"
-                    name="name"
-                    :label="t('Nome della cartella', 'Folder name')"
-                    maxlength="120"
-                    required
-                />
-                <Button type="submit" variant="secondary">{{ t('Crea cartella', 'Create folder') }}</Button>
+                <FormInput id="media-folder-new" name="name" :label="tr('Folder name [2]')" maxlength="120" required />
+                <Button type="submit" variant="secondary">{{ tr('Create folder') }}</Button>
             </MediaLibraryForm>
         </details>
         <details v-if="current?.parent_id">
             <summary class="cursor-pointer text-sm font-medium">
-                {{ t('Gestisci la cartella', 'Manage folder') }}
+                {{ tr('Manage folder') }}
             </summary>
             <MediaLibraryForm
                 :action="libraryURL(`${path}/folders/${current.id}`)"
@@ -169,18 +155,18 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                     id="media-folder-name"
                     name="name"
                     :value="current.name"
-                    :label="t('Nome della cartella', 'Folder name')"
+                    :label="tr('Folder name [2]')"
                     maxlength="120"
                     required
                 />
                 <FormSelect
                     id="media-folder-parent"
                     name="parent_id"
-                    :label="t('Cartella superiore', 'Parent folder')"
+                    :label="tr('Parent folder')"
                     :model-value="String(current.parent_id)"
                     :options="folderOptions.filter((f) => f.value !== String(current?.id))"
                 />
-                <Button type="submit" variant="secondary">{{ t('Salva cartella', 'Save folder') }}</Button>
+                <Button type="submit" variant="secondary">{{ tr('Save folder') }}</Button>
             </MediaLibraryForm>
             <MediaLibraryForm
                 :action="libraryURL(`${path}/folders/${current.id}`, false, current.parent_id)"
@@ -189,13 +175,9 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                 class="mt-3 flex flex-wrap items-center gap-3"
             >
                 <label class="flex items-center gap-2 text-sm"
-                    ><FormCheckbox required />{{
-                        t('Confermo l’eliminazione della cartella vuota', 'I confirm deletion of the empty folder')
-                    }}</label
+                    ><FormCheckbox required />{{ tr('I confirm deletion of the empty folder') }}</label
                 >
-                <Button type="submit" variant="secondary" size="sm">{{
-                    t('Elimina cartella', 'Delete folder')
-                }}</Button>
+                <Button type="submit" variant="secondary" size="sm">{{ tr('Delete folder') }}</Button>
             </MediaLibraryForm>
         </details>
     </div>
@@ -205,14 +187,10 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
         class="rounded-xl border border-sabbia-400/60 bg-white px-4 py-3"
     >
         <summary class="cursor-pointer text-sm font-medium">
-            {{ filter.trash ? t('Svuota cestino', 'Empty trash') : t('Manutenzione immagini', 'Image maintenance') }}
+            {{ filter.trash ? tr('Empty trash') : tr('Image maintenance') }}
         </summary>
         <p v-if="maintenance" role="status" class="mt-3 text-sm">
-            {{
-                operationPending
-                    ? t('Operazione in attesa o in corso.', 'Operation queued or in progress.')
-                    : t('Ultima operazione completata.', 'Last operation completed.')
-            }}
+            {{ operationPending ? tr('Operation queued or in progress.') : tr('Last operation completed.') }}
             <span v-if="!operationPending">
                 {{
                     t(
@@ -222,7 +200,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                 }}
             </span>
             <Link :href="libraryURL(path)" class="font-medium text-mare-800 underline underline-offset-4">{{
-                t('Aggiorna stato', 'Refresh status')
+                tr('Refresh status')
             }}</Link>
         </p>
         <MediaLibraryForm
@@ -235,36 +213,33 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                 v-else
                 id="media-operation"
                 name="kind"
-                :label="t('Operazione', 'Operation')"
+                :label="tr('Operation')"
                 model-value="repair"
                 :options="[
                     {
                         value: 'repair',
-                        label: t('Ripara copie mancanti o danneggiate', 'Repair missing or damaged copies'),
+                        label: tr('Repair missing or damaged copies'),
                     },
-                    { value: 'rebuild', label: t('Rigenera tutte le copie', 'Regenerate all copies') },
-                    { value: 'clear', label: t('Svuota e ricrea la cache', 'Clear and rebuild the cache') },
+                    { value: 'rebuild', label: tr('Regenerate all copies') },
+                    { value: 'clear', label: tr('Clear and rebuild the cache') },
                 ]"
             />
             <label class="flex items-center gap-2 text-sm">
                 <FormCheckbox name="confirm" value="true" required />
                 {{
                     filter.trash
-                        ? t(
-                              'Confermo di eliminare definitivamente tutti i file nel cestino',
-                              'I confirm permanent deletion of all files in the trash',
-                          )
-                        : t('Confermo la manutenzione delle copie', 'I confirm maintenance of the image copies')
+                        ? tr('I confirm permanent deletion of all files in the trash')
+                        : tr('I confirm maintenance of the image copies')
                 }}
             </label>
             <Button type="submit" variant="secondary" :disabled="Boolean(operationPending)">{{
-                t('Avvia', 'Start')
+                tr('Start [2]')
             }}</Button>
         </MediaLibraryForm>
     </details>
 
     <p v-if="!listing.files.data.length" class="rounded-xl border border-dashed border-sabbia-500 p-6 text-sm">
-        {{ t('Nessun file in questa vista.', 'No files in this view.') }}
+        {{ tr('No files in this view.') }}
     </p>
     <ul v-else class="divide-y divide-sabbia-300 overflow-hidden rounded-xl border border-sabbia-400/60 bg-white">
         <li v-for="file in listing.files.data" :key="file.id" class="grid gap-3 p-4">
@@ -291,11 +266,11 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                     v-if="!file.purging"
                     :href="`${path}/files/${file.id}/download`"
                     class="text-sm font-medium text-mare-800 underline underline-offset-4"
-                    >{{ t('Scarica', 'Download') }}</a
+                    >{{ tr('Download') }}</a
                 >
             </div>
             <details v-if="canWrite">
-                <summary class="cursor-pointer text-sm font-medium">{{ t('Azioni file', 'File actions') }}</summary>
+                <summary class="cursor-pointer text-sm font-medium">{{ tr('File actions') }}</summary>
                 <template v-if="filter.trash">
                     <MediaLibraryForm
                         v-if="!file.purging"
@@ -303,7 +278,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                         :csrf-token="csrfToken"
                         class="mt-3"
                     >
-                        <Button type="submit" size="sm">{{ t('Ripristina', 'Restore') }}</Button>
+                        <Button type="submit" size="sm">{{ tr('Restore [2]') }}</Button>
                     </MediaLibraryForm>
                     <MediaLibraryForm
                         v-if="canPurge"
@@ -313,15 +288,10 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                     >
                         <label class="flex items-center gap-2 text-sm"
                             ><FormCheckbox name="confirm" value="true" required />{{
-                                t(
-                                    'Confermo l’eliminazione definitiva del file',
-                                    'I confirm permanent deletion of this file',
-                                )
+                                tr('I confirm permanent deletion of this file')
                             }}</label
                         >
-                        <Button type="submit" variant="secondary" size="sm">{{
-                            t('Elimina definitivamente', 'Delete permanently')
-                        }}</Button>
+                        <Button type="submit" variant="secondary" size="sm">{{ tr('Delete permanently') }}</Button>
                     </MediaLibraryForm>
                 </template>
                 <template v-else>
@@ -334,26 +304,24 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                             :id="`media-name-${file.id}`"
                             name="name"
                             :value="file.name"
-                            :label="t('Nome del file', 'File name')"
+                            :label="tr('File name')"
                             maxlength="180"
                             required
                         />
                         <FormSelect
                             :id="`media-destination-${file.id}`"
                             name="folder_id"
-                            :label="t('Cartella di destinazione', 'Destination folder')"
+                            :label="tr('Destination folder')"
                             :model-value="String(file.folder_id)"
                             :options="folderOptions"
                         />
-                        <Button type="submit" size="sm" name="_method" value="PUT">{{
-                            t('Salva file', 'Save file')
-                        }}</Button>
+                        <Button type="submit" size="sm" name="_method" value="PUT">{{ tr('Save file') }}</Button>
                         <Button
                             type="submit"
                             variant="secondary"
                             size="sm"
                             :formaction="libraryURL(`${path}/files/${file.id}/copies`)"
-                            >{{ t('Crea copia', 'Create copy') }}</Button
+                            >{{ tr('Create copy') }}</Button
                         >
                     </MediaLibraryForm>
                     <MediaLibraryForm
@@ -362,9 +330,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
                         :csrf-token="csrfToken"
                         class="mt-3"
                     >
-                        <Button type="submit" variant="secondary" size="sm">{{
-                            t('Sposta nel cestino', 'Move to trash')
-                        }}</Button>
+                        <Button type="submit" variant="secondary" size="sm">{{ tr('Move to trash') }}</Button>
                     </MediaLibraryForm>
                 </template>
             </details>
@@ -374,7 +340,7 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
     <CatalogPager
         v-if="listing.files.last_page > 1"
         :page="listing.files"
-        :label="t('Pagine dei file', 'File pages')"
+        :label="tr('File pages')"
         :locale="locale"
         :preserve-scroll="false"
     />

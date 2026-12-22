@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCustomers.json';
+
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -17,6 +20,7 @@ import PageHeader from '../../../components/PageHeader.vue';
 import PageNotices from '../../../components/PageNotices.vue';
 import SegmentedControl from '../../../components/SegmentedControl.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Tier = { minimum_quantity: number; percentage: string };
 
 const props = defineProps<{
@@ -42,7 +46,7 @@ const props = defineProps<{
 
 const maxTiers = 30;
 const listPath = '/admin/catalog/customer-groups';
-const title = props.group.id ? props.group.name_it : 'Nuovo gruppo cliente';
+const title = props.group.id ? props.group.name_it : tr('New customer group');
 const error = (key: string) => props.issues?.[key]?.[0];
 const stale = error('revision');
 const locked = !props.canWrite || !!stale;
@@ -56,15 +60,15 @@ const tiers = ref<Tier[]>((props.form.tiers ?? []).map((tier) => ({ ...tier })))
 const variations = [
     {
         value: 'false',
-        label: 'Sconto',
+        label: tr('Discount'),
         icon: 'trend-down',
-        description: 'Riduce il prezzo di listino',
+        description: tr('Reduces price list'),
     },
     {
         value: 'true',
-        label: 'Ricarico',
+        label: tr('Markup'),
         icon: 'trend-up',
-        description: 'Aumenta il prezzo, anche in promo',
+        description: tr('Increases the price, even in promo'),
     },
 ] as const;
 
@@ -97,7 +101,7 @@ const ladder = computed(() => {
     if (first && first > 1) {
         rows.unshift({
             range: first > 2 ? `1–${first - 1} pz` : '1 pz',
-            label: 'Prezzo di listino',
+            label: tr('Price list'),
             strength: 0,
         });
     }
@@ -119,14 +123,14 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
 
     <PageHeader :title="title" :back-href="listPath" back-label="Gruppi clienti">
         <template #badges>
-            <Badge v-if="isDefault" variant="primary" dot>Predefinito</Badge>
-            <Badge v-if="isBase" variant="secondary">Gruppo base</Badge>
+            <Badge v-if="isDefault" variant="primary" dot>{{ tr('Default') }}</Badge>
+            <Badge v-if="isBase" variant="secondary">{{ tr('Basic group') }}</Badge>
             <Badge v-if="group.id" :variant="enabled ? 'cielo' : 'secondary'" dot>
-                {{ enabled ? 'Fasce attive' : 'Fasce disattivate' }}
+                {{ enabled ? tr('Active phase') : tr('Turn off') }}
             </Badge>
         </template>
         <template #description>
-            Nome del gruppo, assegnazione ai nuovi clienti e prezzi per quantità applicati ai suoi clienti.
+            {{ tr('Group name, assignment to new customers and prices per quantity applied to its customers.') }}
         </template>
     </PageHeader>
 
@@ -143,14 +147,18 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="group[revision]" :value="form.revision" />
 
-            <Card title="Dati del gruppo" description="Come il gruppo appare nel pannello e ai clienti." icon="users">
+            <Card
+                :title="tr('Group data')"
+                :description="tr('As the group appears in the panel and customers.')"
+                icon="users"
+            >
                 <fieldset :disabled="locked" class="grid gap-5">
-                    <legend class="sr-only">Dati del gruppo</legend>
+                    <legend class="sr-only">{{ tr('Group data') }}</legend>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <FormInput
                             id="group-it"
                             name="group[name_it]"
-                            label="Nome italiano"
+                            :label="tr('Italian name')"
                             maxlength="120"
                             :value="form.name_it"
                             :error="error('name_it')"
@@ -159,7 +167,7 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                         <FormInput
                             id="group-en"
                             name="group[name_en]"
-                            label="Nome inglese"
+                            :label="tr('English name')"
                             maxlength="120"
                             :value="form.name_en"
                             :error="error('name_en')"
@@ -171,19 +179,19 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                         class="flex items-start gap-3 rounded-lg bg-mare-500/5 px-4 py-3 text-sm text-mare-800 ring-1 ring-mare-600/15"
                     >
                         <Icon name="star" size="md" class="mt-0.5" />
-                        <p>Gruppo predefinito per i nuovi clienti e per i prezzi degli ospiti.</p>
+                        <p>{{ tr('Default group for new customers and for guest prices.') }}</p>
                     </div>
                     <div v-else class="rounded-lg border border-zinc-200 px-4 py-1">
                         <FormSwitch
                             v-model="makeDefault"
                             name="group[is_default]"
                             value="true"
-                            label="Usa come gruppo predefinito"
+                            :label="tr('Use as default group')"
                         >
                             <span class="grid gap-0.5 py-2">
-                                <span>Usa come gruppo predefinito</span>
+                                <span>{{ tr('Use as default group') }}</span>
                                 <span class="font-normal text-zinc-600">
-                                    Assegnato ai nuovi clienti e usato per i prezzi degli ospiti.
+                                    {{ tr('Assigned to new customers and used for guest prices.') }}
                                 </span>
                             </span>
                         </FormSwitch>
@@ -192,8 +200,8 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
             </Card>
 
             <Card
-                title="Prezzi per quantità"
-                description="Variazione percentuale in base ai pezzi ordinati per prodotto."
+                :title="tr('Prices per quantity')"
+                :description="tr('Percentage change according to the pieces ordered by product.')"
                 icon="layers"
             >
                 <template #actions>
@@ -201,25 +209,25 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                         v-model="enabled"
                         name="group[quantity_discounts_enabled]"
                         value="true"
-                        label="Attiva le fasce di quantità"
+                        :label="tr('Activate the quantity bands')"
                         :disabled="locked"
                     >
-                        <span class="hidden sm:inline">{{ enabled ? 'Attive' : 'Disattivate' }}</span>
-                        <span class="sr-only sm:hidden">Attiva le fasce di quantità</span>
+                        <span class="hidden sm:inline">{{ enabled ? tr('Active [2]') : tr('Disabled') }}</span>
+                        <span class="sr-only sm:hidden">{{ tr('Activate the quantity bands') }}</span>
                     </FormSwitch>
                 </template>
                 <fieldset :disabled="locked" class="grid gap-5">
-                    <legend class="sr-only">Prezzi per quantità</legend>
+                    <legend class="sr-only">{{ tr('Prices per quantity') }}</legend>
                     <SegmentedControl
                         v-model="markup"
                         name="group[quantity_markup]"
-                        label="Tipo di variazione"
+                        :label="tr('Type of variation')"
                         :options="[...variations]"
                     />
 
                     <div class="grid gap-3 transition-opacity" :class="{ 'opacity-60': !enabled }">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
-                            <h3 class="text-sm font-medium text-zinc-900">Fasce</h3>
+                            <h3 class="text-sm font-medium text-zinc-900">{{ tr('Tiers') }}</h3>
                             <span class="text-xs text-zinc-500 tabular-nums">{{ tiers.length }} / {{ maxTiers }}</span>
                         </div>
                         <Alert v-if="error('tiers')" tone="error">{{ error('tiers') }}</Alert>
@@ -227,8 +235,12 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                         <EmptyState
                             v-if="!tiers.length"
                             icon="layers"
-                            title="Nessuna fascia di quantità"
-                            description="Aggiungi una fascia per variare il prezzo quando il cliente ordina più pezzi dello stesso prodotto."
+                            :title="tr('No quantity band')"
+                            :description="
+                                tr(
+                                    'Add a band to change the price when the customer orders multiple pieces of the same product.',
+                                )
+                            "
                         >
                             <Button
                                 v-if="canWrite"
@@ -239,7 +251,7 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                                 icon="plus"
                                 formnovalidate
                             >
-                                Aggiungi la prima fascia
+                                {{ tr('Add the first band') }}
                             </Button>
                         </EmptyState>
 
@@ -249,8 +261,8 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                                 aria-hidden="true"
                             >
                                 <span>#</span>
-                                <span>Da quantità</span>
-                                <span>{{ isMarkup ? 'Ricarico' : 'Sconto' }}</span>
+                                <span>{{ tr('From quantity') }}</span>
+                                <span>{{ isMarkup ? tr('Markup') : tr('Discount') }}</span>
                                 <span />
                             </div>
                             <ol class="divide-y divide-zinc-100">
@@ -280,7 +292,12 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                                     <FormInput
                                         :id="'percentage-' + index"
                                         :name="'group[tiers][' + index + '][percentage]'"
-                                        :label="(isMarkup ? 'Ricarico' : 'Sconto') + ' fascia ' + (index + 1) + ' (%)'"
+                                        :label="
+                                            (isMarkup ? tr('Markup') : tr('Discount')) +
+                                            ' fascia ' +
+                                            (index + 1) +
+                                            ' (%)'
+                                        "
                                         hide-label
                                         suffix="%"
                                         inputmode="decimal"
@@ -315,7 +332,7 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                                     class="font-semibold"
                                     formnovalidate
                                 >
-                                    Aggiungi fascia
+                                    {{ tr('Add band') }}
                                 </Button>
                             </div>
                         </div>
@@ -323,13 +340,18 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                         <p class="flex items-start gap-2 text-sm text-zinc-600">
                             <Icon name="info" size="md" class="mt-0.5 text-zinc-400" />
                             <span>
-                                Per ogni prodotto si sommano le quantità delle sue varianti e si applica la fascia più
-                                alta raggiunta. Percentuali da 0,01% con massimo due decimali.
+                                {{
+                                    tr(
+                                        'For each product the quantities of its variants are added and the highest range is applied. Percentages of 0.01% with maximum two decimals.',
+                                    )
+                                }}
                                 <template v-if="isMarkup">
-                                    Il ricarico si applica anche ai prezzi promozionali.</template
+                                    {{ tr('Reloading also applies to promotional prices.') }}</template
                                 >
-                                <template v-else> Lo sconto massimo è del 100%.</template>
-                                <template v-if="!enabled"> Le fasce restano salvate ma non vengono applicate.</template>
+                                <template v-else> {{ tr('The maximum discount is 100%.') }}</template>
+                                <template v-if="!enabled">
+                                    {{ tr('The bands remain saved but are not applied.') }}</template
+                                >
                             </span>
                         </p>
                     </div>
@@ -341,38 +363,40 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                 :message="stale ? 'Riapri la scheda per salvare.' : 'Salva per applicare le modifiche al gruppo.'"
                 :cancel-href="listPath"
             >
-                <Button type="submit" icon="check" :disabled="!!stale">Salva gruppo</Button>
+                <Button type="submit" icon="check" :disabled="!!stale">{{ tr('Save group') }}</Button>
             </FormActionBar>
         </form>
 
         <template #aside>
-            <Card title="Riepilogo" icon="box">
+            <Card :title="tr('Summary')" icon="box">
                 <dl class="grid gap-3 text-sm">
                     <div class="flex items-center justify-between gap-3">
-                        <dt class="text-zinc-600">Assegnazione</dt>
+                        <dt class="text-zinc-600">{{ tr('Assignment') }}</dt>
                         <dd class="font-medium text-zinc-900">
-                            {{ isDefault ? 'Predefinito' : makeDefault ? 'Diventerà predefinito' : 'Manuale' }}
+                            {{ isDefault ? tr('Default') : makeDefault ? tr('It will become default') : tr('Manual') }}
                         </dd>
                     </div>
                     <div class="flex items-center justify-between gap-3">
-                        <dt class="text-zinc-600">Prezzi per quantità</dt>
+                        <dt class="text-zinc-600">{{ tr('Prices per quantity') }}</dt>
                         <dd>
                             <Badge :variant="enabled ? 'cielo' : 'secondary'" dot>
-                                {{ enabled ? 'Attivi' : 'Disattivati' }}
+                                {{ enabled ? tr('Active [3]') : tr('Inactive [2]') }}
                             </Badge>
                         </dd>
                     </div>
                     <div class="flex items-center justify-between gap-3">
-                        <dt class="text-zinc-600">Variazione</dt>
+                        <dt class="text-zinc-600">{{ tr('Variation') }}</dt>
                         <dd class="flex items-center gap-1.5 font-medium text-zinc-900">
                             <Icon :name="isMarkup ? 'trend-up' : 'trend-down'" size="md" class="text-mare-600" />
-                            {{ isMarkup ? 'Ricarico' : 'Sconto' }}
+                            {{ isMarkup ? tr('Markup') : tr('Discount') }}
                         </dd>
                     </div>
                 </dl>
 
                 <div class="mt-2 grid gap-2 border-t border-zinc-100 pt-4">
-                    <h3 class="text-xs font-medium tracking-wide text-zinc-500 uppercase">Anteprima prezzi</h3>
+                    <h3 class="text-xs font-medium tracking-wide text-zinc-500 uppercase">
+                        {{ tr('Preview prices') }}
+                    </h3>
                     <ul v-if="ladder.length" class="grid gap-2">
                         <li v-for="step in ladder" :key="step.range" class="grid gap-1">
                             <div class="flex items-baseline justify-between gap-3 text-sm">
@@ -393,7 +417,7 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                             </span>
                         </li>
                     </ul>
-                    <p v-else class="text-sm text-zinc-500">Compila le fasce per vedere l’anteprima.</p>
+                    <p v-else class="text-sm text-zinc-500">{{ tr('Fill out the bands to see the preview.') }}</p>
                 </div>
             </Card>
 
@@ -401,7 +425,7 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                 <Icon name="info" size="md" class="mt-0.5 text-zinc-400" />
                 <span>{{ deleteBlocked }}</span>
             </p>
-            <Card v-else-if="group.id && canWrite" title="Elimina gruppo" icon="trash" tone="danger">
+            <Card v-else-if="group.id && canWrite" :title="tr('Delete group')" icon="trash" tone="danger">
                 <Alert v-if="error('delete')" tone="error">{{ error('delete') }}</Alert>
                 <p v-else-if="deleteBlocked" class="text-sm text-zinc-700">
                     {{ deleteBlocked }}
@@ -409,12 +433,14 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                 <form v-if="!deleteBlocked && !stale" :action="action + '/delete'" method="post" class="grid gap-3">
                     <input type="hidden" name="_token" :value="csrfToken" />
                     <input type="hidden" name="revision" :value="form.revision" />
-                    <p class="text-sm text-zinc-600">L’eliminazione è definitiva e non può essere annullata.</p>
+                    <p class="text-sm text-zinc-600">
+                        {{ tr('The elimination is definitive and cannot be canceled.') }}
+                    </p>
                     <label class="flex items-center gap-2 text-sm">
                         <FormCheckbox name="confirm" value="true" danger required />
-                        Confermo l’eliminazione del gruppo
+                        {{ tr('I confirm the elimination of the group') }}
                     </label>
-                    <Button type="submit" variant="danger" icon="trash" class="w-fit">Elimina gruppo</Button>
+                    <Button type="submit" variant="danger" icon="trash" class="w-fit">{{ tr('Delete group') }}</Button>
                 </form>
             </Card>
         </template>

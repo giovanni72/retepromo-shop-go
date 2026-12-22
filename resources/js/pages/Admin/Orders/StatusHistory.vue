@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminOrders.json';
+
 import { useRegionalDate } from '../../../composables/regionalDate';
 import { Head } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -8,6 +11,7 @@ import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import type { Page } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Entry = {
     comment: string;
     notified: boolean;
@@ -24,13 +28,13 @@ const regionalDate = useRegionalDate();
 <template>
     <Head :title="title" />
     <PageHeader
-        title="Cronologia stati"
+        :title="tr('Country history')"
         :back-href="'/admin/orders/' + orderID"
         :back-label="'Ordine #' + orderID"
-        description="Ogni cambio di stato dell’ordine, con data e operatore."
+        :description="tr('Every change of status of the order, with date and operator.')"
     />
-    <Card title="Cronologia degli stati" icon="list">
-        <p v-if="!history.data.length" class="text-sm text-zinc-600">Nessun cambio di stato registrato.</p>
+    <Card :title="tr('Chronology of states')" icon="list">
+        <p v-if="!history.data.length" class="text-sm text-zinc-600">{{ tr('No change of status recorded.') }}</p>
         <ol v-else class="divide-y divide-zinc-100">
             <li
                 v-for="entry in history.data"
@@ -40,12 +44,12 @@ const regionalDate = useRegionalDate();
                 <StatusLabel :name="entry.name_it" :color="entry.color" />
                 <p>
                     {{ regionalDate(entry.created_at) }}
-                    <span v-if="entry.admin_id">· Operatore #{{ entry.admin_id }}</span>
+                    <span v-if="entry.admin_id">{{ tr('- Operator #') }}{{ entry.admin_id }}</span>
                 </p>
-                <p v-if="entry.notified" class="text-xs">Notifica richiesta</p>
+                <p v-if="entry.notified" class="text-xs">{{ tr('Notification request') }}</p>
                 <p v-if="entry.comment" class="w-full break-words whitespace-pre-wrap">{{ entry.comment }}</p>
             </li>
         </ol>
-        <CatalogPager :page="history" label="Pagine cronologia stati" />
+        <CatalogPager :page="history" :label="tr('Pages history states')" />
     </Card>
 </template>

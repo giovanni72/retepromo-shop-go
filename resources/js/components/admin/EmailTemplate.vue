@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Alert from '../Alert.vue';
@@ -11,6 +14,7 @@ import ImageField from '../media/ImageField.vue';
 import { mediaRef } from '../../types/media';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 
+const tr = useInterfaceLanguage(messagesIT);
 export type Design = {
     accent: string;
     outer_background: string;
@@ -58,11 +62,11 @@ const expanded = ref(false);
 const busy = ref(false);
 const error = ref('');
 const fields = [
-    { key: 'name', label: 'Nome del negozio', max: 100 },
-    { key: 'contact', label: 'Email di assistenza', max: 254 },
-    { key: 'phone', label: 'Telefono', max: 50 },
-    { key: 'legal', label: 'Dati aziendali e partita IVA', max: 500 },
-    { key: 'privacy', label: 'Informativa privacy', max: 500 },
+    { key: 'name', label: tr('Store name'), max: 100 },
+    { key: 'contact', label: tr('Support email'), max: 254 },
+    { key: 'phone', label: tr('Phone'), max: 50 },
+    { key: 'legal', label: tr('Business details and VAT number'), max: 500 },
+    { key: 'privacy', label: tr('Privacy Policy'), max: 500 },
     { key: 'instagram', label: 'Instagram', max: 500 },
     { key: 'facebook', label: 'Facebook', max: 500 },
     { key: 'linkedin', label: 'LinkedIn', max: 500 },
@@ -112,7 +116,7 @@ watch(
                 else
                     error.value = data.errors?.design?.[0] ?? 'Anteprima non disponibile. Controlla i valori inseriti.';
             } catch {
-                if (!controller.signal.aborted) error.value = 'Impossibile aggiornare l’anteprima. Riprova.';
+                if (!controller.signal.aborted) error.value = tr('Impossible to update the preview. Try again.');
             } finally {
                 if (!controller.signal.aborted) busy.value = false;
             }
@@ -141,23 +145,23 @@ function restore() {
 </script>
 <template>
     <div class="grid min-w-0 items-start gap-4" :class="expanded ? '' : 'xl:grid-cols-[320px_minmax(0,1fr)]'">
-        <Card v-show="!expanded" title="Personalizza il template" icon="envelope">
+        <Card v-show="!expanded" :title="tr('Customize the template')" icon="envelope">
             <form class="grid gap-4 text-sm" @submit.prevent="save">
                 <fieldset :disabled="!can('email.write') || form.processing" class="grid min-w-0 gap-4">
                     <div>
                         <ImageField
                             v-if="can('media.read')"
                             v-model="logo"
-                            label="Logo dedicato alle email"
+                            :label="tr('Logo dedicated to emails')"
                             :error="form.errors.logo_media_id"
                             :preview-only="!can('email.write')"
                         />
                         <p class="mt-1 text-xs text-zinc-600">
-                            Senza un logo dedicato viene usato quello del negozio o, se assente, il nome.
+                            {{ tr('Without a dedicated logo is used that of the store or, if absent, the name.') }}
                         </p>
                     </div>
                     <label class="grid gap-2 font-semibold"
-                        >Larghezza logo · {{ form.design.width }} px
+                        >{{ tr('Logo width ·') }} {{ form.design.width }} px
                         <input
                             v-model.number="form.design.width"
                             type="range"
@@ -171,13 +175,14 @@ function restore() {
                         role="status"
                         class="text-xs text-amber-800"
                     >
-                        Il logo è largo {{ logoWidth }} px. Per una resa nitida sugli schermi ad alta densità, scegli un
-                        logo largo almeno {{ form.design.width * 2 }} px o riduci la larghezza di visualizzazione.
+                        {{ tr('The logo is wide') }} {{ logoWidth }}
+                        {{ tr('px. For a sharp performance on high density screens, choose a wide logo at least') }}
+                        {{ form.design.width * 2 }} {{ tr('px or reduce the display width.') }}
                     </p>
                     <FormSelect
                         id="email-align"
                         v-model="form.design.align"
-                        label="Allineamento"
+                        :label="tr('Alignment')"
                         :options="[
                             { value: 'center', label: 'Centrale' },
                             { value: 'left', label: 'A sinistra' },
@@ -185,7 +190,7 @@ function restore() {
                         ]"
                     />
                     <div class="grid gap-2 border-t border-zinc-200 pt-4">
-                        <label class="font-semibold" for="email-accent">Colore principale</label>
+                        <label class="font-semibold" for="email-accent">{{ tr('Main color') }}</label>
                         <div class="flex flex-wrap items-center gap-2">
                             <button
                                 v-for="color in colors"
@@ -205,7 +210,7 @@ function restore() {
                             />
                         </div>
                         <label class="flex items-center justify-between font-semibold"
-                            >Sfondo esterno (solo desktop)
+                            >{{ tr('External background (only desktop)') }}
                             <input
                                 v-model="form.design.outer_background"
                                 type="color"
@@ -218,26 +223,25 @@ function restore() {
                                 class="rounded border border-zinc-300 bg-white px-2 py-1 text-zinc-800"
                                 @click="form.design.outer_background = '#ffffff'"
                             >
-                                Bianco
+                                {{ tr('White') }}
                             </button>
                             <button
                                 type="button"
                                 class="rounded border border-zinc-300 bg-[#edf1f7] px-2 py-1 text-zinc-800"
                                 @click="form.design.outer_background = '#edf1f7'"
                             >
-                                Grigio chiaro
+                                {{ tr('Light grey') }}
                             </button>
                         </div>
                         <p class="text-xs text-zinc-600">
-                            Il contenuto resta bianco. La fascia del titolo usa una tonalità chiara del colore
-                            principale.
+                            {{ tr('Content remains white. The title band uses a clear shade of the main color.') }}
                         </p>
                     </div>
                     <label class="flex items-center gap-2"
-                        ><FormCheckbox v-model="form.design.art" />Mostra illustrazione</label
+                        ><FormCheckbox v-model="form.design.art" />{{ tr('Show illustration') }}</label
                     >
                     <fieldset v-if="form.design.art" class="min-w-0">
-                        <legend class="mb-2 font-semibold">Stile illustrazione</legend>
+                        <legend class="mb-2 font-semibold">{{ tr('Illustration style') }}</legend>
                         <div class="grid grid-cols-2 gap-2">
                             <label
                                 v-for="(label, style) in styles"
@@ -267,11 +271,14 @@ function restore() {
                         ><FormCheckbox v-model="form.design[field]" />{{ label }}</label
                     >
                     <details class="border-t border-zinc-200 pt-3">
-                        <summary class="cursor-pointer font-semibold">Negozio e assistenza</summary>
+                        <summary class="cursor-pointer font-semibold">{{ tr('Shop \x26amp; Service') }}</summary>
                         <div class="mt-3 grid gap-3">
                             <p class="text-xs text-zinc-600">
-                                Lascia vuoti nome, contatti e dati aziendali per usare l’identità del negozio. Inserisci
-                                link HTTPS per social e privacy.
+                                {{
+                                    tr(
+                                        'Leave empty company name, contacts and data to use the store identity. Enter HTTPS links for social and privacy.',
+                                    )
+                                }}
                             </p>
                             <ModelInput
                                 v-for="field in fields"
@@ -293,14 +300,18 @@ function restore() {
                 </fieldset>
                 <Alert v-if="form.hasErrors" tone="error">{{ Object.values(form.errors)[0] }}</Alert>
                 <div v-if="can('email.write')" class="grid gap-2">
-                    <Button type="submit" :disabled="!form.isDirty || form.processing">Salva template</Button>
+                    <Button type="submit" :disabled="!form.isDirty || form.processing">{{
+                        tr('Save template')
+                    }}</Button>
                     <div class="flex flex-wrap gap-2">
-                        <Button variant="secondary" :disabled="form.processing" @click="restore">Stile iniziale</Button>
+                        <Button variant="secondary" :disabled="form.processing" @click="restore">{{
+                            tr('Initial style')
+                        }}</Button>
                         <Button
                             variant="secondary"
                             :disabled="form.processing || !form.isDirty"
                             @click="form.resetAndClearErrors()"
-                            >Annulla</Button
+                            >{{ tr('Cancel') }}</Button
                         >
                     </div>
                 </div>
@@ -312,50 +323,53 @@ function restore() {
                     id="design-message"
                     v-model="kind"
                     class="min-w-0 flex-1 basis-52"
-                    label="Messaggio"
+                    :label="tr('Message')"
                     :options="templates.map((t) => ({ value: t.kind, label: t.label }))"
                 />
                 <FormSelect
                     id="design-language"
                     v-model="locale"
-                    label="Lingua"
+                    :label="tr('Language')"
                     :options="[
                         { value: 'it', label: 'Italiano' },
                         { value: 'en', label: 'Inglese' },
                     ]"
                 />
                 <div class="flex gap-1">
-                    <Button :variant="mobile ? 'secondary' : 'primary'" :aria-pressed="!mobile" @click="mobile = false"
-                        >Desktop</Button
+                    <Button
+                        :variant="mobile ? 'secondary' : 'primary'"
+                        :aria-pressed="!mobile"
+                        @click="mobile = false"
+                        >{{ tr('Desktops') }}</Button
                     >
-                    <Button :variant="mobile ? 'primary' : 'secondary'" :aria-pressed="mobile" @click="mobile = true"
-                        >Smartphone</Button
-                    >
+                    <Button :variant="mobile ? 'primary' : 'secondary'" :aria-pressed="mobile" @click="mobile = true">{{
+                        tr('Smartphones')
+                    }}</Button>
                 </div>
                 <Button variant="secondary" @click="expanded = !expanded">{{
-                    expanded ? 'Mostra controlli' : 'Solo anteprima'
+                    expanded ? tr('Show controls') : tr('Just preview')
                 }}</Button>
             </div>
             <div class="border-t border-zinc-200 px-4 py-2 text-sm text-zinc-700" aria-live="polite">
                 <span class="font-semibold">{{ preview.subject }}</span> ·
-                {{ busy ? 'Aggiornamento…' : form.isDirty ? 'Bozza non salvata' : 'Dati dimostrativi' }}
+                {{ busy ? tr('Update…') : form.isDirty ? tr('Unsaved draft') : tr('Demonstration data') }}
             </div>
-            <Alert v-if="error" tone="error">{{ error }} È visibile l’ultima anteprima valida.</Alert>
+            <Alert v-if="error" tone="error">{{ error }} {{ tr('The last valid preview is visible.') }}</Alert>
             <div class="bg-zinc-200">
                 <iframe
                     sandbox=""
                     :srcdoc="preview.html"
-                    title="Anteprima del template email"
+                    :title="tr('Preview of the email template')"
                     class="mx-auto block h-[68vh] min-h-96 w-full border-0"
                     :class="mobile ? 'max-w-[375px]' : ''"
                 />
             </div>
             <details class="p-4 text-sm">
-                <summary class="cursor-pointer font-semibold">Versione testo</summary>
+                <summary class="cursor-pointer font-semibold">{{ tr('Text version') }}</summary>
                 <p class="mt-2 whitespace-pre-wrap">{{ preview.text }}</p>
             </details>
             <p class="px-4 pb-4 text-xs text-zinc-600">
-                Per inviare una prova del template salvato usa la scheda Anteprime.
+                {{ tr('To send a proof of the saved template, use the Preview tab.') }}
             </p>
         </div>
     </div>

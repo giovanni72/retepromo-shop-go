@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -83,9 +84,7 @@ func StoreMedia(r *web.Request) *web.Response {
 }
 
 func invalidImage(r *web.Request, field string) *web.Response {
-	return web.Invalid(field, adminaccess.Text(r,
-		"Seleziona un’immagine disponibile in formato JPEG, PNG o WebP fino a 2 MB e 4096 pixel per lato.",
-		"Choose an available JPEG, PNG or WebP image up to 2 MB and 4096 pixels per side."))
+	return web.Invalid(field, lang.Get(r, "Choose an available JPEG, PNG or WebP image up to 2 MB and 4096 pixels per side."))
 }
 
 func save(r *web.Request, png []byte) *web.Response {
@@ -93,7 +92,7 @@ func save(r *web.Request, png []byte) *web.Response {
 	if err := adminaccess.UpdateAvatar(r, models.CurrentUser(r), png, &version); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", adminaccess.Text(r, "Foto aggiornata.", "Photo updated."))
+	inertia.Flash(r, "toast", lang.Get(r, "Photo updated."))
 	return web.RedirectRoute("account")
 }
 
@@ -101,6 +100,6 @@ func Destroy(r *web.Request) *web.Response {
 	if err := adminaccess.UpdateAvatar(r, models.CurrentUser(r), nil, nil); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", adminaccess.Text(r, "Foto rimossa.", "Photo removed."))
+	inertia.Flash(r, "toast", lang.Get(r, "Photo removed."))
 	return web.RedirectRoute("account")
 }

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminOrders.json';
+
 import DataTable from '../../../components/DataTable.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import PageNotices from '../../../components/PageNotices.vue';
@@ -11,20 +14,26 @@ import { useAdminPermissions } from '../../../composables/adminPermissions';
 import type { Page } from '../../../types/catalog';
 import { statusRoles, type OrderStatus } from '../../../types/orders';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ statuses: Page<OrderStatus>; canWrite: boolean; notice?: string | null }>();
 const path = '/admin/settings/order-statuses';
 const allowed = useAdminPermissions();
 </script>
 
 <template>
-    <Head title="Stati ordine" />
-    <PageHeader title="Stati ordine" description="Stati che accompagnano un ordine dalla conferma alla consegna.">
+    <Head :title="tr('Order statuses')" />
+    <PageHeader
+        :title="tr('Order statuses')"
+        :description="tr('States that accompany an order from confirmation to delivery.')"
+    >
         <template #actions>
-            <ButtonLink v-if="allowed('orders.read')" href="/admin/orders" variant="secondary">Ordini</ButtonLink>
-            <ButtonLink v-if="allowed('payment_methods.read')" href="/admin/settings/payments" variant="secondary"
-                >Pagamenti</ButtonLink
-            >
-            <ButtonLink v-if="canWrite" :href="path + '/new'" icon="plus">Nuovo stato</ButtonLink>
+            <ButtonLink v-if="allowed('orders.read')" href="/admin/orders" variant="secondary">{{
+                tr('Orders')
+            }}</ButtonLink>
+            <ButtonLink v-if="allowed('payment_methods.read')" href="/admin/settings/payments" variant="secondary">{{
+                tr('Payments')
+            }}</ButtonLink>
+            <ButtonLink v-if="canWrite" :href="path + '/new'" icon="plus">{{ tr('New state') }}</ButtonLink>
         </template>
     </PageHeader>
     <PageNotices :notice="notice" />
@@ -48,11 +57,12 @@ const allowed = useAdminPermissions();
                 </span>
             </template>
             <template #cell-role="{ row: item }"
-                >{{ statusRoles[item.role] }}<span v-if="item.is_default"> · Predefinito</span
-                ><span v-if="item.disabled"> · Disattivato</span><span v-if="item.hidden"> · Interno</span
+                >{{ statusRoles[item.role] }}<span v-if="item.is_default"> {{ tr('· Predefinite') }}</span
+                ><span v-if="item.disabled"> {{ tr('· Disabled') }}</span
+                ><span v-if="item.hidden"> {{ tr('· Internal') }}</span
                 ><span v-if="item.notify"> · Email</span></template
             >
         </DataTable>
-        <CatalogPager :page="statuses" label="Pagine stati ordine" />
+        <CatalogPager :page="statuses" :label="tr('Pages states order')" />
     </div>
 </template>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, nextTick, ref, watch } from 'vue';
 import type { FleetRow } from '../../composables/fleetDirectory';
 import { fleetStatus, rowIssues } from '../../composables/shopNetwork';
@@ -9,6 +12,7 @@ import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
 import PropertyRow from '../PropertyRow.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     row: FleetRow;
     nodeName: string;
@@ -42,7 +46,7 @@ const date = (v: string | null | undefined) =>
     v && !v.startsWith('0001') ? new Date(v).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '—';
 const traffic = computed(() => {
     const load = props.row.load;
-    if (!load || load.end.startsWith('0001')) return 'In attesa';
+    if (!load || load.end.startsWith('0001')) return tr('Pending');
     const p95 = load.requests ? ' · P95 ' + (load.p95 / 1000).toFixed(1) + ' ms' : '';
     return load.requests + ' in 30 s · ' + load.rejected + ' rifiutate' + p95;
 });
@@ -56,27 +60,27 @@ const traffic = computed(() => {
         :aria-label="'Dettaglio di ' + (row.name || row.domain)"
     >
         <ShopHeader :name="row.name" :domain="row.domain" :url="row.url" :issues="issues">
-            <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('check')"
-                >Verifica servizi</Button
-            >
-            <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('restart')"
-                >Riavvia negozio</Button
-            >
-            <Button icon="external" size="sm" :disabled="!manageable" @click="run('support')"
-                >Entra in assistenza</Button
-            >
+            <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('check')">{{
+                tr('Verification of services')
+            }}</Button>
+            <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('restart')">{{
+                tr('Restart shop')
+            }}</Button>
+            <Button icon="external" size="sm" :disabled="!manageable" @click="run('support')">{{
+                tr('Get in assistance')
+            }}</Button>
         </ShopHeader>
 
         <p v-if="!manageable" class="border-b border-zinc-200 px-4 py-2 text-zinc-600">
             {{
                 row.moving
-                    ? 'Gestione sospesa durante il trasferimento.'
-                    : 'Gestione disponibile quando il nodo torna raggiungibile.'
+                    ? tr('Management suspended during transfer.')
+                    : tr('Management available when the node is accessible.')
             }}
         </p>
         <div v-else-if="action" ref="panel" class="border-b border-zinc-200 bg-zinc-50 p-4">
             <template v-if="action === 'contract'">
-                <Button size="sm" variant="secondary" @click="action = undefined">Chiudi contratto</Button>
+                <Button size="sm" variant="secondary" @click="action = undefined">{{ tr('Close contract') }}</Button>
                 <ShopContract
                     :key="row.node + row.reference + row.generation + '-' + row.contract.version"
                     :store="{
@@ -102,8 +106,8 @@ const traffic = computed(() => {
             />
         </div>
 
-        <PropertyGroup title="Cliente">
-            <PropertyRow label="Proprietario">
+        <PropertyGroup :title="tr('Customer')">
+            <PropertyRow :label="tr('Owner')">
                 {{ row.email || '—' }}
                 <template v-if="row.status === 'setup' || row.status === 'assisted'" #actions>
                     <Button
@@ -112,107 +116,108 @@ const traffic = computed(() => {
                         variant="secondary"
                         :disabled="!manageable"
                         @click="run('setup')"
-                        >Invia invito o codice</Button
+                        >{{ tr('Send invitation or code') }}</Button
                     >
-                    <Button v-else size="sm" variant="secondary" :disabled="!manageable" @click="run('handover')"
-                        >Consegna al cliente</Button
-                    >
+                    <Button v-else size="sm" variant="secondary" :disabled="!manageable" @click="run('handover')">{{
+                        tr('Delivery to customer')
+                    }}</Button>
                 </template>
             </PropertyRow>
-            <PropertyRow label="Piano">
+            <PropertyRow :label="tr('Plan')">
                 {{ row.contract.plan || 'Nessun piano' }} · {{ row.commercial || 'Da assegnare' }}
                 {{ row.contract.ends }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('contract')"
-                        >Contratto e quota</Button
-                    >
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('contract')">{{
+                        tr('Contract and quota')
+                    }}</Button>
                 </template>
             </PropertyRow>
-            <PropertyRow label="Assistenza">
-                Sessione di 45 minuti al massimo
+            <PropertyRow :label="tr('Support')">
+                {{ tr('45 minutes maximum session') }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('revoke')"
-                        >Revoca assistenza</Button
-                    >
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('revoke')">{{
+                        tr('Revoca assistance')
+                    }}</Button>
                 </template>
             </PropertyRow>
         </PropertyGroup>
 
-        <PropertyGroup title="Servizio">
-            <PropertyRow label="Stato">
+        <PropertyGroup :title="tr('Service')">
+            <PropertyRow :label="tr('Status')">
                 {{ fleetStatus(row) }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('history')"
-                        >Storico e migrazioni</Button
-                    >
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('history')">{{
+                        tr('History and migration')
+                    }}</Button>
                 </template>
             </PropertyRow>
-            <PropertyRow label="Vetrina">
+            <PropertyRow :label="tr('Storefront')">
                 {{ storefronts[row.storefront] ?? row.storefront }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('storefront')"
-                        >Cambia stato</Button
-                    >
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('storefront')">{{
+                        tr('Changes')
+                    }}</Button>
                 </template>
             </PropertyRow>
             <PropertyRow label="Rendering SSR">
-                {{ row.ssrMode === 'on' ? 'Attivo' : row.ssrMode === 'off' ? 'Disattivato' : 'Eredita' }} ·
+                {{ row.ssrMode === 'on' ? tr('Active') : row.ssrMode === 'off' ? tr('Inactive') : tr('Inherit') }} ·
                 {{ row.rendering?.state ?? 'Stato sconosciuto' }}
                 <span v-if="row.rendering">
                     · Media {{ row.rendering.meanMS }} ms · Fallback {{ row.rendering.fallbacks }}</span
                 >
                 <template #actions
-                    ><Button size="sm" variant="secondary" :disabled="!manageable" @click="run('ssr')"
-                        >Configura SSR</Button
-                    ></template
+                    ><Button size="sm" variant="secondary" :disabled="!manageable" @click="run('ssr')">{{
+                        tr('Configure SSR')
+                    }}</Button></template
                 ></PropertyRow
             >
-            <PropertyRow label="Moduli">
+            <PropertyRow :label="tr('Modules')">
                 {{ (row.modules ?? []).map((id) => labels[id] ?? id).join(', ') || 'Solo funzioni base' }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('modules')"
-                        >Gestisci moduli</Button
-                    >
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('modules')">{{
+                        tr('Manage modules')
+                    }}</Button>
                 </template>
             </PropertyRow>
-            <PropertyRow label="Spazio media">
+            <PropertyRow :label="tr('Media storage')">
                 {{ row.space ? mib(row.space.used) : '—' }}
-                <template v-if="row.space?.limit"> su {{ mib(row.space.limit) }}</template>
+                <template v-if="row.space?.limit"> {{ tr('of') }} {{ mib(row.space.limit) }}</template>
             </PropertyRow>
         </PropertyGroup>
 
-        <PropertyGroup title="Infrastruttura">
-            <PropertyRow label="Nodo">
+        <PropertyGroup :title="tr('Infrastructure')">
+            <PropertyRow :label="tr('Node')">
                 {{ nodeName }} · {{ row.release }} · gen. {{ row.generation || '—' }}
                 <template v-if="movable" #actions>
-                    <Button size="sm" variant="secondary" @click="emit('transfer')">Trasferisci</Button>
+                    <Button size="sm" variant="secondary" @click="emit('transfer')">{{ tr('Transfers') }}</Button>
                 </template>
             </PropertyRow>
-            <PropertyRow label="Ultimo backup">
+            <PropertyRow :label="tr('Last backup')">
                 {{ date(row.backup) }}
                 <template #actions>
-                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('backup')"
-                        >Crea backup</Button
-                    >
+                    <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('backup')">{{
+                        tr('Create backup')
+                    }}</Button>
                 </template>
             </PropertyRow>
-            <PropertyRow label="Ultima lettura">
+            <PropertyRow :label="tr('Last reading')">
                 {{ date(row.seen) }}
             </PropertyRow>
         </PropertyGroup>
 
-        <PropertyGroup v-if="row.load" title="Carico">
-            <PropertyRow label="Richieste">{{ traffic }}</PropertyRow>
+        <PropertyGroup v-if="row.load" :title="tr('Loading')">
+            <PropertyRow :label="tr('Requests')">{{ traffic }}</PropertyRow>
             <PropertyRow label="Database"
-                >{{ mib(row.load.database) }} · {{ row.load.connections }} connessioni</PropertyRow
+                >{{ mib(row.load.database) }} · {{ row.load.connections }}
+                {{ tr('connections connections') }}</PropertyRow
             >
-            <PropertyRow label="Lavori">
-                {{ row.load.jobs }} in coda ·
-                <span :class="{ 'text-red-700': row.load.failed }">{{ row.load.failed }} falliti</span> ·
-                {{ row.load.imports }} importazioni
+            <PropertyRow :label="tr('Jobs')">
+                {{ row.load.jobs }} {{ tr('in the tail ·') }}
+                <span :class="{ 'text-red-700': row.load.failed }">{{ row.load.failed }} {{ tr('failed') }}</span> ·
+                {{ row.load.imports }} {{ tr('imports') }}
             </PropertyRow>
-            <PropertyRow label="Ordini 24 h">{{ row.load.orders }}</PropertyRow>
-            <PropertyRow label="Rilevato il">{{ date(row.load.at) }}</PropertyRow>
+            <PropertyRow :label="tr('Orders 24 h')">{{ row.load.orders }}</PropertyRow>
+            <PropertyRow :label="tr('Relevated the')">{{ date(row.load.at) }}</PropertyRow>
         </PropertyGroup>
     </article>
 </template>

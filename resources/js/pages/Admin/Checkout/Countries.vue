@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head } from '@inertiajs/vue3';
 import PageNotices from '../../../components/PageNotices.vue';
@@ -10,6 +13,7 @@ import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import { countryOptions } from '../../../types/checkout-methods';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     enabled: string[] | null;
     selected: string[] | null;
@@ -28,10 +32,10 @@ const error = computed(() => props.issues?.fiscal_revision?.[0] ?? props.issues?
 </script>
 
 <template>
-    <Head title="Paesi abilitati" />
+    <Head :title="tr('Enabled countries')" />
     <PageHeader
-        title="Paesi abilitati"
-        description="Paesi in cui il negozio accetta ordini e spedisce."
+        :title="tr('Enabled countries')"
+        :description="tr('Countries in which the store accepts orders and sends.')"
         back-href="/admin/settings?section=checkout"
         back-label="Impostazioni checkout"
     />
@@ -42,24 +46,24 @@ const error = computed(() => props.issues?.fiscal_revision?.[0] ?? props.issues?
         reload-label="Riapri i paesi abilitati"
         :error="issues?.fiscal_revision ? null : error"
     />
-    <Card title="Destinazioni per gli ordini" icon="layers">
+    <Card :title="tr('Destinations for orders')" icon="layers">
         <form method="post" :action="path" class="grid gap-4">
             <input type="hidden" name="_method" value="PUT" />
             <input type="hidden" name="_token" :value="csrfToken" />
             <input type="hidden" name="fiscal_revision" :value="revision" />
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <p class="text-sm text-zinc-700">
-                    {{ enabled.size === 1 ? '1 paese abilitato' : enabled.size + ' paesi abilitati' }}
+                    {{ enabled.size === 1 ? tr('1 country enabled') : enabled.size + ' paesi abilitati' }}
                 </p>
-                <Button v-if="canWrite" type="submit" :disabled="!!issues?.fiscal_revision"
-                    >Salva paesi abilitati</Button
-                >
+                <Button v-if="canWrite" type="submit" :disabled="!!issues?.fiscal_revision">{{
+                    tr('Save Enabled Countries')
+                }}</Button>
             </div>
             <fieldset
                 :disabled="!canWrite || !!issues?.fiscal_revision"
                 class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
             >
-                <legend class="sr-only">Paesi abilitati agli ordini</legend>
+                <legend class="sr-only">{{ tr('Order-enabled countries') }}</legend>
                 <label
                     v-for="country in destinations"
                     :key="country.value"
@@ -67,7 +71,7 @@ const error = computed(() => props.issues?.fiscal_revision?.[0] ?? props.issues?
                 >
                     <FormCheckbox v-model="selected" name="countries[]" :value="country.value" />
                     <span class="grow">{{ country.label }}</span>
-                    <Badge v-if="enabled.has(country.value)" variant="cielo">Abilitato</Badge>
+                    <Badge v-if="enabled.has(country.value)" variant="cielo">{{ tr('Enabled') }}</Badge>
                 </label>
             </fieldset>
         </form>

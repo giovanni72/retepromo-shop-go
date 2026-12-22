@@ -8,10 +8,9 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
-
-	"app/support/adminlocale"
 )
 
 const Disk = "catalog_media"
@@ -125,29 +124,29 @@ func Usages(ctx context.Context, id int64) ([]Usage, error) {
 		use := &uses[i]
 		switch use.Role {
 		case "main":
-			use.Role = adminlocale.Text(ctx, "Principale", "Main image")
+			use.Role = lang.Get(ctx, "Main image")
 		case "gallery":
-			use.Role = adminlocale.Text(ctx, "Galleria", "Gallery")
+			use.Role = lang.Get(ctx, "Gallery")
 		case "variant":
-			use.Role = adminlocale.Text(ctx, "Variante", "Variant") + " " + *use.VariantSKU
+			use.Role = lang.Get(ctx, "Variant") + " " + *use.VariantSKU
 		case "banner":
-			use.Role = adminlocale.Text(ctx, "Banner home", "Home banner")
+			use.Role = lang.Get(ctx, "Home banner")
 		case "swatch":
-			use.Role = adminlocale.Text(ctx, "Pallino colore", "Colour swatch")
+			use.Role = lang.Get(ctx, "Colour swatch")
 		case "logo-brand":
-			use.Role = adminlocale.Text(ctx, "Logo marchio", "Brand logo")
+			use.Role = lang.Get(ctx, "Brand logo")
 		case "page-en":
-			use.Role = adminlocale.Text(ctx, "Pagina informativa (inglese)", "Information page (English)")
+			use.Role = lang.Get(ctx, "Information page (English)")
 		case "page-it":
-			use.Role = adminlocale.Text(ctx, "Pagina informativa (italiano)", "Information page (Italian)")
+			use.Role = lang.Get(ctx, "Information page (Italian)")
 		case "logo":
-			use.Name = adminlocale.Text(ctx, "Identità del negozio", "Store identity")
+			use.Name = lang.Get(ctx, "Store identity")
 			use.Role = "Logo"
 		case "email-logo":
-			use.Name = adminlocale.Text(ctx, "Template email", "Email template")
+			use.Name = lang.Get(ctx, "Email template")
 			use.Role = "Logo"
 		case "favicon":
-			use.Name = adminlocale.Text(ctx, "Identità del negozio", "Store identity")
+			use.Name = lang.Get(ctx, "Store identity")
 			use.Role = "Favicon"
 		}
 	}

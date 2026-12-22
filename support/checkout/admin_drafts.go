@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -204,7 +205,7 @@ func detailsFromOrder(ctx context.Context, order Order, priceMode string) (Draft
 func (d *DraftDetails) check(ctx context.Context) error {
 	var invalid validation.Errors
 	if d.Locale != "" && d.Locale != "it" && d.Locale != "en" {
-		invalid.Add("details.locale", adminaccess.Text(ctx, "Scegli italiano o inglese per le email al cliente.", "Choose Italian or English for customer emails."))
+		invalid.Add("details.locale", lang.Get(ctx, "Choose Italian or English for customer emails."))
 	}
 	if d.Lines == nil {
 		d.Lines = []DraftLine{}

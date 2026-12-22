@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -27,7 +28,7 @@ func editUnsaved(r *web.Request, id int64, input draftUpdate, details checkout.D
 		return web.RedirectRoute("orders.show", "order", *draft.PublishedOrderID)
 	}
 	if len(details.Lines) > cart.ItemLimit {
-		return web.Invalid("details.lines", "L’ordine contiene troppi articoli.")
+		return web.Invalid("details.lines", lang.Get(r, "The order contains too many articles."))
 	}
 	if details.Customer.Kind != models.BusinessCustomer {
 		details.Customer.Kind = models.PrivateCustomer
@@ -124,7 +125,7 @@ func applyEditorAction(r *web.Request, draft *checkout.AdminDraft, input draftUp
 		}
 		props["section"] = "customer"
 	default:
-		return catalog.Invalid("review", "Scegli un’azione disponibile per la bozza.")
+		return catalog.Invalid("review", lang.Get(r, "Choose an action available for the draft."))
 	}
 	return nil
 }

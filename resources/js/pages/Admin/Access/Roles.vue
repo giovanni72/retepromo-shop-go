@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head, useForm } from '@inertiajs/vue3';
@@ -16,6 +19,7 @@ import Card from '../../../components/Card.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Role = {
     id: number;
     name: string;
@@ -43,19 +47,19 @@ const path = '/admin/settings/roles';
 
 const themes: { label: string; icon: IconName; chip: string; areas: string[] }[] = [
     {
-        label: 'Catalogo',
+        label: tr('Catalogue'),
         icon: 'tag',
         chip: 'bg-mare-600',
         areas: ['products', 'categories', 'brands', 'media'],
     },
     {
-        label: 'Vendite',
+        label: tr('Sales'),
         icon: 'shopping-cart',
         chip: 'bg-cielo-700',
         areas: ['orders', 'statuses', 'promotions', 'payment_methods', 'shipping', 'taxes'],
     },
-    { label: 'Clienti', icon: 'users', chip: 'bg-sabbia-700', areas: ['customers', 'groups', 'registration'] },
-    { label: 'Contenuti ed email', icon: 'document', chip: 'bg-corallo-600', areas: ['pages', 'email'] },
+    { label: tr('Customers'), icon: 'users', chip: 'bg-sabbia-700', areas: ['customers', 'groups', 'registration'] },
+    { label: tr('Content and email'), icon: 'document', chip: 'bg-corallo-600', areas: ['pages', 'email'] },
 ];
 const scope = (permission: string) => permission.split('.')[0];
 // Areas missing from the themes above still show up, in the last group.
@@ -67,7 +71,7 @@ const groups = computed(() => {
             areas: theme.areas.flatMap((key) => props.areas.filter((area) => scope(area.read) === key)),
         })),
         {
-            label: 'Sistema',
+            label: tr('System'),
             icon: 'settings' as IconName,
             chip: 'bg-zinc-700',
             areas: props.areas.filter((area) => !placed.has(scope(area.read))),
@@ -101,28 +105,28 @@ function level(permissions: string[], area: Area): Level {
 const active = (permissions: string[], areas: Area[]) =>
     areas.filter((area) => level(permissions, area) !== 'none').length;
 const levels = [
-    { value: 'none' as const, label: 'Nessuno', style: 'has-checked:bg-white has-checked:text-zinc-900' },
-    { value: 'read' as const, label: 'Lettura', style: 'has-checked:bg-cielo-700 has-checked:text-white' },
-    { value: 'write' as const, label: 'Modifica', style: 'has-checked:bg-mare-600 has-checked:text-white' },
+    { value: 'none' as const, label: tr('None'), style: 'has-checked:bg-white has-checked:text-zinc-900' },
+    { value: 'read' as const, label: tr('Reading'), style: 'has-checked:bg-cielo-700 has-checked:text-white' },
+    { value: 'write' as const, label: tr('Edit'), style: 'has-checked:bg-mare-600 has-checked:text-white' },
 ];
 const tiles = computed(() => [
     {
         icon: 'list' as const,
-        label: 'Ruoli',
+        label: tr('Roles'),
         value: props.roles.length,
         surface: 'border-mare-600/20 from-mare-500/20 to-mare-500/5',
         chip: 'bg-mare-600',
     },
     {
         icon: 'users' as const,
-        label: 'Account assegnati',
+        label: tr('Assigned accounts'),
         value: props.roles.reduce((sum, role) => sum + role.assigned, 0),
         surface: 'border-cielo-700/20 from-cielo-200 to-cielo-200/25',
         chip: 'bg-cielo-700',
     },
     {
         icon: 'info' as const,
-        label: 'Ruoli senza account',
+        label: tr('Roles without account'),
         value: props.roles.filter((role) => !role.assigned).length,
         surface: 'border-sabbia-700/25 from-sabbia-200 to-sabbia-200/25',
         chip: 'bg-sabbia-700',
@@ -207,20 +211,20 @@ function remove(role: Role) {
 </script>
 
 <template>
-    <Head title="Ruoli" />
+    <Head :title="tr('Roles')" />
     <PageHeader
-        :title="editing ? (current ? 'Modifica ruolo' : 'Nuovo ruolo') : 'Ruoli'"
+        :title="editing ? (current ? tr('Change of role') : tr('New role')) : tr('Roles')"
         :description="
             editing
-                ? 'Scegli cosa può vedere e modificare nel pannello chi ha questo ruolo.'
-                : 'Ruoli amministrativi e permessi assegnati a ciascuno.'
+                ? tr('Choose what you can see and edit in the panel who has this role.')
+                : tr('Administrative roles and permits assigned to each.')
         "
     >
         <template v-if="can('roles.write')" #actions>
-            <Button v-if="editing" variant="secondary" icon="arrow-left" :disabled="form.processing" @click="close"
-                >Torna ai ruoli</Button
-            >
-            <Button v-else icon="plus" @click="open()">Nuovo ruolo</Button>
+            <Button v-if="editing" variant="secondary" icon="arrow-left" :disabled="form.processing" @click="close">{{
+                tr('Back to roles')
+            }}</Button>
+            <Button v-else icon="plus" @click="open()">{{ tr('New role') }}</Button>
         </template>
     </PageHeader>
     <form v-if="editing" class="grid gap-6" @submit.prevent="save">
@@ -235,7 +239,8 @@ function remove(role: Role) {
                     </span>
                     <h2 class="min-w-0 flex-1 text-sm font-semibold text-zinc-900">{{ group.label }}</h2>
                     <span class="text-xs text-zinc-600 tabular-nums">
-                        {{ active(form.permissions, group.areas) }} di {{ group.areas.length }} aree
+                        {{ active(form.permissions, group.areas) }} {{ tr('of [2]') }} {{ group.areas.length }}
+                        {{ tr('Areas') }}
                     </span>
                 </header>
                 <div class="divide-y divide-zinc-100">
@@ -273,7 +278,7 @@ function remove(role: Role) {
                             </div>
                         </fieldset>
                         <div v-if="actionsOf(area).length" class="grid gap-2.5 rounded-lg bg-zinc-50 p-3.5">
-                            <p class="text-xs font-medium text-zinc-600">Operazioni specifiche</p>
+                            <p class="text-xs font-medium text-zinc-600">{{ tr('Specific operations') }}</p>
                             <div class="grid gap-x-6 gap-y-2.5 xl:grid-cols-2">
                                 <label
                                     v-for="action in actionsOf(area)"
@@ -288,20 +293,22 @@ function remove(role: Role) {
                                 >
                             </div>
                             <p v-if="area.read === 'products.read'" class="text-xs leading-5 text-zinc-600">
-                                Per applicare promozioni o aggiungere varianti nella scheda prodotto serve anche il
-                                permesso di creare o modificare il prodotto. L’editor separato delle varianti richiede
-                                la modifica del prodotto.
+                                {{
+                                    tr(
+                                        'To apply promotions or add variations in the product card, you can also create or edit the product.',
+                                    )
+                                }}
                             </p>
                         </div>
                     </div>
                 </div>
             </section>
             <template #aside>
-                <Card title="Dettagli del ruolo" icon="pencil">
+                <Card :title="tr('Details of the role')" icon="pencil">
                     <ModelInput
                         id="role-name"
                         v-model="form.name"
-                        label="Nome"
+                        :label="tr('Name')"
                         :error="form.errors.name"
                         maxlength="100"
                         required
@@ -309,23 +316,33 @@ function remove(role: Role) {
                     <FormSelect
                         v-if="!current && templates.length"
                         id="role-template"
-                        label="Modello di partenza"
+                        :label="tr('Departure model')"
                         :model-value="templateName"
                         :options="[
                             { value: '', label: 'Nessun permesso' },
                             ...templates.map((item) => ({ value: item.name, label: item.name })),
                         ]"
-                        hint="Cambiando modello sostituisci i permessi selezionati. Puoi personalizzarli prima di salvare."
+                        :hint="
+                            tr(
+                                'By changing the template you replace the selected permissions. You can customize them before saving.',
+                            )
+                        "
                         @update:model-value="applyTemplate($event ?? '')"
                     />
                 </Card>
-                <Card title="Come funzionano i permessi" icon="info" class="max-lg:hidden">
+                <Card :title="tr('How permissions work')" icon="info" class="max-lg:hidden">
                     <ul class="grid gap-3 text-sm text-zinc-600">
-                        <li><strong class="font-medium text-zinc-900">Lettura</strong>: vede l’area.</li>
-                        <li><strong class="font-medium text-zinc-900">Modifica</strong>: include la lettura.</li>
                         <li>
-                            <strong class="font-medium text-zinc-900">Operazioni specifiche</strong>: attivano anche i
-                            permessi necessari.
+                            <strong class="font-medium text-zinc-900">{{ tr('Reading') }}</strong
+                            >{{ tr(': see the area.') }}
+                        </li>
+                        <li>
+                            <strong class="font-medium text-zinc-900">{{ tr('Edit') }}</strong
+                            >{{ tr(': Includes reading.') }}
+                        </li>
+                        <li>
+                            <strong class="font-medium text-zinc-900">{{ tr('Specific operations') }}</strong
+                            >{{ tr(': they also activate the necessary permits.') }}
                         </li>
                     </ul>
                 </Card>
@@ -337,20 +354,19 @@ function remove(role: Role) {
             </div>
             <div v-if="selectedRole?.assigned && changed" class="rounded-xl bg-white shadow-lg shadow-zinc-900/5">
                 <Alert tone="warning"
-                    >Il salvataggio richiederà un nuovo accesso agli account assegnati ({{
-                        selectedRole.assigned
-                    }}).</Alert
+                    >{{ tr('The rescue will require a new access to the assigned accounts (')
+                    }}{{ selectedRole.assigned }}).</Alert
                 >
             </div>
             <FormActionBar>
                 <template #message>
                     <span aria-live="polite"
                         ><strong class="font-semibold text-zinc-900 tabular-nums">{{ form.permissions.length }}</strong>
-                        di {{ total }} permessi selezionati</span
+                        {{ tr('of [2]') }} {{ total }} {{ tr('selected permissions') }}</span
                     >
                 </template>
-                <Button variant="secondary" :disabled="form.processing" @click="close">Annulla</Button>
-                <Button type="submit" :disabled="form.processing">Salva ruolo</Button>
+                <Button variant="secondary" :disabled="form.processing" @click="close">{{ tr('Cancel') }}</Button>
+                <Button type="submit" :disabled="form.processing">{{ tr('Save Role') }}</Button>
             </FormActionBar>
         </div>
     </form>
@@ -388,17 +404,19 @@ function remove(role: Role) {
                         <div class="min-w-0 flex-1">
                             <h2 class="font-semibold wrap-anywhere text-zinc-900">{{ role.name }}</h2>
                             <p class="mt-0.5 text-sm text-zinc-600">
-                                {{ role.assigned ? `${role.assigned} account` : 'Nessun account' }}
+                                {{ role.assigned ? `${role.assigned} account` : tr('No account') }}
                             </p>
                         </div>
-                        <Badge v-if="role.protected" variant="sabbia">Protetto</Badge>
+                        <Badge v-if="role.protected" variant="sabbia">{{ tr('Protected') }}</Badge>
                     </div>
                     <div class="grid gap-1.5">
                         <p class="flex justify-between gap-3 text-sm">
                             <span class="text-zinc-900">{{
-                                role.protected ? 'Tutti i permessi' : plural(count(role), 'permesso', 'permessi')
+                                role.protected ? tr('All permits') : plural(count(role), 'permesso', 'permessi')
                             }}</span>
-                            <span v-if="!role.protected" class="text-zinc-600 tabular-nums">su {{ total }}</span>
+                            <span v-if="!role.protected" class="text-zinc-600 tabular-nums"
+                                >{{ tr('of') }} {{ total }}</span
+                            >
                         </p>
                         <div class="h-2 overflow-hidden rounded-full bg-zinc-100" aria-hidden="true">
                             <div
@@ -409,7 +427,7 @@ function remove(role: Role) {
                         </div>
                     </div>
                     <p v-if="role.protected" class="text-sm text-zinc-600">
-                        Accesso completo al pannello. Non si può modificare né eliminare.
+                        {{ tr('Full access to the panel. You cannot edit or delete.') }}
                     </p>
                     <ul v-else class="grid gap-2">
                         <li
@@ -432,7 +450,7 @@ function remove(role: Role) {
                             <span class="tabular-nums">{{
                                 active(role.permissions, group.areas)
                                     ? `${active(role.permissions, group.areas)} di ${group.areas.length} aree`
-                                    : 'Nessun accesso'
+                                    : tr('No access')
                             }}</span>
                         </li>
                     </ul>
@@ -441,7 +459,7 @@ function remove(role: Role) {
                     <summary
                         class="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium text-mare-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mare-600 [&::-webkit-details-marker]:hidden"
                     >
-                        Tutti i permessi del ruolo
+                        {{ tr('All role permits') }}
                         <Icon
                             name="chevron-down"
                             size="md"
@@ -457,7 +475,7 @@ function remove(role: Role) {
                                 <div class="flex items-center justify-between gap-3">
                                     <span>{{ area.label }}</span>
                                     <Badge :variant="level(role.permissions, area) === 'write' ? 'primary' : 'cielo'">{{
-                                        level(role.permissions, area) === 'write' ? 'Modifica' : 'Lettura'
+                                        level(role.permissions, area) === 'write' ? tr('Edit') : tr('Reading')
                                     }}</Badge>
                                 </div>
                                 <ul class="grid gap-1 text-zinc-600">
@@ -479,13 +497,13 @@ function remove(role: Role) {
                     v-if="role.editable"
                     class="flex items-center justify-between gap-3 border-t border-zinc-100 px-5 py-3"
                 >
-                    <Button size="sm" variant="secondary" icon="pencil" @click="open(role)">Modifica</Button>
+                    <Button size="sm" variant="secondary" icon="pencil" @click="open(role)">{{ tr('Edit') }}</Button>
                     <Button
                         v-if="role.assigned === 0"
                         variant="danger-text"
                         :disabled="removal.processing"
                         @click="remove(role)"
-                        >Elimina</Button
+                        >{{ tr('Delete') }}</Button
                     >
                 </div>
             </li>

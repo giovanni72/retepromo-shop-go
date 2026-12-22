@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import { Head, useForm } from '@inertiajs/vue3';
 import PageNav from '../../../components/PageNav.vue';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -13,6 +16,7 @@ import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { jsonRequest } from '../../../types/requests';
 import type { CatalogOption, CatalogReferences } from '../../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     priceMode: string;
     currency: string;
@@ -61,13 +65,13 @@ async function readFile(event: Event) {
     input.value = '';
     if (!file) return;
     if (file.size > 512 * 1024) {
-        error.value = 'Il file supera 512 KiB.';
+        error.value = tr('The file exceeds 512 KiB.');
         return;
     }
     try {
         form.payload = await file.text();
     } catch {
-        error.value = 'Impossibile leggere il file.';
+        error.value = tr("Can't read the file.");
     }
 }
 async function inspect() {
@@ -89,7 +93,7 @@ async function inspect() {
         preview.value = response.summary;
     } catch (cause) {
         if (payload === form.payload && source === form.source)
-            error.value = cause instanceof Error ? cause.message : 'Anteprima non disponibile.';
+            error.value = cause instanceof Error ? cause.message : tr('Preview not available.');
     } finally {
         loading.value = false;
     }
@@ -100,16 +104,16 @@ function commit() {
 </script>
 
 <template>
-    <Head title="Importazione prodotti" />
+    <Head :title="tr('Importing products')" />
     <PageHeader
-        title="Importazione prodotti"
+        :title="tr('Importing products')"
         back-href="/admin/catalog/products"
         back-label="Prodotti"
-        description="Importa prodotti in bozza da un file o da una sorgente, verificandoli prima di pubblicarli."
+        :description="tr('Import products in draft from a file or source, checking them before posting them.')"
     >
         <template #nav>
             <PageNav
-                label="Importazioni"
+                :label="tr('Imports')"
                 :items="[
                     { label: 'Importa prodotti', href: '/admin/catalog/products/import', exact: true },
                     { label: 'Storico importazioni', href: '/admin/catalog/products/import/jobs' },
@@ -121,23 +125,23 @@ function commit() {
         </template>
     </PageHeader>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <Card title="Importa prodotti in bozza" icon="box">
+        <Card :title="tr('Import products in draft')" icon="box">
             <form class="grid gap-3" @submit.prevent="inspect">
                 <ModelInput
                     id="catalog-source"
                     v-model="form.source"
                     maxlength="64"
-                    label="Sorgente per importare in background"
-                    hint="Facoltativa. Riusa la stessa sorgente per riconoscere gli articoli già importati."
+                    :label="tr('Source to import into the background')"
+                    :hint="tr('Optional. It reuses the same source to recognize the items already imported.')"
                     :error="form.errors.source"
                 />
                 <label class="grid gap-1 text-sm font-semibold"
-                    >File JSON
+                    >{{ tr('JSON file') }}
                     <input type="file" accept=".json,application/json" class="text-sm font-normal" @change="readFile" />
                 </label>
                 <FormTextarea
                     id="catalog-payload"
-                    label="Contenuto JSON"
+                    :label="tr('Content JSON')"
                     :error="form.errors.payload || error"
                     v-model="form.payload"
                     class="font-mono text-sm"
@@ -149,11 +153,11 @@ function commit() {
                     type="submit"
                     class="justify-self-start"
                     :disabled="loading || form.processing || !form.payload.trim()"
-                    >Verifica importazione</Button
+                    >{{ tr('Import verification') }}</Button
                 >
             </form>
             <template v-if="preview.length">
-                <ul class="divide-y divide-zinc-100 border-t border-zinc-200" aria-label="Anteprima importazione">
+                <ul class="divide-y divide-zinc-100 border-t border-zinc-200" :aria-label="tr('Import preview')">
                     <li
                         v-for="row in preview"
                         :key="row.source_id || row.model"
@@ -163,14 +167,14 @@ function commit() {
                             <p class="break-words">{{ row.name }} · {{ row.model }}</p>
                             <p v-if="row.problem" class="mt-1 break-words text-red-700">{{ row.problem }}</p>
                         </div>
-                        <span v-if="!sourceName">{{ row.variants }} varianti</span>
+                        <span v-if="!sourceName">{{ row.variants }} {{ tr('variants') }}</span>
                         <Badge v-else :variant="row.state === 'pending' ? 'cielo' : 'sabbia'">
                             {{
                                 row.state === 'pending'
-                                    ? 'Da importare'
+                                    ? tr('To import')
                                     : row.state === 'skipped'
-                                      ? 'Già ricevuto'
-                                      : 'Errore'
+                                      ? tr('Already received')
+                                      : tr('Error')
                             }}
                         </Badge>
                     </li>
@@ -179,14 +183,15 @@ function commit() {
                     class="self-start"
                     :disabled="loading || form.processing || !form.import_token"
                     @click="commit"
-                    >{{ sourceName ? 'Accoda lotto' : `Crea ${preview.length} bozze` }}</Button
+                    >{{ sourceName ? tr('Settlement lot') : `Crea ${preview.length} bozze` }}</Button
                 >
             </template>
         </Card>
-        <Card title="Formato" icon="box">
+        <Card :title="tr('Format')" icon="box">
             <p class="text-sm">
-                I prezzi sono in {{ currency }}, {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}. Il
-                file può contenere fino a 100 prodotti. Modello, indirizzo e SKU devono essere univoci.
+                {{ tr('Prices are in') }} {{ currency }},
+                {{ priceMode === 'inclusive' ? tr('Including VAT') : tr('Excluding VAT')
+                }}{{ tr('. The file may contain up to 100 products. Model, address and SKU must be unique.') }}
             </p>
             <pre class="overflow-x-auto rounded-lg bg-sabbia-100 p-3 text-xs">{{ example }}</pre>
             <Accordion
@@ -197,40 +202,41 @@ function commit() {
             >
                 <template #item-format>
                     <p class="mt-2">
-                        Usa <code>category_id</code>, <code>brand_id</code> e <code>tax_class_id</code> per i
-                        riferimenti. <code>image_key</code> e <code>gallery</code> accettano riferimenti alla libreria
-                        come <code>media:12</code>.
+                        {{ tr('Use') }} <code>category_id</code>, <code>brand_id</code> e <code>tax_class_id</code>
+                        {{ tr('for references.') }} <code>image_key</code> e <code>gallery</code>
+                        {{ tr('accept references to the library as') }} <code>media:12</code>.
                     </p>
                     <p class="mt-2">
-                        Con una sorgente, ogni prodotto richiede <code>source_id</code>, l’identificativo stabile nel
-                        sistema di origine.
+                        {{ tr('With a source, each product requires') }} <code>source_id</code
+                        >{{ tr(', the stable identifier in the system of origin.') }}
                     </p>
                     <p class="mt-2">
-                        Per le varianti indica <code>option_ids</code> e un array <code>variants</code>. Ogni riga
-                        accetta <code>sku</code>, <code>price</code>, <code>stock</code>, <code>active</code>,
-                        <code>value_ids</code> nell’ordine delle opzioni e <code>image_key</code>.
+                        {{ tr('For variants indicate') }} <code>option_ids</code> {{ tr('and an array') }}
+                        <code>variants</code>{{ tr('. Each line accepts') }} <code>sku</code>, <code>price</code>,
+                        <code>stock</code>, <code>active</code>, <code>value_ids</code>
+                        {{ tr('in the order of options and') }} <code>image_key</code>.
                     </p>
                 </template>
                 <template #item-references>
                     <dl class="mt-2 grid gap-2">
                         <div>
-                            <dt class="font-medium">Categorie</dt>
+                            <dt class="font-medium">{{ tr('Categories') }}</dt>
                             <dd v-for="item in references.categories" :key="item.id">
                                 {{ item.id }} · {{ item.name }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="font-medium">Marchi</dt>
+                            <dt class="font-medium">{{ tr('Brands') }}</dt>
                             <dd v-for="item in references.brands" :key="item.id">{{ item.id }} · {{ item.name }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium">Classi IVA</dt>
+                            <dt class="font-medium">{{ tr('VAT classes') }}</dt>
                             <dd v-for="item in references.taxClasses" :key="item.id">
                                 {{ item.id }} · {{ item.name }}
                             </dd>
                         </div>
                         <div v-for="option in options" :key="option.id">
-                            <dt class="font-medium">Opzione {{ option.id }} · {{ option.name }}</dt>
+                            <dt class="font-medium">{{ tr('Option') }} {{ option.id }} · {{ option.name }}</dt>
                             <dd v-for="value in option.values" :key="value.id">{{ value.id }} · {{ value.name }}</dd>
                         </div>
                     </dl>

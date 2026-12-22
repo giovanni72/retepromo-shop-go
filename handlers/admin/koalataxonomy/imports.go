@@ -2,6 +2,7 @@ package koalataxonomy
 
 import (
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/jobs"
@@ -37,13 +38,13 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if input.Kind != catalogimport.Categories && input.Kind != catalogimport.Brands {
-		return web.Invalid("kind", "Scegli categorie o marchi.")
+		return web.Invalid("kind", lang.Get(r, "Choose categories or brands."))
 	}
 	if err := adminaccess.Require(r, catalogimport.WritePermission(input.Kind)); err != nil {
 		return web.Fail(err)
 	}
 	if input.Revision == nil {
-		return web.Invalid("source_revision", "Ricarica la configurazione Koala.")
+		return web.Invalid("source_revision", lang.Get(r, "Reload Koala configuration."))
 	}
 	id, err := koalaimport.StartTaxonomy(r, models.CurrentUser(r), input.Kind, *input.Revision, input.ImportLogos)
 	if err != nil {

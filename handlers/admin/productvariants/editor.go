@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -117,11 +118,11 @@ func (draft *variantForm) imageAction(r *web.Request, props inertia.Props) error
 	}
 	action, value, _ := strings.Cut(draft.Action, ":")
 	if action != "image-main" {
-		return catalog.Invalid("image_key", "Scegli un’azione valida.")
+		return catalog.Invalid("image_key", lang.Get(r, "Choose a valid action."))
 	}
 	id, err := strconv.ParseInt(value, 10, 64)
 	if err != nil || !slices.ContainsFunc(images, func(row media.ImageChoice) bool { return row.ID == id }) {
-		return catalog.Invalid("image_key", "Cerca nuovamente l’immagine nella libreria.")
+		return catalog.Invalid("image_key", lang.Get(r, "Look for the image again in the library."))
 	}
 	key := fmt.Sprintf("media:%d", id)
 	draft.ImageKey = validation.Sometimes[*string]{Value: &key, Present: true}

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -42,7 +43,7 @@ func saveRate(r *web.Request, id int64, editor *entryEditor) *web.Response {
 	}
 	rate, ok := catalog.PriceCents(input.Percentage)
 	if !ok || rate > 10000 {
-		invalid.Add("percentage", "Inserisci una percentuale da 0 a 100 con al massimo due decimali.")
+		invalid.Add("percentage", lang.Get(r, "Enter a percentage from 0 to 100 with a maximum of two decimals."))
 	}
 	if len(invalid) > 0 {
 		return editor.failed(r, input, &web.InputError{Fields: invalid})
@@ -75,7 +76,7 @@ func saveRate(r *web.Request, id int64, editor *entryEditor) *web.Response {
 				return err
 			}
 			if classes || rules || zoneRules {
-				return catalog.Invalid("active", "L’aliquota è usata da una classe attiva o da una regola fiscale geografica.")
+				return catalog.Invalid("active", lang.Get(r, "The rate is used by an active class or by a geographical tax rule."))
 			}
 		}
 		return update(ctx, fiscal.Rates, id, values)

@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -87,7 +88,7 @@ func previewEditor(r *web.Request, id int64, input editorInput, issues validatio
 		}
 	}
 	if len(*input.Attributes) > catalog.MaxProductAttributes || len(*input.Gallery) > 12 || len(*input.RelatedIDs) > 12 || len(*input.SecondaryCategoryIDs) > 50 {
-		return web.Invalid("editor", "Riduci il numero di elementi e riprova.")
+		return web.Invalid("editor", lang.Get(r, "Reduce the number of items and try again."))
 	}
 	stale := (id != 0 && (input.Revision == nil || *input.Revision != product.Revision)) ||
 		input.Currency != settings.Currency || input.PriceMode != settings.PriceMode
@@ -143,7 +144,7 @@ func (input *editorInput) applyAction(r *web.Request, id int64, props inertia.Pr
 		props["section"] = "image"
 		return input.imageAction(r, props, action, value, index)
 	default:
-		return catalog.Invalid("editor", "Scegli un’azione valida.")
+		return catalog.Invalid("editor", lang.Get(r, "Choose a valid action."))
 	}
 	return nil
 }
@@ -163,7 +164,7 @@ func (input *editorInput) relatedAction(r *web.Request, id int64, props inertia.
 	case "related-add":
 		candidate, err := strconv.ParseInt(value, 10, 64)
 		if err != nil || !slices.ContainsFunc(candidates, func(row catalog.ProductChoice) bool { return row.ID == candidate }) {
-			return catalog.Invalid("related_ids", "Cerca nuovamente il prodotto da collegare.")
+			return catalog.Invalid("related_ids", lang.Get(r, "Look again for the product to be connected."))
 		}
 		if len(ids) < 12 && !slices.Contains(ids, candidate) {
 			*input.RelatedIDs = append(ids, candidate)
@@ -200,7 +201,7 @@ func (input *editorInput) imageAction(r *web.Request, props inertia.Props, actio
 	case "image-main", "gallery-add":
 		id, err := strconv.ParseInt(value, 10, 64)
 		if err != nil || !slices.ContainsFunc(images, func(row media.ImageChoice) bool { return row.ID == id }) {
-			return catalog.Invalid("image_key", "Cerca nuovamente l’immagine nella libreria.")
+			return catalog.Invalid("image_key", lang.Get(r, "Look for the image again in the library."))
 		}
 		key := fmt.Sprintf("media:%d", id)
 		if slices.Contains(gallery, key) || (input.ImageKey.Value != nil && *input.ImageKey.Value == key) {

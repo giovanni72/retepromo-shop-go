@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/catalog"
@@ -70,10 +71,10 @@ func MergeLists(r *web.Request) *web.Response {
 	f.Code = strings.ToUpper(strings.TrimSpace(f.Code))
 	f.Name = strings.TrimSpace(f.Name)
 	if len(f.Rows) == 0 || len(f.Rows) == 1 && f.List.ID == 0 {
-		return web.Invalid("rows", "Scegli almeno due lavorazioni o un listino esistente.")
+		return web.Invalid("rows", lang.Get(r, "Choose at least two jobs or an existing list."))
 	}
 	if f.List.ID == 0 && (f.Code == "" || f.Name == "" || utf8.RuneCountInString(f.Code) > 64 || utf8.RuneCountInString(f.Name) > 120) {
-		return web.Invalid("code", "Indica codice e descrizione validi.")
+		return web.Invalid("code", lang.Get(r, "Indicates valid code and description."))
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := lockPrices(ctx, f.Currency, f.PriceMode); err != nil {
@@ -109,10 +110,10 @@ func MergeLists(r *web.Request) *web.Response {
 			_, err = db.Exec(ctx, "UPDATE print_lists SET revision=revision+1 WHERE id=?", id)
 			return err
 		}
-		return catalog.Invalid("rows", "Gli importi o le associazioni sono cambiati. Ricarica la pagina.")
+		return catalog.Invalid("rows", lang.Get(r, "The amounts or associations have changed. Reload the page."))
 	})
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("code", "Codice listino già utilizzato.")
+		return web.Invalid("code", lang.Get(r, "List code already used."))
 	}
 	if err != nil {
 		return web.Fail(err)

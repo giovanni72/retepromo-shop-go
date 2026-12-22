@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { Link } from '@inertiajs/vue3';
-import { useAdminLanguage } from '../../composables/adminLanguage';
 import Button from '../Button.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{ resetHref: string; count: number }>();
-const { t } = useAdminLanguage();
+
 const advancedOpen = defineModel<boolean>({ required: true });
 </script>
 
@@ -18,11 +21,9 @@ const advancedOpen = defineModel<boolean>({ required: true });
             :aria-expanded="advancedOpen"
             @click="advancedOpen = !advancedOpen"
         >
-            {{ t('Altri filtri', 'More filters') }}{{ count ? ` (${count})` : '' }}
+            {{ tr('More filters') }}{{ count ? ` (${count})` : '' }}
         </Button>
-        <Button type="submit" class="min-h-9! py-1!">{{ t('Applica', 'Apply') }}</Button>
-        <Link :href="resetHref" class="text-sm font-semibold text-mare-800 hover:underline">{{
-            t('Azzera', 'Reset')
-        }}</Link>
+        <Button type="submit" class="min-h-9! py-1!">{{ tr('Apply') }}</Button>
+        <Link :href="resetHref" class="text-sm font-semibold text-mare-800 hover:underline">{{ tr('Reset') }}</Link>
     </div>
 </template>

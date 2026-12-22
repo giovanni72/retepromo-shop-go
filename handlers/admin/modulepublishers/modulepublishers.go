@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -41,7 +42,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if _, err := releasefeed.ParsePublicKey([]byte(input.PublicKey)); err != nil {
-		return web.Invalid("public_key", "Incolla una chiave pubblica Ed25519 in formato PEM.")
+		return web.Invalid("public_key", lang.Get(r, "Paste a public key Ed25519 in PEM format."))
 	}
 	if err := adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
 		return web.Fail(err)
@@ -68,11 +69,11 @@ func Destroy(r *web.Request) *web.Response {
 func updated(r *web.Request, err error) *web.Response {
 	switch {
 	case errors.Is(err, releaseagent.ErrPublisherKey):
-		return web.Invalid("public_key", "La chiave pubblica del firmatario non è valida.")
+		return web.Invalid("public_key", lang.Get(r, "The public key to the signatory is not valid."))
 	case errors.Is(err, releaseagent.ErrConflict):
-		return web.Invalid("public_key", "Il firmatario non è disponibile o è stato raggiunto il limite del registro.")
+		return web.Invalid("public_key", lang.Get(r, "The signatory is not available or has been reached the limit of the register."))
 	case err != nil:
-		return web.Invalid("public_key", "La gestione dei firmatari dal pannello non è disponibile.")
+		return web.Invalid("public_key", lang.Get(r, "The management of the signatories from the panel is not available."))
 	default:
 		if r.ExpectsJSON() {
 			return web.NoContent().WithHeader("Cache-Control", "no-store")

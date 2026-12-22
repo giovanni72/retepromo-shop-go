@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -116,7 +117,7 @@ func saveLegacy(r *web.Request, id int64) *web.Response {
 	if _, err := save(r, id, form, false); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Coupon salvato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Coupon saved."))
 	return web.RedirectRoute("catalog.coupons")
 }
 
@@ -134,7 +135,7 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 			return err
 		}
 		if native && form.Currency == "" {
-			return catalog.Invalid("currency", "Ricarica la scheda per verificare la valuta del negozio.")
+			return catalog.Invalid("currency", lang.Get(r, "Reload the card to check the store currency."))
 		}
 		if native || form.Kind == "fixed" {
 			if err := settings.CheckCurrency(form.Currency); err != nil {
@@ -152,7 +153,7 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 			return err
 		}
 		if form.Revision == nil || *form.Revision != current {
-			return catalog.Invalid("revision", "Il coupon è cambiato. Ricarica e riprova.")
+			return catalog.Invalid("revision", lang.Get(r, "The coupon has changed. Charge and try again."))
 		}
 		values["revision"] = current + 1
 		count, err := entry.WhereEq("revision", current).Update(ctx, values)
@@ -162,7 +163,7 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		return 0, catalog.Invalid("code", "Esiste già un coupon con questo codice.")
+		return 0, catalog.Invalid("code", lang.Get(r, "There is already a coupon with this code."))
 	}
 	return id, err
 }

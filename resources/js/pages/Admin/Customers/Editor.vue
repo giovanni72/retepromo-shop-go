@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCustomers.json';
+
 import Alert from '../../../components/Alert.vue';
 import { emailError, passwordError } from '../../../composables/formValidation';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
@@ -28,6 +31,7 @@ import type {
 } from '../../../types/customer-fields';
 import { orderStatus, type Order } from '../../../types/orders';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     customer: {
         id: number;
@@ -62,7 +66,7 @@ const canWrite = () => allowed(editing.value ? 'customers.write' : 'customers.cr
 const path = '/admin/catalog/customers';
 const editing = computed(() => props.customer.id > 0);
 const customerPath = computed(() => `${path}/${props.customer.id}`);
-const title = computed(() => (editing.value ? 'Scheda cliente' : 'Nuovo cliente'));
+const title = computed(() => (editing.value ? tr('Customer record') : tr('New customer')));
 const tab = ref(props.initialTab ?? 'profile');
 const enhanced = ref(false);
 onMounted(() => {
@@ -75,13 +79,13 @@ watch(
     },
 );
 const tabs = computed(() => [
-    { id: 'profile', label: 'Anagrafica' },
+    { id: 'profile', label: tr('Details') },
     ...(editing.value
         ? [
-              { id: 'addresses', label: 'Indirizzi', count: props.addresses?.length },
-              { id: 'billing', label: 'Fatturazione' },
-              ...(props.orders ? [{ id: 'orders', label: 'Ordini' }] : []),
-              ...(allowed('customers.recovery') ? [{ id: 'access', label: 'Accesso' }] : []),
+              { id: 'addresses', label: tr('Addresses'), count: props.addresses?.length },
+              { id: 'billing', label: tr('Billing') },
+              ...(props.orders ? [{ id: 'orders', label: tr('Orders') }] : []),
+              ...(allowed('customers.recovery') ? [{ id: 'access', label: tr('Access') }] : []),
           ]
         : []),
 ]);
@@ -139,8 +143,8 @@ const formErrors = computed<Record<string, string | undefined>>(() => ({ ...form
 const billingErrors = computed<Record<string, string | undefined>>(() => billingForm.errors);
 const groups = props.groups.map(({ id, name_it }) => ({ value: String(id), label: name_it }));
 const types = [
-    { value: 'private', label: 'Privato' },
-    { value: 'business', label: 'Azienda' },
+    { value: 'private', label: tr('Individual') },
+    { value: 'business', label: tr('Business') },
 ];
 
 function saveProfile() {
@@ -154,7 +158,7 @@ function saveProfile() {
 }
 
 function deleteBilling() {
-    if (window.confirm('Rimuovere i dati di fatturazione del cliente?')) {
+    if (window.confirm(tr('Remove customer billing data?'))) {
         billingRemoval.delete(customerPath.value + '/billing', { preserveScroll: true });
     }
 }
@@ -166,19 +170,19 @@ function deleteBilling() {
         :title="editing ? customer.email : title"
         :back-href="path"
         back-label="Clienti"
-        :description="editing ? undefined : 'Anagrafica, gruppo e accesso del nuovo cliente.'"
+        :description="editing ? undefined : tr('Anagrams, group and access of the new customer.')"
     >
         <template v-if="editing" #badges>
             <Badge :variant="active ? 'cielo' : 'sabbia'" dot>
-                {{ active ? 'Attivo' : pendingConfirmation ? 'In attesa di attivazione' : 'Disattivato' }}
+                {{ active ? tr('Active') : pendingConfirmation ? tr('Waiting for activation') : tr('Inactive') }}
             </Badge>
             <Badge variant="secondary">
                 {{
                     customer.email_verified_at
-                        ? 'Email verificata'
+                        ? tr('Email verified')
                         : emailVerificationExempt
-                          ? 'Accesso immediato'
-                          : 'Email da verificare'
+                          ? tr('Immediate access')
+                          : tr('Email to check')
                 }}
             </Badge>
         </template>
@@ -189,7 +193,7 @@ function deleteBilling() {
                 :href="customerPath + '/recovery'"
                 variant="secondary"
                 icon="refresh"
-                >Recupero assistito</ButtonLink
+                >{{ tr('Assisted recovery') }}</ButtonLink
             >
         </template>
     </PageHeader>
@@ -197,11 +201,11 @@ function deleteBilling() {
         v-if="orders && !enhanced"
         :href="initialTab === 'orders' ? customerPath : customerPath + '?tab=orders'"
         class="w-fit text-sm font-medium text-mare-800 hover:underline"
-        >{{ initialTab === 'orders' ? 'Torna all’anagrafica' : 'Storico ordini' }}</Link
+        >{{ initialTab === 'orders' ? tr('Back to the chart') : tr('Historical orders') }}</Link
     >
-    <Tabs v-model="tab" label="Sezioni cliente" :items="tabs">
+    <Tabs v-model="tab" :label="tr('Customer Sections')" :items="tabs">
         <template #panel-profile>
-            <Card title="Anagrafica cliente" icon="users">
+            <Card :title="tr('Analyst customer')" icon="users">
                 <form @submit.prevent="saveProfile" @input="checkProfile">
                     <fieldset :disabled="!canWrite()" class="grid gap-4">
                         <div class="grid gap-4 sm:grid-cols-2">
@@ -209,14 +213,14 @@ function deleteBilling() {
                                 id="customer-type"
                                 v-model="form.customer_type"
                                 :options="types"
-                                label="Tipo di cliente"
+                                :label="tr('Customer type')"
                                 :error="form.errors.customer_type"
                             />
                             <FormSelect
                                 id="customer-group"
                                 :model-value="String(form.group_id)"
                                 :options="groups"
-                                label="Gruppo cliente"
+                                :label="tr('Customer Group')"
                                 :error="form.errors.group_id"
                                 @update:model-value="form.group_id = Number($event)"
                             />
@@ -232,7 +236,7 @@ function deleteBilling() {
                                 id="customer-password"
                                 v-model="form.password"
                                 type="password"
-                                label="Password iniziale"
+                                :label="tr('Initial password')"
                                 :error="formErrors.password"
                                 autocomplete="new-password"
                                 minlength="12"
@@ -242,33 +246,33 @@ function deleteBilling() {
                                 id="customer-password-confirmation"
                                 v-model="form.password_confirmation"
                                 type="password"
-                                label="Conferma password"
+                                :label="tr('Confirm password')"
                                 autocomplete="new-password"
                                 minlength="12"
                                 required
                             />
                         </div>
                         <label class="flex items-center gap-2 text-sm"
-                            ><FormCheckbox v-model="form.active" /> Account attivo</label
+                            ><FormCheckbox v-model="form.active" /> {{ tr('Active account') }}</label
                         >
                         <Alert v-if="form.errors.revision" tone="error">
                             {{ form.errors.revision }}
                         </Alert>
                         <Button v-if="canWrite()" type="submit" class="justify-self-start" :disabled="form.processing">
-                            {{ editing ? 'Salva anagrafica' : 'Crea cliente' }}
+                            {{ editing ? tr('Save analyst') : tr('Create a customer') }}
                         </Button>
                     </fieldset>
                 </form>
             </Card>
         </template>
         <template #panel-addresses>
-            <Card title="Rubrica indirizzi" icon="users">
+            <Card :title="tr('Address book')" icon="users">
                 <template v-if="canWrite() && (addresses?.length ?? 0) < (addressLimit ?? 0)" #actions>
-                    <ButtonLink :href="customerPath + '/addresses/new'" size="sm" icon="plus"
-                        >Nuovo indirizzo</ButtonLink
-                    >
+                    <ButtonLink :href="customerPath + '/addresses/new'" size="sm" icon="plus">{{
+                        tr('New address')
+                    }}</ButtonLink>
                 </template>
-                <p v-if="!addresses?.length" class="text-sm text-zinc-600">Nessun indirizzo salvato.</p>
+                <p v-if="!addresses?.length" class="text-sm text-zinc-600">{{ tr('No address saved.') }}</p>
                 <ul v-else class="divide-y divide-zinc-100">
                     <li
                         v-for="address in addresses"
@@ -280,15 +284,15 @@ function deleteBilling() {
                             class="font-semibold text-mare-800 hover:underline"
                             >{{ address.label }}</Link
                         >
-                        <Badge v-if="address.isDefault" variant="sabbia">Predefinito</Badge>
+                        <Badge v-if="address.isDefault" variant="sabbia">{{ tr('Default') }}</Badge>
                     </li>
                 </ul>
             </Card>
         </template>
         <template #panel-billing>
-            <Card title="Dati di fatturazione" icon="card">
+            <Card :title="tr('Billing details')" icon="card">
                 <p v-if="!canWrite() && billing?.revision == null" class="text-sm text-zinc-600">
-                    Nessun dato di fatturazione salvato.
+                    {{ tr('No billing data saved.') }}
                 </p>
                 <form
                     v-else-if="billingFields"
@@ -298,22 +302,22 @@ function deleteBilling() {
                         <CustomerFields v-model="billingForm.values" v-bind="billingFields" :errors="billingErrors" />
                         <label v-if="customer.customer_type === 'private'" class="flex items-center gap-2 text-sm">
                             <FormCheckbox v-model="billingForm.invoice_requested" />
-                            Fattura richiesta per impostazione predefinita
+                            {{ tr('Invoice required by default') }}
                         </label>
                         <Alert v-if="billingForm.errors.revision || billingRemoval.errors.revision" tone="error">
                             {{ billingForm.errors.revision || billingRemoval.errors.revision }}
                         </Alert>
                         <div v-if="canWrite()" class="flex flex-wrap gap-3">
-                            <Button type="submit" :disabled="billingForm.processing || billingRemoval.processing"
-                                >Salva fatturazione</Button
-                            >
+                            <Button type="submit" :disabled="billingForm.processing || billingRemoval.processing">{{
+                                tr('Save Invoicing')
+                            }}</Button>
                             <Button
                                 v-if="billing?.revision != null"
                                 variant="secondary"
                                 :disabled="billingForm.processing || billingRemoval.processing"
                                 @click="deleteBilling"
                             >
-                                Rimuovi dati
+                                {{ tr('Remove Data') }}
                             </Button>
                         </div>
                     </fieldset>
@@ -321,8 +325,8 @@ function deleteBilling() {
             </Card>
         </template>
         <template #panel-orders>
-            <Card v-if="orders" title="Storico ordini" icon="list">
-                <p v-if="!orders.data.length" class="text-sm text-zinc-600">Nessun ordine registrato.</p>
+            <Card v-if="orders" :title="tr('Historical orders')" icon="list">
+                <p v-if="!orders.data.length" class="text-sm text-zinc-600">{{ tr('No order registered.') }}</p>
                 <ul v-else class="divide-y divide-zinc-100">
                     <li
                         v-for="order in orders.data"
@@ -348,11 +352,16 @@ function deleteBilling() {
                         </div>
                     </li>
                 </ul>
-                <CatalogPager page-key="orders_page" :page="orders" label="Pagine storico ordini" preserve-state />
+                <CatalogPager
+                    page-key="orders_page"
+                    :page="orders"
+                    :label="tr('Historical page orders')"
+                    preserve-state
+                />
             </Card>
         </template>
         <template #panel-access>
-            <Card title="Sessioni cliente" icon="users">
+            <Card :title="tr('Customer Sessions')" icon="users">
                 <form
                     class="grid gap-3"
                     @submit.prevent="
@@ -362,10 +371,10 @@ function deleteBilling() {
                     "
                 >
                     <p class="text-sm text-zinc-600">
-                        Il cliente dovrà accedere di nuovo sui dispositivi già collegati.
+                        {{ tr('The customer will have to access the already connected devices again.') }}
                     </p>
                     <label class="flex items-center gap-2 text-sm">
-                        <FormCheckbox v-model="revokeForm.confirm" /> Conferma la revoca
+                        <FormCheckbox v-model="revokeForm.confirm" /> {{ tr('Confirm the revocation') }}
                     </label>
                     <Alert v-if="revokeForm.errors.confirm || revokeForm.errors.revision" tone="error">
                         {{ revokeForm.errors.confirm || revokeForm.errors.revision }}
@@ -375,7 +384,7 @@ function deleteBilling() {
                         variant="danger"
                         class="justify-self-start"
                         :disabled="!revokeForm.confirm || revokeForm.processing"
-                        >Revoca sessioni</Button
+                        >{{ tr('Revoca sessions') }}</Button
                     >
                 </form>
             </Card>

@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../Alert.vue';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 
-import { useAdminLanguage } from '../../composables/adminLanguage';
 import Button from '../Button.vue';
 import FormInput from '../FormInput.vue';
 import MediaPicker from '../media/MediaPicker.vue';
 import RichEditor from './RichEditor.vue';
 import { previewUrl } from '../../types/media';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     id: string;
     name?: string;
@@ -19,7 +22,7 @@ const props = defineProps<{
 }>();
 const body = defineModel<string>({ required: true });
 const editor = useTemplateRef<InstanceType<typeof RichEditor>>('editor');
-const { t } = useAdminLanguage();
+
 const picking = ref(false);
 const selected = ref('');
 const alt = ref('');
@@ -74,7 +77,7 @@ watch(
         :name="name"
         ref="editor"
         v-model="body"
-        :label="t('Contenuto', 'Content')"
+        :label="tr('Content')"
         :error="error"
         :rich="rich"
         :readonly="readonly"
@@ -91,7 +94,7 @@ watch(
             class="justify-self-start"
             @click="openPicker"
         >
-            {{ t('Scegli un’immagine dalla libreria', 'Choose an image from the library') }}
+            {{ tr('Choose an image from the library') }}
         </Button>
         <div v-else class="grid gap-3 rounded-lg border border-zinc-200 p-3 sm:grid-cols-[5rem_minmax(0,1fr)]">
             <img
@@ -103,32 +106,18 @@ watch(
                 <FormInput
                     :id="id + '-image-alt'"
                     :value="alt"
-                    :label="t('Testo alternativo', 'Alternative text')"
-                    :hint="
-                        t(
-                            'Descrivi l’immagine per chi usa un lettore di schermo. Lascialo vuoto per un’immagine decorativa.',
-                            'Describe the image for screen readers. Leave empty for a decorative image.',
-                        )
-                    "
+                    :label="tr('Alternative text')"
+                    :hint="tr('Describe the image for screen readers. Leave empty for a decorative image.')"
                     maxlength="300"
                     @input="alt = ($event.target as HTMLInputElement).value"
                     @keydown.enter.prevent="insert"
                 />
                 <Alert v-if="!fits" tone="warning">
-                    {{
-                        t(
-                            'Riduci il contenuto della pagina per inserire l’immagine.',
-                            'Shorten the page to insert the image.',
-                        )
-                    }}
+                    {{ tr('Shorten the page to insert the image.') }}
                 </Alert>
                 <div class="flex flex-wrap gap-2">
-                    <Button type="button" :disabled="!fits" @click="insert">{{
-                        t('Inserisci immagine', 'Insert image')
-                    }}</Button>
-                    <Button type="button" variant="secondary" @click="selected = ''">{{
-                        t('Annulla', 'Cancel')
-                    }}</Button>
+                    <Button type="button" :disabled="!fits" @click="insert">{{ tr('Insert image') }}</Button>
+                    <Button type="button" variant="secondary" @click="selected = ''">{{ tr('Cancel') }}</Button>
                 </div>
             </div>
         </div>

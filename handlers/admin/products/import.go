@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -66,7 +67,7 @@ func ImportPreview(r *web.Request) *web.Response {
 	}
 	input.Source = strings.ToLower(strings.TrimSpace(input.Source))
 	if input.Source != "" && !catalogimport.ValidSource(input.Source) {
-		return web.Invalid("source", "Usa fino a 64 caratteri tra lettere, numeri e trattini per la sorgente.")
+		return web.Invalid("source", lang.Get(r, "Use up to 64 characters between letters, numbers and dashes for the source."))
 	}
 	var token importToken
 	var rows []catalogimport.ReviewRow
@@ -80,7 +81,7 @@ func ImportPreview(r *web.Request) *web.Response {
 			return err
 		}
 		if input.Currency != "" && input.Currency != settings.Currency {
-			return catalog.Invalid("payload", "La valuta è cambiata. Ricarica la pagina e ricontrolla gli importi.")
+			return catalog.Invalid("payload", lang.Get(r, "The currency has changed. Reload the page and recheck the amounts."))
 		}
 		rows, err = catalogimport.Review(ctx, input.Payload, input.Source, role.Has(adminaccess.MediaRead))
 		if err != nil {
@@ -111,7 +112,7 @@ func ImportStore(r *web.Request) *web.Response {
 	review, err := crypt.Decrypt[importToken](r, input.Token)
 	if err != nil || review.Digest != sha256.Sum256([]byte(input.Payload)) || review.AdminID != actor.ID ||
 		review.Source != input.Source || !date.Now(r).Before(review.ExpiresAt) {
-		return web.Invalid("payload", "Il contenuto è cambiato o l’anteprima è scaduta. Verificalo di nuovo.")
+		return web.Invalid("payload", lang.Get(r, "The content has changed or the preview has expired. Check again."))
 	}
 	var jobID int64
 	var count int
@@ -132,14 +133,14 @@ func ImportStore(r *web.Request) *web.Response {
 			return err
 		}
 		if settings.PriceMode != review.PriceMode || settings.Currency != review.Currency {
-			return catalog.Invalid("payload", "La valuta o la modalità prezzi è cambiata. Verifica di nuovo l’importazione.")
+			return catalog.Invalid("payload", lang.Get(r, "The currency or the price mode has changed. Check again the import."))
 		}
 		rows, err := catalogimport.Review(ctx, input.Payload, review.Source, role.Has(adminaccess.MediaRead))
 		if err != nil {
 			return err
 		}
 		if importSummary(rows) != review.Summary {
-			return catalog.Invalid("payload", "Il catalogo è cambiato. Controlla una nuova anteprima.")
+			return catalog.Invalid("payload", lang.Get(r, "The catalogue has changed. Check a new preview."))
 		}
 		if review.Source != "" {
 			jobID, err = catalogimport.Enqueue(ctx, review.ReviewKey, review.Source, actor.ID, settings, rows)
@@ -149,7 +150,7 @@ func ImportStore(r *web.Request) *web.Response {
 		return catalogimport.CreateReviewed(ctx, rows)
 	})
 	if db.IsUniqueViolation(err) {
-		return web.Invalid("payload", "Un codice o indirizzo è stato usato da un altro prodotto. Verifica di nuovo l’importazione.")
+		return web.Invalid("payload", lang.Get(r, "A code or address was used by another product. Check import again."))
 	}
 	if err != nil {
 		return web.Fail(err)

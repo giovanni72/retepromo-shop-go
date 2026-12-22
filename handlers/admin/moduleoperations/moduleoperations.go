@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -34,10 +35,10 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if shopmodules.Capability(input.ID) == "" {
-		return web.Invalid("id", "Seleziona un modulo valido.")
+		return web.Invalid("id", lang.Get(r, "Select a valid module."))
 	}
 	if !input.ModuleProposal.Valid() || input.ModuleProposal.ChangesPackage() {
-		return web.Invalid("action", "Ricarica la pagina e seleziona un’operazione disponibile.")
+		return web.Invalid("action", lang.Get(r, "Reload the page and select an available operation."))
 	}
 	if err := adminaccess.ConfirmOwner(r, models.CurrentUser(r), input.Password); err != nil {
 		return web.Fail(err)
@@ -48,9 +49,9 @@ func Store(r *web.Request) *web.Response {
 	err = releaseagent.SubmitModule(r, services.From(r).Updates.Socket, input.ModuleProposal)
 	switch {
 	case errors.Is(err, releaseagent.ErrConflict):
-		return web.Invalid("action", "Il modulo è cambiato o c’è già un’operazione in corso. Aggiorna lo stato.")
+		return web.Invalid("action", lang.Get(r, "The module has changed or there is already an ongoing operation."))
 	case err != nil:
-		return web.Invalid("action", "Il supervisore dei moduli non è disponibile.")
+		return web.Invalid("action", lang.Get(r, "The module supervisor is not available."))
 	default:
 		if r.ExpectsJSON() {
 			return web.JSON(map[string]string{"phase": releaseagent.Queued}).WithStatus(http.StatusAccepted).

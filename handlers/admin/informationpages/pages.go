@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -61,7 +62,7 @@ func saveLegacy(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Pagina salvata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Page saved."))
 	return web.RedirectRoute("content.pages.edit", "page", id)
 }
 
@@ -98,7 +99,7 @@ func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
 			return err
 		}
 		if reserved {
-			return catalog.Invalid("slug", "Questo indirizzo è già associato a un’altra pagina.")
+			return catalog.Invalid("slug", lang.Get(r, "This address is already associated with another page."))
 		}
 		if input.Published {
 			if err := checkPublicBody(ctx, input); err != nil {
@@ -135,7 +136,7 @@ func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
 		return storecontent.ReplacePageImages(ctx, id, images)
 	})
 	if db.IsUniqueViolation(err) {
-		return 0, catalog.Invalid("slug", "Questo indirizzo è già in uso.")
+		return 0, catalog.Invalid("slug", lang.Get(r, "This address is already in use."))
 	}
 	return id, err
 }
@@ -200,7 +201,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := removePage(r, id, input); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Pagina eliminata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Deleted page."))
 	return web.RedirectRoute("content.pages")
 }
 
@@ -211,7 +212,7 @@ type deleteInput struct {
 
 func removePage(r *web.Request, id int64, input deleteInput) error {
 	if !input.Confirm || input.Revision == nil {
-		return catalog.Invalid("confirm", "Conferma l’eliminazione della pagina.")
+		return catalog.Invalid("confirm", lang.Get(r, "Confirm the deletion of the page."))
 	}
 	return operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.PagesWrite); err != nil {

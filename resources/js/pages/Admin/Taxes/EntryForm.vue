@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminPanel.json';
+
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { Head } from '@inertiajs/vue3';
 import PageNotices from '../../../components/PageNotices.vue';
@@ -17,6 +20,7 @@ import type { Choice } from '../../../types/catalog';
 import { countryOptions } from '../../../types/checkout-methods';
 import type { TaxZone } from './zones';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     directory: 'rates' | 'classes' | 'zones';
     entryID: number;
@@ -65,7 +69,7 @@ const countryNames = new Map(countryChoices.map(({ value, label }) => [value, la
 const selectedLabels = computed(() => selectedCountries.value.map((code) => countryNames.get(code) ?? code));
 const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
 const rateChoices = [
-    { value: '', label: props.directory === 'zones' ? 'Aliquota base della classe' : 'Scegli un’aliquota' },
+    { value: '', label: props.directory === 'zones' ? tr('Basic class rate') : tr('Choose a rate') },
     ...(props.rates ?? []).map((rate) => ({
         value: String(rate.id),
         label:
@@ -100,7 +104,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                     <FormInput
                         id="fiscal-name"
                         name="name"
-                        label="Nome"
+                        :label="tr('Name')"
                         :value="entry.name"
                         maxlength="80"
                         :error="error('name')"
@@ -110,7 +114,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                         v-if="directory === 'rates'"
                         id="fiscal-percentage"
                         name="percentage"
-                        label="Aliquota (%)"
+                        :label="tr('Tax rate (%)')"
                         :value="entry.percentage"
                         inputmode="decimal"
                         maxlength="6"
@@ -119,7 +123,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                     />
                     <FormTextarea
                         id="fiscal-description"
-                        label="Descrizione"
+                        :label="tr('Description')"
                         :error="error('description')"
                         name="description"
                         :value="entry.description"
@@ -131,7 +135,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                         v-if="directory === 'classes'"
                         id="fiscal-rate"
                         name="rate_id"
-                        label="Aliquota base"
+                        :label="tr('Base tax rate')"
                         v-model="selectedRate"
                         :options="rateChoices"
                         :error="error('rate_id')"
@@ -140,7 +144,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                     <template v-if="directory === 'zones'">
                         <FormMultiSelect
                             id="fiscal-countries"
-                            label="Paesi della zona"
+                            :label="tr('Countries of the area')"
                             :error="error('countries')"
                             v-model="selectedCountries"
                             :options="
@@ -163,7 +167,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                             v-if="classes?.length"
                             class="grid gap-3 rounded-lg border border-zinc-200 p-3 sm:grid-cols-2"
                         >
-                            <legend class="px-1 text-sm font-semibold">Aliquote per classe nella zona</legend>
+                            <legend class="px-1 text-sm font-semibold">{{ tr('Class rates in the area') }}</legend>
                             <FormSelect
                                 v-for="item in classes"
                                 :key="item.id"
@@ -186,24 +190,26 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
                                 :checked="entry.active"
                                 :aria-describedby="error('active') ? 'fiscal-active-error' : undefined"
                             />
-                            Attiva
+                            {{ tr('Enable') }}
                         </label>
                         <p v-if="error('active')" id="fiscal-active-error" class="text-sm text-red-700">
                             {{ error('active') }}
                         </p>
                     </div>
                 </fieldset>
-                <Button v-if="canWrite" type="submit" class="justify-self-start" :disabled="!!stale">Salva</Button>
+                <Button v-if="canWrite" type="submit" class="justify-self-start" :disabled="!!stale">{{
+                    tr('Save')
+                }}</Button>
             </form>
         </Card>
-        <Card v-if="entryID && canWrite" title="Eliminazione" icon="trash" tone="danger">
+        <Card v-if="entryID && canWrite" :title="tr('Removal')" icon="trash" tone="danger">
             <form method="post" :action="editorPath" class="grid gap-3">
                 <input type="hidden" name="_method" value="DELETE" />
                 <input type="hidden" name="_token" :value="csrfToken" />
                 <input type="hidden" name="fiscal_revision" :value="entry.fiscal_revision ?? ''" />
                 <input v-if="directory === 'zones'" type="hidden" name="revision" :value="entry.revision ?? 0" />
                 <label class="flex items-center gap-2 text-sm"
-                    ><FormCheckbox name="confirm" value="true" required /> Confermo l’eliminazione</label
+                    ><FormCheckbox name="confirm" value="true" required /> {{ tr('I confirm the elimination') }}</label
                 >
                 <Alert v-if="error('confirm') || error('reference')" tone="error">
                     {{ error('confirm') || error('reference') }}

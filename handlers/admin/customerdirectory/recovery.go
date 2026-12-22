@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -83,7 +84,7 @@ func Revoke(r *web.Request) *web.Response {
 
 func changeAccess(r *web.Request, id int64, input accessInput) (accessChange, error) {
 	if !input.Confirm {
-		return accessChange{}, catalog.Invalid("confirm", "Conferma la revoca delle sessioni.")
+		return accessChange{}, catalog.Invalid("confirm", lang.Get(r, "Confirm revocation of sessions."))
 	}
 	return db.TransactionValue(r, func(ctx context.Context) (accessChange, error) {
 		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.CustomersRecovery); err != nil {
@@ -94,10 +95,10 @@ func changeAccess(r *web.Request, id int64, input accessInput) (accessChange, er
 			return accessChange{}, err
 		}
 		if input.Revision == nil || *input.Revision != customer.Revision {
-			return accessChange{}, catalog.Invalid("revision", "Il cliente è cambiato. Ricarica la pagina.")
+			return accessChange{}, catalog.Invalid("revision", lang.Get(r, "The customer has changed. Reload the page."))
 		}
 		if input.Recovery && !customer.Active {
-			return accessChange{}, catalog.Invalid("active", "Riattiva l’account prima di generare un codice.")
+			return accessChange{}, catalog.Invalid("active", lang.Get(r, "Reactivate the account before creating a code."))
 		}
 		values := db.Values{"updated_at": date.Now(ctx), "revision": customer.Revision + 1}
 		revokeAccess(values, customer)

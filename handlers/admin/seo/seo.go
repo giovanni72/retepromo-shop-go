@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -43,13 +44,13 @@ type input struct {
 func (s selection) target(ctx context.Context, lock bool) (int64, error) {
 	table := map[string]string{"products": "catalog_products", "brands": "catalog_brands", "catalog": "catalog_categories"}[s.Kind]
 	if table == "" || s.Locale != "it" && s.Locale != "en" {
-		return 0, catalog.Invalid("kind", "Seleziona tipo e lingua.")
+		return 0, catalog.Invalid("kind", lang.Get(ctx, "Select type and language."))
 	}
 	if s.Slug == "" {
 		return 0, nil
 	}
 	if !catalog.ValidSlug(s.Slug) {
-		return 0, catalog.Invalid("slug", "Indica soltanto lo slug.")
+		return 0, catalog.Invalid("slug", lang.Get(ctx, "Indicates only slug."))
 	}
 	query := db.Table(table).WhereEq("slug", s.Slug).Select("id")
 	if lock {
@@ -73,7 +74,7 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		var missing *db.NotFoundError
 		if errors.As(err, &missing) || s.Slug != "" && !catalog.ValidSlug(s.Slug) {
-			inertia.Flash(r, "toast", "Slug non trovato. Controlla la sezione e l’indirizzo della pagina.")
+			inertia.Flash(r, "toast", lang.Get(r, "Check the section and address of the page."))
 			return web.Redirect("/admin/marketing/seo")
 		}
 		return web.Fail(err)
@@ -110,20 +111,20 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if strings.ContainsRune(data.Title, 0) || strings.ContainsRune(data.Description, 0) {
-		return web.Invalid("title", "Rimuovi i caratteri di controllo.")
+		return web.Invalid("title", lang.Get(r, "Remove the control characters."))
 	}
 	if data.Revision < 0 || utf8.RuneCountInString(data.Title) > 120 || utf8.RuneCountInString(data.Description) > 320 {
-		return web.Invalid("title", "Controlla lunghezza e revisione.")
+		return web.Invalid("title", lang.Get(r, "Check length and revision."))
 	}
 	for _, field := range []string{data.Title, data.Description} {
 		for _, token := range placeholder.FindAllString(field, -1) {
 			if token == "{nome}" || token == "{negozio}" || token == "{marchio}" && data.Kind != "catalog" || token == "{prodotto}" && data.Kind == "products" || token == "{categoria}" && data.Kind == "catalog" {
 				continue
 			}
-			return web.Invalid("title", "Variabile non disponibile per questo modello.")
+			return web.Invalid("title", lang.Get(r, "Variable not available for this model."))
 		}
 		if strings.ContainsAny(placeholder.ReplaceAllString(field, ""), "{}") {
-			return web.Invalid("title", "Controlla le parentesi delle variabili.")
+			return web.Invalid("title", lang.Get(r, "Check the tiers of variables."))
 		}
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
@@ -134,7 +135,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		stale := catalog.Invalid("revision", "La pagina è cambiata. Ricarica prima di salvare.")
+		stale := catalog.Invalid("revision", lang.Get(r, "The page has changed. Reload before saving."))
 		if id != data.Target {
 			return stale
 		}
@@ -159,7 +160,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Impostazioni SEO salvate.")
+	inertia.Flash(r, "toast", lang.Get(r, "Save SEO settings."))
 	return web.Redirect("/admin/marketing/seo?" + url.Values{"kind": {data.Kind}, "locale": {data.Locale}, "slug": {data.Slug}}.Encode())
 }
 

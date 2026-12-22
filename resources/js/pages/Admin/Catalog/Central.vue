@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import messagesIT from '../../../../translations/ui/adminCatalog.json';
+
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
@@ -8,6 +11,7 @@ import Card from '../../../components/Card.vue';
 import Button from '../../../components/Button.vue';
 import { jsonRequest } from '../../../types/requests';
 
+const tr = useInterfaceLanguage(messagesIT);
 type Row = {
     id: number;
     name: string;
@@ -42,8 +46,8 @@ const size = ref(props.perPage);
 const query = ref(props.search);
 const brand = ref(props.brand);
 const tabs = [
-    { status: 'pending', label: 'Nuova importazione' },
-    { status: 'imported', label: 'Sincronizzazione' },
+    { status: 'pending', label: tr('New import') },
+    { status: 'imported', label: tr('Synchronization') },
 ] as const;
 const money = computed(() => new Intl.NumberFormat('it-IT', { style: 'currency', currency: props.currency }));
 const action = computed(() => (props.importStatus === 'imported' ? 'sync' : 'import'));
@@ -57,11 +61,11 @@ const validPercent = computed(
 const convertTax = computed(() => props.centralMode && props.centralMode !== props.localMode);
 function localPrice(row: Row) {
     const cents = Math.round((row.price_cents * (100 + markup.value)) / 100);
-    if (cents > 999999999999) return 'Prezzo fuori limite';
+    if (cents > 999999999999) return tr('Price out of limit');
     const rate = BigInt(10000 + row.basis_points);
     const [numerator, denominator] = props.localMode === 'inclusive' ? [rate, 10000n] : [10000n, rate];
     const local = !convertTax.value ? cents : Number((BigInt(cents) * numerator + denominator / 2n) / denominator);
-    if (local > 999999999999) return 'Prezzo fuori limite';
+    if (local > 999999999999) return tr('Price out of limit');
     return (row.has_options ? 'da ' : '') + money.value.format(local / 100);
 }
 const images = ref(true);
@@ -119,8 +123,8 @@ async function submit() {
         sync &&
         !window.confirm(
             replace
-                ? 'Sostituire anche le immagini personalizzate di tutti i prodotti selezionati?'
-                : 'Aggiornare i campi selezionati sui prodotti collegati?',
+                ? tr('Also replace custom images of all selected products?')
+                : tr('Update selected fields on related products?'),
         )
     )
         return;
@@ -148,7 +152,9 @@ async function submit() {
                 batch.value.warnings.push(row.model + ' · Colori senza campione: ' + result.missing_colors.join(', '));
             }
         } catch (e) {
-            batch.value.failures.push(row.model + ' · ' + (e instanceof Error ? e.message : 'Operazione non riuscita'));
+            batch.value.failures.push(
+                row.model + ' · ' + (e instanceof Error ? e.message : tr('Unsuccessful operation')),
+            );
         }
     }
     selected.value = [];
@@ -159,16 +165,18 @@ async function submit() {
 </script>
 
 <template>
-    <Head title="Catalogo centrale" />
+    <Head :title="tr('Central catalogue')" />
     <PageHeader
-        title="Catalogo centrale"
-        description="Prodotti condivisi dalla rete: scegli quali importare nel negozio e tienili aggiornati."
+        :title="tr('Central catalogue')"
+        :description="
+            tr('Products shared by the network: choose which to import into the store and keep them updated.')
+        "
     />
     <CentralImportProgress v-if="batch && showProgress" :batch="batch" @close="showProgress = false" />
     <div class="w-full min-w-0">
-        <Card title="Prodotti del catalogo centrale" icon="cart">
+        <Card :title="tr('Products of the central catalogue')" icon="cart">
             <nav
-                aria-label="Operazione sul catalogo"
+                :aria-label="tr('Operation on catalog')"
                 class="grid grid-cols-2 border-b border-zinc-200 sm:flex sm:gap-6"
             >
                 <button
@@ -193,32 +201,32 @@ async function submit() {
                 @submit.prevent="visit()"
             >
                 <label class="grid min-w-0 gap-1 text-sm font-medium"
-                    >Marchio
+                    >{{ tr('Brand') }}
                     <select
                         v-model="brand"
                         class="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 font-normal"
                         :disabled="busy"
                         @change="visit()"
                     >
-                        <option :value="0">Tutti i marchi</option>
-                        <option :value="-1">Senza marchio</option>
+                        <option :value="0">{{ tr('All brands') }}</option>
+                        <option :value="-1">{{ tr('Without trademark') }}</option>
                         <option v-for="option in brands" :key="option.id" :value="option.id">{{ option.name }}</option>
                     </select></label
                 >
                 <label class="grid gap-1 text-sm font-medium"
-                    >Nome o modello
+                    >{{ tr('Name or model') }}
                     <input
                         v-model="query"
                         type="search"
-                        aria-label="Cerca per nome o modello"
-                        placeholder="Cerca per nome o modello"
+                        :aria-label="tr('Search by name or model')"
+                        :placeholder="tr('Search by name or model')"
                         maxlength="120"
                         class="h-10 min-w-0 rounded-lg font-normal border border-zinc-300 px-3 py-2 text-sm"
                         :disabled="busy"
                     />
                 </label>
                 <label class="grid gap-1 text-sm font-medium"
-                    >Prodotti per pagina
+                    >{{ tr('Products per page') }}
                     <select
                         v-model="size"
                         class="h-10 rounded-lg border border-zinc-300 bg-white px-3 font-normal"
@@ -229,7 +237,7 @@ async function submit() {
                     </select>
                 </label>
                 <div class="flex gap-2">
-                    <Button type="submit" :disabled="busy">Cerca</Button>
+                    <Button type="submit" :disabled="busy">{{ tr('Search') }}</Button>
                     <Button
                         v-if="brand || query || search || props.brand"
                         variant="text"
@@ -239,47 +247,49 @@ async function submit() {
                             brand = 0;
                             visit();
                         "
-                        >Azzera</Button
+                        >{{ tr('Reset') }}</Button
                     >
                 </div>
             </form>
             <fieldset :disabled="busy" class="grid min-w-0 gap-3 border-t border-zinc-100 pt-4 text-sm">
                 <p v-if="action === 'import'" class="text-zinc-600">
-                    Per importare un prodotto serve una classe fiscale attiva con lo stesso nome e la stessa aliquota
-                    del centrale. Il negozio importa i marchi e i campioni colore mancanti e salva i prodotti in bozza
-                    con varianti attive e immagini condivise. Prima di pubblicarli verifica prezzi e categoria.
+                    {{
+                        tr(
+                            'To import a product you need an active tax class with the same name and the same rate as the central. The store imports the missing color brands and samples and saves the products in draft with active variants and shared images.',
+                        )
+                    }}
                 </p>
                 <div v-else class="grid gap-2">
                     <label
-                        ><input v-model="images" type="checkbox" /> Aggiorna le immagini mantenendo quelle
-                        personalizzate</label
+                        ><input v-model="images" type="checkbox" />
+                        {{ tr('Update your images while keeping those customized') }}</label
                     >
                     <label v-if="images" class="pl-5 text-amber-900"
-                        ><input v-model="restore" type="checkbox" /> Ripristina anche le foto personalizzate, incluse
-                        galleria e varianti</label
+                        ><input v-model="restore" type="checkbox" />
+                        {{ tr('Restore custom photos, including gallery and variants') }}</label
                     >
                     <label
-                        ><input v-model="colors" type="checkbox" /> Aggiorna colori e campioni cromatici mantenendo le
-                        personalizzazioni locali</label
+                        ><input v-model="colors" type="checkbox" />
+                        {{ tr('Update colors and chromatic samples while maintaining local customizations') }}</label
                     >
-                    <label><input v-model="stock" type="checkbox" /> Sostituisci le giacenze gestite</label>
-                    <label><input v-model="prices" type="checkbox" /> Sostituisci i prezzi di vendita</label>
+                    <label><input v-model="stock" type="checkbox" /> {{ tr('Replace managed stocks') }}</label>
+                    <label><input v-model="prices" type="checkbox" /> {{ tr('Replace sales prices') }}</label>
                 </div>
                 <form class="grid gap-3" @submit.prevent="submit">
                     <div v-if="action === 'import' || prices" class="flex flex-wrap items-center gap-2">
-                        <label for="price-adjustment" class="font-medium">Sul prezzo centrale</label>
+                        <label for="price-adjustment" class="font-medium">{{ tr('On the central price') }}</label>
                         <select
                             id="price-adjustment"
                             v-model="adjustment"
                             class="h-10 rounded-lg border border-zinc-300 bg-white px-3"
                         >
-                            <option value="markup">Ricarico</option>
-                            <option value="discount">Sconto</option>
+                            <option value="markup">{{ tr('Markup') }}</option>
+                            <option value="discount">{{ tr('Discount') }}</option>
                         </select>
                         <label class="flex items-center gap-2">
                             <input
                                 v-model.number="percent"
-                                aria-label="Percentuale"
+                                :aria-label="tr('Percent')"
                                 type="number"
                                 min="0"
                                 :max="limit"
@@ -290,19 +300,24 @@ async function submit() {
                             %
                         </label>
                         <span v-if="!validPercent" role="alert" class="text-red-700"
-                            >Inserisci un intero da 0 a {{ limit }}.</span
+                            >{{ tr('Enter a whole from 0 to') }} {{ limit }}.</span
                         >
                         <span v-else-if="currency !== localCurrency" class="text-amber-900">
-                            Valute diverse ({{ currency }} e {{ localCurrency }}). Importazione e aggiornamento prezzi
-                            non disponibili.
+                            {{ tr('Different values (') }}{{ currency }} e {{ localCurrency
+                            }}{{ tr('Import and update prices not available.') }}
                         </span>
-                        <span v-else-if="markup === -100" class="text-amber-900">Tutti i prezzi saranno azzerati.</span>
+                        <span v-else-if="markup === -100" class="text-amber-900">{{
+                            tr('All prices will be reset.')
+                        }}</span>
                         <span v-else-if="convertTax" class="text-zinc-600">
-                            Conversione automatica da IVA {{ centralMode === 'inclusive' ? 'inclusa' : 'esclusa' }} a
-                            IVA {{ localMode === 'inclusive' ? 'inclusa' : 'esclusa' }} dopo eventuali ricarichi o
-                            sconti.
+                            {{ tr('Automatic conversion from VAT') }}
+                            {{ centralMode === 'inclusive' ? 'inclusa' : 'esclusa' }} {{ tr('VAT') }}
+                            {{ localMode === 'inclusive' ? 'inclusa' : 'esclusa' }}
+                            {{ tr('after any recurrence or discounts.') }}
                         </span>
-                        <span v-else-if="!markup" class="text-zinc-500">Prezzi invariati rispetto al centrale</span>
+                        <span v-else-if="!markup" class="text-zinc-500">{{
+                            tr('Prices unchanged compared to the central')
+                        }}</span>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-zinc-50 p-3">
                         <label
@@ -315,10 +330,10 @@ async function submit() {
                                     selected = selected.length === eligible.length ? [] : eligible.map((row) => row.id)
                                 "
                             />
-                            Seleziona tutti in pagina ({{ eligible.length }})</label
+                            {{ tr('Select all on page (') }}{{ eligible.length }})</label
                         >
                         <Button type="submit" :disabled="disabled"
-                            >{{ action === 'import' ? 'Importa in bozza' : 'Sincronizza' }} ({{
+                            >{{ action === 'import' ? tr('Import in draft') : tr('Synchronized') }} ({{
                                 selected.length
                             }})</Button
                         >
@@ -333,30 +348,32 @@ async function submit() {
                         "
                     >
                         <span
-                            >{{ batch.sync ? 'Sincronizzati' : 'Importati in bozza' }} {{ batch.completed }} su
-                            {{ batch.total
-                            }}<span v-if="batch.warnings.length"> · Avvisi {{ batch.warnings.length }}</span
-                            ><span v-if="batch.failures.length"> · Errori {{ batch.failures.length }}</span></span
+                            >{{ batch.sync ? tr('Synchronized [2]') : tr('Imported in draft') }} {{ batch.completed }}
+                            {{ tr('of') }} {{ batch.total
+                            }}<span v-if="batch.warnings.length">
+                                {{ tr('· Advisers') }} {{ batch.warnings.length }}</span
+                            ><span v-if="batch.failures.length">
+                                {{ tr('· Errors') }} {{ batch.failures.length }}</span
+                            ></span
                         >
-                        <Button variant="text" size="sm" @click="showProgress = true">Vedi riepilogo</Button>
+                        <Button variant="text" size="sm" @click="showProgress = true">{{ tr('See summary') }}</Button>
                     </div>
                     <p v-if="!items.length && after">
-                        Nessun altro prodotto in questa pagina. Torna alla prima pagina per vedere i risultati
-                        precedenti.
+                        {{ tr('No other product on this page. Go back to the first page to see previous results.') }}
                     </p>
                     <p v-else-if="!items.length">
-                        {{
-                            action === 'import' ? 'Nessun prodotto da importare.' : 'Nessun prodotto da sincronizzare.'
-                        }}
+                        {{ action === 'import' ? tr('No product to import.') : tr('No product to synchronize.') }}
                     </p>
                     <div v-else class="divide-y divide-zinc-100">
                         <div
                             class="hidden grid-cols-[1rem_4rem_minmax(0,2fr)_minmax(0,1fr)_6rem_7rem_8rem] gap-3 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-600 lg:grid"
                         >
-                            <span><span class="sr-only">Selezione</span></span
-                            ><span class="text-center">Immagine</span><span>Prodotto e modello</span
-                            ><span>Marchio e categoria</span><span class="text-right">Varianti attive</span
-                            ><span class="text-right">Prezzo centrale</span><span class="text-right">Nel negozio</span>
+                            <span><span class="sr-only">{{ tr('Selection') }}</span></span
+                            ><span class="text-center">{{ tr('Image') }}</span><span>{{ tr('Product and model') }}</span
+                            ><span>{{ tr('Brand and category') }}</span
+                            ><span class="text-right">{{ tr('Active variants') }}</span
+                            ><span class="text-right">{{ tr('Central price') }}</span
+                            ><span class="text-right">{{ tr('In the store') }}</span>
                         </div>
                         <div
                             v-for="row in items"
@@ -392,11 +409,11 @@ async function submit() {
                                 ><span class="text-xs text-zinc-500">{{ row.category || 'Senza categoria' }}</span>
                             </div>
                             <span class="tabular-nums lg:text-right"
-                                ><span class="lg:hidden">Varianti attive · </span>{{ row.variants }}</span
+                                ><span class="lg:hidden">{{ tr('Active variants ·') }} </span>{{ row.variants }}</span
                             >
                             <span class="text-right font-medium tabular-nums"
-                                ><span class="text-xs font-normal lg:hidden">Centrale · </span
-                                >{{ row.has_options ? 'Da ' : '' }}{{ money.format(row.price_cents / 100) }}
+                                ><span class="text-xs font-normal lg:hidden">{{ tr('Central ·') }} </span
+                                >{{ row.has_options ? tr('From ') : '' }}{{ money.format(row.price_cents / 100) }}
                                 <span
                                     v-if="
                                         (action === 'import' || prices) &&
@@ -406,7 +423,7 @@ async function submit() {
                                         eligible.includes(row)
                                     "
                                     class="block text-xs text-mare-800"
-                                    >Negozio IVA {{ localMode === 'inclusive' ? 'inclusa' : 'esclusa' }} ·
+                                    >{{ tr('Shop VAT') }} {{ localMode === 'inclusive' ? 'inclusa' : 'esclusa' }} ·
                                     {{ localPrice(row) }}</span
                                 ></span
                             >
@@ -415,21 +432,25 @@ async function submit() {
                                     v-if="row.local_id && !busy"
                                     :href="'/admin/catalog/products/' + row.local_id"
                                     class="font-medium text-mare-800 underline"
-                                    >Apri locale</Link
+                                    >{{ tr('Open the room') }}</Link
                                 >
                                 <span
                                     v-else
                                     class="inline-block rounded-full bg-zinc-100 px-2 py-1 text-xs text-zinc-600"
-                                    >{{ row.local_id ? 'Collegato' : 'Da importare' }}</span
+                                    >{{ row.local_id ? tr('Connected') : tr('To import') }}</span
                                 >
                             </div>
                         </div>
                     </div>
                 </form>
                 <div class="flex justify-between">
-                    <Button v-if="after" variant="secondary" @click="visit()">Prima pagina</Button>
-                    <Button v-if="more" class="ml-auto" variant="secondary" @click="visit(items[items.length - 1].id)"
-                        >Successiva</Button
+                    <Button v-if="after" variant="secondary" @click="visit()">{{ tr('Page 1') }}</Button>
+                    <Button
+                        v-if="more"
+                        class="ml-auto"
+                        variant="secondary"
+                        @click="visit(items[items.length - 1].id)"
+                        >{{ tr('Next') }}</Button
                     >
                 </div>
             </fieldset>

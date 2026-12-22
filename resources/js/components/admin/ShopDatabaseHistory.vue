@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import Alert from '../Alert.vue';
 import { onMounted, ref } from 'vue';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import { jsonRequest } from '../../types/requests';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ domains: string[]; initialDomain: string }>();
 const emit = defineEmits<{ close: [] }>();
 const outcomes = {
@@ -71,31 +75,31 @@ onMounted(() => {
 });
 </script>
 <template>
-    <Card title="Storico aggiornamenti database" icon="list">
-        <template #actions><Button size="sm" variant="text" @click="emit('close')">Chiudi</Button></template>
+    <Card :title="tr('Historical database updates')" icon="list">
+        <template #actions><Button size="sm" variant="text" @click="emit('close')">{{ tr('Close') }}</Button></template>
         <div ref="panel" tabindex="-1" class="grid scroll-mt-32 gap-4 outline-none" :aria-busy="loading">
             <fieldset
                 :disabled="loading"
                 class="grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
             >
                 <label class="min-w-0"
-                    >Negozio
+                    >{{ tr('Store') }}
                     <select v-model="domain" class="form-field mt-1" @change="load()">
-                        <option value="">Tutti i negozi</option>
+                        <option value="">{{ tr('All shops') }}</option>
                         <option v-for="host in domains" :key="host" :value="host">{{ host }}</option>
                     </select>
                 </label>
                 <label class="min-w-0"
-                    >Esito
+                    >{{ tr('Outcome') }}
                     <select v-model="outcome" class="form-field mt-1" @change="load()">
-                        <option value="">Tutti gli esiti</option>
+                        <option value="">{{ tr('All results') }}</option>
                         <option v-for="(label, key) in outcomes" :key="key" :value="key">{{ label }}</option>
                     </select>
                 </label>
-                <Button variant="secondary" @click="load()">Ricarica</Button>
+                <Button variant="secondary" @click="load()">{{ tr('Reload') }}</Button>
             </fieldset>
             <p v-if="!entries.length && !loading && !error" role="status" class="text-zinc-600">
-                Nessun evento per i filtri selezionati.
+                {{ tr('No event for selected filters.') }}
             </p>
             <article v-for="event in entries" :key="event.id" class="grid min-w-0 gap-1 border-t border-zinc-100 pt-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -113,28 +117,30 @@ onMounted(() => {
                 </div>
                 <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-600">
                     <time :datetime="event.startedAt">{{ date.format(new Date(event.startedAt)) }}</time>
-                    <span>Versione {{ event.release }}</span>
+                    <span>{{ tr('Version') }} {{ event.release }}</span>
                     <span v-if="event.report && event.report.applied"
-                        >{{ event.report.applied }}/{{ event.target }} migrazioni
+                        >{{ event.report.applied }}/{{ event.target }} {{ tr('migration') }}
                         <strong v-if="event.report.added">(+{{ event.report.added }})</strong></span
                     >
                 </div>
                 <p v-if="event.report?.failure" class="text-red-700">{{ event.report.failure }}</p>
                 <p v-if="!event.report" class="text-amber-900">
-                    Il controllo è iniziato, ma manca l’esito finale. Verifica il controllo successivo.
+                    {{ tr('The control has started, but the final result is missing. Check the next control.') }}
                 </p>
-                <p v-if="event.report?.next" class="break-all text-xs">Da applicare · {{ event.report.next }}</p>
+                <p v-if="event.report?.next" class="break-all text-xs">
+                    {{ tr('To be applied ·') }} {{ event.report.next }}
+                </p>
                 <details v-if="event.report?.migrations?.length || event.report?.backup" class="mt-1 text-xs">
-                    <summary class="cursor-pointer font-medium text-mare-800">Dettagli aggiornamento</summary>
+                    <summary class="cursor-pointer font-medium text-mare-800">{{ tr('Details update') }}</summary>
                     <ul class="mt-2 grid gap-1 break-all">
                         <li v-for="name in event.report.migrations" :key="name"><code>{{ name }}</code></li>
-                        <li v-if="event.report.backup">Backup verificato · {{ event.report.backup }}</li>
+                        <li v-if="event.report.backup">{{ tr('Verified backup ·') }} {{ event.report.backup }}</li>
                     </ul>
                 </details>
             </article>
-            <Alert v-if="error" tone="error"> Storico non disponibile. Riprova a caricare gli eventi. </Alert>
-            <p v-if="loading" role="status">Caricamento dello storico…</p>
-            <Button v-else-if="before" variant="secondary" @click="load(true)">Mostra eventi precedenti</Button>
+            <Alert v-if="error" tone="error"> {{ tr('Historic not available. Try to load the events.') }} </Alert>
+            <p v-if="loading" role="status">{{ tr('Loading the historical…') }}</p>
+            <Button v-else-if="before" variant="secondary" @click="load(true)">{{ tr('Show previous events') }}</Button>
         </div>
     </Card>
 </template>

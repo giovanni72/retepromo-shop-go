@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { planVersion } from '../../composables/shopNetwork';
 import { computed } from 'vue';
 import { groupByNode, nodeIssues, type ShopEntry, type ShopTab, type ShopView } from '../../composables/shopNetwork';
@@ -8,6 +11,7 @@ import Button from '../Button.vue';
 import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     entries: ShopEntry[];
     visible: ShopEntry[];
@@ -37,9 +41,9 @@ const groups = computed(() =>
 );
 const statuses = computed(() => [...new Set(props.entries.map((entry) => entry.status))].sort());
 const marks = {
-    error: { text: 'E', title: 'Errore', color: 'text-red-700' },
-    warning: { text: '!', title: 'Avviso', color: 'text-amber-800' },
-    info: { text: 'i', title: 'Da completare', color: 'text-mare-800' },
+    error: { text: 'E', title: tr('Error'), color: 'text-red-700' },
+    warning: { text: '!', title: tr('Notice'), color: 'text-amber-800' },
+    info: { text: 'i', title: tr('Incomplete'), color: 'text-mare-800' },
 };
 const icons: Record<string, IconName> = {
     panoramica: 'dashboard',
@@ -68,7 +72,7 @@ function move(event: KeyboardEvent) {
 </script>
 
 <template>
-    <nav aria-label="Negozi e infrastruttura" class="py-2" @keydown="move">
+    <nav :aria-label="tr('Shops and infrastructure')" class="py-2" @keydown="move">
         <ul class="border-b border-zinc-300 pb-2">
             <li v-for="item in views" :key="item.id">
                 <button
@@ -81,7 +85,7 @@ function move(event: KeyboardEvent) {
                 >
                     <Icon :name="icons[item.id]" size="sm" class="shrink-0 text-zinc-500" />
                     <span class="grow">{{ item.label }}</span>
-                    <span v-if="item.error" class="font-mono font-semibold text-red-700" title="Errore"
+                    <span v-if="item.error" class="font-mono font-semibold text-red-700" :title="tr('Error')"
                         >E<span class="sr-only">rrore</span></span
                     >
                 </button>
@@ -89,16 +93,20 @@ function move(event: KeyboardEvent) {
         </ul>
 
         <div class="flex items-center gap-1.5 px-3 pt-2 pb-1">
-            <select v-model="filter" class="form-field h-8 min-w-0 grow px-2 text-xs" aria-label="Filtra per stato">
-                <option value="">Tutti gli stati</option>
-                <option value="attention">Richiedono attenzione</option>
-                <option value="errors">Con errori</option>
-                <option value="trial">In prova</option>
-                <option value="renewal">Cambio al rinnovo</option>
-                <option value="excess">Limiti superati</option>
-                <option value="anomaly">Anomalie abbonamento</option>
+            <select
+                v-model="filter"
+                class="form-field h-8 min-w-0 grow px-2 text-xs"
+                :aria-label="tr('Filter by state')"
+            >
+                <option value="">{{ tr('All statuses') }}</option>
+                <option value="attention">{{ tr('Request attention') }}</option>
+                <option value="errors">{{ tr('With errors') }}</option>
+                <option value="trial">{{ tr('Trial') }}</option>
+                <option value="renewal">{{ tr('Change to renewal') }}</option>
+                <option value="excess">{{ tr('Limits exceeded') }}</option>
+                <option value="anomaly">{{ tr('Anomalous subscription') }}</option>
                 <option v-for="[key, label] in versions" :key="key" :value="key">{{ label }}</option>
-                <option value="due">Contratti in scadenza</option>
+                <option value="due">{{ tr('Contracts expiry') }}</option>
                 <option v-for="status in statuses" :key="status" :value="'status:' + status">{{ status }}</option>
             </select>
             <Button
@@ -106,13 +114,13 @@ function move(event: KeyboardEvent) {
                 size="sm"
                 variant="secondary"
                 icon="refresh"
-                aria-label="Aggiorna elenco negozi"
-                title="Aggiorna elenco negozi"
+                :aria-label="tr('Update list of shops')"
+                :title="tr('Update list of shops')"
                 :disabled="loading"
                 @click="emit('reload')"
             />
             <span role="status" class="text-xs whitespace-nowrap text-zinc-600 tabular-nums"
-                >{{ visible.length }}/{{ entries.length }}<span class="sr-only"> negozi</span></span
+                >{{ visible.length }}/{{ entries.length }}<span class="sr-only"> {{ tr('stores') }}</span></span
             >
         </div>
         <Alert v-if="error" tone="error" class="mx-3 my-2">{{ error }}</Alert>
@@ -165,10 +173,10 @@ function move(event: KeyboardEvent) {
         <p v-if="!visible.length" class="px-3 py-2 text-zinc-600">
             {{
                 entries.length
-                    ? 'Nessun negozio con questi filtri.'
+                    ? tr('No shop with these filters.')
                     : loading
-                      ? 'Caricamento…'
-                      : 'Nessun negozio. Creane uno con Nuovo negozio.'
+                      ? tr('Loading…')
+                      : tr('No store. Create one with New store.')
             }}
         </p>
     </nav>

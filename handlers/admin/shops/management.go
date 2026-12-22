@@ -3,6 +3,7 @@ package shops
 import (
 	"errors"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/internal/shopmodules"
@@ -44,7 +45,7 @@ func (Modules) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if f.Revision == nil || !shopmodules.ValidSelection(f.Modules, f.Remove) || len(f.Domain) > 253 || len(f.Reference) != 32 || len(f.Password) > 1024 {
-		return web.Invalid("modules", "Controlla il negozio e i moduli selezionati.")
+		return web.Invalid("modules", lang.Get(r, "Check the selected store and modules."))
 	}
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
 		return web.Fail(err)
@@ -57,7 +58,7 @@ func (Modules) Store(r *web.Request) *web.Response {
 	}
 	for _, id := range f.Modules {
 		if !canAssignModule(r, id) {
-			return web.Invalid("modules", "Seleziona solo moduli disponibili nel centrale.")
+			return web.Invalid("modules", lang.Get(r, "Select only available modules in the central panel."))
 		}
 	}
 	shop, err := svc.Network.ChangeCentralModules(r, f.Domain, f.Reference, shops.ModuleChange{Add: f.Modules, Remove: f.Remove, Revision: f.Revision, Stripe: f.Stripe, PayPal: f.PayPal, Actor: models.CurrentUser(r).ID})
@@ -67,7 +68,7 @@ func (Modules) Store(r *web.Request) *web.Response {
 		}
 	}
 	if err != nil {
-		return web.Invalid("modules", "Assegnazione non riuscita. Ricarica l’elenco dei negozi.")
+		return web.Invalid("modules", lang.Get(r, "Unsuccessful assignment. Reload the list of shops."))
 	}
 	return web.JSON(map[string]any{"modules": shop.Modules, "revision": shop.Revision, "paypalConfigured": shop.PayPalConfigured, "paypalUnavailable": shop.PayPalUnavailable, "paypalPackageBlocked": shop.PayPalPackageBlocked, "stripeConfigured": shop.StripeConfigured, "stripeUnavailable": shop.StripeUnavailable, "stripePackageBlocked": shop.StripePackageBlocked}).WithHeader("Cache-Control", "no-store")
 }
@@ -82,29 +83,29 @@ func (Deletions) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if f.Domain == "" || len(f.Domain) > 253 || len(f.Reference) != 32 || f.Domain != f.Confirmation || len(f.Password) > 1024 {
-		return web.Invalid("confirmation", "Digita il dominio esatto del negozio.")
+		return web.Invalid("confirmation", lang.Get(r, "Type the exact domain of the store."))
 	}
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
 		return web.Fail(err)
 	}
 	if f.Backup == "none" && !f.EraseCopies {
-		return web.Invalid("backup", "Ricarica la pagina per confermare anche la cancellazione delle copie precedenti.")
+		return web.Invalid("backup", lang.Get(r, "Reload the page to confirm the cancellation of previous copies."))
 	}
 	backup, err := svc.Network.Remove(r, f.Domain, f.Reference, f.Backup)
 	if errors.Is(err, shops.ErrBackup) {
-		return web.Invalid("backup", "Backup non completato. Eliminazione annullata. Verifica spazio, file e strumenti PostgreSQL.")
+		return web.Invalid("backup", lang.Get(r, "Unfinished backup. Deleted. Check space, files and PostgreSQL tools."))
 	}
 	if errors.Is(err, shops.ErrDamagedArchive) {
-		return web.Invalid("backup", "Backup mancante o modificato. Ripristina la copia originale prima di proseguire.")
+		return web.Invalid("backup", lang.Get(r, "Backup missing or modified. Restore the original copy before continuing."))
 	}
 	if errors.Is(err, shops.ErrPlacement) {
-		return web.Invalid("domain", "Negozio eliminato. Verifica l’assegnazione del dominio nella gestione dei nodi.")
+		return web.Invalid("domain", lang.Get(r, "Store deleted. Check domain assignment in the management of nodes."))
 	}
 	if errors.Is(err, shops.ErrPending) {
-		return web.Invalid("domain", "Eliminazione in sospeso. Ricarica l’elenco e riprendi l’operazione.")
+		return web.Invalid("domain", lang.Get(r, "Unfinished removal. Reload the list and resume the operation."))
 	}
 	if err != nil {
-		return web.Invalid("domain", "Impossibile eliminare il negozio. Ricarica l’elenco e verifica i dati.")
+		return web.Invalid("domain", lang.Get(r, "Do not delete the store. Reload the list and check the data."))
 	}
 	svc.Network.Record(f.Domain, models.CurrentUser(r).ID, "Negozio eliminato", f.Backup+" "+backup)
 	return web.JSON(map[string]string{"backup": backup}).WithHeader("Cache-Control", "no-store")
@@ -125,7 +126,7 @@ func (Modules) Index(r *web.Request) *web.Response {
 	}
 	rows, err := n.ModuleHistory(r, f.Domain, f.Reference, f.Before)
 	if err != nil {
-		return web.Invalid("domain", "Storico non disponibile. Ricarica la pagina.")
+		return web.Invalid("domain", lang.Get(r, "Historic not available. Reload the page."))
 	}
 	return web.JSON(rows).WithHeader("Cache-Control", "no-store")
 }

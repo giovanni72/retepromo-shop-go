@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -190,15 +191,15 @@ func Update(r *web.Request) *web.Response {
 	// An imported image may only be retained on the same swatch.
 	image, validImage := media.ParseReference(&input.Image, catalog.ValidImage)
 	if !validImage {
-		invalid.Add("image", "Scegli un’immagine dalla libreria.")
+		invalid.Add("image", lang.Get(r, "Choose an image from the library."))
 	}
 	if len(input.HexCodes) > 3 || (len(input.HexCodes) == 0 && image.MediaID == nil && image.ImageKey == nil) {
-		invalid.Add("hex_codes", "Indica da uno a tre colori o scegli un’immagine.")
+		invalid.Add("hex_codes", lang.Get(r, "Indicates from one to three colors or choose an image."))
 	}
 	for i, hex := range input.HexCodes {
 		input.HexCodes[i] = strings.ToLower(strings.TrimSpace(hex))
 		if !hexCode.MatchString(input.HexCodes[i]) {
-			invalid.Add("hex_codes", "Usa colori nel formato #RRGGBB.")
+			invalid.Add("hex_codes", lang.Get(r, "Use colors in the #RRGGBB format."))
 			break
 		}
 	}
@@ -208,7 +209,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if !exists {
-			invalid.Add("image", "Scegli un’immagine dalla libreria.")
+			invalid.Add("image", lang.Get(r, "Choose an image from the library."))
 		}
 	}
 	if len(invalid) != 0 {
@@ -231,7 +232,7 @@ func Update(r *web.Request) *web.Response {
 				WhereEq("image_key", *image.ImageKey).WhereNull("media_id").
 				Update(ctx, db.Values{"code": input.Code, "hex_codes": db.NewJSON(input.HexCodes), "active": input.Active, "edited_at": now, "updated_at": now})
 			if err == nil && count == 0 {
-				return catalog.Invalid("image", "Il campione è cambiato. Ricarica la pagina e riprova.")
+				return catalog.Invalid("image", lang.Get(r, "The sample has changed. Reload the page and try again."))
 			}
 			return err
 		}
@@ -249,7 +250,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return failure(err)
 	}
-	inertia.Flash(r, "toast", "Colore salvato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Saved color."))
 	return web.Redirect(f.url())
 }
 
@@ -280,7 +281,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return failure(err)
 	}
-	inertia.Flash(r, "toast", "Colore rimosso.")
+	inertia.Flash(r, "toast", lang.Get(r, "Color removed."))
 	return web.Redirect(f.url())
 }
 

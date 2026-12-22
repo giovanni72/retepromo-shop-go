@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, ref, watch } from 'vue';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
@@ -9,6 +12,7 @@ import { previewUrl } from '../../types/media';
 import type { CatalogOption } from '../../types/catalog';
 import { variantRow, changedVariant, type VariantRow } from './variantRows';
 
+const tr = useInterfaceLanguage(messagesIT);
 const rows = defineModel<VariantRow[]>({ required: true });
 const props = defineProps<{
     axes: CatalogOption[];
@@ -97,54 +101,63 @@ function assign(files: string[]) {
 }
 </script>
 <template>
-    <Card title="Varianti">
+    <Card :title="tr('Variants')">
         <template #actions>
-            <Button v-if="canWrite && canCreate && ready" icon="plus" size="sm" @click="add">Aggiungi variante</Button>
+            <Button v-if="canWrite && canCreate && ready" icon="plus" size="sm" @click="add">{{
+                tr('Add variant')
+            }}</Button>
         </template>
         <p v-if="errors.variants" tabindex="-1" data-panel-error role="alert" class="text-sm text-red-700">
             {{ errors.variants }}
         </p>
         <div v-if="!ready" class="text-sm text-zinc-600">
-            Seleziona opzioni diverse con almeno un valore per creare le varianti.
+            {{ tr('Select different options with at least one value to create variants.') }}
             <button type="button" class="font-semibold text-brand-800 underline" @click="$emit('options')">
-                Vai a Opzioni
+                {{ tr('Go to Options') }}
             </button>
         </div>
         <template v-else>
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="text-sm text-zinc-600">
                     <p>
-                        {{ rows.length }} varianti · {{ rows.filter((row) => row.active && !row.remove).length }} attive
-                        <span v-if="changed" class="font-semibold text-brand-800"> · {{ changed }} da salvare</span>
+                        {{ rows.length }} {{ tr('variants ·') }}
+                        {{ rows.filter((row) => row.active && !row.remove).length }} {{ tr('active') }}
+                        <span v-if="changed" class="font-semibold text-brand-800">
+                            · {{ changed }} {{ tr('to save') }}</span
+                        >
                     </p>
-                    <p v-if="canWrite" class="mt-1 text-xs">Le modifiche si salvano insieme al prodotto.</p>
+                    <p v-if="canWrite" class="mt-1 text-xs">
+                        {{ tr('The changes are saved together with the product.') }}
+                    </p>
                 </div>
                 <input
                     v-if="rows.length"
                     v-model="search"
                     type="search"
-                    placeholder="Cerca SKU o combinazione"
-                    aria-label="Cerca SKU o combinazione"
+                    :placeholder="tr('Find SKU or combination')"
+                    :aria-label="tr('Find SKU or combination')"
                     class="form-field sm:max-w-72"
                     @input="page = 1"
                     @keydown.enter.prevent
                 />
             </div>
             <p v-if="removed" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
-                Varianti da eliminare al salvataggio: {{ removed }}. Usa Ripristina per annullare.
+                {{ tr('Variants to be removed from the rescue:') }} {{ removed }}{{ tr('Use Restore to cancel.') }}
             </p>
             <p v-if="!visible.length" class="py-5 text-center text-sm text-zinc-500">
-                {{ rows.length ? 'Nessun risultato.' : 'Nessuna variante. Aggiungi la prima combinazione.' }}
+                {{ rows.length ? tr('No results.') : tr('No variant. Add the first combination.') }}
             </p>
             <div v-else class="divide-y divide-zinc-200">
                 <div
                     class="hidden items-center gap-3 rounded-t-lg bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-600 xl:grid"
                     :class="columns"
                 >
-                    <span>Foto</span><span>{{ axes.map((a) => a.name).join(' / ') }}</span><span>SKU</span
-                    ><span>Prezzo {{ currency }} <br />IVA {{ priceMode === 'inclusive' ? 'inclusa' : 'esclusa' }}</span
-                    ><span v-if="specialPrices">Speciale {{ currency }}</span><span>Giacenza</span><span>Attiva</span
-                    ><span class="sr-only">Azioni</span>
+                    <span>{{ tr('Photos') }}</span><span>{{ axes.map((a) => a.name).join(' / ') }}</span><span>SKU</span
+                    ><span
+                        >{{ tr('Price') }} {{ currency }} <br />IVA
+                        {{ priceMode === 'inclusive' ? 'inclusa' : 'esclusa' }}</span
+                    ><span v-if="specialPrices">{{ tr('Special') }} {{ currency }}</span><span>{{ tr('Stock') }}</span
+                    ><span>{{ tr('Enable') }}</span><span class="sr-only">{{ tr('Actions') }}</span>
                 </div>
                 <div
                     v-for="row in visible"
@@ -183,7 +196,7 @@ function assign(files: string[]) {
                             :aria-expanded="editing === row.key || !row.id"
                             @click="editing = editing === row.key ? undefined : row.key"
                         >
-                            {{ row.id ? combination(row) : 'Nuova variante'
+                            {{ row.id ? combination(row) : tr('New variant')
                             }}<Icon v-if="canWrite && row.id" name="pencil" size="sm" class="shrink-0" />
                         </button>
                         <label class="col-span-2 text-xs sm:col-span-1"
@@ -196,7 +209,8 @@ function assign(files: string[]) {
                         /></label>
                         <label class="text-xs"
                             ><span class="xl:sr-only"
-                                >Prezzo {{ currency }} IVA {{ priceMode === 'inclusive' ? 'inclusa' : 'esclusa' }}</span
+                                >{{ tr('Price') }} {{ currency }} IVA
+                                {{ priceMode === 'inclusive' ? 'inclusa' : 'esclusa' }}</span
                             ><input
                                 v-model="row.price"
                                 inputmode="decimal"
@@ -204,7 +218,7 @@ function assign(files: string[]) {
                                 :disabled="!canWrite || row.remove"
                         /></label>
                         <label v-if="specialPrices" class="text-xs font-medium text-brand-800"
-                            ><span class="xl:sr-only">Speciale {{ currency }}</span
+                            ><span class="xl:sr-only">{{ tr('Special') }} {{ currency }}</span
                             ><input
                                 v-model="row.special_price"
                                 inputmode="decimal"
@@ -213,7 +227,7 @@ function assign(files: string[]) {
                                 placeholder="—"
                         /></label>
                         <label class="text-xs"
-                            ><span class="xl:sr-only">Giacenza</span
+                            ><span class="xl:sr-only">{{ tr('Stock') }}</span
                             ><input
                                 v-if="manageStock"
                                 type="number"
@@ -227,18 +241,18 @@ function assign(files: string[]) {
                                             ? null
                                             : ($event.target as HTMLInputElement).valueAsNumber
                                 "
-                            /><span v-else class="block">Non gestita</span></label
+                            /><span v-else class="block">{{ tr('Not managed') }}</span></label
                         >
-                        <FormSwitch v-model="row.active" :disabled="!canWrite || row.remove" label="Attiva"
-                            ><span class="xl:sr-only">Attiva</span
-                            ><span class="sr-only"> variante {{ row.sku }}</span></FormSwitch
+                        <FormSwitch v-model="row.active" :disabled="!canWrite || row.remove" :label="tr('Enable')"
+                            ><span class="xl:sr-only">{{ tr('Enable') }}</span
+                            ><span class="sr-only"> {{ tr('variant') }} {{ row.sku }}</span></FormSwitch
                         >
                         <button
                             v-if="canWrite && (!row.id || canDelete)"
                             type="button"
                             class="grid size-9 place-items-center justify-self-end rounded-lg text-red-700 hover:bg-red-100"
-                            :title="row.remove ? 'Ripristina' : 'Elimina variante'"
-                            :aria-label="(row.remove ? 'Ripristina ' : 'Elimina variante ') + row.sku"
+                            :title="row.remove ? tr('Restore [2]') : tr('Delete variant')"
+                            :aria-label="(row.remove ? tr('Restore ') : tr('Delete variant ')) + row.sku"
                             @click="remove(row)"
                         >
                             <Icon :name="row.remove ? 'undo' : 'trash'" size="md" />
@@ -251,7 +265,7 @@ function assign(files: string[]) {
                         <label v-for="(axis, i) in axes" :key="axis.id" class="min-w-36 flex-1 text-xs font-medium"
                             >{{ axis.name }}
                             <select v-model="row.value_ids[i]" class="form-field mt-1" :disabled="!canWrite">
-                                <option :value="0">Scegli</option>
+                                <option :value="0">{{ tr('Choose') }}</option>
                                 <option v-for="value in axis.values" :key="value.id" :value="value.id">
                                     {{ value.name }}
                                 </option>
@@ -262,10 +276,10 @@ function assign(files: string[]) {
                             size="sm"
                             variant="danger-text"
                             @click="row.image_key = ''"
-                            >Rimuovi foto</Button
+                            >{{ tr('Remove photo') }}</Button
                         >
                     </div>
-                    <p v-if="row.remove" class="mt-1 text-xs text-red-700">Da eliminare al salvataggio</p>
+                    <p v-if="row.remove" class="mt-1 text-xs text-red-700">{{ tr('To delete to the rescue') }}</p>
                     <p
                         v-if="issues.has(row.key)"
                         role="alert"
@@ -278,9 +292,13 @@ function assign(files: string[]) {
                 </div>
             </div>
             <div v-if="pages > 1" class="flex items-center justify-between gap-2 text-sm">
-                <Button size="sm" variant="secondary" :disabled="page === 1" @click="page--">Precedente</Button>
-                <span>{{ page }} / {{ pages }} · {{ filtered.length }} varianti</span>
-                <Button size="sm" variant="secondary" :disabled="page === pages" @click="page++">Successiva</Button>
+                <Button size="sm" variant="secondary" :disabled="page === 1" @click="page--">{{
+                    tr('Previous')
+                }}</Button>
+                <span>{{ page }} / {{ pages }} · {{ filtered.length }} {{ tr('variants') }}</span>
+                <Button size="sm" variant="secondary" :disabled="page === pages" @click="page++">{{
+                    tr('Next')
+                }}</Button>
             </div>
             <MediaPicker v-if="choosing" :limit="1" :excluded="[]" @close="choosing = undefined" @select="assign" />
         </template>

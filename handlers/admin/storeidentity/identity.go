@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -46,7 +47,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Identità negozio aggiornata.")
+	inertia.Flash(r, "toast", lang.Get(r, "Identity store updated."))
 	return web.RedirectRoute("content.identity")
 }
 
@@ -64,14 +65,14 @@ func Save(ctx context.Context, input storecontent.Identity) error {
 	if input.ContactEmail != "" {
 		address, err := mail.ParseAddress(input.ContactEmail)
 		if err != nil || address.Address != input.ContactEmail || !strings.Contains(address.Address, "@") {
-			invalid.Add("contact_email", "Inserisci un indirizzo email valido.")
+			invalid.Add("contact_email", lang.Get(ctx, "Enter a valid email address."))
 		}
 	}
 	if input.Country != "" && !fiscal.ValidCountry(input.Country) {
-		invalid.Add("country", "Scegli un paese esistente.")
+		invalid.Add("country", lang.Get(ctx, "Choose an existing country."))
 	}
 	if input.IndexingEnabled != nil && *input.IndexingEnabled && storefront.Origin(ctx) == "" {
-		invalid.Add("indexing_enabled", "Configura l’indirizzo pubblico del negozio in APP_URL prima di abilitare l’indicizzazione.")
+		invalid.Add("indexing_enabled", lang.Get(ctx, "Set up the store’s public address in APP_URL before enabling indexing."))
 	}
 	if len(invalid) > 0 {
 		return &web.InputError{Fields: invalid}
@@ -81,7 +82,7 @@ func Save(ctx context.Context, input storecontent.Identity) error {
 		return err
 	}
 	if input.Revision == nil || *input.Revision != revision {
-		return catalog.Invalid("revision", "Le impostazioni sono cambiate. Ricarica e riprova.")
+		return catalog.Invalid("revision", lang.Get(ctx, "The settings have changed. Reload and try again."))
 	}
 	if err := media.CheckReferences(ctx, map[string]media.Reference{"logo_media_id": {MediaID: input.LogoMediaID}, "favicon_media_id": {MediaID: input.FaviconMediaID}}); err != nil {
 		return err

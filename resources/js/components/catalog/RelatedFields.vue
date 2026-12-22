@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messagesIT from '../../../translations/ui/adminPanel.json';
+
 import { computed, onBeforeUnmount, ref } from 'vue';
 
 import Button from '../Button.vue';
@@ -7,6 +10,7 @@ import FormSelect from '../FormSelect.vue';
 import ModelInput from './ModelInput.vue';
 import type { ProductChoice } from '../../types/catalog';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     productId: number;
     native?: boolean;
@@ -27,10 +31,10 @@ const loading = ref(false);
 const searched = ref(!!props.initialCandidates);
 let request: AbortController | undefined;
 const options = [
-    { value: 'none', label: 'Disattivati' },
-    { value: 'category', label: 'Stessa categoria primaria' },
-    { value: 'brand', label: 'Stesso marchio' },
-    { value: 'either', label: 'Stessa categoria primaria o stesso marchio' },
+    { value: 'none', label: tr('Inactive [2]') },
+    { value: 'category', label: tr('Same primary category') },
+    { value: 'brand', label: tr('Same brand') },
+    { value: 'either', label: tr('Same primary category or same trademark') },
 ];
 onBeforeUnmount(() => request?.abort());
 
@@ -71,14 +75,14 @@ function move(index: number, direction: number) {
 </script>
 
 <template>
-    <Card title="Prodotti correlati">
+    <Card :title="tr('Related products')">
         <FormSelect
             id="related-mode"
             name="related_mode"
             v-model="mode"
-            label="Suggerimenti automatici"
+            :label="tr('Automatic Tips')"
             :options="options"
-            hint="Si applicano quando il prodotto non ha collegamenti manuali."
+            :hint="tr('They apply when the product has no manual links.')"
             :error="modeError"
         />
         <p v-if="linksError" role="alert" tabindex="-1" data-panel-error class="text-sm text-red-700">
@@ -103,7 +107,7 @@ function move(index: number, direction: number) {
                         :value="'related-before:' + index"
                         formnovalidate
                         @click="!native && move(index, -1)"
-                        >Prima</Button
+                        >{{ tr('First') }}</Button
                     >
                     <Button
                         size="sm"
@@ -115,7 +119,7 @@ function move(index: number, direction: number) {
                         :value="'related-after:' + index"
                         formnovalidate
                         @click="!native && move(index, 1)"
-                        >Dopo</Button
+                        >{{ tr('After') }}</Button
                     >
                     <Button
                         size="sm"
@@ -125,7 +129,7 @@ function move(index: number, direction: number) {
                         :value="'related-remove:' + index"
                         formnovalidate
                         @click="!native && selected.splice(index, 1)"
-                        >Rimuovi</Button
+                        >{{ tr('Remove') }}</Button
                     >
                 </div>
             </li>
@@ -135,7 +139,7 @@ function move(index: number, direction: number) {
                 id="related-search"
                 name="related_search"
                 v-model="search"
-                label="Cerca per nome o codice"
+                :label="tr('Search by name or code')"
                 type="search"
                 maxlength="120"
                 @keydown.enter.prevent="find"
@@ -148,14 +152,14 @@ function move(index: number, direction: number) {
                 formnovalidate
                 :disabled="loading || (!native && !search.trim()) || selected.length >= 12"
                 @click="!native && find()"
-                >Cerca</Button
+                >{{ tr('Search') }}</Button
             >
         </div>
         <p v-if="status" role="alert" class="text-sm text-red-700">{{ status }}</p>
         <p v-if="searched && !available.length" role="status" class="text-sm text-zinc-600">
-            Nessun prodotto da aggiungere.
+            {{ tr('No product to add.') }}
         </p>
-        <ul v-if="available.length" class="divide-y divide-zinc-100" aria-label="Risultati ricerca">
+        <ul v-if="available.length" class="divide-y divide-zinc-100" :aria-label="tr('Results')">
             <li
                 v-for="item in available"
                 :key="item.id"
@@ -171,7 +175,7 @@ function move(index: number, direction: number) {
                     formnovalidate
                     :disabled="selected.length >= 12"
                     @click="!native && selected.push(item)"
-                    >Aggiungi</Button
+                    >{{ tr('Add') }}</Button
                 >
             </li>
         </ul>
