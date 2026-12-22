@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"app/internal/shopmodules"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -9,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"time"
 )
@@ -20,7 +22,7 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	n.management.RLock()
 	defer n.management.RUnlock()
 	domain, err := Domain(s.Domain)
-	if err != nil || n.reserved(domain) {
+	if err != nil || n.reserved(domain) || slices.Contains(s.Modules, shopmodules.Koala) {
 		return Store{}, "", ErrDomain
 	}
 	if restore == nil && s.Contract.Subscription == nil && hasBundle(s.Modules) {

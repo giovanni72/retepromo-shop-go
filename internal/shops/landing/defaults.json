@@ -4,17 +4,17 @@
         "description": "Apri il tuo negozio di prodotti promozionali con RetePromo. Gestisci catalogo, prezzi per quantità, personalizzazioni di stampa, preventivi e ordini.",
         "socialTitle": "RetePromo | Il tuo ecommerce promozionale",
         "socialDescription": "Dal catalogo al preventivo di stampa, tutto nel tuo negozio online.",
-        "cta": "Richiedi una demo",
+        "cta": "Guarda la demo",
         "example": "Prova un esempio",
         "first": "Vendi gadget",
         "highlight": "personalizzati",
         "last": "online.",
-        "alt": "Borraccia, cappellino e borsa in tela personalizzati con lo stesso simbolo",
+        "alt": "Borraccia, cappellino, quaderno e borsa in tela personalizzati con lo stesso simbolo",
         "caption": "Logo personalizzato",
         "subcaption": "Stampa a un colore",
         "proposal": "Chiedi una proposta",
         "email": "info@retepromo.com",
-        "contact": "Richiedi una demo via email",
+        "contact": "Scrivici via email",
         "eyebrow": "Ecommerce per rivenditori",
         "intro": "Il tuo negozio, con il tuo marchio. Gestisci il catalogo dei fornitori, calcola i costi di stampa e prepara preventivi per i tuoi clienti con RetePromo.",
         "platformLabel": "La piattaforma",
@@ -32,16 +32,16 @@
         "sample": "Borsa in cotone",
         "sampleNote": "Logo sul fronte · Prezzi IVA esclusa",
         "plansLabel": "Piani e moduli",
-        "plansTitle": "Il negozio porta il tuo nome.",
-        "plansBody": "Usa il tuo dominio e scegli logo, colori e tipografia. Per valutare il piano, raccontaci quali fornitori utilizzi e come gestisci la stampa.",
+        "plansTitle": "Scegli il piano per il tuo negozio.",
+        "plansBody": "Possiamo adattare spazio, numero di prodotti, accessi e moduli al tuo modo di lavorare. Raccontaci quali fornitori utilizzi e come gestisci la stampa.",
         "baseTitle": "Negozio",
         "baseBody": "Catalogo, clienti, listini, promozioni e ordini.",
         "modulesTitle": "Moduli attivabili",
         "modulesBody": "Configuratore di stampa, importazione Koala, catalogo centrale e pagamenti con Stripe. La disponibilità dipende dalla configurazione del negozio.",
         "faqLabel": "FAQ",
         "faqTitle": "Domande frequenti",
-        "demoTitle": "Vediamolo insieme.",
-        "demoBody": "Scrivici il nome della tua azienda e il prodotto che vorresti configurare durante la demo."
+        "demoTitle": "Parliamo del tuo negozio.",
+        "demoBody": "Hai esplorato la demo? Raccontaci quali prodotti vendi e come li personalizzi. Ti aiutiamo a scegliere i moduli adatti."
     },
     "faq": [
         {
@@ -58,7 +58,7 @@
         },
         {
             "question": "Quanto costa RetePromo?",
-            "answer": "Chiedi una proposta indicando i moduli e i collegamenti ai fornitori che ti servono. Durante la demo possiamo esaminare insieme un tuo caso concreto."
+            "answer": "Il canone dipende dal piano e dalla periodicità scelti. Per esigenze specifiche puoi richiedere una proposta su misura."
         }
     ],
     "sections": [

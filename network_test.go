@@ -452,7 +452,7 @@ func TestShopNetwork(t *testing.T) {
 	check(err)
 	check(n.PublishPlan(ctx, startID, 1, 1))
 	expected := int64(2450)
-	offer := shops.Offer{PlanID: startID, Revision: 1, Selection: shops.PlanSelection{Starts: time.Now().UTC().Format(time.DateOnly), Period: shops.Monthly, Modules: map[string]bool{shopmodules.Koala: true}, ModulePrices: map[string]int64{shopmodules.Koala: 0}, TotalCents: &expected}, Expected: &expected, Reason: "Convenzione"}
+	offer := shops.Offer{PlanID: startID, Revision: 1, Selection: shops.PlanSelection{Starts: time.Now().UTC().Format(time.DateOnly), Period: shops.Monthly, Modules: map[string]bool{shopmodules.CentralCatalog: true}, ModulePrices: map[string]int64{shopmodules.CentralCatalog: 0}, TotalCents: &expected}, Expected: &expected, Reason: "Convenzione"}
 	manual := map[string]any{"selection": map[string]any{"starts": offer.Selection.Starts, "period": "monthly", "modules": map[string]bool{shopmodules.CentralCatalog: true, shopmodules.Configurator: true}, "modulePrices": map[string]int64{shopmodules.CentralCatalog: 0, shopmodules.Configurator: 0}, "totalCents": 19899}}
 	request("central.test", "/admin/shops/offer", manual, 422)
 	manual["selection"].(map[string]any)["totalCents"] = 19900
@@ -539,7 +539,7 @@ func TestShopNetwork(t *testing.T) {
 			if !found || strings.Contains(result, created.Code) {
 				t.Fatal("link setup non valido")
 			}
-			for _, id := range []string{shopmodules.Koala, shopmodules.Stripe, shopmodules.PayPal} {
+			for _, id := range []string{shopmodules.CentralCatalog, shopmodules.Stripe, shopmodules.PayPal} {
 				if !slices.Contains(created.Store.Modules, id) {
 					t.Fatalf("modulo %s assente alla creazione", id)
 				}
@@ -756,8 +756,8 @@ func TestShopNetwork(t *testing.T) {
 				}
 			}
 		}
-		request(host, "/admin/catalog/central", nil, 404)
 		if host == "uno.central.test" {
+			request(host, "/admin/catalog/central", nil, 404)
 			access := map[string]any{"domain": host, "reference": refs[host], "enabled": true, "revision": 0, "password": "errata"}
 			request("central.test", "/admin/shops/catalog", access, 422)
 			access["password"] = password
@@ -772,12 +772,8 @@ func TestShopNetwork(t *testing.T) {
 		for _, path := range []string{"/admin/shops", "/admin/shops/media-space?references=" + refs[host], "/admin/modules", "/admin/updates"} {
 			request(host, path, nil, 404)
 		}
-		koalaStatus := 404
-		if host == "secondo.test" {
-			koalaStatus = 200
-		}
-		request(host, "/admin/settings/koala", nil, koalaStatus)
-		request(host, "/admin/catalog/import/koala", nil, koalaStatus)
+		request(host, "/admin/settings/koala", nil, 404)
+		request(host, "/admin/catalog/import/koala", nil, 404)
 		if host == "secondo.test" {
 			current := func() shops.Store {
 				for _, store := range n.Panel() {
@@ -797,8 +793,14 @@ func TestShopNetwork(t *testing.T) {
 				return shops.ContractChange{Offer: &o, Action: "assign", ModuleRevision: &revision, ConfirmRemoval: confirm}
 			}
 			disabled := offer
-			disabled.Selection.Features = map[string]bool{shops.KoalaImport: false}
-			_, err = save(assign(disabled, false))
+			disabled.Selection.Features = map[string]bool{"koalaImport": false}
+			if _, err = save(assign(disabled, false)); !errors.Is(err, shops.ErrPlan) {
+				t.Fatal(err)
+			}
+			disabled.Selection.Features = nil
+			disabled.Selection.Modules = nil
+			disabled.Selection.ModulePrices = nil
+			_, err = save(assign(disabled, true))
 			check(err)
 			request(host, "/admin/catalog/import/koala", nil, 404)
 			request(host, "/admin/settings/koala", nil, 404)
@@ -813,7 +815,7 @@ func TestShopNetwork(t *testing.T) {
 			}
 			_, err = save(assign(offer, false))
 			check(err)
-			request(host, "/admin/catalog/import/koala", nil, 200)
+			request(host, "/admin/catalog/central", nil, 200)
 			for _, key := range []string{"pro", "business"} {
 				draft := shops.InitialPlanDrafts()[key]
 				id, e := n.SavePlanDraft(ctx, "test-"+key, 0, draft, 1)
@@ -836,7 +838,7 @@ func TestShopNetwork(t *testing.T) {
 					if current().Revision != old.Revision || current().Contract.Version != old.Contract.Version {
 						t.Fatal("versione avanzata dopo errore")
 					}
-					request(host, "/admin/catalog/import/koala", nil, 200)
+					request(host, "/admin/catalog/central", nil, 200)
 					usage, e := n.ResourceUsage(ctx, host, old.Reference)
 					check(e)
 					if usage.Recovery == nil || usage.Recovery.Step != "prepared" {
@@ -859,8 +861,8 @@ func TestShopNetwork(t *testing.T) {
 			}
 			_, err = save(assign(offer, true))
 			check(err)
-			request(host, "/admin/catalog/central", nil, 404)
-			request(host, "/admin/catalog/import/koala", nil, 200)
+			request(host, "/admin/catalog/import/koala", nil, 404)
+			request(host, "/admin/catalog/central", nil, 200)
 		}
 
 		request(host, "/products", nil, 200)
@@ -870,7 +872,7 @@ func TestShopNetwork(t *testing.T) {
 	}
 	const assisted = "assistito.test"
 	data["domain"] = assisted
-	data["modules"] = []string{"koala-import"}
+	data["modules"] = []string{}
 	data["assisted"] = true
 	data["owner_name"] = "Mario Rossi"
 	data["primary"] = "en"
@@ -942,6 +944,9 @@ func TestShopNetwork(t *testing.T) {
 	assignment := map[string]any{"domain": assisted, "reference": start.Store.Reference, "password": password, "modules": []string{"central-catalog"}}
 	request("central.test", "/admin/shops/modules", assignment, 422)
 	assignment["revision"] = 0
+	assignment["modules"] = []string{shopmodules.Koala}
+	request("central.test", "/admin/shops/modules", assignment, 422)
+	assignment["modules"] = []string{shopmodules.CentralCatalog}
 	request("central.test", "/admin/shops/modules", assignment, 200)
 	request("central.test", "/admin/shops/modules", assignment, 422)
 	assignment["revision"] = 1
@@ -950,7 +955,7 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatal("coppia senza canone accettata")
 	}
 	request(assisted, "/admin/catalog/central", nil, 200)
-	request(assisted, "/admin/settings/koala", nil, 200)
+	request(assisted, "/admin/settings/koala", nil, 404)
 	request(assisted, accessPath, map[string]any{"domain": assisted, "password": start.InitialPassword}, 404)
 	if !strings.Contains(request(assisted, "/admin", nil, 200), "setupProgress") {
 		t.Fatal("guida assente durante la configurazione iniziale")
@@ -1026,10 +1031,10 @@ func TestShopNetwork(t *testing.T) {
  WHERE s.domain='secondo.test' AND s.id=p.shop_id AND p.version=(s.contract->>'version')::bigint-1 RETURNING p.id`).Scan(&restartID))
 	n.Close()
 	// Exercise retirement of a legacy bundle already present before the pricing rule.
-	_, err = db.Exec(ctx, `UPDATE managed_shops SET modules=array_append(modules,'product-configurator') WHERE domain=$1`, assisted)
+	_, err = db.Exec(ctx, `UPDATE managed_shops SET modules=modules || ARRAY['product-configurator','koala-import'] WHERE domain=$1`, assisted)
 	check(err)
 	n, err = shops.New(ctx, env, func(ctx context.Context, cfg *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
-		site, err := openShop(ctx, cfg, first, report)
+		site, err := openShopWithCatalog(ctx, cfg, first, report, centralSource(ctx, env, admin))
 		if err == nil && cfg.String("MANAGED_SHOP") == database {
 			set := site.SetInitial
 			site.SetInitial = func(id int64, _ time.Time) {
@@ -1143,7 +1148,7 @@ func TestShopNetwork(t *testing.T) {
 	}
 	request("uno.central.test", "/admin", nil, 200)
 	request("secondo.test", "/admin", nil, 200)
-	request("secondo.test", "/admin/catalog/import/koala", nil, 200)
+	request("secondo.test", "/admin/catalog/import/koala", nil, 404)
 	request("uno.central.test", "/admin/catalog/import/koala", nil, 404)
 	for deadline := time.Now().Add(40 * time.Second); ; time.Sleep(250 * time.Millisecond) {
 		var cleared bool
@@ -1519,7 +1524,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	body := request("central.test", path+"?domain="+assisted+"&reference="+refs[assisted], nil, 200)
 	var changes []shops.ModuleEvent
 	check(json.Unmarshal([]byte(body), &changes))
-	if len(changes) != 5 || changes[4].Actor == 0 || changes[0].Actor == 0 || !changes[2].CredentialsChanged || len(changes[2].Removed) != 3 {
+	if len(changes) != 4 || changes[3].Actor == 0 || !slices.Equal(changes[3].Added, []string{shopmodules.CentralCatalog}) || changes[0].Actor == 0 || !changes[2].CredentialsChanged || len(changes[2].Removed) != 3 {
 		t.Fatal("storico moduli non coerente", changes)
 	}
 	var encrypted []byte

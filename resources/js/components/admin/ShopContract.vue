@@ -147,9 +147,6 @@ async function save(event: SubmitEvent) {
             <p>{{ sub.offer.support }} · {{ sub.offer.reason }}</p>
         </div>
         <p v-else-if="store.contract.version">Personalizzato esistente · prezzo non registrato</p>
-        <p v-if="sub?.quote.features?.koalaImport === false && store.modules.includes('koala-import')">
-            Importazioni Koala disabilitate per contratto
-        </p>
         <p
             v-for="id in store.modules.filter((id) => id === 'stripe' || id === 'payment-paypal')"
             :key="id"

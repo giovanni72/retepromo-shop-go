@@ -115,6 +115,7 @@ func (n *Network) PreviewOffer(ctx context.Context, o Offer) (Subscription, erro
 	if err != nil {
 		return Subscription{}, err
 	}
+	p.dropLegacySource()
 	return quoteOffer(p, o, minimum)
 }
 

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"app/internal/shopmodules"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -60,6 +61,13 @@ type PlanRevision struct {
 	PublishedAt time.Time `json:"publishedAt"`
 }
 
+// Apply only to freshly decoded registry data. Older editors persisted the
+// central source even when excluded. Keep history and incoming validation intact.
+func (p PlanTerms) dropLegacySource() {
+	delete(p.Modules, shopmodules.Koala)
+	delete(p.Features, "koalaImport")
+}
+
 func (n *Network) Plans(ctx context.Context) ([]SubscriptionPlan, error) {
 	rows, err := n.registry.Query(ctx, `SELECT CASE WHEN r.plan_id IS NOT NULL THEN jsonb_build_object('terms',r.terms,'visible',r.visible,'position',r.position) END,
  p.id,p.code,p.version,p.published,p.draft,p.archived,p.changed_by,p.changed_at
@@ -68,7 +76,16 @@ func (n *Network) Plans(ctx context.Context) ([]SubscriptionPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[SubscriptionPlan])
+	plans, err := pgx.CollectRows(rows, pgx.RowToStructByPos[SubscriptionPlan])
+	for _, plan := range plans {
+		if plan.Current != nil {
+			plan.Current.Terms.dropLegacySource()
+		}
+		if plan.Draft != nil {
+			plan.Draft.Terms.dropLegacySource()
+		}
+	}
+	return plans, err
 }
 
 func (n *Network) PlanHistory(ctx context.Context, id int64) ([]PlanRevision, error) {
@@ -117,6 +134,7 @@ func (n *Network) PublishPlan(ctx context.Context, id, version, actor int64) err
 		if err != nil {
 			return err
 		}
+		draft.Terms.dropLegacySource()
 		if err = draft.Terms.publishable(minimum); err != nil {
 			return err
 		}
@@ -172,6 +190,7 @@ func (n *Network) SavePlanSettings(ctx context.Context, s PlanSettings, actor in
 			if err = rows.Scan(&terms); err != nil {
 				return err
 			}
+			terms.dropLegacySource()
 			if err = terms.publishable(s.MinimumCents); err != nil {
 				return err
 			}

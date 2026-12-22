@@ -86,7 +86,7 @@ func (s *Services) loadModules(root string, allowed []string) error {
 	}
 	if s.Managed {
 		entries = slices.DeleteFunc(entries, func(e shopmodules.Entry) bool {
-			return shopmodules.Capability(e.ID) == shopmodules.PaymentGateway || !slices.Contains(allowed, e.ID)
+			return !shopmodules.Shared(e.ID) || !slices.Contains(allowed, e.ID)
 		})
 	}
 	s.moduleEntries = entries

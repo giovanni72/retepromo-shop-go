@@ -66,13 +66,13 @@ func TestVerifiedModuleRequiresTrustedSignatureAndExactExecutable(t *testing.T) 
 
 func TestManagedModuleSelection(t *testing.T) {
 	var all []string
-	for id, label := range Labels() {
+	for id, label := range ShopLabels() {
 		if label == "" || Capability(id) == "" {
 			t.Fatal(id)
 		}
 		all = append(all, id)
 	}
-	if len(all) != len(Builtins()) || !ValidSelection(all, nil) || !ValidSelection(nil, nil) || !Shared(Koala) || Shared(Stripe) || Shared("payment-test") {
+	if len(all) != len(Builtins())-1 || !ValidSelection(all, nil) || !ValidSelection(nil, nil) || Shared(Koala) || Shared(Stripe) || Shared("payment-test") {
 		t.Fatal("assegnazioni")
 	}
 	for _, bad := range [][]string{{Stripe, Stripe}, {Koala, Koala}, {"payment-test"}, {"unknown"}} {
@@ -80,7 +80,10 @@ func TestManagedModuleSelection(t *testing.T) {
 			t.Fatal(bad)
 		}
 	}
-	if ValidSelection([]string{Koala}, []string{Koala}) {
+	if ValidSelection([]string{Koala}, nil) || !ValidSelection(nil, []string{Koala}) || Labels()[Koala] == "" || ShopLabels()[Koala] != "" {
+		t.Fatal("Koala deve restare nel solo inventario centrale")
+	}
+	if ValidSelection([]string{Stripe}, []string{Stripe}) {
 		t.Fatal("modifica contraddittoria")
 	}
 }

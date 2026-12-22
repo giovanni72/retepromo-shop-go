@@ -246,15 +246,14 @@ scegliere `SHOPS_ISOLATION=development`. Questa opzione disabilita sandbox e
 quote del kernel. La suite portabile la seleziona esplicitamente.
 
 Alla creazione puoi lasciare vuota la selezione o scegliere fra Configuratore
-prodotti, Importazione Koala, Catalogo centrale, Stripe e PayPal, se disponibili.
+prodotti, Catalogo centrale, Stripe e PayPal, se disponibili.
 Puoi assegnare Stripe e PayPal anche in seguito da **Gestisci moduli**.
 Per ricevere pagamenti occorre configurare le credenziali del singolo negozio.
 Il pannello verifica nuovamente la disponibilità dei moduli al salvataggio.
 I negozi condividono i binari dei moduli abilitati sul server. L’accesso a Moduli, Aggiornamenti
-e Negozi rimane al centrale. Le impostazioni della sorgente Koala devono
-essere configurate separatamente in ogni negozio autorizzato. Senza il
-modulo, menu e collegamenti di importazione sono nascosti e le pagine e
-azioni dedicate restituiscono 404 agli amministratori autenticati.
+e Negozi rimane al centrale. Il modulo Importazione Koala è riservato al centrale.
+I negozi possono importare i prodotti pubblicati dal centrale tramite il modulo
+Catalogo centrale. Le pagine e le azioni Koala restituiscono 404 nei negozi.
 L’inventario moduli centrale resta accessibile per l’attivazione.
 
 Ogni negozio utilizza credenziali Stripe e PayPal proprie.
@@ -288,7 +287,6 @@ Puoi anche tornare alle sole funzioni di base.
 | Modulo | Prima di disattivare |
 | --- | --- |
 | Configuratore prodotti | Attendi che i carrelli attivi con configurazioni siano completati o svuotati |
-| Importazione Koala | Completa o metti in pausa le importazioni in coda o in esecuzione |
 | Catalogo centrale | Le immagini e i prodotti importati restano disponibili. Il modulo è indipendente dal configuratore |
 | Stripe e PayPal | Completa pagamenti e rimborsi aperti, inclusi quelli in revisione |
 
@@ -574,9 +572,8 @@ ripete la lettura. Una misura indisponibile resta esplicita. Se la versione
 del contratto è cambiata, riapri la scheda.
 
 - Ogni scheda prodotto occupa un posto, comprese le bozze e le schede
-  disattivate. Le varianti non occupano posti aggiuntivi. Al limite, Koala
-  mette in pausa il lotto prima della scheda in eccedenza. Libera un posto
-  o aumenta il limite, poi riprendi lo stesso lotto.
+  disattivate. Le varianti non occupano posti aggiuntivi. Quando si raggiunge il limite,
+  libera un posto o aumenta la soglia prima di aggiungere altri prodotti.
 - Il proprietario e gli altri amministratori attivi occupano un posto ciascuno.
   L’invito iniziale valido riserva il posto del primo proprietario fino
   all’attivazione o alla scadenza. L’assistenza temporanea usa l’account
@@ -676,14 +673,10 @@ Per un negozio con abbonamento o cambio programmato, effettua i cambi di
 composizione da questa scheda. La gestione dei moduli continua a permettere
 la configurazione delle credenziali secondo i permessi del negozio.
 
-- Per **Koala**, puoi lasciare il modulo incluso e spegnere le importazioni
-  nel piano o nella singola offerta. Si disabilitano anche le impostazioni
-  della sorgente e la ripresa dei lotti. Lo storico resta disponibile.
-  Per ripristinare il valore del piano usa **Ripristina funzione**.
 - Per **Stripe** e **PayPal**, l’inclusione dà diritto a configurare il servizio.
   Le credenziali restano separate dal piano. L’operatività richiede un servizio
   configurato e raggiungibile. Il cambio di piano non cancella le credenziali.
-- Prima della rimozione termina o sospendi gli import Koala. Per il configuratore
+- Prima di rimuovere il configuratore
   verifica carrelli attivi, bozze con grafiche, allegati e ordini configurati
   ancora aperti. Per i pagamenti risolvi anche i rimborsi pendenti.
   Il centrale non elimina ordini, allegati o configurazioni per forzare il cambio.

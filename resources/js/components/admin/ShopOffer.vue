@@ -130,7 +130,6 @@ function select(id: number, keep = false) {
             totalCents: samePeriod ? changes.totalCents : undefined,
         },
     };
-    if (!included('koala-import')) delete s.value.features.koalaImport;
     for (const key of Object.keys(s.value.packs))
         if (!t.packs?.[key]) {
             delete s.value.packs[key];
@@ -156,6 +155,14 @@ function reuseAgreement() {
     old.selection.starts = props.starts ?? context.value.today;
     for (const field of ['features', 'modules', 'modulePrices', 'packs', 'packPrices', 'limits'] as const)
         old.selection[field] ??= {};
+    // Previous agreements can contain overrides for a retired shop module.
+    delete old.selection.features.koalaImport;
+    for (const id of Object.keys(old.selection.modules)) {
+        if (!(id in context.value.labels)) {
+            delete old.selection.modules[id];
+            delete old.selection.modulePrices[id];
+        }
+    }
     plan.value = { ...next, current: { terms: sub.terms }, published: old.revision };
     offer.value = old;
     select(id, true);
@@ -195,13 +202,11 @@ function period(k: Period) {
 }
 function toggle(id: string, on: boolean) {
     s.value.modules[id] = on;
-    if (id === 'koala-import' && !on) delete s.value.features.koalaImport;
     if (!on) delete s.value.modulePrices[id];
     else if (!terms.value.modules?.[id] || terms.value.modules[id].mode === 'excluded') s.value.modulePrices[id] = 0;
 }
 function resetModule(id: string) {
     delete s.value.modules[id];
-    if (id === 'koala-import' && !included(id)) delete s.value.features.koalaImport;
     delete s.value.modulePrices[id];
 }
 function pack(id: string, n: number) {
@@ -515,20 +520,6 @@ defineExpose({ confirmed, preview, confirmedRemoval });
             <p v-if="s.totalCents != null" class="text-xs">
                 Il totale concordato include tutti gli extra. Verifica l’importo dopo ogni modifica.
             </p>
-            <div v-if="included('koala-import')" class="flex flex-wrap gap-2">
-                <FormSwitch
-                    label="Consenti importazioni Koala"
-                    :model-value="s.features.koalaImport ?? terms.features?.koalaImport ?? true"
-                    @update:model-value="s.features.koalaImport = $event"
-                />
-                <Button
-                    v-if="'koalaImport' in s.features"
-                    variant="text"
-                    size="sm"
-                    @click="delete s.features.koalaImport"
-                    >Ripristina funzione</Button
-                >
-            </div>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div v-if="store" class="space-y-2">
                 <p v-if="additions.length">Da attivare · {{ additions.map((id) => context.labels[id]).join(' · ') }}</p>

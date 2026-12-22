@@ -125,7 +125,6 @@ function summary(d: Draft) {
         const m = t.modules?.[id];
         out[label] = m ? (modes[m.mode] + ' ' + extra(m.prices)).trim() : 'Escluso';
     }
-    out['Importazioni Koala'] = t.features?.koalaImport === false ? 'Disabilitate' : 'Con il modulo';
     for (const [id, b] of Object.entries(t.packs ?? {}))
         out['Extra ' + id] = b.units + ' ' + resources[b.resource] + ' · ' + extra(b.prices);
     return out;
@@ -170,7 +169,7 @@ function open(source?: Draft, p?: Plan, view: 'edit' | 'publish' = 'edit') {
     const t = d.terms;
     t.packs ??= {};
     t.limits ??= {};
-    t.modules ??= {};
+    t.modules = Object.fromEntries(Object.entries(t.modules ?? {}).filter(([id]) => id in props.labels));
     for (const id of Object.keys(resources)) t.limits[id] ??= { value: null, blocking: false, warningPercent: 90 };
     for (const id of Object.keys(props.labels)) t.modules[id] ??= { mode: 'excluded' };
     if (!p) d.visible = false;
@@ -399,7 +398,8 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                             {{
                                 Object.entries((p.current ?? p.draft)!.terms.modules ?? {})
                                     .filter(([, m]) => m.mode === 'included')
-                                    .map(([id]) => labels[id] ?? id)
+                                    .filter(([id]) => id in labels)
+                                    .map(([id]) => labels[id])
                                     .join(', ') || 'Nessuno'
                             }}
                         </div>
@@ -601,16 +601,6 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                 :label="periods[k] + ' · ' + labels[id]"
                         /></template>
                     </div>
-                    <label v-if="terms.modules['koala-import']"
-                        ><input
-                            type="checkbox"
-                            :checked="terms.features?.koalaImport !== false"
-                            @change="
-                                terms.features = terms.features?.koalaImport === false ? {} : { koalaImport: false }
-                            "
-                        />
-                        Consenti le importazioni quando Koala è incluso</label
-                    >
                     <h2>Pacchetti aggiuntivi</h2>
                     <div v-for="(b, id) in terms.packs" :key="id" class="fields">
                         <strong>{{ id }}</strong

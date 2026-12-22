@@ -26,10 +26,10 @@ func (Plans) Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	available := map[string]bool{}
-	for _, d := range shopmodules.Builtins() {
+	for _, d := range shopmodules.ShopModules() {
 		available[d.ID] = canAssignModule(r, d.ID)
 	}
-	return inertia.Render("Admin/Plans", inertia.Props{"plans": plans, "settings": settings, "templates": shops.InitialPlanDrafts(), "labels": shopmodules.Labels(), "available": available, "floor": shops.BundleMinimumCents})
+	return inertia.Render("Admin/Plans", inertia.Props{"plans": plans, "settings": settings, "templates": shops.InitialPlanDrafts(), "labels": shopmodules.ShopLabels(), "available": available, "floor": shops.BundleMinimumCents})
 }
 
 func (PlanHistory) Index(r *web.Request) *web.Response {

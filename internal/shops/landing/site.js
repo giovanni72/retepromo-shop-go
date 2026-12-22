@@ -15,3 +15,27 @@ if (form) {
     form.addEventListener('change', update);
     window.addEventListener('pageshow', update);
 }
+
+const stage = document.querySelector('.print-stage');
+if (stage) {
+    const replay = document.querySelector('.replay');
+    function printLogos() {
+        stage.classList.remove('printing');
+        stage.getBoundingClientRect();
+        stage.classList.add('printing');
+        replay.hidden = false;
+    }
+    replay.addEventListener('click', printLogos);
+    if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.intersectionRatio >= 0.3) {
+                    observer.disconnect();
+                    printLogos();
+                }
+            },
+            { threshold: 0.3 },
+        );
+        observer.observe(stage);
+    } else printLogos();
+}

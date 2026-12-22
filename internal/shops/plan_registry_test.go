@@ -94,6 +94,21 @@ func TestPlanRegistry(t *testing.T) {
 				t.Fatal(a, b)
 			}
 			checkLanding(true)
+			if legacy {
+				exec(`UPDATE managed_plan_revisions SET terms=jsonb_set(terms,'{modules,koala-import}','{"mode":"excluded"}') || '{"features":{"koalaImport":false}}'::jsonb WHERE revision=1`)
+				sub, e := n.PreviewOffer(ctx, Offer{PlanID: id, Revision: 1, Selection: PlanSelection{Period: Monthly, Starts: "2026-12-22"}})
+				if e != nil || sub.Quote.TotalCents != 9900 || len(sub.Terms.Features) != 0 || len(sub.Terms.Modules) != 2 {
+					t.Fatal("vecchia revisione", e, sub)
+				}
+				plans, e := n.Plans(ctx)
+				if e != nil || len(plans) != 1 || len(plans[0].Current.Terms.Modules) != 2 {
+					t.Fatal("listino precedente", e)
+				}
+				history, e := n.PlanHistory(ctx, id)
+				if e != nil || len(history) != 1 || history[0].Terms.Modules[shopmodules.Koala].Mode != "excluded" {
+					t.Fatal("storico alterato", e)
+				}
+			}
 			d.Terms.Modules[shopmodules.CentralCatalog] = PlanModule{Mode: "included"}
 			if _, err = n.SavePlanDraft(ctx, "pro", 2, d, 2); err != nil {
 				t.Fatal(err)

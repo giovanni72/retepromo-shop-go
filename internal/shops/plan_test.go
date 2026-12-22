@@ -43,18 +43,24 @@ func TestPlanMinimum(t *testing.T) {
 	}
 }
 
-func TestPlanRemovingKoalaDropsOnlyInheritedImport(t *testing.T) {
-	p := proTerms()
-	p.Modules[shopmodules.Koala] = PlanModule{Mode: "included"}
-	p.Features = map[string]bool{KoalaImport: true}
-	s := PlanSelection{Period: Monthly, Starts: "2026-12-22", Modules: map[string]bool{shopmodules.Koala: false}}
-	q, err := p.Quote(s, BundleMinimumCents)
-	if err != nil || q.Features[KoalaImport] || !p.Features[KoalaImport] {
-		t.Fatal("rimozione del modulo con funzione ereditata", err, q.Features)
+func TestPlanRejectsCentralSource(t *testing.T) {
+	for _, mode := range []string{"included", "extra", "excluded"} {
+		p := proTerms()
+		p.Modules[shopmodules.Koala] = PlanModule{Mode: mode}
+		if !errors.Is(p.validate(), ErrPlan) {
+			t.Fatal(mode)
+		}
 	}
-	s.Features = map[string]bool{KoalaImport: true}
-	if _, err := p.Quote(s, BundleMinimumCents); !errors.Is(err, ErrPlan) {
-		t.Fatal("funzione richiesta esplicitamente senza modulo", err)
+	for _, s := range []PlanSelection{
+		{Modules: map[string]bool{shopmodules.Koala: true}, ModulePrices: map[string]int64{shopmodules.Koala: 0}},
+		{ModulePrices: map[string]int64{shopmodules.Koala: 100}},
+		{Features: map[string]bool{"koalaImport": false}},
+		{Features: map[string]bool{"koalaImport": true}},
+	} {
+		s.Period, s.Starts = Monthly, "2026-12-22"
+		if _, err := proTerms().Quote(s, BundleMinimumCents); !errors.Is(err, ErrPlan) {
+			t.Fatal(s, err)
+		}
 	}
 }
 
@@ -130,7 +136,7 @@ func TestPlanPublishRequiresAssignableDefaults(t *testing.T) {
 		func(p *PlanTerms) { p.TrialDays = 36501 },
 		func(p *PlanTerms) { p.Name = "Pro\nPlus" },
 		func(p *PlanTerms) { p.Support = strings.Repeat("a", 501) },
-		func(p *PlanTerms) { p.Features = map[string]bool{KoalaImport: true} },
+		func(p *PlanTerms) { p.Features = map[string]bool{"koalaImport": true} },
 	} {
 		p := proTerms()
 		change(&p)

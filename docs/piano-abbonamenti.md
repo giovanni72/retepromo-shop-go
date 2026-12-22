@@ -80,7 +80,7 @@ La proposta Business di 249 € mensili lascia margine di trattativa. Con due me
 
 - Il [registro dei piani](../internal/shops/plan_registry.go) aggiunge tre tabelle del centrale per bozze, revisioni pubblicate e impostazioni. Salvataggio, pubblicazione e archiviazione controllano la versione. Archiviare il piano preselezionato rimuove la preselezione. Il minimo della coppia è configurabile a partire da 199 €. Un aumento incompatibile con offerte pubblicate viene respinto.
 - Il [calcolo dell'offerta](../internal/shops/plan.go) usa centesimi di euro, data di adesione e prezzi distinti per periodicità. Le tre bozze iniziali sono facoltative e non vengono inserite automaticamente. Gli extra hanno prezzi espliciti per ogni periodicità abilitata. Per aggiungere un modulo fuori offerta serve specificare il prezzo, anche zero.
-- Nella prima fase solo la quota media era bloccante. Dalla fase 4 tutte e tre le risorse supportano il blocco. La fase 5 introduce il controllo delle importazioni Koala. Lo storico delle revisioni registra autore e data. Lo storico delle deroghe sul singolo contratto è previsto nella fase 3.
+- Nella prima fase solo la quota media era bloccante. Dalla fase 4 tutte e tre le risorse supportano il blocco. Lo storico delle revisioni registra autore e data. Lo storico delle deroghe sul singolo contratto è previsto nella fase 3.
 - Eseguiti localmente `go vet ./internal/shops` e `go test ./internal/shops -count=1` con PostgreSQL 17 temporaneo. Per includere il [test del registro](../internal/shops/plan_registry_test.go) impostare `PLAN_TEST_POSTGRES` con la connessione a un server di prova con privilegio CREATEDB. Il test crea ed elimina database dedicati, applica le migrazioni su registro vuoto e con contratto esistente e verifica concorrenza, storico, soglie e archiviazione. Senza la variabile il test PostgreSQL viene saltato.
 - Nessuna attivazione sulla 8000, nessuna modifica dei contratti operativi. Il pannello e le autorizzazioni HTTP sono documentati nella fase 2.
 
@@ -124,7 +124,7 @@ La proposta Business di 249 € mensili lascia margine di trattativa. Con due me
 - Il registro aggiunge la copia concordata alla richiesta asincrona e conserva lo storico per ID negozio. Il contratto viene scritto insieme al negozio. Resta il comportamento esistente per le creazioni interrotte, senza riavvio automatico del provisioning. Le richieste programmate sono conservate a parte nel contratto con un ID univoco. La versione della scheda protegge da conferme ripetute.
 - Le date sono inclusive UTC. Il mese di rinnovo mantiene il giorno di partenza quando possibile. Se manca quel giorno il periodo si chiude a fine mese. Una scadenza manuale può abbreviare il primo periodo. La prova non consuma le mensilità promozionali. L'adesione alla promozione dipende dalla data iniziale.
 - Il [collaudo HTTP](../network_test.go) copre anteprima, soglia fuori listino, creazione personalizzata, conservazione della revisione al rinnovo, rifiuto della revisione obsoleta, cambio programmato, annullamento, cambio immediato, conteggio per revisione e quote. I [test diretti](../internal/shops/subscription_test.go) coprono cambio alla decorrenza, fine mese, anno bisestile, prova e fine promozione. Il [test Chromium](../tests/shop-console.mjs) usa risposte simulate a 375 e 1440 pixel. Vedi anche la [guida operativa](negozi.md#creare-un-negozio-con-condizioni-personalizzate).
-- La fase 4 estende i controlli a prodotti e amministratori. La fase 5 applica i cambi di modulo e la funzione di importazione Koala. Per l'assegnazione contrattuale sui server remoti serve la fase 6.
+- La fase 4 estende i controlli a prodotti e amministratori. La fase 5 applica i cambi di modulo. Per l'assegnazione contrattuale sui server remoti serve la fase 6.
 
 ## Fase 4 — Misurazione e applicazione dei limiti
 
@@ -133,7 +133,7 @@ La proposta Business di 249 € mensili lascia margine di trattativa. Con due me
 | Risorsa | Regola proposta | Punti da coprire |
 |---|---|---|
 | Media | Riutilizzare MiB e avviso al 90%. 1 GiB = 1.024 MiB. Zero significa illimitato nel formato esistente | Upload, copie private, import, cestino. Escludere media condivisi secondo la [regola vigente](negozi.md#quota-media-per-negozio) |
-| Prodotti | Contare schede non eliminate, incluse bozze e disattivate. Varianti escluse | Creazione, duplicazione, ripristino, import Koala, catalogo centrale e processi in coda |
+| Prodotti | Contare schede non eliminate, incluse bozze e disattivate. Varianti escluse | Creazione, duplicazione, ripristino, catalogo centrale e processi in coda |
 | Amministratori | Contare proprietario, utenti abilitati e posti riservati da inviti validi, senza doppio conteggio. Escludere assistenza temporanea | Creazione, invito, accettazione, riattivazione e revoca |
 
 - Applicare una copia locale versionata delle regole. Il negozio continua a usare l'ultima configurazione valida durante un'interruzione del centrale. Controllare capacità e scrittura in modo atomico per risorsa, con prenotazione e rilascio per import lunghi.
@@ -145,7 +145,7 @@ La proposta Business di 249 € mensili lascia margine di trattativa. Con due me
 ### Esito della fase 4
 
 - Nei negozi gestiti locali la migrazione 145 introduce contatori PostgreSQL per prodotti e amministratori. All’apertura il centrale inizializza i contatori mancanti dai dati esistenti e riallinea le regole alla versione contrattuale. Le scritture successive usano i controlli locali. La quota media continua a usare il blocco sul filesystem.
-- Ogni scheda importata impegna il posto nella stessa transazione della scrittura. Il rollback lo libera. Koala conserva la riga in attesa e il catalogo centrale segnala il limite. Le nuove proposte standard prevedono soglie bloccanti. Le revisioni pubblicate e gli accordi esistenti mantengono le proprie condizioni.
+- Ogni scheda importata impegna il posto nella stessa transazione della scrittura. Il rollback lo libera. Il catalogo centrale segnala il limite. Le nuove proposte standard prevedono soglie bloccanti. Le revisioni pubblicate e gli accordi esistenti mantengono le proprie condizioni.
 - La [scheda consumi](negozi.md#consumi-e-riduzioni-di-quota) confronta consumi e proposta. Il centrale conserva la conferma di eventuali eccedenze per il cambio programmato e verifica le riduzioni alla decorrenza.
 - Verificati localmente concorrenza sull’ultimo posto, migrazione con dati, riduzioni, illimitato, pausa e ripresa, amministratori, quota media e console desktop e mobile.
 
@@ -167,7 +167,8 @@ Alla prima creazione e ai cambi successivi applicare i valori effettivi del nego
 ### Esito della fase 5
 
 - Il contratto locale applica le inclusioni effettive e le eccezioni. Il comando manuale protegge la composizione concordata. La [scheda contratto](negozi.md#moduli-e-funzioni-del-contratto-locale) espone aggiunte, rimozioni, conferma e ripresa.
-- La prima funzione configurabile è `koalaImport`. L’assenza di una scelta esplicita conserva il comportamento precedente. Il connettore disabilitato resta escluso dai processi del negozio. Le richieste dirette e la coda verificano la disponibilità.
+- Importazione Koala è riservata al centrale. I negozi ricevono i prodotti attraverso Catalogo centrale. Il listino, le offerte e i processi dei negozi escludono Koala anche in presenza di precedenti assegnazioni.
+
 - Il registro `managed_plan_changes` conserva la richiesta con versione del contratto e revisione dei moduli. La procedura riusa il blocco del dominio e la procedura di cambio moduli. Prepara la nuova istanza con le quote precedenti, poi aggiorna contratto, assegnazioni e storico nella stessa scrittura del registro. Il database del negozio e il filesystem hanno meccanismi di ripristino separati.
 - Gli stati `requested` e `prepared` consentono di riprovare la proposta. Con `registered` il contratto è già stato registrato e manca la verifica dei processi. Solo dopo il riscontro del negozio l’intervento passa a `complete`. I servizi condivisi devono essere disponibili sul nodo. L’assegnazione non installa pacchetti.
 - Prove locali su passaggi Start → Pro → Business → Start, accesso diretto, coda Koala, pacchetto assente, errore di registrazione dopo il cambio quota, riavvio e ripresa senza duplicati. La fase 6 copre i nodi remoti.
@@ -229,7 +230,7 @@ Alla prima creazione e ai cambi successivi applicare i valori effettivi del nego
 - [x] Audit finale della creazione remota. Il [test SSH](../transfer_test.go)
   scarta la risposta del nodo dopo la creazione e verifica che il centrale
   colleghi il dominio solo dopo aver riconosciuto l’operazione. Il preventivo
-  permette di rimuovere Koala insieme alla funzione di importazione ereditata.
+  rifiuta le richieste di assegnazione del connettore Koala.
 - [ ] Attivazione su una release di esercizio, verifica del primo negozio e
   apertura progressiva su ulteriori nodi. Vedi la [guida operativa](negozi.md#contratti-su-più-server-e-ripristino).
 

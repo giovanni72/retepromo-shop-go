@@ -66,13 +66,26 @@ type Definition struct {
 
 var definitions = [...]Definition{
 	{Stripe, "Stripe", PaymentGateway, false},
-	{Koala, "Importazione Koala", CatalogSource, true},
+	{Koala, "Importazione Koala", CatalogSource, false},
 	{Configurator, "Configuratore prodotti", ProductExtension, true},
 	{CentralCatalog, "Catalogo centrale", CatalogImport, true},
 	{PayPal, "PayPal", PaymentGateway, false},
 }
 
 func Builtins() []Definition { return slices.Clone(definitions[:]) }
+
+// ShopModules excludes catalogue sources operated only by the central service.
+func ShopModules() []Definition {
+	return slices.DeleteFunc(Builtins(), func(d Definition) bool { return d.Capability == CatalogSource })
+}
+
+func ShopLabels() map[string]string {
+	labels := map[string]string{}
+	for _, d := range ShopModules() {
+		labels[d.ID] = d.Label
+	}
+	return labels
+}
 
 func definition(id string) Definition {
 	for _, d := range definitions {
@@ -94,7 +107,8 @@ func Labels() map[string]string {
 func Shared(id string) bool { return definition(id).Shared }
 
 func ValidSelection(add, remove []string) bool {
-	if len(add)+len(remove) > len(definitions) {
+	// Allow removal of legacy assignments.
+	if slices.Contains(add, Koala) || len(add)+len(remove) > len(definitions) {
 		return false
 	}
 	seen := map[string]bool{}

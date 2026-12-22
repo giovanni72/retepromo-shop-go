@@ -103,34 +103,21 @@ func (c LandingContent) validate() error {
 	return nil
 }
 
-type publicPlan struct{ Name, Description, Monthly, Annual string }
-
-func publicPrice(r PlanRate, period string) string {
-	switch r.Mode {
-	case "free":
-		return "Gratuito"
-	case "quote":
-		return "Su preventivo"
-	case "fixed":
-		return fmt.Sprintf("%d,%02d € / %s", r.Cents/100, r.Cents%100, period)
-	}
-	return ""
-}
-
 func (n *Network) renderLanding(ctx context.Context, c LandingContent, preview bool) (*landingSnapshot, error) {
 	var offers []publicPlan
 	if n.registry != nil {
-		rows, err := n.registry.Query(ctx, `SELECT r.terms FROM public.managed_plans p JOIN public.managed_plan_revisions r ON r.plan_id=p.id AND r.revision=p.published WHERE NOT p.archived AND r.visible ORDER BY r.position,p.code`)
+		rows, err := n.registry.Query(ctx, `SELECT p.code,r.terms FROM public.managed_plans p JOIN public.managed_plan_revisions r ON r.plan_id=p.id AND r.revision=p.published WHERE NOT p.archived AND r.visible ORDER BY r.position,p.code`)
 		if err != nil {
 			return nil, err
 		}
 		defer rows.Close()
 		for rows.Next() {
+			var code string
 			var t PlanTerms
-			if err = rows.Scan(&t); err != nil {
+			if err = rows.Scan(&code, &t); err != nil {
 				return nil, err
 			}
-			offers = append(offers, publicPlan{t.Name, t.Description, publicPrice(t.Rates[Monthly], "mese"), publicPrice(t.Rates[Annual], "anno")})
+			offers = append(offers, landingOffer(code, t, c.Text["email"]))
 		}
 		if err = rows.Err(); err != nil {
 			return nil, err
@@ -171,16 +158,29 @@ func (c LandingContent) render(origin string, preview bool, offers ...publicPlan
 	money := func(p int) string { return fmt.Sprintf("%d,%02d €", p/100, p%100) }
 	goods, ink, setup := 100*c.Prices[1], 100*c.Prices[3], c.Prices[4]
 	prices, _ := json.Marshal(c.Prices)
+	// The local landing has a retepromo alias, but the demo is a shop on localhost.
+	scheme, host, _ := strings.Cut(origin, "://")
+	if strings.HasPrefix(host, "retepromo.localhost:") || host == "retepromo.localhost/" {
+		host = strings.TrimPrefix(host, "retepromo.")
+	}
 	view := struct {
-		Offers []publicPlan
+		DemoURL                           string
+		Offers                            []publicPlan
+		HasMonthly, HasAnnual, HasSupport bool
 		LandingContent
 		Origin, AssetBase, SocialImage, Mail, Goods, Ink, Setup, Total, Prices string
 		Image                                                                  template.URL
 		ShowExample                                                            bool
 	}{
 		Offers: offers, LandingContent: c, Origin: origin, AssetBase: assetBase, SocialImage: origin + imagePath, Image: image,
-		Mail:  "mailto:" + c.Text["email"] + "?subject=Richiesta%20demo%20RetePromo",
-		Goods: money(goods), Ink: money(ink), Setup: money(setup), Total: money(goods + ink + setup), Prices: string(prices),
+		DemoURL: scheme + "://demo." + host,
+		Mail:    "mailto:" + c.Text["email"] + "?subject=Informazioni%20RetePromo",
+		Goods:   money(goods), Ink: money(ink), Setup: money(setup), Total: money(goods + ink + setup), Prices: string(prices),
+	}
+	for _, p := range offers {
+		view.HasMonthly = view.HasMonthly || p.Monthly.Price != ""
+		view.HasAnnual = view.HasAnnual || p.Annual.Price != ""
+		view.HasSupport = view.HasSupport || p.Support != ""
 	}
 	for _, s := range c.Sections {
 		if s.ID == "configuratore" {

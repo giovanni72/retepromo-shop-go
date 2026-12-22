@@ -14,7 +14,11 @@ Con APP_URL=https://retepromo.com il dominio base deriva dalla configurazione. R
 
 La pagina pubblica descrive catalogo, prezzi, personalizzazione, ordini e moduli. Il [simulatore](http://retepromo.localhost:8000/#configuratore) calcola un esempio locale in euro, IVA esclusa. Con i valori iniziali, per 100 borse e un colore il totale è 265 €, con 250 e due colori è 690 €. Sono valori dimostrativi indipendenti dai listini dei negozi. Le FAQ si aprono anche senza JavaScript.
 
-**Richiedi una demo** porta ai contatti. Il link email apre il programma di posta con oggetto precompilato. Il sito non registra richieste e non invia messaggi. Prima della pubblicazione confermare il recapito provvisorio `info@retepromo.com` e la sua operatività.
+**Guarda la demo** apre il negozio in una nuova scheda su `demo.<dominio principale>`, in locale [demo.localhost:8000](http://demo.localhost:8000/). Per il dominio pubblico configurare il sottodominio riservato sul proxy verso il negozio dimostrativo.
+
+Le schede e il confronto leggono le revisioni pubblicate, visibili e non archiviate dal centrale, in ordine di posizione. Il selettore annuale mostra il risparmio rispetto a dodici canoni mensili quando entrambi sono fissi. Le condizioni dei singoli negozi restano private. La richiesta di prova indica piano e periodicità e non crea un negozio automaticamente.
+
+Il link email apre il programma di posta con oggetto precompilato. Il sito non registra richieste e non invia messaggi. Prima della pubblicazione confermare il recapito provvisorio `info@retepromo.com` e la sua operatività.
 
 #### Gestione dal centrale
 

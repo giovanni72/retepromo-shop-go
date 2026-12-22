@@ -54,8 +54,8 @@ func TestCheckoutHidesAnUnavailableOptionalPaymentModule(t *testing.T) {
 }
 
 func TestUnavailableSharedModuleIsNotOfferedOrAssignable(t *testing.T) {
-	s := Services{moduleEntries: []shopmodules.Entry{{ID: shopmodules.Koala, Enabled: true, Version: "1.0.0"}}}
-	if s.CanShare(t.Context(), shopmodules.Koala) || len(s.AvailableModules(t.Context())) != 0 {
+	s := Services{moduleEntries: []shopmodules.Entry{{ID: shopmodules.CentralCatalog, Enabled: true, Version: "1.0.0"}}}
+	if s.CanShare(t.Context(), shopmodules.CentralCatalog) || len(s.AvailableModules(t.Context())) != 0 {
 		t.Fatal("connettore assente")
 	}
 }

@@ -170,7 +170,7 @@ func Index(r *web.Request) *web.Response {
 		"nodes":     nodes,
 		"stores":    svc.Network.CommercialPanel(r),
 		"available": svc.AvailableModules(r),
-		"labels":    shopmodules.Labels(),
+		"labels":    shopmodules.ShopLabels(),
 		"release":   build.DisplayVersion(), "target": len(migrations.All),
 		"creations": creations, "centralReady": planErr == nil && plan.Next == "",
 	})

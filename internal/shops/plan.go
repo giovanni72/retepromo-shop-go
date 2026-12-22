@@ -69,9 +69,7 @@ type PlanPack struct {
 }
 
 // Only register features here when their shop-side checks are available.
-const KoalaImport = "koalaImport"
-
-var planFeatureModules = map[string]string{KoalaImport: shopmodules.Koala}
+var planFeatureModules = map[string]string{}
 
 func validAmount(n int64) bool { return n >= 0 && n <= maxPlanAmount }
 
@@ -202,7 +200,7 @@ func (p PlanTerms) Quote(s PlanSelection, minimum int64) (PlanQuote, error) {
 		return q, ErrPlan
 	}
 	enabled := map[string]bool{}
-	for _, d := range shopmodules.Builtins() {
+	for _, d := range shopmodules.ShopModules() {
 		m := p.Modules[d.ID]
 		on, changed := s.Modules[d.ID]
 		if !changed {

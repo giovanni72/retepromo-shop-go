@@ -35,12 +35,7 @@ func difference(a, b []string) []string {
 // Keep commercial entitlements in the registry. Only effective capabilities
 // reach the web, management and queue processes.
 func effectiveModules(s Store) []string {
-	if sub := s.Contract.Subscription; sub != nil {
-		if on, set := sub.Quote.Features[KoalaImport]; set && !on {
-			return difference(s.Modules, []string{shopmodules.Koala})
-		}
-	}
-	return s.Modules
+	return difference(s.Modules, []string{shopmodules.Koala})
 }
 
 func verifiedRuntime(ctx context.Context, site *Instance, s Store, running bool) bool {
@@ -88,11 +83,6 @@ func (n *Network) checkPackages(ctx context.Context, s Store) error {
 			return ErrPlanRuntime
 		}
 		switch id {
-		case shopmodules.Koala:
-			client, err := shopmodules.NewKoalaClient(n.moduleRoot, e)
-			if err != nil || client.Ready(ctx) != nil {
-				return ErrPlanRuntime
-			}
 		case shopmodules.CentralCatalog:
 			client, err := shopmodules.NewCentralClient(n.moduleRoot, e)
 			if err != nil || client.Ready(ctx) != nil {
