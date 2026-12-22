@@ -333,7 +333,9 @@ try {
         await page.getByRole('button', { name: 'Conferma trasferimento' }).click();
         await log.getByText('sole.test: trasferimento avviato').waitFor();
         const move = posts.find(([path]) => path === '/admin/shops/transfers')[1];
-        assert.deepEqual([move.Source, move.Target, move.Domain], ['vps2', 'local', 'sole.test']);
+        assert.equal(move.password, 'prova');
+        assert.equal(move.cancel, false);
+        assert.deepEqual([move.source, move.target, move.domain], ['vps2', 'local', 'sole.test']);
 
         data.props.moves = ['copy', 'route'].map((step) => ({
             id: 'test-' + step,
@@ -352,7 +354,8 @@ try {
         await page.getByRole('button', { name: 'Conferma annullamento' }).click();
         await log.getByText('sole.test: trasferimento in annullamento').waitFor();
         const abort = posts.filter(([url]) => url === '/admin/shops/transfers').at(-1)[1];
-        assert.equal(abort.ID, 'test-copy');
+        assert.equal(abort.id, 'test-copy');
+        assert.equal(abort.password, 'prova');
         assert.equal(abort.cancel, true);
         data.props.moves = [
             { ...data.props.moves[0], step: 'done', paused: false, cancelled: true, cleanupPending: true },

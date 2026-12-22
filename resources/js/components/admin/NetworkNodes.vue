@@ -247,12 +247,12 @@ async function submit() {
             });
         else
             await jsonRequest('/admin/shops/transfers', 'post', {
-                ID: d.id,
+                id: d.id,
                 cancel: action.value === 'cancel',
-                Source: d.source,
-                Target: d.target,
-                Domain: d.domain,
-                Password: password.value,
+                source: d.source,
+                target: d.target,
+                domain: d.domain,
+                password: password.value,
             });
         logLine(
             'ok',

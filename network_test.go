@@ -387,8 +387,14 @@ func TestShopNetwork(t *testing.T) {
 	request("unknown.test", "/", nil, 421)
 	request("central.test", "/admin/shops/archives?node=local", nil, 200)
 	request("central.test", "/admin/shops/archives/purge", map[string]any{"password": "wrong"}, 422)
-	request("central.test", "/admin/shops/transfers", map[string]any{"Password": "errata", "Domain": "uno.central.test", "Source": "local", "Target": "second"}, 422)
-	request("central.test", "/admin/shops/transfers", map[string]any{"Password": password, "Domain": "uno.central.test", "Source": "local", "Target": "second"}, 422)
+	transferPayload := map[string]any{"password": "errata", "domain": "uno.central.test", "source": "local", "target": "second"}
+	if body := request("central.test", "/admin/shops/transfers", transferPayload, 422); !strings.Contains(body, "Password non corretta") {
+		t.Fatal("conferma proprietario mancante")
+	}
+	transferPayload["password"] = password
+	if body := request("central.test", "/admin/shops/transfers", transferPayload, 422); !strings.Contains(body, "Verifica nodo") {
+		t.Fatal("la password valida deve superare la conferma prima della verifica del nodo")
+	}
 	request("central.test", "/admin/shops/node-updates", map[string]any{"password": password, "id": "second"}, 422)
 	request("central.test", "/admin/shops", nil, 200)
 	request("central.test", "/admin/shops", map[string]any{"name": "Negozio", "domain": "error.test", "email": "owner@uno.test", "password": "errata"}, 422)

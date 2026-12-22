@@ -98,6 +98,28 @@ dal centrale al secondario e poi di nuovo al centrale. La risposta 421 era
 attesa e l’header ha confermato il nodo selezionato. A fine verifica è stata
 rimossa la rotta di prova. Questo controllo riguarda il solo instradamento.
 
+## Collaudo dal pannello della 8000
+
+Con la preview firmata `0.4.0-dev.299` su entrambe le VPS, dal pannello
+**Negozi → Infrastruttura** è stato trasferito un negozio temporaneo.
+Per riprodurre la perdita della conferma è stato interrotto il solo canale
+SSH di gestione della VPS 2 dopo la ricezione della copia. La VM e Nginx
+sono rimasti accesi per controllare anche la destinazione.
+
+| Operazione | Vetrina e readiness sulla 8000 | Sonda diretta sulla VPS 2 |
+| --- | --- | --- |
+| Copia sospesa | 503 sul centrale | 503 |
+| Annulla trasferimento con SSH ancora fermo | 200 sul centrale | 503 |
+| Pulizia automatica dopo il ripristino di SSH | 200 sul centrale | 421 |
+| Nuovo trasferimento completato | 200 sulla VPS 2 | 200 |
+| Rientro completato | 200 sul centrale | 421 |
+
+Dopo la pulizia attendere anche il rinnovo dell’inventario dei nodi.
+Il dominio può ancora comparire per qualche secondo nella lista della VPS 2.
+Verificare il nodo tramite `X-RetePromo-Node` e la sonda HTTPS sulla 18443
+con la CA locale. Al termine è stato eliminato il solo negozio temporaneo
+e il suo dominio ha restituito 421 sulla 8000.
+
 ## Collaudo isolato precedente al collegamento permanente
 
 Con le preview `0.4.0-dev.297` e `0.4.0-dev.298` sono stati avviati i binari firmati sulle due
