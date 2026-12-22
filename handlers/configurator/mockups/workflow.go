@@ -96,7 +96,7 @@ type Message struct {
 	Layout                       mails.Layout
 }
 
-func (m Message) Build() mail.Message {
+func (m Message) Build(ctx context.Context) mail.Message {
 	if m.Locale == "en" {
 		return m.Layout.Action("en", "Order mockup "+m.Reference, m.Body, "View mockup", m.URL, "")
 	}

@@ -1,6 +1,10 @@
 package mails
 
-import "go.laravel.com/mail"
+import (
+	"context"
+
+	"go.laravel.com/mail"
+)
 
 type AdminPasswordReset struct {
 	Layout  Layout `json:"-"`
@@ -8,7 +12,7 @@ type AdminPasswordReset struct {
 	English bool
 }
 
-func (m AdminPasswordReset) Build() mail.Message {
+func (m AdminPasswordReset) Build(ctx context.Context) mail.Message {
 	subject := "Reimposta la password di amministrazione"
 	if m.English {
 		subject = "Reset your administrator password"

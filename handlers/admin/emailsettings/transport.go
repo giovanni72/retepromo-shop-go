@@ -169,7 +169,7 @@ func SendTest(r *web.Request) *web.Response {
 		if input.Locale == "en" {
 			layout.TestNotice = "This message contains sample data."
 		}
-		synthetic := mails.TestMessage(sample(input.Template, input.Locale, layout), input.Locale, layout.TestNotice)
+		synthetic := mails.TestMessage(sample(ctx, input.Template, input.Locale, layout), input.Locale, layout.TestNotice)
 		return checkout.QueueEmailTest(ctx, fmt.Sprintf("%d:%s", user.ID, input.Key), input.Recipient, input.Locale, revision, synthetic)
 	})
 	switch {

@@ -69,6 +69,19 @@ func TestAdminLoginValidatesInputAndLimitsRepeatedAttempts(t *testing.T) {
 	login.Post("/admin/login", invalid).AssertStatus(429)
 }
 
+func TestAdminLoginAttemptsShareOnlyTheSameIPv6Network(t *testing.T) {
+	client := tests.NewAdmin(t).FreezeSecond()
+	owner := client.Create(factories.User.State(factories.Admin))
+	const path = "/admin/login"
+	for range 5 {
+		client.WithIP("2001:db8:1:2::1").PostJSON(path, map[string]string{"email": owner.Email, "password": "wrong"}).AssertUnprocessable()
+	}
+	valid := map[string]string{"email": owner.Email, "password": "password"}
+	client.WithIP("2001:db8:1:2::2").PostJSON(path, valid).AssertUnprocessable().AssertGuest().
+		AssertJSONPath("errors.email.0", "Troppi tentativi di accesso. Riprova tra 12 secondi.")
+	client.WithIP("2001:db8:1:3::1").Post(path, credentials(owner.Email, "password")).AssertAuthenticated()
+}
+
 func TestLoginAttemptsAreSeparateByEmailAndResetAfterSignIn(t *testing.T) {
 	client := tests.NewAdmin(t, laraveltest.Env(map[string]string{"CACHE_STORE": "database"})).FreezeSecond()
 	owner := client.Create(factories.User.State(factories.Admin))

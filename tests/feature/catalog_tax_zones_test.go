@@ -133,7 +133,7 @@ func TestTaxZonesApplyToCheckoutAndPreserveOrderSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := emails.Sent[mails.OrderReceipt]()
-	if len(sent) != 1 || !strings.Contains(sent[0].Mailable.Build().Text, "28,60 USD") {
+	if len(sent) != 1 || !strings.Contains(sent[0].Mailable.Build(shop.Context()).Text, "28,60 USD") {
 		t.Fatal("il riepilogo deve mantenere la valuta dell’ordine")
 	}
 	shop.Get(pdp+"?country=DE").AssertProp("product.totals.tax", 440)

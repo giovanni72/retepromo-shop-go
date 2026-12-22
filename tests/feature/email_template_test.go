@@ -85,7 +85,7 @@ func TestEmailTemplatePreviewAndPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg := (mails.CustomerPasswordReset{URL: "https://example.test/demo", English: true, Layout: layout}).Build()
+	msg := (mails.CustomerPasswordReset{URL: "https://example.test/demo", English: true, Layout: layout}).Build(admin.Context())
 	if len(msg.Inline) != 2 || !strings.Contains(msg.HTML, "cid:logo") || !strings.Contains(msg.Text, "alfa@example.test") {
 		t.Fatal("logo o assistenza mancanti")
 	}
@@ -197,9 +197,9 @@ func TestEmailIllustrationStyles(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, kind := range []string{"reset", "receipt"} {
-			msg := (mails.CustomerPasswordReset{Layout: layout}).Build()
+			msg := (mails.CustomerPasswordReset{Layout: layout}).Build(admin.Context())
 			if kind == "receipt" {
-				msg = (mails.OrderReceipt{Layout: layout}).Build()
+				msg = (mails.OrderReceipt{Layout: layout}).Build(admin.Context())
 			}
 			art, ok := msg.Inline["illustration"]
 			if !ok {
@@ -239,7 +239,7 @@ func TestEmailLogoUsesOriginalForHighDensityDisplays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg := (mails.OrderReceipt{Layout: layout}).Build()
+	msg := (mails.OrderReceipt{Layout: layout}).Build(admin.Context())
 	data, err := msg.Inline["logo"].Read(admin.Context())
 	if err != nil {
 		t.Fatal(err)

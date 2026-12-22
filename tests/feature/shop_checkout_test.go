@@ -242,7 +242,7 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 	if len(sent) != 1 || sent[0].Mailable.OrderID != secondID || !sent[0].Email.HasTo(customer.Email) {
 		t.Fatal("atteso il riepilogo del solo ordine ancora da pagare")
 	}
-	body := sent[0].Mailable.Build().Text
+	body := sent[0].Mailable.Build(shop.Context()).Text
 	reference := orderReference(t, shop, secondID)
 	if !strings.Contains(body, "IBAN: DE89370400440532013000") || !strings.Contains(body, "BIC/SWIFT: COBADEFFXXX") ||
 		!strings.Contains(body, "Causale: Ordine "+reference) || !strings.Contains(sent[0].Mailable.CustomerAreaURL, "/account/orders/"+reference) {
@@ -274,7 +274,7 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent = emails.Sent[mails.OrderReceipt]()
-	if len(sent) != 2 || !sent[1].Mailable.Paid || strings.Contains(sent[1].Mailable.Build().Text, "IBAN") {
+	if len(sent) != 2 || !sent[1].Mailable.Paid || strings.Contains(sent[1].Mailable.Build(shop.Context()).Text, "IBAN") {
 		t.Fatal("atteso il riepilogo aggiornato con la conferma del pagamento")
 	}
 	admin.Get(adminOrder).AssertProp("receiptStatus", "Inviato")

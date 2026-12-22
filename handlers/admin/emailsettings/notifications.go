@@ -176,25 +176,25 @@ func Retry(r *web.Request) *web.Response {
 //go:embed shirt.png
 var shirt []byte
 
-func sample(kind, locale string, layout mails.Layout) mail.Message {
+func sample(ctx context.Context, kind, locale string, layout mails.Layout) mail.Message {
 	const link = "https://example.test/demo"
 	en := locale == "en"
 	switch kind {
 	case "verification":
-		return (mails.CustomerVerification{Layout: layout, URL: link, English: en}).Build()
+		return (mails.CustomerVerification{Layout: layout, URL: link, English: en}).Build(ctx)
 	case "activation":
-		return (mails.CustomerActivation{Layout: layout, URL: link, Locale: locale}).Build()
+		return (mails.CustomerActivation{Layout: layout, URL: link, Locale: locale}).Build(ctx)
 	case "reset":
-		return (mails.CustomerPasswordReset{Layout: layout, URL: link, English: en}).Build()
+		return (mails.CustomerPasswordReset{Layout: layout, URL: link, English: en}).Build(ctx)
 	case "admin_reset":
-		return (mails.AdminPasswordReset{Layout: layout, URL: link, English: en}).Build()
+		return (mails.AdminPasswordReset{Layout: layout, URL: link, English: en}).Build(ctx)
 	case "mockup":
 		if en {
 			return layout.Action(locale, "Order mockup ORD-2026-1001", "Review the print files within 7 days.", "View mockup", link, "")
 		}
 		return layout.Action(locale, "Mockup ordine ORD-2026-1001", "Scarica e controlla i file del mockup entro 7 giorni.", "Apri il mockup", link, "")
 	case "store_activation", "store_handover":
-		return (mails.ShopInvitation{Layout: layout, Name: "Forma", URL: link, Locale: locale, Handover: kind == "store_handover"}).Build()
+		return (mails.ShopInvitation{Layout: layout, Name: "Forma", URL: link, Locale: locale, Handover: kind == "store_handover"}).Build(ctx)
 	}
 	layout.Products = map[string][]byte{"shirt": shirt}
 	summary := mails.OrderMailSummary{Items: []mails.OrderReceiptItem{{Image: "shirt", Name: "T-shirt demo", Quantity: 2, GrossCents: 3200}},
@@ -209,13 +209,13 @@ func sample(kind, locale string, layout mails.Layout) mail.Message {
 			summary.Greeting = "Hi Alex,"
 		}
 		return (mails.OrderReceipt{Layout: layout, CustomerAreaURL: link, OrderID: 1001, OrderReference: "ORD-2026-1001", Locale: locale, Updated: kind == "receipt_updated",
-			Paid: kind == "receipt_paid" || kind == mails.Payment, ManualPayment: kind == mails.Payment, OrderMailSummary: summary}).Build()
+			Paid: kind == "receipt_paid" || kind == mails.Payment, ManualPayment: kind == mails.Payment, OrderMailSummary: summary}).Build(ctx)
 	case checkout.StatusCancelled, checkout.StatusRefunded:
 		return (mails.OrderOutcome{Layout: layout, CustomerAreaURL: link, OrderID: 1001, OrderReference: "ORD-2026-1001", Locale: locale, Refunded: kind == checkout.StatusRefunded,
-			GrossCents: summary.GrossCents, Currency: summary.Currency, Summary: &summary}).Build()
+			GrossCents: summary.GrossCents, Currency: summary.Currency, Summary: &summary}).Build(ctx)
 	default:
 		return (mails.OrderNotice{Layout: layout, DetailURL: link, OrderID: 1001, OrderReference: "ORD-2026-1001", Kind: kind, Locale: locale, CustomerName: "Alex Demo",
 			TrackingCode: "DEMO123", TrackingCarrier: "Corriere demo", TrackingURL: "https://example.test/DEMO123",
-			GrossCents: summary.GrossCents, Currency: summary.Currency, Summary: &summary}).Build()
+			GrossCents: summary.GrossCents, Currency: summary.Currency, Summary: &summary}).Build(ctx)
 	}
 }

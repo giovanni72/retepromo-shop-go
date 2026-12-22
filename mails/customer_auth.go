@@ -1,6 +1,10 @@
 package mails
 
-import "go.laravel.com/mail"
+import (
+	"context"
+
+	"go.laravel.com/mail"
+)
 
 type CustomerVerification struct {
 	Layout  Layout `json:"-"`
@@ -8,7 +12,7 @@ type CustomerVerification struct {
 	English bool
 }
 
-func (m CustomerVerification) Build() mail.Message {
+func (m CustomerVerification) Build(ctx context.Context) mail.Message {
 	subject := "Conferma il tuo indirizzo email"
 	if m.English {
 		subject = "Verify your email address"
@@ -27,7 +31,7 @@ type CustomerPasswordReset struct {
 	English bool
 }
 
-func (m CustomerPasswordReset) Build() mail.Message {
+func (m CustomerPasswordReset) Build(ctx context.Context) mail.Message {
 	subject := "Reimposta la password del tuo account"
 	if m.English {
 		subject = "Reset your account password"

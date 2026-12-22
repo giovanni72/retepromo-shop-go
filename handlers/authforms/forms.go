@@ -32,7 +32,7 @@ func (f *Login) Rules(r *web.Request) (validation.Rules, error) {
 }
 
 func (f Login) attemptKey(r *web.Request) string {
-	return "login:" + strings.ToLower(str.ASCII(strings.TrimSpace(f.Email))) + "|" + r.IP()
+	return "login:" + strings.ToLower(str.ASCII(strings.TrimSpace(f.Email))) + "|" + r.IPNetwork()
 }
 
 func (f Login) CountAttempt(r *web.Request) error {

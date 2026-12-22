@@ -11,7 +11,7 @@ type ShopInvitation struct {
 	Handover          bool
 }
 
-func (m ShopInvitation) Build() mail.Message {
+func (m ShopInvitation) Build(ctx context.Context) mail.Message {
 	subject, intro, button := "Il tuo negozio è pronto per essere configurato!", "Abbiamo creato il negozio "+m.Name+". Scegli le credenziali e completa la configurazione iniziale.", "Configura il tuo negozio"
 	extra := "Il link è personale, monouso e valido per 24 ore. Se è scaduto, chiedi un nuovo invito."
 	if m.Handover {

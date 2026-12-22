@@ -1,6 +1,7 @@
 package mails
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -39,7 +40,7 @@ type OrderNotice struct {
 	Delivered           bool              `json:",omitempty"`
 }
 
-func (m OrderNotice) Build() mail.Message {
+func (m OrderNotice) Build(ctx context.Context) mail.Message {
 	if m.Kind == StatusChange {
 		if !m.ShowSummary {
 			m.Summary = nil

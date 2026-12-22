@@ -156,7 +156,7 @@ func renderPreview(ctx context.Context, s mails.TemplateSettings, kind, locale s
 	if err != nil {
 		return nil, err
 	}
-	msg := sample(kind, locale, layout)
+	msg := sample(ctx, kind, locale, layout)
 	for id, file := range msg.Inline {
 		data, err := file.Read(ctx)
 		if err != nil {

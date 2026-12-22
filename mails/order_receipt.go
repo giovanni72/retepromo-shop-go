@@ -1,6 +1,7 @@
 package mails
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -23,7 +24,7 @@ type OrderReceipt struct {
 	CustomerAreaURL     string
 }
 
-func (m OrderReceipt) Build() mail.Message {
+func (m OrderReceipt) Build(ctx context.Context) mail.Message {
 	var body strings.Builder
 	title := localized(m.Locale, "Ordine ricevuto!", "Order received!")
 	subject := localized(m.Locale, "Riepilogo ordine %s", "Order %s summary")

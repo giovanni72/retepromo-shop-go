@@ -1,6 +1,7 @@
 package mails
 
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/mail"
@@ -19,7 +20,7 @@ type OrderOutcome struct {
 	ShipmentRecorded bool              `json:",omitempty"`
 }
 
-func (m OrderOutcome) Build() mail.Message {
+func (m OrderOutcome) Build(ctx context.Context) mail.Message {
 	title := localized(m.Locale, "Ordine annullato", "Order cancelled")
 	subject := fmt.Sprintf(localized(m.Locale, "Ordine %s annullato", "Order %s cancelled"), orderNumber(m.OrderID, m.OrderReference))
 	body := fmt.Sprintf(localized(m.Locale, "Ti confermiamo l’annullamento del tuo ordine %s.", "Your order %s was cancelled."), orderNumber(m.OrderID, m.OrderReference))

@@ -117,7 +117,7 @@ func TestSMTPConnectionAndTestMailReachALocalRelay(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		message := (mails.ShopInvitation{Layout: layout, Name: "Forma", URL: link, Locale: "it", Handover: path == "/admin/reset"}).Build()
+		message := (mails.ShopInvitation{Layout: layout, Name: "Forma", URL: link, Locale: "it", Handover: path == "/admin/reset"}).Build(admin.Context())
 		if !strings.Contains(message.HTML, link) || !strings.Contains(message.Text, link) || !strings.Contains(message.Text, "24 ore") {
 			t.Fatal("link o durata invito assenti")
 		}
