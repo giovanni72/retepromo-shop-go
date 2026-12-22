@@ -32,6 +32,11 @@ try {
         },
     };
 
+    const translations = new Set();
+    context.on('request', (request) => {
+        const match = request.url().match(/guides\.(en|de|es|fr)-/);
+        if (match) translations.add(match[1]);
+    });
     await context.route('**/*', (route) => {
         const url = new URL(route.request().url());
         if (url.origin !== 'https://shop.test') return route.abort();
@@ -40,7 +45,12 @@ try {
         if (url.pathname === '/admin/shops/guide')
             return route.fulfill({
                 contentType: 'text/html',
-                body: html({ component: 'Admin/ShopGuide', url: url.pathname, version: 'test', props: { errors: {} } }),
+                body: html({
+                    component: 'Admin/ShopGuide',
+                    url: url.pathname,
+                    version: 'test',
+                    props: { errors: {}, adminLocale: url.searchParams.get('lang') ?? 'it' },
+                }),
             });
         return route.abort();
     });
@@ -77,6 +87,11 @@ try {
         await guide.reload();
         await guide.locator('#steps-server').waitFor();
     }
+    assert.equal(translations.size, 0);
+    await guide.goto('https://shop.test/admin/shops/guide?lang=fr');
+    await guide.getByRole('link', { name: 'Créer une boutique' }).click();
+    await guide.locator('#steps-creazione').waitFor();
+    assert.deepEqual([...translations], ['fr']);
     assert.deepEqual(errors, []);
 } finally {
     await browser.close();

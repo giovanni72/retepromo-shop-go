@@ -1,12 +1,11 @@
 import { usePage } from '@inertiajs/vue3';
-import translations from './guides.json';
+import { guides } from './guideCatalog';
 
 export function useGuideLanguage() {
     const page = usePage();
-    const dictionaries: Record<string, Record<string, string>> = translations;
     function localize<T>(source: T): T {
         const code = page.props.adminLocale ?? 'it';
-        const lines = dictionaries[code] ?? (page.props.languageFallback === 'en' ? dictionaries.en : undefined);
+        const lines = guides[code] ?? (page.props.languageFallback === 'en' ? guides.en : undefined);
         if (!lines) return source;
         function visit(value: unknown): unknown {
             if (typeof value === 'string') return Object.hasOwn(lines!, value) ? lines![value] : value;

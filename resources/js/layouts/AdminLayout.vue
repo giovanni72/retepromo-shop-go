@@ -12,10 +12,8 @@ import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import messagesIT from '../../translations/ui/adminPanel.json';
 
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, onMounted, useTemplateRef, watch, watchEffect } from 'vue';
+import { defineAsyncComponent, computed, nextTick, onMounted, useTemplateRef, watch, watchEffect } from 'vue';
 
-import FirstStepGuide from '../components/admin/FirstStepGuide.vue';
-import ShopWelcome from '../components/admin/ShopWelcome.vue';
 import AppLogo from '../components/AppLogo.vue';
 import AuthForm from '../components/AuthForm.vue';
 import AdminNavItems from '../components/admin/AdminNavItems.vue';
@@ -26,6 +24,9 @@ import { useAdminLanguage } from '../composables/adminLanguage';
 import { useAdminPermissions } from '../composables/adminPermissions';
 import { koalaImportRoutes } from '../types/catalog-import';
 import { activeNavItem, type NavGroup, type NavItem } from '../types/navigation';
+
+const FirstStepGuide = defineAsyncComponent(() => import('../components/admin/FirstStepGuide.vue'));
+const ShopWelcome = defineAsyncComponent(() => import('../components/admin/ShopWelcome.vue'));
 
 const tr = useInterfaceLanguage(messagesIT);
 type AdminNavLink = NavItem & { localOnly?: boolean; permission?: string[]; owner?: boolean };

@@ -28,7 +28,12 @@ const images = readdirSync(new URL('./ui/print-positions/', import.meta.url)).fi
 export default defineConfig(({ mode }) => ({
     root: fileURLToPath(new URL('.', import.meta.url)),
     publicDir: false,
-    resolve: { alias: { '@': fileURLToPath(new URL('../../resources/js', import.meta.url)) } },
+    resolve: {
+        alias: {
+            './guideCatalog': fileURLToPath(new URL('./ui/guideCatalog.ts', import.meta.url)),
+            '@': fileURLToPath(new URL('../../resources/js', import.meta.url)),
+        },
+    },
     plugins: pilot
         ? []
         : [

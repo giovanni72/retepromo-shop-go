@@ -25,3 +25,9 @@ La build SSR standard produce `bootstrap/ssr/app.js` come coordinatore Node e `a
 Il coordinatore riceve shutdown dal worker, gestisce SIGINT e SIGTERM e sostituisce i worker terminati accidentalmente. Al quarto guasto entro 30 secondi termina con errore per restituire il controllo al gestore del servizio. Il rollback seleziona la release firmata precedente completa di launcher e asset.
 
 Audit con 65 test Node, inclusi ripristino, spegnimento e arresto per errori ripetuti, tipi, lint e build SSR. Sulla VM la copia isolata ha avviato due worker, servito 144 rendering IT/EN e misurato 108,19 MiB PSS iniziali.
+
+## Fase 29 — Layout e guide
+
+Il resolver Inertia prepara il layout amministrativo solo nelle sue pagine. Attende il modulo prima del montaggio per conservare la sequenza di inizializzazione della navigazione. I componenti di benvenuto e dei primi passi sono asincroni. Dashboard, guida e pagine con onboarding caricano il dizionario della lingua richiesta prima del rendering. Le quattro raccolte `guides.<lingua>.json` conservano integralmente i dati della raccolta originale. Nel modulo amministrativo autonomo del configuratore rimangono disponibili insieme anche senza navigazione Inertia.
+
+Audit con tipi, 65 test Node, build SSR e configuratore, confronto dei JSON, Chrome desktop e mobile. Il test di navigazione ha intercettato una modifica inattesa dell’URL del centrale in presenza di un layout asincrono. Risolto anticipando il caricamento nel resolver. Controllato che la guida italiana non scarichi traduzioni extra e quella francese carichi solo il francese. Il file di ingresso del renderer è sceso da 591 a 190 kB prima della compressione.
