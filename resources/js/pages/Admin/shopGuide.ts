@@ -235,9 +235,29 @@ export const chapters: Chapter[] = [
                 title: 'Trasferire un negozio su un altro VPS',
                 steps: [
                     'Apri il negozio e premi Trasferisci nella riga Nodo, oppure Prepara trasferimento dalla redistribuzione suggerita. La proposta considera svuotamento, avvisi e bilanciamento. Controlla la destinazione prima di confermare.',
-                    'Concorda un fermo, salva una copia indipendente e controlla pagamenti, importazioni e code. Verifica release, moduli, TLS e spazio su origine, coordinatore e destinazione. La stima esclude archivio condiviso e file temporanei.',
+                    'Concorda un fermo, salva una copia indipendente e controlla pagamenti, importazioni e code. Centrale, origine e destinazione devono avere la stessa release. Verifica moduli, TLS e spazio su tutti e tre. La stima esclude archivio condiviso e file temporanei.',
                     'Scegli il VPS di arrivo e conferma con la password del proprietario. Segui fase, durata e dimensioni. Il trasferimento continua anche se chiudi il browser. Evita aggiornamenti durante la copia.',
-                    'Il gateway cambia prima dell’apertura della destinazione. Verifica assegnazione, generazione, ordini, immagini, pannello e vetrina. Aggiorna le sonde dirette. L’origine resta disattivata.',
+                    'Il gateway cambia prima dell’apertura della destinazione. Controlla assegnazione, generazione, ordini, immagini, pannello e vetrina. Aggiorna le sonde dirette. L’origine resta disattivata.',
+                ],
+            },
+            {
+                id: 'annullamento',
+                title: 'Annullare un trasferimento con destinazione irraggiungibile',
+                steps: [
+                    'In Infrastruttura apri Nodi e trasferimenti. Se la copia si è fermata, premi Aggiorna e individua il dominio con stato Sospeso.',
+                    'Per tornare a vendere sul nodo di origine scegli Annulla trasferimento e conferma con la password del proprietario. Se la copia è iniziata, il centrale blocca il passaggio definitivo e riapre l’origine anche quando la destinazione è offline.',
+                    'Controlla la vetrina e l’accesso al pannello. Se leggi Pulizia della destinazione in attesa, il negozio è già stato riattivato. Ripristina il collegamento al nodo e cerca Copia provvisoria rimossa nello storico. Il centrale riprova automaticamente anche dopo un riavvio.',
+                    'Se l’annullamento resta sospeso, verifica origine e gateway e scegli Riprendi annullamento. Se l’origine è già esclusa definitivamente, usa Riprendi per completare il passaggio.',
+                ],
+                note: 'Lascia la copia provvisoria inattiva. Attivarla manualmente può dividere i nuovi ordini tra due database.',
+            },
+            {
+                id: 'assegnazione-dominio',
+                title: 'Liberare un dominio rimasto occupato o ripristinare la rotta',
+                steps: [
+                    'Dopo un errore di creazione o eliminazione, apri Infrastruttura e scegli Verifica assegnazione. Inserisci il dominio senza protocollo o porta e conferma con la password del proprietario.',
+                    'Se il negozio è attivo sul nodo assegnato, il centrale ripristina la rotta. Se tutti i nodi confermano che il negozio è assente, libera la prenotazione e la rotta corrispondente.',
+                    'Per i vecchi negozi senza prenotazione il centrale può rimuovere soltanto la rotta residua verso il nodo locale. Se un nodo è irraggiungibile o un trasferimento è ancora aperto, risolvi prima il problema e ripeti la verifica.',
                 ],
             },
             {
@@ -306,6 +326,18 @@ export const chapters: Chapter[] = [
                     'Conserva il nome dell’archivio. Se la rimozione resta in sospeso apri il negozio, scegli Completa eliminazione e verifica quale copia è stata già prodotta.',
                 ],
                 note: 'La rimozione cancella database e file privati. Le immagini condivise restano nel catalogo.',
+            },
+            {
+                id: 'archivi-trasferimento',
+                title: 'Controllare la pulizia degli archivi temporanei di trasferimento',
+                steps: [
+                    'Il nodo elimina gli archivi di trasporto dopo l’uso. Per le vecchie copie in deleted-backups controlla il log del servizio web all’avvio e ogni 24 ore.',
+                    'La soglia predefinita è di 30 giorni dalla fine dell’operazione. Per cambiarla imposta SHOPS_TRANSFER_RETENTION_DAYS sul singolo nodo e riavvia il servizio. Scegli da 7 a 3650 giorni oppure 0 per disattivare la pulizia automatica delle vecchie copie.',
+                    'Per vedere i candidati esegui il primo comando sul nodo con il suo ambiente privato. Adatta i giorni alla soglia scelta. Usa il secondo comando soltanto per eliminare definitivamente un archivio verificato.',
+                ],
+                example:
+                    'shop-retention --transfers --days 30\nshop-retention --transfers --days 30 --purge NOME_ESATTO',
+                note: 'La pulizia esclude i backup volontari e le copie sigillate del negozio di origine. Queste ultime si gestiscono da Copie archiviate.',
             },
             {
                 id: 'archivi',

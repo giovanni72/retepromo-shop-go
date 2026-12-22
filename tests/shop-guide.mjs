@@ -54,6 +54,17 @@ try {
     assert.equal(await guide.evaluate(() => window.opener === null), true);
     for (const width of [375, 1440]) {
         await guide.setViewportSize({ width, height: 900 });
+        for (const [text, id] of [
+            ['Riprendi annullamento', 'annullamento'],
+            ['Verifica assegnazione', 'assegnazione-dominio'],
+            ['SHOPS_TRANSFER_RETENTION_DAYS', 'archivi-trasferimento'],
+        ]) {
+            await guide.getByRole('searchbox').fill(text);
+            const topic = guide.locator('#' + id);
+            await topic.getByRole('button').click();
+            await topic.getByText(text, { exact: false }).first().waitFor();
+            await topic.getByRole('button').click();
+        }
         await guide.getByRole('searchbox').fill('shops_node_aliases');
         assert.equal(await guide.locator('article').count(), 1);
         await guide.getByRole('link', { name: 'Creare un negozio' }).click();

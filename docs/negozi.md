@@ -257,14 +257,16 @@ Catalogo centrale. Le pagine e le azioni Koala restituiscono 404 nei negozi.
 L’inventario moduli centrale resta accessibile per l’attivazione.
 
 Ogni negozio utilizza credenziali Stripe e PayPal proprie.
-Senza un profilo SSR i nuovi negozi usano il rendering nel browser. Su [Ubuntu OrbStack](negozio-orbstack.md) il profilo `*` abilita SSR fin dal primo avvio. Il trasporto mail iniziale scrive sul log.
+Senza un profilo SSR i nuovi negozi usano il rendering nel browser. Nella [preview OrbStack](negozio-orbstack.md) controlla `INERTIA_SSR` e i profili dei negozi prima di interrogare il servizio SSR. Il trasporto mail iniziale scrive sul log.
 La scheda del negozio verifica la configurazione SMTP. Per provare l’invio
 apri le impostazioni email del negozio dal link e avvia il test manuale.
 Prima dell’uso pubblico verifica SMTP, pagamenti, imposte e spedizioni
 per ogni singolo negozio. Pianifica separatamente backup di database,
 ruoli, registro, chiavi e media. Per un cluster dedicato è disponibile il [ripristino a freddo del nodo](rete-operativa.md#backup-coordinato-a-freddo).
 In caso di interruzione forzata durante la creazione verifica eventuali
-risorse non registrate prima di riprovare.
+risorse non registrate prima di riprovare. In modalità multi-VPS, se un dominio
+resta occupato dopo una creazione o un’eliminazione, usa
+[Verifica assegnazione](rete-operativa.md#verifica-assegnazione) in **Infrastruttura**.
 
 ## Gestione di un negozio esistente
 
@@ -773,3 +775,9 @@ Per aggiungere nodi e distribuire i negozi, consulta le
 [operazioni dal centrale](rete-operativa.md#operazioni-dal-centrale).
 Il trasferimento impone un fermo completo anche a pannello, worker e webhook.
 La manutenzione ordinaria della sola vetrina non offre questo blocco.
+Se la destinazione diventa irraggiungibile durante la copia, usa
+[Annulla trasferimento](rete-operativa.md#trasferimento-e-annullamento) prima
+dell’esclusione definitiva. Controlla la disponibilità dell’origine anche se la
+pulizia remota è in attesa. Dopo l’esclusione definitiva completa il passaggio
+con **Riprendi**. Per le istruzioni nel pannello apri **Negozi → Guida SaaS**
+e cerca “Riprendi annullamento”.

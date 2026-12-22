@@ -2,7 +2,19 @@
 
 ## Ingressi RetePromo sul centrale
 
-La VM attuale è `vps-node-1-centrale`. Nei comandi storici per il centrale sostituire `ubuntu` con questo nome.
+La preview Go usa due VM OrbStack. La VM `ubuntu` ospita il progetto Rust.
+I riferimenti a `ubuntu` e `rp-node2` nelle cronache precedenti sono storici.
+
+| VM | Ingresso locale | Processo Go su loopback | Ruolo |
+| --- | --- | --- | --- |
+| `vps-node-1-centrale` | HTTP 8000 e TLS 18443 | 18081 | Centrale, negozi locali e gateway |
+| `vps-node-2` | HTTP 8002 per le verifiche locali | 18082 | Nodo secondario e agente |
+
+Le due VM usano la stessa release firmata e registri PostgreSQL distinti.
+Le URL dei negozi conservano la porta 8000 anche quando cambia il nodo.
+Il secondo nodo non eredita automaticamente i moduli del centrale. Verifica
+la compatibilità prima di spostare negozi che richiedono moduli opzionali.
+
 Con `SHOPS_ENABLED=true` e `APP_URL=http://localhost:8000`, [localhost](http://localhost:8000/) e [RetePromo](http://retepromo.localhost:8000/) mostrano la landing commerciale.
 Il [pannello](http://admin.retepromo.localhost:8000/admin) usa un host dedicato. Il vecchio /admin reindirizza al nuovo indirizzo e può richiedere un nuovo login.
 Il catalogo su catalogo.retepromo.localhost:8000 è riservato. Le sonde /health/live e /health/ready restano disponibili.
@@ -39,6 +51,80 @@ Per identificare ciò che la porta 8000 sta servendo, leggi la release dei
 processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac).
 Lo stato può cambiare dopo ogni attivazione. Confronta il binario in
 esecuzione con il manifesto della release.
+
+## Collegamento permanente e gateway TLS
+
+Il 22 dicembre 2026 la preview `0.4.0-dev.298` è stata collegata in modo
+permanente. Su entrambe le VM il servizio utente `rp-shop-edge.service`
+esegue Nginx con configurazione privata in `~/.local/share/rp-shop/edge`.
+Il servizio web legge sul centrale anche `edge/gateway.env` tramite
+`rp-shop-web.service.d/gateway.conf`. Mantieni questo file durante gli aggiornamenti.
+
+- Il centrale usa l’alias SSH `vps-node-2`. La chiave dedicata consente solo il
+  comando `shop-node` sul socket locale del secondo nodo. Il servizio di sistema
+  `rp-shop-sshd.service` sul nodo 2 accetta la chiave dal solo IP del centrale
+  sulla porta privata 22297. Non serve una shell remota.
+- Il pannello locale resta su `http://admin.retepromo.localhost:8000/admin/shops`.
+  La porta 8000 verifica il dominio e inoltra la richiesta via TLS al gateway
+  stream su 18443. I listener privati dei nodi su 18444 accettano il protocollo
+  PROXY dal centrale e confrontano Host e SNI. L’header di risposta
+  `X-RetePromo-Node` identifica il server che ha risposto.
+- `edge/nodes.conf` è la mappa controllata dall’applicazione. Lo script
+  `edge/reload` genera `allowed.conf`, verifica la sintassi Nginx e chiede
+  il reload. Il suffisso SNI interno `.gw.localhost` permette di verificare i
+  certificati per i sottodomini di laboratorio. Il gateway lo elimina prima
+  della ricerca nella mappa. I domini sconosciuti sulla 8000 ricevono 421.
+- Gli indirizzi privati osservati sono `192.168.139.238` sul centrale e
+  `192.168.139.231` sul secondario. Se cambiano, riallinea listener, ACL,
+  alias SSH, host verificato, mappa, script di reload e indirizzi in
+  `gateway.env` prima di riattivare le operazioni.
+- La CA è privata della preview. I certificati dei nodi scadono il
+  22 dicembre 2027. Rinnovali su entrambe le VM prima della scadenza.
+  La fiducia è configurata per i servizi locali, senza installare la CA sul Mac.
+  Per domini diversi da quelli di laboratorio occorrono certificati, DNS
+  e regole di ingresso appropriati. Non pubblicare chiavi o file di ambiente.
+
+Per verificare TLS e il collegamento dal Mac usa i comandi seguenti.
+
+```sh
+orb -m vps-node-1-centrale bash -ec 'cd ~/.local/share/rp-shop/edge && nginx -t -p "$PWD/" -c nginx.conf'
+orb -m vps-node-1-centrale curl --cacert /home/giovanni/.local/share/rp-shop/edge/tls/ca.pem --resolve admin.retepromo.localhost:18443:127.0.0.1 https://admin.retepromo.localhost:18443/health/ready
+orb -m vps-node-2 systemctl is-active rp-shop-sshd
+curl -fsS -D - -o /dev/null http://localhost:8000/health/ready
+```
+
+Durante la verifica del gateway il dominio di prova senza negozio è passato
+dal centrale al secondario e poi di nuovo al centrale. La risposta 421 era
+attesa e l’header ha confermato il nodo selezionato. A fine verifica è stata
+rimossa la rotta di prova. Questo controllo riguarda il solo instradamento.
+
+## Collaudo isolato precedente al collegamento permanente
+
+Con le preview `0.4.0-dev.297` e `0.4.0-dev.298` sono stati avviati i binari firmati sulle due
+VM con registri e database PostgreSQL temporanei. Il coordinatore di prova
+ha eseguito il flusso di trasferimento dell’applicazione tramite socket locale
+e SSH tra le VM. La mappa dei nodi era in memoria. Le verifiche HTTP hanno
+interrogato direttamente i servizi con lo stesso dominio di prova. Il test
+non ha modificato il gateway della 8000 né verificato Nginx e TLS pubblici.
+Sulla 298 la vetrina e la sonda `/health/ready` hanno dato gli stessi esiti
+dopo l’annullamento, la pulizia e ciascun passaggio. Per isolare il guasto
+è stato chiuso il listener SSH di prova dopo la ricezione della copia e prima
+della risposta. Il nodo è rimasto acceso per verificare la copia inattiva.
+
+| Fase | Nodo 1 | Nodo 2 |
+| --- | --- | --- |
+| Copia ricevuta, canale SSH interrotto prima della conferma | 503 | Copia inattiva |
+| Annullamento con SSH ancora interrotto | 200 | 503 |
+| Pulizia automatica dopo la riconnessione | 200 | 421 |
+| Trasferimento completato verso il secondo nodo | 421 | 200 |
+| Trasferimento di rientro e controllo del file multimediale | 200 | 421 |
+
+Il codice 421 indica che quel nodo non gestisce più il dominio. Il codice 503
+indica che la copia è presente ma indisponibile. La rimozione della copia
+provvisoria è stata confermata dopo circa 90 secondi. Il tempo osservato
+dipende dal ciclo di controllo e dalla raggiungibilità del nodo.
+Nella guida SaaS del centrale cerca **Riprendi annullamento** per la procedura
+operativa e **Verifica assegnazione** per i domini rimasti occupati.
 
 ## Preview 221 e partenza da una VPS
 
@@ -162,7 +248,7 @@ Per disattivare SSR su un solo dominio imposta `"ssr":false`.
 Per leggere le metriche degli ultimi 5 minuti
 
 ```sh
-orb -m ubuntu journalctl --user -u rp-shop-web -g 'SaaS (traffic|database pools)' --since '5 min ago' --no-pager
+orb -m vps-node-1-centrale journalctl --user -u rp-shop-web -g 'SaaS (traffic|database pools)' --since '5 min ago' --no-pager
 ```
 
 ### Verifica SaaS isolata del 15 dicembre 2026
@@ -262,13 +348,14 @@ descrivono la configurazione dei singoli moduli.
 
 ```sh
 orb list
-orb -m ubuntu curl -fsS http://127.0.0.1:13714/health
 curl -fsS http://localhost:8000/health/ready
-orb -m ubuntu bash -ec '~/.local/share/rp-shop/bin/orbstack-retention'
-orb -m ubuntu systemctl --user list-units --all 'rp-shop-*'
-orb -m ubuntu bash -lc 'cd ~/.local/share/rp-shop && bin/shop-release deployment-status --root "$PWD/control"'
-orb -m ubuntu bash -ec 'pid=$(systemctl --user show -p MainPID --value rp-shop-web.service); readlink /proc/$pid/exe; sha256sum /proc/$pid/exe'
-orb -m ubuntu journalctl --user -u rp-shop-web.service -g "Controllo database negozi" -n 1 --no-pager
+orb -m vps-node-2 curl -fsS -H 'Host: localhost:8002' http://127.0.0.1:8002/health/ready
+for vm in vps-node-1-centrale vps-node-2; do
+  orb -m "$vm" systemctl --user is-active rp-shop-web rp-shop-queue rp-shop-schedule rp-shop-edge
+  orb -m "$vm" bash -ec 'cd ~/.local/share/rp-shop && bin/shop-release deployment-status --root "$PWD/control"'
+  orb -m "$vm" bash -ec 'pid=$(systemctl --user show -p MainPID --value rp-shop-web.service); readlink /proc/$pid/exe; sha256sum /proc/$pid/exe'
+  orb -m "$vm" journalctl --user -u rp-shop-web.service -g "Controllo database negozi" -n 1 --no-pager
+done
 ```
 
 Ripeti le sonde per il centrale e per i domini effettivamente registrati.
@@ -276,12 +363,12 @@ Il risultato atteso è `ready`. Verifica che `active.version` indichi
 la release attesa e che `fenced` sia `false`. Confronta il percorso del processo
 con `active.directory` e la sua impronta con `active.binary_sha256`. Leggi versioni
 e stato effettivo dei moduli dal pannello **Moduli**. Se la VM è spenta, esegui
-`orb start ubuntu` e ripeti i controlli. Per diagnosticare problemi del
+`orb start vps-node-1-centrale` o `orb start vps-node-2` e ripeti i controlli. Per diagnosticare problemi del
 server o delle importazioni consulta i log dei servizi interessati.
 
 ```sh
-orb -m ubuntu journalctl --user -u rp-shop-web.service -n 40 --no-pager
-orb -m ubuntu journalctl --user -u rp-shop-koala.service -u rp-shop-koala-queue.service -n 40 --no-pager
+orb -m vps-node-1-centrale journalctl --user -u rp-shop-web.service -n 40 --no-pager
+orb -m vps-node-1-centrale journalctl --user -u retepromo-module-koala-import.service -u retepromo-koala-queue.service -n 40 --no-pager
 ```
 
 ## Aggiornamenti
@@ -324,9 +411,11 @@ dei moduli attivi, che mantengono un blocco condiviso su `activation.lock`. Riav
 
 ## Rotazione automatica della preview locale
 
-Dal 17 dicembre 2026 la VM Ubuntu esegue il servizio utente
+La configurazione storica del 17 dicembre prevedeva il servizio utente
 [`rp-preview-retention.service`](../scripts/rp-preview-retention.service)
-quando parte `rp-shop-web.service`. Il [comando di rotazione](../scripts/orbstack_retention.py)
+all’avvio di `rp-shop-web.service`. Verifica che sia installato prima di usare
+i comandi di rotazione. Questa procedura riguarda solo la 8000 e va distinta
+dalla [pulizia degli archivi di trasferimento](rete-operativa.md#archivi-temporanei-dei-trasferimenti). Il [comando di rotazione](../scripts/orbstack_retention.py)
 controlla la release attiva, il processo web, il centrale e tutti i negozi registrati
 che non sono in rimozione. Il [lettore dei domini](../scripts/orbstack_domains.go)
 usa la connessione del centrale in `store.env` per leggere solo i domini da
@@ -354,7 +443,7 @@ set -eu
 work=$(mktemp -d .retention.XXXXXX)
 trap 'rm -f "$work/orbstack-domains" && rmdir "$work"' EXIT
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$work/orbstack-domains" ./scripts/orbstack_domains.go
-orb -m ubuntu bash -ec '
+orb -m vps-node-1-centrale bash -ec '
   install -m 700 "$1/orbstack-domains" ~/.local/share/rp-shop/bin/
   install -m 700 scripts/orbstack_retention.py ~/.local/share/rp-shop/bin/orbstack-retention
   install -m 644 scripts/rp-preview-retention.service ~/.config/systemd/user/
@@ -367,9 +456,9 @@ orb -m ubuntu bash -ec '
 Per simulare la rotazione, controllare il servizio e leggere gli esiti:
 
 ```sh
-orb -m ubuntu bash -ec '~/.local/share/rp-shop/bin/orbstack-retention'
-orb -m ubuntu systemctl --user is-enabled rp-preview-retention.service
-orb -m ubuntu journalctl --user -u rp-preview-retention.service -n 15 --no-pager
+orb -m vps-node-1-centrale bash -ec '~/.local/share/rp-shop/bin/orbstack-retention'
+orb -m vps-node-1-centrale systemctl --user is-enabled rp-preview-retention.service
+orb -m vps-node-1-centrale journalctl --user -u rp-preview-retention.service -n 15 --no-pager
 python3 -B scripts/test_orbstack_retention.py
 ```
 
