@@ -46,6 +46,19 @@ func Show(r *web.Request) *web.Response {
 			seoDescription = page.SEODescriptionEN
 		}
 	}
+	localized := page.Localized.V[language]
+	if localized.Name != "" {
+		name = localized.Name
+	}
+	if localized.Body != "" {
+		body, rich, bodyLocale = localized.Body, localized.Rich, language
+	}
+	if localized.SEOTitle != "" {
+		seoTitle = localized.SEOTitle
+	}
+	if localized.SEODescription != "" {
+		seoDescription = localized.SEODescription
+	}
 	if rich {
 		body, err = storecontent.RenderPageHTML(r, page.ID, bodyLocale, body)
 		if err != nil {
@@ -58,7 +71,7 @@ func Show(r *web.Request) *web.Response {
 	head.Merge(r, storefront.PageHead(r, "/pages/"+slug, storefront.Metadata{Title: seoTitle, Description: seoDescription}, 1, hasEnglish))
 	response := inertia.Render("Shop/Content/Page", inertia.Props{"slug": page.Slug, "name": name, "body": body, "rich": rich,
 		"seoTitle": seoTitle, "seoDescription": seoDescription, "language": language, "hasEnglish": hasEnglish, "publicOrigin": storefront.Origin(r)})
-	if english && language != languages.Primary && !hasEnglish {
+	if language != languages.Primary && (english && !hasEnglish || language != "it" && !english && localized.Body == "") {
 		response.WithHeader("X-Robots-Tag", storefront.NoIndex)
 	}
 	return response

@@ -6228,7 +6228,8 @@
     "resources/js/pages/Admin/Components.vue"
   ],
   "Pages": [
-    "resources/js/pages/Admin/Orders/Drafts.vue"
+    "resources/js/pages/Admin/Orders/Drafts.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Pages coupon": [
     "resources/js/pages/Admin/Coupons/Index.vue"
@@ -11165,7 +11166,6 @@
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
-    "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/types/catalog-import.ts",
     "support/catalog/catalog.go",

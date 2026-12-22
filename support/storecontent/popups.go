@@ -66,7 +66,7 @@ func PublicPopups(ctx context.Context, path, locale string, customer int64) ([]S
 	if customer != 0 {
 		q = q.WhereRaw(`(kind='fixed' OR NOT EXISTS (SELECT 1 FROM store_popup_views v WHERE v.popup_id=store_popups.id AND v.revision=store_popups.revision AND v.customer_id=?))`, customer)
 	}
-	title, body := "title", "body"
+	title, body := shoplocale.Column("store_popups", "name", "title", locale)+" AS title", shoplocale.Column("store_popups", "description", "body", locale)+" AS body"
 	if locale == "en" {
 		title = "COALESCE(NULLIF(title_en,''),title) AS title"
 		body = "COALESCE(NULLIF(body_en,''),body) AS body"

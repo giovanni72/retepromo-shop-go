@@ -1,9 +1,12 @@
 package translations
 
 import (
+	"app/support/storecontent"
 	"context"
+	"encoding/json"
 	"net/url"
 	"strconv"
+	"unicode/utf8"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -24,6 +27,10 @@ type directory struct {
 }
 
 var directories = map[string]directory{
+	"home":           {"store_identity", "heading", "id", "", adminaccess.SettingsRead, adminaccess.SettingsWrite, true},
+	"pages":          {"store_pages", "name", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
+	"banners":        {"store_home_banners", "alt", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
+	"popups":         {"store_popups", "title", "id", "", adminaccess.PagesRead, adminaccess.PagesWrite, true},
 	"categories":     {"catalog_categories", "name", "id", "", adminaccess.CategoriesRead, adminaccess.CategoriesWrite, true},
 	"brands":         {"catalog_brands", "name", "id", "", adminaccess.BrandsRead, adminaccess.BrandsWrite, true},
 	"options":        {"catalog_options", "name", "id", "", adminaccess.ProductsRead, adminaccess.ProductsWrite, false},
@@ -40,11 +47,14 @@ type EntrySelection struct {
 	Page   int    `json:"page"`
 }
 type LocalizedEntry struct {
-	ID          int64  `json:"id"`
-	Secondary   int64  `json:"secondary"`
-	Version     string `json:"version"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Rich           bool   `json:"rich"`
+	SEOTitle       string `json:"seoTitle" db:"seo_title"`
+	SEODescription string `json:"seoDescription" db:"seo_description"`
+	ID             int64  `json:"id"`
+	Secondary      int64  `json:"secondary"`
+	Version        string `json:"version"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
 }
 type entryRow struct {
 	LocalizedEntry
@@ -88,7 +98,18 @@ func (Entries) Index(r *web.Request) *web.Response {
 	if d.description {
 		original = "description"
 	}
+	switch s.Kind {
+	case "home":
+		original = "introduction"
+	case "pages", "popups":
+		original = "body"
+	case "banners":
+		original = "href"
+	}
 	q := db.Table(d.table).SelectRaw(d.id+" AS id,"+secondary+" AS secondary,xmin::text AS version,"+d.source+" AS source,"+original+" AS original,COALESCE(localized_text->?->>'name','') AS name,COALESCE(localized_text->?->>'description','') AS description", s.Locale, s.Locale)
+	if s.Kind == "pages" || s.Kind == "home" {
+		q = q.SelectRaw("COALESCE((localized_text->?->>'rich')::boolean,false) AS rich,COALESCE(localized_text->?->>'seoTitle','') AS seo_title,COALESCE(localized_text->?->>'seoDescription','') AS seo_description", s.Locale, s.Locale, s.Locale)
+	}
 	if s.Search != "" {
 		q = q.WhereRaw("strpos(lower("+d.source+"),lower(?))>0 OR "+d.id+"::text=?", s.Search, s.Search)
 	}
@@ -115,7 +136,24 @@ func (Entries) Update(r *web.Request) *web.Response {
 	if !ok || !in.EntrySelection.valid(l) || !adminaccess.Current(r).Has(d.read) || !adminaccess.Current(r).Has(d.write) {
 		return web.Abort(403)
 	}
-	if len(in.Name) > 500 || len(in.Description) > 16000 || !d.description && in.Description != "" || in.ID <= 0 || in.Version == "" {
+	maxName, maxBody := 500, 4000
+	switch in.Kind {
+	case "home":
+		maxName, maxBody = 120, 500
+	case "pages":
+		maxName, maxBody = 120, 60000
+	case "banners":
+		maxName, maxBody = 250, 2048
+		if len(in.Description) > 2048 || !storecontent.ValidBannerLink(in.Description) {
+			return web.Invalid("description", "Collegamento non valido.")
+		}
+	case "popups":
+		maxName, maxBody = 160, 5000
+	}
+	if in.Kind != "pages" && (in.Rich || in.Kind != "home" && (in.SEOTitle != "" || in.SEODescription != "")) {
+		return web.Invalid("name", "Campi non disponibili.")
+	}
+	if utf8.RuneCountInString(in.SEOTitle) > 120 || utf8.RuneCountInString(in.SEODescription) > 320 || utf8.RuneCountInString(in.Name) > maxName || utf8.RuneCountInString(in.Description) > maxBody || !d.description && in.Description != "" || in.ID <= 0 || in.Version == "" {
 		return web.Invalid("name", "Verifica il testo e la versione.")
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
@@ -131,12 +169,34 @@ func (Entries) Update(r *web.Request) *web.Response {
 			q = q.WhereEq(d.secondary, in.Secondary)
 		}
 		data := db.Values{"localized_text": db.Raw("localized_text - ?::text", in.Locale)}
-		if in.Name != "" || in.Description != "" {
-			data["localized_text"] = db.Raw("localized_text || jsonb_build_object(?::text,jsonb_build_object('name',?::text,'description',?::text))", in.Locale, in.Name, in.Description)
+		var images []storecontent.PageImage
+		if in.Kind == "pages" {
+			page := storecontent.Page{Body: in.Description, Rich: in.Rich}
+			images, err = page.PrepareBodies()
+			if err != nil {
+				return catalog.Invalid("description", "Controlla HTML e immagini.")
+			}
+			for i := range images {
+				images[i].Locale = in.Locale
+			}
+			in.Description = page.Body
+		}
+		if in.Name != "" || in.Description != "" || in.SEOTitle != "" || in.SEODescription != "" {
+			raw, err := json.Marshal(storecontent.PageText{Name: in.Name, Body: in.Description, Rich: in.Rich, SEOTitle: in.SEOTitle, SEODescription: in.SEODescription})
+			if err != nil {
+				return err
+			}
+			data["localized_text"] = db.Raw("localized_text || jsonb_build_object(?::text,?::jsonb)", in.Locale, string(raw))
 		}
 		n, err := q.Update(ctx, data)
 		if err == nil && n != 1 {
 			return catalog.Invalid("name", "Voce modificata. Ricarica la pagina.")
+		}
+		if err == nil && in.Kind == "pages" {
+			if err := storecontent.CheckPageImages(ctx, in.ID, images, role.Has(adminaccess.MediaRead)); err != nil {
+				return err
+			}
+			return storecontent.ReplaceLocalizedImages(ctx, in.ID, images, []string{in.Locale})
 		}
 		return err
 	})

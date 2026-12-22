@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/support/media"
+	"app/support/shoplocale"
 )
 
 var Banners = db.Table("store_home_banners")
@@ -59,10 +60,8 @@ func readSlides(ctx context.Context, products, query *db.Query) ([]Slide, error)
 		if err != nil || u.IsAbs() || u.Host != "" {
 			continue
 		}
-		slug, ok := strings.CutPrefix(u.Path, "/products/")
-		if !ok {
-			slug, ok = strings.CutPrefix(u.Path, "/en/products/")
-		}
+		_, local := shoplocale.Split(u.Path)
+		slug, ok := strings.CutPrefix(local, "/products/")
 		if ok && slug != "" && !strings.Contains(slug, "/") {
 			targets[i] = slug
 			slugs = append(slugs, slug)
@@ -87,8 +86,8 @@ func readSlides(ctx context.Context, products, query *db.Query) ([]Slide, error)
 }
 
 func publishedSlides(locale string) *db.Query {
-	alt := "b.alt AS alt"
-	href := "b.href AS href"
+	alt := shoplocale.Column("b", "name", "b.alt", locale) + " AS alt"
+	href := shoplocale.Column("b", "description", "b.href", locale) + " AS href"
 	if locale == "en" {
 		alt = "COALESCE(NULLIF(b.alt_en,''), b.alt) AS alt"
 		href = "COALESCE(NULLIF(b.href_en,''), b.href) AS href"

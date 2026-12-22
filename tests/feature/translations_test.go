@@ -147,3 +147,45 @@ func TestCatalogEntryLocales(t *testing.T) {
 	shop.Get("/fr/catalog/borse").AssertProp("selectedCategory.name", "Sacs").AssertProp("catalogNavigation.categories.0.name", "Sacs")
 	shop.Get("/catalog/borse").AssertProp("selectedCategory.name", "Borse")
 }
+
+func TestLocalizedContentPublication(t *testing.T) {
+	shop := tests.New(t)
+	client := tests.AdminOnSharedDatabase(t, shop)
+	admin := client.ActingAs(new(client.Create(factories.User.State(factories.Admin))))
+	admin.PutJSON(presentationPath+"/languages", map[string]any{"order": "it,fr", "primary": "it", "italian": true, "revision": 0}).AssertRedirect(presentationPath)
+	const path = "/admin/settings/translations/entries"
+	const pages = "/admin/content/pages"
+	admin.WithoutRedirects().PostJSON(pages, map[string]any{"slug": "info", "name": "Info", "published": true, "header_menu": true, "body": "Originale"}).AssertStatus(302)
+	const popups = "/admin/content/popups"
+	admin.PostJSON(popups, map[string]any{"kind": "modal", "tone": "light", "body": "Novità", "title": "Estate", "targets": "/", "active": true}).AssertRedirect(popups)
+	for _, kind := range []string{"pages", "popups", "banners", "home"} {
+		admin.Get(path + "?kind=" + kind + "&locale=fr").AssertOK()
+		if kind == "banners" {
+			admin.PutJSON(path, map[string]any{"kind": kind, "locale": "fr", "version": "1", "id": 1, "description": "javascript:alert(1)"}).AssertUnprocessable()
+			continue
+		}
+		table := "store_" + kind
+		if kind == "home" {
+			table = "store_identity"
+		}
+		id, err := db.Table(table).Select("id").First[int64](admin.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		version, err := db.Table(table).WhereEq("id", id).SelectRaw("xmin::text").First[string](admin.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := map[string]any{"kind": kind, "locale": "fr", "version": version, "id": id, "name": "Été", "description": "Nouveautés"}
+		if kind == "pages" {
+			in["rich"] = true
+			in["description"] = "<p onclick=\"ignored()\">Bonjour</p>"
+			in["seoTitle"] = "Informations"
+		}
+		admin.PutJSON(path, in).AssertRedirect(path + "?kind=" + kind + "&locale=fr&page=0&search=")
+	}
+	shop.Get("/fr/pages/info").AssertProp("body", "<p>Bonjour</p>").AssertProp("rich", true).AssertProp("seoTitle", "Informations").AssertProp("contentNavigation.0.name", "Été")
+	shop.Get("/pages/info").AssertProp("body", "Originale")
+	shop.Get("/fr").AssertProp("popups.0.body", "Nouveautés").AssertProp("home.heading", "Été")
+	shop.Get("/").AssertProp("popups.0.body", "Novità")
+}

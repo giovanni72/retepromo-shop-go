@@ -160,3 +160,9 @@ Il selettore di accesso e il profilo personale offrono le cinque lingue integrat
 Da Lingue e traduzioni selezionare una lingua aggiuntiva e aprire Traduzioni catalogo. Filtrare per nome originale o ID. Per le specifiche i due numeri identificano prodotto e attributo. La pubblicazione è immediata per singola voce e richiede i permessi di impostazioni e del catalogo interessato. Se la riga è cambiata ricaricare prima di salvare. I campi vuoti usano il contenuto originale. I moduli italiano e inglese rimangono disponibili nelle schede originarie.
 
 La migrazione 153 conserva i testi aggiuntivi su categorie, marchi, opzioni, valori, gruppi attributi, attributi e specifiche. I nomi tradotti sono usati da navigazione, schede, varianti e carrello. Il salvataggio delle specifiche aggiorna quelle mantenute senza eliminare le loro traduzioni. Identificatori, SKU, quantità, immagini, prezzi e collegamenti restano indipendenti dalle etichette.
+
+## Fase 17 — Contenuti editoriali
+
+Lingue e traduzioni → lingua aggiuntiva → Catalogo e contenuti comprende la home, le pagine informative, i banner e i popup. La home usa i permessi delle impostazioni. Gli altri contenuti richiedono anche quelli delle pagine. La pubblicazione delle traduzioni non modifica stato di pubblicazione, date, destinatari o priorità. I menu seguono il nome tradotto della pagina e lo slug resta condiviso.
+
+La home e le pagine supportano titolo e descrizione SEO. Per le pagine si può inserire testo o HTML, con la stessa pulizia e verifica delle immagini della scheda originale. La libreria mantiene i riferimenti per singola lingua, anche dopo modifiche in italiano o inglese. I banner consentono testo alternativo e URL validato, i popup titolo e corpo. I campi vuoti riprendono il testo base. La migrazione 154 amplia la lingua dei riferimenti media e aggiunge i contenuti per lingua senza riscrivere gli originali.

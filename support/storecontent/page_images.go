@@ -91,7 +91,10 @@ func CheckPageImages(ctx context.Context, pageID int64, images []PageImage, mayA
 }
 
 func ReplacePageImages(ctx context.Context, pageID int64, images []PageImage) error {
-	if _, err := media.PageImages.WhereEq("page_id", pageID).Delete(ctx); err != nil || len(images) == 0 {
+	return ReplaceLocalizedImages(ctx, pageID, images, []string{"it", "en"})
+}
+func ReplaceLocalizedImages(ctx context.Context, pageID int64, images []PageImage, locales []string) error {
+	if _, err := media.PageImages.WhereEq("page_id", pageID).WhereIn("locale", locales).Delete(ctx); err != nil || len(images) == 0 {
 		return err
 	}
 	rows := make([]db.Values, 0, len(images))

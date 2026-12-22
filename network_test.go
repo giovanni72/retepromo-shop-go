@@ -1189,9 +1189,15 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000151_translation_drafts",
 		"2026_12_22_000152_admin_languages",
 		"2026_12_22_000153_catalog_texts",
+		"2026_12_22_000154_content_texts",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+ALTER TABLE store_identity DROP COLUMN localized_text;
+ALTER TABLE store_pages DROP COLUMN localized_text;
+ALTER TABLE store_home_banners DROP COLUMN localized_text;
+ALTER TABLE store_popups DROP COLUMN localized_text;
+ALTER TABLE store_page_media DROP CONSTRAINT store_page_media_locale,ALTER COLUMN locale TYPE varchar(2),ADD CONSTRAINT store_page_media_locale CHECK(locale IN ('it','en'));
 ALTER TABLE catalog_brands DROP COLUMN localized_text;
 ALTER TABLE catalog_categories DROP COLUMN localized_text;
 ALTER TABLE catalog_options DROP COLUMN localized_text;

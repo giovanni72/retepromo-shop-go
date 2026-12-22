@@ -3,21 +3,22 @@ package storecontent
 import "go.laravel.com/db"
 
 type Presentation struct {
-	ThemeID              string `json:"theme_id"`
-	Palette              string `json:"palette"`
-	Typography           string `json:"typography"`
-	Density              string `json:"density"`
-	ShowHero             bool   `json:"show_hero"`
-	ShowFeatured         bool   `json:"show_featured"`
-	Heading              string `json:"heading"`
-	Introduction         string `json:"introduction"`
-	SEOTitle             string `json:"seo_title"`
-	SEODescription       string `json:"seo_description"`
-	HeadingEN            string `json:"heading_en"`
-	IntroductionEN       string `json:"introduction_en"`
-	SEOTitleEN           string `json:"seo_title_en"`
-	SEODescriptionEN     string `json:"seo_description_en"`
-	PresentationRevision *int64 `json:"presentation_revision"`
+	Localized            db.JSON[map[string]PageText] `json:"-" db:"localized_text"`
+	ThemeID              string                       `json:"theme_id"`
+	Palette              string                       `json:"palette"`
+	Typography           string                       `json:"typography"`
+	Density              string                       `json:"density"`
+	ShowHero             bool                         `json:"show_hero"`
+	ShowFeatured         bool                         `json:"show_featured"`
+	Heading              string                       `json:"heading"`
+	Introduction         string                       `json:"introduction"`
+	SEOTitle             string                       `json:"seo_title"`
+	SEODescription       string                       `json:"seo_description"`
+	HeadingEN            string                       `json:"heading_en"`
+	IntroductionEN       string                       `json:"introduction_en"`
+	SEOTitleEN           string                       `json:"seo_title_en"`
+	SEODescriptionEN     string                       `json:"seo_description_en"`
+	PresentationRevision *int64                       `json:"presentation_revision"`
 }
 
 type HomeCopy struct {
@@ -46,6 +47,9 @@ func (p Presentation) Copy(storeName, locale, primary string) HomeCopy {
 	} else if primary == "en" {
 		copy = HomeCopy{firstText(p.Heading, p.HeadingEN), firstText(p.Introduction, p.IntroductionEN),
 			firstText(p.SEOTitle, p.SEOTitleEN), firstText(p.SEODescription, p.SEODescriptionEN)}
+	}
+	if local, ok := p.Localized.V[locale]; ok {
+		copy = HomeCopy{firstText(local.Name, copy.Heading), firstText(local.Body, copy.Introduction), firstText(local.SEOTitle, copy.SEOTitle), firstText(local.SEODescription, copy.SEODescription)}
 	}
 	copy.Heading = firstText(copy.Heading, storeName)
 	copy.SEOTitle = firstText(copy.SEOTitle, storeName)

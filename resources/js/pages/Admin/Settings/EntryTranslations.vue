@@ -8,6 +8,9 @@ import Card from '../../../components/Card.vue';
 import { useRegistry } from '../../../composables/storeLanguage';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
 type Row = {
+    rich: boolean;
+    seoTitle: string;
+    seoDescription: string;
     id: number;
     secondary: number;
     version: string;
@@ -27,6 +30,10 @@ const { languageNames } = useRegistry();
 const base = '/admin/settings/translations';
 const path = base + '/entries';
 const labels: Record<string, string> = {
+    home: 'Home',
+    pages: t('Pagine', 'Pages'),
+    banners: 'Banner',
+    popups: 'Popup',
     categories: t('Categorie', 'Categories'),
     brands: t('Marchi', 'Brands'),
     options: t('Opzioni', 'Options'),
@@ -35,8 +42,18 @@ const labels: Record<string, string> = {
     groups: t('Gruppi attributi', 'Attribute groups'),
     specifications: t('Specifiche prodotto', 'Product specifications'),
 };
-const title = t('Traduzioni catalogo', 'Catalog translations');
-const form = useForm({ ...props.filters, id: 0, secondary: 0, version: '', name: '', description: '' });
+const title = t('Catalogo e contenuti', 'Catalog and content');
+const form = useForm({
+    ...props.filters,
+    id: 0,
+    secondary: 0,
+    version: '',
+    name: '',
+    description: '',
+    rich: false,
+    seoTitle: '',
+    seoDescription: '',
+});
 const current = ref<Row>();
 function edit(row: Row) {
     current.value = row;
@@ -46,6 +63,9 @@ function edit(row: Row) {
     form.version = row.version;
     form.name = row.name;
     form.description = row.description;
+    form.rich = row.rich;
+    form.seoTitle = row.seoTitle;
+    form.seoDescription = row.seoDescription;
 }
 function url(kind: string, page = 0, search = '') {
     return path + '?' + new URLSearchParams({ locale: props.filters.locale, kind, page: String(page), search });
@@ -106,13 +126,22 @@ function save() {
             >
                 <input v-model="form.name" aria-label="Traduzione" class="rounded border p-2" :lang="filters.locale" />
                 <textarea
-                    v-if="['brands', 'categories'].includes(filters.kind)"
+                    v-if="['home', 'brands', 'categories', 'pages', 'popups', 'banners'].includes(filters.kind)"
                     v-model="form.description"
+                    :placeholder="filters.kind === 'banners' ? 'URL' : 'Testo'"
                     aria-label="Descrizione"
                     class="rounded border p-2"
                     rows="5"
                     :lang="filters.locale"
                 />
+                <template v-if="filters.kind === 'pages' || filters.kind === 'home'"
+                    ><label v-if="filters.kind === 'pages'"><input type="checkbox" v-model="form.rich" /> HTML</label
+                    ><input v-model="form.seoTitle" class="rounded border p-2" placeholder="Titolo SEO" /><textarea
+                        v-model="form.seoDescription"
+                        class="rounded border p-2"
+                        placeholder="Descrizione SEO"
+                    />
+                </template>
                 <Alert v-if="form.errors.name || form.errors.description" tone="error">{{
                     form.errors.name || form.errors.description
                 }}</Alert>
