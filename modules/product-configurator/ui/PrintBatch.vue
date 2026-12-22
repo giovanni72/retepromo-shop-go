@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
+import messagesIT from '../../../resources/translations/ui/configurator.json';
+
 import { computed, ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import Button from '@/components/Button.vue';
@@ -7,6 +10,8 @@ import Alert from '@/components/Alert.vue';
 import { useVersion } from './version';
 import type { PrintEntry, PrintCombination, PrintList, ListTarget } from './customizations';
 import { lostCombinations, lossWarning } from './customizations';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     tiers: PrintEntry[];
     tierVersion: string;
@@ -90,7 +95,7 @@ async function submit(action: string) {
             <FormSelect
                 v-if="rows.length"
                 id="select-type"
-                label="Seleziona per tecnica"
+                :label="tr('Select by technique')"
                 :model-value="techniqueFilter"
                 :options="[
                     { value: '', label: 'Scegli tecnica', disabled: true },
@@ -101,16 +106,18 @@ async function submit(action: string) {
                 ]"
                 @update:model-value="selectType(String($event))"
             />
-            <Button v-if="selected.length" size="sm" variant="secondary" @click="reset">Annulla selezione</Button>
+            <Button v-if="selected.length" size="sm" variant="secondary" @click="reset">{{
+                tr('Cancel selection')
+            }}</Button>
         </div>
         <div v-if="targets.length" class="space-y-3 rounded-lg bg-zinc-50 p-4">
-            <strong>{{ targets.length }} combinazioni selezionate</strong>
-            <p v-if="targets.length > 500">Seleziona al massimo 500 combinazioni alla volta.</p>
+            <strong>{{ targets.length }} {{ tr('selected combinations') }}</strong>
+            <p v-if="targets.length > 500">{{ tr('Select at most 500 combinations at a time.') }}</p>
             <div v-else class="flex flex-wrap items-end gap-2">
                 <FormSelect
                     v-if="lists.length"
                     id="batch-list"
-                    label="Listino"
+                    :label="tr('Price list')"
                     :model-value="String(list)"
                     :options="[
                         { value: '0', label: 'Scegli listino' },
@@ -118,14 +125,16 @@ async function submit(action: string) {
                     ]"
                     @update:model-value="list = Number($event)"
                 />
-                <Button v-if="source" size="sm" @click="submit('link')">Assegna listino</Button>
-                <Button v-if="source" size="sm" variant="secondary" @click="submit('copy')">Copia prezzi</Button>
-                <Button v-if="chosen.every((c) => c.list_id)" size="sm" variant="secondary" @click="submit('detach')"
-                    >Scollega listino</Button
-                >
-                <Button size="sm" variant="secondary" @click="emit('create', targets)"
-                    >Crea e assegna nuovo listino</Button
-                >
+                <Button v-if="source" size="sm" @click="submit('link')">{{ tr('Assign list') }}</Button>
+                <Button v-if="source" size="sm" variant="secondary" @click="submit('copy')">{{
+                    tr('Copy prices')
+                }}</Button>
+                <Button v-if="chosen.every((c) => c.list_id)" size="sm" variant="secondary" @click="submit('detach')">{{
+                    tr('Disconnect list')
+                }}</Button>
+                <Button size="sm" variant="secondary" @click="emit('create', targets)">{{
+                    tr('Create and assign new list')
+                }}</Button>
             </div>
         </div>
         <Alert v-if="Object.keys(batch.errors).length" tone="error">{{ Object.values(batch.errors).join(' ') }}</Alert>

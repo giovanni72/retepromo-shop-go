@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { translator } from '@/composables/translator';
+import messages from '../../../resources/translations/ui/configurator.json';
 import { useConfiguratorSteps } from './useConfiguratorSteps';
 import { useImagePreview } from '@/components/useImagePreview';
 import { useVersion } from './version';
@@ -45,7 +47,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: [quote: ProductQuote | null] }>();
 const uid = useId();
-const t = (it: string, en: string) => (props.locale === 'en' ? en : it);
+const t = translator(() => props.locale, messages).text;
 const { priceParts } = useStoreMoney();
 function optionPrice(net: number | string, gross: number | string) {
     return priceParts(net, gross)
@@ -87,15 +89,12 @@ const tableAxis = computed(() => {
     return props.axes.find((axis) => axis.kind !== 'color' && axis.values?.length);
 });
 const quantityHeading = computed(() => {
-    if (colorOnly.value) return t('Inserisci le quantità per colore.', 'Enter quantities by colour.');
-    if (tableAxis.value) return t('Inserisci le quantità per colore e taglia.', 'Enter quantities by colour and size.');
+    if (colorOnly.value) return t('Enter quantities by colour.');
+    if (tableAxis.value) return t('Enter quantities by colour and size.');
     if (groupAxis.value) {
-        return t(
-            'Fai clic sul colore e inserisci le quantità in corrispondenza delle taglie che preferisci.',
-            'Pick a colour and enter quantities next to the sizes you want.',
-        );
+        return t('Pick a colour and enter quantities next to the sizes you want.');
     }
-    return t('Inserisci le quantità per variante.', 'Enter quantities by variant.');
+    return t('Enter quantities by variant.');
 });
 const { position, show, hide } = useImagePreview(192);
 const previewId = ref<number>();
@@ -151,11 +150,8 @@ const lines = computed(() =>
 const pieces = computed(() => lines.value.reduce((sum, l) => sum + l.quantity, 0));
 const quantityError = computed(() => {
     const { firstQuantity, packs } = props;
-    const message = t(
-        'Controlla minimi, multipli e quantità totale',
-        'Check minimums, pack multiples and total quantity',
-    );
-    if (pieces.value > 999999) return message + t(' - riduci la quantità totale.', ' - reduce the total quantity.');
+    const message = t('Check minimums, pack multiples and total quantity');
+    if (pieces.value > 999999) return message + t(' - reduce the total quantity.');
     if (packs === 1)
         return (
             message +
@@ -226,16 +222,13 @@ watch(
                 if (res.status === 409) version.expired();
                 if (!res.ok) {
                     const data = res.status === 422 ? await res.json() : null;
-                    throw new Error(
-                        data?.errors?.lines?.[0] ??
-                            t('Impossibile aggiornare il preventivo.', 'Unable to update the quote.'),
-                    );
+                    throw new Error(data?.errors?.lines?.[0] ?? t('Unable to update the quote.'));
                 }
                 const data: QuotePrices = await res.json();
                 if (!controller.signal.aborted) result.value = data;
             } catch (error) {
                 if (!controller.signal.aborted)
-                    failure.value = error instanceof Error ? error.message : t('Errore di rete.', 'Network error.');
+                    failure.value = error instanceof Error ? error.message : t('Network error.');
             } finally {
                 if (!controller.signal.aborted) busy.value = false;
             }
@@ -301,7 +294,7 @@ const attachments = computed(
 const uploadError = computed(() =>
     Object.values(attachments.value).some((f) => f.size > 10 * 1024 * 1024) ||
     Object.values(attachments.value).reduce((n, f) => n + f.size, 0) > 25 * 1024 * 1024
-        ? t('Riduci la dimensione dei file.', 'Reduce the file sizes.')
+        ? t('Reduce the file sizes.')
         : '',
 );
 const missingArtwork = computed(
@@ -368,13 +361,13 @@ function restart() {
     <section ref="configurator" class="grid min-w-0 scroll-mt-32 gap-6" :aria-labelledby="uid + '-title'">
         <header class="grid justify-items-center gap-2 text-center">
             <p class="text-xs font-semibold tracking-widest text-mare-600 uppercase">
-                {{ t('Preventivo immediato', 'Instant quote') }}
+                {{ t('Instant quote') }}
             </p>
             <h2
                 :id="uid + '-title'"
                 class="store-display text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl"
             >
-                {{ t('Calcola il tuo preventivo', 'Build your quote') }}
+                {{ t('Build your quote') }}
             </h2>
         </header>
 
@@ -389,29 +382,19 @@ function restart() {
                         </span>
                         <div class="min-w-0">
                             <h3 class="flex flex-wrap items-center gap-2 font-semibold text-zinc-950">
-                                {{ t('Configura il preventivo', 'Configure your quote') }}
+                                {{ t('Configure your quote') }}
                                 <span
                                     v-if="step !== 'supply'"
                                     class="rounded-md bg-mare-600/10 px-2 py-0.5 text-[0.65rem] font-semibold tracking-wider text-mare-800 uppercase"
-                                    >{{
-                                        mode === 'print' ? t('Personalizzata', 'Personalised') : t('Neutra', 'Plain')
-                                    }}</span
+                                    >{{ mode === 'print' ? t('Personalised') : t('Plain') }}</span
                                 >
                             </h3>
                             <p class="text-xs text-zinc-600">
-                                {{
-                                    t(
-                                        'Prezzo e totale si aggiornano mentre inserisci le quantità.',
-                                        'Price and total update as you enter quantities.',
-                                    )
-                                }}
+                                {{ t('Price and total update as you enter quantities.') }}
                             </p>
                         </div>
                     </div>
-                    <ol
-                        class="flex items-center gap-1 text-xs font-medium sm:gap-2"
-                        :aria-label="t('Passaggi', 'Steps')"
-                    >
+                    <ol class="flex items-center gap-1 text-xs font-medium sm:gap-2" :aria-label="t('Steps')">
                         <li v-for="(s, i) in steps" :key="s" class="flex items-center gap-1 sm:gap-2">
                             <span v-if="i" aria-hidden="true" class="h-px w-4 bg-zinc-300 sm:w-6" />
                             <button
@@ -453,7 +436,7 @@ function restart() {
                     tabindex="-1"
                     class="scroll-mt-32 grid gap-3 p-4 sm:p-6 sm:grid-cols-2"
                 >
-                    <legend class="sr-only">{{ t('Tipo di fornitura', 'Supply type') }}</legend>
+                    <legend class="sr-only">{{ t('Supply type') }}</legend>
                     <button
                         type="button"
                         @click="choose(kind)"
@@ -467,14 +450,10 @@ function restart() {
                         </span>
                         <span class="grid min-w-0 flex-1 gap-0.5">
                             <strong class="text-base font-semibold tracking-wide uppercase">{{
-                                kind === 'neutral'
-                                    ? t('Fornitura neutra', 'Plain supply')
-                                    : t('Fornitura personalizzata', 'Personalised supply')
+                                kind === 'neutral' ? t('Plain supply') : t('Personalised supply')
                             }}</strong>
                             <span class="text-sm text-white/90">{{
-                                kind === 'neutral'
-                                    ? t('Prodotti senza personalizzazione', 'Items without customisation')
-                                    : t('Con il tuo logo o la tua grafica', 'With your logo or artwork')
+                                kind === 'neutral' ? t('Items without customisation') : t('With your logo or artwork')
                             }}</span>
                         </span>
                         <span
@@ -500,23 +479,17 @@ function restart() {
                                     {{ quantityHeading }}
                                 </h4>
                                 <p v-if="tableAxis && catalog.stock_by_variant" class="mt-1 text-xs text-zinc-600">
-                                    {{
-                                        t(
-                                            'I numeri in grigio indicano i pezzi in magazzino.',
-                                            'Grey numbers show how many pieces are in stock.',
-                                        )
-                                    }}
+                                    {{ t('Grey numbers show how many pieces are in stock.') }}
                                 </p>
                                 <p v-if="packs > 1 || firstQuantity > 1" class="mt-1 text-xs text-zinc-600">
-                                    {{ t('Minimo per variante', 'Minimum per variant') }} {{ firstQuantity }} ·
-                                    {{ t('Multipli di', 'Packs of') }} {{ packs }}
+                                    {{ t('Minimum per variant') }} {{ firstQuantity }} · {{ t('Packs of') }} {{ packs }}
                                 </p>
                                 <p
                                     v-if="mode === 'print' && (catalog.minimum ?? 0) > 1"
                                     class="mt-1 text-xs text-zinc-600"
                                 >
-                                    {{ t('Stampa disponibile da', 'Printing available from') }} {{ catalog.minimum }}
-                                    {{ t('pezzi complessivi.', 'pieces in total.') }}
+                                    {{ t('Printing available from') }} {{ catalog.minimum }}
+                                    {{ t('pieces in total.') }}
                                 </p>
                             </div>
                             <QuantityTable
@@ -573,7 +546,7 @@ function restart() {
                                             <span
                                                 v-if="groupPieces(g.id)"
                                                 class="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full bg-emerald-600 px-1 text-[0.65rem] font-semibold text-white tabular-nums ring-2 ring-white"
-                                                :aria-label="groupPieces(g.id) + ' ' + t('pezzi', 'pieces')"
+                                                :aria-label="groupPieces(g.id) + ' ' + t('pieces')"
                                                 >{{ groupPieces(g.id) }}</span
                                             >
                                         </button>
@@ -627,7 +600,7 @@ function restart() {
                                             <span v-else>{{ labelFor(v) }}</span>
                                             <QuantityInput
                                                 v-model="quantities[v.id]"
-                                                :aria-label="t('Quantità', 'Quantity') + ' ' + labelFor(v, true)"
+                                                :aria-label="t('Quantity') + ' ' + labelFor(v, true)"
                                                 :stock="catalog.stock_by_variant?.[v.id]"
                                                 :in-cart="catalog.in_cart_by_variant?.[v.id]"
                                                 :available="v.available"
@@ -664,20 +637,10 @@ function restart() {
                                     tabindex="-1"
                                     class="scroll-mt-32 text-sm font-semibold text-zinc-900"
                                 >
-                                    {{
-                                        t(
-                                            'Scegli dove stampare e con quale tecnica.',
-                                            'Choose where to print and which technique to use.',
-                                        )
-                                    }}
+                                    {{ t('Choose where to print and which technique to use.') }}
                                 </h4>
                                 <p class="mt-1 text-xs text-zinc-600">
-                                    {{
-                                        t(
-                                            'Prezzi per l’intera fornitura, impianto incluso.',
-                                            'Prices for the whole order, setup included.',
-                                        )
-                                    }}
+                                    {{ t('Prices for the whole order, setup included.') }}
                                 </p>
                             </div>
                             <fieldset
@@ -701,11 +664,11 @@ function restart() {
                                     />
                                     <select
                                         class="form-field min-w-0 flex-1"
-                                        :aria-label="t('Tecnica di stampa', 'Print technique') + ' · ' + p.name"
+                                        :aria-label="t('Print technique') + ' · ' + p.name"
                                         :value="selections[p.id]?.id ?? 0"
                                         @change="setPrint(p.id, Number(($event.target as HTMLSelectElement).value))"
                                     >
-                                        <option :value="0">{{ t('Nessuna stampa', 'No print') }}</option>
+                                        <option :value="0">{{ t('No print') }}</option>
                                         <option
                                             v-for="o in p.options"
                                             :key="o.combination_id"
@@ -720,7 +683,7 @@ function restart() {
                                         v-if="sp && sp.option.position_id === p.id && sp.option.a3_gross !== null"
                                         class="flex flex-wrap items-center gap-2 text-sm"
                                     >
-                                        <span class="text-zinc-600">{{ t('Formato', 'Format') }}</span>
+                                        <span class="text-zinc-600">{{ t('Format') }}</span>
                                         <label
                                             v-for="a3 in [false, true]"
                                             :key="String(a3)"
@@ -747,24 +710,14 @@ function restart() {
                                 </template>
                             </fieldset>
                             <p v-if="result && !positions.length" class="text-sm text-zinc-600">
-                                {{
-                                    t(
-                                        'Nessuna lavorazione disponibile per questa quantità.',
-                                        'No print options for this quantity.',
-                                    )
-                                }}
+                                {{ t('No print options for this quantity.') }}
                             </p>
                             <Button
                                 v-if="result && selectedPrints.some((p) => !p)"
                                 variant="secondary"
                                 class="justify-self-start"
                                 @click="clearUnavailablePrints"
-                                >{{
-                                    t(
-                                        'Rimuovi le lavorazioni non più disponibili',
-                                        'Clear unavailable print selections',
-                                    )
-                                }}</Button
+                                >{{ t('Clear unavailable print selections') }}</Button
                             >
                         </template>
 
@@ -774,19 +727,10 @@ function restart() {
                                 tabindex="-1"
                                 class="scroll-mt-32 text-sm font-semibold text-zinc-900"
                             >
-                                {{
-                                    uploadPositions.length
-                                        ? t('Allega i file di personalizzazione', 'Attach artwork')
-                                        : t('Conferma il preventivo', 'Confirm your quote')
-                                }}
+                                {{ uploadPositions.length ? t('Attach artwork') : t('Confirm your quote') }}
                             </h4>
                             <p v-if="uploadPositions.length" class="text-sm text-zinc-600">
-                                {{
-                                    t(
-                                        'PDF, PNG o JPEG. Massimo 10 MB per file e 25 MB complessivi.',
-                                        'PDF, PNG or JPEG. Up to 10 MB per file and 25 MB in total.',
-                                    )
-                                }}
+                                {{ t('PDF, PNG or JPEG. Up to 10 MB per file and 25 MB in total.') }}
                             </p>
                             <FormFile
                                 v-for="p in uploadPositions"
@@ -832,7 +776,7 @@ function restart() {
                             />
                             <div class="min-w-0 flex-1 wrap-anywhere">
                                 <p class="text-[0.65rem] font-semibold tracking-wider text-zinc-500 uppercase">
-                                    {{ t('Art.', 'Item') }} {{ productCode }}
+                                    {{ t('Item') }} {{ productCode }}
                                 </p>
                                 <p class="text-sm font-semibold text-zinc-950">{{ productName }}</p>
                             </div>
@@ -841,9 +785,9 @@ function restart() {
                             <table class="w-full text-left text-sm">
                                 <thead class="bg-zinc-50 text-xs text-zinc-600">
                                     <tr>
-                                        <th class="px-4 py-2 font-medium">{{ t('Variante', 'Variant') }}</th>
+                                        <th class="px-4 py-2 font-medium">{{ t('Variant') }}</th>
                                         <th class="px-4 py-2 text-right font-medium">
-                                            {{ t('Pezzi', 'Pieces') }}
+                                            {{ t('Pieces') }}
                                         </th>
                                     </tr>
                                 </thead>
@@ -858,18 +802,18 @@ function restart() {
                         <dl class="grid grid-cols-1 gap-2 text-sm">
                             <div class="flex justify-between gap-2">
                                 <dt class="min-w-0 wrap-anywhere text-zinc-600">
-                                    {{ t('Prezzo unitario', 'Unit price') }}
+                                    {{ t('Unit price') }}
                                 </dt>
                                 <dd class="tabular-nums"><PriceAmount :parts="avg" /></dd>
                             </div>
                             <div class="flex justify-between gap-2">
                                 <dt class="min-w-0 wrap-anywhere text-zinc-600">
-                                    {{ t('Quantità totale', 'Total quantity') }}
+                                    {{ t('Total quantity') }}
                                 </dt>
                                 <dd class="tabular-nums">{{ pieces || '—' }}</dd>
                             </div>
                             <div v-if="result" class="flex justify-between gap-2">
-                                <dt class="min-w-0 wrap-anywhere text-zinc-600">{{ t('Articoli', 'Items') }}</dt>
+                                <dt class="min-w-0 wrap-anywhere text-zinc-600">{{ t('Items') }}</dt>
                                 <dd class="tabular-nums">
                                     <PriceAmount
                                         :parts="priceParts(result.goods_net, result.goods_gross, result.currency)"
@@ -881,10 +825,10 @@ function restart() {
                                     <dt class="min-w-0 wrap-anywhere text-zinc-600">
                                         {{ p.option.position }} · {{ p.option.technique }} {{ p.format }}
                                         <small v-if="BigInt(p.option.setup_gross) > 0n" class="block text-zinc-500">{{
-                                            t('Impianto incluso', 'Setup included')
+                                            t('Setup included')
                                         }}</small
                                         ><small v-if="p.option.guaranteed" class="block text-zinc-500">{{
-                                            t('Minimo garantito applicato', 'Minimum charge applied')
+                                            t('Minimum charge applied')
                                         }}</small>
                                     </dt>
                                     <dd class="tabular-nums">
@@ -895,9 +839,7 @@ function restart() {
                         <div
                             class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-white"
                         >
-                            <span class="text-xs font-semibold tracking-wider uppercase">{{
-                                t('Totale', 'Total')
-                            }}</span
+                            <span class="text-xs font-semibold tracking-wider uppercase">{{ t('Total') }}</span
                             ><strong class="text-xl tabular-nums"
                                 ><PriceAmount
                                     :parts="
@@ -906,9 +848,7 @@ function restart() {
                             /></strong>
                         </div>
                         <p v-if="!lines.length" class="text-xs text-zinc-600">
-                            {{
-                                t('Inserisci le quantità per vedere il totale.', 'Enter quantities to see your total.')
-                            }}
+                            {{ t('Enter quantities to see your total.') }}
                         </p>
                         <p v-if="invalid" role="alert" class="text-xs text-red-700">
                             {{ quantityError }}
@@ -923,9 +863,9 @@ function restart() {
                             "
                             class="text-xs text-zinc-600"
                         >
-                            {{ t('Per la stampa servono almeno', 'Printing needs at least') }}
+                            {{ t('Printing needs at least') }}
                             {{ catalog.minimum }}
-                            {{ t('pezzi.', 'pieces.') }}
+                            {{ t('pieces.') }}
                         </p>
                         <div
                             v-if="
@@ -938,36 +878,24 @@ function restart() {
                             class="grid gap-2 text-sm"
                         >
                             <p>
-                                {{
-                                    t(
-                                        'Nessuna lavorazione disponibile per questa quantità.',
-                                        'No print options for this quantity.',
-                                    )
-                                }}
+                                {{ t('No print options for this quantity.') }}
                             </p>
                             <Button size="sm" variant="secondary" @click="choose('neutral')">{{
-                                t('Continua con fornitura neutra', 'Continue with plain supply')
+                                t('Continue with plain supply')
                             }}</Button>
                         </div>
                         <p
                             v-if="step === 'print' && result && !quote && positions.length"
                             class="text-xs text-zinc-600"
                         >
-                            {{
-                                t(
-                                    'Seleziona la stampa per almeno una posizione.',
-                                    'Select printing for at least one position.',
-                                )
-                            }}
+                            {{ t('Select printing for at least one position.') }}
                         </p>
                         <p v-if="busy" class="text-xs text-zinc-600">
-                            {{ t('Calcolo in corso…', 'Updating quote…') }}
+                            {{ t('Updating quote…') }}
                         </p>
                         <div v-if="failure" class="grid gap-2">
                             <p role="alert" class="text-xs text-red-700">{{ failure }}</p>
-                            <Button size="sm" variant="secondary" @click="retry++">{{
-                                t('Riprova', 'Try again')
-                            }}</Button>
+                            <Button size="sm" variant="secondary" @click="retry++">{{ t('Try again') }}</Button>
                         </div>
                         <ConfiguredCartButton
                             :draft="draft"
@@ -984,19 +912,17 @@ function restart() {
                             @refresh="retry++"
                         />
                         <Button v-else-if="mode === 'neutral'" icon="cart" disabled class="w-full">{{
-                            addToDraft
-                                ? t('Aggiungi e salva bozza', 'Add and save draft')
-                                : t('Aggiungi al carrello', 'Add to cart')
+                            addToDraft ? t('Add and save draft') : t('Add to cart')
                         }}</Button>
                         <Button v-else-if="step !== 'review'" :disabled="!ready" class="w-full" @click="advance">
-                            {{ t('Avanti', 'Next') }} →
+                            {{ t('Next') }} →
                         </Button>
                         <div class="grid grid-cols-2 gap-2">
                             <Button size="sm" variant="secondary" :disabled="stepIndex === 0" @click="back">
-                                ← {{ t('Indietro', 'Back') }}
+                                ← {{ t('Back') }}
                             </Button>
                             <Button size="sm" variant="secondary" :disabled="!lines.length" @click="restart">
-                                {{ t('Ricomincia', 'Start over') }}
+                                {{ t('Start over') }}
                             </Button>
                         </div>
                     </aside>
@@ -1007,22 +933,20 @@ function restart() {
         <section v-if="catalog.examples.length" class="grid gap-4" :aria-labelledby="uid + '-examples'">
             <header class="grid justify-items-center gap-1 text-center">
                 <p class="text-xs font-semibold tracking-widest text-mare-600 uppercase">
-                    {{ t('Prezzi a quantità', 'Volume pricing') }}
+                    {{ t('Volume pricing') }}
                 </p>
                 <h3 :id="uid + '-examples'" class="store-display text-2xl font-semibold tracking-tight text-zinc-950">
-                    {{ t('Alcuni esempi di prezzo', 'Some price examples') }}
+                    {{ t('Some price examples') }}
                 </h3>
                 <p class="text-sm text-zinc-600">
                     {{ catalog.sample_sku }} ·
-                    {{ t('Prezzo per pezzo, in base alla quantità.', 'Price per piece, by quantity.') }}
+                    {{ t('Price per piece, by quantity.') }}
                 </p>
             </header>
             <div
                 v-for="row in [
-                    { key: 'neutral', label: t('Fornitura neutra', 'Plain supply') },
-                    ...(catalog.minimum !== null
-                        ? [{ key: 'printed', label: t('Stampa inclusa', 'Print included') }]
-                        : []),
+                    { key: 'neutral', label: t('Plain supply') },
+                    ...(catalog.minimum !== null ? [{ key: 'printed', label: t('Print included') }] : []),
                 ]"
                 :key="row.key"
                 class="grid grid-cols-2 gap-2 sm:grid-cols-[10rem_repeat(auto-fit,minmax(6rem,1fr))]"
@@ -1039,7 +963,7 @@ function restart() {
                     class="grid justify-items-center gap-0.5 rounded-xl border border-zinc-200 bg-white px-2 py-3 text-center"
                     :title="row.key === 'printed' && ex.position ? ex.position + ' · ' + ex.technique : undefined"
                 >
-                    <span class="text-xs text-zinc-500">{{ ex.quantity }} {{ t('pz', 'pcs') }}</span>
+                    <span class="text-xs text-zinc-500">{{ ex.quantity }} {{ t('pcs') }}</span>
                     <strong class="text-base text-zinc-950 tabular-nums"
                         ><PriceAmount
                             :parts="
@@ -1059,7 +983,7 @@ function restart() {
             :href="'#' + uid + '-summary'"
             class="sticky bottom-2 z-10 flex items-center justify-between gap-3 rounded-xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg lg:hidden"
         >
-            <span>{{ pieces }} {{ t('pezzi · Riepilogo', 'pieces · Summary') }}</span
+            <span>{{ pieces }} {{ t('pieces · Summary') }}</span
             ><strong
                 ><PriceAmount :parts="quote ? priceParts(quote.totalNet, quote.totalGross, quote.currency) : null"
             /></strong>

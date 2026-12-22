@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
+import messagesIT from '../../../resources/translations/ui/configurator.json';
+
 import FormSelect from '@/components/FormSelect.vue';
 import FormSwitch from '@/components/FormSwitch.vue';
 import Card from '@/components/Card.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 defineProps<{
     required: boolean;
     mockupEnabled?: boolean;
@@ -19,25 +23,25 @@ const emit = defineEmits<{
 }>();
 </script>
 <template>
-    <Card title="Personalizzazioni">
+    <Card :title="tr('Customizations')">
         <div v-if="quantityLayout" class="grid gap-3 border-b border-zinc-200 pb-4">
             <FormSelect
                 id="quantity-layout"
-                label="Inserimento quantità nel configuratore"
+                :label="tr('Inserting quantity into the configurator')"
                 :model-value="quantityLayout"
                 @update:model-value="(value) => value && emit('layoutChange', value)"
                 :options="[
                     { value: 'swatches', label: 'Quadrati colore' },
                     { value: 'table', label: 'Tabella colori e taglie' },
                 ]"
-                hint="Su mobile si usano sempre i quadrati colore."
+                :hint="tr('The square color is always used on furniture.')"
                 :error="layoutError"
                 :disabled="!allowGeneral || stale"
             />
         </div>
         <FormSelect
             id="artwork-required"
-            label="File grafico obbligatorio per ogni posizione che accetta allegati"
+            :label="tr('Required graphic file for each location that accepts attachments')"
             :model-value="String(required)"
             @update:model-value="(value) => emit('artworkChange', value === 'true')"
             :options="[
@@ -50,15 +54,18 @@ const emit = defineEmits<{
         <div v-if="mockupEnabled !== undefined" class="border-t border-zinc-200 pt-3">
             <FormSwitch
                 id="mockup-enabled"
-                label="Gestione mockup degli ordini"
+                :label="tr('Order mockup management')"
                 :model-value="mockupEnabled"
                 :disabled="!allowGeneral || stale"
                 aria-describedby="mockup-help"
                 @update:model-value="emit('mockupChange', $event)"
             />
             <p id="mockup-help" class="text-sm text-zinc-600">
-                Abilita le proposte grafiche, l’invio al cliente e le richieste di revisione. Se disattivi la gestione,
-                i link vengono sospesi e lo storico resta disponibile alla riattivazione.
+                {{
+                    tr(
+                        'Enable graphic proposals, send to the customer and requests for revision. If you disable the management, the links are suspended and the history remains available to reactivate.',
+                    )
+                }}
             </p>
         </div>
     </Card>

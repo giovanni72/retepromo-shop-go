@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"time"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
@@ -97,11 +99,15 @@ type Message struct {
 }
 
 func (m Message) Build(ctx context.Context) mail.Message {
-	if m.Locale == "en" {
-		return m.Layout.Action(ctx, "en", "Order mockup "+m.Reference, m.Body, "View mockup", m.URL, "")
+	ctx = mockupContext(ctx, m.Locale)
+	return m.Layout.Action(ctx, m.Locale, lang.Get(ctx, "Order mockup ")+m.Reference, m.Body, lang.Get(ctx, "View mockup"), m.URL, "")
+}
+
+func mockupContext(ctx context.Context, locale string) context.Context {
+	if locale != "en" {
+		locale = "it"
 	}
-	subject := "Mockup ordine " + m.Reference
-	return m.Layout.Action(ctx, "it", subject, m.Body, "Apri il mockup", m.URL, "")
+	return lang.WithLocale(ctx, locale)
 }
 
 func send(ctx context.Context, to string, message Message) error {
@@ -131,10 +137,7 @@ func (p Proposal) invite(ctx context.Context, actor string) error {
 	if err := p.record(ctx, actor, "Proposta inviata a "+p.Email, "awaiting_confirmation", token, ""); err != nil {
 		return err
 	}
-	body := "Scarica e controlla i file del mockup. Puoi confermare la proposta o chiedere modifiche entro 7 giorni."
-	if p.Locale == "en" {
-		body = "Download and review the mockup files. You have 7 days to approve the proposal or request changes."
-	}
+	body := lang.Get(mockupContext(ctx, p.Locale), "Download and review the mockup files. You have 7 days to approve the proposal or request changes.")
 	if err := send(ctx, p.Email, Message{Reference: p.Reference, URL: link, Body: body, Locale: p.Locale}); err != nil {
 		return catalog.Invalid("mockup", "Invio non riuscito. Verifica le impostazioni email e riprova.")
 	}
@@ -147,15 +150,10 @@ func (p Proposal) notify(ctx context.Context, state, notes string) {
 		slog.Error("Destinatari mockup non disponibili", "order", p.OrderID)
 		return
 	}
-	body := "Mockup confermato"
+	messageCtx := mockupContext(ctx, settings.Locale)
+	body := lang.Get(messageCtx, "Mockup approved")
 	if state == "revision" {
-		body = "Revisione richiesta"
-	}
-	if settings.Locale == "en" {
-		body = "Mockup approved"
-		if state == "revision" {
-			body = "Changes requested"
-		}
+		body = lang.Get(messageCtx, "Changes requested")
 	}
 	if notes != "" {
 		body += " " + notes

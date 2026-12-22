@@ -54,3 +54,24 @@ test('Cart messages use the active storefront language and count', () => {
     locale.value = 'en';
     assert.equal(text(':value0 cart lines', { value0: 3 }), '3 cart lines');
 });
+
+import configurator from '../resources/translations/ui/configurator.json' with { type: 'json' };
+import catalog from '../resources/translations/ui/adminCatalog.json' with { type: 'json' };
+
+test('Module messages follow independent administrator and customer languages', () => {
+    const customer = ref('it');
+    const administrator = ref('en');
+    const wizard = translator(() => customer.value, configurator);
+    const payments = translator(() => customer.value, shop);
+    const imports = translator(() => administrator.value, catalog);
+    assert.equal(wizard.text('Setup fee from'), 'Impianto da');
+    assert.equal(imports.text('Central catalogue'), 'Central catalogue');
+    assert.equal(payments.text('Pay with PayPal'), 'Paga con PayPal');
+    const card = 'Your card details are handled by Stripe and never reach the store.';
+    assert.match(payments.text(card), /^I dati della carta/);
+    administrator.value = 'it';
+    customer.value = 'en';
+    assert.equal(imports.text('Import from Koala'), 'Importa da Koala');
+    assert.equal(wizard.text('Quantity'), 'Quantity');
+    assert.equal(payments.text(card), card);
+});

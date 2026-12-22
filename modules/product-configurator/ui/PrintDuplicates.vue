@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
+import messagesIT from '../../../resources/translations/ui/configurator.json';
+
 import { computed, ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { useVersion } from './version';
@@ -7,6 +10,8 @@ import Button from '@/components/Button.vue';
 import Alert from '@/components/Alert.vue';
 import FormSelect from '@/components/FormSelect.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
+
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ group: DuplicateGroup; ranges: Map<number, string>; currency: string; mode: string }>();
 const version = useVersion();
 const selected = ref<number[]>([]);
@@ -49,13 +54,15 @@ async function merge() {
 <template>
     <details class="mt-3 rounded-lg border border-zinc-200 bg-white p-3 text-sm">
         <summary class="cursor-pointer">
-            {{ group.rows.length }} lavorazioni indipendenti · {{ group.lists.length }} listini compatibili ·
+            {{ group.rows.length }} {{ tr('independent work ·') }} {{ group.lists.length }}
+            {{ tr('compatible lists ·') }}
             {{ group.rows[0].label }}
         </summary>
         <form class="mt-3 space-y-3" @submit.prevent="merge">
             <p>
-                Prezzo / impianto in {{ currency }} · Minimo garantito
-                {{ (group.guaranteed_cents / 100).toFixed(2) }} sotto {{ group.guaranteed_quantity }} pezzi
+                {{ tr('Price / setup fee in') }} {{ currency }} {{ tr('· Guaranteed minimum') }}
+                {{ (group.guaranteed_cents / 100).toFixed(2) }} {{ tr('below') }} {{ group.guaranteed_quantity }}
+                {{ tr('pieces') }}
             </p>
             <div class="flex flex-wrap gap-2 text-xs">
                 <span v-for="r in group.prices" :key="r.tier_id" class="rounded bg-zinc-50 p-2"
@@ -67,7 +74,7 @@ async function merge() {
                 variant="secondary"
                 size="sm"
                 @click="selected = selected.length === group.rows.length ? [] : group.rows.map((r) => r.id)"
-                >{{ selected.length === group.rows.length ? 'Deseleziona' : 'Seleziona tutte' }}</Button
+                >{{ selected.length === group.rows.length ? tr('Unchecked') : tr('Select all') }}</Button
             >
             <label v-for="row in group.rows" :key="row.id" class="flex items-center gap-2"
                 ><input v-model="selected" type="checkbox" :value="row.id" />{{ row.label }}</label
@@ -75,7 +82,7 @@ async function merge() {
             <FormSelect
                 v-if="group.lists.length"
                 :id="'merge-' + group.rows[0].id"
-                label="Destinazione"
+                :label="tr('Destination')"
                 :model-value="String(listID)"
                 :options="[
                     { value: '0', label: 'Nuovo listino' },
@@ -87,14 +94,14 @@ async function merge() {
                 <ModelInput
                     :id="'merge-code-' + group.rows[0].id"
                     v-model="form.code"
-                    label="Codice nuovo listino"
+                    :label="tr('New list code')"
                     required
                     maxlength="64"
                 />
                 <ModelInput
                     :id="'merge-name-' + group.rows[0].id"
                     v-model="form.name"
-                    label="Descrizione"
+                    :label="tr('Description')"
                     required
                     maxlength="120"
                 />
@@ -103,7 +110,7 @@ async function merge() {
                 Object.values(form.errors).join(' ')
             }}</Alert>
             <Button size="sm" type="submit" :disabled="form.processing || selected.length < (list ? 1 : 2)"
-                >Accorpa selezione ({{ selected.length }})</Button
+                >{{ tr('Selecting range (') }}{{ selected.length }})</Button
             >
         </form>
     </details>

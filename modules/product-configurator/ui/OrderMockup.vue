@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
+import messagesIT from '../../../resources/translations/ui/configurator.json';
+
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import Card from '@/components/Card.vue';
@@ -6,6 +9,7 @@ import Button from '@/components/Button.vue';
 import { mockupLabels, type Mockup } from '@/types/mockups';
 import { useVersion } from './version';
 
+const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ proposal: Mockup; path: string; writable: boolean }>();
 const version = useVersion();
 const editing = computed(() => props.writable && props.proposal.state !== 'confirmed');
@@ -65,16 +69,16 @@ async function submit(action: 'upload' | 'send' | 'remove' | 'reopen', fileID = 
                     size="sm"
                     :disabled="form.processing"
                     @click="submit('reopen')"
-                    >Riapri proposta</Button
+                    >{{ tr('Reopening proposal') }}</Button
                 >
             </div>
-            <p v-if="!writable" class="text-zinc-600">Allegati e invio in sola lettura.</p>
+            <p v-if="!writable" class="text-zinc-600">{{ tr('Attached and sent in read-only.') }}</p>
             <p v-if="proposal.notes" class="whitespace-pre-wrap rounded-md bg-red-50 p-3 wrap-anywhere">
-                <strong>Richiesta del cliente</strong><br />{{ proposal.notes }}
+                <strong>{{ tr('Customer request') }}</strong><br />{{ proposal.notes }}
             </p>
             <p v-if="proposal.expires_at">
-                Scadenza del link {{ date(proposal.expires_at) }}. Modificando i file o inviando di nuovo la proposta,
-                il link precedente smetterà di funzionare.
+                {{ tr('Deadline for the link') }} {{ date(proposal.expires_at)
+                }}{{ tr('. By editing files or sending the proposal again, the previous link will stop working.') }}
             </p>
             <template v-if="proposal.state !== 'none'">
                 <div
@@ -94,13 +98,13 @@ async function submit(action: 'upload' | 'send' | 'remove' | 'reopen', fileID = 
                         size="sm"
                         :disabled="form.processing"
                         @click="submit('remove', file.id)"
-                        >Rimuovi</Button
+                        >{{ tr('Remove') }}</Button
                     >
                 </div>
                 <template v-if="editing">
                     <form class="grid gap-3 rounded-lg bg-zinc-50 p-4" @submit.prevent="submit('upload')">
                         <label class="grid min-w-0 gap-1"
-                            >File per il cliente · PDF, JPG, PNG o WebP fino a 10 MB
+                            >{{ tr('User files · PDF, JPG, PNG or WebP up to 10 MB') }}
                             <input
                                 ref="fileInput"
                                 type="file"
@@ -110,7 +114,7 @@ async function submit(action: 'upload' | 'send' | 'remove' | 'reopen', fileID = 
                                 @change="choose"
                         /></label>
                         <label class="grid gap-1"
-                            >Descrizione per il cliente (facoltativa)
+                            >{{ tr('Description for the customer (optional)') }}
                             <input
                                 v-model="form.caption"
                                 class="min-w-0 rounded-md border border-zinc-300 bg-white px-3 py-2"
@@ -121,21 +125,21 @@ async function submit(action: 'upload' | 'send' | 'remove' | 'reopen', fileID = 
                             class="justify-self-start"
                             variant="secondary"
                             :disabled="form.processing || !form.file"
-                            >Allega file</Button
+                            >{{ tr('Attach file') }}</Button
                         >
                     </form>
-                    <p v-if="form.file">Allega il file selezionato prima dell’invio.</p>
+                    <p v-if="form.file">{{ tr('Attach the selected file before sending.') }}</p>
                     <div v-if="proposal.files.length" class="flex flex-wrap items-center justify-between gap-3">
-                        <span class="wrap-anywhere">{{ proposal.email }} · link valido 7 giorni</span>
+                        <span class="wrap-anywhere">{{ proposal.email }} {{ tr('· link valid 7 days') }}</span>
                         <Button :disabled="form.processing || !!form.file || !proposal.email" @click="submit('send')">{{
-                            waiting ? 'Invia di nuovo' : 'Invia proposta al cliente'
+                            waiting ? tr('Send again') : tr('Send proposal to the customer')
                         }}</Button>
                     </div>
                 </template>
             </template>
             <p v-if="form.hasErrors" role="alert" class="text-red-700">{{ Object.values(form.errors)[0] }}</p>
             <details v-if="proposal.history.length">
-                <summary class="cursor-pointer font-medium">Cronologia mockup</summary>
+                <summary class="cursor-pointer font-medium">{{ tr('Mockup History') }}</summary>
                 <p v-for="(item, index) in proposal.history" :key="index" class="mt-2 wrap-anywhere">
                     <span class="text-zinc-500">{{ date(item.at) }} · {{ item.actor }}</span><br />{{ item.message }}
                 </p>

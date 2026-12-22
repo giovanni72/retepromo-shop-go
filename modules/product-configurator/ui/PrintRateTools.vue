@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
+import messagesIT from '../../../resources/translations/ui/configurator.json';
+
 import { computed, ref } from 'vue';
 import Button from '@/components/Button.vue';
 import { adjustRates, copySetup, pasteRates, type Rate } from './printRates';
+
+const tr = useInterfaceLanguage(messagesIT);
 const rows = defineModel<Rate[]>({ required: true });
 defineProps<{ ranges: Map<number, string> }>();
 const mode = ref('');
@@ -42,15 +47,18 @@ function apply() {
         </div>
         <template v-if="mode">
             <label v-if="mode === 'paste'" class="block"
-                >Incolla prezzo per pezzo e, facoltativamente, impianto. Parti dal primo scaglione e includi gli
-                inattivi nell’ordine mostrato. Una sola colonna conserva gli impianti.
+                >{{
+                    tr(
+                        'Paste price per piece and optionally setup fee. Start from the first tier and include inactive in the order shown.',
+                    )
+                }}
                 <textarea v-model="input" class="form-field mt-2" rows="4" placeholder="0,85&#9;25,00"></textarea>
             </label>
             <label v-else class="block"
                 >{{
                     mode === 'setup'
-                        ? 'Impianto per tutti gli scaglioni con prezzo'
-                        : 'Variazione dei soli prezzi per pezzo (es. −5 o +10)'
+                        ? tr('Setup fee for all priced tiers')
+                        : tr('Variation of prices per piece (e.g. −5 or +10)')
                 }}
                 <input
                     v-model="input"
@@ -64,9 +72,9 @@ function apply() {
                     <table class="w-full text-left text-xs tabular-nums">
                         <thead>
                             <tr>
-                                <th>Quantità</th>
-                                <th>Prezzo per pezzo</th>
-                                <th>Impianto</th>
+                                <th>{{ tr('Quantity') }}</th>
+                                <th>{{ tr('Price per piece') }}</th>
+                                <th>{{ tr('Setup fee') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -78,9 +86,9 @@ function apply() {
                         </tbody>
                     </table>
                 </div>
-                <Button size="sm" @click="apply">Applica al modulo</Button>
+                <Button size="sm" @click="apply">{{ tr('Apply to the module') }}</Button>
             </template>
-            <Button size="sm" variant="secondary" @click="toggle('')">Annulla</Button>
+            <Button size="sm" variant="secondary" @click="toggle('')">{{ tr('Cancel') }}</Button>
         </template>
     </div>
 </template>

@@ -11,8 +11,8 @@ import (
 
 	"app/models"
 	"app/support/checkout"
-	"app/support/shoplocale"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 )
 
@@ -138,12 +138,12 @@ func (a audience) Store(r *web.Request) *web.Response {
 	switch input.Decision {
 	case "confirmed":
 		if !input.Confirm {
-			return web.Invalid("confirm", shoplocale.Text(r, "Conferma di aver verificato la bozza.", "Confirm that you checked the proof."))
+			return web.Invalid("confirm", lang.Get(r, "Confirm that you checked the proof."))
 		}
 	case "revision":
 		notes = strings.TrimSpace(input.Notes)
 		if n := utf8.RuneCountInString(notes); n < rules.MinimumNotes || n > rules.MaximumNotes || strings.ContainsRune(notes, 0) {
-			return web.Invalid("notes", fmt.Sprintf(shoplocale.Text(r, "Descrivi le modifiche in %d–%d caratteri.", "Describe changes in %d–%d characters."), rules.MinimumNotes, rules.MaximumNotes))
+			return web.Invalid("notes", fmt.Sprintf(lang.Get(r, "Describe changes in %d–%d characters."), rules.MinimumNotes, rules.MaximumNotes))
 		}
 		message = "Revisione richiesta"
 	default:
@@ -153,7 +153,7 @@ func (a audience) Store(r *web.Request) *web.Response {
 		return a.owned(r, reviewable(ctx, proposals())).WhereEq("m.revision", *input.Revision).WhereEq("m.version", *input.Version)
 	}, input.Decision, message, notes)
 	if db.IsNotFound(err) {
-		return web.Invalid("decision", shoplocale.Text(r, "Bozza scaduta o modificata. Ricarica l’ordine.", "Proof expired or changed. Reload the order."))
+		return web.Invalid("decision", lang.Get(r, "Proof expired or changed. Reload the order."))
 	}
 	if err != nil {
 		return web.Fail(err)

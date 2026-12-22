@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
+import messagesIT from '../../../resources/translations/ui/configurator.json';
+
 import PrintPricingGuide from './PrintPricingGuide.vue';
 import { useVersion } from './version';
 import FormCheckbox from '@/components/FormCheckbox.vue';
@@ -23,6 +26,7 @@ import PrintDirectory from './PrintDirectory.vue';
 import { useAdminPermissions } from '@/composables/adminPermissions';
 import type { CodeLink, Directory, PrintCombination, PrintEntry, PrintList, PrintPrice } from './customizations';
 
+const tr = useInterfaceLanguage(messagesIT);
 const version = useVersion();
 const guideOpen = ref(false);
 defineOptions({ inheritAttrs: false });
@@ -302,13 +306,13 @@ async function save() {
         <section v-if="library && editing === null" class="rounded-xl border border-zinc-200 bg-white shadow-xs">
             <header class="flex flex-wrap items-center gap-3 p-5">
                 <div class="flex-1">
-                    <h2 class="font-semibold">Listini di stampa</h2>
+                    <h2 class="font-semibold">{{ tr('Print price lists') }}</h2>
                     <p class="text-sm text-zinc-500">
-                        Condividi gli importi tra più tecniche, posizioni e codici stampa.
+                        {{ tr('Share the amounts between more techniques, positions and print codes.') }}
                     </p>
                 </div>
                 <GuideButton v-model="guideOpen" controls="print-list-guide" />
-                <Button v-if="can('products.write')" icon="plus" @click="editList()">Nuovo listino</Button>
+                <Button v-if="can('products.write')" icon="plus" @click="editList()">{{ tr('New list') }}</Button>
             </header>
             <section
                 id="print-list-guide"
@@ -318,74 +322,104 @@ async function save() {
             >
                 <div class="max-w-3xl">
                     <h3 id="print-guide-title" class="text-base font-semibold text-zinc-900">
-                        Come funzionano i listini condivisi
+                        {{ tr('How Shared Lists Work') }}
                     </h3>
                     <p class="mt-1">
-                        Un listino raccoglie i costi di stampa per fascia di quantità. Puoi usarlo per più lavorazioni,
-                        anche con codici stampa diversi.
+                        {{
+                            tr(
+                                'A list collects print costs per batch of quantities. You can use it for multiple processing, even with different print codes.',
+                            )
+                        }}
                     </p>
                     <p class="mt-2">
-                        <strong>Esempio.</strong> Se la serigrafia sul fronte e sul retro costa uguale, collega entrambe
-                        le posizioni allo stesso listino. Se cambi il prezzo per 100 pezzi, il nuovo importo vale per
-                        entrambe.
+                        <strong>{{ tr('Example.') }}</strong>
+                        {{
+                            tr(
+                                'If the screen printing on the front and back costs the same, connect both positions to the same price list. If you change the price for 100 pieces, the new amount is valid for both.',
+                            )
+                        }}
                     </p>
                 </div>
                 <div class="grid gap-5 border-t border-mare-600/15 pt-4 lg:grid-cols-2">
                     <div>
-                        <h4 class="font-semibold text-zinc-900">Se parti da zero</h4>
+                        <h4 class="font-semibold text-zinc-900">{{ tr('If you start from scratch') }}</h4>
                         <ol class="mt-2 list-decimal space-y-2 pl-5 marker:font-semibold marker:text-mare-800">
                             <li>
-                                Scegli <strong>Nuovo listino</strong>. Inserisci un codice riconoscibile, ad esempio
-                                SER-01, e una descrizione.
+                                {{ tr('Choose') }} <strong>{{ tr('New list') }}</strong
+                                >{{ tr('. Enter a recognizable code, for example SER-01, and a description.') }}
                             </li>
                             <li>
-                                Per ogni fascia di quantità inserisci il prezzo per pezzo e l’eventuale impianto,
-                                addebitato una volta per lavorazione.
+                                {{
+                                    tr(
+                                        'For each quantity range, enter the price per piece and any setup fee, charged once for processing.',
+                                    )
+                                }}
                             </li>
                             <li>
-                                Premi <strong>Salva listino</strong>. Nella <strong>Matrice</strong> seleziona le
-                                lavorazioni, scegli il listino e premi <strong>Assegna listino</strong>. Gli importi del
-                                listino sostituiscono quelli delle righe selezionate.
+                                {{ tr('Press') }} <strong>{{ tr('Save list') }}</strong>. Nella
+                                <strong>{{ tr('Matrix') }}</strong>
+                                {{ tr('select the jobs, choose the list and press') }}
+                                <strong>{{ tr('Assign list') }}</strong
+                                >{{ tr('. The amounts of the list replace those of the selected rows.') }}
                             </li>
                         </ol>
                     </div>
                     <div>
-                        <h4 class="font-semibold text-zinc-900">Se hai già inserito gli stessi prezzi più volte</h4>
+                        <h4 class="font-semibold text-zinc-900">
+                            {{ tr('If you have already entered the same prices several times') }}
+                        </h4>
                         <ol class="mt-2 list-decimal space-y-2 pl-5 marker:font-semibold marker:text-mare-800">
                             <li>
-                                Apri <strong>Individua listini identici</strong> e scegli un gruppo. Il confronto
-                                include prezzi e impianti di tutti gli scaglioni, anche inattivi, e il minimo garantito.
+                                {{ tr('Open') }} <strong>{{ tr('Identify identical lists') }}</strong>
+                                {{
+                                    tr(
+                                        'and choose a group. The comparison includes prices and setup fees of all the tiers, even inactive, and the minimum charge.',
+                                    )
+                                }}
                             </li>
                             <li>
-                                Seleziona solo le lavorazioni che vuoi aggiornare insieme in futuro. Per creare un nuovo
-                                listino selezionane almeno due e indica codice e descrizione. Se compare un listino
-                                compatibile, puoi sceglierlo come <strong>Destinazione</strong> anche per una sola
-                                lavorazione.
+                                {{
+                                    tr(
+                                        'Select only the jobs you want to update together in the future. To create a new list select at least two and indicate code and description. If a compatible list appears, you can choose it as a',
+                                    )
+                                }}
+                                <strong>{{ tr('Destination') }}</strong> {{ tr('also for only one processing.') }}
                             </li>
                             <li>
-                                Premi <strong>Accorpa selezione</strong> e conferma. I prezzi attuali restano uguali. Da
-                                quel momento ogni modifica al listino si applica a tutte le lavorazioni collegate.
+                                {{ tr('Press') }} <strong>{{ tr('Merge selection') }}</strong>
+                                {{
+                                    tr(
+                                        'The current prices remain the same, since then every change to the price list applies to all related jobs.',
+                                    )
+                                }}
                             </li>
                         </ol>
                     </div>
                 </div>
                 <PrintPricingGuide>
-                    Se fronte e retro condividono un listino completo e cancelli il prezzo da 100 pezzi, entrambe le
-                    lavorazioni diventano indisponibili per tutte le quantità, anche per 10 pezzi.
+                    {{
+                        tr(
+                            'If front and back share a complete list and cancel the price from 100 pieces, both processing becomes unavailable for all quantities, even for 10 pieces.',
+                        )
+                    }}
                 </PrintPricingGuide>
                 <p class="rounded-md bg-white p-3">
-                    <strong>Vuoi mantenere prezzi indipendenti?</strong> Nella Matrice usa
-                    <strong>Copia prezzi</strong> per copiare gli importi una sola volta. Se una lavorazione è già
-                    collegata, aprila e scegli <strong>Scollega mantenendo i prezzi</strong> prima di modificarla.
+                    <strong>{{ tr('Do you want to keep independent prices?') }}</strong> {{ tr('In the Matrix') }}
+                    <strong>{{ tr('Copy prices') }}</strong>
+                    {{ tr('to copy the amounts only once. If a processing is already connected, open it and choose') }}
+                    <strong>{{ tr('Unplug keeping prices') }}</strong> {{ tr('before you change it.') }}
                 </p>
             </section>
             <details v-if="can('products.write')" class="mx-5 mb-4 rounded-lg bg-zinc-50 p-4 text-sm">
                 <summary class="cursor-pointer font-medium">
-                    Individua listini identici · {{ duplicates.length }} gruppi
+                    {{ tr('Identify identical lists ·') }} {{ duplicates.length }} {{ tr('Groups') }}
                 </summary>
                 <p class="mt-2">
-                    Confronto fra lavorazioni indipendenti e listini condivisi su tutti i codici, inclusi impianti,
-                    minimo e scaglioni inattivi. I listini senza prezzi sono esclusi.
+                    {{
+                        tr(
+                            'Comparison of independent processes and shared lists on all codes, including setup fees, minimum and inactive tiers. Price lists without prices are excluded.',
+                        )
+                    }}
                 </p>
                 <PrintDuplicates
                     v-for="group in duplicates"
@@ -397,7 +431,7 @@ async function save() {
                 />
             </details>
             <p v-if="!lists.length" class="p-5 text-sm">
-                Nessun listino condiviso. Le lavorazioni esistenti conservano i propri prezzi.
+                {{ tr('No shared list. Existing processing keeps its prices.') }}
             </p>
             <div
                 v-for="l in lists"
@@ -410,14 +444,14 @@ async function save() {
                         {{ activeTiers.filter((t) => l.prices.some((r) => r.tier_id === t.id)).length }}/{{
                             activeTiers.length
                         }}
-                        scaglioni attivi
+                        {{ tr('active tiers') }}
                     </p>
                 </div>
-                <span>{{ l.links.length }} combinazioni</span>
-                <Button size="sm" variant="secondary" @click="editList(l)">Apri</Button>
-                <Button v-if="can('products.write')" size="sm" variant="secondary" @click="editList(l, true)"
-                    >Duplica</Button
-                >
+                <span>{{ l.links.length }} {{ tr('combinations') }}</span>
+                <Button size="sm" variant="secondary" @click="editList(l)">{{ tr('Open') }}</Button>
+                <Button v-if="can('products.write')" size="sm" variant="secondary" @click="editList(l, true)">{{
+                    tr('Duplicate')
+                }}</Button>
             </div>
         </section>
         <header
@@ -431,20 +465,22 @@ async function save() {
                 <FormSelect
                     v-if="codes.length"
                     id="matrix-code"
-                    label="Codice stampa"
+                    :label="tr('Print code')"
                     :model-value="String(selectedCode)"
                     :options="printCodeChoices(codes)"
                     @update:model-value="router.get(base + '/matrix', { code: Number($event) })"
                 />
                 <p v-else class="text-sm text-zinc-600">
-                    Per creare un listino serve almeno un
-                    <Link :href="base + '/codes'" class="font-medium text-mare-800 hover:underline">codice stampa</Link
+                    {{ tr('To create a list at least one needs') }}
+                    <Link :href="base + '/codes'" class="font-medium text-mare-800 hover:underline">{{
+                        tr('Print code [2]')
+                    }}</Link
                     >.
                 </p>
             </div>
             <dl v-if="selected" class="flex flex-wrap gap-2 text-center">
                 <div class="min-w-24 rounded-lg bg-zinc-50 px-3 py-2 ring-1 ring-zinc-200">
-                    <dt class="text-xs text-zinc-500">Lavorazioni</dt>
+                    <dt class="text-xs text-zinc-500">{{ tr('Print options') }}</dt>
                     <dd class="text-lg font-semibold text-zinc-900 tabular-nums">{{ summary.total }}</dd>
                 </div>
                 <div class="min-w-24 rounded-lg bg-mare-500/5 px-3 py-2 ring-1 ring-mare-600/15">
@@ -456,7 +492,7 @@ async function save() {
                     :class="summary.missing ? 'bg-sabbia-200/40 ring-sabbia-700/20' : 'bg-zinc-50 ring-zinc-200'"
                 >
                     <dt class="text-xs" :class="summary.missing ? 'text-sabbia-900' : 'text-zinc-500'">
-                        Da completare
+                        {{ tr('Incomplete') }}
                     </dt>
                     <dd
                         class="text-lg font-semibold tabular-nums"
@@ -472,7 +508,7 @@ async function save() {
                     v-if="selected && can('products.write')"
                     icon="pencil"
                     :href="base + '/codes?edit=' + selected.id"
-                    >Gestisci combinazioni</ButtonLink
+                    >{{ tr('Manage combinations') }}</ButtonLink
                 >
             </div>
             <section
@@ -483,67 +519,82 @@ async function save() {
             >
                 <div class="max-w-3xl">
                     <h3 id="matrix-guide-title" class="text-base font-semibold text-zinc-900">
-                        Come usare i listini nella Matrice
+                        {{ tr('How to use lists in the Matrix') }}
                     </h3>
                     <p class="mt-1">
-                        Scegli un <strong>Codice stampa</strong>. Ogni riga abbina una tecnica a una posizione, per
-                        esempio serigrafia sul fronte. Se manca una combinazione, usa
-                        <strong>Gestisci combinazioni</strong>.
+                        {{ tr('Choose a') }} <strong>{{ tr('Print code') }}</strong
+                        >{{
+                            tr(
+                                '. Each row pairs a technique with a position, such as screen printing on the front. To add a missing combination, use',
+                            )
+                        }}
+                        <strong>{{ tr('Manage combinations') }}</strong>.
                     </p>
                     <p class="mt-2">
-                        Per una sola riga premi <strong>Apri</strong>. Per più righe spunta le caselle oppure usa
-                        <strong>Seleziona per tecnica</strong>. Controlla il numero di combinazioni selezionate prima di
-                        procedere.
+                        {{ tr('For a single line, press') }} <strong>{{ tr('Open') }}</strong
+                        >{{ tr('. For multiple rows, check the boxes or use') }}
+                        <strong>{{ tr('Select by technique') }}</strong
+                        >{{ tr('. Check the number of selected combinations before proceeding.') }}
                     </p>
                 </div>
                 <div class="grid gap-4 border-t border-mare-600/15 pt-4 lg:grid-cols-3">
                     <div>
-                        <h4 class="font-semibold text-zinc-900">Assegnare un listino</h4>
+                        <h4 class="font-semibold text-zinc-900">{{ tr('Assign a list') }}</h4>
                         <p>
-                            Scegli il listino e premi <strong>Collega</strong> per una singola riga oppure
-                            <strong>Assegna listino</strong> per la selezione. Le modifiche future al listino
-                            aggiorneranno tutte le righe collegate.
+                            {{ tr('Choose the list and press') }} <strong>{{ tr('Connect') }}</strong>
+                            {{ tr('for a single line or') }} <strong>{{ tr('Assign list') }}</strong>
+                            {{ tr('future changes to the list will update all linked rows.') }}
                         </p>
                         <p class="mt-2">
-                            Se il listino non esiste ancora, spunta le righe e premi
-                            <strong>Crea e assegna nuovo listino</strong>.
+                            {{ tr('If the list does not yet exist, select the rows and press') }}
+                            <strong>{{ tr('Create and assign new list') }}</strong>.
                         </p>
                     </div>
                     <div>
-                        <h4 class="font-semibold text-zinc-900">Copiare i prezzi</h4>
+                        <h4 class="font-semibold text-zinc-900">{{ tr('Copy prices [2]') }}</h4>
                         <p>
-                            Scegli il listino di partenza e premi <strong>Copia prezzi</strong>. Ogni riga riceve una
-                            copia indipendente e perde l’eventuale collegamento precedente. Puoi poi modificarla con
-                            <strong>Apri</strong>.
+                            {{ tr('Choose the starting list and rewards') }} <strong>{{ tr('Copy prices') }}</strong
+                            >{{
+                                tr(
+                                    '. Each line receives an independent copy and loses the previous link. You can then edit it with',
+                                )
+                            }}
+                            <strong>{{ tr('Open') }}</strong>.
                         </p>
                     </div>
                     <div>
-                        <h4 class="font-semibold text-zinc-900">Scollegare un listino</h4>
+                        <h4 class="font-semibold text-zinc-900">{{ tr('Unplug a list') }}</h4>
                         <p>
-                            Per conservare gli importi attuali, apri la riga e premi
-                            <strong>Scollega mantenendo i prezzi</strong>. Per più righe usa
-                            <strong>Scollega listino</strong>. Il comando compare solo se tutte le righe selezionate
-                            sono collegate.
+                            {{ tr('To keep current amounts, open the line and rewards') }}
+                            <strong>{{ tr('Unplug keeping prices') }}</strong>{{ tr('. For multiple lines use') }}
+                            <strong>{{ tr('Disconnect list') }}</strong
+                            >{{ tr('. The command only appears if all selected rows are connected.') }}
                         </p>
                     </div>
                 </div>
                 <PrintPricingGuide>
-                    Se assegni o copi un listino con 9 scaglioni compilati su 10 attivi a tre righe, di cui una già
-                    incompleta, l’avviso conta le due che perderanno la disponibilità per tutte le quantità.
+                    {{
+                        tr(
+                            'If you assign or copy a price list with 9 of 10 active tiers filled in to three rows, one already incomplete, the warning counts the two rows that will become unavailable at all quantities.',
+                        )
+                    }}
                 </PrintPricingGuide>
                 <p class="rounded-md bg-white p-3">
-                    <strong>Prima di confermare.</strong> Assegnare un listino o copiarne i prezzi sostituisce prezzi
-                    per pezzo, impianti e minimo garantito delle righe scelte. Se vuoi cambiare solo il prezzo del
-                    retro, scollega prima quella riga e poi riaprila. Il fronte resterà collegato.
+                    <strong>{{ tr('Before confirming.') }}</strong>
+                    {{
+                        tr(
+                            'Assigning a price list or copying the prices replaces prices per piece, setup fees and minimum charge of the selected rows. If you want to change only the price of the back, disconnect the line first and then reopen it. The front will stay linked.',
+                        )
+                    }}
                 </p>
             </section>
         </header>
 
         <Alert v-if="!activeTiers.length" tone="warning">
             <p>
-                Nessuno scaglione attivo: definisci gli
-                <Link :href="base + '/tiers'" class="font-medium underline">scaglioni di quantità</Link> prima di
-                inserire i prezzi.
+                {{ tr('No active tier: define') }}
+                <Link :href="base + '/tiers'" class="font-medium underline">{{ tr('quantity tiers') }}</Link>
+                {{ tr('before entering the prices.') }}
             </p>
         </Alert>
 
@@ -560,7 +611,8 @@ async function save() {
                         {{ selected.name }}
                     </h2>
                     <p class="mt-1 text-xs text-zinc-500">
-                        Importi in {{ currency }}, {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}.
+                        {{ tr('Amounts in') }} {{ currency }},
+                        {{ priceMode === 'inclusive' ? tr('Including VAT') : tr('Excluding VAT') }}.
                     </p>
                 </div>
             </header>
@@ -584,24 +636,25 @@ async function save() {
                     <Icon name="card" />
                 </span>
                 <p class="max-w-sm text-sm text-zinc-600">
-                    Nessuna lavorazione per questo codice.
+                    {{ tr('No processing for this code.') }}
                     <span v-if="can('products.write')"
-                        >Apri <strong>Gestisci combinazioni</strong> per abbinare posizioni e tecniche di stampa.</span
+                        >{{ tr('Open') }} <strong>{{ tr('Manage combinations') }}</strong>
+                        {{ tr('to match print positions and techniques.') }}</span
                     >
                 </p>
             </div>
             <div v-else class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <caption class="sr-only">
-                        Listino per codice stampa
+                        {{ tr('Print code list') }}
                     </caption>
                     <thead>
                         <tr class="text-left text-xs text-zinc-500">
-                            <th scope="col" class="px-5 py-2.5 font-medium">Tecnica</th>
-                            <th scope="col" class="px-4 py-2.5 font-medium">Prezzi</th>
-                            <th scope="col" class="px-4 py-2.5 text-right font-medium">A partire da</th>
-                            <th scope="col" class="px-4 py-2.5 font-medium">Listino</th>
-                            <th scope="col" class="px-5 py-2.5"><span class="sr-only">Azioni</span></th>
+                            <th scope="col" class="px-5 py-2.5 font-medium">{{ tr('Technique') }}</th>
+                            <th scope="col" class="px-4 py-2.5 font-medium">{{ tr('Prices') }}</th>
+                            <th scope="col" class="px-4 py-2.5 text-right font-medium">{{ tr('Starting from') }}</th>
+                            <th scope="col" class="px-4 py-2.5 font-medium">{{ tr('Price list') }}</th>
+                            <th scope="col" class="px-5 py-2.5"><span class="sr-only">{{ tr('Actions') }}</span></th>
                         </tr>
                     </thead>
                     <tbody v-for="group in groups" :key="group.id" class="border-t border-zinc-200">
@@ -670,11 +723,11 @@ async function save() {
                                     lists.find((l) => l.id === c.list_id)?.code
                                 }}</span>
                                 <Badge dot :variant="!c.active ? 'secondary' : complete(c) ? 'primary' : 'sabbia'">{{
-                                    !c.active ? 'Inattivo' : complete(c) ? 'Completo' : 'Da completare'
+                                    !c.active ? tr('Inactive') : complete(c) ? tr('Complete') : tr('Incomplete')
                                 }}</Badge>
                             </td>
                             <td class="px-5 py-2 text-right">
-                                <Button variant="secondary" size="sm" @click="edit(c)">Apri</Button>
+                                <Button variant="secondary" size="sm" @click="edit(c)">{{ tr('Open') }}</Button>
                             </td>
                         </tr>
                     </tbody>
@@ -686,7 +739,7 @@ async function save() {
             <header class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
                 <div>
                     <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase">
-                        {{ library ? 'Listino condiviso' : 'Prezzi della lavorazione' }}
+                        {{ library ? tr('Shared list') : tr('Processing prices') }}
                     </p>
                     <h2 class="text-sm font-semibold text-zinc-900">
                         {{
@@ -698,32 +751,51 @@ async function save() {
                         }}
                     </h2>
                 </div>
-                <Button variant="secondary" size="sm" icon="close" aria-label="Chiudi listino" @click="closeEditor" />
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    icon="close"
+                    :aria-label="tr('Close list')"
+                    @click="closeEditor"
+                />
             </header>
             <form class="space-y-6 p-5" @submit.prevent="save">
                 <fieldset class="space-y-6" :disabled="!can('products.write')">
                     <div v-if="library" class="grid gap-4 sm:grid-cols-2">
-                        <ModelInput id="list-code" v-model="form.code" label="Codice listino" maxlength="64" required />
-                        <ModelInput id="list-name" v-model="form.name" label="Descrizione" maxlength="120" required />
+                        <ModelInput
+                            id="list-code"
+                            v-model="form.code"
+                            :label="tr('List code')"
+                            maxlength="64"
+                            required
+                        />
+                        <ModelInput
+                            id="list-name"
+                            v-model="form.name"
+                            :label="tr('Description')"
+                            maxlength="120"
+                            required
+                        />
                         <details
                             v-if="currentList?.links.length"
                             class="col-span-full rounded-lg bg-sabbia-200/40 p-3 text-sm"
                         >
                             <summary class="cursor-pointer">
-                                La modifica aggiornerà {{ currentList.links.length }} combinazioni. Visualizza elenco
+                                {{ tr('The change will update') }} {{ currentList.links.length }}
+                                {{ tr('combinations. View list') }}
                             </summary>
                             <p v-for="link in currentList.links" :key="link.id">{{ link.label }}</p>
                         </details>
                     </div>
                     <div v-else-if="editing && lists.length" class="space-y-3 rounded-lg bg-zinc-50 p-4 text-sm">
                         <p v-if="currentList">
-                            Collegato a <strong>{{ currentList.code }} · {{ currentList.name }}</strong>. Per modificare
-                            solo questa lavorazione scollega il listino.
+                            {{ tr('Connected to') }} <strong>{{ currentList.code }} · {{ currentList.name }}</strong
+                            >{{ tr('. To change only this processing disconnects the list.') }}
                         </p>
                         <div class="flex flex-wrap items-end gap-2">
                             <FormSelect
                                 id="list-source"
-                                label="Listino condiviso"
+                                :label="tr('Shared list')"
                                 :model-value="String(target)"
                                 :options="[
                                     { value: '0', label: 'Scegli listino' },
@@ -731,21 +803,21 @@ async function save() {
                                 ]"
                                 @update:model-value="target = Number($event)"
                             />
-                            <Button :disabled="!source || assignment.processing" @click="assign('link')"
-                                >Collega</Button
-                            >
+                            <Button :disabled="!source || assignment.processing" @click="assign('link')">{{
+                                tr('Connect')
+                            }}</Button>
                             <Button
                                 variant="secondary"
                                 :disabled="!source || assignment.processing"
                                 @click="assign('copy')"
-                                >Copia prezzi</Button
+                                >{{ tr('Copy prices') }}</Button
                             >
                             <Button
                                 v-if="currentList"
                                 variant="secondary"
                                 :disabled="assignment.processing"
                                 @click="assign('detach')"
-                                >Scollega mantenendo i prezzi</Button
+                                >{{ tr('Unplug keeping prices') }}</Button
                             >
                         </div>
                         <Alert v-if="Object.keys(assignment.errors).length" tone="error">{{
@@ -755,11 +827,11 @@ async function save() {
                     <fieldset :disabled="!!editingCombination?.list_id" class="space-y-6">
                         <div>
                             <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                                <h3 class="text-sm font-semibold text-zinc-900">Prezzi per scaglione</h3>
+                                <h3 class="text-sm font-semibold text-zinc-900">{{ tr('Price per tier') }}</h3>
                                 <p class="text-xs text-zinc-500">
-                                    Importi in {{ currency }},
-                                    {{ priceMode === 'inclusive' ? 'IVA inclusa' : 'IVA esclusa' }}. L’impianto si
-                                    applica una volta per lavorazione.
+                                    {{ tr('Amounts in') }} {{ currency }},
+                                    {{ priceMode === 'inclusive' ? tr('Including VAT') : tr('Excluding VAT')
+                                    }}{{ tr('. The setup fee is applied once for processing.') }}
                                 </p>
                             </div>
                             <PrintRateTools
@@ -771,9 +843,13 @@ async function save() {
                                 <table class="w-full text-sm">
                                     <thead class="bg-zinc-50 text-left text-xs text-zinc-500">
                                         <tr>
-                                            <th scope="col" class="px-4 py-2.5 font-medium">Quantità (pezzi)</th>
-                                            <th scope="col" class="px-4 py-2.5 font-medium">Prezzo per pezzo</th>
-                                            <th scope="col" class="px-4 py-2.5 font-medium">Impianto</th>
+                                            <th scope="col" class="px-4 py-2.5 font-medium">
+                                                {{ tr('Quantity (pieces)') }}
+                                            </th>
+                                            <th scope="col" class="px-4 py-2.5 font-medium">
+                                                {{ tr('Price per piece') }}
+                                            </th>
+                                            <th scope="col" class="px-4 py-2.5 font-medium">{{ tr('Setup fee') }}</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-zinc-100">
@@ -784,13 +860,16 @@ async function save() {
                                         >
                                             <th scope="row" class="px-4 py-2 text-left font-medium whitespace-nowrap">
                                                 <span class="tabular-nums">{{ ranges.get(rate.tier_id) }}</span>
-                                                <Badge v-if="!tiers[i]?.active" variant="secondary" class="ml-2"
-                                                    >Inattivo</Badge
-                                                >
+                                                <Badge v-if="!tiers[i]?.active" variant="secondary" class="ml-2">{{
+                                                    tr('Inactive')
+                                                }}</Badge>
                                             </th>
                                             <td class="px-4 py-2">
                                                 <label class="relative block max-w-40">
-                                                    <span class="sr-only">Prezzo da {{ tiers[i]?.minimum }} pezzi</span>
+                                                    <span class="sr-only"
+                                                        >{{ tr('Price from') }} {{ tiers[i]?.minimum }}
+                                                        {{ tr('pieces') }}</span
+                                                    >
                                                     <input
                                                         :id="'print-unit-' + rate.tier_id"
                                                         v-model="rate.unit"
@@ -810,7 +889,8 @@ async function save() {
                                             <td class="px-4 py-2">
                                                 <label class="relative block max-w-40">
                                                     <span class="sr-only"
-                                                        >Impianto da {{ tiers[i]?.minimum }} pezzi</span
+                                                        >{{ tr('Setup fee from') }} {{ tiers[i]?.minimum }}
+                                                        {{ tr('pieces') }}</span
                                                     >
                                                     <input
                                                         :id="'print-setup-' + rate.tier_id"
@@ -835,15 +915,18 @@ async function save() {
                         </div>
 
                         <div class="rounded-lg bg-zinc-50 p-4 ring-1 ring-zinc-200">
-                            <h3 class="text-sm font-semibold text-zinc-900">Minimo garantito</h3>
+                            <h3 class="text-sm font-semibold text-zinc-900">{{ tr('Guaranteed minimum') }}</h3>
                             <p class="mb-3 text-xs text-zinc-500">
-                                Sotto questa quantità il minimo si applica solo se aumenta il costo di stampa e il
-                                totale con impianto.
+                                {{
+                                    tr(
+                                        'Under this quantity the minimum applies only if it increases the printing cost and the total with setup fee.',
+                                    )
+                                }}
                             </p>
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <ModelInput
                                     id="print-guaranteed-quantity"
-                                    label="Sotto i pezzi"
+                                    :label="tr('Under the pieces')"
                                     v-model="form.guaranteed_quantity"
                                     type="number"
                                     min="0"
@@ -866,10 +949,10 @@ async function save() {
                     >
                         <FormCheckbox v-model="form.active" class="mt-0.5" />
                         <span class="grid text-sm"
-                            ><span class="font-medium text-zinc-900">Lavorazione attiva</span
-                            ><span class="text-zinc-500"
-                                >Proposta ai clienti quando tutti i prezzi sono completi.</span
-                            ></span
+                            ><span class="font-medium text-zinc-900">{{ tr('Active print option') }}</span
+                            ><span class="text-zinc-500">{{
+                                tr('Proposed to customers when all prices are complete.')
+                            }}</span></span
                         >
                     </label>
                 </fieldset>
@@ -882,8 +965,8 @@ async function save() {
                         type="submit"
                         icon="check"
                         :disabled="form.processing"
-                        >Salva listino</Button
-                    ><Button variant="secondary" @click="closeEditor">Chiudi</Button>
+                        >{{ tr('Save list') }}</Button
+                    ><Button variant="secondary" @click="closeEditor">{{ tr('Close') }}</Button>
                 </div>
             </form>
         </section>

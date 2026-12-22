@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
+import messagesIT from '../../../resources/translations/ui/configurator.json';
+
 import PrintPricingGuide from './PrintPricingGuide.vue';
 import { printGuides } from './printGuides';
 import { useVersion } from './version';
@@ -17,6 +20,7 @@ import FormSelect from '@/components/FormSelect.vue';
 import FormInput from '@/components/FormInput.vue';
 import ModelInput from '@/components/catalog/ModelInput.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const version = useVersion();
 const props = defineProps<{
     kind: Directory;
@@ -58,14 +62,14 @@ const sections: Record<Directory, { noun: string; female: boolean; icon: IconNam
 };
 const section = computed(() => sections[props.kind]);
 const imageChoices = [
-    { value: '', label: 'Nessuna immagine' },
+    { value: '', label: tr('No images') },
     ...Object.entries(positionFigures).map(([value, label]) => ({ value, label })),
-    { value: 'url', label: 'Immagine da URL' },
+    { value: 'url', label: tr('Image from URL') },
 ];
 const statusChoices = [
-    { value: 'all', label: 'Tutti' },
-    { value: 'active', label: 'Attivi' },
-    { value: 'inactive', label: 'Inattivi' },
+    { value: 'all', label: tr('All') },
+    { value: 'active', label: tr('Active') },
+    { value: 'inactive', label: tr('Inactive [2]') },
 ] as const;
 const search = ref('');
 const status = ref<(typeof statusChoices)[number]['value']>('all');
@@ -209,11 +213,12 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
             <div class="min-w-0 flex-1 basis-64">
                 <p class="text-sm text-zinc-600">{{ section.intro }}</p>
                 <p class="mt-1 text-xs font-medium text-zinc-500">
-                    {{ rows.length }} in totale · {{ activeCount }} {{ section.female ? 'attive' : 'attivi' }}
+                    {{ rows.length }} {{ tr('in total ·') }} {{ activeCount }}
+                    {{ section.female ? 'attive' : 'attivi' }}
                 </p>
             </div>
             <GuideButton v-model="guideOpen" :controls="guideId" />
-            <Button v-if="canWrite && !editingCode" icon="plus" @click="edit()">Aggiungi</Button>
+            <Button v-if="canWrite && !editingCode" icon="plus" @click="edit()">{{ tr('Add') }}</Button>
         </header>
 
         <section
@@ -233,10 +238,13 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                     <p>{{ step.text }}</p>
                 </div>
             </div>
-            <p class="rounded-md bg-white p-3"><strong>Esempio.</strong> {{ guide.example }}</p>
+            <p class="rounded-md bg-white p-3"><strong>{{ tr('Example.') }}</strong> {{ guide.example }}</p>
             <PrintPricingGuide v-if="kind === 'tiers'">
-                Se attivi la soglia da 50 pezzi prima di inserire i prezzi, le lavorazioni senza tariffa per quella
-                fascia spariscono anche per ordini da 10 pezzi. Prepara i prezzi mentre lo scaglione è inattivo.
+                {{
+                    tr(
+                        'If you activate the 50-piece threshold before entering prices, unpriced print options for that band also disappears for 10-piece orders.',
+                    )
+                }}
             </PrintPricingGuide>
         </section>
         <section
@@ -248,62 +256,80 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
         >
             <div class="max-w-3xl">
                 <h3 id="print-code-guide-title" class="text-base font-semibold text-zinc-900">
-                    Come creare un codice stampa e scegliere le lavorazioni
+                    {{ tr('How to create a print code and choose processing') }}
                 </h3>
                 <p class="mt-1">
-                    Un codice stampa raggruppa prodotti che offrono le stesse possibilità di personalizzazione. La
-                    posizione indica dove stampare, per esempio sul fronte. La tecnica indica come stampare, per esempio
-                    in serigrafia.
+                    {{
+                        tr(
+                            'The position indicates where to print, for example on the front. The technique indicates how to print, for example in silkscreen printing.',
+                        )
+                    }}
                 </p>
             </div>
             <div class="grid gap-4 border-t border-mare-600/15 pt-4 lg:grid-cols-3">
                 <div>
-                    <h4 class="font-semibold text-zinc-900">1. Crea il codice</h4>
+                    <h4 class="font-semibold text-zinc-900">{{ tr('1. Create code') }}</h4>
                     <p>
-                        Premi <strong>Aggiungi</strong>. Inserisci un <strong>Codice</strong> univoco, per esempio
-                        POLO01, e una <strong>Descrizione</strong> come “Polo in cotone”. Lascia il codice attivo se
-                        vuoi usarlo nel negozio.
+                        {{ tr('Press') }} <strong>{{ tr('Add') }}</strong>{{ tr('. Enter a') }}
+                        <strong>{{ tr('Code') }}</strong> {{ tr('unique, for example POLO01, and a') }}
+                        <strong>{{ tr('Description') }}</strong>
+                        {{ tr('Leave the active code if you want to use it in the store.') }}
                     </p>
                     <p class="mt-2">
-                        Per aggiornare un codice esistente, scegli <strong>Modifica</strong> nella sua riga.
+                        {{ tr('To update an existing code, choose') }} <strong>{{ tr('Edit') }}</strong>
+                        {{ tr('in his line.') }}
                     </p>
                 </div>
                 <div>
-                    <h4 class="font-semibold text-zinc-900">2. Abbina posizioni e tecniche</h4>
+                    <h4 class="font-semibold text-zinc-900">{{ tr('2. Match positions and techniques') }}</h4>
                     <p>
-                        In <strong>Posizioni e tecniche di stampa</strong> apri una posizione e spunta una o più
-                        tecniche. Ripeti per ogni posizione. Una posizione senza tecniche selezionate resta
-                        disabilitata.
+                        In <strong>{{ tr('Positions and printing techniques') }}</strong>
+                        {{
+                            tr(
+                                'open a position and check out one or more techniques. Repeat for each position. A position without selected techniques remains disabled.',
+                            )
+                        }}
                     </p>
                     <p class="mt-2">
-                        Se manca una voce, creala nella sezione <strong>Posizioni</strong> o
-                        <strong>Tecniche</strong> prima di iniziare.
+                        {{ tr('If a voice is missing, create it in the section') }}
+                        <strong>{{ tr('Positions') }}</strong> o <strong>{{ tr('Techniques') }}</strong>
+                        {{ tr('before we start.') }}
                     </p>
                 </div>
                 <div>
-                    <h4 class="font-semibold text-zinc-900">3. Salva e completa i prezzi</h4>
+                    <h4 class="font-semibold text-zinc-900">{{ tr('3. Save and complete prices') }}</h4>
                     <p>
-                        Premi <strong>Salva</strong>. Nell’elenco scegli <strong>Apri listino</strong> sotto la
-                        descrizione del codice per passare alla <strong>Matrice</strong>. Se sei arrivato dalla Matrice,
-                        ci tornerai automaticamente.
+                        {{ tr('Press') }} <strong>{{ tr('Save') }}</strong>{{ tr('. In the list you choose') }}
+                        <strong>{{ tr('Open list') }}</strong> {{ tr('under the code description to switch to') }}
+                        <strong>{{ tr('Matrix') }}</strong
+                        >{{ tr("If you're from the Matrix, you'll be back automatically.") }}
                     </p>
                     <p class="mt-2">
-                        Assegna un listino o inserisci i prezzi per ogni scaglione attivo. Il configuratore mostra solo
-                        le lavorazioni attive con prezzi completi.
+                        {{
+                            tr(
+                                'Assign a list or enter the prices for each active tier. The configurator shows only the active print options with complete prices.',
+                            )
+                        }}
                     </p>
                 </div>
             </div>
             <p class="rounded-md bg-white p-3">
-                <strong>Esempio.</strong> Se sul fronte di una polo selezioni serigrafia e ricamo, e sul retro solo
-                serigrafia, nella Matrice trovi tre combinazioni. Per togliere il ricamo, deselezionalo solo sul fronte
-                e salva. I prezzi rimangono disponibili se lo riattivi.
+                <strong>{{ tr('Example.') }}</strong>
+                {{
+                    tr(
+                        'If on the forehead of a polo selective and embroidery, and on the back only silkscreen, in the Matrix you will find three combinations. To remove the embroidery, uncheck it only on the forehead and save.',
+                    )
+                }}
             </p>
         </section>
 
         <Alert v-if="kind === 'tiers'">
             <p>
-                Ogni scaglione vale fino al pezzo che precede lo scaglione attivo successivo. Aggiungendo uno scaglione
-                attivo, le lavorazioni tornano disponibili solo dopo averne completato il prezzo nei listini.
+                {{
+                    tr(
+                        'Each tier is valid until the piece preceding the next active tier. Adding an active tier, the work is only available after completing the price in the lists.',
+                    )
+                }}
             </p>
         </Alert>
 
@@ -319,7 +345,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                     class="flex flex-wrap items-center gap-3 border-b border-zinc-100 bg-zinc-50/60 px-4 py-3"
                 >
                     <label class="relative min-w-48 flex-1">
-                        <span class="sr-only">Cerca</span>
+                        <span class="sr-only">{{ tr('Search') }}</span>
                         <Icon
                             name="search"
                             size="md"
@@ -328,11 +354,11 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                         <input
                             v-model="search"
                             type="search"
-                            :placeholder="kind === 'codes' ? 'Cerca per codice o descrizione' : 'Cerca per nome'"
+                            :placeholder="kind === 'codes' ? tr('Search by code or description') : tr('Search by name')"
                             class="form-field h-9 pl-9"
                         />
                     </label>
-                    <div class="inline-flex rounded-lg bg-zinc-100 p-0.5" role="group" aria-label="Stato">
+                    <div class="inline-flex rounded-lg bg-zinc-100 p-0.5" role="group" :aria-label="tr('Status')">
                         <button
                             v-for="choice in statusChoices"
                             :key="choice.value"
@@ -358,7 +384,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                     <p class="max-w-sm text-sm text-zinc-600">{{ section.empty }}</p>
                 </div>
                 <p v-else-if="!visible.length" class="px-6 py-10 text-center text-sm text-zinc-500">
-                    Nessun risultato con questi filtri.
+                    {{ tr('No results with these filters.') }}
                 </p>
 
                 <ul
@@ -401,7 +427,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                                 }}</Badge>
                             </div>
                             <div class="flex flex-wrap gap-1.5">
-                                <Badge v-if="row.allows_upload" variant="cielo">File grafico</Badge>
+                                <Badge v-if="row.allows_upload" variant="cielo">{{ tr('Graphic file') }}</Badge>
                                 <Badge v-if="row.a3_percent_bp !== null" variant="sabbia"
                                     >A3 +{{ percent(row.a3_percent_bp) }}%</Badge
                                 >
@@ -413,7 +439,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                                 icon="pencil"
                                 class="mt-auto self-start"
                                 @click="edit(row)"
-                                >Modifica</Button
+                                >{{ tr('Edit') }}</Button
                             >
                         </div>
                     </li>
@@ -436,11 +462,12 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                         >
                         <div class="min-w-0 flex-1">
                             <p class="text-lg font-semibold text-zinc-900 tabular-nums">
-                                {{ ranges.get(row.id) }} <span class="text-sm font-normal text-zinc-500">pezzi</span>
+                                {{ ranges.get(row.id) }}
+                                <span class="text-sm font-normal text-zinc-500">{{ tr('pieces') }}</span>
                             </p>
                             <Badge v-if="!row.active" variant="secondary" dot>{{ activeLabel(false) }}</Badge>
                             <p v-else class="text-xs text-zinc-500">
-                                Soglia: {{ row.minimum }} {{ row.minimum === 1 ? 'pezzo' : 'pezzi' }}
+                                {{ tr('Threshold:') }} {{ row.minimum }} {{ row.minimum === 1 ? 'pezzo' : 'pezzi' }}
                             </p>
                         </div>
                         <Button
@@ -457,13 +484,19 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                 <table v-else class="w-full text-sm">
                     <thead>
                         <tr class="text-left text-xs font-medium text-zinc-500">
-                            <th v-if="kind === 'types'" scope="col" class="w-20 px-4 py-2.5 font-medium">Ordine</th>
-                            <th v-if="kind === 'codes'" scope="col" class="w-32 px-4 py-2.5 font-medium">Codice</th>
-                            <th scope="col" class="px-4 py-2.5 font-medium">
-                                {{ kind === 'codes' ? 'Descrizione' : 'Nome' }}
+                            <th v-if="kind === 'types'" scope="col" class="w-20 px-4 py-2.5 font-medium">
+                                {{ tr('Order') }}
                             </th>
-                            <th scope="col" class="px-4 py-2.5 font-medium">Stato</th>
-                            <th v-if="canWrite" scope="col" class="px-4 py-2.5"><span class="sr-only">Azioni</span></th>
+                            <th v-if="kind === 'codes'" scope="col" class="w-32 px-4 py-2.5 font-medium">
+                                {{ tr('Code') }}
+                            </th>
+                            <th scope="col" class="px-4 py-2.5 font-medium">
+                                {{ kind === 'codes' ? tr('Description') : tr('Name') }}
+                            </th>
+                            <th scope="col" class="px-4 py-2.5 font-medium">{{ tr('Status') }}</th>
+                            <th v-if="canWrite" scope="col" class="px-4 py-2.5">
+                                <span class="sr-only">{{ tr('Actions') }}</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-100 border-t border-zinc-100">
@@ -488,7 +521,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                                     v-if="kind === 'codes'"
                                     :href="'/admin/catalog/customizations/matrix?code=' + row.id"
                                     class="block text-xs font-medium text-mare-800 hover:underline"
-                                    >Apri listino</Link
+                                    >{{ tr('Open list') }}</Link
                                 >
                                 <Badge v-if="kind === 'types' && row.supports_format" variant="sabbia" class="ml-2"
                                     >A4 / A3</Badge
@@ -500,7 +533,9 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                                 }}</Badge>
                             </td>
                             <td v-if="canWrite" class="px-4 py-2 text-right">
-                                <Button size="sm" variant="secondary" icon="pencil" @click="edit(row)">Modifica</Button>
+                                <Button size="sm" variant="secondary" icon="pencil" @click="edit(row)">{{
+                                    tr('Edit')
+                                }}</Button>
                             </td>
                         </tr>
                     </tbody>
@@ -514,12 +549,12 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                 :aria-busy="busy"
                 class="rounded-xl border border-zinc-200 bg-white shadow-sm scroll-mt-20"
                 :class="{ 'lg:sticky lg:top-4': !editingCode }"
-                :aria-label="(editing ? 'Modifica ' : 'Aggiungi ') + section.noun"
+                :aria-label="(editing ? tr('Edit ') : tr('Add ')) + section.noun"
             >
                 <header class="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
                     <div>
                         <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase">
-                            {{ editing ? 'Modifica' : 'Nuovo elemento' }}
+                            {{ editing ? tr('Edit') : tr('New item') }}
                         </p>
                         <h2 class="text-sm font-semibold text-zinc-900">
                             {{
@@ -531,13 +566,13 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                             }}
                         </h2>
                     </div>
-                    <Button variant="secondary" size="sm" icon="close" aria-label="Chiudi" @click="closeEditor" />
+                    <Button variant="secondary" size="sm" icon="close" :aria-label="tr('Close')" @click="closeEditor" />
                 </header>
                 <form class="grid gap-4 p-5" @submit.prevent="save">
                     <ModelInput
                         v-if="kind === 'codes' || kind === 'positions'"
                         id="print-code"
-                        label="Codice"
+                        :label="tr('Code')"
                         v-model="form.code"
                         required
                         maxlength="64"
@@ -546,7 +581,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                     <ModelInput
                         v-if="kind !== 'tiers'"
                         id="print-name"
-                        :label="kind === 'codes' ? 'Descrizione' : 'Nome'"
+                        :label="kind === 'codes' ? tr('Description') : tr('Name')"
                         v-model="form.name"
                         required
                         maxlength="120"
@@ -555,8 +590,8 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                     <ModelInput
                         v-if="kind === 'positions' || kind === 'types'"
                         id="print-order"
-                        label="Ordine"
-                        hint="I numeri più bassi compaiono per primi."
+                        :label="tr('Order')"
+                        :hint="tr('The lowest numbers appear first.')"
                         v-model="form.sort_order"
                         type="number"
                         required
@@ -580,7 +615,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                             <div class="min-w-0 flex-1">
                                 <FormSelect
                                     id="print-image"
-                                    label="Immagine della posizione"
+                                    :label="tr('Position image')"
                                     :model-value="form.image in positionFigures ? form.image : form.image ? 'url' : ''"
                                     :options="imageChoices"
                                     @update:model-value="form.image = $event === 'url' ? 'https://' : ($event ?? '')"
@@ -590,7 +625,7 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                         <ModelInput
                             v-if="form.image && !(form.image in positionFigures)"
                             id="print-image-url"
-                            label="URL immagine"
+                            :label="tr('URL image image')"
                             type="url"
                             required
                             v-model="form.image"
@@ -598,13 +633,13 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                         />
                         <FormInput
                             id="print-a3"
-                            label="Maggiorazione A3 (%)"
-                            hint="Lascia vuoto se la posizione non prevede il formato A3."
+                            :label="tr('A3 surcharge (%)')"
+                            :hint="tr('Leaves blank if the position does not include the A3 format.')"
                             type="number"
                             min="0"
                             max="100"
                             step="0.01"
-                            placeholder="Nessun formato A3"
+                            :placeholder="tr('No A3 format')"
                             :value="form.a3_percent"
                             :error="(form.errors as Record<string, string>).a3_percent_bp"
                             @input="form.a3_percent = ($event.target as HTMLInputElement).value"
@@ -613,8 +648,8 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                     <ModelInput
                         v-if="kind === 'tiers'"
                         id="print-minimum"
-                        label="Quantità iniziale"
-                        hint="Lo scaglione vale da questa quantità in su."
+                        :label="tr('Initial amount')"
+                        :hint="tr('This tier applies from this quantity upwards.')"
                         v-model="form.minimum"
                         type="number"
                         min="1"
@@ -623,15 +658,17 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                         :error="form.errors.minimum"
                     />
                     <fieldset class="grid gap-2">
-                        <legend class="mb-1.5 text-sm font-medium text-zinc-900">Opzioni</legend>
+                        <legend class="mb-1.5 text-sm font-medium text-zinc-900">{{ tr('Options') }}</legend>
                         <label
                             v-if="kind === 'positions'"
                             class="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 px-3 py-2.5 hover:bg-zinc-50"
                         >
                             <FormCheckbox v-model="form.allows_upload" class="mt-0.5" />
                             <span class="grid text-sm"
-                                ><span class="font-medium text-zinc-900">Consenti file grafico</span
-                                ><span class="text-zinc-500">Il cliente può caricare il proprio logo.</span></span
+                                ><span class="font-medium text-zinc-900">{{ tr('Allows graphic file') }}</span
+                                ><span class="text-zinc-500">{{
+                                    tr('The customer can upload their own logo.')
+                                }}</span></span
                             >
                         </label>
                         <label
@@ -640,8 +677,10 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                         >
                             <FormCheckbox v-model="form.supports_format" class="mt-0.5" />
                             <span class="grid text-sm"
-                                ><span class="font-medium text-zinc-900">Consenti scelta A4/A3</span
-                                ><span class="text-zinc-500">Mostra la scelta del formato di stampa.</span></span
+                                ><span class="font-medium text-zinc-900">{{ tr('Allows A4/A3 choice') }}</span
+                                ><span class="text-zinc-500">{{
+                                    tr('Shows the choice of the print format.')
+                                }}</span></span
                             >
                         </label>
                         <label
@@ -650,23 +689,27 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                             <FormCheckbox v-model="form.active" class="mt-0.5" />
                             <span class="grid text-sm"
                                 ><span class="font-medium text-zinc-900">{{ activeLabel(true) }}</span
-                                ><span class="text-zinc-500">Le voci inattive non sono proposte ai clienti.</span></span
+                                ><span class="text-zinc-500">{{
+                                    tr('Inactive voices are not proposed to customers.')
+                                }}</span></span
                             >
                         </label>
                     </fieldset>
                     <fieldset v-if="kind === 'codes'" class="min-w-0">
                         <legend class="text-base font-semibold text-zinc-900">
-                            Posizioni e tecniche di stampa · {{ enabledPositions }} di
-                            {{ codePositions.length }} posizioni
+                            {{ tr('Positions and printing techniques ·') }} {{ enabledPositions }} {{ tr('of') }}
+                            {{ codePositions.length }} {{ tr('print positions') }}
                         </legend>
                         <p class="mt-1 mb-4 text-sm text-zinc-600">
-                            Apri una posizione e seleziona almeno una tecnica per abilitarla. Il configuratore mostra
-                            solo le voci attive con prezzi completi nella Matrice. Deselezionare una tecnica conserva i
-                            prezzi.
+                            {{
+                                tr(
+                                    'Open a position and select at least one technique to enable it. The configurator shows only active items with complete prices in the Matrix.',
+                                )
+                            }}
                         </p>
-                        <Alert v-if="!codePositions.length || !types.length"
-                            >Crea almeno una posizione e una tecnica per configurare il codice.</Alert
-                        >
+                        <Alert v-if="!codePositions.length || !types.length">{{
+                            tr('Create at least one location and a technique to configure the code.')
+                        }}</Alert>
                         <div v-else class="grid items-start gap-3 xl:grid-cols-2">
                             <details
                                 v-for="row in codePositions"
@@ -689,9 +732,11 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                                 </summary>
                                 <div class="flex gap-4 px-4 pt-3 text-xs font-medium text-mare-800">
                                     <button type="button" @click="row.selected = types.map((t) => t.id)">
-                                        Seleziona tutte
+                                        {{ tr('Select all') }}
                                     </button>
-                                    <button type="button" @click="row.selected = []">Disabilita posizione</button>
+                                    <button type="button" @click="row.selected = []">
+                                        {{ tr('Disable position') }}
+                                    </button>
                                 </div>
                                 <div class="grid gap-1 p-3 sm:grid-cols-2">
                                     <label
@@ -713,8 +758,8 @@ const percent = (bp: number) => (bp / 100).toLocaleString('it-IT', { maximumFrac
                         class="flex gap-2 border-t border-zinc-100 bg-white pt-4"
                         :class="{ 'sticky bottom-0 pb-4': editingCode }"
                     >
-                        <Button type="submit" icon="check" :disabled="busy">Salva</Button
-                        ><Button variant="secondary" @click="closeEditor">Annulla</Button>
+                        <Button type="submit" icon="check" :disabled="busy">{{ tr('Save') }}</Button
+                        ><Button variant="secondary" @click="closeEditor">{{ tr('Cancel') }}</Button>
                     </div>
                 </form>
             </aside>

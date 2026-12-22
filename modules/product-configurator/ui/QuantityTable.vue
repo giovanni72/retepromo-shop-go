@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { translator } from '@/composables/translator';
+import messages from '../../../resources/translations/ui/configurator.json';
 import { computed } from 'vue';
 import QuantityInput from './QuantityInput.vue';
 import ColorSwatch from '@/components/catalog/ColorSwatch.vue';
@@ -25,7 +27,7 @@ const emit = defineEmits<{
     activate: [id: number];
 }>();
 
-const t = (it: string, en: string) => (props.locale === 'en' ? en : it);
+const t = translator(() => props.locale, messages).text;
 const sizes = computed(() => [...(props.sizeAxis.values ?? [])].sort((a, b) => compareValues(a, b, props.locale)));
 const rows = computed(() => {
     const byColor = new Map<number, Map<number, QuoteVariant>>();
@@ -49,15 +51,13 @@ const rows = computed(() => {
     <div class="quantity-grid min-w-0 overflow-auto rounded-xl border border-[#cbdfee]">
         <table class="w-full border-separate border-spacing-0 text-center text-sm text-[#112e50] tabular-nums">
             <caption class="sr-only">
-                {{ t('Quantità per colore e taglia', 'Quantities by colour and size') }}
+                {{ t('Quantities by colour and size') }}
             </caption>
             <thead>
                 <tr>
                     <th scope="col" class="z-20! px-2">
-                        {{ t('Stai selezionando', 'Selecting') }}
-                        <span class="block"
-                            >{{ pieces }} {{ pieces === 1 ? t('articolo', 'item') : t('articoli', 'items') }}</span
-                        >
+                        {{ t('Selecting') }}
+                        <span class="block">{{ pieces }} {{ pieces === 1 ? t('item') : t('items') }}</span>
                     </th>
                     <th v-for="size in sizes" :key="size.id" scope="col" class="px-2">{{ size.name }}</th>
                 </tr>
@@ -98,12 +98,10 @@ const rows = computed(() => {
                             :first-quantity="firstQuantity"
                             :packs="packs"
                             :locale="locale"
-                            :aria-label="t('Quantità', 'Quantity') + ' ' + color.name + ' / ' + size.name"
+                            :aria-label="t('Quantity') + ' ' + color.name + ' / ' + size.name"
                             @focus="emit('activate', color.id)"
                         />
-                        <span v-else class="text-xl text-slate-400" :aria-label="t('Variante assente', 'No variant')"
-                            >–</span
-                        >
+                        <span v-else class="text-xl text-slate-400" :aria-label="t('No variant')">–</span>
                     </td>
                 </tr>
             </tbody>

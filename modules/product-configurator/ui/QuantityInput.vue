@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { translator } from '@/composables/translator';
+import messages from '../../../resources/translations/ui/configurator.json';
 import { computed, ref, useId } from 'vue';
 
 defineOptions({ inheritAttrs: false });
@@ -13,7 +15,7 @@ const props = defineProps<{
 }>();
 const quantity = defineModel<number | string>();
 const uid = useId();
-const t = (it: string, en: string) => (props.locale === 'en' ? en : it);
+const t = translator(() => props.locale, messages).text;
 const maximum = computed(() => {
     if (props.stock == null) return 999999;
     const remaining = Math.min(999999, props.stock) - (props.inCart ?? 0);
@@ -43,9 +45,7 @@ function update(event: Event) {
         :disabled="disabled"
         :value="quantity"
         :aria-describedby="stock != null ? uid : undefined"
-        :placeholder="
-            table ? String(stock ?? 0) : available || stock ? t('Quantità', 'Quantity') : t('Esaurito', 'Sold out')
-        "
+        :placeholder="table ? String(stock ?? 0) : available || stock ? t('Quantity') : t('Sold out')"
         :class="table ? 'cell' : 'form-field text-center tabular-nums'"
         @input="update"
     />
@@ -58,14 +58,14 @@ function update(event: Event) {
             { 'sr-only': table && !available && stock === 0, remaining: !!inCart },
         ]"
     >
-        <span v-if="limited" role="status">{{ t('Limite raggiunto', 'Limit reached') }} · {{ maximum }}</span>
-        <span v-else-if="inCart">{{ t('Aggiungibili', 'Can add') }} {{ maximum }}</span>
+        <span v-if="limited" role="status">{{ t('Limit reached') }} · {{ maximum }}</span>
+        <span v-else-if="inCart">{{ t('Can add') }} {{ maximum }}</span>
         <template v-else>
             <span :class="{ 'sr-only': table && !available }"
-                >{{ table ? t('Mag.', 'Stock') : t('In magazzino', 'In stock') }} {{ stock }}</span
+                >{{ table ? t('Stock') : t('In stock') }} {{ stock }}</span
             >
             <span v-if="!available && stock > 0" class="block"
-                >{{ table ? 'Min.' : t('Minimo', 'Minimum') }} {{ firstQuantity }}</span
+                >{{ table ? 'Min.' : t('Minimum') }} {{ firstQuantity }}</span
             >
         </template>
     </span>

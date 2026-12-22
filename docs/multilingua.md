@@ -93,3 +93,11 @@ Il contesto Laravel di ogni messaggio usa la lingua del destinatario memorizzata
 Il catalogo emails.json raccoglie oggetti, azioni, riepiloghi e testi del layout. Per la stessa chiave inglese con significati diversi il generatore accetta una voce contestuale con it ed en espliciti. Conservare spazi, ritorni a capo e parametri di formato durante le modifiche.
 
 L’audit ha confrontato prima e dopo le 36 risposte del renderer di anteprima con il medesimo negozio di prova. Oggetto, HTML e testo coincidono. TestMailUsesRecipientLanguageAcrossJobs copre il riuso del contesto, la lingua assente e quella sconosciuta. Eseguiti anche i test mirati degli ordini, delle notifiche, delle credenziali, dei mockup e di SMTP.
+
+## Fase 8 — Moduli
+
+Il configuratore incorpora ui/configurator.json nelle build del pannello e della vetrina. Il wizard e gli input quantità mantengono la lingua esplicita ricevuta dal componente padre. Le altre viste leggono le proprietà Inertia della superficie che ospita il modulo. I mockup usano configurator.json sul server e la lingua di ciascun destinatario per le comunicazioni.
+
+Le interfacce di Koala e del catalogo centrale usano i dizionari amministrativi dell’app. Le pagine di pagamento Stripe e PayPal usano quelli di vetrina e ordini. Identificatori, contratti dei worker, dati importati e risposte dei provider restano invariati. Per aggiornare queste interfacce basta distribuire la base. Per il configuratore occorre anche il pacchetto firmato 4.8.4 sui nodi dove è installato, conservando abilitazione e configurazione.
+
+La suite Go completa include la rete SaaS. Verificati anche go vet, route:list, gli script test-central-module.sh e test-koala-module.sh, i controlli Vue, la build SSR e 56 test Node. Il test di separazione delle lingue dei moduli copre il cambio indipendente tra amministrazione e cliente. L’audit ha corretto la terminologia inglese dei listini, degli scaglioni e degli impianti. Le frasi dinamiche ancora in coppia IT/EN restano supportate.

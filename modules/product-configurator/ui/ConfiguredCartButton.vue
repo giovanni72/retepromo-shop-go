@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../../resources/js/composables/interfaceLanguage';
+import messagesIT from '../../../resources/translations/ui/configurator.json';
+
 import { useVersion } from './version';
 import { useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -7,6 +10,7 @@ import { useStoreLanguage } from '@/composables/storeLanguage';
 import DocumentDownload from '@/components/DocumentDownload.vue';
 import Button from '@/components/Button.vue';
 
+const tr = useInterfaceLanguage(messagesIT);
 const version = useVersion();
 
 const props = defineProps<{
@@ -22,7 +26,7 @@ const props = defineProps<{
     missingArtwork: boolean;
 }>();
 const emit = defineEmits<{ refresh: [] }>();
-const { path, text } = useStoreLanguage();
+const { path } = useStoreLanguage();
 const form = useForm({ request_key: '' });
 const error = computed(() => Object.values(form.errors)[0]);
 async function add() {
@@ -65,11 +69,7 @@ async function add() {
             icon="cart"
             :disabled="saving || form.processing || missingArtwork"
             @click="add"
-            >{{
-                addToDraft
-                    ? text('Aggiungi e salva bozza', 'Add and save draft')
-                    : text('Aggiungi al carrello', 'Add to cart')
-            }}</Button
+            >{{ addToDraft ? tr('Add and save draft') : tr('Add to cart') }}</Button
         >
         <DocumentDownload
             :endpoint="endpoint"
@@ -88,12 +88,12 @@ async function add() {
                 },
             }"
         >
-            {{ text('Preventivo PDF', 'Quote PDF') }}
+            {{ tr('Quote PDF') }}
         </DocumentDownload>
         <template v-if="error">
             <p role="alert" class="text-sm text-red-700">{{ error }}</p>
             <Button variant="secondary" :disabled="form.processing" @click="emit('refresh')">{{
-                text('Ricalcola preventivo', 'Refresh quote')
+                tr('Refresh quote')
             }}</Button>
         </template>
     </div>
