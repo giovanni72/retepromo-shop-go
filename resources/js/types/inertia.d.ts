@@ -16,7 +16,8 @@ declare module '@inertiajs/core' {
             name: string;
             status?: string | null;
             admin?: { name: string; avatar: string; owner: boolean };
-            adminLocale?: 'it' | 'en';
+            adminLocale?: string;
+            adminLanguages?: Record<string, string>;
             adminCsrfToken?: string;
             supportShop?: string;
             centralCatalogEnabled?: boolean;

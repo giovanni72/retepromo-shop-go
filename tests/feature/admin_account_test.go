@@ -96,7 +96,9 @@ func TestAdminAccountLanguageAndAvatarArePersonal(t *testing.T) {
 	client.Post("/admin/login", credentials("ada@example.test", "Password-Ada-di-prova")).AssertRedirect("/admin")
 	client.Get(adminAccount).AssertInertia("Admin/Account").AssertProp("profile.role", "Catalogo")
 	client.Get("/admin/settings/administrators").AssertForbidden()
-	client.PutJSON(adminAccount+"/language", map[string]string{"locale": "fr"}).AssertUnprocessable()
+	client.PutJSON(adminAccount+"/language", map[string]string{"locale": "xx"}).AssertUnprocessable()
+	client.PutJSON(adminAccount+"/language", map[string]string{"locale": "fr"}).AssertRedirect(adminAccount)
+	client.Get(adminAccount).AssertProp("adminLocale", "fr").AssertProp("profile.locale", "fr")
 	client.PutJSON(adminAccount+"/language", map[string]string{"locale": "en"}).AssertRedirect(adminAccount)
 	english := client.Get(adminAccount).AssertProp("adminLocale", "en").AssertProp("profile.locale", "en")
 	if !strings.Contains(english.Body, `<html lang="en">`) {

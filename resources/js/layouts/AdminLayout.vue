@@ -7,6 +7,7 @@ const sidebarHidden = ref(false);
 </script>
 
 <script setup lang="ts">
+import { adminDirection } from '../composables/adminLanguage';
 import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import messagesIT from '../../translations/ui/adminPanel.json';
 
@@ -36,8 +37,12 @@ const can = useAdminPermissions();
 const page = usePage();
 const { locale } = useAdminLanguage();
 
+const rtl = adminDirection();
 watchEffect(() => {
-    if (typeof document !== 'undefined') document.documentElement.lang = locale.value;
+    if (typeof document !== 'undefined') {
+        document.documentElement.lang = locale.value;
+        document.documentElement.dir = rtl.value ? 'rtl' : 'ltr';
+    }
 });
 const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     ...(page.props.shopNetwork

@@ -1187,9 +1187,18 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000149_translation_revisions",
 		"2026_12_22_000150_language_registry",
 		"2026_12_22_000151_translation_drafts",
+		"2026_12_22_000152_admin_languages",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DO $profile$
+DECLARE saved text;
+BEGIN
+ SELECT pg_get_triggerdef(oid) INTO STRICT saved FROM pg_trigger WHERE tgrelid='users'::regclass AND tgname='operation_event_update';
+ DROP TRIGGER operation_event_update ON users;
+ ALTER TABLE users DROP CONSTRAINT users_admin_locale_valid, ALTER COLUMN admin_locale TYPE varchar(2), ADD CONSTRAINT users_admin_locale_valid CHECK(admin_locale IN ('it','en'));
+ EXECUTE saved;
+END; $profile$;
 DROP TABLE translation_drafts;
 ALTER TABLE store_identity DROP COLUMN language_registry, ALTER COLUMN primary_locale TYPE varchar(2);
 DROP TABLE translation_revisions;

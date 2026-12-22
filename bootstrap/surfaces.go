@@ -11,7 +11,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
-	"go.laravel.com/lang"
+
 	"go.laravel.com/queue"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -260,8 +260,17 @@ func AdminOptions() laravel.Options {
 	app.Users = []laravel.UserProvider{laravel.Users[models.User](models.AdminUsers{})}
 	configureMiddleware := inertiaMiddleware[models.User](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
-		props["adminLocale"] = lang.Locale(r)
-		overrides, err := texts.Load(r, lang.Locale(r), "admin", "configurator")
+		languages, err := shoplocale.Load(r)
+		if err != nil {
+			return nil, err
+		}
+		code := adminaccess.Locale(r)
+		props["adminLocale"] = code
+		props["adminLanguages"] = languages.AdminNames()
+		d := languages.Definitions()[code]
+		props["languageFallback"] = d.Fallback
+		props["languageRTL"] = d.RTL
+		overrides, err := texts.Load(r, code, "admin", "configurator")
 		if err != nil {
 			return nil, err
 		}
@@ -290,10 +299,6 @@ func AdminOptions() laravel.Options {
 		props["storeBranding"] = brand
 		props["siteIcon"] = brand.Favicon
 		if user := models.CurrentUser(r); user.CanAccessAdmin() && adminaccess.CurrentSession(r, user) {
-			languages, err := shoplocale.Load(r)
-			if err != nil {
-				return nil, err
-			}
 			props["languageNames"] = languages.Names(false, false)
 			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}
 			props["centralCatalogEnabled"] = svc.CentralEnabled()

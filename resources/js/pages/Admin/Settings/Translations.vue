@@ -12,7 +12,10 @@ const { languageNames } = useRegistry();
 import { serialize, parseFile, mergeRows } from '../../../composables/translationFiles';
 
 const props = defineProps<{
-    definitions?: Record<string, { name: string; state: string; fallback: string; rtl: boolean; shop: boolean }>;
+    definitions?: Record<
+        string,
+        { name: string; state: string; fallback: string; rtl: boolean; admin?: boolean; shop: boolean }
+    >;
     registryVersion?: number;
     draftVersion?: number;
     draftBase?: number;

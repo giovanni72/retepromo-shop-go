@@ -9,6 +9,7 @@ import (
 
 	"app/models"
 	"app/support/adminlocale"
+	"app/support/shoplocale"
 )
 
 const localeCookie = "retepromo_admin_locale"
@@ -23,6 +24,15 @@ func LocaleMiddleware(r *web.Request, next web.Next) *web.Response {
 	if user := models.CurrentUser(r); user.CanAccessAdmin() && CurrentSession(r, user) {
 		locale = user.AdminLocale
 	}
+	if shoplocale.Dynamic(locale) {
+		l, err := shoplocale.Load(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if l.AdminNames()[locale] != "" {
+			return next(r.WithContext(adminlocale.Resolved(r.Context(), locale, l.Definitions()[locale].Fallback)))
+		}
+	}
 	return next(r.WithContext(adminlocale.With(r.Context(), locale)))
 }
 
@@ -35,7 +45,7 @@ func Text(ctx context.Context, italian, english string) string {
 }
 
 func LocaleCookie(locale string) *http.Cookie {
-	if locale != "en" {
+	if !shoplocale.Known(locale) {
 		locale = "it"
 	}
 	c := cookie.Forever(localeCookie, locale)

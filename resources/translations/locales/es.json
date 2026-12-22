@@ -17,5 +17,16 @@
     "Select a variant": "Selecciona una variante",
     "Checkout": "Finalizar compra",
     "Order received!": "¡Pedido recibido!",
-    "Order %s summary": "Resumen del pedido %s"
+    "Order %s summary": "Resumen del pedido %s",
+    "Sign in to the admin panel": "Acceder al panel",
+    "Admin sign-in": "Acceso de administración",
+    "Use your administrator account.": "Usa tu cuenta de administrador.",
+    "Back to the store": "Volver a la tienda",
+    "Control panel": "Panel de control",
+    "Settings": "Configuración",
+    "Orders": "Pedidos",
+    "Customers": "Clientes",
+    "Catalog": "Catálogo",
+    "Signing in…": "Accediendo…",
+    "The email or password is incorrect.": "El correo o la contraseña son incorrectos."
 }

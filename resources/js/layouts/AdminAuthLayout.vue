@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { adminDirection } from '../composables/adminLanguage';
 import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import messagesIT from '../../translations/ui/adminPanel.json';
 
@@ -26,13 +27,14 @@ defineProps<{
 }>();
 
 const { locale } = useAdminLanguage();
-const languages = [
-    { value: 'it', label: 'Italiano' },
-    { value: 'en', label: 'English' },
-];
+const { languages } = useAdminLanguage();
 
+const rtl = adminDirection();
 watchEffect(() => {
-    if (typeof document !== 'undefined') document.documentElement.lang = locale.value;
+    if (typeof document !== 'undefined') {
+        document.documentElement.lang = locale.value;
+        document.documentElement.dir = rtl.value ? 'rtl' : 'ltr';
+    }
 });
 </script>
 

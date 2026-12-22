@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAdminLanguage } from '../../composables/adminLanguage';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
@@ -18,7 +19,7 @@ import { personalMediaPath } from '../../types/media';
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
-    profile: { name: string; email: string; role: string; avatar: string; locale: 'it' | 'en' };
+    profile: { name: string; email: string; role: string; avatar: string; locale: string };
 }>();
 
 const allowed = useAdminPermissions();
@@ -35,10 +36,7 @@ function chooseAvatar(files: string[]) {
 }
 
 const language = ref<string>(props.profile.locale);
-const languages = [
-    { value: 'it', label: 'Italiano' },
-    { value: 'en', label: 'English' },
-];
+const { languages } = useAdminLanguage();
 const passwords = ['current_password', 'password', 'password_confirmation'];
 
 watch(

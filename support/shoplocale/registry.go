@@ -8,6 +8,7 @@ import (
 )
 
 type Definition struct {
+	Admin    bool   `json:"admin"`
 	Name     string `json:"name"`
 	State    string `json:"state"`
 	Fallback string `json:"fallback"`
@@ -48,6 +49,15 @@ func (l Languages) Names(editor, public bool) map[string]string {
 		}
 	}
 	return names
+}
+func (l Languages) AdminNames() map[string]string {
+	result := map[string]string{}
+	for k, d := range l.Definitions() {
+		if Dynamic(k) && d.Admin && d.State == "active" {
+			result[k] = d.Name
+		}
+	}
+	return result
 }
 func (d Definition) Valid() bool {
 	return strings.TrimSpace(d.Name) != "" && len(d.Name) <= 100 && (d.Fallback == "it" || d.Fallback == "en") && (d.State == "draft" || d.State == "available" || d.State == "active" || d.State == "suspended")

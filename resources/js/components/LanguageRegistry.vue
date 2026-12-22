@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
-type Definition = { name: string; state: string; fallback: string; rtl: boolean; shop: boolean };
+type Definition = { name: string; state: string; fallback: string; rtl: boolean; admin?: boolean; shop: boolean };
 const props = defineProps<{ definitions: Record<string, Definition>; version: number }>();
 const managed = usePage().props.managedShop;
 const code = ref('');
@@ -86,7 +86,8 @@ async function load(e: Event) {
                 </select></label
             >
             <label><input type="checkbox" v-model="data.rtl" /> RTL</label
-            ><label><input type="checkbox" v-model="data.shop" /> Vetrina</label>
+            ><label><input type="checkbox" v-model="data.shop" /> Vetrina</label
+            ><label><input type="checkbox" v-model="data.admin" /> Pannello</label>
             <button class="rounded bg-mare-700 p-2 text-white" :disabled="form.processing">Salva lingua</button>
         </form>
         <button type="button" @click="download" class="mr-4 underline">Esporta registro</button>

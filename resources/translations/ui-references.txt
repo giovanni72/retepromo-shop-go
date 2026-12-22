@@ -3137,8 +3137,6 @@
     "resources/js/layouts/AdminLayout.vue"
   ],
   "English": [
-    "resources/js/layouts/AdminAuthLayout.vue",
-    "resources/js/pages/Admin/Account.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
@@ -11214,7 +11212,6 @@
     "resources/js/pages/Admin/Plans.vue"
   ],
   "en": [
-    "handlers/admin/accesslanguage/language.go",
     "handlers/admin/accountlocales/locales.go",
     "handlers/admin/catalogreferences/catalogreferences.go",
     "handlers/admin/catalogreferences/editor.go",
@@ -11258,9 +11255,7 @@
     "resources/js/composables/storeLanguage.ts",
     "resources/js/composables/storeMoney.ts",
     "resources/js/composables/translator.ts",
-    "resources/js/layouts/AdminAuthLayout.vue",
     "resources/js/layouts/PublicLayout.vue",
-    "resources/js/pages/Admin/Account.vue",
     "resources/js/pages/Admin/Catalog/Attributes.vue",
     "resources/js/pages/Admin/Catalog/OptionForm.vue",
     "resources/js/pages/Admin/Catalog/Options.vue",
@@ -11284,9 +11279,7 @@
     "resources/js/pages/errorText.ts",
     "resources/js/recovery.ts",
     "resources/js/types/cart.ts",
-    "resources/js/types/inertia.d.ts",
     "resources/js/types/requests.ts",
-    "support/adminaccess/locale.go",
     "support/adminlocale/locale.go",
     "support/cart/cart.go",
     "support/catalog/product_fields.go",
@@ -11425,8 +11418,6 @@
     "resources/js/pages/Admin/Components.vue"
   ],
   "it": [
-    "handlers/admin/accesslanguage/language.go",
-    "handlers/admin/accountlocales/locales.go",
     "handlers/admin/emailsettings/notifications.go",
     "handlers/admin/emailsettings/settings.go",
     "handlers/admin/emailsettings/template.go",
@@ -11455,8 +11446,6 @@
     "resources/js/composables/interfaceLanguage.ts",
     "resources/js/composables/storeLanguage.ts",
     "resources/js/composables/translator.ts",
-    "resources/js/layouts/AdminAuthLayout.vue",
-    "resources/js/pages/Admin/Account.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Content/Identity.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
@@ -11477,7 +11466,6 @@
     "resources/js/pages/Admin/Taxes/Preview.vue",
     "resources/js/pages/errorText.ts",
     "resources/js/types/checkout-methods.ts",
-    "resources/js/types/inertia.d.ts",
     "support/adminaccess/locale.go",
     "support/adminlocale/locale.go",
     "support/catalog/product_fields.go",

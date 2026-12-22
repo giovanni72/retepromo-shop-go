@@ -7,14 +7,23 @@ import (
 
 	"app/models"
 	"app/support/adminaccess"
+	"app/support/shoplocale"
 )
 
 func Update(r *web.Request) *web.Response {
 	var form struct {
 		Locale string `json:"locale"`
 	}
+	languages, err := shoplocale.Load(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	codes := shoplocale.Codes()
+	for code := range languages.AdminNames() {
+		codes = append(codes, code)
+	}
 	if err := r.ValidateInto(&form,
-		rule.Field(&form.Locale, rule.Required, rule.In("it", "en")),
+		rule.Field(&form.Locale, rule.Required, rule.In(codes...)),
 	); err != nil {
 		return web.Fail(err)
 	}

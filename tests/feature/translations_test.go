@@ -105,3 +105,20 @@ func TestLanguageRegistryRegional(t *testing.T) {
 	shop.WithoutRedirects().Get("/l/pt-br/login").AssertRedirect("/login")
 	shop.Get("/l/en/login").AssertNotFound()
 }
+
+func TestRegionalPanelLanguageIndependentOfShop(t *testing.T) {
+	shop := tests.New(t)
+	client := tests.AdminOnSharedDatabase(t, shop)
+	owner := client.Create(factories.User.State(factories.Admin))
+	admin := client
+	admin.Post("/admin/login", credentials(owner.Email, "password")).AssertRedirect("/admin")
+	path := "/admin/settings/translations"
+	d := map[string]any{"name": "Português", "fallback": "en", "state": "active", "admin": true}
+	admin.PutJSON(path+"/registry", map[string]any{"version": 0, "definitions": map[string]any{"pt-br": d}}).AssertRedirect(path)
+	admin.PutJSON(adminAccount+"/language", map[string]string{"locale": "pt-br"}).AssertRedirect(adminAccount)
+	admin.Get(adminAccount).AssertProp("adminLocale", "pt-br").AssertProp("languageFallback", "en")
+	shop.Get("/l/pt-br/login").AssertNotFound()
+	d["state"] = "suspended"
+	admin.PutJSON(path+"/registry", map[string]any{"version": 1, "definitions": map[string]any{"pt-br": d}}).AssertRedirect(path)
+	admin.Get(adminAccount).AssertProp("adminLocale", "it")
+}

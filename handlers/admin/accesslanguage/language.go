@@ -7,6 +7,7 @@ import (
 
 	"app/models"
 	"app/support/adminaccess"
+	"app/support/shoplocale"
 )
 
 func Store(r *web.Request) *web.Response {
@@ -16,8 +17,16 @@ func Store(r *web.Request) *web.Response {
 		Email  string `json:"email" transform:"lowercase"`
 		Token  string `json:"token"`
 	}
+	languages, err := shoplocale.Load(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	codes := shoplocale.Codes()
+	for code := range languages.AdminNames() {
+		codes = append(codes, code)
+	}
 	if err := r.ValidateInto(&form,
-		rule.Field(&form.Locale, rule.Required, rule.In("it", "en")),
+		rule.Field(&form.Locale, rule.Required, rule.In(codes...)),
 		rule.Field(&form.Target, rule.Required, rule.In("login", "forgot", "reset", "setup", "assisted")),
 	); err != nil {
 		return web.Fail(err)
