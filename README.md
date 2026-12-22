@@ -2,7 +2,7 @@
 
 ## Retepromo Go SaaS
 
-[Multilingua IT/EN, inventario e collaudo](docs/multilingua.md)
+[Multilingua, inventario e collaudo](docs/multilingua.md) · [Checklist SSR di pre-produzione](docs/rete-operativa.md#checklist-ssr-di-pre-produzione)
 
 Il negozio esistente può gestire altri negozi dal pannello del proprietario.
 Ogni dominio o sottodominio riceve un database nuovo e un setup indipendente.
@@ -238,7 +238,7 @@ Per SSR imposta `INERTIA_SSR=true` e avvia `node bootstrap/ssr/app.js` dalla
 directory della release. Il bundle prodotto da `npm run build:ssr` usa il
 [clustering di Inertia](https://laravel.com/inertia/docs/server-side-rendering)
 sulla porta interna 13714 in loopback. Avvia un solo processo principale
-per release attiva. Inertia crea un worker per ogni unità di parallelismo
+per release attiva. Il [coordinatore SSR](docs/ottimizzazione-ssr.md) crea un worker per ogni unità di parallelismo
 rilevata da Node. Prima di dimensionare la memoria del servizio controlla
 `node -p "require('node:os').availableParallelism()"` nello stesso ambiente
 e misura il consumo dei worker sotto carico.

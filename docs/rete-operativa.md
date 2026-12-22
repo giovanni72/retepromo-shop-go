@@ -392,6 +392,20 @@ pilota e il comportamento al rifiuto della release. Il test locale non
 certifica questi scenari di produzione. Non eseguire un cambio di release
 del coordinatore durante una migrazione in corso.
 
+### Checklist SSR di pre-produzione
+
+Le quattro fasi sono rinviate alla pre-produzione. Usare la release candidata e
+un ambiente isolato rappresentativo della prima VPS. Seguire il
+[protocollo SSR](ottimizzazione-ssr.md#verifiche-di-pre-produzione).
+
+- [ ] **31A — Stabilità.** Eseguire senza modifiche applicative le prove da 10.000 e 50.000 rendering con richieste concorrenti, più negozi e cinque lingue. Registrare memoria e stato dei worker dopo 5, 15 e 30 minuti di inattività.
+- [ ] **31 — Analisi e ottimizzazione.** Valutare i risultati della 31A. Se emergono anomalie, profilare, correggere e ripetere le stesse prove. Se non servono interventi, motivare la chiusura nel verbale.
+- [ ] **32 — Dimensionamento VPS.** Validare numero di worker, limiti e margine di memoria sulla prima VPS con i servizi concorrenti. Documentare quando distribuire il carico su altri nodi.
+- [ ] **33 — Audit finale.** Verificare prestazioni, isolamento, flussi funzionali, ripristino dei worker e rollback. Registrare l’esito e la decisione sull’apertura al traffico.
+
+Per ogni voce allegare data, commit e release, configurazione, risultati,
+problemi ancora aperti e riferimento al verbale. Spuntare solo dopo la verifica.
+
 ### Trasferimento con dati di prova
 
 `bash scripts/test-transfer.sh` usa due cluster PostgreSQL 17 effimeri.

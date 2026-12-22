@@ -1,5 +1,8 @@
 # Ottimizzazione del rendering Inertia
 
+Le fasi 27–30 sono completate. Le fasi 31A, 31, 32 e 33 sono da eseguire in
+pre-produzione. Aggiornare lo stato nella [checklist operativa](rete-operativa.md#checklist-ssr-di-pre-produzione).
+
 ## Fase 27 — Confronto ripetibile su OrbStack
 
 Dalla radice del servizio nella VM Linux con due CPU disponibili (0 e 1), indicare il percorso dello script nel checkout montato e due directory di release. Scegliere esclusivamente percorsi pubblici Inertia della preview locale.
@@ -39,3 +42,58 @@ La build Vite della base usa `pagePhrases.ts`. Il resolver attende i dati della 
 La cache ha al massimo sei moduli di interfaccia più quattro dizionari guida per processo, senza copie per negozio. Gli import già eseguiti restano in memoria fino al riavvio del worker. Nessuna lingua attiva o personalizzazione è memorizzata globalmente. Le sostituzioni del negozio sono lette al momento dell’uso e hanno precedenza. Per aggiungere una nuova lingua integrata aggiornare anche i glob e il filtro Vite.
 
 Verificare con `npm run build:ssr && node tests/ssr-dictionaries.mjs` per confrontare i moduli compilati con le voci originali. Audit completato su 80 rendering di login cliente e admin con personalizzazioni sintetiche, cinque lingue, chiusura del cluster, 65 test Node, tipi, lint, Chrome, build configuratore, vet e test Go completi. Nel confronto con e senza modulo si normalizzano solo i riferimenti virtuali generati casualmente da Rolldown nelle mappe di debug. Gli asset distribuiti sono confrontati integralmente.
+
+## Verifiche di pre-produzione
+
+### 31A — Stabilità senza modifiche applicative
+
+Preparare copie isolate della release candidata e della versione di riferimento.
+Ripetere lo stesso carico per entrambe, prima con 10.000 e poi con 50.000
+rendering. Alternare più negozi di prova e IT, EN, FR, DE, ES. Includere
+login, catalogo e schede prodotto. Confrontare richieste sequenziali e
+concorrenti. Verificare nell’HTML la lingua e un testo specifico del negozio.
+
+Registrare per blocco PSS complessiva e per processo, heap, memoria esterna,
+mediana, p95, errori, riavvii e interventi del sistema per memoria esaurita.
+Dall’ultima richiesta lasciare lo stesso gruppo di processi inattivo per
+30 minuti. Campionare a 5, 15 e 30 minuti senza inviare altri rendering,
+riavviare o forzare la raccolta della memoria durante la pausa.
+
+Lo script della fase 27 usa un solo host per esecuzione, forza la raccolta
+ai punti di misura, interrompe la prova oltre 500 MiB PSS ai controlli e
+registra una sola lettura finale dopo la pausa. Per la 31A predisporre un
+banco di prova esterno che alterni le pagine dei negozi e campioni i processi
+agli intervalli richiesti. Documentare eventuali arresti anticipati come
+prove incomplete. Tenere separate le letture PSS e il valore systemd
+`MemoryCurrent`, che comprende anche la cache dei file.
+
+### 31 — Decisione e interventi mirati
+
+Usare come riferimenti iniziali per il nodo a due worker una PSS stabile
+sotto 400 MiB per chiudere senza interventi e tra 400 e 600 MiB per valutare
+il margine disponibile e predisporre il monitoraggio. Ricalibrare le soglie
+sulla VPS scelta. Approfondire valori superiori, crescita persistente,
+riavvii o degrado dei tempi anche se l’heap appare stabile.
+
+Se necessario, distinguere oggetti trattenuti, allocazioni native, cache,
+formattazione internazionale e generazione HTML. Verificare ogni correzione
+con la matrice della 31A e controllare che le cache condivise escludano
+sessioni, carrelli, dati personali e prezzi riservati.
+
+### 32 — Profili per le VPS
+
+Partire da una sola VPS. Misurare CPU e RAM disponibili al servizio con
+PostgreSQL, code, importazioni e configuratore attivi. Confrontare il profilo
+iniziale a due worker con le alternative sostenibili. Annotare capacità,
+margine per i picchi, limiti, soglie di allarme e criteri per aggiungere nodi.
+Verificare il recupero dei worker senza interrompere le richieste in corso.
+
+### 33 — Audit e decisione di rilascio
+
+Ripetere i test Go e frontend e il confronto sotto carico con il profilo scelto.
+Verificare SSR, hydration, SEO, cambio lingua, isolamento tra negozi,
+configuratore, carrello, checkout, area cliente, amministrazione e guide.
+Provare aggiornamento e ritorno alla release precedente su dati di prova,
+compreso lo scenario multinodo in laboratorio. Confrontare disponibilità,
+errori e integrità dei dati prima e dopo il ripristino. Nel verbale indicare
+se procedere al rilascio o quali problemi risolvere prima dell’apertura.
