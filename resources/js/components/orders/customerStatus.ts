@@ -25,7 +25,7 @@ export type CustomerStatus = {
 
 import type { Order } from '../../types/orders';
 
-export function progress(order: Order) {
+export function progress(order: Order, produced = false) {
     if (order.status === 'cancelled' || order.payment_status === 'refunded') return [];
     const pickup = order.snapshot.shipping.kind === 'pickup';
     const production = order.display_status?.production;
@@ -38,8 +38,12 @@ export function progress(order: Order) {
         { label: ['Ricevuto', 'Received'], reached: true },
         { label: ['In lavorazione', 'Processing'], reached: preparing },
     ];
-    if (production || order.snapshot.lines.some((line) => line.prints?.length || line.personalized))
-        steps.push({ label: ['In produzione', 'In production'], reached: production || shipped });
+    if (
+        production ||
+        produced ||
+        (!shipped && order.snapshot.lines.some((line) => line.prints?.length || line.personalized))
+    )
+        steps.push({ label: ['In produzione', 'In production'], reached: production || (produced && shipped) });
     steps.push(
         { label: pickup ? ['Ritiro in sede', 'Collection'] : ['Spedito', 'Shipped'], reached: shipped },
         { label: pickup ? ['Ritirato', 'Collected'] : ['Consegnato', 'Delivered'], reached: delivered },

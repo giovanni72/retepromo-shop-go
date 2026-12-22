@@ -146,7 +146,7 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 	orderURL := "/account/orders/" + orderReference(t, shop, id)
 	browser.PostJSON("/checkout/orders", payload).AssertRedirect(orderURL)
 	browser.Get(orderURL).AssertInertia("Shop/Orders/Show").AssertProp("order.snapshot.totals.gross", "3660").AssertProp("order.snapshot.lines.0.basis_points", 2200).
-		AssertProp("order.display_status.name_it", "Ordine in verifica").AssertProp("order.display_status.color", "#0369a1")
+		AssertProp("history.0.it", "Ordine in verifica").AssertPropMissing("history.0.comment").AssertPropMissing("history.0.admin_id").AssertProp("order.display_status.name_it", "Ordine in verifica").AssertProp("order.display_status.color", "#0369a1")
 	bank["bank_beneficiary"] = "Nuovo beneficiario"
 	admin.PutJSON(method, withMethodRevisions(t, admin, bank)).AssertRedirect(methods)
 	browser.Get(orderURL).AssertProp("order.snapshot.payment.bank.beneficiary", "Negozio Demo").AssertProp("order.customer_payment", "bank").AssertPropMissing("order.customer_proof")
@@ -200,7 +200,7 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 		t.Fatalf("commento interno nella mail o verifica fallita: %v", err)
 	}
 	admin.PutJSON(adminOrder+"/status/current", map[string]any{"status_id": statusID, "commercial_revision": 0, "status_revision": 0}).AssertUnprocessable()
-	browser.Get(orderURL).AssertProp("order.fulfillment_status", "preparing").AssertProp("order.payment_status", "pending")
+	browser.Get(orderURL).AssertPropMissing("history.0.comment").AssertPropMissing("history.0.admin_id").AssertProp("order.fulfillment_status", "preparing").AssertProp("order.payment_status", "pending")
 	browser.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 0})
 	reviewStatus["name_it"], reviewStatus["revision"] = "Pratica in verifica", 0
 	admin.PutJSON(statusEditor, reviewStatus).AssertRedirect(statuses)

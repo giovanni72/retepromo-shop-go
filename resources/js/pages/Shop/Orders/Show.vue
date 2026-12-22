@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import CustomerProof, { type Proof } from '../../../components/orders/CustomerProof.vue';
+import CustomerProof, { type Proof, type CustomerEvent } from '../../../components/orders/CustomerProof.vue';
 import OrderDocuments, { type OrderDocument } from '../../../components/orders/OrderDocuments.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted } from 'vue';
@@ -40,6 +40,7 @@ const props = defineProps<{
     documents: OrderDocument[];
     guest?: boolean;
     proof?: Proof | null;
+    history: CustomerEvent[];
     onlinePayment?: OnlinePayment | null;
     onlineRefund?: OnlineRefund | null;
     csrfToken: string;
@@ -101,6 +102,9 @@ const orderLabel = computed(() => {
         o.display_status?.name_en || englishOrderStatus[o.status],
     );
 });
+const timeline = computed(() =>
+    [...props.history, ...(props.proof?.events ?? [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
+);
 const pieces = computed(() => props.order.snapshot.lines.reduce((sum, line) => sum + line.quantity, 0));
 
 onMounted(() => {
@@ -208,7 +212,12 @@ function printReceipt() {
             :revision="order.commercial_revision"
             :endpoint="receiptPath + '/documents'"
         />
-        <OrderProgress v-if="order.status !== 'cancelled'" :order="order" class="print:hidden" />
+        <OrderProgress
+            :produced="history.some((e) => e.production)"
+            v-if="order.status !== 'cancelled'"
+            :order="order"
+            class="print:hidden"
+        />
         <div class="receipt-columns grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div class="grid min-w-0 gap-6">
                 <Card
@@ -374,5 +383,14 @@ function printReceipt() {
                 </Card>
             </aside>
         </div>
+        <details class="rounded-xl border border-zinc-200 bg-white p-5 print:hidden">
+            <summary class="cursor-pointer font-semibold">{{ text('Cronologia ordine', 'Order history') }}</summary>
+            <ol class="mt-4 divide-y divide-zinc-100 text-sm">
+                <li v-for="(event, i) in timeline" :key="i" class="grid gap-1 py-3 sm:grid-cols-[12rem_1fr]">
+                    <time :datetime="event.at" class="text-zinc-600">{{ regionalDate(event.at) }}</time>
+                    <span class="font-medium wrap-anywhere">{{ text(event.it, event.en || event.it) }}</span>
+                </li>
+            </ol>
+        </details>
     </article>
 </template>

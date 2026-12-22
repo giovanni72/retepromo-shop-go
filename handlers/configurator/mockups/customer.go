@@ -21,11 +21,12 @@ type publishedFile struct {
 	Version int64 `json:"version"`
 }
 type CustomerProof struct {
-	Version    int64           `json:"version"`
-	Files      []publishedFile `json:"files"`
-	Notes      string          `json:"notes,omitempty"`
-	AnsweredAt *time.Time      `json:"answered_at,omitempty"`
-	ExpiresAt  *time.Time      `json:"expires_at,omitempty"`
+	Events     []checkout.CustomerEvent `json:"events,omitempty"`
+	Version    int64                    `json:"version"`
+	Files      []publishedFile          `json:"files"`
+	Notes      string                   `json:"notes,omitempty"`
+	AnsweredAt *time.Time               `json:"answered_at,omitempty"`
+	ExpiresAt  *time.Time               `json:"expires_at,omitempty"`
 }
 
 func Published(ctx context.Context, order checkout.OrderView) (*CustomerProof, error) {
@@ -43,6 +44,22 @@ func Published(ctx context.Context, order checkout.OrderView) (*CustomerProof, e
 		return nil, nil
 	}
 	proof := &CustomerProof{Version: p.Version, ExpiresAt: p.ExpiresAt}
+	for _, e := range p.History.V {
+		item := checkout.CustomerEvent{At: e.At}
+		switch {
+		case strings.HasPrefix(e.Message, "Proposta inviata a "):
+			item.Italian, item.English = "Bozza grafica disponibile", "Proof available"
+		case e.Message == "Mockup confermato" || strings.HasPrefix(e.Message, "Conferma manuale tramite "):
+			item.Italian, item.English = "Bozza approvata", "Proof approved"
+		case strings.HasPrefix(e.Message, "Revisione richiesta "):
+			item.Italian, item.English = "Modifiche richieste", "Changes requested"
+		case e.Message == "Proposta riaperta":
+			item.Italian, item.English = "Bozza in aggiornamento", "Proof being updated"
+		default:
+			continue
+		}
+		proof.Events = append(proof.Events, item)
+	}
 	if p.State == "revision" {
 		proof.Notes = p.Notes
 	}

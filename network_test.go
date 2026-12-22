@@ -981,6 +981,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000140_status_options",
 		"2026_12_22_000141_order_rules",
 		"2026_12_22_000142_complete_orders",
+		"2026_12_22_000143_customer_proofs",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -1021,7 +1022,8 @@ INSERT INTO admin_roles(name,permissions) VALUES('Operatore precedente','["produ
 ALTER TABLE shop_checkout_settings DROP COLUMN mockup_enabled;
 DROP TRIGGER create_order_mockup ON shop_orders;
 DROP FUNCTION create_order_mockup(), initial_mockup_state(jsonb);
-DROP TABLE order_mockup_files, order_mockups;
+DROP TABLE order_proof_files, order_mockup_files, order_mockups;
+DROP FUNCTION publish_order_proof();
 ALTER TABLE print_combinations DROP COLUMN list_id;
 DROP TABLE print_list_prices, print_lists;
 ALTER TABLE catalog_tax_settings DROP COLUMN price_display;

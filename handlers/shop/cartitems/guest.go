@@ -87,10 +87,14 @@ func GuestReceipt(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	history, err := checkout.CustomerHistory(r, order)
+	if err != nil {
+		return web.Fail(err)
+	}
 	proof, err := mockups.Published(r, order)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Shop/Orders/Show", inertia.Props{"proof": proof, "documents": files, "order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
+	return inertia.Render("Shop/Orders/Show", inertia.Props{"history": history, "proof": proof, "documents": files, "order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
 		"csrfToken": r.Session().Token()})
 }

@@ -5,9 +5,9 @@ import { useStoreLanguage } from '../../composables/storeLanguage';
 import type { Order } from '../../types/orders';
 import { progress } from './customerStatus';
 
-const props = defineProps<{ order: Order }>();
+const props = defineProps<{ order: Order; produced: boolean }>();
 const { text } = useStoreLanguage();
-const steps = computed(() => progress(props.order));
+const steps = computed(() => progress(props.order, props.produced));
 </script>
 <template>
     <ol

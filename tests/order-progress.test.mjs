@@ -20,6 +20,8 @@ test('Progress follows fulfilment and production independently of payment', () =
     );
     order.snapshot.shipping.kind = 'courier';
     order.display_status = { role: 'completed' };
+    assert.equal(progress(order).length, 4);
+    assert.equal(progress(order, true).length, 5);
     assert.ok(progress(order).every((s) => s.reached));
     assert.equal(progress(order).at(-1).label[0], 'Consegnato');
     assert.deepEqual(progress({ ...order, status: 'cancelled' }), []);

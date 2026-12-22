@@ -244,6 +244,7 @@ func TestOrderMockupReview(t *testing.T) {
 	manual["channel"] = "WhatsApp"
 	admin.PostJSON(endpoint, manual).AssertRedirect(order)
 	state("confirmed")
+	browser.Get(receipt).AssertProp("proof.events.0.it", "Bozza grafica disponibile").AssertPropMissing("proof.events.0.actor").AssertPropMissing("proof.events.0.message").AssertPropMissing("proof.notes")
 	admin.PutJSON(order+"/status/current", start).AssertRedirect(order)
 	admin.Get(order).AssertProp("order.fulfillment_status", "preparing").AssertProp("mockup.history.12.message", "Conferma manuale tramite WhatsApp · Approvata da Mario")
 	shop.Get(link).AssertStatus(410)
@@ -292,4 +293,10 @@ func TestOrderMockupReview(t *testing.T) {
 	guest.PostJSON(url+"/proof", response).AssertRedirect(url)
 	guest.Get(url).AssertProp("proof.notes", "Ingrandire il logo")
 	shop.Post(link, confirm).AssertStatus(410)
+
+	link = invite(3)
+	shop.Post(link, confirm).AssertOK().AssertSee("Mockup confermato")
+	guest.Get(url).AssertProp("order.customer_proof", "confirmed").AssertPropMissing("proof.notes")
+	response["version"] = 4
+	guest.PostJSON(url+"/proof", response).AssertUnprocessable().AssertInvalid("decision")
 }

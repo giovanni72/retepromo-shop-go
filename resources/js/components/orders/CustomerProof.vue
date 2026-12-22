@@ -7,7 +7,9 @@ import Button from '../Button.vue';
 import Card from '../Card.vue';
 import type { CustomerStatus } from './customerStatus';
 
+export type CustomerEvent = { at: string; it: string; en: string; production?: boolean };
 export type Proof = {
+    events?: CustomerEvent[];
     version: number;
     files: { id: number; filename: string; caption: string; version: number }[] | null;
     answered_at?: string;
