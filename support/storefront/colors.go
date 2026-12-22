@@ -31,7 +31,7 @@ type CardColor struct {
 // cardColors reads each product's first colour option from catalog_product_colors, which already
 // holds the first variant photo of every colour and the winning swatch, brand first.
 func cardColors(ctx context.Context, products []int64) (map[int64][]CardColor, error) {
-	rows, err := db.Select[CardColor](ctx, `SELECT pc.product_id, pc.position, pc.value_id, pc.image, ov.name, ov.name_en,
+	rows, err := db.Select[CardColor](ctx, `SELECT pc.product_id, pc.position, pc.value_id, pc.image, `+shoplocale.Column("ov", "name", "ov.name", shoplocale.Current(ctx))+` AS name, ov.name_en,
 			c.code, COALESCE(c.hex_codes, '[]'::jsonb) AS hex_codes, `+catalog.SwatchImage+` AS look
 		FROM (SELECT *,min(position) OVER (PARTITION BY product_id) AS first_position
             FROM catalog_product_colors WHERE product_id=ANY(?::bigint[])) pc
@@ -65,7 +65,7 @@ func cardSizes(ctx context.Context, products []int64) (map[int64]*CardSizes, err
 		Option    string `db:"option"`
 		Value     string `db:"value"`
 	}](ctx, `WITH first_options AS (
-            SELECT DISTINCT ON (po.product_id) po.product_id, po.position, o.name, o.name_en
+            SELECT DISTINCT ON (po.product_id) po.product_id, po.position, `+shoplocale.Column("o", "name", "o.name", shoplocale.Current(ctx))+` AS name, o.name_en
             FROM catalog_product_options po JOIN catalog_options o ON o.id=po.option_id
             WHERE po.product_id=ANY(?::bigint[]) AND o.kind <> ?
             ORDER BY po.product_id,po.position
@@ -76,7 +76,7 @@ func cardSizes(ctx context.Context, products []int64) (map[int64]*CardSizes, err
         )
         SELECT o.product_id,
 			CASE WHEN ? AND o.name_en <> '' THEN o.name_en ELSE o.name END AS option,
-			CASE WHEN ? AND ov.name_en <> '' THEN ov.name_en ELSE ov.name END AS value
+			CASE WHEN ? AND ov.name_en <> '' THEN ov.name_en ELSE `+shoplocale.Column("ov", "name", "ov.name", shoplocale.Current(ctx))+` END AS value
 		FROM first_options o
         JOIN sizes ON sizes.product_id=o.product_id JOIN catalog_option_values ov ON ov.id=sizes.value_id
         ORDER BY o.product_id, ov.sort_order, lower(ov.name), ov.id`,

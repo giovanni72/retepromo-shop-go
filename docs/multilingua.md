@@ -154,3 +154,9 @@ In Impostazioni → Lingue e traduzioni scegliere lingua e area. Il filtro pagin
 ## Fase 15 — Lingua del pannello
 
 Il selettore di accesso e il profilo personale offrono le cinque lingue integrate. Per le aggiunte regionali abilitare Pannello e lo stato Attiva nel registro. Il profilo autenticato prevale sul cookie di accesso. Sospensione e codici sconosciuti riportano il pannello all’italiano senza cambiare la vetrina. I dizionari amministrativi includono anche i testi di accesso. La copertura francese, tedesca e spagnola è parziale. Le voci mancanti usano la riserva e possono essere completate nell’editor. La migrazione 152 conserva la definizione del trigger di audit degli utenti durante l’ampliamento della colonna.
+
+## Fase 16 — Catalogo e varianti
+
+Da Lingue e traduzioni selezionare una lingua aggiuntiva e aprire Traduzioni catalogo. Filtrare per nome originale o ID. Per le specifiche i due numeri identificano prodotto e attributo. La pubblicazione è immediata per singola voce e richiede i permessi di impostazioni e del catalogo interessato. Se la riga è cambiata ricaricare prima di salvare. I campi vuoti usano il contenuto originale. I moduli italiano e inglese rimangono disponibili nelle schede originarie.
+
+La migrazione 153 conserva i testi aggiuntivi su categorie, marchi, opzioni, valori, gruppi attributi, attributi e specifiche. I nomi tradotti sono usati da navigazione, schede, varianti e carrello. Il salvataggio delle specifiche aggiorna quelle mantenute senza eliminare le loro traduzioni. Identificatori, SKU, quantità, immagini, prezzi e collegamenti restano indipendenti dalle etichette.

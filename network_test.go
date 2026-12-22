@@ -1188,9 +1188,17 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000150_language_registry",
 		"2026_12_22_000151_translation_drafts",
 		"2026_12_22_000152_admin_languages",
+		"2026_12_22_000153_catalog_texts",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+ALTER TABLE catalog_brands DROP COLUMN localized_text;
+ALTER TABLE catalog_categories DROP COLUMN localized_text;
+ALTER TABLE catalog_options DROP COLUMN localized_text;
+ALTER TABLE catalog_option_values DROP COLUMN localized_text;
+ALTER TABLE catalog_attributes DROP COLUMN localized_text;
+ALTER TABLE catalog_attribute_groups DROP COLUMN localized_text;
+ALTER TABLE catalog_product_attributes DROP COLUMN localized_text;
 DO $profile$
 DECLARE saved text;
 BEGIN

@@ -123,11 +123,11 @@ func taxonomyName(table, locale string) string {
 	if locale == "en" {
 		return "COALESCE((SELECT NULLIF(t.name,'') FROM " + table + "_translations t WHERE t.entity_id=" + table + ".id AND t.locale='en'), " + table + ".name)"
 	}
-	return table + ".name"
+	return shoplocale.Column(table, "name", table+".name", locale)
 }
 
 func taxonomyDescription(table, locale, primary string) string {
-	base := table + ".description"
+	base := shoplocale.Column(table, "description", table+".description", locale)
 	translated := "(SELECT NULLIF(t.description,'') FROM " + table + "_translations t WHERE t.entity_id=" + table + ".id AND t.locale='en')"
 	if locale == "en" {
 		return "COALESCE(" + translated + ", " + base + ")"
@@ -163,7 +163,7 @@ func navigationCategories(ctx context.Context, locale, selected string, relevant
    UNION
    SELECT c.id,c.parent_id FROM catalog_categories c JOIN relevant_ancestors a ON a.parent_id=c.id
  ), localized AS (
-   SELECT c.id, COALESCE(NULLIF(t.name,''),c.name) AS name, c.slug,c.parent_id,c.sort_order
+   SELECT c.id, COALESCE(NULLIF(t.name,''),`+shoplocale.Column("c", "name", "c.name", locale)+`) AS name, c.slug,c.parent_id,c.sort_order
    FROM catalog_categories c LEFT JOIN catalog_categories_translations t ON t.entity_id=c.id AND t.locale=?
    WHERE c.active AND (? OR c.id IN (SELECT id FROM relevant_ancestors))
  ), ranked AS (

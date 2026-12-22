@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/support/shoplocale"
 )
 
 var AttributeGroups = db.Table("catalog_attribute_groups")
@@ -70,11 +71,13 @@ func CheckAttributeValue(issues *validation.Errors, prefix string, value Attribu
 }
 
 func Specifications(ctx context.Context, id int64) ([]Specification, error) {
+	locale := shoplocale.Current(ctx)
 	return db.Table("catalog_product_attributes AS v").
 		Join("catalog_attributes AS a", "a.id", "=", "v.attribute_id").
 		Join("catalog_attribute_groups AS g", "g.id", "=", "a.group_id").
 		WhereEq("v.product_id", id).WhereIn("v.product_id", PublicProducts.Select("id")).
-		Select("v.attribute_id", "v.value", "v.value_en", "v.position", "a.name", "a.name_en", "g.id AS group_id", "g.name AS group_name", "g.name_en AS group_name_en").
+		Select("v.attribute_id", "v.value_en", "v.position", "a.name_en", "g.id AS group_id", "g.name_en AS group_name_en").
+		SelectRaw(shoplocale.Column("v", "name", "v.value", locale) + " AS value," + shoplocale.Column("a", "name", "a.name", locale) + " AS name," + shoplocale.Column("g", "name", "g.name", locale) + " AS group_name").
 		OrderBy("g.sort_order").OrderByRaw("lower(g.name)").OrderBy("g.id").OrderBy("v.position").
 		OrderBy("a.sort_order").OrderByRaw("lower(a.name)").OrderBy("a.id").Get[Specification](ctx)
 }
@@ -167,11 +170,12 @@ func saveSpecifications(ctx context.Context, id int64, values []AttributeValue) 
 	if len(invalid) > 0 {
 		return &web.InputError{Fields: invalid}
 	}
-	if _, err := productAttributes.WhereEq("product_id", id).Delete(ctx); err != nil {
+	if _, err := db.Exec(ctx, "DELETE FROM catalog_product_attributes WHERE product_id=? AND NOT (attribute_id=ANY(?::bigint[]))", id, ids); err != nil {
 		return err
 	}
 	if len(rows) > 0 {
-		return productAttributes.Insert(ctx, rows...)
+		_, err := productAttributes.Upsert(ctx, rows, []string{"product_id", "attribute_id"}, []string{"value", "value_en", "position"})
+		return err
 	}
 	return nil
 }

@@ -1,0 +1,141 @@
+<script setup lang="ts">
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import Alert from '../../../components/Alert.vue';
+import PageHeader from '../../../components/PageHeader.vue';
+import Button from '../../../components/Button.vue';
+import Card from '../../../components/Card.vue';
+import { useRegistry } from '../../../composables/storeLanguage';
+import { useAdminLanguage } from '../../../composables/adminLanguage';
+type Row = {
+    id: number;
+    secondary: number;
+    version: string;
+    name: string;
+    description: string;
+    source: string;
+    original: string;
+};
+const props = defineProps<{
+    filters: { locale: string; kind: string; search: string; page: number };
+    kinds: Record<string, boolean>;
+    rows: Row[] | null;
+    more: boolean;
+}>();
+const { t } = useAdminLanguage();
+const { languageNames } = useRegistry();
+const base = '/admin/settings/translations';
+const path = base + '/entries';
+const labels: Record<string, string> = {
+    categories: t('Categorie', 'Categories'),
+    brands: t('Marchi', 'Brands'),
+    options: t('Opzioni', 'Options'),
+    values: t('Valori opzione', 'Option values'),
+    attributes: t('Attributi', 'Attributes'),
+    groups: t('Gruppi attributi', 'Attribute groups'),
+    specifications: t('Specifiche prodotto', 'Product specifications'),
+};
+const title = t('Traduzioni catalogo', 'Catalog translations');
+const form = useForm({ ...props.filters, id: 0, secondary: 0, version: '', name: '', description: '' });
+const current = ref<Row>();
+function edit(row: Row) {
+    current.value = row;
+    form.clearErrors();
+    form.id = row.id;
+    form.secondary = row.secondary;
+    form.version = row.version;
+    form.name = row.name;
+    form.description = row.description;
+}
+function url(kind: string, page = 0, search = '') {
+    return path + '?' + new URLSearchParams({ locale: props.filters.locale, kind, page: String(page), search });
+}
+function save() {
+    form.put(path, { preserveState: 'errors', preserveScroll: true });
+}
+</script>
+<template>
+    <Head :title="title" />
+    <PageHeader :title="title + ' · ' + languageNames[filters.locale]"
+        ><template #actions
+            ><Link class="text-sm underline" :href="base + '?locale=' + filters.locale">{{
+                t('Lingue e traduzioni', 'Languages and translations')
+            }}</Link></template
+        ></PageHeader
+    >
+    <nav class="flex flex-wrap gap-2">
+        <Link
+            v-for="k in Object.keys(kinds).sort()"
+            :key="k"
+            class="rounded-lg border p-2 text-sm"
+            :class="k === filters.kind ? 'bg-mare-700 text-white' : 'bg-white'"
+            :href="url(k)"
+            >{{ labels[k] }}</Link
+        >
+    </nav>
+    <Card :title="labels[filters.kind]">
+        <form :action="path" method="get" class="flex gap-2">
+            <input type="hidden" name="locale" :value="filters.locale" /><input
+                type="hidden"
+                name="kind"
+                :value="filters.kind"
+            />
+            <input
+                name="search"
+                :value="filters.search"
+                class="w-full rounded-lg border p-2"
+                :placeholder="t('Nome originale o ID', 'Original name or ID')"
+            />
+            <Button type="submit">{{ t('Cerca', 'Search') }}</Button>
+        </form>
+        <p v-if="!rows?.length" class="p-3 text-sm">{{ t('Nessun risultato', 'No results') }}</p>
+        <div
+            v-for="row in rows"
+            :key="row.id + '-' + row.secondary"
+            class="grid gap-4 border-b py-4 text-sm md:grid-cols-2"
+        >
+            <div class="break-words">
+                <span class="text-xs text-zinc-500">#{{ row.id }} {{ row.secondary || '' }}</span>
+                <p class="font-medium">{{ row.source }}</p>
+                <p class="line-clamp-4">{{ row.original }}</p>
+            </div>
+            <form
+                v-if="current?.id === row.id && current.secondary === row.secondary"
+                class="grid gap-2"
+                @submit.prevent="save"
+            >
+                <input v-model="form.name" aria-label="Traduzione" class="rounded border p-2" :lang="filters.locale" />
+                <textarea
+                    v-if="['brands', 'categories'].includes(filters.kind)"
+                    v-model="form.description"
+                    aria-label="Descrizione"
+                    class="rounded border p-2"
+                    rows="5"
+                    :lang="filters.locale"
+                />
+                <Alert v-if="form.errors.name || form.errors.description" tone="error">{{
+                    form.errors.name || form.errors.description
+                }}</Alert>
+                <div class="flex gap-3">
+                    <Button size="sm" type="submit" :disabled="form.processing">{{ t('Pubblica', 'Publish') }}</Button
+                    ><button type="button" @click="current = undefined">{{ t('Annulla', 'Cancel') }}</button>
+                </div>
+            </form>
+            <div v-else class="break-words">
+                <p>{{ row.name || '—' }}</p>
+                <p class="line-clamp-4">{{ row.description }}</p>
+                <button v-if="kinds[filters.kind]" class="text-mare-700 underline" @click="edit(row)">
+                    {{ t('Modifica', 'Edit') }}
+                </button>
+            </div>
+        </div>
+        <nav class="flex justify-between py-3">
+            <Link v-if="filters.page" :href="url(filters.kind, filters.page - 1, filters.search)">{{
+                t('Precedente', 'Previous')
+            }}</Link
+            ><Link v-if="more" :href="url(filters.kind, filters.page + 1, filters.search)">{{
+                t('Successiva', 'Next')
+            }}</Link>
+        </nav>
+    </Card>
+</template>

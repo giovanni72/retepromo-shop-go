@@ -6,6 +6,7 @@ import (
 	"app/models"
 	"app/tests"
 	"fmt"
+	"go.laravel.com/db"
 	"go.laravel.com/factory"
 	"testing"
 )
@@ -121,4 +122,28 @@ func TestRegionalPanelLanguageIndependentOfShop(t *testing.T) {
 	d["state"] = "suspended"
 	admin.PutJSON(path+"/registry", map[string]any{"version": 1, "definitions": map[string]any{"pt-br": d}}).AssertRedirect(path)
 	admin.Get(adminAccount).AssertProp("adminLocale", "it")
+}
+
+func TestCatalogEntryLocales(t *testing.T) {
+	shop := tests.New(t)
+	client := tests.AdminOnSharedDatabase(t, shop)
+	admin := client.ActingAs(new(client.Create(factories.User.State(factories.Admin))))
+	admin.PutJSON(presentationPath+"/languages", map[string]any{"order": "it,fr", "primary": "it", "italian": true, "revision": 0}).AssertRedirect(presentationPath)
+	const refs = "/admin/catalog/references"
+	admin.PostJSON(refs+"/categories", map[string]any{"name": "Borse"}).AssertRedirect(refs)
+	const path = "/admin/settings/translations/entries"
+	for _, kind := range []string{"brands", "groups", "options", "values", "attributes", "specifications"} {
+		admin.Get(path + "?kind=" + kind + "&locale=fr&search=abc").AssertOK()
+	}
+	admin.Get(path+"?kind=categories&locale=fr").AssertProp("rows.0.source", "Borse").AssertProp("rows.0.id", catalogID(t, admin, "catalog_categories", "name", "Borse"))
+	id := catalogID(t, admin, "catalog_categories", "name", "Borse")
+	version, err := db.Table("catalog_categories").WhereEq("id", id).SelectRaw("xmin::text").First[string](admin.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]any{"kind": "categories", "locale": "fr", "id": id, "version": version, "name": "Sacs", "description": "Une sélection"}
+	admin.PutJSON(path, input).AssertRedirect(path + "?kind=categories&locale=fr&page=0&search=")
+	admin.PutJSON(path, input).AssertUnprocessable()
+	shop.Get("/fr/catalog/borse").AssertProp("selectedCategory.name", "Sacs").AssertProp("catalogNavigation.categories.0.name", "Sacs")
+	shop.Get("/catalog/borse").AssertProp("selectedCategory.name", "Borse")
 }

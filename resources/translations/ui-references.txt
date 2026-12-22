@@ -941,7 +941,8 @@
   ],
   "Attributes": [
     "resources/js/layouts/AdminLayout.vue",
-    "resources/js/pages/Admin/Catalog/Attributes.vue"
+    "resources/js/pages/Admin/Catalog/Attributes.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Automatic": [
     "resources/js/pages/Admin/Shops.vue"
@@ -1177,6 +1178,7 @@
     "resources/js/pages/Admin/Catalog/Import.vue",
     "resources/js/pages/Admin/Catalog/KoalaTaxonomy.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Shop/Brands/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
@@ -1279,6 +1281,7 @@
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Modules.vue",
     "resources/js/pages/Admin/Plans.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Shops.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue"
@@ -1381,7 +1384,8 @@
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Catalog/Import.vue",
     "resources/js/pages/Admin/Catalog/KoalaTaxonomy.vue",
-    "resources/js/pages/Admin/Catalog/References.vue"
+    "resources/js/pages/Admin/Catalog/References.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Categories and brands": [
     "resources/js/pages/Admin/Catalog/KoalaImports.vue"
@@ -2950,6 +2954,7 @@
     "resources/js/pages/Admin/Catalog/Variants.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Content/Popups.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue",
@@ -5398,6 +5403,7 @@
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Admin/Taxes/Coverage.vue"
   ],
@@ -5969,7 +5975,8 @@
   "Options": [
     "modules/product-configurator/ui/PrintDirectory.vue",
     "resources/js/layouts/AdminLayout.vue",
-    "resources/js/pages/Admin/Catalog/ProductForm.vue"
+    "resources/js/pages/Admin/Catalog/ProductForm.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Options are blocked while the product has variants.": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
@@ -6607,6 +6614,7 @@
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Admin/Taxes/Coverage.vue"
   ],
@@ -6852,7 +6860,8 @@
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Product specifications": [
-    "resources/js/components/catalog/AttributeFields.vue"
+    "resources/js/components/catalog/AttributeFields.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Product variants": [
     "resources/js/pages/Admin/Catalog/Variants.vue"
@@ -7935,7 +7944,8 @@
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
-    "resources/js/pages/Admin/Orders/Editor.vue"
+    "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
   "Search SKU": [
     "resources/js/pages/Admin/Catalog/Variants.vue"
@@ -11144,6 +11154,7 @@
     "handlers/admin/catalogreferences/catalogreferences.go",
     "handlers/admin/catalogreferences/directory.go",
     "handlers/admin/productbatches/preview.go",
+    "handlers/admin/translations/entries.go",
     "handlers/shop/products/index.go",
     "resources/js/components/catalog/CategoryBrowser.vue",
     "resources/js/components/catalog/StoreCatalogNavigation.vue",
@@ -11153,6 +11164,8 @@
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
+    "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/types/catalog-import.ts",
     "support/catalog/catalog.go",
@@ -11228,6 +11241,7 @@
     "handlers/admin/seo/seo.go",
     "handlers/admin/setup/setup.go",
     "handlers/admin/shops/shops.go",
+    "handlers/admin/translations/entries.go",
     "handlers/admin/translations/translations.go",
     "handlers/configurator/mockups/workflow.go",
     "handlers/shop/discovery/discovery.go",
@@ -11427,6 +11441,7 @@
     "handlers/admin/seo/seo.go",
     "handlers/admin/setup/setup.go",
     "handlers/admin/shops/shops.go",
+    "handlers/admin/translations/entries.go",
     "handlers/admin/translations/translations.go",
     "handlers/configurator/mockups/review.html",
     "handlers/configurator/mockups/workflow.go",

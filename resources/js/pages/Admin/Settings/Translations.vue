@@ -38,6 +38,13 @@ const props = defineProps<{
 const { t } = useAdminLanguage();
 const title = t('Lingue e traduzioni', 'Languages and translations');
 const can = useAdminPermissions();
+const directory = can('categories.read')
+    ? 'categories'
+    : can('brands.read')
+      ? 'brands'
+      : can('products.read')
+        ? 'options'
+        : '';
 const writable = can('settings.write');
 const path = '/admin/settings/translations';
 const names: Record<string, string> = {
@@ -220,6 +227,13 @@ async function load(e: Event) {
             }}</Link></template
         >
     </PageHeader>
+    <Link
+        v-if="directory && language !== 'it' && language !== 'en'"
+        :href="path + '/entries?kind=' + directory + '&locale=' + language"
+        class="text-sm underline"
+        @click="leave"
+        >{{ t('Traduzioni catalogo', 'Catalog translations') }}</Link
+    >
     <LanguageRegistry
         v-if="definitions && registryVersion !== undefined"
         :definitions="definitions"

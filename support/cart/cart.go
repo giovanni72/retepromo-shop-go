@@ -617,7 +617,7 @@ func loadVariantValues(ctx context.Context, lines []Line) error {
 		return nil
 	}
 	values, err := db.Table("catalog_option_values AS v").Join("catalog_options AS o", "o.id", "=", "v.option_id").
-		Select("v.id", "v.name", "v.name_en").SelectRaw("o.name AS axis, o.name_en AS axis_en").WhereIn("v.id", ids).Get[VariantValue](ctx)
+		Select("v.id", "v.name_en").SelectRaw(shoplocale.Column("v", "name", "v.name", shoplocale.Current(ctx))+" AS name,"+shoplocale.Column("o", "name", "o.name", shoplocale.Current(ctx))+" AS axis, o.name_en AS axis_en").WhereIn("v.id", ids).Get[VariantValue](ctx)
 	if err != nil {
 		return err
 	}

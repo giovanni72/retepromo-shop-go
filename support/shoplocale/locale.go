@@ -169,3 +169,11 @@ func RouteName(ctx context.Context, name string) string {
 	}
 	return name
 }
+
+// Column builds a projection from internal SQL identifiers and a validated language code.
+func Column(alias, field, fallback, code string) string {
+	if !Known(code) || code == "it" || code == "en" {
+		return fallback
+	}
+	return "COALESCE(NULLIF(" + alias + ".localized_text->'" + code + "'->>'" + field + "','')," + fallback + ")"
+}

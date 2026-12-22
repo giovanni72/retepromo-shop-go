@@ -423,7 +423,7 @@ func productAxes(ctx context.Context, productID int64, english bool) ([]publicAx
 	// The stored position still identifies values in existing links and variants.
 	return db.Table("catalog_product_options AS po").Join("catalog_options AS o", "po.option_id", "=", "o.id").
 		WhereEq("po.product_id", productID).Select("o.id", "o.kind", "po.position").
-		SelectRaw("CASE WHEN ? AND o.name_en <> '' THEN o.name_en ELSE o.name END AS name", english).
+		SelectRaw(shoplocale.Column("o", "name", "CASE WHEN ? AND o.name_en <> '' THEN o.name_en ELSE o.name END", shoplocale.Current(ctx))+" AS name", english).
 		OrderBy("o.sort_order").OrderBy("po.position").Get[publicAxis](ctx)
 }
 
@@ -441,7 +441,7 @@ func axisValues(ctx context.Context, productID int64, english bool, axes []publi
 	for id := range ids {
 		values = append(values, id)
 	}
-	const label = "CASE WHEN ? AND name_en <> '' THEN name_en ELSE name END"
+	label := shoplocale.Column("catalog_option_values", "name", "CASE WHEN ? AND name_en <> '' THEN name_en ELSE name END", shoplocale.Current(ctx))
 	choices, err := db.Table("catalog_option_values").WhereIn("id", values).Select("id", "option_id", "sort_order").
 		SelectRaw(label+" AS name", english).OrderBy("sort_order").OrderByRaw("lower("+label+")", english).
 		OrderBy("id").Get[catalog.OptionValue](ctx)
