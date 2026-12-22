@@ -91,13 +91,21 @@ func Respond(r *web.Request) *web.Response {
 	default:
 		return web.Abort(422)
 	}
+	p, err := answer(r, func(ctx context.Context) *db.Query { return offered(ctx, proposals(), r.URL.Query().Get("version")) }, state, message, notes)
+	if err != nil {
+		return unavailable(err)
+	}
+	return render(page{Proposal: p, Message: message + ". Grazie, abbiamo registrato la tua risposta."}, 200)
+}
+
+func answer(r *web.Request, scope func(context.Context) *db.Query, state, message, notes string) (Proposal, error) {
 	var p Proposal
 	err := db.Transaction(r, func(ctx context.Context) error {
 		if err := lockEnabled(ctx); err != nil {
 			return err
 		}
 		var err error
-		p, err = offered(ctx, proposals(), r.URL.Query().Get("version")).LockForUpdate().First[Proposal](ctx)
+		p, err = scope(ctx).LockForUpdate().First[Proposal](ctx)
 		if err != nil {
 			return err
 		}
@@ -106,11 +114,10 @@ func Respond(r *web.Request) *web.Response {
 		}
 		return p.record(ctx, "Cliente", strings.TrimSpace(message+" "+notes), state, "", notes)
 	})
-	if err != nil {
-		return unavailable(err)
+	if err == nil {
+		p.notify(r, state, notes)
 	}
-	p.notify(r, state, notes)
-	return render(page{Proposal: p, Message: message + ". Grazie, abbiamo registrato la tua risposta."}, 200)
+	return p, err
 }
 
 func Download(r *web.Request) *web.Response {

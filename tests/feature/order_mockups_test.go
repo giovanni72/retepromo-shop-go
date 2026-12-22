@@ -35,9 +35,11 @@ func TestOrderMockupReview(t *testing.T) {
 	if _, err := checkout.SettingsTable.WhereEq("id", 1).Update(ctx, db.Values{"notification_recipients": db.NewJSON([]string{"staff@example.test"})}); err != nil {
 		t.Fatal(err)
 	}
+	customer := createVerifiedCustomer(t, shop, "client@example.test", models.PrivateCustomer)
+	browser := shop.NewBrowser().ActingAs(&customer)
 	insert := func(cart int, lines []any) string {
 		t.Helper()
-		id, err := checkout.Orders.InsertGetID(ctx, db.Values{"cart_id": cart, "cart_revision": 1, "gross_cents": 100, "created_at": time.Now(), "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "awaiting"),
+		id, err := checkout.Orders.InsertGetID(ctx, db.Values{"customer_id": customer.ID, "cart_id": cart, "cart_revision": 1, "gross_cents": 100, "created_at": time.Now(), "display_status_id": catalogID(t, admin, "shop_order_statuses", "role", "awaiting"),
 			"snapshot": db.NewJSON(map[string]any{"email": "client@example.test", "lines": lines})})
 		if err != nil {
 			t.Fatal(err)
@@ -110,7 +112,18 @@ func TestOrderMockupReview(t *testing.T) {
 		}
 		return strings.TrimPrefix(last.Mailable.URL, "https://shop.example.test")
 	}
+	receipt := "/account/orders/" + strings.TrimPrefix(order, "/admin/orders/")
+	preview := receipt + "/proof/" + file
+	browser.Get(preview).AssertNotFound()
 	link := invite(1)
+	browser.Get(receipt).AssertOK().AssertProp("order.customer_proof", "awaiting_confirmation").AssertProp("proof.files.0.filename", "logo.png").AssertPropMissing("proof.history")
+	browser.Get(preview+"?preview=1").AssertOK().AssertHeader("Content-Type", "image/png")
+	stranger := createVerifiedCustomer(t, shop, "other@example.test", models.PrivateCustomer)
+	shop.NewBrowser().ActingAs(&stranger).Get(preview).AssertNotFound()
+	shop.NewBrowser().Get(strings.Replace(preview, "/account/orders/", "/checkout/receipt/", 1)).AssertNotFound()
+	response := map[string]any{"version": 2, "revision": 0, "decision": "confirmed", "confirm": false}
+	browser.PostJSON(receipt+"/proof", response).AssertUnprocessable().AssertInvalid("confirm")
+	response["confirm"] = true
 	state("awaiting_confirmation")
 	shop.Get(link).AssertOK().AssertSee("logo.png").AssertSee("Fronte").
 		AssertHeader("Cache-Control", "no-store").AssertHeader("Referrer-Policy", "no-referrer").AssertHeader("X-Frame-Options", "DENY")
@@ -201,7 +214,10 @@ func TestOrderMockupReview(t *testing.T) {
 	link = invite(3)
 	next := invite(4)
 	shop.Get(link).AssertStatus(410)
-	shop.Post(next, confirm).AssertOK().AssertSee("Mockup confermato")
+	browser.PostJSON(receipt+"/proof", response).AssertUnprocessable().AssertInvalid("decision")
+	response["version"] = 5
+	browser.PostJSON(receipt+"/proof", response).AssertRedirect(receipt)
+	browser.Get(receipt).AssertProp("proof.files.0.version", 5).AssertProp("proof.files.1.version", 4).AssertProp("order.customer_proof", "confirmed")
 	shop.Post(next, confirm).AssertStatus(410)
 	state("confirmed")
 	admin.PostJSON(endpoint, data(6)).AssertUnprocessable()
@@ -254,4 +270,25 @@ func TestOrderMockupReview(t *testing.T) {
 	ship["reason"] = "Via libera del titolare"
 	admin.PostJSON(waiting+"/events", ship).AssertRedirect(waiting)
 	admin.AssertDatabaseHas("shop_order_events", db.Values{"note": "Deroga spedizione · Via libera del titolare"})
+
+	browser.Get(preview).AssertNotFound()
+	guestOrder := insert(5, []any{map[string]any{"prints": []any{map[string]any{}}}})
+	const token = "guest-proof-receipt"
+	if _, err := checkout.Orders.WhereEq("cart_id", 5).Update(ctx, db.Values{"customer_id": nil, "guest_token": token}); err != nil {
+		t.Fatal(err)
+	}
+	endpoint = guestOrder + "/mockup"
+	order = guestOrder
+	form.Set("version", "0")
+	admin.Upload(endpoint, form, webtest.FakeImage("file", "guest.png", 2, 2)).AssertRedirect(order)
+	link = invite(1)
+	guest := shop.NewBrowser().WithSession(map[string]any{"shop_guest_receipt": token})
+	url := "/checkout/receipt/" + strings.TrimPrefix(guestOrder, "/admin/orders/")
+	guest.Get(url).AssertOK().AssertProp("proof.files.0.filename", "guest.png")
+	response = map[string]any{"version": 2, "revision": 0, "decision": "revision", "notes": "no"}
+	guest.PostJSON(url+"/proof", response).AssertUnprocessable().AssertInvalid("notes")
+	response["notes"] = "Ingrandire il logo"
+	guest.PostJSON(url+"/proof", response).AssertRedirect(url)
+	guest.Get(url).AssertProp("proof.notes", "Ingrandire il logo")
+	shop.Post(link, confirm).AssertStatus(410)
 }

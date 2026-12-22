@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CustomerProof, { type Proof } from '../../../components/orders/CustomerProof.vue';
 import OrderDocuments, { type OrderDocument } from '../../../components/orders/OrderDocuments.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted } from 'vue';
@@ -38,6 +39,7 @@ const props = defineProps<{
     order: Order & CustomerStatus;
     documents: OrderDocument[];
     guest?: boolean;
+    proof?: Proof | null;
     onlinePayment?: OnlinePayment | null;
     onlineRefund?: OnlineRefund | null;
     csrfToken: string;
@@ -171,6 +173,12 @@ function printReceipt() {
             class="flex flex-wrap gap-3 empty:hidden print:hidden"
         >
             <a
+                v-if="proof && order.customer_proof === 'awaiting_confirmation'"
+                href="#proof"
+                class="rounded-lg bg-amber-100 px-4 py-3 font-semibold text-amber-950"
+                >{{ text('Visualizza e approva la bozza', 'Review and approve proof') }}</a
+            >
+            <a
                 v-if="payable || (unpaid && method.bank) || (unpaid && onlinePayment?.state === 'expired')"
                 href="#payment"
                 class="rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white"
@@ -211,6 +219,14 @@ function printReceipt() {
                 >
                     <OrderItems :snapshot="order.snapshot" :amounts="false" />
                 </Card>
+                <CustomerProof
+                    v-if="proof && (proof.files?.length || proof.notes || proof.answered_at)"
+                    :key="[order.id, order.commercial_revision, proof.version].join('-')"
+                    :state="order.customer_proof"
+                    :proof="proof"
+                    :endpoint="receiptPath + '/proof'"
+                    :revision="order.commercial_revision"
+                />
                 <OrderParties id="delivery" :snapshot="order.snapshot" class="scroll-mt-36 print:break-inside-avoid">
                     <template v-if="order.tracking_carrier || order.tracking_code || order.tracking_url" #delivery>
                         <div class="grid gap-2 border-t border-zinc-100 pt-3 text-sm">

@@ -1,6 +1,7 @@
 package cartitems
 
 import (
+	"app/handlers/configurator/mockups"
 	"app/handlers/orderdocuments"
 	"app/handlers/shop/orderpayments"
 	"go.laravel.com/crypt"
@@ -86,6 +87,10 @@ func GuestReceipt(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Shop/Orders/Show", inertia.Props{"documents": files, "order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
+	proof, err := mockups.Published(r, order)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Shop/Orders/Show", inertia.Props{"proof": proof, "documents": files, "order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
 		"csrfToken": r.Session().Token()})
 }

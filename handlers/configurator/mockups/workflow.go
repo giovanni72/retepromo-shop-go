@@ -73,7 +73,11 @@ func ForOrder(ctx context.Context, id, revision int64) (Proposal, error) {
 func digest(token string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(token))) }
 
 func offered(ctx context.Context, q *db.Query, token string) *db.Query {
-	return q.WhereEq("o.status", "placed").WhereEq("m.state", "awaiting_confirmation").WhereEq("m.digest", digest(token)).Where("m.expires_at", ">", date.Now(ctx))
+	return reviewable(ctx, q).WhereEq("m.digest", digest(token))
+}
+
+func reviewable(ctx context.Context, q *db.Query) *db.Query {
+	return q.WhereEq("o.status", "placed").WhereRaw("o.display_status_id <> (SELECT id FROM shop_order_statuses WHERE role='completed')").WhereEq("m.state", "awaiting_confirmation").Where("m.expires_at", ">", date.Now(ctx))
 }
 
 func (p Proposal) record(ctx context.Context, actor, message, state, token, notes string) error {

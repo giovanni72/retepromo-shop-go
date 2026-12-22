@@ -104,6 +104,8 @@ func shopCustomerRoutes(route *routing.Router) {
 	route.Post("/checkout/methods", cartitems.SaveMethods).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/checkout/guest-details", cartitems.SaveGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/checkout/guest-orders", cartitems.PlaceGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Get("/checkout/receipt/{order}/proof/{file}", mockups.Guest.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
+	route.Post("/checkout/receipt/{order}/proof", mockups.Guest.Store).Middleware(web.MiddlewareFunc(privateNoReferrerPage), middleware.ThrottlePerMinute(20).WithBucket("mockup-review"), web.MiddlewareFunc(configuratorAvailable))
 	route.Get("/checkout/receipt/{order}/documents/{document}", orderdocuments.Guest.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Get("/checkout/receipt/{order}/pdf", orderdocuments.Guest.PDF).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Get("/checkout/receipt/{order}", cartitems.GuestReceipt).Name("checkout.receipt").Middleware(web.MiddlewareFunc(privateCustomerPage))
@@ -175,6 +177,8 @@ func shopCustomerRoutes(route *routing.Router) {
 		route.Prefix("/account").Middleware(web.MiddlewareFunc(customerrecords.RequireAccountAccess), web.MiddlewareFunc(privateCustomerPage)).Group(func(route *routing.Router) {
 			route.Get("/", customers.Show).Name("dashboard")
 			route.Get("/orders", orders.Index).Name("customer.orders")
+			route.Get("/orders/{order}/proof/{file}", mockups.Account.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
+			route.Post("/orders/{order}/proof", mockups.Account.Store).Middleware(web.MiddlewareFunc(privateNoReferrerPage), middleware.ThrottlePerMinute(20).WithBucket("mockup-review"), web.MiddlewareFunc(configuratorAvailable))
 			route.Get("/orders/{order}/documents/{document}", orderdocuments.Account.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))
 			route.Get("/orders/{order}/pdf", orderdocuments.Account.PDF).Middleware(web.MiddlewareFunc(privateCustomerPage))
 			route.Get("/orders/{order}", orders.Show).Name("customer.orders.show")
