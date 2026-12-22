@@ -11,13 +11,13 @@ const version = useVersion();
 const editing = computed(() => props.writable && props.proposal.state !== 'confirmed');
 const waiting = computed(() => props.proposal.state === 'awaiting_confirmation');
 const fileInput = ref<HTMLInputElement>();
-const form = useForm({ file: null as File | null, caption: '', mockup: '' });
+const form = useForm(() => ({ file: null as File | null, caption: '', mockup: '' }));
 const date = (value: string) => new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 function choose(event: Event) {
     form.file = (event.target as HTMLInputElement).files?.[0] ?? null;
 }
 async function submit(action: 'upload' | 'send' | 'remove' | 'reopen', fileID = 0) {
-    if (form.processing) return;
+    if (!props.writable || form.processing || (action !== 'reopen' && !editing.value)) return;
     const { revision, version: sequence } = props.proposal;
     if (action === 'remove' && !window.confirm('Rimuovere il file dalla proposta?')) return;
     if (
@@ -68,6 +68,7 @@ async function submit(action: 'upload' | 'send' | 'remove' | 'reopen', fileID = 
                     >Riapri proposta</Button
                 >
             </div>
+            <p v-if="!writable" class="text-zinc-600">Allegati e invio in sola lettura.</p>
             <p v-if="proposal.notes" class="whitespace-pre-wrap rounded-md bg-red-50 p-3 wrap-anywhere">
                 <strong>Richiesta del cliente</strong><br />{{ proposal.notes }}
             </p>

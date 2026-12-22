@@ -45,6 +45,8 @@ const (
 	PaymentsRefund      Permission = "payments.refund"
 	PaymentsManage      Permission = "payments.manage"
 	PaymentsRead        Permission = "payments.read"
+	MockupsManage       Permission = "mockups.manage"
+	MockupsApprove      Permission = "mockups.approve"
 	OrdersStatus        Permission = "orders.status"
 	OverviewRead        Permission = "overview.read"
 	OperationsRead      Permission = "operations.read"
@@ -129,6 +131,8 @@ var Actions = []Action{
 	{"Gestione pagamenti online", PaymentsManage, PaymentsRead},
 	{"Dettagli dei pagamenti", PaymentsRead, OrdersRead},
 	{"Stato e spedizione ordini", OrdersStatus, OrdersRead},
+	{"Gestione mockup", MockupsManage, OrdersRead},
+	{"Approvazione manuale mockup", MockupsApprove, OrdersRead},
 }
 
 var Roles = db.Table("admin_roles")

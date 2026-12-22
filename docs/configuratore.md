@@ -61,6 +61,21 @@ i link inviati. Le stampe e i file caricati nel configuratore restano disponibil
 Alla riattivazione ritrovi lo storico e i link ancora validi, con la scadenza
 originale. Gli ordini ricevuti durante la pausa restano fuori dal flusso.
 
+In **Ruoli → Ordini** puoi assegnare separatamente due permessi. Entrambi
+includono la lettura degli ordini.
+
+- **Gestione mockup** consente di caricare e rimuovere allegati, inviare la
+  proposta al cliente e riaprire una proposta confermata.
+- **Approvazione manuale mockup** consente di registrare una conferma ricevuta
+  fuori dal sito, se il negozio ha abilitato questa funzione. Occorre indicare
+  il canale, inserire una nota e confermare l’operazione.
+
+Il ruolo **Grafico** comprende la lettura degli ordini e la gestione mockup.
+Può vedere i dettagli degli ordini, ma non può modificare gli ordini, gestire
+i pagamenti o registrare conferme manuali. Durante l’aggiornamento i ruoli
+con `orders.write` ricevono entrambi i permessi per conservare le facoltà
+precedenti. Per i nuovi ruoli puoi scegliere ciascun permesso in autonomia.
+
 In **Ordini → Altri filtri → Stato mockup** puoi cercare le proposte da
 preparare, in attesa di conferma, da rivedere o confermate. Basta una riga
 con stampa per richiedere il mockup. Per gli ordini neutri compare **Non necessario**.

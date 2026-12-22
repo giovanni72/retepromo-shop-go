@@ -201,7 +201,7 @@ func TestRoleTemplatesAreEditableAndLimited(t *testing.T) {
 	const path = "/admin/settings/roles"
 	result := admin.Get(path).AssertOK()
 	templates := result.Prop[[]adminaccess.RoleTemplate]("templates")
-	if len(templates) != 9 {
+	if len(templates) != 10 {
 		t.Fatalf("modelli disponibili: %d", len(templates))
 	}
 	for _, template := range templates {
@@ -210,6 +210,9 @@ func TestRoleTemplatesAreEditableAndLimited(t *testing.T) {
 		}
 		if template.Name == "Operatore catalogo" && (!slices.Contains(template.Permissions, adminaccess.VariantsCreate) || slices.Contains(template.Permissions, adminaccess.VariantsDelete) || slices.Contains(template.Permissions, adminaccess.ProductsPromotions)) {
 			t.Fatal(template.Name)
+		}
+		if template.Name == "Grafico" && !slices.Equal(template.Permissions, []adminaccess.Permission{adminaccess.MockupsManage, adminaccess.OrdersRead}) {
+			t.Fatal(template)
 		}
 		if template.Name == "Magazziniere" && (!slices.Contains(template.Permissions, adminaccess.OrdersStatus) || slices.Contains(template.Permissions, adminaccess.PaymentsRefund)) {
 			t.Fatal(template.Name)

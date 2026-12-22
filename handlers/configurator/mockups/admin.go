@@ -45,6 +45,17 @@ func Store(r *web.Request) *web.Response {
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)
 	}
+	required := adminaccess.MockupsManage
+	switch input.Action {
+	case "confirm":
+		required = adminaccess.MockupsApprove
+	case "upload", "remove", "send", "reopen":
+	default:
+		return web.Abort(http.StatusUnprocessableEntity)
+	}
+	if err := adminaccess.Require(r, required); err != nil {
+		return web.Fail(err)
+	}
 	var content []byte
 	if input.Action == "upload" {
 		input.Caption = strings.TrimSpace(input.Caption)
@@ -64,7 +75,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	actor := models.CurrentUser(r).Name
 	err = db.Transaction(r, func(ctx context.Context) error {
-		if _, err := adminaccess.CheckActor(ctx, adminaccess.OrdersWrite); err != nil {
+		if _, err := adminaccess.CheckActor(ctx, required); err != nil {
 			return err
 		}
 		if err := lockEnabled(ctx); err != nil {

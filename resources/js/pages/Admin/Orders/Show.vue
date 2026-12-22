@@ -119,7 +119,7 @@ const props = defineProps<{
 }>();
 const path = '/admin/orders/' + props.order.id;
 const mockupView = ref<InstanceType<typeof ModuleView>>();
-const approval = useForm({ channel: '', notes: '', confirm: false, mockup: '' });
+const approval = useForm(() => ({ channel: '', notes: '', confirm: false, mockup: '' }));
 const channels = ['Email', 'WhatsApp', 'Telefono', 'Di persona', 'Altro'].map((value) => ({ value, label: value }));
 watch(
     () => [props.mockup?.revision, props.mockup?.version] as const,
@@ -130,7 +130,15 @@ watch(
 async function approve() {
     const proposal = props.mockup;
     const digest = modulePage.props.configuratorViews?.digest;
-    if (!proposal || !digest || approval.processing || !(await mockupView.value?.check())) return;
+    if (
+        !allowed('mockups.approve') ||
+        !approval.confirm ||
+        !proposal ||
+        !digest ||
+        approval.processing ||
+        !(await mockupView.value?.check())
+    )
+        return;
     approval
         .transform((data) => ({ ...data, action: 'confirm', version: proposal.version, revision: proposal.revision }))
         .post(path + '/mockup', {
@@ -549,7 +557,10 @@ const canWrite = () => allowed('orders.write');
                 :data="{
                     proposal: mockup,
                     path: path + '/mockup',
-                    writable: canWrite() && order.status === 'placed' && order.display_status.role !== 'completed',
+                    writable:
+                        allowed('mockups.manage') &&
+                        order.status === 'placed' &&
+                        order.display_status.role !== 'completed',
                 }"
             >
                 <template #fallback><span hidden></span></template>
@@ -559,7 +570,7 @@ const canWrite = () => allowed('orders.write');
             v-if="
                 modulePage.props.configuratorViews &&
                 mockup &&
-                canWrite() &&
+                allowed('mockups.approve') &&
                 order.status === 'placed' &&
                 order.display_status.role !== 'completed' &&
                 manualApproval &&

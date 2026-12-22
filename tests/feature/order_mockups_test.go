@@ -52,11 +52,24 @@ func TestOrderMockupReview(t *testing.T) {
 	admin.Get(endpoint + "/1").AssertRedirect("/admin/login")
 	withRulesVersion(admin.NewBrowser()).ActingAs(new(admin.Create(factories.User))).PostJSON(endpoint, map[string]any{"action": "send"}).AssertForbidden()
 	admin = withRulesVersion(admin).ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	asRole := func(name string) *laraveltest.Client {
+		t.Helper()
+		role := catalogID(t, admin, "admin_roles", "name", name)
+		user := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+			user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
+		}))
+		return withRulesVersion(admin.NewBrowser()).ActingAs(&user)
+	}
+	designer := asRole("Grafico")
+	designer.Get(order).AssertOK().AssertProp("adminPermissions", []string{"mockups.manage", "orders.read"})
+	designer.PostJSON(order+"/events", map[string]any{"action": "payment"}).AssertForbidden()
+	designer.PostJSON("/admin/orders/drafts", map[string]any{}).AssertForbidden()
 	state := func(want string) { t.Helper(); admin.Get(order).AssertOK().AssertProp("mockup.state", want) }
 	admin.Get(neutral).AssertProp("mockup.state", "none")
 	state("to_prepare")
 	production := catalogID(t, admin, "shop_order_statuses", "name_it", "In produzione")
 	start := map[string]any{"status_id": production, "status_revision": 0, "commercial_revision": 0}
+	designer.PutJSON(order+"/status/current", start).AssertForbidden()
 	admin.PutJSON(order+"/status/current", start).AssertUnprocessable().AssertInvalid("status_id")
 	start["override"] = true
 	start["comment"] = "Urgente"
@@ -79,16 +92,20 @@ func TestOrderMockupReview(t *testing.T) {
 	form.Set("caption", "Testo\x00non valido")
 	admin.WithHeader("Accept", "application/json").Upload(endpoint, form, webtest.FakeImage("file", "logo.png", 2, 2)).AssertUnprocessable().AssertInvalid("mockup")
 	form.Set("caption", "Fronte")
-	admin.Upload(endpoint, form, webtest.FakeImage("file", "logo.png", 2, 2)).AssertRedirect(order)
+	designer.Upload(endpoint, form, webtest.FakeImage("file", "logo.png", 2, 2)).AssertRedirect(order)
 	file := fmt.Sprint(admin.Get(order).Prop[int64]("mockup.files.0.id"))
 	admin.Get(endpoint + "/" + file).AssertOK()
 	const roles = "/admin/settings/roles"
 	admin.PostJSON(roles, map[string]any{"name": "Lettore ordini", "permissions": []string{"orders.read"}}).AssertRedirect(roles)
-	role := catalogID(t, admin, "admin_roles", "name", "Lettore ordini")
-	user := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
-		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
-	}))
-	reader := withRulesVersion(admin.NewBrowser()).ActingAs(&user)
+	reader := asRole("Lettore ordini")
+	admin.PostJSON(roles, map[string]any{"name": "Approvatore", "permissions": []string{"mockups.approve"}}).AssertRedirect(roles)
+	admin.PostJSON(roles, map[string]any{"name": "Editor ordini", "permissions": []string{"orders.write"}}).AssertRedirect(roles)
+	approver := asRole("Approvatore")
+	writer := asRole("Editor ordini")
+	writer.PostJSON(endpoint, data(1)).AssertForbidden()
+	for _, action := range []string{"upload", "send", "remove", "reopen"} {
+		approver.PostJSON(endpoint, map[string]any{"action": action, "version": 1, "revision": 0}).AssertForbidden()
+	}
 	reader.Get("/admin/module-assets/product-configurator/" + services.From(admin.Context()).ConfiguratorViews().Digest + "/current").AssertOK()
 	reader.Get(endpoint + "/" + file).AssertOK()
 	reader.PostJSON(endpoint, data(1)).AssertForbidden()
@@ -101,7 +118,7 @@ func TestOrderMockupReview(t *testing.T) {
 	admin.PostJSON(endpoint, data(0)).AssertUnprocessable()
 	invite := func(version int) string {
 		t.Helper()
-		admin.PostJSON(endpoint, data(version)).AssertRedirect(order)
+		designer.PostJSON(endpoint, data(version)).AssertRedirect(order)
 		sent := outgoing.Sent[mockups.Message]()
 		if len(sent) == 0 {
 			t.Fatal("invio mockup mancante")
@@ -223,9 +240,9 @@ func TestOrderMockupReview(t *testing.T) {
 	state("confirmed")
 	admin.PostJSON(endpoint, data(6)).AssertUnprocessable()
 	staff.AssertSentTimes[mockups.Message](2)
-	admin.PostJSON(endpoint, map[string]any{"action": "reopen", "version": 6, "revision": 0}).AssertRedirect(order)
+	designer.PostJSON(endpoint, map[string]any{"action": "reopen", "version": 6, "revision": 0}).AssertRedirect(order)
 	link = invite(7)
-	admin.PostJSON(endpoint, map[string]any{"action": "remove", "file_id": file, "version": 8, "revision": 0}).AssertRedirect(order)
+	designer.PostJSON(endpoint, map[string]any{"action": "remove", "file_id": file, "version": 8, "revision": 0}).AssertRedirect(order)
 	shop.Get(link).AssertStatus(410)
 	state("to_prepare")
 	admin.PostJSON(endpoint, data(9)).AssertUnprocessable()
@@ -242,7 +259,9 @@ func TestOrderMockupReview(t *testing.T) {
 	manual["channel"] = "non valido"
 	admin.PostJSON(endpoint, manual).AssertUnprocessable()
 	manual["channel"] = "WhatsApp"
-	admin.PostJSON(endpoint, manual).AssertRedirect(order)
+	designer.PostJSON(endpoint, manual).AssertForbidden()
+	writer.PostJSON(endpoint, manual).AssertForbidden()
+	approver.PostJSON(endpoint, manual).AssertRedirect(order)
 	state("confirmed")
 	browser.Get(receipt).AssertProp("proof.events.0.it", "Bozza grafica disponibile").AssertPropMissing("proof.events.0.actor").AssertPropMissing("proof.events.0.message").AssertPropMissing("proof.notes")
 	admin.PutJSON(order+"/status/current", start).AssertRedirect(order)

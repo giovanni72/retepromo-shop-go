@@ -151,4 +151,5 @@ var All = []db.Migration{
 	{Name: "2026_12_22_000141_order_rules", Run: orderRules},
 	{Name: "2026_12_22_000142_complete_orders", Run: completeOrders},
 	{Name: "2026_12_22_000143_customer_proofs", Run: customerProofs},
+	{Name: "2026_12_22_000144_mockup_permissions", Run: mockupPermissions},
 }

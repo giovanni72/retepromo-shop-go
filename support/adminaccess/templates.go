@@ -26,7 +26,10 @@ func InitializeShopRoles(ctx context.Context) error {
 		}
 		for _, template := range templates {
 			permissions := db.NewJSON(template.Permissions)
-			// The initial migration already creates Lettore with the legacy permissions.
+			// Migrations already provide the basic reader and graphic designer roles.
+			if template.Name == "Grafico" {
+				continue
+			}
 			if template.Name == "Lettore" {
 				count, err := Roles.WhereEq("name", template.Name).Update(ctx, db.Values{"permissions": permissions, "revision": db.Raw("revision + 1")})
 				if err != nil {
@@ -50,10 +53,11 @@ func (role Role) Templates() ([]RoleTemplate, error) {
 		return available, nil
 	}
 	for _, template := range []RoleTemplate{
-		{"Direttore", []Permission{OverviewRead, ProductsWrite, ProductsCreate, ProductsPromotions, VariantsCreate, VariantsDelete, ProductsBulk, ProductsImport, CategoriesWrite, BrandsWrite, CustomersWrite, CustomersCreate, GroupsWrite, OrdersWrite, OrdersStatus, PaymentsRead, MediaWrite, PagesWrite, PromotionsWrite}},
-		{"Commerciale", []Permission{OverviewRead, OrdersWrite, CustomersWrite, CustomersCreate, ProductsRead, GroupsRead}},
+		{"Direttore", []Permission{OverviewRead, ProductsWrite, ProductsCreate, ProductsPromotions, VariantsCreate, VariantsDelete, ProductsBulk, ProductsImport, CategoriesWrite, BrandsWrite, CustomersWrite, CustomersCreate, GroupsWrite, OrdersWrite, MockupsManage, MockupsApprove, OrdersStatus, PaymentsRead, MediaWrite, PagesWrite, PromotionsWrite}},
+		{"Commerciale", []Permission{OverviewRead, OrdersWrite, MockupsManage, MockupsApprove, CustomersWrite, CustomersCreate, ProductsRead, GroupsRead}},
 		{"Responsabile catalogo", []Permission{ProductsWrite, ProductsCreate, ProductsPromotions, VariantsCreate, VariantsDelete, ProductsImport, ProductsBulk, ProductsDelete, CategoriesWrite, BrandsWrite, MediaWrite}},
 		{"Operatore catalogo", []Permission{ProductsCreate, ProductsWrite, VariantsCreate, CategoriesRead, BrandsRead, MediaRead}},
+		{"Grafico", []Permission{MockupsManage}},
 		{"Magazziniere", []Permission{OrdersStatus, ProductsRead}},
 		{"Marketing", []Permission{PromotionsWrite, PagesWrite, MediaWrite, ProductsRead}},
 		{"Amministrazione", []Permission{OverviewRead, OrdersRead, PaymentsCollect, PaymentsManage, PaymentsRefund, CustomersRead, TaxesRead}},

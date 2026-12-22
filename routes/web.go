@@ -280,7 +280,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Delete("/orders/drafts/{draft}", orderdrafts.Destroy).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Post("/orders/drafts/{draft}/publication", orderdrafts.Publish).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))
 			route.Get("/orders/{order}/mockup/{file}", mockups.Download).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead), web.MiddlewareFunc(requireConfigurator))
-			route.Post("/orders/{order}/mockup", mockups.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), web.MiddlewareFunc(requireConfigurator), middleware.ThrottlePerMinute(30).WithBucket("admin-mockup")).Limits(web.Limits{Uploads: media.MaxDocumentBytes + 64<<10, Files: 1})
+			route.Post("/orders/{order}/mockup", mockups.Store).Middleware(adminaccess.RequireAny(adminaccess.MockupsManage, adminaccess.MockupsApprove), web.MiddlewareFunc(requireConfigurator), middleware.ThrottlePerMinute(30).WithBucket("admin-mockup")).Limits(web.Limits{Uploads: media.MaxDocumentBytes + 64<<10, Files: 1})
 			route.Get("/orders/{order}/artwork/{file}", orders.DownloadArtwork).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))
 			route.Post("/orders/{order}/documents", orderdocuments.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite), middleware.ThrottlePerMinute(30).WithBucket("admin-order-document")).Limits(web.Limits{Uploads: media.MaxDocumentBytes + 64<<10, Files: 1})
 			route.Get("/orders/{order}/documents/{document}", orderdocuments.Admin.Show).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead))

@@ -982,6 +982,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000141_order_rules",
 		"2026_12_22_000142_complete_orders",
 		"2026_12_22_000143_customer_proofs",
+		"2026_12_22_000144_mockup_permissions",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -1089,13 +1090,14 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	}
 	var preservedPermissions bool
 	check(tenant.QueryRow(ctx, `SELECT
- (SELECT count(*) FROM admin_roles)=4
+ (SELECT count(*) FROM admin_roles)=5
+ AND EXISTS(SELECT FROM admin_roles WHERE name='Grafico' AND permissions='["mockups.manage","orders.read"]'::jsonb)
  AND EXISTS(SELECT FROM admin_roles WHERE name='Solo creazione'
    AND permissions @> '["variants.create","products.promotions"]'
    AND NOT permissions @> '["variants.delete"]'
    AND NOT permissions @> '["products.write"]'
    AND NOT permissions @> '["promotions.write"]')
- AND EXISTS(SELECT FROM admin_roles WHERE name='Operatore precedente' AND permissions @> '["variants.create","variants.delete","products.promotions","products.create","products.import","products.bulk","products.delete","orders.status","payments.manage","payments.collect","payments.refund","payments.read","customers.create","customers.recovery","groups.write","groups.read","media.purge"]')
+ AND EXISTS(SELECT FROM admin_roles WHERE name='Operatore precedente' AND permissions @> '["variants.create","variants.delete","products.promotions","products.create","products.import","products.bulk","products.delete","orders.status","mockups.manage","mockups.approve","payments.manage","payments.collect","payments.refund","payments.read","customers.create","customers.recovery","groups.write","groups.read","media.purge"]')
  AND EXISTS(SELECT FROM admin_roles WHERE name='Lettore' AND permissions @> '["promotions.read","integrations.read","payment_methods.read","registration.read","shipping.read","statuses.read"]' AND NOT permissions @> '["promotions.write"]')`).Scan(&preservedPermissions))
 	if !preservedPermissions {
 		t.Fatal("permessi precedenti non conservati")
