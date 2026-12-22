@@ -15,7 +15,7 @@ import MiniCart from '../components/cart/MiniCart.vue';
 import Toaster from '../components/Toaster.vue';
 import Icon from '../components/Icon.vue';
 import NavLink from '../components/NavLink.vue';
-import { useStoreLanguage, withoutLanguage } from '../composables/storeLanguage';
+import { languageNames, useStoreLanguage, withoutLanguage } from '../composables/storeLanguage';
 import type { CatalogFilters, PageInfo } from '../types/catalog';
 import type { NavItem } from '../types/navigation';
 
@@ -64,17 +64,17 @@ function closeMobileMenu(restoreFocus = false) {
     if (restoreFocus) mobileMenuButton.value?.focus();
 }
 
-const alternate = computed(() => {
+const alternates = computed(() => {
     const suffixStart = page.url.search(/[?#]/);
     const pathname = suffixStart < 0 ? page.url : page.url.slice(0, suffixStart);
     const current = withoutLanguage(pathname);
-    const other = enabled.value.find((code) => code !== locale.value);
-    if (!other) return '';
     const orderPage = /^\/(?:checkout\/receipt|account\/orders)\/(?:\d+|ORD-\d{4}-\d+)(?:\/payment)?$/i;
     const ordinaryPage =
         /^(\/|\/(?:products|catalog|brands|search)(?:\/[^/]+)?|\/promotions|\/pages\/[^/]+|\/(?:cart|checkout|login|forgot-password|verify-email|register(?:\/confirmation)?|account(?:\/(?:profile|email|password|billing|orders|addresses(?:\/(?:create|\d+\/edit))?))?))$/;
-    if (!ordinaryPage.test(current) && !orderPage.test(current)) return '';
-    return path(suffixStart < 0 ? current : current + page.url.slice(suffixStart), other);
+    if (!ordinaryPage.test(current) && !orderPage.test(current)) return [];
+    return enabled.value
+        .filter((code) => code !== locale.value)
+        .map((code) => ({ code, href: path(suffixStart < 0 ? current : current + page.url.slice(suffixStart), code) }));
 });
 const content = computed(() =>
     (page.props.contentNavigation ?? []).map((item) => ({
@@ -212,13 +212,14 @@ watch(
                         </div>
                     </details>
                     <Link
-                        v-if="alternate"
-                        :href="alternate"
-                        :hreflang="tr('it')"
-                        :lang="tr('it')"
-                        :aria-label="text('English', 'Italiano')"
+                        v-for="other in alternates"
+                        :key="other.code"
+                        :href="other.href"
+                        :hreflang="other.code"
+                        :lang="other.code"
+                        :aria-label="languageNames[other.code]"
                         class="grid min-h-11 min-w-11 place-items-center rounded-lg text-xs font-semibold text-brand-800 hover:bg-brand-50"
-                        >{{ text('EN', 'IT') }}</Link
+                        >{{ other.code.toUpperCase() }}</Link
                     >
                     <Link
                         v-if="!page.props.catalogOperator"

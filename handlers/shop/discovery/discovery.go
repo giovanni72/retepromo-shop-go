@@ -178,7 +178,7 @@ func Products(r *web.Request) *web.Response {
 
 func enabledLocales(languages shoplocale.Languages) []string {
 	codes := []string{languages.Primary}
-	for _, code := range []string{"it", "en"} {
+	for _, code := range languages.Ordered() {
 		if code != languages.Primary && languages.Enabled(code) {
 			codes = append(codes, code)
 		}

@@ -3,6 +3,7 @@ package catalogimport
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -16,14 +17,17 @@ import (
 )
 
 type SyncOptions struct {
-	Colors  bool
-	Images  bool
-	Restore bool
-	Stock   bool
-	Prices  bool
+	Translations bool
+	Colors       bool
+	Images       bool
+	Restore      bool
+	Stock        bool
+	Prices       bool
 }
 
-func (o SyncOptions) ColorsOnly() bool { return o.Colors && !o.Images && !o.Stock && !o.Prices }
+func (o SyncOptions) ColorsOnly() bool {
+	return o.Colors && !o.Translations && !o.Images && !o.Stock && !o.Prices
+}
 
 type centralLink struct {
 	ProductID int64            `json:"product_id"`
@@ -85,7 +89,7 @@ func (p *CentralProduct) preparePrices(ctx context.Context, settings fiscal.Sett
 }
 
 func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
-	if !opts.Images && !opts.Stock && !opts.Prices && !opts.Colors {
+	if !opts.Translations && !opts.Images && !opts.Stock && !opts.Prices && !opts.Colors {
 		return errors.New("nessun campo da aggiornare")
 	}
 	return db.Transaction(ctx, func(tx context.Context) error {
@@ -126,6 +130,23 @@ func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
 		}
 		if !slices.EqualFunc(axes, base.NamedAxes, strings.EqualFold) {
 			return catalog.Invalid("variants", "Sincronizzazione annullata. Opzioni locali modificate.")
+		}
+		if opts.Translations {
+			local, e := extraTranslations(tx, current.ID)
+			if e != nil {
+				return e
+			}
+			for code, value := range next.Translations {
+				old, tracked := base.Translations[code]
+				present, exists := local[code]
+				if exists != tracked || !reflect.DeepEqual(old, present) {
+					continue
+				}
+				if err = catalog.SaveTranslation(tx, current.ID, code, &value); err != nil {
+					return err
+				}
+			}
+			base.Translations = next.Translations
 		}
 		if opts.Colors {
 			if err = p.saveColors(tx, current.ID, true); err != nil {

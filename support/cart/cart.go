@@ -1,6 +1,7 @@
 package cart
 
 import (
+	"app/support/shoplocale"
 	"context"
 	"database/sql"
 	"errors"
@@ -126,10 +127,14 @@ func (m Merchandise) CheckQuantity(ctx context.Context, quantity int) string {
 	}
 }
 
-func merchandiseQuery(variants bool) *db.Query {
+func merchandiseQuery(ctx context.Context, variants bool) *db.Query {
+	name := "p.name"
+	if code := shoplocale.Current(ctx); shoplocale.Known(code) && code != shoplocale.Base(code) {
+		name = "COALESCE((SELECT NULLIF(t.name,'') FROM catalog_products_translations t WHERE t.entity_id=p.id AND t.locale='" + code + "'),p.name) AS name"
+	}
 	query := db.Table("catalog_products AS p").WhereIn("p.id", catalog.PublicProducts.Select("id")).
 		SelectRaw("p.id AS product_id,p.model AS product_code, COALESCE('/catalog-media/' || p.media_id || '/original', NULLIF(p.image_key, ''), '') AS product_image").
-		Select("p.name", "p.slug", "p.manage_stock", "p.tax_class_id", "p.minimum_quantity", "p.packs").
+		SelectRaw(name).Select("p.slug", "p.manage_stock", "p.tax_class_id", "p.minimum_quantity", "p.packs").
 		SelectRaw(`COALESCE((SELECT t.name FROM catalog_products_translations t WHERE t.entity_id=p.id AND t.locale='en'), '') AS name_en`)
 	if !variants {
 		query = query.WhereNotExists(db.Table("catalog_product_options AS o").WhereColumn("o.product_id", "=", "p.id")).
@@ -145,7 +150,7 @@ func merchandiseQuery(variants bool) *db.Query {
 }
 
 func Lookup(ctx context.Context, productID, variantID int64) (Merchandise, error) {
-	query := merchandiseQuery(variantID != 0).WhereEq("p.id", productID)
+	query := merchandiseQuery(ctx, variantID != 0).WhereEq("p.id", productID)
 	if variantID != 0 {
 		query = query.WhereEq("v.id", variantID)
 	}
@@ -407,7 +412,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 			if len(batch.ids) == 0 {
 				continue
 			}
-			rows, err := merchandiseQuery(batch.variants).WhereIn(batch.column, batch.ids).Get[Merchandise](ctx)
+			rows, err := merchandiseQuery(ctx, batch.variants).WhereIn(batch.column, batch.ids).Get[Merchandise](ctx)
 			if err != nil {
 				return quote, err
 			}

@@ -70,6 +70,7 @@ function localPrice(row: Row) {
 }
 const images = ref(true);
 const colors = ref(false);
+const translations = ref(false);
 const stock = ref(false);
 const prices = ref(false);
 const restore = ref(false);
@@ -85,7 +86,12 @@ const disabled = computed(
         busy.value ||
         !selected.value.length ||
         ((action.value === 'import' || prices.value) && !validPercent.value) ||
-        (action.value === 'sync' && !images.value && !colors.value && !stock.value && !prices.value),
+        (action.value === 'sync' &&
+            !images.value &&
+            !colors.value &&
+            !translations.value &&
+            !stock.value &&
+            !prices.value),
 );
 function visit(after = 0, status = props.importStatus) {
     busy.value = true;
@@ -143,6 +149,7 @@ async function submit() {
                 stock: stock.value,
                 images: images.value,
                 colors: sync && colors.value,
+                translations: sync && translations.value,
                 prices: prices.value,
                 restore: replace,
             });
@@ -273,6 +280,15 @@ async function submit() {
                         {{ tr('Update colors and chromatic samples while maintaining local customizations') }}</label
                     >
                     <label><input v-model="stock" type="checkbox" /> {{ tr('Replace managed stocks') }}</label>
+                    <label
+                        ><input v-model="translations" type="checkbox" />
+                        {{
+                            tr(
+                                'Aggiorna le traduzioni aggiuntive dei prodotti conservando le modifiche locali',
+                                'Update additional product translations and keep local edits',
+                            )
+                        }}</label
+                    >
                     <label><input v-model="prices" type="checkbox" /> {{ tr('Replace sales prices') }}</label>
                 </div>
                 <form class="grid gap-3" @submit.prevent="submit">

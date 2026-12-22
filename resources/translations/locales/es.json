@@ -1,0 +1,21 @@
+{
+    "Sign in": "Iniciar sesión",
+    "Sign in to your account": "Accede a tu cuenta",
+    "Products": "Productos",
+    "Cart": "Carrito",
+    "Brands": "Marcas",
+    "Search": "Buscar",
+    "Search by name or code": "Buscar por nombre o código",
+    "Password": "Contraseña",
+    "Forgot your password?": "¿Olvidaste tu contraseña?",
+    "Create an account": "Crear una cuenta",
+    "Save changes": "Guardar cambios",
+    "Add to cart": "Añadir al carrito",
+    "Quantity": "Cantidad",
+    "Get a quote": "Solicitar presupuesto",
+    "Description": "Descripción",
+    "Select a variant": "Selecciona una variante",
+    "Checkout": "Finalizar compra",
+    "Order received!": "¡Pedido recibido!",
+    "Order %s summary": "Resumen del pedido %s"
+}

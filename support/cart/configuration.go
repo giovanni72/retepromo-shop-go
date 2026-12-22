@@ -37,7 +37,7 @@ func (c Cart) InsertConfiguration(ctx context.Context, country string, lines []I
 		ids = append(ids, line.VariantID)
 		quantities[line.VariantID] = line.Quantity
 	}
-	variants, err := merchandiseQuery(true).WhereEq("p.id", product).WhereIn("v.id", ids).OrderBy("v.id").SharedLock().Get[Merchandise](ctx)
+	variants, err := merchandiseQuery(ctx, true).WhereEq("p.id", product).WhereIn("v.id", ids).OrderBy("v.id").SharedLock().Get[Merchandise](ctx)
 	if err != nil {
 		return Quote{}, "", err
 	}

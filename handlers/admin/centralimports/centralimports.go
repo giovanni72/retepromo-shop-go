@@ -35,14 +35,15 @@ type filters struct {
 }
 
 type input struct {
-	ID      int64  `json:"id"`
-	Action  string `json:"action"`
-	Markup  int    `json:"markup"`
-	Stock   bool   `json:"stock"`
-	Colors  bool   `json:"colors"`
-	Images  bool   `json:"images"`
-	Prices  bool   `json:"prices"`
-	Restore bool   `json:"restore"`
+	ID           int64  `json:"id"`
+	Action       string `json:"action"`
+	Markup       int    `json:"markup"`
+	Stock        bool   `json:"stock"`
+	Translations bool   `json:"translations"`
+	Colors       bool   `json:"colors"`
+	Images       bool   `json:"images"`
+	Prices       bool   `json:"prices"`
+	Restore      bool   `json:"restore"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -127,7 +128,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if f.ID <= 0 || f.Markup < -100 || f.Markup > 1000 || (f.Action != "import" && f.Action != "sync") || (f.Action == "sync" && !f.Images && !f.Prices && !f.Stock && !f.Colors) || (f.Restore && (!f.Images || f.Action != "sync")) {
+	if f.ID <= 0 || f.Markup < -100 || f.Markup > 1000 || (f.Action != "import" && f.Action != "sync") || (f.Action == "sync" && !f.Images && !f.Prices && !f.Stock && !f.Colors && !f.Translations) || (f.Restore && (!f.Images || f.Action != "sync")) {
 		return web.Invalid("id", lang.Get(r, "Check product, fields and percentage."))
 	}
 	if svc.ModuleCentral.Ready(r) != nil {
@@ -135,7 +136,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	var sync *catalogimport.SyncOptions
 	if f.Action == "sync" {
-		sync = &catalogimport.SyncOptions{Images: f.Images, Stock: f.Stock, Prices: f.Prices, Restore: f.Restore, Colors: f.Colors}
+		sync = &catalogimport.SyncOptions{Translations: f.Translations, Images: f.Images, Stock: f.Stock, Prices: f.Prices, Restore: f.Restore, Colors: f.Colors}
 	}
 	p, err := svc.Offer(r, f.ID, f.Markup, sync)
 	if errors.Is(err, services.ErrCatalogBusy) {

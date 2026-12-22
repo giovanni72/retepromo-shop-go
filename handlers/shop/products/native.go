@@ -18,7 +18,7 @@ func nativeQuote(r *web.Request, item product, axes []publicAxis, variants []var
 	path := func(url string) string { return shoplocale.For(r).Path(locale, url) }
 	page := p.NativePage{
 		PriceDisplay: priceDisplay,
-		AssetURL:     "/module-assets/product-configurator/" + digest + "/", Model: item.Model, Image: item.Image, Layout: data.QuantityLayout, Locale: locale, Product: item.Name, ProductID: item.ID,
+		AssetURL:     "/module-assets/product-configurator/" + digest + "/", Model: item.Model, Image: item.Image, Layout: data.QuantityLayout, Locale: shoplocale.Base(locale), Product: item.Name, ProductID: item.ID,
 		ProductURL: path("/products/" + item.Slug),
 		Action:     path("/products/"+item.Slug+"/configure/"+digest) + "?country=" + tariff.Country + "#product-quote",
 		CartURL:    path("/cart/configurations/" + digest),

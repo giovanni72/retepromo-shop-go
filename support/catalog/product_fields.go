@@ -14,6 +14,7 @@ import (
 
 	"app/models"
 	"app/support/media"
+	"app/support/shoplocale"
 	"app/support/storecontent"
 )
 
@@ -269,26 +270,8 @@ func SaveProductOptions(ctx context.Context, id int64, optionIDs []int64) error 
 }
 
 func SaveProductContent(ctx context.Context, id int64, english *Translation, gallery *[]string, images map[string]media.Reference) error {
-	if english != nil {
-		translations := db.Table("catalog_products_translations")
-		if english.Name == "" && english.Description == "" && english.SEOTitle == "" && english.SEODescription == "" {
-			if _, err := translations.WhereEq("entity_id", id).WhereEq("locale", "en").Delete(ctx); err != nil {
-				return err
-			}
-		} else {
-			body, rich, err := productDescription(*english)
-			if err != nil {
-				return err
-			}
-			row := db.Values{
-				"entity_id": id, "locale": "en", "name": english.Name, "description": body, "description_rich": rich,
-				"seo_title": english.SEOTitle, "seo_description": english.SEODescription,
-			}
-			if _, err := translations.Upsert(ctx, []db.Values{row}, []string{"entity_id", "locale"},
-				[]string{"name", "description", "description_rich", "seo_title", "seo_description"}); err != nil {
-				return err
-			}
-		}
+	if err := SaveTranslation(ctx, id, "en", english); err != nil {
+		return err
 	}
 	if gallery == nil {
 		return nil
@@ -307,4 +290,39 @@ func SaveProductContent(ctx context.Context, id int64, english *Translation, gal
 		rows[i] = row
 	}
 	return table.Insert(ctx, rows...)
+}
+
+func SaveTranslation(ctx context.Context, id int64, code string, english *Translation) error {
+	if !shoplocale.Known(code) || code == "it" {
+		return Invalid("locale", "Lingua non disponibile.")
+	}
+	if english != nil {
+		var invalid validation.Errors
+		checkTranslation(&invalid, "", *english, false)
+		if len(invalid) > 0 {
+			return &web.InputError{Fields: invalid}
+		}
+	}
+	if english != nil {
+		translations := db.Table("catalog_products_translations")
+		if english.Name == "" && english.Description == "" && english.SEOTitle == "" && english.SEODescription == "" {
+			if _, err := translations.WhereEq("entity_id", id).WhereEq("locale", code).Delete(ctx); err != nil {
+				return err
+			}
+		} else {
+			body, rich, err := productDescription(*english)
+			if err != nil {
+				return err
+			}
+			row := db.Values{
+				"entity_id": id, "locale": code, "name": english.Name, "description": body, "description_rich": rich,
+				"seo_title": english.SEOTitle, "seo_description": english.SEODescription,
+			}
+			if _, err := translations.Upsert(ctx, []db.Values{row}, []string{"entity_id", "locale"},
+				[]string{"name", "description", "description_rich", "seo_title", "seo_description"}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

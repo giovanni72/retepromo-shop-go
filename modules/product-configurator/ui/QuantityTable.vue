@@ -18,7 +18,7 @@ const props = defineProps<{
     packs: number;
     firstQuantity: number;
     pieces: number;
-    locale: 'it' | 'en';
+    locale: import('@/composables/storeLanguage').StoreLocale;
 }>();
 const quantities = defineModel<Record<number, number | string>>({ required: true });
 const emit = defineEmits<{

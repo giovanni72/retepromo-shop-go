@@ -1,7 +1,9 @@
 package shoplocale
 
 import (
+	"app/resources/translations/locales"
 	"context"
+	"slices"
 	"strings"
 
 	"go.laravel.com/db"
@@ -11,7 +13,19 @@ import (
 
 type localeKey struct{}
 
+// Codes is the platform allowlist. Only these prefixes are registered by the router.
+func Codes() []string        { return locales.Codes() }
+func Known(code string) bool { return locales.Known(code) }
+func Base(code string) string {
+	if code == "en" {
+		return "en"
+	}
+	return "it"
+}
+
 type Languages struct {
+	Order          string `json:"order" db:"language_order"`
+	Published      string `json:"-" db:"published_languages"`
 	Primary        string `json:"primary" db:"primary_locale"`
 	Italian        bool   `json:"italian" db:"italian_enabled"`
 	English        bool   `json:"english" db:"english_enabled"`
@@ -21,11 +35,17 @@ type Languages struct {
 }
 
 func (l Languages) Enabled(code string) bool {
-	return (code == "it" && l.Italian) || (code == "en" && l.English)
+	switch code {
+	case "it":
+		return l.Italian
+	case "en":
+		return l.English
+	}
+	return Known(code) && slices.Contains(strings.Split(l.Order, ","), code)
 }
 
 func (l Languages) PublishedPrefix(code string) bool {
-	return (code == "it" && l.ItalianPrefix) || (code == "en" && l.EnglishPrefix)
+	return (Known(code) && slices.Contains(strings.Split(l.Published, ","), code)) || (code == "it" && l.ItalianPrefix) || (code == "en" && l.EnglishPrefix)
 }
 
 func (l Languages) Locale(code string) string {
@@ -35,8 +55,18 @@ func (l Languages) Locale(code string) string {
 	return l.Primary
 }
 
+func (l Languages) Ordered() []string {
+	var out []string
+	for _, code := range append(strings.Split(l.Order, ","), "it", "en") {
+		if l.Enabled(code) && !slices.Contains(out, code) {
+			out = append(out, code)
+		}
+	}
+	return out
+}
+
 func Split(path string) (prefix, local string) {
-	for _, code := range []string{"it", "en"} {
+	for _, code := range Codes() {
 		segment := "/" + code
 		if path == segment {
 			return code, "/"
@@ -71,7 +101,7 @@ func Load(ctx context.Context) (Languages, error) {
 		return state.languages, nil
 	}
 	return db.Table("store_identity").WhereEq("id", 1).
-		Select("primary_locale", "italian_enabled", "english_enabled", "italian_prefix_published", "english_prefix_published", "locale_revision").
+		Select("language_order", "published_languages", "primary_locale", "italian_enabled", "english_enabled", "italian_prefix_published", "english_prefix_published", "locale_revision").
 		First[Languages](ctx)
 }
 

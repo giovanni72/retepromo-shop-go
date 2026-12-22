@@ -2,6 +2,7 @@ package storelanguages
 
 import (
 	"context"
+	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/lang"
@@ -39,7 +40,16 @@ func Update(r *web.Request) *web.Response {
 }
 
 func Save(ctx context.Context, input Input) error {
-	if !input.Italian && !input.English {
+	if input.Order != "" {
+		seen := map[string]bool{}
+		for _, code := range strings.Split(input.Order, ",") {
+			if !shoplocale.Known(code) || seen[code] {
+				return catalog.Invalid("primary", lang.Get(ctx, "Choose one of the enabled languages as the primary language."))
+			}
+			seen[code] = true
+		}
+	}
+	if len(input.Ordered()) == 0 {
 		return catalog.Invalid("primary", lang.Get(ctx, "Enable at least one language."))
 	}
 	if !input.Enabled(input.Primary) {

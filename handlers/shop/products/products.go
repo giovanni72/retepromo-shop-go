@@ -129,8 +129,8 @@ func show(r *web.Request, native bool) *web.Response {
 	}
 	locale := storefront.Locale(r)
 	var fallback storefront.Metadata
-	if locale == "en" || shoplocale.For(r).Primary == "en" {
-		fallback, err = translateProduct(r, &item, locale == "en")
+	if locale != "it" || shoplocale.For(r).Primary != "it" {
+		fallback, err = translateProduct(r, &item, locale != "it")
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -340,7 +340,11 @@ func show(r *web.Request, native bool) *web.Response {
 }
 
 func translateProduct(r *web.Request, item *product, preferEnglish bool) (storefront.Metadata, error) {
-	english, err := db.Table("catalog_products_translations").WhereEq("entity_id", item.ID).WhereEq("locale", "en").First[catalog.Translation](r)
+	code := storefront.Locale(r)
+	if !preferEnglish {
+		code = shoplocale.For(r).Primary
+	}
+	english, err := db.Table("catalog_products_translations").WhereEq("entity_id", item.ID).WhereEq("locale", code).First[catalog.Translation](r)
 	if errors.Is(err, sql.ErrNoRows) {
 		english = catalog.Translation{}
 	} else if err != nil {

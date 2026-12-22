@@ -13,7 +13,13 @@ import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import type { StoreLanguages } from '../../../composables/storeLanguage';
+import {
+    codes,
+    languageNames,
+    ordered,
+    type StoreLocale,
+    type StoreLanguages,
+} from '../../../composables/storeLanguage';
 import { computed } from 'vue';
 
 const tr = useInterfaceLanguage(messagesIT);
@@ -38,11 +44,24 @@ type Presentation = {
 const props = defineProps<{ settings: Presentation; languages: StoreLanguages }>();
 const can = useAdminPermissions();
 const form = useForm({ ...props.settings });
-const locales = useForm({ ...props.languages });
-const localeOptions = computed(() => [
-    ...(locales.italian ? [{ value: 'it', label: 'Italiano' }] : []),
-    ...(locales.english ? [{ value: 'en', label: 'Inglese' }] : []),
-]);
+const locales = useForm({ ...props.languages, order: ordered(props.languages).join(',') });
+const active = computed(() => ordered(locales));
+const localeOptions = computed(() => active.value.map((code) => ({ value: code, label: languageNames[code] })));
+function toggle(code: StoreLocale) {
+    const next = active.value.includes(code) ? active.value.filter((c) => c !== code) : [...active.value, code];
+    locales.order = next.join(',');
+    locales.italian = next.includes('it');
+    locales.english = next.includes('en');
+    if (!next.includes(locales.primary) && next[0]) locales.primary = next[0];
+}
+function move(code: StoreLocale) {
+    const next = [...active.value];
+    const i = next.indexOf(code);
+    if (i < 1) return;
+    next.splice(i, 1);
+    next.splice(i - 1, 0, code);
+    locales.order = next.join(',');
+}
 const themes = [
     { value: 'default', label: 'Standard' },
     { value: 'essential', label: tr('Essential') },
@@ -105,19 +124,42 @@ function saveLanguages() {
     <form class="grid grid-cols-1 gap-6" @submit.prevent="saveLanguages">
         <Card :title="tr('Showcase Languages')" icon="home">
             <fieldset :disabled="!can('settings.write') || locales.processing" class="grid max-w-xl gap-3">
-                <div class="flex flex-wrap gap-5 text-sm font-medium">
-                    <label class="flex items-center gap-2"> <FormCheckbox v-model="locales.italian" /> Italiano </label>
-                    <label class="flex items-center gap-2">
-                        <FormCheckbox v-model="locales.english" /> {{ tr('English') }}
-                    </label>
+                <div class="grid gap-2 text-sm font-medium">
+                    <div
+                        v-for="code in [...active, ...codes.filter((c) => !active.includes(c))]"
+                        :key="code"
+                        class="flex items-center justify-between"
+                    >
+                        <label class="flex items-center gap-2"
+                            ><FormCheckbox :model-value="active.includes(code)" @update:model-value="toggle(code)" />{{
+                                languageNames[code]
+                            }}</label
+                        >
+                        <button
+                            type="button"
+                            class="px-3 py-1 text-zinc-800"
+                            v-if="active.indexOf(code) > 0"
+                            @click="move(code)"
+                        >
+                            {{ tr('Sposta su', 'Move up') }} ↑
+                        </button>
+                    </div>
                 </div>
+                <p class="text-sm text-zinc-600">
+                    {{
+                        tr(
+                            'I testi mancanti nelle lingue aggiuntive usano l’italiano.',
+                            'Additional languages use Italian for missing text.',
+                        )
+                    }}
+                </p>
                 <FormSelect
                     id="store-primary-locale"
                     :label="tr('Primary language')"
                     :model-value="locales.primary"
                     :options="localeOptions"
                     :error="locales.errors.primary"
-                    @update:model-value="locales.primary = $event === 'en' ? 'en' : 'it'"
+                    @update:model-value="locales.primary = $event as StoreLocale"
                 />
                 <Alert v-if="locales.errors.revision" tone="error">
                     {{ locales.errors.revision }}

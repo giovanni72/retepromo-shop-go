@@ -26,21 +26,22 @@ var variants = db.Table("catalog_variants")
 type Product struct {
 	SourceID string `json:"source_id,omitempty"`
 	catalog.Translation
-	Model           string               `json:"model"`
-	Slug            string               `json:"slug"`
-	Price           string               `json:"price"`
-	Stock           int                  `json:"stock"`
-	MinimumQuantity int                  `json:"minimum_quantity"`
-	Packs           int                  `json:"packs"`
-	CategoryID      *int64               `json:"category_id"`
-	BrandID         *int64               `json:"brand_id"`
-	TaxClassID      *int64               `json:"tax_class_id"`
-	ImageKey        *string              `json:"image_key"`
-	Gallery         *[]string            `json:"gallery"`
-	English         *catalog.Translation `json:"english"`
-	OptionIDs       []int64              `json:"option_ids"`
-	NamedAxes       []string             `json:"named_axes,omitempty"`
-	Variants        []Variant            `json:"variants"`
+	Model           string                         `json:"model"`
+	Slug            string                         `json:"slug"`
+	Price           string                         `json:"price"`
+	Stock           int                            `json:"stock"`
+	MinimumQuantity int                            `json:"minimum_quantity"`
+	Packs           int                            `json:"packs"`
+	CategoryID      *int64                         `json:"category_id"`
+	BrandID         *int64                         `json:"brand_id"`
+	TaxClassID      *int64                         `json:"tax_class_id"`
+	ImageKey        *string                        `json:"image_key"`
+	Gallery         *[]string                      `json:"gallery"`
+	Translations    map[string]catalog.Translation `json:"translations,omitempty"`
+	English         *catalog.Translation           `json:"english"`
+	OptionIDs       []int64                        `json:"option_ids"`
+	NamedAxes       []string                       `json:"named_axes,omitempty"`
+	Variants        []Variant                      `json:"variants"`
 }
 
 type Variant struct {
@@ -158,6 +159,14 @@ func createProduct(ctx context.Context, plan productPlan) (int64, error) {
 	}
 	if err := catalog.SaveProductOptions(ctx, id, plan.Product.OptionIDs); err != nil {
 		return 0, err
+	}
+	for code, value := range plan.Product.Translations {
+		if code == "en" {
+			return 0, catalog.Invalid("locale", "Usa il campo inglese.")
+		}
+		if err := catalog.SaveTranslation(ctx, id, code, &value); err != nil {
+			return 0, err
+		}
 	}
 	if err := catalog.SaveProductContent(ctx, id, plan.Product.English, plan.Product.Gallery, plan.Images); err != nil {
 		return 0, err

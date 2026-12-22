@@ -83,6 +83,19 @@ def main():
     messages = catalogs(ROOT / "resources/translations")
     check_ui(ROOT / "resources/translations/ui")
     check_handlers(messages["it"])
+    folder = ROOT / "resources/translations/locales"
+    for code in json.loads((folder / "registry.json").read_text(), object_pairs_hook=unique):
+        if not re.fullmatch("[a-z]{2}", code):
+            raise ValueError(f"Codice lingua non valido {code}")
+        if code in messages:
+            continue
+        additions = json.loads((folder / f"{code}.json").read_text(), object_pairs_hook=unique)
+        messages[code] = messages["it"].copy()
+        for key, value in additions.items():
+            if not isinstance(value, str) or not value.strip() or placeholders(key) != placeholders(value):
+                raise ValueError(f"Traduzione non valida {code} {key}")
+            if key in messages["it"]:
+                messages[code][key] = value
     for locale, data in messages.items():
         target = ROOT / "lang" / f"{locale}.json"
         if target.exists() and json.loads(target.read_text(encoding="utf8"), object_pairs_hook=unique) == data:

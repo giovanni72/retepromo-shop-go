@@ -144,7 +144,7 @@ func ShopOptions() laravel.Options {
 		props["storeBranding"] = branding
 		props["siteIcon"] = branding.Favicon
 		props["storeStyle"] = identity.Style()
-		props["storeLocale"] = lang.Locale(r)
+		props["storeLocale"] = storefront.Locale(r)
 		props["catalogNavigation"] = inertia.Lazy(func(ctx context.Context) (catalog.StoreNavigation, error) {
 			return catalog.LoadNavigation(ctx, storefront.Locale(r))
 		})

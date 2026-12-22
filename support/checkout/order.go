@@ -354,7 +354,7 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 		if digest != review.Digest {
 			return "", staleReview(ctx)
 		}
-		if shoplocale.Current(ctx) == "en" || shoplocale.For(ctx).Primary == "en" {
+		if shoplocale.Current(ctx) != "it" || shoplocale.For(ctx).Primary == "en" {
 			snapshot.Locale = shoplocale.Current(ctx)
 		}
 		_, movements, err := applyOrderStock(ctx, nil, snapshot.Lines, 0, stockConfirmed)

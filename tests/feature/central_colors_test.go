@@ -92,6 +92,9 @@ func TestCentralImportColorsAndIndependentSync(t *testing.T) {
 	fileID := add(ctx, "media_files", db.Values{"folder_id": 1, "name": "fabric", "storage_key": "fabric", "content_type": "image/png", "width": 10, "height": 10, "byte_size": 100, "created_at": now})
 	update(ctx, "catalog_brands", brand, db.Values{"logo_media_id": fileID})
 	add(ctx, "catalog_brand_colors", db.Values{"value_id": catalogID(t, central, "catalog_option_values", "name", "Denim"), "code": "texture", "media_id": fileID, "created_at": now, "updated_at": now})
+	if err := db.Table("catalog_products_translations").Insert(ctx, db.Values{"entity_id": id, "locale": "fr", "name": "Maillot"}); err != nil {
+		t.Fatal(err)
+	}
 	admin.PostJSON(centralPath, map[string]any{"action": "import", "id": id}).AssertOK().AssertJSONPath("created", true).AssertJSONPath("missing_colors.0", "Lime")
 	local := catalogID(t, admin, "catalog_products", "model", "POLO")
 	localBrand := catalogID(t, admin, "catalog_brands", "slug", "fruit")
@@ -150,4 +153,18 @@ func TestCentralImportColorsAndIndependentSync(t *testing.T) {
 	update(admin.Context(), "catalog_options", option, db.Values{"kind": "list"})
 	admin.PostJSON(centralPath, sync).AssertOK().AssertJSONPath("missing_colors.1", "Denim")
 	admin.AssertDatabaseHas("catalog_options", db.Values{"id": option, "kind": "list"})
+
+	translations := db.Table("catalog_products_translations").WhereEq("locale", "fr")
+	admin.AssertDatabaseHas("catalog_products_translations", db.Values{"entity_id": local, "locale": "fr", "name": "Maillot"})
+	if _, err := translations.WhereEq("entity_id", id).Update(ctx, db.Values{"name": "Polo bleu"}); err != nil {
+		t.Fatal(err)
+	}
+	updateTexts := map[string]any{"action": "sync", "id": id, "translations": true}
+	admin.PostJSON(centralPath, updateTexts).AssertOK()
+	admin.AssertDatabaseHas("catalog_products_translations", db.Values{"entity_id": local, "locale": "fr", "name": "Polo bleu"})
+	if _, err := translations.WhereEq("entity_id", local).Update(admin.Context(), db.Values{"name": "Local"}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(centralPath, updateTexts).AssertOK()
+	admin.AssertDatabaseHas("catalog_products_translations", db.Values{"entity_id": local, "locale": "fr", "name": "Local"})
 }

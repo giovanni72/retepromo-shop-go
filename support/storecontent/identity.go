@@ -3,6 +3,7 @@ package storecontent
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"go.laravel.com/db"
 
@@ -36,8 +37,16 @@ func LoadIdentity(ctx context.Context) (Identity, error) {
 }
 
 func LanguageChanges(languages shoplocale.Languages, revision int64) db.Values {
+	published := []string{}
+	for _, code := range languages.Ordered() {
+		if code != languages.Primary && code != "it" && code != "en" {
+			published = append(published, code)
+		}
+	}
 	return db.Values{
-		"primary_locale": languages.Primary, "italian_enabled": languages.Italian, "english_enabled": languages.English,
+		"language_order":      strings.Join(languages.Ordered(), ","),
+		"published_languages": db.Raw("array_to_string(ARRAY(SELECT DISTINCT x FROM unnest(string_to_array(concat_ws(',',published_languages,?::text),',')) AS x WHERE x <> '' ORDER BY x),',')", strings.Join(published, ",")),
+		"primary_locale":      languages.Primary, "italian_enabled": languages.Italian, "english_enabled": languages.English,
 		"italian_prefix_published": db.Raw("italian_prefix_published OR ?", languages.Italian && languages.Primary != "it"),
 		"english_prefix_published": db.Raw("english_prefix_published OR ?", languages.English && languages.Primary != "en"),
 		"locale_revision":          revision,

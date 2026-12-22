@@ -71,22 +71,27 @@ func Cards(ctx context.Context, query *db.Query) *db.Query {
 		SelectRaw(catalog.AvailabilityExpression + " AS available")
 }
 
+func productText(field, locale string) string {
+	// Column names are internal constants. Locale comes exclusively from the registry.
+	if !shoplocale.Known(locale) {
+		locale = "it"
+	}
+	return "(SELECT NULLIF(t." + field + ",'') FROM catalog_products_translations t WHERE t.entity_id=catalog_products.id AND t.locale='" + locale + "')"
+}
 func ProductName(locale string) string {
-	if locale == "en" {
-		return `COALESCE((SELECT NULLIF(t.name,'') FROM catalog_products_translations t
-			WHERE t.entity_id=catalog_products.id AND t.locale='en'), catalog_products.name)`
+	if locale != "it" && shoplocale.Known(locale) {
+		return "COALESCE(" + productText("name", locale) + ", catalog_products.name)"
 	}
 	return "catalog_products.name"
 }
 
 func ProductDescription(locale, primary string) string {
 	const base = "catalog_products.description"
-	const translated = "(SELECT NULLIF(t.description,'') FROM catalog_products_translations t WHERE t.entity_id=catalog_products.id AND t.locale='en')"
-	if locale == "en" {
-		return "COALESCE(" + translated + ", " + base + ")"
+	if locale != "it" && shoplocale.Known(locale) {
+		return "COALESCE(" + productText("description", locale) + ", " + base + ")"
 	}
-	if primary == "en" {
-		return "COALESCE(NULLIF(" + base + ",''), " + translated + ", '')"
+	if primary != "it" && shoplocale.Known(primary) {
+		return "COALESCE(NULLIF(" + base + ",''), " + productText("description", primary) + ", '')"
 	}
 	return base
 }

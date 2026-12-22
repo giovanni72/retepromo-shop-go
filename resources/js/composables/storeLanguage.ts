@@ -2,11 +2,26 @@ import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { translator, type Dictionary } from './translator';
 
-export type StoreLocale = 'it' | 'en';
-export type StoreLanguages = { primary: StoreLocale; italian: boolean; english: boolean; revision: number };
-
+import registry from '../../translations/locales/registry.json';
+export const languageNames = registry;
+export type StoreLocale = keyof typeof registry;
+export type StoreLanguages = {
+    primary: StoreLocale;
+    italian: boolean;
+    english: boolean;
+    revision: number;
+    order?: string;
+};
+export const codes = Object.keys(registry) as StoreLocale[];
+export function ordered(l: StoreLanguages) {
+    const order = (l.order ?? '').split(',');
+    return [...new Set([...order, 'it', 'en'])].filter(
+        (c): c is StoreLocale => Object.hasOwn(registry, c) && (c === 'it' ? l.italian : c === 'en' ? l.english : true),
+    );
+}
+const prefix = new RegExp('^/(' + codes.join('|') + ')(?=/|[?#]|$)');
 export function withoutLanguage(path: string) {
-    const local = path.replace(/^\/(?:it|en)(?=\/|[?#]|$)/, '');
+    const local = path.replace(prefix, '');
     return local.startsWith('/') ? local : '/' + local;
 }
 
@@ -17,10 +32,7 @@ export function useStoreLanguage<A extends Dictionary = Record<never, never>>(ar
         () => page.props.storeLanguages ?? { primary: 'it', italian: true, english: true, revision: 0 },
     );
     const primary = computed(() => policy.value.primary);
-    const enabled = computed<StoreLocale[]>(() => [
-        ...(policy.value.italian ? ['it' as const] : []),
-        ...(policy.value.english ? ['en' as const] : []),
-    ]);
+    const enabled = computed(() => ordered(policy.value));
     const { text, choice } = translator(() => locale.value, area);
     const path = (value: string, language = locale.value) => {
         const local = withoutLanguage(value);

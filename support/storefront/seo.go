@@ -85,7 +85,7 @@ func PageHead(r *web.Request, local string, meta Metadata, page int, translated 
 	absolute := func(code string) string { return origin + languages.Path(code, local) }
 	h.Canonical = head.CanonicalURL(absolute(locale))
 	h.Meta = map[string]string{"og:url": absolute(locale)}
-	for _, code := range []string{"it", "en"} {
+	for _, code := range languages.Ordered() {
 		if languages.Enabled(code) && (translated || code != "en" || code == languages.Primary) {
 			h.Links = append(h.Links, head.Link{Rel: "alternate", Hreflang: code, Href: absolute(code)})
 		}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { languageNames, codes } from '../../../composables/storeLanguage';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminSettings.json';
 
@@ -65,7 +66,7 @@ type Settings = {
     quantity_layout?: 'swatches' | 'table';
     identity?: Identity;
     presentation?: Presentation;
-    languages?: { primary: string; italian: boolean; english: boolean; revision: number };
+    languages?: { order?: string; primary: string; italian: boolean; english: boolean; revision: number };
     regional?: { time_zone: string; date_format: string; revision: number };
     taxes?: {
         country: string;
@@ -192,10 +193,11 @@ const yesNo = [
     { value: 'true', label: tr('Yes') },
     { value: 'false', label: 'No' },
 ];
-const locales = [
-    { value: 'it', label: 'Italiano' },
-    { value: 'en', label: tr('English') },
-];
+const locales = computed(() =>
+    codes
+        .filter((code) => code === 'it' || code === 'en' || draft.languages?.order?.split(',').includes(code))
+        .map((code) => ({ value: code, label: languageNames[code] })),
+);
 const dateFormats = [
     { value: 'dmy', label: tr('Day/month/year') },
     { value: 'ymd', label: tr('Year-month-day') },
@@ -539,6 +541,10 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                     </Card>
                     <Card :title="tr('Showcase Languages')" icon="home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-3">
+                            <input type="hidden" name="languages[order]" :value="draft.languages.order" />
+                            <Link href="/admin/settings/storefront" class="col-span-full underline">{{
+                                tr('Gestisci le lingue e il loro ordine', 'Manage languages and their order')
+                            }}</Link>
                             <input type="hidden" name="languages[revision]" :value="draft.languages.revision" />
                             <FormSelect
                                 id="settings-italian"

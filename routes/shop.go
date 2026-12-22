@@ -44,6 +44,7 @@ import (
 	"app/services"
 	"app/support/customerrecords"
 	"app/support/customization"
+	"app/support/shoplocale"
 	"app/support/storefront"
 )
 
@@ -66,7 +67,11 @@ func Shop(route *routing.Router, _ *config.Config) {
 	route.Post("/mockup", mockups.Respond).Middleware(web.MiddlewareFunc(privateNoReferrerPage), middleware.ThrottlePerMinute(20).WithBucket("mockup-review"), web.MiddlewareFunc(configuratorAvailable))
 	route.Get("/module-assets/product-configurator/{digest}/{file}", moduleassets.Show)
 	route.Get("/catalog-media/{file}/{size}", products.Image)
-	for _, surface := range []*routing.Router{route, route.Prefix("/en").Name("en."), route.Prefix("/it").Name("it.")} {
+	surfaces := []*routing.Router{route}
+	for _, code := range shoplocale.Codes() {
+		surfaces = append(surfaces, route.Prefix("/"+code).Name(code+"."))
+	}
+	for _, surface := range surfaces {
 		surface.Middleware(web.MiddlewareFunc(storefront.Localized)).Group(shopPublicRoutes)
 	}
 

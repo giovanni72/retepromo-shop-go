@@ -10,7 +10,7 @@ const props = defineProps<{
     available: boolean;
     firstQuantity: number;
     packs: number;
-    locale: 'it' | 'en';
+    locale: import('@/composables/storeLanguage').StoreLocale;
     table?: boolean;
 }>();
 const quantity = defineModel<number | string>();

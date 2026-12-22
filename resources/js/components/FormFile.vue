@@ -3,7 +3,12 @@ import { useId, useTemplateRef } from 'vue';
 import Icon from './Icon.vue';
 
 const props = withDefaults(
-    defineProps<{ label: string; accept?: string; required?: boolean; locale?: 'it' | 'en' }>(),
+    defineProps<{
+        label: string;
+        accept?: string;
+        required?: boolean;
+        locale?: import('../composables/storeLanguage').StoreLocale;
+    }>(),
     { locale: 'it' },
 );
 const file = defineModel<File>();

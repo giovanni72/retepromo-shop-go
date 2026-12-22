@@ -1,6 +1,7 @@
 package checkout
 
 import (
+	"app/support/shoplocale"
 	"context"
 	"database/sql"
 	"errors"
@@ -204,7 +205,7 @@ func detailsFromOrder(ctx context.Context, order Order, priceMode string) (Draft
 
 func (d *DraftDetails) check(ctx context.Context) error {
 	var invalid validation.Errors
-	if d.Locale != "" && d.Locale != "it" && d.Locale != "en" {
+	if d.Locale != "" && !shoplocale.Known(d.Locale) {
 		invalid.Add("details.locale", lang.Get(ctx, "Choose Italian or English for customer emails."))
 	}
 	if d.Lines == nil {

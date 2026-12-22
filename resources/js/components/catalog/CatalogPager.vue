@@ -9,7 +9,7 @@ const props = withDefaults(
     defineProps<{
         page: PageInfo;
         label: string;
-        locale?: 'it' | 'en';
+        locale?: import('../../composables/storeLanguage').StoreLocale;
         preserveState?: boolean;
         preserveScroll?: boolean;
         pageKey?: string;

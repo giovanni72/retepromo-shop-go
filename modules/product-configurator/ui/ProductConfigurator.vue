@@ -32,7 +32,7 @@ const props = defineProps<{
     csrfToken: string;
     country: string;
     currency: string;
-    locale: 'it' | 'en';
+    locale: import('@/composables/storeLanguage').StoreLocale;
     axes: QuoteAxis[];
     variants: QuoteVariant[];
     firstQuantity: number;

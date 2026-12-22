@@ -94,7 +94,7 @@ func QueueConfirmation(ctx context.Context, customer models.Customer, link, dige
 	}
 	now := date.Now(ctx)
 	locale := settings.Locale
-	if shoplocale.Current(ctx) == "en" || shoplocale.For(ctx).Primary == "en" {
+	if shoplocale.Current(ctx) != "it" || shoplocale.For(ctx).Primary == "en" {
 		locale = shoplocale.Current(ctx)
 	}
 	payload := notificationPayload{Recipient: customer.MailAddress(), Locale: locale,

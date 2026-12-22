@@ -155,4 +155,5 @@ var All = []db.Migration{
 	{Name: "2026_12_22_000145_shop_resource_limits", Run: shopResourceLimits},
 	{Name: "2026_12_22_000146_store_seo", Run: storeSEO},
 	{Name: "2026_12_22_000147_store_seo_operations", Run: storeSEOOperations},
+	{Name: "2026_12_22_000148_dynamic_languages", Run: dynamicLanguages},
 }

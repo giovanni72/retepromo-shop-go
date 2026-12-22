@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import RichContent from '../../../components/RichContent.vue';
-import { useStoreLanguage, type StoreLocale } from '../../../composables/storeLanguage';
+import { languageNames, useStoreLanguage, type StoreLocale } from '../../../composables/storeLanguage';
 const props = defineProps<{
     slug: string;
     name: string;
@@ -32,7 +32,7 @@ const other = computed(() => available.value.find((code) => code !== props.langu
                 :lang="other"
                 class="text-sm font-medium text-brand-800 underline underline-offset-4"
             >
-                {{ other === 'it' ? 'Italiano' : 'English' }}
+                {{ languageNames[other] }}
             </Link>
         </div>
         <RichContent :body="body" :rich="rich" />

@@ -1,6 +1,7 @@
 package mails
 
 import (
+	"app/resources/translations/locales"
 	"bytes"
 	"context"
 	_ "embed"
@@ -177,8 +178,8 @@ func (l Layout) order(ctx context.Context, c content, reference, detail, trackin
 }
 
 func mailLocale(locale string) string {
-	if locale == "en" {
-		return "en"
+	if locales.Known(locale) {
+		return locale
 	}
 	return "it"
 }

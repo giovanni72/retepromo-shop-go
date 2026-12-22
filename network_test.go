@@ -1183,9 +1183,12 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000145_shop_resource_limits",
 		"2026_12_22_000146_store_seo",
 		"2026_12_22_000147_store_seo_operations",
+		"2026_12_22_000148_dynamic_languages",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+ALTER TABLE store_identity DROP CONSTRAINT store_identity_primary_locale_enabled,DROP COLUMN language_order,DROP COLUMN published_languages,
+ ADD CONSTRAINT store_identity_primary_locale_enabled CHECK ((primary_locale='it' AND italian_enabled) OR (primary_locale='en' AND english_enabled));
 DROP TRIGGER product_slug ON catalog_products;
 DROP TRIGGER category_slug ON catalog_categories;
 DROP TRIGGER brand_slug ON catalog_brands;

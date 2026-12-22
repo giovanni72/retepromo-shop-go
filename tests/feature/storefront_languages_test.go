@@ -108,3 +108,22 @@ func TestStorefrontLanguageSwitchPreservesIssuedVerificationAndCheckoutReturn(t 
 	shop.Get("/it/checkout?country=IT").AssertRedirect("/it/login")
 	shop.Post("/it/login", credentials(email, password)).AssertRedirect("/it/checkout?country=IT").AssertAuthenticated()
 }
+
+func TestAdditionalStoreLanguages(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	path := presentationPath + "/languages"
+	shop.Get("/fr/login").AssertNotFound()
+	for _, order := range []string{"fr,fr", "fr,bad", "fr,../"} {
+		admin.PutJSON(path, map[string]any{"order": order, "primary": "fr", "revision": 0}).AssertUnprocessable()
+	}
+	admin.PutJSON(path, map[string]any{"italian": true, "english": true, "primary": "it", "order": "fr,en,de,it", "revision": 0}).AssertRedirect(presentationPath)
+	shop.Get("/fr/login").AssertProp("storeLocale", "fr").AssertHeader("Content-Language", "fr")
+	shop.Get("/de/products").AssertProp("storeLocale", "de")
+	shop.Get("/es/login").AssertNotFound()
+	admin.PutJSON(path, map[string]any{"primary": "fr", "order": "fr", "revision": 1}).AssertRedirect(presentationPath)
+	shop.Get("/login").AssertProp("storeLocale", "fr")
+	shop.WithoutRedirects().Get("/fr/login").AssertStatus(301).AssertRedirect("/login")
+	shop.WithoutRedirects().Get("/de/products?q=test").AssertStatus(301).AssertRedirect("/products?q=test")
+}
