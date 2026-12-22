@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"app/support/catalog"
@@ -22,14 +24,19 @@ const (
 
 func Robots(r *web.Request) *web.Response {
 	body := "User-agent: *\nDisallow:\n"
-	if origin := mapOrigin(r); origin != "" {
+	if origin := mapOrigin(r); origin != "" && !storefront.Current(r).MaintenanceEnabled {
 		body += "Sitemap: " + origin + "/sitemap.xml\n"
 	}
 	return web.Text(body).WithHeader("Cache-Control", "no-cache")
 }
 
 type location struct {
-	URL string `xml:"loc"`
+	URL    string    `xml:"loc"`
+	Images []picture `xml:"image:image"`
+}
+
+type picture struct {
+	URL string `xml:"image:loc"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -69,9 +76,23 @@ func Catalog(r *web.Request) *web.Response {
 	languages := shoplocale.For(r)
 	enabled := enabledLocales(languages)
 	var urls []location
-	for _, path := range []string{"/", "/products"} {
+	for _, path := range []string{"/", "/products", "/brands"} {
 		for _, locale := range enabled {
 			urls = append(urls, location{URL: origin + languages.Path(locale, path)})
+		}
+	}
+	for _, group := range []struct {
+		path  string
+		query *db.Query
+	}{{"/brands/", catalog.ActiveBrands}, {"/catalog/", catalog.ActiveCategories}} {
+		slugs, err := group.query.Select("slug").OrderBy("id").Limit(maxEntries).Get[string](r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		for _, slug := range slugs {
+			for _, locale := range enabled {
+				urls = append(urls, location{URL: origin + languages.Path(locale, group.path+url.PathEscape(slug))})
+			}
 		}
 	}
 	for _, page := range pages {
@@ -106,20 +127,50 @@ func Products(r *web.Request) *web.Response {
 	if page < 1 || page >= maxEntries {
 		return unavailable()
 	}
-	slugs, err := catalog.PublicProducts.OrderBy("id").Offset((page - 1) * productsPerMap).Limit(productsPerMap).Select("slug").Get[string](r)
+	products, err := catalog.PublicProducts.OrderBy("id").Offset((page-1)*productsPerMap).Limit(productsPerMap).Select("id", "slug").SelectRaw(storefront.ImageColumn).Get[struct {
+		ID          int64
+		Slug, Image string
+	}](r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if len(slugs) == 0 {
+	if len(products) == 0 {
 		return unavailable()
 	}
 	languages := shoplocale.For(r)
 	enabled := enabledLocales(languages)
-	urls := make([]location, 0, len(slugs)*len(enabled))
-	for _, slug := range slugs {
-		path := "/products/" + url.PathEscape(slug)
+	urls := make([]location, 0, len(products)*len(enabled))
+	ids := make([]int64, 0, len(products))
+	for _, p := range products {
+		ids = append(ids, p.ID)
+	}
+	photos, err := db.Table("catalog_product_images").WhereIn("product_id", ids).Select("product_id").SelectRaw(storefront.ImageColumn).OrderBy("position").Get[struct {
+		ProductID int64 `db:"product_id"`
+		Image     string
+	}](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	gallery := map[int64][]string{}
+	for _, p := range photos {
+		gallery[p.ProductID] = append(gallery[p.ProductID], p.Image)
+	}
+	for _, p := range products {
+		var images []picture
+		seen := map[string]bool{}
+		for _, src := range append([]string{p.Image}, gallery[p.ID]...) {
+			if strings.HasPrefix(src, "/") && catalog.ValidImage(src) {
+				src = origin + src
+			}
+			u, e := url.Parse(src)
+			if e == nil && u.Host != "" && u.User == nil && (u.Scheme == "http" || u.Scheme == "https") && !seen[src] && len(images) < 1000 {
+				images = append(images, picture{src})
+				seen[src] = true
+			}
+		}
+		path := "/products/" + url.PathEscape(p.Slug)
 		for _, locale := range enabled {
-			urls = append(urls, location{URL: origin + languages.Path(locale, path)})
+			urls = append(urls, location{URL: origin + languages.Path(locale, path), Images: images})
 		}
 	}
 	return urlSet(urls)
@@ -150,8 +201,9 @@ func urlSet(urls []location) *web.Response {
 	return xmlResponse(struct {
 		XMLName xml.Name   `xml:"urlset"`
 		XMLNS   string     `xml:"xmlns,attr"`
+		ImageNS string     `xml:"xmlns:image,attr"`
 		List    []location `xml:"url"`
-	}{XMLNS: namespace, List: urls})
+	}{XMLNS: namespace, ImageNS: "http://www.google.com/schemas/sitemap-image/1.1", List: urls})
 }
 
 func xmlResponse(value any) *web.Response {

@@ -203,6 +203,11 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         ],
     },
     {
+        label: 'Marketing',
+        icon: 'tag',
+        children: [{ label: 'SEO', href: '/admin/marketing/seo', permission: ['settings.read'] }],
+    },
+    {
         label: t('Impostazioni', 'Settings'),
         icon: 'settings',
         children: [

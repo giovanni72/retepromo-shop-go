@@ -3,6 +3,7 @@ package informationpages
 import (
 	"net/http"
 
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -51,6 +52,10 @@ func Show(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	if seoTitle == "" {
+		seoTitle = name
+	}
+	head.Merge(r, storefront.PageHead(r, "/pages/"+slug, storefront.Metadata{Title: seoTitle, Description: seoDescription}, 1, hasEnglish))
 	response := inertia.Render("Shop/Content/Page", inertia.Props{"slug": page.Slug, "name": name, "body": body, "rich": rich,
 		"seoTitle": seoTitle, "seoDescription": seoDescription, "language": language, "hasEnglish": hasEnglish, "publicOrigin": storefront.Origin(r)})
 	if english && language != languages.Primary && !hasEnglish {

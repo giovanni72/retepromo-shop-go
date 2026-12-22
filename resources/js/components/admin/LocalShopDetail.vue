@@ -7,6 +7,7 @@ import ShopDatabaseHistory from './ShopDatabaseHistory.vue';
 import ShopHeader from './ShopHeader.vue';
 import ShopInvitations from './ShopInvitations.vue';
 import ShopManagement from './ShopManagement.vue';
+import ShopRendering from './ShopRendering.vue';
 import StorefrontState from './StorefrontState.vue';
 import Button from '../Button.vue';
 import PropertyGroup from '../PropertyGroup.vue';
@@ -197,6 +198,21 @@ function dateTime(value?: string) {
                     />
                 </template>
             </PropertyRow>
+            <PropertyRow label="Rendering SSR" :open="section === 'ssr' && !store.removal">
+                {{ store.ssrMode === 'on' ? 'Attivo' : store.ssrMode === 'off' ? 'Disattivato' : 'Eredita' }} ·
+                {{ store.rendering?.state ?? 'Stato sconosciuto' }}
+                <span v-if="store.rendering">
+                    · Media {{ store.rendering.meanMS }} ms · Fallback {{ store.rendering.fallbacks }}</span
+                >
+                <template v-if="!store.removal" #actions
+                    ><Button size="sm" variant="secondary" @click="toggle('ssr')">Configura SSR</Button></template
+                >
+                <template #panel
+                    ><ShopRendering
+                        :key="store.reference + store.ssrMode"
+                        :store="store"
+                        @changed="emit('assigned', $event)" /></template
+            ></PropertyRow>
             <PropertyRow label="Moduli" :open="section === 'gestione' && !store.removal">
                 {{ store.modules.map((id) => labels[id] ?? id).join(', ') || 'Solo funzioni base' }}
                 <template v-if="!store.removal" #actions>

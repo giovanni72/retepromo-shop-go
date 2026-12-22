@@ -2,6 +2,7 @@ package home
 
 import (
 	"go.laravel.com/config"
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -39,6 +40,8 @@ func Show(r *web.Request) *web.Response {
 	if name == "" {
 		name = config.From(r).App.Name
 	}
+	home := identity.Copy(name, locale, identity.Primary)
+	head.Merge(r, storefront.PageHead(r, "/", storefront.Metadata{Title: home.SEOTitle, Description: home.SEODescription}, 1, true))
 	return inertia.Render("Home", inertia.Props{"banners": banners, "featured": featured, "showFeatured": identity.ShowFeatured,
-		"home": identity.Copy(name, locale, identity.Primary), "publicOrigin": storefront.Origin(r)}).WithHeader("Cache-Control", "private, no-store")
+		"home": home, "publicOrigin": storefront.Origin(r)}).WithHeader("Cache-Control", "private, no-store")
 }

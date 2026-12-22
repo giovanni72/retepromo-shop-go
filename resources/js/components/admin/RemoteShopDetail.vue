@@ -155,6 +155,18 @@ const traffic = computed(() => {
                     >
                 </template>
             </PropertyRow>
+            <PropertyRow label="Rendering SSR">
+                {{ row.ssrMode === 'on' ? 'Attivo' : row.ssrMode === 'off' ? 'Disattivato' : 'Eredita' }} ·
+                {{ row.rendering?.state ?? 'Stato sconosciuto' }}
+                <span v-if="row.rendering">
+                    · Media {{ row.rendering.meanMS }} ms · Fallback {{ row.rendering.fallbacks }}</span
+                >
+                <template #actions
+                    ><Button size="sm" variant="secondary" :disabled="!manageable" @click="run('ssr')"
+                        >Configura SSR</Button
+                    ></template
+                ></PropertyRow
+            >
             <PropertyRow label="Moduli">
                 {{ (row.modules ?? []).map((id) => labels[id] ?? id).join(', ') || 'Solo funzioni base' }}
                 <template #actions>

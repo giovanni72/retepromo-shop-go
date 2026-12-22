@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/config"
@@ -185,11 +186,25 @@ func indexable(r *web.Request) bool {
 		// ServeContent determines range and precondition failures when writing.
 		return r.Header.Get("Range") == "" && r.Header.Get("If-Match") == "" && r.Header.Get("If-Unmodified-Since") == ""
 	case "/sitemap-products.xml":
-		return true
-	case "/", "/products", "/products/{slug}", "/catalog/{slug}", "/brands", "/brands/{slug}",
+		number, err := strconv.Atoi(r.URL.Query().Get("page"))
+		return err == nil && number > 0 && r.URL.RawQuery == "page="+strconv.Itoa(number)
+	case "/products", "/catalog/{slug}", "/brands", "/brands/{slug}":
+		if r.URL.RawQuery != "" {
+			p, err := strconv.Atoi(r.URL.Query().Get("page"))
+			return err == nil && p > 1 && r.URL.RawQuery == "page="+strconv.Itoa(p)
+		}
+		return !r.URL.ForceQuery
+	case "/", "/products/{slug}",
 		"/pages/{slug}", "/robots.txt", "/sitemap.xml", "/sitemap-catalog.xml":
 		return r.URL.RawQuery == "" && !r.URL.ForceQuery
 	default:
 		return false
 	}
+}
+
+func Paginated(r *web.Request, res *web.Response, current int) *web.Response {
+	if r.URL.RawQuery != "" && r.URL.RawQuery != "page="+strconv.Itoa(current) {
+		return res.WithHeader(robotsTag, NoIndex)
+	}
+	return res
 }

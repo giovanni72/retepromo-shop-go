@@ -98,6 +98,16 @@ export const chapters: Chapter[] = [
                 note: 'La scadenza non sospende la vendita e non invia fatture o email. Attiva separatamente i moduli previsti dal piano.',
             },
             {
+                id: 'rendering-ssr',
+                title: 'Configurare il rendering SSR e verificare la SEO',
+                steps: [
+                    'Nel dettaglio del negozio apri Rendering SSR → Configura SSR. Eredita segue le impostazioni del dominio sul nodo assegnato. Attivo e Disattivato mantengono la scelta anche dopo un trasferimento.',
+                    'Conferma con la password centrale. Se cambia il rendering effettivo, il negozio si riavvia. Visita la vetrina e aggiorna la scheda per leggere stato, tempo medio e numero di fallback dall’ultimo avvio.',
+                    'Se leggi Degradato, verifica il servizio Node sul nodo assegnato. Durante il fallback il browser genera il contenuto della pagina e il server continua a fornire i metadati.',
+                    'Nel pannello del negozio apri Marketing → SEO e premi Verifica HTML e sitemap. Controlla separatamente Consenti l’indicizzazione nelle impostazioni della vetrina.',
+                ],
+            },
+            {
                 id: 'vetrina',
                 title: 'Sospendere la vetrina o attivare la manutenzione',
                 steps: [

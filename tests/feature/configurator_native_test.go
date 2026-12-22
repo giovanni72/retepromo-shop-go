@@ -26,6 +26,10 @@ func TestConfiguratorNative(t *testing.T) {
 	path := product + "/configure/" + digest
 	basket := "/cart/configurations/" + digest
 	shop.Get(product).AssertProp("configurator.native", true)
+	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(shop.Context(), db.Values{"seo_title": "Titolo test", "seo_description": "Descrizione test"}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get(path).AssertOK().AssertTitle("Titolo test").AssertMeta("description", "Descrizione test").AssertHeader("X-Robots-Tag", "noindex, nofollow").AssertDontSeeHTML(`"@type":"Product"`)
 	shop.Get(product + "/configure/old").AssertStatus(409)
 	fragment := shop.Get(product).AssertInertia("Shop/Products/Show").Prop[string]("nativeQuote.wizard")
 	if !strings.Contains(fragment, "MAGLIA-L") || !strings.Contains(fragment, "Blu") {

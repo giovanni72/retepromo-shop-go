@@ -52,6 +52,24 @@ processi e le versioni dei moduli con le [verifiche dal Mac](#verifiche-dal-mac)
 Lo stato può cambiare dopo ogni attivazione. Confronta il binario in
 esecuzione con il manifesto della release.
 
+## Correzioni SEO e SSR sulla preview 302
+
+Il 22 dicembre 2026 la preview firmata `0.4.0-dev.302` ha sostituito la 301 su entrambi i nodi. Il processo web e il renderer usano la directory `0.4.0-dev.302-linux-arm64-626ef16ce8e2820e`. Su centrale, secondario e quattro negozi risultano 152 migrazioni con il trigger `operation_event` attivo su `store_seo`. La migrazione 147 conserva i modelli esistenti e genera la chiave tipo/lingua/destinazione per il registro.
+
+Il collaudo ha usato due negozi temporanei con 45 prodotti ciascuno, uno per nodo. Prima e dopo l’attivazione sono passati 25 controlli HTTP per nodo attraverso la 8000, incluse pagine 2 e 3, metadati IT/EN, redirect senza cache, filtri, dati strutturati, robots e sitemap. Il controllo SSR cerca `data-server-rendered="true"`, un solo H1 e un solo canonical, indipendentemente dall’ordine degli attributi. Dopo il ripristino di Nginx e la rimozione dei database temporanei i due domini di prova rispondevano 421. Le 13 pagine verificate sui quattro negozi esistenti risultavano renderizzate con indicizzazione disabilitata.
+
+Il test di rete simula un conflitto fra registro e memoria per SSR e vetrina. La richiesta basata su uno stato superato viene respinta, il processo rilegge il registro e accetta una nuova modifica basata sullo stato aggiornato.
+
+## SEO e rendering dei negozi sulla preview 301
+
+Il 22 dicembre 2026 la preview firmata `0.4.0-dev.301` è stata attivata su entrambe le VM dopo la 300. Il digest SHA-256 dei due eseguibili attivi corrispondeva al manifest. Entrambi i nodi rispondevano `ready` con `fenced=false`. Sul centrale, sul secondario e nei quattro database dei negozi risultavano 151 migrazioni, fino a `2026_12_22_000146_store_seo`.
+
+Il profilo `*` di `SHOPS_RUNTIME` in `shops.env` attiva SSR sui due nodi. Il valore `INERTIA_SSR=false` di `store.env` riguarda il centrale. Su ogni VM l’unità utente `rp-shop-ssr.service` usa Node 22.24.0 in `bin/node-22.24.0`, directory `control/current`, due worker e porta 13714 su loopback. Il supervisore del centrale include `--ssr rp-shop-ssr.service`. Durante le attivazioni manuali ferma anche il renderer e avvialo dalla nuova release prima del web. Verifica `curl -fsS http://127.0.0.1:13714/health` dentro ciascuna VM e confronta la directory di lavoro del processo con `realpath control/current`.
+
+Al collaudo tutti i negozi permanenti erano sul centrale, in modalità Eredita con indicizzazione disabilitata. Sulla 8000 home, catalogo e marchi in inglese hanno restituito HTML SSR, un unico H1 e canonical. Le sitemap rispondevano 404 come previsto. Su tre prodotti del negozio demo erano presenti Product, Offer e BreadcrumbList.
+
+Per provare anche il nodo senza negozi assegnati sono state avviate due istanze autonome della stessa release con PostgreSQL isolato e indicizzazione attiva. Due domini temporanei sulla 8000 sono passati dal gateway TLS, controllando `X-RetePromo-Node`. Su ogni nodo sono state verificate 13 risposte, comprese le lingue IT/EN, le pagine di categoria e marchio, un prodotto da 12,00 EUR disponibile, il redirect 301, il filtro escluso, robots e sitemap XML con immagini. Le configurazioni Nginx originali sono state ripristinate e i database temporanei rimossi. I domini di prova sono tornati a HTTP 421.
+
 ## Collegamento permanente e gateway TLS
 
 Il 22 dicembre 2026 la preview `0.4.0-dev.298` è stata collegata in modo

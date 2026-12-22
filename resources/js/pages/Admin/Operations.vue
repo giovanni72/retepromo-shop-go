@@ -71,6 +71,7 @@ const resources: Record<string, string> = {
     catalog_option_values: 'Valore opzione',
     catalog_product_categories: 'Categorie del prodotto',
     store_pages: 'Pagina',
+    store_seo: 'Configurazione SEO',
     store_home_banners: 'Banner',
     shop_orders: 'Ordine',
     shop_order_events: 'Evento ordine',

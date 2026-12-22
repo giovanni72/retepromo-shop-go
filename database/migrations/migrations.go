@@ -153,4 +153,6 @@ var All = []db.Migration{
 	{Name: "2026_12_22_000143_customer_proofs", Run: customerProofs},
 	{Name: "2026_12_22_000144_mockup_permissions", Run: mockupPermissions},
 	{Name: "2026_12_22_000145_shop_resource_limits", Run: shopResourceLimits},
+	{Name: "2026_12_22_000146_store_seo", Run: storeSEO},
+	{Name: "2026_12_22_000147_store_seo_operations", Run: storeSEOOperations},
 }

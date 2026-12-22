@@ -36,7 +36,7 @@ type AdminResult struct {
 	History      *HistoryPage     `json:"history,omitempty"`
 }
 
-var adminActions = map[string]string{"subscription": "Piano", "resources": "Consumi", "records": "Storico contratto", "check": "Verifica servizi", "restart": "Riavvio", "support": "Assistenza", "revoke": "Revoca assistenza", "contract": "Contratto", "modules": "Moduli", "storefront": "Vetrina", "backup": "Backup", "handover": "Consegna", "setup": "Codice iniziale", "history": "Storico"}
+var adminActions = map[string]string{"subscription": "Piano", "resources": "Consumi", "records": "Storico contratto", "check": "Verifica servizi", "restart": "Riavvio", "support": "Assistenza", "revoke": "Revoca assistenza", "contract": "Contratto", "modules": "Moduli", "ssr": "Rendering SSR", "storefront": "Vetrina", "backup": "Backup", "handover": "Consegna", "setup": "Codice iniziale", "history": "Storico"}
 
 func (n *Network) Administer(ctx context.Context, a Administration, actor int64) (AdminResult, error) {
 	var empty AdminResult
@@ -148,6 +148,8 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 		}
 	case "restart":
 		err = n.Restart(ctx, d, ref)
+	case "ssr":
+		err = n.SetSSR(ctx, d, ref, a.Previous, a.Next, actor)
 	case "storefront":
 		err = n.SetStorefront(ctx, d, ref, a.Previous, a.Next, actor)
 	case "contract":

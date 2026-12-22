@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"go.laravel.com/cookie"
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -24,7 +25,7 @@ const (
 	catalogViewCookie     = "retepromo_catalog_view"
 )
 
-var catalogPageSizes = []int{21, 42, 63, 84, 96}
+var catalogPageSizes = []int{storefront.DefaultCatalogPageSize, 42, 63, 84, 96}
 
 // ListingInput is exported so the request binder can fill it inside searchInput.
 type ListingInput struct {
@@ -100,8 +101,49 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 	if err != nil {
 		return web.Fail(err)
 	}
+	kind, name, brand := "", "", ""
+	if fixed == storefront.Category {
+		kind = "catalog"
+		if listing.SelectedCategory != nil {
+			name = listing.SelectedCategory.Name
+		}
+	}
+	if fixed == storefront.Brand {
+		kind = "brands"
+		if listing.SelectedBrand != nil {
+			name = listing.SelectedBrand.Name
+			brand = name
+		}
+	}
 	if listing.Page == nil {
-		return web.Abort(404)
+		return storefront.MissingSlug(r, kind, nil)
+	}
+	meta, err := storefront.SEO(r, kind, r.PathValue("slug"), name, brand, storefront.Metadata{})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if fixed == storefront.Search {
+		head.Merge(r, head.Head{Title: shoplocale.Text(r, "Risultati per ", "Results for ") + input.Search})
+	} else {
+		if meta.Title == "" {
+			meta.Title = name
+		}
+		if meta.Title == "" {
+			meta.Title = shoplocale.Text(r, "Prodotti", "Products")
+		}
+		if meta.Description == "" {
+			if fixed == storefront.Brand && listing.SelectedBrand != nil {
+				meta.Description = listing.SelectedBrand.Description
+			}
+			if fixed == storefront.Category && listing.SelectedCategory != nil {
+				meta.Description = listing.SelectedCategory.Description
+			}
+		}
+		current := listing.Page.CurrentPage()
+		if size != storefront.DefaultCatalogPageSize || r.URL.RawQuery != "page="+strconv.Itoa(current) {
+			current = 1
+		}
+		head.Merge(r, storefront.PageHead(r, basePath, meta, current, true))
 	}
 	page := inertia.Render("Shop/Products/Index", inertia.Props{
 		"products": listing.Page, "filters": input.CatalogFilters, "categories": listing.Categories,
@@ -114,7 +156,10 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 		preference.Path = "/"
 		page = page.WithCookie(preference)
 	}
-	return page
+	if size != storefront.DefaultCatalogPageSize {
+		return page.WithHeader("X-Robots-Tag", storefront.NoIndex)
+	}
+	return storefront.Paginated(r, page, listing.Page.CurrentPage())
 }
 
 func (input *ListingInput) normalize() bool {

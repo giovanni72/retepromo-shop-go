@@ -187,7 +187,7 @@ func (n *Network) writeArchiveAt(ctx context.Context, s Store, mode string, tran
 		if err != nil {
 			return "", err
 		}
-		data, err := json.MarshalIndent(snapshot{History: history, Revision: s.Revision, Hold: s.hold, Generation: s.Generation, Contract: s.Contract, CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, Storefront: s.Storefront, ID: s.ID, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules, Owner: s.AssistedOwnerID, Release: n.release, Database: dump, Stripe: s.stripe, PayPal: s.paypal, Previous: s.previousKeys, Initial: s.assistedSecret, Packages: versions, Schema: s.Database.Applied}, "", "  ")
+		data, err := json.MarshalIndent(snapshot{SSRMode: s.SSRMode, History: history, Revision: s.Revision, Hold: s.hold, Generation: s.Generation, Contract: s.Contract, CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, Storefront: s.Storefront, ID: s.ID, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules, Owner: s.AssistedOwnerID, Release: n.release, Database: dump, Stripe: s.stripe, PayPal: s.paypal, Previous: s.previousKeys, Initial: s.assistedSecret, Packages: versions, Schema: s.Database.Applied}, "", "  ")
 		if err != nil {
 			return "", err
 		}

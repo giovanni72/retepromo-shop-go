@@ -1,12 +1,14 @@
 package products
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"io/fs"
 
 	"go.laravel.com/db"
+	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
@@ -120,11 +122,16 @@ func show(r *web.Request, native bool) *web.Response {
 	}
 	item, err := published.WhereEq("slug", r.PathValue("slug")).Select("best_seller", "promo", "id", "slug", "name", "model", "description", "description_rich", "price_cents", "tax_class_id", "stock", "manage_stock", "minimum_quantity", "packs", "category_id", "brand_id", "related_mode", "seo_title", "seo_description").SelectRaw(storefront.ImageColumn).First[product](r)
 	if err != nil {
+		if !native {
+			return storefront.MissingSlug(r, "products", err)
+		}
 		return web.Fail(err)
 	}
 	locale := storefront.Locale(r)
+	var fallback storefront.Metadata
 	if locale == "en" || shoplocale.For(r).Primary == "en" {
-		if err := translateProduct(r, &item, locale == "en"); err != nil {
+		fallback, err = translateProduct(r, &item, locale == "en")
+		if err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -296,6 +303,21 @@ func show(r *web.Request, native bool) *web.Response {
 	if len(variants) > 0 {
 		extension = services.From(r).ProductExtension(r)
 	}
+	brandName := ""
+	if brand != nil {
+		brandName = brand.Name
+	}
+	meta, err := storefront.SEO(r, "products", item.Slug, item.Name, brandName, storefront.Metadata{Title: item.SEOTitle, Description: item.SEODescription})
+	if err != nil {
+		return web.Fail(err)
+	}
+	item.SEOTitle = cmp.Or(meta.Title, fallback.Title)
+	item.SEODescription = cmp.Or(meta.Description, fallback.Description)
+	if native {
+		head.Merge(r, head.Head{Title: cmp.Or(item.SEOTitle, item.Name), TitleTemplate: "%s", Description: item.SEODescription})
+	} else {
+		productHead(r, item, brandName, variants, photos, settings.Currency, settings.PriceDisplay, models.CurrentCustomer(r) == nil && len(inCart) == 0 && tariff.Country == settings.Country && !group.QuantityMarkup && len(group.Tiers) == 0)
+	}
 	props := inertia.Props{"product": item, "brand": brand, "gallery": photos, "photoSizes": presentations, "photoKeys": photoKeys,
 		"axes": axes, "variants": variants, "selection": detailSelection{Values: values, Photo: filter.Photo, Quantity: quantity}, "unitPreview": preview,
 		"quantityLimits": limits, "quantityPricing": len(group.Tiers) > 0, "configurator": configurator, "productExtension": extension, "configuratorViews": views,
@@ -317,13 +339,12 @@ func show(r *web.Request, native bool) *web.Response {
 	return render(nil)
 }
 
-func translateProduct(r *web.Request, item *product, preferEnglish bool) error {
+func translateProduct(r *web.Request, item *product, preferEnglish bool) (storefront.Metadata, error) {
 	english, err := db.Table("catalog_products_translations").WhereEq("entity_id", item.ID).WhereEq("locale", "en").First[catalog.Translation](r)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
+		english = catalog.Translation{}
+	} else if err != nil {
+		return storefront.Metadata{}, err
 	}
 	if english.Name != "" && (preferEnglish || item.Name == "") {
 		item.Name = english.Name
@@ -332,13 +353,11 @@ func translateProduct(r *web.Request, item *product, preferEnglish bool) error {
 		item.Description = english.Description
 		item.DescriptionRich = english.DescriptionRich != nil && *english.DescriptionRich
 	}
-	if english.SEOTitle != "" && (preferEnglish || item.SEOTitle == "") {
-		item.SEOTitle = english.SEOTitle
+	if preferEnglish {
+		item.SEOTitle, english.SEOTitle = english.SEOTitle, item.SEOTitle
+		item.SEODescription, english.SEODescription = english.SEODescription, item.SEODescription
 	}
-	if english.SEODescription != "" && (preferEnglish || item.SEODescription == "") {
-		item.SEODescription = english.SEODescription
-	}
-	return nil
+	return storefront.Metadata{Title: english.SEOTitle, Description: english.SEODescription}, nil
 }
 
 func Image(r *web.Request) *web.Response {

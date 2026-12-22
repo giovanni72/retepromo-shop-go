@@ -4,6 +4,7 @@ export type RemoteAction =
     | 'history'
     | 'support'
     | 'revoke'
+    | 'ssr'
     | 'storefront'
     | 'modules'
     | 'restart'
@@ -35,6 +36,8 @@ type Shop = {
     generation: number;
     revision: number;
     modules: string[] | null;
+    ssrMode?: string;
+    rendering?: { state: string; meanMS: number; fallbacks: number };
     storefront: string;
     status: string;
 };
@@ -46,6 +49,7 @@ const actions: Record<RemoteAction, string> = {
     history: 'Storico e migrazioni',
     support: 'Assistenza in nuova scheda',
     revoke: 'Revoca assistenza',
+    ssr: 'Rendering SSR',
     storefront: 'Stato vetrina',
     modules: 'Gestisci moduli',
     restart: 'Riavvia negozio',
@@ -57,6 +61,7 @@ const password = ref(''),
     reason = ref(''),
     busy = ref(false),
     error = ref(''),
+    mode = ref(props.shop.ssrMode ?? ''),
     next = ref(props.shop.storefront),
     modules = ref([...(props.shop.modules ?? [])]);
 type Result = {
@@ -81,6 +86,10 @@ function clear() {
     result.value = undefined;
 }
 watch(action, clear);
+watch(
+    () => props.shop.ssrMode,
+    (v) => (mode.value = v ?? ''),
+);
 watch(
     () => props.shop.revision,
     () => {
@@ -128,8 +137,8 @@ async function submit(verify = false) {
                 Action: action.value,
                 SendInvite: sendInvite.value && (action.value === 'setup' || action.value === 'handover'),
                 Reason: reason.value,
-                Previous: s.storefront,
-                Next: next.value,
+                Previous: action.value === 'ssr' ? (s.ssrMode ?? '') : s.storefront,
+                Next: action.value === 'ssr' ? mode.value : next.value,
                 Add: modules.value.filter((m) => !old.includes(m)),
                 Remove: old.filter((m) => !modules.value.includes(m)),
             },
@@ -175,6 +184,16 @@ async function submit(verify = false) {
                 <label v-if="action === 'support'"
                     >Motivo<input v-model.trim="reason" required maxlength="240" class="form-field"
                 /></label>
+                <label v-if="action === 'ssr'"
+                    >Il cambio effettivo riavvia il negozio sul nodo assegnato.<select
+                        class="form-field"
+                        v-model="mode"
+                    >
+                        <option value="">Eredita</option>
+                        <option value="on">Attivo</option>
+                        <option value="off">Disattivato</option>
+                    </select></label
+                >
                 <label v-if="action === 'storefront'"
                     >Vetrina<select v-model="next" class="form-field">
                         <option value="">Aperta</option>
@@ -231,7 +250,7 @@ async function submit(verify = false) {
                     :can-verify="!!password"
                     @verify="submit(true)"
                 />
-                <p v-if="['backup', 'restart', 'modules'].includes(action)">
+                <p v-if="['backup', 'restart', 'modules', 'ssr'].includes(action)">
                     Possibile fermo del negozio. Verifica prima ordini, pagamenti e importazioni.
                 </p>
                 <label
@@ -243,9 +262,16 @@ async function submit(verify = false) {
                         class="form-field"
                 /></label>
                 <div class="flex flex-wrap gap-2 sm:col-span-2">
-                    <Button size="sm" type="submit" :disabled="busy || paypalSettings?.ready === false">{{
-                        busy ? 'Attendi…' : actions[action]
-                    }}</Button>
+                    <Button
+                        size="sm"
+                        type="submit"
+                        :disabled="
+                            busy ||
+                            paypalSettings?.ready === false ||
+                            (action === 'ssr' && mode === (shop.ssrMode ?? ''))
+                        "
+                        >{{ busy ? 'Attendi…' : actions[action] }}</Button
+                    >
                     <Button size="sm" variant="secondary" @click="emit('close')">Chiudi</Button>
                 </div>
             </fieldset>

@@ -1206,9 +1206,16 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000143_customer_proofs",
 		"2026_12_22_000144_mockup_permissions",
 		"2026_12_22_000145_shop_resource_limits",
+		"2026_12_22_000146_store_seo",
+		"2026_12_22_000147_store_seo_operations",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TRIGGER product_slug ON catalog_products;
+DROP TRIGGER category_slug ON catalog_categories;
+DROP TRIGGER brand_slug ON catalog_brands;
+DROP FUNCTION track_store_slug();
+DROP TABLE store_slug_history,store_seo;
 DROP TRIGGER quota_products ON catalog_products;
 DROP TRIGGER reset_quota_products ON catalog_products;
 DROP TRIGGER quota_admins ON users;
@@ -1498,8 +1505,34 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	_, err = n.ChangeModules(ctx, assisted, refs[assisted], shops.ModuleChange{Revision: &initialRevision, Actor: 1, Add: added, Remove: removeAll, Stripe: &shopmodules.TenantStripe{Account: keys["account"], Secret: keys["secret"], Webhook: keys["webhook"]}})
 	check(err)
 	change(assisted, 1, nil, added, nil, 422)
+	_, err = db.Exec(ctx, "UPDATE managed_shops SET ssr_mode='off' WHERE domain=$1", assisted)
+	check(err)
+	if n.SetSSR(ctx, assisted, refs[assisted], "", "on", 1) == nil {
+		t.Fatal("conflitto SSR ignorato")
+	}
+	check(n.SetSSR(ctx, assisted, refs[assisted], "off", "on", 1))
+	if n.SetSSR(ctx, assisted, refs[assisted], "", "off", 1) == nil {
+		t.Fatal("stato SSR superato accettato")
+	}
+	request(assisted, "/", nil, 200)
+	observed := false
+	for _, store := range n.Panel() {
+		if store.Domain == assisted {
+			observed = store.SSRMode == "on" && store.Rendering.State == "Degradato" && store.Rendering.Fallbacks > 0
+		}
+	}
+	if !observed {
+		t.Fatal("fallback SSR del negozio non rilevato")
+	}
+	check(n.SetSSR(ctx, assisted, refs[assisted], "on", "off", 1))
 	const webhook = "/api/payments/stripe/webhook"
-	check(n.SetStorefront(ctx, assisted, refs[assisted], "", "maintenance", 1))
+	_, err = db.Exec(ctx, "UPDATE managed_shops SET storefront='suspended' WHERE domain=$1", assisted)
+	check(err)
+	if n.SetStorefront(ctx, assisted, refs[assisted], "", "maintenance", 1) == nil {
+		t.Fatal("conflitto vetrina ignorato")
+	}
+	request(assisted, "/", nil, 503)
+	check(n.SetStorefront(ctx, assisted, refs[assisted], "suspended", "maintenance", 1))
 	request(assisted, "/", nil, 503)
 	request(assisted, webhook, map[string]any{}, 400)
 	request(assisted, "/admin/support", nil, 200)
@@ -1954,7 +1987,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	if nodes, e := n.Nodes(ctx); e != nil || len(nodes) != 1 || nodes[0].ID != "local" || nodes[0].Shops < 1 || n.Panel()[0].Generation <= firstStore.Generation {
 		t.Fatalf("registro nodi %v %v", nodes, e)
 	}
-	if restored := n.Panel()[0]; !restored.PayPalConfigured || !restored.StripeConfigured || restored.PayPalUnavailable || restored.StripeUnavailable || restored.Contract.Version != 4 || restored.Contract.QuotaMiB != 1 || restored.Contract.Ends != "2027-12-31" {
+	if restored := n.Panel()[0]; restored.SSRMode != "off" || !restored.PayPalConfigured || !restored.StripeConfigured || restored.PayPalUnavailable || restored.StripeUnavailable || restored.Contract.Version != 4 || restored.Contract.QuotaMiB != 1 || restored.Contract.Ends != "2027-12-31" {
 		t.Fatal("contratto perso")
 	}
 	_, err = n.SaveAssignedContract(ctx, shops.Administration{Domain: assisted, Reference: firstStore.Reference, Generation: firstStore.Generation, Contract: n.Panel()[0].Contract}, 1)

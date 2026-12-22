@@ -15,6 +15,8 @@ import (
 	"app/support/shoplocale"
 )
 
+const DefaultCatalogPageSize = 21
+
 type CatalogFilters struct {
 	Search    string `json:"q"`
 	Category  string `json:"category"`
@@ -162,7 +164,9 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 		return result, err
 	}
 	values := filters.Query(fixed)
-	values.Set("per_page", strconv.Itoa(page.Size))
+	if page.Size != DefaultCatalogPageSize || len(values) > 0 {
+		values.Set("per_page", strconv.Itoa(page.Size))
+	}
 	result.Page = pagination.New(cards, total, page).Appends(values)
 	var relevant []int64
 	if facetProducts != nil {

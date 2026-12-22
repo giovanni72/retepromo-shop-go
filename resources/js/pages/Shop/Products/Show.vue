@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import Button from '../../../components/Button.vue';
 import DocumentDownload from '../../../components/DocumentDownload.vue';
@@ -34,7 +34,7 @@ type Axis = CatalogOption & { position: number };
 type Selection = { values: number[]; photo: string; quantity: number };
 type UnitPreview = { variant_id: number; country: string; quantity: number; totals: Totals };
 const { priceParts, currency } = useStoreMoney();
-const { locale, enabled, primary, path, text } = useStoreLanguage();
+const { locale, path, text } = useStoreLanguage();
 const page = usePage();
 
 const props = defineProps<{
@@ -356,31 +356,6 @@ function choosePhoto(event: MouseEvent, url: string) {
 }
 </script>
 <template>
-    <Head :title="product.seo_title || product.name">
-        <meta
-            v-if="product.seo_description"
-            head-key="product-description"
-            name="description"
-            :content="product.seo_description"
-        />
-        <template v-if="publicOrigin">
-            <link head-key="canonical" rel="canonical" :href="publicOrigin + path(productPath)" />
-            <link
-                v-for="code in enabled"
-                :key="code"
-                :head-key="'alternate-' + code"
-                rel="alternate"
-                :hreflang="code"
-                :href="publicOrigin + path(productPath, code)"
-            />
-            <link
-                head-key="alternate-default"
-                rel="alternate"
-                hreflang="x-default"
-                :href="publicOrigin + path(productPath, primary)"
-            />
-        </template>
-    </Head>
     <nav class="text-sm" :aria-label="text('Percorso', 'Breadcrumb')">
         <ol class="flex flex-wrap items-center gap-1.5 text-zinc-500">
             <li><Link :href="path('/')" class="hover:text-zinc-900">{{ text('Home', 'Home') }}</Link></li>

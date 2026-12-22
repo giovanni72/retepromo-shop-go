@@ -4,18 +4,15 @@ import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
-import StorePageHead from '../../../components/catalog/StorePageHead.vue';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
 import type { Page, PublicBrand } from '../../../types/catalog';
 
-const props = defineProps<{ brands: Page<PublicBrand>; publicOrigin: string }>();
+defineProps<{ brands: Page<PublicBrand>; publicOrigin: string }>();
 const { path, text, locale } = useStoreLanguage();
 const title = computed(() => text('Marchi', 'Brands'));
-const local = computed(() => (props.brands.current_page > 1 ? '/brands?page=' + props.brands.current_page : '/brands'));
 </script>
 
 <template>
-    <StorePageHead :title="title" :origin="publicOrigin" :local="local" />
     <h1 class="store-display text-3xl font-semibold tracking-tight text-zinc-900">{{ title }}</h1>
     <ul v-if="brands.data.length" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <li v-for="brand in brands.data" :key="brand.slug" class="min-w-0">

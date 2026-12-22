@@ -24,6 +24,16 @@ Per creare o consegnare un negozio, consulta la [guida SaaS](negozi.md).
   Acquisto diretto, configuratore e carrello controllano le quantità al
   salvataggio. In caso di errore il cliente può correggere il valore immesso.
 
+## SEO e indicizzazione
+
+In **Marketing → SEO** scegli Prodotti, Categorie o Marchi e la lingua. Premi **Apri** con lo slug vuoto per impostare il modello generale. Per una singola pagina inserisci solo lo slug, ad esempio `borse`, e premi **Apri**. Il titolo e la descrizione si possono personalizzare separatamente. Per ogni campo viene usato prima il testo della scheda prodotto nella lingua richiesta, poi la personalizzazione per slug e infine il modello della stessa lingua. Solo se il campo resta vuoto viene usata l’eventuale traduzione di riserva. Il registro Operazioni riporta autore, tipo di pagina, lingua e identificativo della destinazione (0 per il modello generale). Per tornare al valore ereditato svuota il campo e salva.
+
+Usa `{nome}` e `{negozio}` in tutte le sezioni, `{prodotto}` e `{marchio}` nei prodotti, `{categoria}` nelle categorie e `{marchio}` nei marchi. Un esempio per il titolo è **{prodotto} personalizzato – {negozio}**. L’anteprima è illustrativa. I cambi di slug successivi all’aggiornamento reindirizzano alla pagina corrente con HTTP 301 finché è pubblica. Il riutilizzo dello slug assegna l’indirizzo alla nuova pagina.
+
+In **Impostazioni negozio → Vetrina** controlla **Consenti l’indicizzazione**. Quando è attiva, `/robots.txt` indica l’indice `/sitemap.xml`, con pagine, categorie, marchi e mappe dei prodotti pubblici con immagini. Le pagine successive del catalogo con il numero predefinito di prodotti hanno un canonical proprio. Filtri, ricerche e dimensioni di pagina personalizzate restano esclusi.
+
+I conteggi analizzano il catalogo di base prima di modelli e traduzioni. **Verifica HTML e sitemap** controlla senza sessione home, catalogo, un prodotto pubblico se presente e l’indice XML. Il conteggio degli attributi alt vuoti o mancanti riguarda solo l’HTML renderizzato del campione. Le immagini decorative possono avere alt vuoto. Il controllo indica cosa riceve un visitatore, senza verificare la presenza delle pagine su Google.
+
 ## Prezzi, gruppi e promozioni
 
 In **Impostazioni → Impostazioni negozio → Fiscalità** usa **Prezzi visibili

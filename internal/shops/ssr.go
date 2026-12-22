@@ -20,19 +20,22 @@ import (
 )
 
 type renderTransport struct {
-	fallbacks  atomic.Uint64
-	next       http.RoundTripper
-	endpoint   string
-	timeout    time.Duration
-	mu         sync.Mutex
-	failures   int
-	until      time.Time
-	probing    bool
-	generation uint64
+	fallbacks      atomic.Uint64
+	totalFallbacks atomic.Uint64
+	renders        atomic.Uint64
+	elapsed        atomic.Uint64
+	degraded       atomic.Bool
+	next           http.RoundTripper
+	endpoint       string
+	timeout        time.Duration
+	mu             sync.Mutex
+	failures       int
+	until          time.Time
+	probing        bool
+	generation     uint64
 }
 
-// Laravel Go v0.3 calls http.DefaultClient directly. Give each site's Inertia
-// client its own loopback endpoint and circuit without changing process globals.
+// Each site uses its own loopback endpoint and circuit without changing process globals.
 type Renderer struct {
 	server    *http.Server
 	transport *renderTransport
@@ -128,6 +131,8 @@ func (g *renderTransport) finish(gen uint64, ok bool) {
 }
 func (g *renderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	fallback := func() (*http.Response, error) {
+		g.degraded.Store(true)
+		g.totalFallbacks.Add(1)
 		g.fallbacks.Add(1)
 		// Inertia treats JSON null as a client render, including during Vite warmup.
 		return &http.Response{Request: req, StatusCode: 200, Status: "200 OK", Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader("null")), ContentLength: 4}, nil
@@ -141,17 +146,22 @@ func (g *renderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	ctx, cancel := context.WithTimeout(req.Context(), g.timeout)
 	defer cancel()
+	start := time.Now()
 	resp, err := g.next.RoundTrip(req.WithContext(ctx))
 	if err == nil {
 		defer resp.Body.Close()
 		if resp.StatusCode == http.StatusOK {
-			data, readErr := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+			const limit = 32 << 20
+			data, readErr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 			var page struct {
 				Body string
 				Head []string
 			}
-			if readErr == nil && json.Unmarshal(data, &page) == nil && page.Body != "" {
+			if readErr == nil && len(data) <= limit && json.Unmarshal(data, &page) == nil && strings.TrimSpace(page.Body) != "" {
 				g.finish(gen, true)
+				g.degraded.Store(false)
+				g.elapsed.Add(uint64(time.Since(start)))
+				g.renders.Add(1)
 				resp.Body = io.NopCloser(bytes.NewReader(data))
 				return resp, nil
 			}

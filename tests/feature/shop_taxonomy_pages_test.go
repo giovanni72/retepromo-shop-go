@@ -90,6 +90,17 @@ func TestStorefrontTaxonomyPagesKeepLocalizedContentAndScopedFilters(t *testing.
 	shop.Get("/en"+brandPath).AssertHeader(robots, index)
 	shop.Get("/en"+brandPath+"?available=true").AssertHeader(robots, noIndex)
 	shop.Get(categoryPath).AssertHeader(robots, index)
+	for path, title := range map[string]string{"/products": "Prodotti", categoryPath: "Abbigliamento", brandPath: "Marca uno"} {
+		next, err := url.Parse(shop.Get(path).Prop[string]("products.next_page_url"))
+		if err != nil || next.RequestURI() != path+"?page=2" {
+			t.Fatalf("pagina successiva %s: %v, %v", path, next, err)
+		}
+		shop.Get(next.RequestURI()).AssertHeader(robots, index).AssertTitle(title + " · Pagina 2").AssertSeeHTML(`rel="canonical" href="http://localhost:8000` + path + `?page=2"`)
+	}
+	shop.NewBrowser().WithCookie("retepromo_catalog_page_size", "42").Get("/products?page=2").AssertHeader(robots, noIndex)
+	shop.Get(categoryPath+"?page=2").AssertHeader(robots, index).AssertTitle("Abbigliamento · Pagina 2").AssertSee(categoryPath + "?page=2")
+	shop.Get(categoryPath+"?page=999").AssertHeader(robots, noIndex)
+	shop.Get(categoryPath+"?page=2&available=true").AssertHeader(robots, noIndex)
 	shop.Get("/catalog/nascosto").AssertHeader(robots, noIndex)
 }
 

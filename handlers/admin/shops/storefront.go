@@ -38,3 +38,41 @@ func (Storefront) Update(r *web.Request) *web.Response {
 	}
 	return web.JSON(map[string]string{"storefront": *input.Next}).WithHeader("Cache-Control", "no-store")
 }
+
+type Rendering struct{}
+
+func (Rendering) Update(r *web.Request) *web.Response {
+	input, err := r.Bind[struct {
+		Domain    string `json:"domain"`
+		Reference string `json:"reference"`
+		Password  string `json:"password"`
+		Previous  string `json:"previous"`
+		Next      string `json:"next"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(input.Domain) > 253 || len(input.Reference) != 32 || len(input.Password) > 1024 || input.Next == "" || input.Previous == "" {
+		return web.Abort(422)
+	}
+	user := models.CurrentUser(r)
+	if err = adminaccess.ConfirmOwner(r, user, input.Password); err != nil {
+		return web.Fail(err)
+	}
+	if input.Next == "inherit" {
+		input.Next = ""
+	}
+	if input.Previous == "inherit" {
+		input.Previous = ""
+	}
+	n := services.From(r).Network
+	if err = n.SetSSR(r, input.Domain, input.Reference, input.Previous, input.Next, user.ID); err != nil {
+		return web.Invalid("domain", "Applicazione SSR non confermata. Ricarica e verifica lo stato del negozio.")
+	}
+	for _, s := range n.Panel() {
+		if s.Reference == input.Reference {
+			return web.JSON(map[string]any{"ssrMode": s.SSRMode, "rendering": s.Rendering}).WithHeader("Cache-Control", "no-store")
+		}
+	}
+	return web.Abort(404)
+}

@@ -22,6 +22,8 @@ export type FleetRow = {
     reference: string;
     release: string;
     status: string;
+    ssrMode?: string;
+    rendering?: { state: string; meanMS: number; fallbacks: number };
     storefront: string;
     modules: string[] | null;
     contract: Contract;

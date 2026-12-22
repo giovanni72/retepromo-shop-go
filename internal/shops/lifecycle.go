@@ -169,6 +169,9 @@ func (n *Network) restart(ctx context.Context, domain, reference string, manual 
 	n.management.RLock()
 	defer n.management.RUnlock()
 	defer n.lockDomain(domain)()
+	return n.restartLocked(ctx, domain, reference, manual)
+}
+func (n *Network) restartLocked(ctx context.Context, domain, reference string, manual bool) error {
 	n.mu.RLock()
 	s, ok := n.stores[domain]
 	running := n.sites[domain] != nil

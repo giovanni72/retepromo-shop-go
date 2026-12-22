@@ -44,6 +44,8 @@ export type Store = {
     commercial: string;
     createdAt: string;
     deliveredAt?: string;
+    ssrMode?: string;
+    rendering?: { state: string; meanMS: number; fallbacks: number };
     storefront: '' | 'maintenance' | 'suspended';
     healthAt?: string;
     smtpReady: boolean;

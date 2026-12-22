@@ -60,6 +60,7 @@ import (
 	"app/handlers/admin/regionalsettings"
 	"app/handlers/admin/registrationsettings"
 	"app/handlers/admin/roles"
+	"app/handlers/admin/seo"
 	"app/handlers/admin/sessions"
 	"app/handlers/admin/setup"
 	"app/handlers/admin/storeidentity"
@@ -140,6 +141,7 @@ func AdminEndpoints(route *routing.Router) {
 				route.Get("/shops/media-space", shops.MediaUsage{}.Index)
 				route.Get("/shops/resources", shops.ResourceUsage{}.Show).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-resources"))
 				route.Get("/shops/usage", shops.MediaUsage{}.Show).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-usage"))
+				route.Put("/shops/ssr", shops.Rendering{}.Update).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-ssr"))
 				route.Put("/shops/storefront", shops.Storefront{}.Update).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-storefront"))
 				route.Post("/shops/health", shops.Health{}.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-health"))
 				route.Post("/shops/backups", shops.Backups{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-backup"))
@@ -208,6 +210,8 @@ func AdminEndpoints(route *routing.Router) {
 				route.Post("/updates/requests", updaterequests.Store).
 					Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-update-request"))
 			})
+			route.Get("/marketing/seo", seo.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead))
+			route.Put("/marketing/seo", seo.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Get("/settings", storesettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead, adminaccess.TaxesRead)).Name("settings.index")
 			route.Put("/settings", storesettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite, adminaccess.TaxesWrite),
 				middleware.ThrottlePerMinute(12).WithBucket("admin-store-settings"))

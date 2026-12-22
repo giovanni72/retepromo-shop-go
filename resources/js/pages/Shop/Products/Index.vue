@@ -13,7 +13,6 @@ import FormCheckbox from '../../../components/FormCheckbox.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import Icon from '../../../components/Icon.vue';
 import ProductCards from '../../../components/catalog/ProductCards.vue';
-import StorePageHead from '../../../components/catalog/StorePageHead.vue';
 import Tooltip from '../../../components/Tooltip.vue';
 import { useCatalogFilters } from '../../../composables/catalogFilters';
 import { useStoreLanguage } from '../../../composables/storeLanguage';
@@ -150,7 +149,6 @@ const views = [
 ] as const;
 </script>
 <template>
-    <StorePageHead :title="title" :description="heading?.description" :origin="publicOrigin" :local="basePath" />
     <nav
         v-if="scope"
         :aria-label="text('Percorso di navigazione', 'Breadcrumb')"

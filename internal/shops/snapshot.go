@@ -27,6 +27,7 @@ type snapshot struct {
 	Contract                  Contract
 	CreatedAt                 time.Time
 	DeliveredAt               *time.Time
+	SSRMode                   string            `json:"ssrMode"`
 	Storefront                string            `json:"storefront"`
 	ID                        string            `json:"id"`
 	Domain                    string            `json:"domain"`
@@ -145,7 +146,7 @@ func (n *Network) restoreFrom(ctx context.Context, domain, name string, actor in
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	_, _, err = n.Local().provisionShop(ctx, Store{Storefront: m.Storefront, Domain: domain, Name: m.Name, Email: m.Email, Modules: m.Modules}, nil, "", &m)
+	_, _, err = n.Local().provisionShop(ctx, Store{SSRMode: m.SSRMode, Storefront: m.Storefront, Domain: domain, Name: m.Name, Email: m.Email, Modules: m.Modules}, nil, "", &m)
 	if err == nil {
 		n.Record(domain, actor, "Negozio ripristinato", name)
 	}

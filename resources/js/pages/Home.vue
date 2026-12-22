@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-
 import StoreBanners, { type Slide } from '../components/catalog/StoreBanners.vue';
 import ProductCards from '../components/catalog/ProductCards.vue';
 import { useStoreLanguage } from '../composables/storeLanguage';
@@ -13,36 +11,10 @@ defineProps<{
     publicOrigin: string;
     home: { heading: string; introduction: string; seo_title: string; seo_description: string };
 }>();
-const { text, path, enabled, primary } = useStoreLanguage();
+const { text } = useStoreLanguage();
 </script>
 
 <template>
-    <Head :title="home.seo_title">
-        <meta
-            v-if="home.seo_description"
-            head-key="home-description"
-            name="description"
-            :content="home.seo_description"
-        />
-        <template v-if="publicOrigin">
-            <link head-key="canonical" rel="canonical" :href="publicOrigin + path('/')" />
-            <link
-                v-for="code in enabled"
-                :key="code"
-                :head-key="'alternate-' + code"
-                rel="alternate"
-                :hreflang="code"
-                :href="publicOrigin + path('/', code)"
-            />
-            <link
-                head-key="alternate-default"
-                rel="alternate"
-                hreflang="x-default"
-                :href="publicOrigin + path('/', primary)"
-            />
-        </template>
-    </Head>
-
     <h1 class="sr-only">{{ home.heading }}</h1>
     <StoreBanners :slides="banners" />
 

@@ -85,6 +85,7 @@ var registryMigrations = []string{
  CREATE TABLE public.managed_aborted_operations(operation text PRIMARY KEY,domain text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());`,
 	`ALTER TABLE public.managed_transfers ADD COLUMN cleanup_at timestamptz;
  CREATE INDEX managed_transfer_cleanup ON public.managed_transfers(cleanup_at) WHERE cleanup_at IS NOT NULL;`,
+	`ALTER TABLE public.managed_shops ADD COLUMN ssr_mode text NOT NULL DEFAULT '' CHECK(ssr_mode IN ('','on','off'));`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

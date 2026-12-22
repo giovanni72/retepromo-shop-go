@@ -94,7 +94,7 @@ function cardPrice(product: CatalogCard) {
                     :url="image(product).url"
                     :photo="image(product).photo"
                     slot-size="tile"
-                    alt=""
+                    :alt="product.name"
                     class="absolute inset-0 size-full object-contain p-3 motion-safe:transition-transform motion-safe:group-hover:scale-[1.02]"
                     loading="lazy"
                 />

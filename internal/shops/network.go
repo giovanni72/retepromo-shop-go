@@ -62,13 +62,15 @@ type Store struct {
 	InviteExpiry     *time.Time `json:"inviteExpiry,omitempty"`
 	hold             string
 	placementAttempt string
-	NodeID           string     `json:"nodeId"`
-	Generation       int64      `json:"generation"`
-	Contract         Contract   `json:"contract"`
-	Commercial       string     `json:"commercial"`
-	CreatedAt        time.Time  `json:"createdAt"`
-	DeliveredAt      *time.Time `json:"deliveredAt,omitempty"`
-	Storefront       string     `json:"storefront"`
+	NodeID           string       `json:"nodeId"`
+	Generation       int64        `json:"generation"`
+	Contract         Contract     `json:"contract"`
+	Commercial       string       `json:"commercial"`
+	CreatedAt        time.Time    `json:"createdAt"`
+	DeliveredAt      *time.Time   `json:"deliveredAt,omitempty"`
+	SSRMode          string       `json:"ssrMode"`
+	Rendering        RenderStatus `json:"rendering"`
+	Storefront       string       `json:"storefront"`
 	previousKeys     []byte
 	assistedSecret   []byte
 	HealthAt         string `json:"healthAt,omitempty"`
@@ -159,6 +161,7 @@ type Network struct {
 	isolate                                                bool
 	trustedProxy, secureCookie, skipBackup, disableJournal bool
 	journalDays                                            int
+	startRenderer                                          bool
 	ssrTimeout                                             string
 	centralCost                                            int
 	provisions                                             map[string]*provisionTask
@@ -275,6 +278,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		skipBackup:          skipBackup,
 		journalDays:         env.Int("ERROR_JOURNAL_MAX_FILES", 30),
 		disableJournal:      !env.Bool("ERROR_JOURNAL_ENABLED", true),
+		startRenderer:       env.Bool("SHOPS_SSR_AUTOSTART", true),
 		ssrTimeout:          env.String("SHOPS_SSR_TIMEOUT_MS", "1200"),
 		satellite:           env.Bool("SHOPS_NODE_AGENT", false) && env.String("SHOPS_GATEWAY_MAP") == "",
 		paymentPilots:       env.List("SHOPS_OWNER_PAYMENTS_DOMAINS"),
@@ -331,14 +335,14 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		return nil, maintenance(ctx, n)
 	}
 	n.Local().cleanTransport()
-	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,paypal_credentials,module_revision,assisted_secret,previous_keys,storefront,contract,created_at,delivered_at,node_id,assignment_generation,hold FROM public.managed_shops WHERE node_id='local'")
+	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,paypal_credentials,module_revision,assisted_secret,previous_keys,storefront,ssr_mode,contract,created_at,delivered_at,node_id,assignment_generation,hold FROM public.managed_shops WHERE node_id='local'")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s Store
-		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.paypal, &s.Revision, &s.assistedSecret, &s.previousKeys, &s.Storefront, &s.Contract, &s.CreatedAt, &s.DeliveredAt, &s.NodeID, &s.Generation, &s.hold); err != nil {
+		if err = rows.Scan(&s.Domain, &s.ID, &s.Name, &s.Email, &s.Modules, &s.AssistedOwnerID, &s.Removal, &s.stripe, &s.paypal, &s.Revision, &s.assistedSecret, &s.previousKeys, &s.Storefront, &s.SSRMode, &s.Contract, &s.CreatedAt, &s.DeliveredAt, &s.NodeID, &s.Generation, &s.hold); err != nil {
 			return nil, err
 		}
 		if domain, e := Domain(s.Domain); s.Modules == nil || e != nil || domain != s.Domain || !identifier.MatchString(s.ID) || strings.EqualFold(s.Domain, origin.Hostname()) {
@@ -418,6 +422,9 @@ func (n *Network) initializeWithPolicy(ctx context.Context, s *Store, first bool
 	bridge := ""
 	if n.ownerPayments(s.Domain) {
 		bridge = rand.Text()
+	}
+	if n.renderEnabled(*s) {
+		n.ensureRenderer(ctx)
 	}
 	env, renderer, err := OpenRenderer(n.environment(*s).With(map[string]string{"SHOP_PAYMENT_BRIDGE": bridge, "SHOP_DECRYPT_KEYS": previous}))
 	if err != nil {
@@ -516,6 +523,7 @@ func (n *Network) Panel() []Store {
 		}
 		s.PayPalSandboxWebhook = n.sandboxWebhook(s.Domain)
 		s.Commercial = s.Contract.state(today, cutoff)
+		s.Rendering = n.renderStatus(s)
 		stores = append(stores, s)
 	}
 	n.mu.RUnlock()
@@ -614,7 +622,7 @@ func (n *Network) secret(id, purpose string) []byte {
 
 func (n *Network) environment(s Store) *config.Env {
 	opts := n.options(s.Domain)
-	ssr := opts.SSR
+	ssr := n.renderEnabled(s)
 	database := *n.provision
 	database.Path = "/" + s.ID
 	database.RawPath = ""

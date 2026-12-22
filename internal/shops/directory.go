@@ -32,6 +32,8 @@ type Listing struct {
 	Reference            string            `json:"reference"`
 	Release              string            `json:"release"`
 	Status               string            `json:"status"`
+	SSRMode              string            `json:"ssrMode"`
+	Rendering            RenderStatus      `json:"rendering"`
 	Storefront           string            `json:"storefront"`
 	Modules              []string          `json:"modules"`
 	Contract             Contract          `json:"contract"`
@@ -66,7 +68,7 @@ func (n *Network) listings(ctx context.Context, stores []Store) []Listing {
 	n.measureContracts(ctx, stores, spaces)
 	list := make([]Listing, 0, len(stores))
 	for _, s := range stores {
-		l := Listing{CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, StripePackageBlocked: s.StripePackageBlocked, OverLimit: s.OverLimit, PlanAnomaly: s.PlanAnomaly, URL: s.URL, StripeConfigured: s.StripeConfigured, StripeUnavailable: s.StripeUnavailable, PayPalSandboxWebhook: s.PayPalSandboxWebhook, PayPalConfigured: s.PayPalConfigured, PayPalUnavailable: s.PayPalUnavailable, PayPalPackageBlocked: s.PayPalPackageBlocked, Revision: s.Revision, Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
+		l := Listing{SSRMode: s.SSRMode, Rendering: s.Rendering, CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, StripePackageBlocked: s.StripePackageBlocked, OverLimit: s.OverLimit, PlanAnomaly: s.PlanAnomaly, URL: s.URL, StripeConfigured: s.StripeConfigured, StripeUnavailable: s.StripeUnavailable, PayPalSandboxWebhook: s.PayPalSandboxWebhook, PayPalConfigured: s.PayPalConfigured, PayPalUnavailable: s.PayPalUnavailable, PayPalPackageBlocked: s.PayPalPackageBlocked, Revision: s.Revision, Domain: s.Domain, Name: s.Name, Email: s.Email, Generation: s.Generation, Reference: s.Reference, Status: s.Status, Storefront: s.Storefront, Modules: s.Modules, Contract: s.Contract, Commercial: s.Commercial, Space: spaces[s.Reference], Seen: time.Now(), Release: n.release}
 		if b, ok := last[s.Domain]; ok {
 			l.Backup = &b
 		}
