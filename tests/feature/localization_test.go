@@ -1,9 +1,17 @@
 package feature_test
 
 import (
+	"sync"
 	"testing"
 
+	"go.laravel.com/db"
+	"go.laravel.com/lang"
+	"go.laravel.com/laraveltest"
+
+	"app/bootstrap"
 	"app/database/factories"
+	"app/support/adminlocale"
+	"app/support/shoplocale"
 	"app/tests"
 )
 
@@ -36,4 +44,28 @@ func loginRequired(locale string) string {
 		return "Enter your email address."
 	}
 	return "Inserisci l’indirizzo email."
+}
+
+func TestWorkerLanguageContextsAreIndependent(t *testing.T) {
+	shop := tests.New(t)
+	options := bootstrap.QueueWorkerOptions()
+	options.DB = db.From(shop.Context())
+	worker := laraveltest.New(t, options, laraveltest.Env(map[string]string{"APP_ENV": "testing", "APP_LOCALE": "it", "APP_FALLBACK_LOCALE": "en"}))
+	ctx := worker.Context()
+	policy := shoplocale.Languages{Primary: "en", Italian: true, English: true}
+	var wg sync.WaitGroup
+	for _, path := range []string{"/it/login", "/login"} {
+		wg.Go(func() {
+			request := shoplocale.With(ctx, policy, path)
+			admin := adminlocale.With(request, "unknown")
+			expected := "Save changes"
+			if path == "/it/login" {
+				expected = "Salva modifiche"
+			}
+			if lang.Get(request, "Save changes") != expected || lang.Get(admin, "Save changes") != "Salva modifiche" || lang.Locale(ctx) != "it" {
+				t.Errorf("unexpected locale for %s", path)
+			}
+		})
+	}
+	wg.Wait()
 }

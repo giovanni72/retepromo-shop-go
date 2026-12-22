@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 )
 
@@ -54,7 +55,8 @@ type requestLanguage struct {
 
 func With(ctx context.Context, languages Languages, path string) context.Context {
 	prefix, _ := Split(path)
-	return context.WithValue(ctx, localeKey{}, requestLanguage{languages: languages, code: languages.Locale(prefix)})
+	code := languages.Locale(prefix)
+	return context.WithValue(lang.WithLocale(ctx, code), localeKey{}, requestLanguage{languages: languages, code: code})
 }
 
 func For(ctx context.Context) Languages {

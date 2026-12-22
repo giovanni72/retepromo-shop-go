@@ -21,6 +21,7 @@ import (
 	"app/database/schema"
 	"app/database/seeders"
 	"app/jobs"
+	"app/lang"
 	"app/listeners"
 	"app/mails"
 	"app/resources"
@@ -42,7 +43,8 @@ func options() laravel.Options {
 			Channels: routes.Channels,
 			Health:   "/up",
 		},
-		Views: resources.Views,
+		Views:        resources.Views,
+		Translations: lang.Files,
 		Errors: web.Errors{
 			DontFlash: []string{"token"},
 			Render:    renderExpiredPage,

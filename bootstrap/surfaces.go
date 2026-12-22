@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/queue"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -71,6 +72,7 @@ func ShopOptions() laravel.Options {
 	app.Routes.Bare = routes.ShopBare
 	app.Users = []laravel.UserProvider{laravel.Users[models.Customer](models.CustomerUsers{})}
 	app.Configure = func(cfg *config.Config, env *config.Env) {
+		cfg.App.Locale = env.String("APP_LOCALE", "it")
 		configureMediaDisk(cfg, env)
 		cfg.App.PreviousKeys = nil
 		cfg.App.Key = env.String("SHOP_APP_KEY")
@@ -142,7 +144,7 @@ func ShopOptions() laravel.Options {
 		props["storeBranding"] = branding
 		props["siteIcon"] = branding.Favicon
 		props["storeStyle"] = identity.Style()
-		props["storeLocale"] = storefront.Locale(r)
+		props["storeLocale"] = lang.Locale(r)
 		props["catalogNavigation"] = inertia.Lazy(func(ctx context.Context) (catalog.StoreNavigation, error) {
 			return catalog.LoadNavigation(ctx, storefront.Locale(r))
 		})
@@ -225,6 +227,7 @@ func RouteListOptions() laravel.Options {
 func AdminOptions() laravel.Options {
 	app := options()
 	app.Configure = func(cfg *config.Config, env *config.Env) {
+		cfg.App.Locale = env.String("APP_LOCALE", "it")
 		configureMediaDisk(cfg, env)
 		if env.String("MANAGED_SHOP") != "" {
 			cfg.App.PreviousKeys = nil
@@ -246,7 +249,7 @@ func AdminOptions() laravel.Options {
 	app.Users = []laravel.UserProvider{laravel.Users[models.User](models.AdminUsers{})}
 	configureMiddleware := inertiaMiddleware[models.User](func(r *web.Request) (inertia.Props, error) {
 		props := sharedProps(r)
-		props["adminLocale"] = adminaccess.Locale(r)
+		props["adminLocale"] = lang.Locale(r)
 		svc := services.From(r)
 		var brand storecontent.Branding
 		if svc.Network != nil {

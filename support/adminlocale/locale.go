@@ -1,11 +1,18 @@
 package adminlocale
 
-import "context"
+import (
+	"context"
+
+	"go.laravel.com/lang"
+)
 
 type localeKey struct{}
 
 func With(ctx context.Context, locale string) context.Context {
-	return context.WithValue(ctx, localeKey{}, locale)
+	if locale != "en" {
+		locale = "it"
+	}
+	return context.WithValue(lang.WithLocale(ctx, locale), localeKey{}, locale)
 }
 
 func Current(ctx context.Context) string {

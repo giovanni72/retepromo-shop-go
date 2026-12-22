@@ -23,3 +23,11 @@ Sul commit 6dbf119 la scansione rileva 1063 chiavi inglesi, 244 ripetute e 22 co
 TestLanguageIsolationAcrossAdminAndStorefront incrocia le quattro configurazioni della vetrina con le due lingue del login amministrativo. Gli altri test coprono profili, verifica email, carrello, checkout, SEO e anteprime. Nessuna modifica allo schema.
 
 Riferimento locale prima della migrazione sulla preview 312. Cinque GET consecutivi su demo.localhost:8000/ hanno restituito 78 994 byte, mediana 16,2 ms. Con du -sk, public/build occupava 2812 KiB e bootstrap/ssr 15844 KiB. I tempi dipendono dal carico e includono il gateway.
+
+## Fase 2 — Contesto nativo
+
+Le opzioni comuni registrano lang.Files anche per QueueWorkerOptions. APP_LOCALE vale it in assenza di configurazione. Lasciare APP_FALLBACK_LOCALE a en (default Laravel) per usare il testo inglese in assenza di traduzione. Non modificare la configurazione globale durante una richiesta.
+
+La vetrina sceglie la lingua in shoplocale.With dopo la lettura dell’identità. Il pannello la imposta in adminlocale.With dopo la sessione, normalizzando i cookie sconosciuti a it. Entrambi chiamano lang.WithLocale, mantenendo gli helper precedenti. Inertia espone lang.Locale. I job Laravel ricevono il contesto della richiesta al dispatch. Le ricevute applicative conservano la lingua nel payload indipendente. Per i servizi senza contesto Laravel mantenere gli helper esistenti.
+
+Verificati con go vet e test mirati il contratto HTTP IT/EN e due contesti concorrenti derivati dal worker (TestWorkerLanguageContextsAreIndependent). Il test del worker controlla dizionari e isolamento in memoria, senza invii esterni.
