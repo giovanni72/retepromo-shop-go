@@ -68,6 +68,8 @@ type StatusHistoryEntry struct {
 }
 
 type OrderView struct {
+	CustomerPayment string `json:"customer_payment,omitempty"`
+	CustomerProof   string `json:"customer_proof,omitempty"`
 	Order
 	Currency      string               `json:"currency"`
 	DisplayStatus db.JSON[OrderStatus] `json:"display_status"`
@@ -83,15 +85,33 @@ func (view OrderView) CustomerReceipt() OrderView {
 }
 
 // CustomerOrders lists a customer's orders, newest first, without their snapshots.
-func CustomerOrders(customerID int64) *db.Query {
+func CustomerOrders(customerID int64, configurator bool) *db.Query {
 	return CustomerStatus(Orders.WhereEq("customer_id", customerID).
-		Select("id", "reference", "status", "payment_status", "fulfillment_status", "gross_cents", "created_at")).OrderByDesc("id")
+		Select("id", "reference", "status", "payment_status", "fulfillment_status", "gross_cents", "created_at"), configurator).OrderByDesc("id")
 }
 
 const OrderCurrency = "coalesce(nullif(snapshot->>'currency', ''), 'EUR')"
 
-func CustomerStatus(query *db.Query) *db.Query {
-	return query.SelectRaw(`(SELECT jsonb_build_object('id',s.id,'name_it',s.name_it,'name_en',s.name_en,'role',s.role,'color',s.color)
+func CustomerStatus(query *db.Query, configurator bool) *db.Query {
+	if configurator {
+		query = query.SelectRaw(`coalesce((SELECT CASE
+ WHEN m.state='awaiting_confirmation' AND m.expires_at<=CURRENT_TIMESTAMP THEN 'expired'
+ WHEN m.state='awaiting_confirmation' AND shop_orders.display_status_id=(SELECT id FROM shop_order_statuses WHERE role='completed') THEN ''
+ ELSE m.state END FROM order_mockups m
+ WHERE shop_orders.status='placed' AND m.order_id=shop_orders.id AND m.revision=shop_orders.commercial_revision AND m.state<>'none'
+ AND EXISTS(SELECT 1 FROM shop_checkout_settings WHERE id=1 AND mockup_enabled)), '') AS customer_proof`)
+	}
+	query = query.SelectRaw(`CASE
+ WHEN payment_status='refunded' THEN 'refunded'
+ WHEN EXISTS(SELECT 1 FROM shop_payment_attempts a JOIN shop_payment_refunds r ON r.attempt_id=a.id WHERE a.order_id=shop_orders.id AND r.state IN ('queued','pending','review')) THEN 'refunding'
+ WHEN payment_status='paid' THEN 'paid'
+ WHEN gross_cents=0 OR status='cancelled' THEN 'free'
+ WHEN snapshot->'payment'->>'kind'='cash_on_delivery' THEN CASE WHEN snapshot->'shipping'->>'kind'='pickup' THEN 'pickup' ELSE 'delivery' END
+ WHEN snapshot->'payment'->>'kind'='bank_transfer' THEN 'bank'
+ WHEN EXISTS(SELECT 1 FROM shop_payment_attempts a WHERE a.order_id=shop_orders.id AND (a.state IN ('processing','review','paid') OR a.cancel_requested_at IS NOT NULL)) THEN 'checking'
+ ELSE 'pending' END AS customer_payment`)
+
+	return query.SelectRaw(`(SELECT jsonb_build_object('id',s.id,'name_it',s.name_it,'name_en',s.name_en,'role',s.role,'production',s.production,'color',s.color)
 FROM shop_order_statuses s WHERE (s.id=shop_orders.display_status_id AND NOT s.hidden) OR
 (s.role='preparing' AND EXISTS (SELECT 1 FROM shop_order_statuses h WHERE h.id=shop_orders.display_status_id AND h.hidden))) AS display_status`).SelectRaw(OrderCurrency + " AS currency")
 }

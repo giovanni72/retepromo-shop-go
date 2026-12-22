@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
 	"app/support/cart"
 	"app/support/checkout"
 	"app/support/shoplocale"
@@ -39,7 +40,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Index(r *web.Request) *web.Response {
-	list, err := checkout.CustomerOrders(models.CurrentCustomer(r).ID).Paginate[checkout.OrderView](r, r.Page(20))
+	list, err := checkout.CustomerOrders(models.CurrentCustomer(r).ID, services.From(r).ConfiguratorViews() != nil).Paginate[checkout.OrderView](r, r.Page(20))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -48,7 +49,7 @@ func Index(r *web.Request) *web.Response {
 
 func Show(r *web.Request) *web.Response {
 	query := checkout.Orders.WhereEq("customer_id", models.CurrentCustomer(r).ID).Select("shop_orders.*")
-	order, err := checkout.CustomerStatus(checkout.OrderByReference(query, r.PathValue("order"))).First[checkout.OrderView](r)
+	order, err := checkout.CustomerStatus(checkout.OrderByReference(query, r.PathValue("order")), services.From(r).ConfiguratorViews() != nil).First[checkout.OrderView](r)
 	if err != nil {
 		return web.Fail(err)
 	}

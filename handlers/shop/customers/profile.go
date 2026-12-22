@@ -12,6 +12,7 @@ import (
 
 	"app/handlers/authforms"
 	"app/models"
+	"app/services"
 	"app/support/checkout"
 	"app/support/customerfields"
 	"app/support/customerrecords"
@@ -29,7 +30,7 @@ func Show(r *web.Request) *web.Response {
 	if value := profile["account_phone"]; value != "" {
 		phone = &value
 	}
-	orders, err := checkout.CustomerOrders(customer.ID).Limit(3).Get[checkout.OrderView](r)
+	orders, err := checkout.CustomerOrders(customer.ID, services.From(r).ConfiguratorViews() != nil).Limit(3).Get[checkout.OrderView](r)
 	if err != nil {
 		return web.Fail(err)
 	}

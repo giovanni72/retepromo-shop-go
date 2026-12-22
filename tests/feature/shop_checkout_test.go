@@ -149,7 +149,7 @@ func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
 		AssertProp("order.display_status.name_it", "Ordine in verifica").AssertProp("order.display_status.color", "#0369a1")
 	bank["bank_beneficiary"] = "Nuovo beneficiario"
 	admin.PutJSON(method, withMethodRevisions(t, admin, bank)).AssertRedirect(methods)
-	browser.Get(orderURL).AssertProp("order.snapshot.payment.bank.beneficiary", "Negozio Demo")
+	browser.Get(orderURL).AssertProp("order.snapshot.payment.bank.beneficiary", "Negozio Demo").AssertProp("order.customer_payment", "bank").AssertPropMissing("order.customer_proof")
 	browser.Get("/account/orders").AssertProp("orders.data.0.display_status.id", statusID)
 	browser.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 0})
 	browser.Get("/cart").AssertProp("quote.lines", []any{})

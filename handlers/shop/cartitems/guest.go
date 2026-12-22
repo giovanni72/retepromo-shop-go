@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
 	"app/support/cart"
 	"app/support/checkout"
 	"app/support/customerrecords"
@@ -69,7 +70,7 @@ func GuestReceipt(r *web.Request) *web.Response {
 		return web.Abort(404)
 	}
 	query := checkout.Orders.WhereEq("guest_token", token).Select("shop_orders.*")
-	order, err := checkout.CustomerStatus(checkout.OrderByReference(query, r.PathValue("order"))).First[checkout.OrderView](r)
+	order, err := checkout.CustomerStatus(checkout.OrderByReference(query, r.PathValue("order")), services.From(r).ConfiguratorViews() != nil).First[checkout.OrderView](r)
 	if err != nil {
 		return web.Fail(err)
 	}
