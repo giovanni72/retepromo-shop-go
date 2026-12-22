@@ -17,3 +17,11 @@ Le pagine sono lette una volta dalla 8000, senza credenziali, e riutilizzate per
 Usare `--concurrency 4 --batches 16 48 --idle 2` per la prova concorrente. Controlli su disponibilità, risposte, stabilità dei due worker e soglia di 500 MiB PSS ai punti di misura. Per pagine protette e combinazioni linguistiche usare i test applicativi con sessioni di prova.
 
 Audit dev.319 con quattro pagine IT/EN e 2 secondi di inattività. Su 3.072 rendering PSS da 134,62 a 395,08 MiB, heap finale 60,24 MiB, mediana ultimo blocco 3,828 ms. Verificati anche 64 rendering concorrenti e confronto doppio della stessa release. La scrittura atomica dei report evita campioni parziali.
+
+## Fase 28 — Coordinatore
+
+La build SSR standard produce `bootstrap/ssr/app.js` come coordinatore Node e `assets/renderer-main.js` come ingresso Inertia dei worker. Il comando systemd e il formato della release rimangono invariati. La build pilota del configuratore continua ad esportare direttamente il renderer. Solo i worker caricano Vue, servono le rotte HTTP e compilano le pagine. Il loro numero segue come prima le CPU disponibili.
+
+Il coordinatore riceve shutdown dal worker, gestisce SIGINT e SIGTERM e sostituisce i worker terminati accidentalmente. Al quarto guasto entro 30 secondi termina con errore per restituire il controllo al gestore del servizio. Il rollback seleziona la release firmata precedente completa di launcher e asset.
+
+Audit con 65 test Node, inclusi ripristino, spegnimento e arresto per errori ripetuti, tipi, lint e build SSR. Sulla VM la copia isolata ha avviato due worker, servito 144 rendering IT/EN e misurato 108,19 MiB PSS iniziali.
