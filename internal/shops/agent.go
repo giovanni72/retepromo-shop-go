@@ -430,11 +430,11 @@ func (r Remote) Call(ctx context.Context, q Command, input io.Reader, output io.
 }
 
 func (n *Network) ConfigureAgents(raw string) error {
-	if raw == "" {
+	if raw == "" && n.gateway == nil {
 		return nil
 	}
 	var aliases []string
-	if json.Unmarshal([]byte(raw), &aliases) != nil {
+	if raw != "" && json.Unmarshal([]byte(raw), &aliases) != nil {
 		return ErrNode
 	}
 	peers := make(map[string]Remote)
@@ -447,7 +447,7 @@ func (n *Network) ConfigureAgents(raw string) error {
 	return n.MonitorAgents(peers)
 }
 func (n *Network) MonitorAgents(peers map[string]Remote) error {
-	if n.peers != nil {
+	if n.profiles != nil {
 		return ErrNode
 	}
 	for id, p := range peers {
@@ -455,11 +455,13 @@ func (n *Network) MonitorAgents(peers map[string]Remote) error {
 			return ErrNode
 		}
 	}
-	n.peers = peers
-	if len(peers) > 0 {
+	if err := n.loadMembers(peers); err != nil {
+		return err
+	}
+	if len(n.profiles) > 0 {
 		n.tasks.Go(n.retryMoveCleanup)
 	}
-	for _, peer := range peers {
+	for _, peer := range n.profiles {
 		n.tasks.Go(func() {
 			ticker := time.NewTicker(30 * time.Second)
 			defer ticker.Stop()
@@ -480,6 +482,11 @@ func (n *Network) MonitorAgents(peers map[string]Remote) error {
 	return nil
 }
 func (n *Network) probe(ctx context.Context, peer Remote) error {
+	n.membership.RLock()
+	defer n.membership.RUnlock()
+	if _, ok := n.activePeers()[peer.Alias]; !ok {
+		return nil
+	}
 	r, e := peer.Call(ctx, Command{Action: "status"}, nil, nil)
 	if e != nil {
 		return e

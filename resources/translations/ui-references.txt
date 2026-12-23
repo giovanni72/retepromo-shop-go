@@ -2130,6 +2130,7 @@
     "resources/js/pages/Admin/Orders/Show.vue"
   ],
   "Confirm removal": [
+    "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/customer/AddressRemoval.vue"
   ],
   "Confirm that you want to place the order.": [

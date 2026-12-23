@@ -15,10 +15,10 @@ import (
 // same immutable shop ID. A lost reply can be retried after either side restarts.
 func (n *Network) eraseShopCopies(ctx context.Context, c *pgx.Conn, s Store) error {
 	var missing bool
-	if err := c.QueryRow(ctx, `SELECT EXISTS(SELECT FROM managed_nodes WHERE id<>'local' AND id<>ALL(coalesce($1::text[],'{}')))`, slices.Collect(maps.Keys(n.peers))).Scan(&missing); err != nil || missing {
+	if err := c.QueryRow(ctx, `SELECT EXISTS(SELECT FROM managed_nodes WHERE status<>'disabled' AND id<>'local' AND id<>ALL(coalesce($1::text[],'{}')))`, slices.Collect(maps.Keys(n.activePeers()))).Scan(&missing); err != nil || missing {
 		return ErrNode
 	}
-	for _, peer := range n.peers {
+	for _, peer := range n.activePeers() {
 		if _, err := peer.Call(ctx, Command{Action: "erase-copies", Domain: s.Domain, Reference: s.ID}, nil, nil); err != nil {
 			return err
 		}

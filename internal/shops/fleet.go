@@ -28,12 +28,13 @@ type Move struct {
 	Actor          int64  `json:"-"`
 }
 
-func (n *Network) FleetEnabled() bool { return n.gateway != nil && len(n.peers) > 0 }
+// Local placements still need the gateway after the last remote node leaves.
+func (n *Network) FleetEnabled() bool { return n.gateway != nil }
 func (n *Network) peer(id string) (Remote, error) {
 	if id == "local" {
 		return Remote{Socket: filepath.Join(n.root, "control.sock")}, nil
 	}
-	p, ok := n.peers[id]
+	p, ok := n.activePeers()[id]
 	if !ok {
 		return Remote{}, ErrNode
 	}
@@ -48,6 +49,8 @@ func (n *Network) Moves(ctx context.Context) ([]Move, error) {
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Move])
 }
 func (n *Network) SetNode(ctx context.Context, id, status string, cents int) error {
+	n.membership.RLock()
+	defer n.membership.RUnlock()
 	if _, e := n.peer(id); e != nil || cents < 0 || cents > 100000000 || status != "active" && status != "draining" {
 		return ErrNode
 	}
@@ -63,6 +66,8 @@ func (n *Network) SetNode(ctx context.Context, id, status string, cents int) err
 	return nil
 }
 func (n *Network) ScheduleMove(ctx context.Context, m Move) error {
+	n.membership.RLock()
+	defer n.membership.RUnlock()
 	if !n.FleetEnabled() || m.Actor < 1 {
 		return ErrNode
 	}
@@ -332,6 +337,8 @@ func (n *Network) Choose(ctx context.Context, domain, want string, modules []str
 }
 
 func (n *Network) Place(ctx context.Context, s Store, want string, assistance *Assistance, actor int64) (ProvisionResult, error) {
+	n.membership.RLock()
+	defer n.membership.RUnlock()
 	var result ProvisionResult
 	d, e := Domain(s.Domain)
 	if !n.FleetEnabled() || e != nil || n.reserved(d) {
@@ -356,7 +363,7 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 	if e = c.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('placement:'||$1,0))`, d).Scan(&locked); e != nil || !locked {
 		return result, ErrTaken
 	}
-	for _, remote := range append(slices.Collect(maps.Values(n.peers)), Remote{Socket: filepath.Join(n.root, "control.sock")}) {
+	for _, remote := range append(slices.Collect(maps.Values(n.activePeers())), Remote{Socket: filepath.Join(n.root, "control.sock")}) {
 		state, e := remote.Call(ctx, Command{Action: "state", Domain: d}, nil, nil)
 		if e != nil {
 			return result, ErrNode
@@ -455,7 +462,9 @@ func (n *Network) Place(ctx context.Context, s Store, want string, assistance *A
 }
 
 func (n *Network) NodeUpdate(ctx context.Context, id string, p *releaseagent.Proposal) (*releaseagent.Proposal, error) {
-	peer, ok := n.peers[id]
+	n.membership.RLock()
+	defer n.membership.RUnlock()
+	peer, ok := n.activePeers()[id]
 	if !ok || p != nil && !p.Valid() {
 		return nil, ErrNode
 	}

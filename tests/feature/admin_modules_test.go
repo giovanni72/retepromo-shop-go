@@ -20,7 +20,9 @@ import (
 	"app/database/factories"
 	"app/internal/releaseagent"
 	"app/internal/shopmodules"
+	"app/internal/shops"
 	"app/models"
+	"app/services"
 	"app/tests"
 )
 
@@ -50,6 +52,8 @@ func TestAdminModuleInventoryRequiresOperationsAccess(t *testing.T) {
 	catalog := client.NewBrowser().ActingAs(&operator)
 	catalog.Get(path).AssertForbidden()
 	catalog.Get("/admin/shops").AssertForbidden()
+	catalog.PostJSON("/admin/shops/nodes", nil).AssertForbidden()
+	catalog.DeleteJSON("/admin/shops/nodes", nil).AssertForbidden()
 	for _, url := range []string{"/admin/plans", "/admin/plans/history", "/admin/shops/contract-history", "/admin/shops/resources"} {
 		client.Get(url).AssertRedirect("/admin/login")
 		catalog.Get(url).AssertForbidden()
@@ -267,4 +271,14 @@ func TestAdminModuleChangesAndRetriesRequireOwnerAndCurrentPassword(t *testing.T
 	if retries.Load() != 3 {
 		t.Fatal("il supervisore deve ricevere il nuovo tentativo dopo la chiusura del rimborso")
 	}
+}
+
+func TestNodeMembershipRequiresOwnerPassword(t *testing.T) {
+	client := tests.NewAdmin(t)
+	owner := client.Create(factories.User.State(factories.Admin))
+	admin := client.ActingAs(&owner)
+	services.From(admin.Context()).Network = &shops.Network{}
+	payload := map[string]any{"id": "second", "name": "Nodo", "password": "errata"}
+	admin.PostJSON("/admin/shops/nodes", payload).AssertUnprocessable().AssertJSONPath("errors.password.0", "Password non corretta.")
+	admin.DeleteJSON("/admin/shops/nodes", payload).AssertUnprocessable().AssertJSONPath("errors.password.0", "Password non corretta.")
 }

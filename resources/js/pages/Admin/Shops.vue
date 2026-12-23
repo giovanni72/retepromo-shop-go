@@ -41,6 +41,7 @@ import { jsonRequest } from '../../types/requests';
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
+    nodeCandidates: Record<string, string>;
     nodes: NodeInfo[];
     moves: Move[];
     fleet: boolean;
@@ -995,6 +996,8 @@ async function submit() {
                     <div v-show="view === 'infrastruttura'" class="p-4">
                         <NetworkNodes
                             ref="infrastructure"
+                            :candidates="nodeCandidates"
+                            @membership="show('infrastruttura')"
                             :nodes="nodes ?? []"
                             :moves="moves ?? []"
                             :fleet="fleet"

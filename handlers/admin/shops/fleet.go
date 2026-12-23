@@ -216,3 +216,36 @@ func (RemoteOperations) Store(r *web.Request) *web.Response {
 	}
 	return web.JSON(result).WithHeader("Cache-Control", "no-store")
 }
+
+func (Nodes) Store(r *web.Request) *web.Response   { return changeNode(r, true) }
+func (Nodes) Destroy(r *web.Request) *web.Response { return changeNode(r, false) }
+
+func changeNode(r *web.Request, add bool) *web.Response {
+	input, err := r.Bind[struct {
+		ID, Name, Password string
+		Cents              int
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	user := models.CurrentUser(r)
+	if err = adminaccess.ConfirmOwner(r, user, input.Password); err != nil {
+		return web.Fail(err)
+	}
+	n := services.From(r).Network
+	if n == nil {
+		return web.Abort(404)
+	}
+	event := "Rimozione nodo"
+	if add {
+		event = "Registrazione nodo"
+		err = n.RegisterNode(r, input.ID, input.Name, input.Cents)
+	} else {
+		err = n.RemoveNode(r, input.ID)
+	}
+	if err != nil {
+		return web.Invalid("id", lang.Get(r, "Check the node profile, agent version, routing, stores and pending transfers."))
+	}
+	n.Record(input.ID, user.ID, event, "")
+	return web.JSON(true)
+}

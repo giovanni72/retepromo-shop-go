@@ -157,16 +157,13 @@ func (n *Network) ConfigureGateway(path, reload, addresses string) error {
 		return nil
 	}
 	g := &Gateway{Path: path, Reload: reload}
-	if !filepath.IsAbs(path) || !filepath.IsAbs(reload) || json.Unmarshal([]byte(addresses), &g.Addresses) != nil || len(g.Addresses) < 2 {
+	if !filepath.IsAbs(path) || !filepath.IsAbs(reload) || json.Unmarshal([]byte(addresses), &g.Addresses) != nil || (len(g.Addresses) < 2 && g.Addresses["local"] == "") {
 		return errRoute
 	}
 	seen := map[netip.AddrPort]bool{}
 	for name, value := range g.Addresses {
 		addr, e := netip.ParseAddrPort(value)
 		if e != nil || !nodeAlias.MatchString(name) || addr.String() != value || !addr.Addr().IsPrivate() || addr.Addr().Zone() != "" || addr.Addr().Is4In6() || addr.Port() == 0 || seen[addr] {
-			return errRoute
-		}
-		if name != "local" && n.peers[name].Alias == "" {
 			return errRoute
 		}
 		seen[addr] = true

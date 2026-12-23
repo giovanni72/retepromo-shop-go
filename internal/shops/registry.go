@@ -158,7 +158,7 @@ type Node struct {
 }
 
 func (n *Network) Nodes(ctx context.Context) ([]Node, error) {
-	rows, err := n.registry.Query(ctx, `SELECT n.backups,n.alerts,n.resources,(n.id='local' OR coalesce(n.last_seen>now()-interval '90 seconds',false)),n.free_mib,n.domains,n.id,n.name,n.status,n.monthly_cents,CASE WHEN n.id='local' THEN count(s.id) ELSE cardinality(n.domains) END,n.max_shops,n.db_budget,n.release FROM public.managed_nodes n LEFT JOIN public.managed_shops s ON s.node_id=n.id GROUP BY n.id ORDER BY n.id`)
+	rows, err := n.registry.Query(ctx, `SELECT n.backups,n.alerts,n.resources,(n.id='local' OR coalesce(n.last_seen>now()-interval '90 seconds',false)),n.free_mib,n.domains,n.id,n.name,n.status,n.monthly_cents,CASE WHEN n.id='local' THEN count(s.id) ELSE cardinality(n.domains) END,n.max_shops,n.db_budget,n.release FROM public.managed_nodes n LEFT JOIN public.managed_shops s ON s.node_id=n.id WHERE n.status<>'disabled' GROUP BY n.id ORDER BY n.id`)
 	if err != nil {
 		return nil, err
 	}

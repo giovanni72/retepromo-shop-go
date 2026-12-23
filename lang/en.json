@@ -123,6 +123,7 @@
     "Check the filters.": "Check the filters.",
     "Check the key, parameters and lines of entry %q.": "Check the key, parameters and lines of entry %q.",
     "Check the local brand. The name is ambiguous or the address is already in use.": "Check the local brand. The name is ambiguous or the address is already in use.",
+    "Check the node profile, agent version, routing, stores and pending transfers.": "Check the node profile, agent version, routing, stores and pending transfers.",
     "Check the notification name and subject.": "Check the notification name and subject.",
     "Check the options and price settings.": "Check the options and price settings.",
     "Check the previously detected refund before requesting another one.": "Check the previously detected refund before requesting another one.",

@@ -84,10 +84,10 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 		}
 		defer closeAgent()
 	}
-	if err = network.ConfigureAgents(env.String("SHOPS_NODE_ALIASES")); err != nil {
+	if err = network.ConfigureGateway(env.String("SHOPS_GATEWAY_MAP"), env.String("SHOPS_GATEWAY_RELOAD"), env.String("SHOPS_GATEWAY_ADDRESSES")); err != nil {
 		return err
 	}
-	if err = network.ConfigureGateway(env.String("SHOPS_GATEWAY_MAP"), env.String("SHOPS_GATEWAY_RELOAD"), env.String("SHOPS_GATEWAY_ADDRESSES")); err != nil {
+	if err = network.ConfigureAgents(env.String("SHOPS_NODE_ALIASES")); err != nil {
 		return err
 	}
 	network.CoordinatePayments()

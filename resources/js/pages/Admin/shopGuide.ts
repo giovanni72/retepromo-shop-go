@@ -195,10 +195,10 @@ export const chapters: Chapter[] = [
                     'Sul nuovo VPS imposta SHOPS_NODE_AGENT=true e installa shop-node dalla stessa versione dei sorgenti. Verifica che il servizio crei control.sock nella directory privata SHOPS_ROOT.',
                     'Crea una chiave dedicata sul coordinatore. Sul VPS anteponi alla chiave pubblica in authorized_keys la restrizione di comando dell’esempio. Adatta i due percorsi. Limita l’accesso al pannello tecnico remoto.',
                     'Sul coordinatore verifica l’impronta host per un canale indipendente. Configura l’alias SSH vps-02 per l’utente del servizio con IdentityFile dedicato, IdentitiesOnly yes e multiplexing disabilitato.',
-                    'Aggiungi l’alias a SHOPS_NODE_ALIASES conservando gli altri nodi. Configura il gateway sul coordinatore, riavvia i servizi interessati e verifica la prima sonda in Tutti i nodi.',
+                    'Aggiungi il profilo a SHOPS_GATEWAY_ADDRESSES e riavvia il coordinatore. In Tutti i nodi scegli Aggiungi nodo, seleziona il profilo, inserisci nome e canone in centesimi e conferma con la password del proprietario. SHOPS_NODE_ALIASES registra automaticamente i nodi esistenti. Per rimuovere un nodo, trasferisci i negozi, attendi la pulizia delle copie e seleziona Rimuovi nodo prima di spegnere la VPS.',
                 ],
                 example:
-                    'go build -o /srv/retepromo/bin/shop-node ./cmd/shop-node\n\n# Prefisso della chiave pubblica sul VPS\nrestrict,command="/srv/retepromo/bin/shop-node /srv/retepromo/shops/control.sock"\n\n# Solo sul coordinatore\nSHOPS_NODE_ALIASES=\'["vps-02"]\'',
+                    'go build -o /srv/retepromo/bin/shop-node ./cmd/shop-node\n\n# Prefisso della chiave pubblica sul VPS\nrestrict,command="/srv/retepromo/bin/shop-node /srv/retepromo/shops/control.sock"',
                 note: 'La chiave consente di gestire tutti i negozi del nodo. Mantieni la chiave privata sul coordinatore.',
             },
             {

@@ -258,13 +258,36 @@ chiave equivale alla gestione di tutti i negozi del nodo. Rimuoverla revoca le
 nuove connessioni. Verifica prima l'identità host per un canale indipendente.
 
 Sul centrale configura un alias SSH per VPS con utente e identità dedicati,
-IdentitiesOnly yes, senza multiplexing. Imposta ad esempio
-`SHOPS_NODE_ALIASES='["vps-02","vps-03"]'`. La sonda legge tramite SSH ogni
+IdentitiesOnly yes, senza multiplexing. Per la registrazione automatica
+resta disponibile `SHOPS_NODE_ALIASES='["vps-02","vps-03"]'`. Per gestire
+l'ingresso dal pannello lascia il nuovo alias fuori da questa lista.
+La sonda dei nodi registrati legge tramite SSH ogni
 30 secondi release, spazio libero, limiti e domini. Dopo 90 secondi senza
 risposta il dato è scaduto. Il nodo prosegue autonomamente. Disabilita gli
 accessi pubblici al pannello del registro tecnico remoto. Il socket accetta
 solo comandi applicativi. I trasferimenti passano in streaming con ticket
 riservato. Il test locale usa lo stesso protocollo attraverso socket Unix.
+
+## Aggiunta e rimozione dal centrale
+
+1. Prepara l'agente e il profilo SSH dedicato. Inserisci l'alias e il relativo
+   indirizzo privato in `SHOPS_GATEWAY_ADDRESSES`, conservando `local` e gli
+   altri profili. Configura il gateway come indicato sotto e riavvia il
+   coordinatore quando modifichi l'ambiente. Usa un alias distinto per ogni VPS.
+2. In **Negozi → Tutti i nodi → Aggiungi nodo** scegli il profilo, indica nome
+   e canone mensile in centesimi e conferma con la password del proprietario.
+   Il centrale verifica l'agente via SSH, la release, l'inventario vuoto e
+   l'assenza di assegnazioni nella mappa e nel registro. La verifica TLS per
+   il dominio avviene al momento dell'assegnazione del negozio.
+3. Per dismettere una VPS imposta lo stato di svuotamento, sposta i negozi e
+   attendi la fine dei trasferimenti e della pulizia delle copie. Verifica
+   gli archivi da conservare prima di scollegare il nodo. Mantieni l'agente
+   raggiungibile e sulla stessa release fino alla conferma di **Rimuovi nodo**.
+4. La rimozione persiste nel registro con stato `disabled`, anche per gli
+   alias automatici. Ferma le sonde SSH e lascia intatti storico, archivi,
+   credenziali e VPS. Il nodo locale resta protetto e continua a usare il
+   gateway. Puoi registrare di nuovo il profilo dal pannello. Per dismetterlo
+   definitivamente revoca la chiave e togli il profilo dalla configurazione.
 
 ## Gateway condiviso
 

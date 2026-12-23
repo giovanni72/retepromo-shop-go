@@ -223,7 +223,7 @@ func (n *Network) executePayment(ctx context.Context, j *paymentJob) error {
 // The central node serializes local and remote commits. An uncertain RPC
 // outcome is rechecked against the recipient's registry on the next request.
 func (n *Network) CoordinatePayments() {
-	if n.gateway == nil || len(n.peers) == 0 {
+	if n.gateway == nil || len(n.profiles) == 0 {
 		return
 	}
 	n.tasks.Go(func() {
@@ -240,6 +240,9 @@ func (n *Network) CoordinatePayments() {
 	})
 }
 func (n *Network) coordinatePayment(peer Remote, c PaymentClaim) {
+	if _, ok := n.activePeers()[peer.Alias]; !ok {
+		return
+	}
 	n.paymentMu.Lock()
 	defer n.paymentMu.Unlock()
 	ctx, cancel := context.WithTimeout(n.life, 100*time.Second)
@@ -261,7 +264,7 @@ func (n *Network) availableAcrossNodes(ctx context.Context, d, target, provider,
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	for id, p := range n.peers {
+	for id, p := range n.activePeers() {
 		if id == target {
 			continue
 		}

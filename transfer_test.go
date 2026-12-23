@@ -110,12 +110,6 @@ func TestTransferNodes(t *testing.T) {
 	}
 	t.Log("avvio autonomo, inventario locale e readiness verificati prima di aprire il secondo nodo")
 	b = start("TARGET")
-	const op = "transfer-test-001"
-	check(os.WriteFile(filepath.Join(roots[0], s.ID, "media", "fixture"), []byte("test"), 0600))
-	check(a.Local().Hold(ctx, s.Domain, s.Reference, op, 1))
-	if nodes, e := a.Nodes(ctx); e != nil || len(nodes) != 1 || !nodes[0].Online {
-		t.Fatal("nodo locale", e)
-	}
 	closeB, e := b.Local().ListenAgent(ctx)
 	check(e)
 	defer func() {
@@ -124,6 +118,77 @@ func TestTransferNodes(t *testing.T) {
 		}
 	}()
 	target := shops.Remote{Socket: filepath.Join(roots[1], "control.sock")}
+	dropCreateReply := transferSSH(t, target.Socket)
+	gatewayPath := filepath.Join(t.TempDir(), "nodes.conf")
+	const emptyMap = "map $ssl_preread_server_name $retepromo_node {\n    default \"\";\n}\nserver {\n}\n"
+	check(os.WriteFile(gatewayPath, []byte(emptyMap), 0600))
+	configure := func(aliases string) {
+		check(a.ConfigureGateway(gatewayPath, "/usr/bin/true", `{"local":"10.1.1.1:8443","second":"10.1.1.2:8443"}`))
+		check(a.ConfigureAgents(aliases))
+	}
+	restartCoordinator := func() {
+		closeA()
+		closeA = nil
+		a.Close()
+		a, e = shops.New(ctx, configs[0], load.open)
+		check(e)
+		closeA, e = a.Local().ListenAgent(ctx)
+		check(e)
+	}
+	configure("")
+	if !a.FleetEnabled() || len(a.NodeCandidates()) != 1 || a.RemoveNode(ctx, "local") == nil || a.RegisterNode(ctx, "unknown", "Test", 0) == nil || a.RegisterNode(ctx, "second", "Test", -1) == nil {
+		t.Fatal("profili non validi")
+	}
+	check(a.RegisterNode(ctx, "second", "Secondo", 1200))
+	restartCoordinator()
+	configure("")
+	if len(a.NodeCandidates()) != 0 {
+		t.Fatal("registrazione persa al riavvio")
+	}
+	if nodes, err := a.Nodes(ctx); err != nil || len(nodes) != 2 || nodes[1].Name != "Secondo" || nodes[1].MonthlyCents != 1200 || !a.FleetEnabled() || a.RegisterNode(ctx, "second", "Duplicato", 0) == nil {
+		t.Fatal("registrazione nodo", err)
+	}
+	check(os.WriteFile(gatewayPath, []byte(strings.Replace(emptyMap, "    default", "    busy.test 10.1.1.2:8443;\n    default", 1)), 0600))
+	if a.RemoveNode(ctx, "second") == nil {
+		t.Fatal("nodo con routing attivo rimosso")
+	}
+	check(os.WriteFile(gatewayPath, []byte(emptyMap), 0600))
+	membershipDB, err := pgx.Connect(ctx, os.Getenv("NETWORK_SOURCE_URL"))
+	check(err)
+	_, err = membershipDB.Exec(ctx, "INSERT INTO managed_transfers(id,domain,source,target,actor,step,paused) VALUES('membership','busy.test','local','second',1,'check',true)")
+	check(err)
+	if a.RemoveNode(ctx, "second") == nil {
+		t.Fatal("trasferimento sospeso ignorato")
+	}
+	_, err = membershipDB.Exec(ctx, "UPDATE managed_transfers SET step='done',paused=false,cleanup_at=now()+interval '1 hour' WHERE id='membership'")
+	check(err)
+	if a.RemoveNode(ctx, "second") == nil {
+		t.Fatal("pulizia pendente ignorata")
+	}
+	_, err = membershipDB.Exec(ctx, "DELETE FROM managed_transfers WHERE id='membership'")
+	check(err)
+	_, err = membershipDB.Exec(ctx, "INSERT INTO managed_placements(domain,node_id) VALUES('busy.test','second')")
+	check(err)
+	if a.RemoveNode(ctx, "second") == nil {
+		t.Fatal("assegnazione ignorata")
+	}
+	_, err = membershipDB.Exec(ctx, "DELETE FROM managed_placements WHERE domain='busy.test'")
+	check(err)
+	check(membershipDB.Close(ctx))
+	check(a.RemoveNode(ctx, "second"))
+	restartCoordinator()
+	configure(`["second"]`)
+	if !a.FleetEnabled() || len(a.NodeCandidates()) != 1 {
+		t.Fatal("nodo ricreato al riavvio")
+	}
+	t.Log("registrazione SSH, protezioni, rimozione e persistenza al riavvio verificate")
+	const op = "transfer-test-001"
+	check(os.WriteFile(filepath.Join(roots[0], s.ID, "media", "fixture"), []byte("test"), 0600))
+	check(a.Local().Hold(ctx, s.Domain, s.Reference, op, 1))
+	if nodes, e := a.Nodes(ctx); e != nil || len(nodes) != 1 || !nodes[0].Online {
+		t.Fatal("nodo locale", e)
+	}
+	check(a.RegisterNode(ctx, "second", "second", 0))
 	var data bytes.Buffer
 	res, e := source.Call(ctx, shops.Command{Action: "export", Domain: s.Domain, Operation: op}, nil, &data)
 	check(e)
@@ -164,9 +229,10 @@ func TestTransferNodes(t *testing.T) {
 		t.Fatal("media")
 	}
 
-	dropCreateReply := transferSSH(t, target.Socket)
+	if a.RemoveNode(ctx, "second") == nil {
+		t.Fatal("nodo occupato rimosso")
+	}
 	target = shops.Remote{Alias: "second"}
-	check(a.MonitorAgents(map[string]shops.Remote{"second": target}))
 	router := &testRouter{}
 	a.UseRouter(router)
 	until := time.Now().Add(10 * time.Second)

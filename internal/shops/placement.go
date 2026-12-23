@@ -54,6 +54,8 @@ func (n LocalNode) placementState(ctx context.Context, q Command) (Reply, error)
 }
 
 func (n *Network) ReconcilePlacement(ctx context.Context, domain string, actor int64) error {
+	n.membership.RLock()
+	defer n.membership.RUnlock()
 	d, err := Domain(domain)
 	if !n.FleetEnabled() || err != nil || d != domain || actor < 1 {
 		return ErrDomain
@@ -91,7 +93,7 @@ func (n *Network) reconcilePlacement(ctx context.Context, c *pgx.Conn, d string)
 		}
 		id = "local"
 		var missing bool
-		if err := c.QueryRow(ctx, "SELECT EXISTS(SELECT FROM managed_nodes WHERE id<>'local' AND NOT (id=ANY($1::text[])))", slices.Collect(maps.Keys(n.peers))).Scan(&missing); err != nil || missing {
+		if err := c.QueryRow(ctx, "SELECT EXISTS(SELECT FROM managed_nodes WHERE status<>'disabled' AND id<>'local' AND NOT (id=ANY($1::text[])))", slices.Collect(maps.Keys(n.activePeers()))).Scan(&missing); err != nil || missing {
 			return ErrNode
 		}
 	}
@@ -99,7 +101,7 @@ func (n *Network) reconcilePlacement(ctx context.Context, c *pgx.Conn, d string)
 		return ErrNode
 	}
 	var found, active bool
-	for _, key := range append(slices.Collect(maps.Keys(n.peers)), "local") {
+	for _, key := range append(slices.Collect(maps.Keys(n.activePeers())), "local") {
 		peer, err := n.peer(key)
 		if err != nil {
 			return err

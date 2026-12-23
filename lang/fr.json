@@ -123,6 +123,7 @@
     "Check the filters.": "Vérifiez les filtres.",
     "Check the key, parameters and lines of entry %q.": "Vérifiez la clé, les paramètres et les lignes de l’entrée %q.",
     "Check the local brand. The name is ambiguous or the address is already in use.": "Vérifiez la marque locale. Le nom est ambigu ou l’adresse est déjà utilisée.",
+    "Check the node profile, agent version, routing, stores and pending transfers.": "Vérifiez le profil du nœud, la version de l’agent, le routage, les boutiques et les transferts en attente.",
     "Check the notification name and subject.": "Vérifiez le nom et l’objet de la notification.",
     "Check the options and price settings.": "Vérifiez les options et les paramètres de prix.",
     "Check the previously detected refund before requesting another one.": "Vérifiez le remboursement déjà détecté avant d’en demander un autre.",

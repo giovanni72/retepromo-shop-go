@@ -51,3 +51,13 @@ func TestGatewaySwitch(t *testing.T) {
 		}
 	}
 }
+
+func TestGatewayAfterLastRemoteProfileRemoval(t *testing.T) {
+	var n Network
+	if err := n.ConfigureGateway("/srv/nodes.conf", "/srv/reload", `{"local":"10.1.1.1:443"}`); err != nil {
+		t.Fatal(err)
+	}
+	if !n.FleetEnabled() || !n.gateway.Has("local") || len(n.NodeCandidates()) != 0 {
+		t.Fatal("gateway locale non disponibile")
+	}
+}

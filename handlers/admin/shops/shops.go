@@ -168,11 +168,12 @@ func Index(r *web.Request) *web.Response {
 		"stripeAvailable": svc.Network.StripeAvailable(),
 		"paypalAvailable": svc.Network.PayPalAvailable(),
 		"moves":           moves, "fleet": svc.Network.FleetEnabled(),
-		"nodes":     nodes,
-		"stores":    svc.Network.CommercialPanel(r),
-		"available": svc.AvailableModules(r),
-		"labels":    shopmodules.ShopLabels(),
-		"release":   build.DisplayVersion(), "target": len(migrations.All),
+		"nodeCandidates": svc.Network.NodeCandidates(),
+		"nodes":          nodes,
+		"stores":         svc.Network.CommercialPanel(r),
+		"available":      svc.AvailableModules(r),
+		"labels":         shopmodules.ShopLabels(),
+		"release":        build.DisplayVersion(), "target": len(migrations.All),
 		"creations": creations, "centralReady": planErr == nil && plan.Next == "",
 	})
 }

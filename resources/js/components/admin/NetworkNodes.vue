@@ -52,7 +52,10 @@ export type Move = {
     estimateMiB: number;
     archiveBytes: number;
 };
+const emit = defineEmits<{ membership: [] }>();
+const nodeName = ref('');
 const props = defineProps<{
+    candidates: Record<string, string>;
     nodes: NodeInfo[];
     moves: Move[];
     fleet: boolean;
@@ -65,7 +68,7 @@ const shownMoves = computed(() =>
 );
 const approval = ref<{ version: string; sequence: number; digest: string }>();
 const notice = ref('');
-const action = ref<'update' | 'node' | 'move' | 'resume' | 'cancel' | 'placement'>();
+const action = ref<'add' | 'remove' | 'update' | 'node' | 'move' | 'resume' | 'cancel' | 'placement'>();
 const draft = ref({ source: '', target: '', domain: '', id: '', status: 'active', cents: 0 });
 const password = ref(''),
     error = ref(''),
@@ -214,7 +217,7 @@ function refresh(metricsOnly = false) {
     refreshing.value = true;
     const submitted = pending.value;
     router.reload({
-        only: metricsOnly ? ['nodes'] : ['nodes', 'moves', 'stores'],
+        only: metricsOnly ? ['nodes'] : ['nodes', 'moves', 'stores', 'fleet', 'nodeCandidates'],
         onSuccess: () => {
             if (submitted) pending.value = false;
         },
@@ -228,7 +231,22 @@ async function submit() {
     error.value = '';
     const d = draft.value;
     try {
-        if (action.value === 'placement') {
+        if (action.value === 'add' || action.value === 'remove') {
+            const add = action.value === 'add';
+            await jsonRequest('/admin/shops/nodes', add ? 'post' : 'delete', {
+                id: d.source,
+                name: nodeName.value,
+                cents: d.cents,
+                password: password.value,
+            });
+            notice.value =
+                d.source + ' · ' + (add ? tr('Nodo aggiunto', 'Node added') : tr('Nodo rimosso', 'Node removed'));
+            logLine('ok', notice.value);
+            action.value = undefined;
+            emit('membership');
+            refresh();
+            return;
+        } else if (action.value === 'placement') {
             await jsonRequest('/admin/shops/placement-checks', 'post', {
                 domain: d.domain,
                 password: password.value,
@@ -300,6 +318,19 @@ async function submit() {
     <Card :title="tr('Nodes and transfers')" icon="layers" class="text-sm">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p>{{ nodes.length }} {{ tr('nodes · Registered fees') }} {{ euro(total) }}{{ tr('/month') }}</p>
+            <Button
+                size="sm"
+                :disabled="saving || !!action"
+                @click="
+                    action = 'add';
+                    draft.source = '';
+                    draft.cents = 0;
+                    nodeName = '';
+                    password = '';
+                    error = '';
+                "
+                >{{ tr('Aggiungi nodo', 'Add node') }}</Button
+            >
             <span v-if="tracking" role="status">{{ tr('Automatic update every 2 seconds') }}</span>
             <Button
                 v-if="fleet"
@@ -353,6 +384,17 @@ async function submit() {
                 <span>{{ tr('Budget PostgreSQL', 'PostgreSQL budget') }} {{ node.budget || 'disattivato' }}</span>
                 <span>{{ node.release }}</span><span>{{ euro(node.monthlyCents) }}{{ tr('/month') }}</span>
                 <div v-if="fleet" class="flex flex-wrap gap-2 lg:ml-auto">
+                    <Button
+                        v-if="node.id !== 'local'"
+                        size="sm"
+                        variant="secondary"
+                        :disabled="saving || !!node.shops || !node.online"
+                        @click="
+                            edit(node);
+                            action = 'remove';
+                        "
+                        >{{ tr('Rimuovi nodo', 'Remove node') }}</Button
+                    >
                     <Button size="sm" variant="secondary" :disabled="saving" @click="edit(node)">{{
                         tr('Settings')
                     }}</Button
@@ -493,7 +535,11 @@ async function submit() {
             >
         </div>
         <form v-if="action" ref="editor" class="grid gap-3 rounded-lg bg-zinc-50 p-4" @submit.prevent="submit">
-            <strong>{{
+            <strong v-if="action === 'add'">{{ tr('Aggiungi nodo', 'Add node') }}</strong>
+            <strong v-else-if="action === 'remove'"
+                >{{ tr('Rimuovi dalla rete', 'Remove from network') }} · {{ draft.source }}</strong
+            >
+            <strong v-else>{{
                 action === 'update'
                     ? (approval
                           ? tr('Approva', 'Approve') + ' ' + approval.version + ' su '
@@ -506,7 +552,58 @@ async function submit() {
                           ? tr('Annulla il trasferimento di', 'Cancel transfer of') + ' ' + draft.domain
                           : (action === 'resume' ? tr('Resume transfer ') : tr('Transfers ')) + draft.domain
             }}</strong>
-            <p v-if="action === 'update'" class="break-all">{{ approval?.digest }}</p>
+            <p v-if="action === 'remove'">
+                {{
+                    tr(
+                        'Il nodo deve essere vuoto e senza trasferimenti o domini assegnati. La VPS e lo storico resteranno intatti.',
+                        'The node must be empty with no transfers or assigned domains. The VPS and history will be preserved.',
+                    )
+                }}
+            </p>
+            <template v-else-if="action === 'add'">
+                <p v-if="!Object.keys(candidates).length">
+                    {{
+                        tr(
+                            'Nessun profilo disponibile. Configura SSH e SHOPS_GATEWAY_ADDRESSES sul coordinatore e riavvialo. Vedi la guida Nuovi VPS e nodi.',
+                            'No profiles available. Configure SSH and SHOPS_GATEWAY_ADDRESSES on the coordinator and restart it. See the VPS guide.',
+                        )
+                    }}
+                </p>
+                <template v-else>
+                    <p>
+                        {{
+                            tr(
+                                'Alla conferma il centrale verifica via SSH che il nodo sia vuoto e abbia la stessa release.',
+                                'On confirmation the coordinator checks via SSH that the node is empty and runs the same release.',
+                            )
+                        }}
+                    </p>
+                    <label
+                        >{{ tr('Profilo SSH e indirizzo privato', 'SSH profile and private address')
+                        }}<select class="form-field" v-model="draft.source" required>
+                            <option value="">{{ tr('Choose a VPS') }}</option>
+                            <option v-for="(addr, id) in candidates" :key="id" :value="id">
+                                {{ id }} · {{ addr }}
+                            </option>
+                        </select></label
+                    >
+                    <label
+                        >{{ tr('Nome nodo', 'Node name')
+                        }}<input class="form-field" v-model.trim="nodeName" required maxlength="80"
+                    /></label>
+                    <label
+                        >{{ tr('Monthly fee in cents')
+                        }}<input
+                            class="form-field"
+                            v-model.number="draft.cents"
+                            type="number"
+                            min="0"
+                            max="100000000"
+                            required
+                    /></label>
+                </template>
+            </template>
+            <p v-else-if="action === 'update'" class="break-all">{{ approval?.digest }}</p>
             <template v-else-if="action === 'placement'"
                 ><label
                     >{{ tr('Store domain')
@@ -573,25 +670,34 @@ async function submit() {
                     </select></label
                 >
             </template>
-            <label
+            <label v-if="action !== 'add' || Object.keys(candidates).length"
                 >{{ tr("Owner's password")
                 }}<input v-model="password" class="form-field" type="password" autocomplete="current-password" required
             /></label>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <div class="flex gap-2">
-                <button type="submit" class="rounded bg-mare-800 px-3 py-2 text-white" :disabled="saving || refreshing">
+                <button
+                    v-if="action !== 'add' || Object.keys(candidates).length"
+                    type="submit"
+                    class="rounded bg-mare-800 px-3 py-2 text-white"
+                    :disabled="saving || refreshing"
+                >
                     {{
-                        action === 'update'
-                            ? approval
-                                ? tr('Approval update')
-                                : tr('Check')
-                            : action === 'node'
-                              ? tr('Save')
-                              : action === 'placement'
-                                ? tr('Verification and correction')
-                                : action === 'cancel'
-                                  ? tr('Cancellation Confirmation')
-                                  : tr('Transfer confirmation')
+                        action === 'add'
+                            ? tr('Verifica e aggiungi', 'Verify and add')
+                            : action === 'remove'
+                              ? tr('Conferma rimozione', 'Confirm removal')
+                              : action === 'update'
+                                ? approval
+                                    ? tr('Approval update')
+                                    : tr('Check')
+                                : action === 'node'
+                                  ? tr('Save')
+                                  : action === 'placement'
+                                    ? tr('Verification and correction')
+                                    : action === 'cancel'
+                                      ? tr('Cancellation Confirmation')
+                                      : tr('Transfer confirmation')
                     }}</button
                 ><Button
                     variant="secondary"

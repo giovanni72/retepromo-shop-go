@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -141,7 +142,9 @@ type Network struct {
 	cpu                 cpuMonitor
 	UpdateNode          func(context.Context, *releaseagent.Proposal) (*releaseagent.Proposal, error)
 	gateway             DomainRouter
-	peers               map[string]Remote
+	profiles            map[string]Remote
+	members             atomic.Pointer[map[string]Remote]
+	membership          sync.RWMutex
 	life                context.Context
 	cancel              context.CancelFunc
 	lost                chan struct{}

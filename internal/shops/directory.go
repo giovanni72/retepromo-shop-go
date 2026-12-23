@@ -90,7 +90,7 @@ func (n *Network) listings(ctx context.Context, stores []Store) []Listing {
 
 // Directory uses the assigned node even while both agents report the same domain.
 func (n *Network) Directory(ctx context.Context) ([]Listing, error) {
-	rows, err := n.registry.Query(ctx, `SELECT id,inventory,last_seen>now()-interval '90 seconds' IS TRUE FROM public.managed_nodes WHERE id<>'local'`)
+	rows, err := n.registry.Query(ctx, `SELECT id,inventory,last_seen>now()-interval '90 seconds' IS TRUE FROM public.managed_nodes WHERE status<>'disabled' AND id<>'local'`)
 	if err != nil {
 		return nil, err
 	}
