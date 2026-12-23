@@ -35,7 +35,7 @@ func UpdateCoupon(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var rejected error
-	err = db.Transaction(r, func(ctx context.Context) error {
+	err = cart.Edit(r, func(ctx context.Context, change func(cart.Cart) error) error {
 		current, err := currentOwner.Find(ctx, true)
 		if err != nil {
 			return err
@@ -82,7 +82,7 @@ func UpdateCoupon(r *web.Request) *web.Response {
 		if _, err := cart.Carts.WhereEq("id", current.ID).Update(ctx, db.Values{"coupon_id": couponID, "coupon_code": code}); err != nil {
 			return err
 		}
-		return current.Change(ctx)
+		return change(current)
 	})
 	if err != nil {
 		return web.Fail(err)

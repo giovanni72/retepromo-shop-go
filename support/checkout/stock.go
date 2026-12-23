@@ -154,6 +154,9 @@ func writeStockMovements(ctx context.Context, orderID int64, movements []StockMo
 	if len(movements) == 0 {
 		return nil
 	}
+	if !db.From(ctx).InTransaction() {
+		return errors.New("stock movements require an order transaction")
+	}
 	operationlog.Observe(ctx, "stock.movements", orderID)
 	now := date.Now(ctx)
 	rows := make([]db.Values, 0, len(movements))
@@ -182,6 +185,9 @@ func updateStock(ctx context.Context, key cart.ItemKey, delta int) (int, error) 
 	query := stockItem(key)
 	if delta == 0 {
 		return query.Value[int](ctx, "stock")
+	}
+	if !db.From(ctx).InTransaction() {
+		return 0, errors.New("stock changes require an order transaction")
 	}
 	return query.Where("stock", ">=", max(0, -delta)).Where("stock", "<=", catalog.MaxQuantity-max(0, delta)).
 		Select("stock").UpdateReturning[int](ctx, db.Values{

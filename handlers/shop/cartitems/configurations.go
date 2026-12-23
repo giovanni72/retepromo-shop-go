@@ -81,7 +81,7 @@ func StoreConfiguration(r *web.Request) *web.Response {
 	if err != nil {
 		return cartError(r, err)
 	}
-	current, err := db.TransactionValue(r, func(ctx context.Context) (cart.Cart, error) {
+	current, err := cart.Mutate(r, func(ctx context.Context, change func(cart.Cart) error) (cart.Cart, error) {
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
 			return cart.Cart{}, err
@@ -144,7 +144,7 @@ func StoreConfiguration(r *web.Request) *web.Response {
 		if input.Revision != revision {
 			return current, catalog.Invalid("configuration", texts.Get(ctx, "The quote terms changed. Refresh your quote and try again."))
 		}
-		return current, current.Change(ctx)
+		return current, change(current)
 	})
 	if err != nil {
 		return cartError(r, err)

@@ -59,13 +59,17 @@ func TestCheckoutQuotesAvailableMethodsAgainstCurrentCart(t *testing.T) {
 }
 
 func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
-	t.Run("regular", func(t *testing.T) { checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t, tests.New(t)) })
+	t.Run("regular", func(t *testing.T) { checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t, tests.New(t), false) })
 	t.Run("lost_commit", func(t *testing.T) {
-		checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t, commercialShop(t, "insert into shop_orders "))
+		checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t, commercialShop(t, "insert into shop_orders "), false)
+	})
+	t.Run("stock_rollback", func(t *testing.T) {
+		shop := commercialFixture(t, &lostReply{prefix: "commit-target", commitOn: "insert into shop_order_stock_movements", before: true})
+		checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t, shop, true)
 	})
 }
 
-func checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T, shop *laraveltest.Client) {
+func checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T, shop *laraveltest.Client, rollback bool) {
 	t.Helper()
 	emails := mailtest.New(shop)
 	admin := tests.AdminOnSharedDatabase(t, shop)
@@ -149,10 +153,17 @@ func checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T, shop *larav
 	browser.AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 2})
 	token = getToken()
 	payload := map[string]any{"review_token": token, "confirm": true}
+	if rollback {
+		browser.PostJSON("/checkout/orders", payload).AssertStatus(500)
+		shop.AssertDatabaseCount("shop_orders", 0).AssertDatabaseCount("shop_order_stock_movements", 0).
+			AssertDatabaseHas("catalog_products", db.Values{"id": product, "stock": 2}).
+			AssertDatabaseHas("shop_cart_items", db.Values{"product_id": product, "quantity": 2})
+	}
 	browser.WithoutRedirects().PostJSON("/checkout/orders", payload).AssertStatus(302)
 	id := catalogID(t, browser, "shop_orders", "customer_id", customer.ID)
 	orderURL := "/account/orders/" + orderReference(t, shop, id)
 	browser.PostJSON("/checkout/orders", payload).AssertRedirect(orderURL)
+	shop.AssertDatabaseCount("shop_order_stock_movements", 1).AssertDatabaseHas("shop_order_stock_movements", db.Values{"order_id": id, "kind": "debit", "quantity": 2})
 	browser.Get(orderURL).AssertInertia("Shop/Orders/Show").AssertProp("order.snapshot.totals.gross", "3660").AssertProp("order.snapshot.lines.0.basis_points", 2200).
 		AssertProp("history.0.it", "Ordine in verifica").AssertPropMissing("history.0.comment").AssertPropMissing("history.0.admin_id").AssertProp("order.display_status.name_it", "Ordine in verifica").AssertProp("order.display_status.color", "#0369a1")
 	bank["bank_beneficiary"] = "Nuovo beneficiario"

@@ -19,7 +19,15 @@ import (
 )
 
 func TestShopCartAcceptsNativeForms(t *testing.T) {
-	shop := tests.New(t)
+	checkShopCartAcceptsNativeForms(t, tests.New(t))
+}
+
+func TestShopCartAcceptsNativeFormsLostCommit(t *testing.T) {
+	shop := commercialFixture(t, &lostReply{prefix: "commit-target", commitOn: "update shop_carts set revision", everyCommit: true})
+	checkShopCartAcceptsNativeForms(t, shop)
+}
+func checkShopCartAcceptsNativeForms(t *testing.T, shop *laraveltest.Client) {
+	t.Helper()
 	admin := tests.AdminOnSharedDatabase(t, shop)
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
 	data := catalogProductData("merce-carrello-html", "MERCE-CARRELLO-HTML")
@@ -68,7 +76,15 @@ func TestShopCartAcceptsNativeForms(t *testing.T) {
 }
 
 func TestShopCartValidatesQuantitiesRepricesAndMergesOnLogin(t *testing.T) {
-	shop := tests.New(t)
+	checkCartMerge(t, tests.New(t))
+}
+
+func TestShopCartMergeLostCommit(t *testing.T) {
+	checkCartMerge(t, commercialShop(t, "delete from shop_carts where"))
+}
+
+func checkCartMerge(t *testing.T, shop *laraveltest.Client) {
+	t.Helper()
 	admin := tests.AdminOnSharedDatabase(t, shop)
 	user := admin.Create(factories.User.State(factories.Admin))
 	admin = admin.ActingAs(&user)

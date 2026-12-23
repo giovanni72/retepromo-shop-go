@@ -25,10 +25,11 @@ import (
 
 // Only the first matching statement loses its acknowledgement.
 type lostReply struct {
-	prefix   string
-	commitOn string
-	before   bool
-	calls    atomic.Int32
+	prefix      string
+	commitOn    string
+	everyCommit bool
+	before      bool
+	calls       atomic.Int32
 }
 
 type retryDriver struct {
@@ -105,7 +106,7 @@ type retryTx struct {
 }
 
 func (tx retryTx) Commit() error {
-	lose := (tx.conn.fault.prefix == "commit" || tx.conn.marked) && tx.conn.fault.calls.Add(1) == 1
+	lose := (tx.conn.fault.prefix == "commit" || tx.conn.marked) && (tx.conn.fault.calls.Add(1) == 1 || tx.conn.fault.everyCommit)
 	if lose && tx.conn.fault.before {
 		if err := tx.Tx.Rollback(); err != nil {
 			return err
@@ -233,6 +234,8 @@ func commercialFixture(t *testing.T, fault *lostReply) *laraveltest.Client {
 	})
 	u.Path = "/" + name
 
+	target := fault.commitOn
+	fault.commitOn = ""
 	pool, err := db.Open(db.Config{URL: u.String()}, retryDriver{postgres.Driver, fault})
 	if err != nil {
 		t.Fatal(err)
@@ -246,6 +249,7 @@ func commercialFixture(t *testing.T, fault *lostReply) *laraveltest.Client {
 	if _, err := (db.Migrator{DB: pool, Migrations: migrations.All}).Migrate(shop.Context()); err != nil {
 		t.Fatal(err)
 	}
+	fault.commitOn = target
 	t.Cleanup(func() {
 		if fault.calls.Load() == 0 {
 			t.Errorf("missing commit fault for %s", fault.commitOn)

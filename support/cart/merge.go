@@ -15,7 +15,7 @@ var ErrMergeChanged = errors.New("guest cart changed before merge")
 
 // Merge locks the account before the guest cart. A failed merge leaves both carts intact.
 func Merge(ctx context.Context, customerID int64, guestToken string, guestRevision *int64) (bool, error) {
-	return db.TransactionValue(ctx, func(ctx context.Context) (bool, error) {
+	return Mutate(ctx, func(ctx context.Context, change func(Cart) error) (bool, error) {
 		guestOwner := Owner{GuestToken: guestToken}
 		candidate, err := guestOwner.Find(ctx, false)
 		if err != nil || candidate.ID == 0 {
@@ -70,7 +70,7 @@ func Merge(ctx context.Context, customerID int64, guestToken string, guestRevisi
 		if _, err := Carts.WhereEq("id", source.ID).Delete(ctx); err != nil {
 			return false, err
 		}
-		return len(sourceItems) != 0, target.Change(ctx)
+		return len(sourceItems) != 0, change(target)
 	})
 }
 

@@ -37,3 +37,11 @@ Le prove di checkout registrato, ospite e amministrativo vengono eseguite sia no
 In caso di commit incerto si verifica sul writer la registrazione locale dell'incasso manuale, della cancellazione, della sessione di pagamento, della richiesta o dell'esito del rimborso e dell'evento ricevuto. La prova dipende dall'operazione e comprende i riferimenti del tentativo o dell'ordine. Per i webhook si controllano provider, ambiente, identificativo evento e tentativo. Per gli esiti del provider si verifica anche il rilascio del lease.
 
 Il recupero non invoca il gateway. Restano attive le chiavi di idempotenza del provider, la verifica delle firme, i lock e la riconciliazione periodica. In assenza di prova si conserva l'errore. I test ManualPaymentLostCommit e OnlineLostCommit simulano anche l'assenza del pagamento dopo un rollback e i retry delle notifiche. Le suite Stripe e PayPal usano gateway di test.
+
+## DB-7 — Magazzino, carrello e configuratore
+
+Le variazioni di stock e la scrittura dei movimenti richiedono una transazione. La prova stock_rollback simula un commit non eseguito dopo la preparazione del movimento. Ordine e movimento devono risultare assenti, carrello e giacenza invariati. La conferma successiva e il replay producono un solo addebito.
+
+Per aggiunte, modifiche, eliminazioni, coupon, configurazioni e unione dei carrelli, il salvataggio della revisione restituisce anche xmin della riga PostgreSQL. Se la risposta al commit si perde, la richiesta verifica sul writer identificativo, proprietario, revisione e versione fisica della riga. Per gli ospiti si verifica anche la validità del carrello. Il controllo vale per la singola transazione. Se la riga è già cambiata di nuovo o la prova manca, il sistema conserva l'errore senza ripetere la modifica. Due nuove richieste di aggiunta ordinaria rimangono distinte.
+
+Le prove ShopCartAcceptsNativeFormsLostCommit, ShopCartMergeLostCommit e ConfiguratorNativeLostCommit coprono anche le modifiche successive, il carrello ospite, le quantità e gli allegati. L'iniezione del guasto parte dopo le migrazioni del database di test.

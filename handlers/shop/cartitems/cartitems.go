@@ -83,7 +83,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	current, err := db.TransactionValue(r, func(ctx context.Context) (cart.Cart, error) {
+	current, err := cart.Mutate(r, func(ctx context.Context, change func(cart.Cart) error) (cart.Cart, error) {
 		current, err := owner.ForAddition(ctx, r.Session().ID())
 		if err != nil {
 			return current, err
@@ -124,7 +124,7 @@ func Store(r *web.Request) *web.Response {
 		if err != nil {
 			return current, err
 		}
-		return current, current.Change(ctx)
+		return current, change(current)
 	})
 	if err != nil {
 		return cartError(r, err)
@@ -193,7 +193,7 @@ func change(r *web.Request, remove bool) *web.Response {
 		}
 		canEditConfiguration = configured && services.From(r).ConfiguratorState(r) == customization.Ready
 	}
-	err = db.Transaction(r, func(ctx context.Context) error {
+	err = cart.Edit(r, func(ctx context.Context, change func(cart.Cart) error) error {
 		current, err := currentOwner.Find(ctx, true)
 		if err != nil {
 			return err
@@ -233,7 +233,7 @@ func change(r *web.Request, remove bool) *web.Response {
 		if err != nil {
 			return err
 		}
-		return current.Change(ctx)
+		return change(current)
 	})
 	if err != nil {
 		return cartError(r, err)

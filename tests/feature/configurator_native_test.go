@@ -12,11 +12,20 @@ import (
 	"app/services"
 	"app/tests"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 )
 
 func TestConfiguratorNative(t *testing.T) {
-	shop := tests.New(t)
+	checkConfiguratorNative(t, tests.New(t))
+}
+
+func TestConfiguratorNativeLostCommit(t *testing.T) {
+	shop := commercialFixture(t, &lostReply{prefix: "commit-target", commitOn: "update shop_carts set revision", everyCommit: true})
+	checkConfiguratorNative(t, shop)
+}
+func checkConfiguratorNative(t *testing.T, shop *laraveltest.Client) {
+	t.Helper()
 	admin := tests.AdminOnSharedDatabase(t, shop)
 	useRulesSocket(t, shop, admin)
 	admin = withRulesVersion(admin).ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
