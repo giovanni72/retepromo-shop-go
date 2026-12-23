@@ -1,0 +1,180 @@
+package feature_test
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"io"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/db/postgres"
+	"go.laravel.com/laraveltest"
+
+	"app/bootstrap"
+	"app/tests"
+)
+
+// Only the first matching statement loses its acknowledgement.
+type lostReply struct {
+	prefix string
+	before bool
+	calls  atomic.Int32
+}
+
+type retryDriver struct {
+	db.Driver
+	fault *lostReply
+}
+
+func (d retryDriver) Open(cfg db.Config) (*sql.DB, db.Dialect, error) {
+	c, err := pgx.ParseConfig(cfg.URL)
+	if err != nil {
+		return nil, 0, err
+	}
+	c.RuntimeParams["timezone"] = "UTC"
+	pool := sql.OpenDB(cfg.WrapConnector(retryConnector{stdlib.GetConnector(*c), d.fault}))
+	cfg.Apply(pool)
+	return pool, db.Postgres, nil
+}
+
+type retryConnector struct {
+	driver.Connector
+	fault *lostReply
+}
+
+func (c retryConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	conn, err := c.Connector.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &retryConn{conn.(*stdlib.Conn), c.fault}, nil
+}
+
+type retryConn struct {
+	*stdlib.Conn
+	fault *lostReply
+}
+
+func (c *retryConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
+	lose := strings.HasPrefix(strings.ToLower(strings.TrimSpace(q)), c.fault.prefix) && c.fault.calls.Add(1) == 1
+	if lose && c.fault.before {
+		return nil, io.ErrUnexpectedEOF
+	}
+	result, err := c.Conn.ExecContext(ctx, q, args)
+	if lose && err == nil {
+		return nil, io.ErrUnexpectedEOF
+	}
+	return result, err
+}
+
+func (c *retryConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
+	tx, err := c.Conn.BeginTx(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return retryTx{tx, c.fault}, nil
+}
+
+type retryTx struct {
+	driver.Tx
+	fault *lostReply
+}
+
+func (tx retryTx) Commit() error {
+	err := tx.Tx.Commit()
+	if err == nil && tx.fault.prefix == "commit" && tx.fault.calls.Add(1) == 1 {
+		return io.ErrUnexpectedEOF
+	}
+	return err
+}
+
+func retryPool(t *testing.T, fault *lostReply) *db.DB {
+	t.Helper()
+	base := tests.New(t)
+	pool, err := db.Open(db.Config{URL: config.From(base.Context()).Database.URL}, retryDriver{postgres.Driver, fault})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pool.Close() })
+	return pool
+}
+
+func TestDatabaseRetryEffects(t *testing.T) {
+	for _, tc := range []struct {
+		name, prefix        string
+		before, transaction bool
+		calls               int32
+		value               int
+	}{
+		{"before", "update retry_probe", true, false, 2, 1},
+		{"after", "update retry_probe", false, false, 2, 2},
+		{"rollback", "update retry_probe", false, true, 1, 0},
+		{"unknown_commit", "commit", false, true, 1, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fault := &lostReply{prefix: tc.prefix, before: tc.before}
+			options := bootstrap.ShopOptions()
+			options.DB = retryPool(t, fault)
+			ctx := laraveltest.New(t, options, koalaQueueEnv()).Context()
+			if _, err := db.Exec(ctx, "create table retry_probe as select 0 as n"); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if _, err := db.Exec(ctx, "drop table retry_probe"); err != nil {
+					t.Error(err)
+				}
+			}()
+			write := func(ctx context.Context) error { _, err := db.Exec(ctx, "update retry_probe set n=n+1"); return err }
+			var err error
+			if tc.transaction {
+				err = db.Transaction(ctx, write)
+			} else {
+				err = write(ctx)
+			}
+			if (err != nil) != tc.transaction || fault.calls.Load() != tc.calls {
+				t.Fatalf("calls=%d err=%v", fault.calls.Load(), err)
+			}
+			value, err := db.SelectOne[int](ctx, "select n from retry_probe")
+			if err != nil || value != tc.value {
+				t.Fatalf("value=%d err=%v", value, err)
+			}
+		})
+	}
+}
+
+func TestConcurrentRetryReceipt(t *testing.T) {
+	fault := &lostReply{prefix: "insert into retry_receipt"}
+	options := bootstrap.ShopOptions()
+	options.DB = retryPool(t, fault)
+	ctx := laraveltest.New(t, options, koalaQueueEnv()).Context()
+	if _, err := db.Exec(ctx, "create table retry_receipt (operation int primary key)"); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := db.Exec(ctx, "drop table retry_receipt"); err != nil {
+			t.Error(err)
+		}
+	}()
+	results := make(chan error, 8)
+	for range cap(results) {
+		go func() {
+			_, err := db.Exec(ctx, "insert into retry_receipt values (1) on conflict do nothing")
+			results <- err
+		}()
+	}
+	for range cap(results) {
+		if err := <-results; err != nil {
+			t.Error(err)
+		}
+	}
+	n, err := db.SelectOne[int](ctx, "select count(*) from retry_receipt")
+	if err != nil || n != 1 || fault.calls.Load() != 9 {
+		t.Fatalf("rows=%d calls=%d err=%v", n, fault.calls.Load(), err)
+	}
+}
