@@ -244,7 +244,7 @@ func priceOption(ctx context.Context, settings fiscal.Settings, method Method, b
 	}
 	if method.ID == selected && override != nil {
 		if method.Kind == FreeShipping && *override != 0 {
-			return nil, catalog.Invalid("details.shipping_fee", "La spedizione gratuita non può avere un costo.")
+			return nil, catalog.Invalid("details.shipping_fee", texts.Get(ctx, "Free shipping cannot have a fee."))
 		}
 		fee = *override
 	}

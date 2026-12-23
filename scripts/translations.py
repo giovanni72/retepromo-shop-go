@@ -17,7 +17,9 @@ def unique(pairs):
 
 
 def placeholders(text):
-    return sorted(re.findall(r":[A-Za-z_][A-Za-z_0-9]*", text))
+    named = sorted(re.findall(r":[A-Za-z_][A-Za-z_0-9]*", text))
+    ordered = re.findall(r"%(?:[.][0-9]+)?[sdvqfg%]|%", text)
+    return named + ordered
 
 
 def catalogs(source):
@@ -51,6 +53,33 @@ def catalogs(source):
     return result
 
 
+# Match literal error arguments, including formatted messages and multiline calls.
+direct_message = re.compile(
+    r'\b(?:(?:web|catalog)\.Invalid\(\s*[^,]+,|inertia\.Flash\(\s*[^,]+,\s*"toast",)'
+    r'\s*(?:fmt\.Sprintf\(\s*)?("(?:[^"\\]|\\.)*")'
+)
+
+
+def direct_messages():
+    for folder in ("bootstrap", "handlers", "support", "mails"):
+        for path in sorted((ROOT / folder).rglob("*.go")):
+            if path.name.endswith("_test.go"):
+                continue
+            for match in direct_message.finditer(path.read_text(encoding="utf8")):
+                yield f"{path.relative_to(ROOT)} {match[1]}"
+
+
+def check_direct_messages():
+    from collections import Counter
+    known = Counter((ROOT / "scripts/translation_literals.txt").read_text(encoding="utf8").splitlines())
+    current = Counter(direct_messages())
+    added = current - known
+    if added:
+        raise ValueError("Messaggi da tradurre con lang.Get o texts.Get:\n" + "\n".join(added))
+    if known - current:
+        raise ValueError("Rimuovi le eccezioni risolte da translation_literals.txt: " + str(list(known - current)))
+
+
 def check_handlers(messages):
     # Direct literal calls in HTTP handlers are the application translation boundary.
     lookup = re.compile(r'\b(?:lang\.Get|texts\.Get|mailText)\(\s*[^,]+,\s*("(?:[^"\\]|\\.)*")')
@@ -66,9 +95,11 @@ def check_handlers(messages):
 
 def check_ui(source):
     ids = set()
+    required = set()
     for path in sorted(source.glob("*.json")):
         messages = json.loads(path.read_text(encoding="utf8"), object_pairs_hook=unique)
         for key, entry in messages.items():
+            required.add(entry.get("id", key) if isinstance(entry, dict) else key)
             if isinstance(entry, str):
                 entry = {"it": entry, "en": key}
             if isinstance(entry, dict) and "id" in entry:
@@ -80,6 +111,7 @@ def check_ui(source):
                 isinstance(value, str) and value.strip() for value in entry.values()
             ) or placeholders(entry["it"]) != placeholders(entry["en"]):
                 raise ValueError(f"{path}: testo o parametri non validi: {key}")
+    return required
 
 
 def references(check):
@@ -113,8 +145,9 @@ def main():
     args = parser.parse_args()
     references(args.check)
     messages = catalogs(ROOT / "resources/translations")
-    check_ui(ROOT / "resources/translations/ui")
+    ui_keys = check_ui(ROOT / "resources/translations/ui")
     check_handlers(messages["it"])
+    check_direct_messages()
     folder = ROOT / "resources/translations/locales"
     glossary = json.loads((folder / "glossary.json").read_text(), object_pairs_hook=unique)
     pairs = json.loads((folder / "pairs.json").read_text(), object_pairs_hook=unique)
@@ -129,12 +162,12 @@ def main():
                 if additions.get(term) != translations[code]:
                     raise ValueError(f"Termine incoerente {code} {term}")
             required = {key for key, text in messages["it"].items() if isinstance(text, str)}
-            missing = (required | pairs.keys()) - additions.keys()
+            missing = (required | pairs.keys() | ui_keys) - additions.keys()
             if missing:
                 raise ValueError(f"Traduzioni mancanti {code} {sorted(missing)}")
         messages[code] = messages["it"].copy()
         for key, value in additions.items():
-            if not isinstance(value, str) or not value.strip() or placeholders(key) != placeholders(value):
+            if not isinstance(value, str) or not value.strip() or placeholders(key) != placeholders(value) or key.count("\n") != value.count("\n"):
                 raise ValueError(f"Traduzione non valida {code} {key}")
             if key in messages["it"]:
                 messages[code][key] = value

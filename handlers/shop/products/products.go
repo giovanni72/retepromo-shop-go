@@ -292,7 +292,7 @@ func show(r *web.Request, native bool) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if err := item.applyMarkup(variants, group, promo, tariff, existing, limits); err != nil {
+		if err := item.applyMarkup(r, variants, group, promo, tariff, existing, limits); err != nil {
 			return web.Fail(err)
 		}
 	}

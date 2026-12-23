@@ -31,8 +31,6 @@ class CatalogTest(unittest.TestCase):
             self.assertEqual(result["en"]["Hello :name"], "Hello :name")
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class InventoryTest(unittest.TestCase):
@@ -48,3 +46,15 @@ class InventoryTest(unittest.TestCase):
             for code in ('fr', 'es', 'de'):
                 self.assertEqual(data[code]['missing'], [], (area, code))
         self.assertEqual(shop['fr']['total'], shop['fr']['explicit'] + shop['fr']['inherited'])
+
+    def test_literal_and_format_guards(self):
+        from translations import direct_message, placeholders
+        for call in ['web.Invalid("key", "Testo")', 'catalog.Invalid(field, fmt.Sprintf("Errore %d", n))', 'inertia.Flash(r, "toast", "Salvato.")']:
+            self.assertIsNotNone(direct_message.search(call))
+        self.assertIsNone(direct_message.search('web.Invalid("key", lang.Get(r, "Error"))'))
+        self.assertNotEqual(placeholders("%s %d"), placeholders("%d %s"))
+        self.assertEqual(placeholders(":a :b"), placeholders(":b :a"))
+
+
+if __name__ == "__main__":
+    unittest.main()

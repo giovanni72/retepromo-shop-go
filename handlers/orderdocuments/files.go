@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 	"io"
 	"path"
@@ -78,10 +79,10 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.Revision == nil || (form.Kind != "invoice" && form.Kind != "delivery" && form.Kind != "other") {
-		return web.Invalid("file", "Verifica tipo e revisione del documento.")
+		return web.Invalid("file", lang.Get(r, "Check the document type and revision."))
 	}
 	file := form.File
-	invalid := func() *web.Response { return web.Invalid("file", "Scegli un PDF valido fino a 10 MB.") }
+	invalid := func() *web.Response { return web.Invalid("file", lang.Get(r, "Select a valid PDF up to 10 MB.")) }
 	if file == nil || file.Size < 1 || file.Size > media.MaxDocumentBytes || !strings.EqualFold(path.Ext(file.Name), ".pdf") || media.CheckFileName(r, file.Name) != nil {
 		return invalid()
 	}
@@ -106,7 +107,7 @@ func Store(r *web.Request) *web.Response {
 			return err
 		}
 		if order.CommercialRevision != *form.Revision {
-			return catalog.Invalid("file", "Ordine modificato. Ricarica la pagina.")
+			return catalog.Invalid("file", lang.Get(r, "Order changed. Reload the page."))
 		}
 		return files.Insert(ctx, db.Values{"order_id": id, "revision": *form.Revision, "kind": form.Kind, "shared": form.Shared, "filename": file.Name, "content": data, "author": models.CurrentUser(r).Name})
 	})

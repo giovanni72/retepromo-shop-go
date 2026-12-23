@@ -1,6 +1,8 @@
 package products
 
 import (
+	texts "app/resources/translations"
+	"context"
 	"maps"
 	"slices"
 
@@ -12,7 +14,7 @@ import (
 
 // A markup at the first purchasable quantity also applies before a colour is selected.
 // Keep the raw prices private for the configurator and calculate the public fallback here.
-func (p *product) applyMarkup(variants []variant, group customergroups.Group, promo catalog.Promotion, tariff fiscal.Tariff, existing int64, limits map[int64]int) error {
+func (p *product) applyMarkup(ctx context.Context, variants []variant, group customergroups.Group, promo catalog.Promotion, tariff fiscal.Tariff, existing int64, limits map[int64]int) error {
 	first := catalog.FirstQuantity(p.MinimumQuantity, p.Packs)
 	tier := group.TierFor(existing + int64(first))
 	if tier.BasisPoints >= 0 {
@@ -28,7 +30,7 @@ func (p *product) applyMarkup(variants []variant, group customergroups.Group, pr
 	if len(variants) == 0 {
 		total, ok := adjusted(p.PriceCents, 0, tier)
 		if !ok {
-			return catalog.Invalid("quantity", "Il totale della riga supera il limite supportato.")
+			return catalog.Invalid("quantity", texts.Get(ctx, "The line total exceeds the supported limit."))
 		}
 		p.Totals, p.Original = total, 0
 		return nil
@@ -41,7 +43,7 @@ func (p *product) applyMarkup(variants []variant, group customergroups.Group, pr
 		v := &variants[i]
 		total, ok := adjusted(v.PriceCents, v.ID, tier)
 		if !ok {
-			return catalog.Invalid("quantity", "Il totale della riga supera il limite supportato.")
+			return catalog.Invalid("quantity", texts.Get(ctx, "The line total exceeds the supported limit."))
 		}
 		v.Totals, v.Original = total, 0
 		if !found && (i == 0 || total.Gross < p.Totals.Gross) {

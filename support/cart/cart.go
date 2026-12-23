@@ -374,7 +374,7 @@ type QuoteTerms struct {
 
 func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTerms) (Quote, error) {
 	if terms.PreviousPrintRuns != nil && !terms.PrintPlan.matches(items, terms.PreviousPrintRuns) {
-		return Quote{}, catalog.Invalid("details.lines", "Configurazione modificata. Ripristina il configuratore e ricalcola la bozza.")
+		return Quote{}, catalog.Invalid("details.lines", texts.Get(ctx, "Configuration changed. Restore the configurator and recalculate the draft."))
 	}
 	quote := Quote{Lines: []Line{}, Country: country}
 	rates := map[int64]fiscal.Tariff{}

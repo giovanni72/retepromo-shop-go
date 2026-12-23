@@ -1972,6 +1972,9 @@
   "Configuration Guide": [
     "resources/js/components/admin/FirstStepGuide.vue"
   ],
+  "Configuration changed. Restore the configurator and recalculate the draft.": [
+    "support/cart/cart.go"
+  ],
   "Configuration details": [
     "resources/js/components/cart/ConfigurationDetails.vue"
   ],
@@ -3660,6 +3663,9 @@
   ],
   "Free from ": [
     "resources/js/pages/Admin/Checkout/MethodDirectory.vue"
+  ],
+  "Free shipping cannot have a fee.": [
+    "support/checkout/quote.go"
   ],
   "Free trial": [
     "resources/js/components/admin/ShopOffer.vue"
@@ -9339,6 +9345,7 @@
   ],
   "The line total exceeds the supported limit.": [
     "handlers/shop/productcustomizations/quote.go",
+    "handlers/shop/products/group_prices.go",
     "support/cart/cart.go",
     "support/cart/preview.go"
   ],

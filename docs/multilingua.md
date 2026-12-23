@@ -251,3 +251,9 @@ Esaminate le 464 righe di ui/shop.json, le 116 di storefront.json (incluse 18 nu
 ### Audit multilingua 4/6 — Pannello amministrativo
 
 Le chiavi storiche restano invariate. Per esempio, Mindful and Answers identifica ora la coppia Mittente e risposte / Sender and replies. Le voci contestuali separano il testo inglese dall’identificatore, così le personalizzazioni locali continuano ad avere precedenza. Rivisti anche stati ordine, revoche, SEO, catalogo, promozioni, errori del registro e pubblicazione. Le stringhe dinamiche della libreria media usano parametri. La conferma della lingua usa il nuovo profilo. La revisione amministrativa è mirata ai flussi segnalati, senza certificazione linguistica di ogni messaggio interno.
+
+### Audit multilingua 5/6 — Controlli automatici
+
+npm run translations:check controlla anche le chiavi UI, i parametri posizionali, i ritorni a capo dei dizionari aggiuntivi e le chiamate letterali a web.Invalid, catalog.Invalid e inertia.Flash per toast. scripts/translation_literals.txt censisce le 165 occorrenze preesistenti rimaste, soprattutto in amministrazione ordini e import. Ogni occorrenza rimossa va tolta anche dall’elenco. Il controllo statico non interpreta gli errori costruiti in variabili e non valuta la qualità linguistica.
+
+TestMultilingualCheckoutMessagesAndShipment verifica con richieste HTTP nelle cinque lingue registrazione, stesso carrello, checkout ospite, errore sui campi obbligatori e oggetto della mail di spedizione. Usa servizi locali, senza pagamenti o invii reali. Eseguire anche python3 -B scripts/test_translations.py, node --test tests/translations.test.mjs e npm run check.

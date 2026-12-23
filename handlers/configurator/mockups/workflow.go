@@ -130,7 +130,7 @@ func send(ctx context.Context, to string, message Message) error {
 
 func (p Proposal) invite(ctx context.Context, actor string) error {
 	if len(p.Files.V) == 0 || p.Email == "" || storefront.Origin(ctx) == "" {
-		return catalog.Invalid("mockup", "Verifica allegati, email cliente e indirizzo del negozio.")
+		return catalog.Invalid("mockup", lang.Get(ctx, "Check the attachments, customer email and store address."))
 	}
 	token := rand.Text()
 	link := storefront.Origin(ctx) + "/mockup?version=" + token
@@ -139,7 +139,7 @@ func (p Proposal) invite(ctx context.Context, actor string) error {
 	}
 	body := lang.Get(mockupContext(ctx, p.Locale), "Download and review the mockup files. You have 7 days to approve the proposal or request changes.")
 	if err := send(ctx, p.Email, Message{Reference: p.Reference, URL: link, Body: body, Locale: p.Locale}); err != nil {
-		return catalog.Invalid("mockup", "Invio non riuscito. Verifica le impostazioni email e riprova.")
+		return catalog.Invalid("mockup", lang.Get(ctx, "Sending failed. Check email settings and try again."))
 	}
 	return nil
 }

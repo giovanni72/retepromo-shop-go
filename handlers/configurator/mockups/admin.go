@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"go.laravel.com/lang"
 	"image"
 	"io"
 	"net/http"
@@ -87,10 +88,10 @@ func Store(r *web.Request) *web.Response {
 			return err
 		}
 		if input.Version == nil || input.Revision == nil || *input.Version != p.Version || *input.Revision != p.Revision {
-			return catalog.Invalid("mockup", "La proposta è cambiata. Ricarica l’ordine.")
+			return catalog.Invalid("mockup", lang.Get(r, "The proposal has changed. Reload the order."))
 		}
 		if p.State == "none" || (input.Action != "reopen" && (p.State == "confirmed" || !slices.Contains(rules.Editable, p.State))) {
-			return catalog.Invalid("mockup", "Operazione non disponibile per questo stato.")
+			return catalog.Invalid("mockup", lang.Get(r, "Action unavailable for this status."))
 		}
 		files := db.Table("order_mockup_files")
 		state := "to_prepare"
@@ -105,19 +106,19 @@ func Store(r *web.Request) *web.Response {
 				return err
 			}
 			if !settings.OrderRules.V.ManualApproval {
-				return catalog.Invalid("mockup", "Conferma esterna disattivata nelle impostazioni.")
+				return catalog.Invalid("mockup", lang.Get(r, "External confirmation is disabled in settings."))
 			}
 			if !input.Confirm || !slices.Contains([]string{"Email", "WhatsApp", "Telefono", "Di persona", "Altro"}, input.Channel) {
-				return catalog.Invalid("mockup", "Seleziona il canale e conferma l’approvazione.")
+				return catalog.Invalid("mockup", lang.Get(r, "Select the channel and confirm approval."))
 			}
 			if len(p.Files.V) == 0 {
-				return catalog.Invalid("mockup", "Allega la bozza approvata prima della conferma.")
+				return catalog.Invalid("mockup", lang.Get(r, "Attach the approved proof before confirming."))
 			}
 			notes := strings.TrimSpace(input.Notes)
 			var invalid validation.Errors
 			catalog.CheckText(&invalid, "mockup", notes, 1500, true, true)
 			if len(invalid) > 0 {
-				return catalog.Invalid("mockup", "Inserisci una nota valida fino a 1500 caratteri.")
+				return catalog.Invalid("mockup", lang.Get(r, "Enter a valid note of up to 1500 characters."))
 			}
 			operator := fmt.Sprintf("%s (#%d)", actor, models.CurrentUser(r).ID)
 			return p.record(ctx, operator, "Conferma manuale tramite "+input.Channel+" · "+notes, "confirmed", "", "")
@@ -130,16 +131,16 @@ func Store(r *web.Request) *web.Response {
 			var count int64
 			count, err = files.WhereEq("order_id", id).WhereEq("revision", p.Revision).WhereEq("id", input.FileID).Delete(ctx)
 			if err == nil && count != 1 {
-				return catalog.Invalid("mockup", "Allegato inesistente.")
+				return catalog.Invalid("mockup", lang.Get(r, "Attachment not found."))
 			}
 			message = "Allegato rimosso"
 		case "reopen":
 			if !slices.Contains(rules.Reopenable, p.State) {
-				return catalog.Invalid("mockup", "La proposta è già in preparazione.")
+				return catalog.Invalid("mockup", lang.Get(r, "The proposal is already being prepared."))
 			}
 			message = "Proposta riaperta"
 		default:
-			return catalog.Invalid("mockup", "Azione non valida.")
+			return catalog.Invalid("mockup", lang.Get(r, "Invalid action."))
 		}
 		if err != nil {
 			return err
@@ -149,12 +150,12 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Mockup aggiornato.")
+	inertia.Flash(r, "toast", lang.Get(r, "Mockup updated."))
 	return web.RedirectRoute("orders.show", "order", id)
 }
 
 func readFile(ctx context.Context, file *web.Upload) ([]byte, error) {
-	invalid := catalog.Invalid("mockup", "Carica un PDF, JPG, PNG o WebP valido fino a 10 MB.")
+	invalid := catalog.Invalid("mockup", lang.Get(ctx, "Upload a valid PDF, JPG, PNG or WebP file up to 10 MB."))
 	if file == nil || file.Size <= 0 || file.Size > media.MaxDocumentBytes || media.CheckFileName(ctx, file.Name) != nil {
 		return nil, invalid
 	}

@@ -197,3 +197,37 @@ func TestEnglishCheckoutReturnsFromEmailVerification(t *testing.T) {
 	}
 	shop.Get(reset.RequestURI()).AssertInertia("Shop/Auth/ResetPassword").AssertProp("email", email)
 }
+
+func TestMultilingualCheckoutMessagesAndShipment(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	admin.PutJSON(presentationPath+"/languages", map[string]any{"order": "it,en,fr,de,es", "primary": "it", "italian": true, "english": true, "revision": 0}).AssertRedirect(presentationPath)
+	const methods = "/admin/catalog/checkout-methods"
+	admin.PutJSON(methods+"/settings", withFiscalRevision(t, admin, map[string]any{"countries": []string{"IT"}, "guest_enabled": true})).AssertRedirect(methods)
+	item := catalogProductData("merce-multilingua", "MERCE-MULTI")
+	item["status"], item["price"], item["stock"], item["tax_class_id"] = "published", "12,20", 8, catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	id := catalogID(t, admin, "catalog_products", "slug", "merce-multilingua")
+	shop.PostJSON("/cart/items", map[string]any{"product_id": id, "quantity": 2}).AssertRedirect("/cart?country=IT")
+	for _, tc := range []struct{ code, required, subject string }{
+		{"it", "Compila questo campo.", "Ordine R123 spedito"},
+		{"en", "This field is required.", "Order R123 shipped"},
+		{"fr", "Ce champ est obligatoire.", "Commande R123 expédiée"},
+		{"de", "Dieses Feld ist erforderlich.", "Bestellung R123 wurde versandt"},
+		{"es", "Este campo es obligatorio.", "Pedido R123 enviado"},
+	} {
+		prefix := "/" + tc.code
+		if tc.code == "it" {
+			prefix = ""
+		}
+		shop.Get(prefix+"/register").AssertProp("storeLocale", tc.code)
+		shop.Get(prefix+"/cart").AssertProp("quote.lines.0.quantity", 2)
+		shop.Get(prefix+"/checkout").AssertProp("storeLocale", tc.code)
+		shop.PostJSON(prefix+"/checkout/guest-details", map[string]any{"kind": "private"}).AssertUnprocessable().AssertSee(tc.required)
+		message := (mails.OrderNotice{Kind: mails.Shipment, Locale: tc.code, OrderReference: "R123"}).Build(shop.Context())
+		if message.Subject != tc.subject {
+			t.Errorf("%s: %q", tc.code, message.Subject)
+		}
+	}
+}
