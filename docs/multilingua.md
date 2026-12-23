@@ -243,3 +243,7 @@ Il modello di stato usa {cliente}, {ordine}, {stato}. Sono accettati anche {clie
 ### Audit multilingua 2/6 — Messaggi della vetrina
 
 Le coppie statiche di registrazione, indirizzi, documenti, allegati, paginazione, popup ed errori HTTP sono indicizzate in locales/pairs.json, incluso nel configuratore. Il server risolve le validazioni dei campi cliente nel contesto della richiesta. La simulazione IT/EN nell’editor dei popup resta esplicita. Eseguire i test Node delle traduzioni e le prove Go di registrazione, indirizzi e clienti. I contenuti liberi inseriti dal negozio rimangono a cura del gestore.
+
+### Audit multilingua 3/6 — Lessico commerciale
+
+Esaminate le 464 righe di ui/shop.json, le 116 di storefront.json (incluse 18 nuove) e le 75 di emails.json in FR/DE/ES. Conteggio per file, con alcune chiavi condivise. Corrette anche le azioni di pagamento e uscita, stampa neutra, preventivo, ritiro, tracking, il riferimento IBAN e i codici di formato numerico. Il glossario fissa 19 voci. Verificati parametri, ritorni a capo e spazi terminali delle righe commerciali, test delle email e del checkout. Revisione assistita, senza certificazione madrelingua. Le personalizzazioni pubblicate conservano la precedenza.

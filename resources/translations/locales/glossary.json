@@ -6,12 +6,40 @@
         "fr": "Bon à tirer",
         "it": "Bozza grafica"
     },
+    "Close": {
+        "de": "Schließen",
+        "en": "Close",
+        "es": "Cerrar",
+        "fr": "Fermer",
+        "it": "Chiudi"
+    },
+    "Complete payment": {
+        "de": "Zahlung abschließen",
+        "en": "Complete payment",
+        "es": "Finalizar el pago",
+        "fr": "Finaliser le paiement",
+        "it": "Completa il pagamento"
+    },
+    "Delivery notes": {
+        "de": "Lieferhinweise",
+        "en": "Delivery notes",
+        "es": "Instrucciones de entrega",
+        "fr": "Instructions de livraison",
+        "it": "Note per la consegna"
+    },
     "Guaranteed minimum": {
         "de": "Garantierter Mindestbetrag",
         "en": "Guaranteed minimum",
         "es": "Mínimo garantizado",
         "fr": "Minimum garanti",
         "it": "Minimo garantito"
+    },
+    "Order %s shipped": {
+        "de": "Bestellung %s wurde versandt",
+        "en": "Order %s shipped",
+        "es": "Pedido %s enviado",
+        "fr": "Commande %s expédiée",
+        "it": "Ordine %s spedito"
     },
     "Price list": {
         "de": "Preisliste",
@@ -34,6 +62,27 @@
         "fr": "Palier de quantité",
         "it": "Scaglione"
     },
+    "Quotation": {
+        "de": "Angebot",
+        "en": "Quotation",
+        "es": "Presupuesto",
+        "fr": "Devis",
+        "it": "Preventivo"
+    },
+    "Quote PDF": {
+        "de": "Angebot als PDF",
+        "en": "Quote PDF",
+        "es": "Presupuesto en PDF",
+        "fr": "Devis PDF",
+        "it": "Preventivo PDF"
+    },
+    "Refresh payment": {
+        "de": "Zahlungsstatus aktualisieren",
+        "en": "Refresh payment",
+        "es": "Actualizar estado del pago",
+        "fr": "Actualiser le statut du paiement",
+        "it": "Aggiorna pagamento"
+    },
     "Setup fee": {
         "de": "Einrichtungskosten",
         "en": "Setup fee",
@@ -41,11 +90,46 @@
         "fr": "Frais de mise en route",
         "it": "Impianto"
     },
+    "Show photo :value0 of :value1": {
+        "de": "Foto :value0 von :value1 anzeigen",
+        "en": "Show photo :value0 of :value1",
+        "es": "Mostrar foto :value0 de :value1",
+        "fr": "Afficher la photo :value0 sur :value1",
+        "it": "Mostra foto :value0 di :value1"
+    },
+    "Sign out": {
+        "de": "Abmelden",
+        "en": "Sign out",
+        "es": "Cerrar sesión",
+        "fr": "Se déconnecter",
+        "it": "Esci"
+    },
+    "Track shipment": {
+        "de": "Sendung verfolgen",
+        "en": "Track shipment",
+        "es": "Seguir envío",
+        "fr": "Suivre le colis",
+        "it": "Segui la spedizione"
+    },
+    "Unprinted": {
+        "de": "Unbedruckt",
+        "en": "Unprinted",
+        "es": "Sin impresión",
+        "fr": "Sans impression",
+        "it": "Neutro"
+    },
     "Unprinted goods": {
         "de": "Unbedruckte Ware",
         "en": "Unprinted goods",
         "es": "Productos sin personalizar",
         "fr": "Produits sans marquage",
         "it": "Merce neutra"
+    },
+    "Update price": {
+        "de": "Preis aktualisieren",
+        "en": "Update price",
+        "es": "Actualizar precio",
+        "fr": "Mettre à jour le prix",
+        "it": "Aggiorna prezzo"
     }
 }
