@@ -19,3 +19,9 @@ Controlli in `TestQueueRetryPublication` su risposta persa, ritardo, consumo, nu
 I tre punti che usano Mail.Queue passano dalla protezione DB-2. In `TestAuthMailLostReply` ogni richiesta provoca due INSERT, un job e un messaggio acquisito dal trasporto di test. Sono coperti reset amministratore, registrazione cliente, reinvio richiesto e reset cliente con link inglesi. Il reinvio mantiene un ID proprio. Restano invariati template, scadenze, firme, limiti e risposte HTTP.
 
 Le notifiche ordine conservano il registro dei tentativi, la prenotazione e lo stato unknown per gli esiti incerti. I flussi fuori dalla coda SQL seguono le rispettive regole. La deduplicazione SQL non garantisce la consegna SMTP unica se il server accetta una mail e perde la risposta.
+
+## DB-4 — Koala e catalogo centrale
+
+La ricevuta DB-2 protegge sia il risveglio immediato sia i job media differiti. L'ID di pubblicazione cambia per un nuovo dispatch, anche se riprende lo stesso lotto. Il lock applicativo per negozio, lotto e slot continua a coordinare scheduler e pannello. Generazione, lease e ricevute di import restano responsabili dello stato del lotto. Koala rimane riservato al centrale.
+
+In `TestKoalaConcurrentWakeLostReply` sedici richieste concorrenti e una conferma persa producono un job contenuti. I due slot media mantengono un job ciascuno dopo i rispettivi retry. Il worker rispetta il ritardo e la pausa. `TestKoalaQueuePauseAndRecovery` verifica il recupero del lotto e le ricevute prodotto. Per verificare anche import, modifiche locali e trasferimenti eseguire `bash scripts/test-central-module.sh` e `bash scripts/test-koala-module.sh` con i servizi di prova isolati.

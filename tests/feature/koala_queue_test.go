@@ -35,6 +35,16 @@ func TestKoalaConcurrentWake(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { pool.Close() })
+	testKoalaWake(t, pool, nil)
+}
+
+func TestKoalaConcurrentWakeLostReply(t *testing.T) {
+	fault := &lostReply{prefix: `insert into "jobs"`}
+	testKoalaWake(t, retryPool(t, fault), fault)
+}
+
+func testKoalaWake(t *testing.T, pool *db.DB, fault *lostReply) {
+	t.Helper()
 	options := bootstrap.ShopOptions()
 	options.DB = pool
 	shop := laraveltest.New(t, options, koalaQueueEnv())
@@ -73,9 +83,30 @@ func TestKoalaConcurrentWake(t *testing.T) {
 			t.Error(err)
 		}
 	}
+	if fault != nil && fault.calls.Swap(0) != 2 {
+		t.Fatal("expected one publication and one SQL retry")
+	}
 	shop.AssertDatabaseCount("jobs", 1)
+	if fault != nil {
+		for slot := 1; slot <= 2; slot++ {
+			for range 2 {
+				if _, err := queue.DelayUntil(shop.Now().Add(time.Minute)).Dispatch(ctx, jobs.KoalaImport{JobID: id, MediaSlot: slot}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if n := fault.calls.Swap(0); n != 2 {
+				t.Fatalf("slot %d: %d attempts", slot, n)
+			}
+			shop.AssertDatabaseCount("jobs", slot+1)
+		}
+	}
 	if _, err := catalogimport.Jobs.WhereEq("id", id).Update(ctx, db.Values{"state": "paused"}); err != nil {
 		t.Fatal(err)
+	}
+	if fault != nil {
+		shop.Command("queue:work --queue=koala --stop-when-empty").AssertSuccessful()
+		shop.AssertDatabaseCount("jobs", 2)
+		shop.Travel(2 * time.Minute)
 	}
 	shop.Command("queue:work --queue=koala --stop-when-empty").AssertSuccessful()
 	shop.AssertDatabaseCount("jobs", 0)
