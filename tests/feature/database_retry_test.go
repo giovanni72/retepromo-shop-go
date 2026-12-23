@@ -28,6 +28,8 @@ type lostReply struct {
 	prefix      string
 	commitOn    string
 	everyCommit bool
+	blockStatus bool
+	statusReads atomic.Int32
 	before      bool
 	calls       atomic.Int32
 }
@@ -74,6 +76,10 @@ func (c *retryConn) mark(q string) {
 }
 
 func (c *retryConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	if c.fault.blockStatus && strings.Contains(q, "pg_xact_status(") {
+		c.fault.statusReads.Add(1)
+		return nil, io.ErrUnexpectedEOF
+	}
 	c.mark(q)
 	return c.Conn.QueryContext(ctx, q, args)
 }

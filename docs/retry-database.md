@@ -59,3 +59,31 @@ Il registro centrale usa pgx direttamente. I retry del query builder Laravel non
 Bozza del piano, pubblicazione, impostazioni e archiviazione verificano un COMMIT dubbio tramite identificativo della transazione e avvio del primario, con un limite di tre secondi per la lettura. Il codice non ripete la vendita o la pubblicazione. Il ritiro delle credenziali iniziali e la voce di storico avvengono in un solo comando. Una nuova verifica recupera la data salvata senza produrre un secondo evento.
 
 Ogni 30 secondi il messaggio `SaaS registry pool` riporta limite, connessioni aperte e occupate, acquisizioni annullate e attese cumulative del pool pgx. Si tratta di dati separati dai pool applicativi e dalle sessioni dedicate ai lock. I messaggi `SaaS registry commit recovered` e `SaaS registry commit unconfirmed` identificano l'operazione senza includere query o credenziali. In caso di esito incerto verificare prima versione e storico. La suite TestPlanRegistry copre registri nuovi e preesistenti, rollback, conferma persa e ritiro ripetuto.
+
+## DB-10 — Regressione e diagnosi
+
+Dalla radice del progetto eseguire `bash scripts/test-database-retries.sh`. Il comando avvia un PostgreSQL 17 temporaneo su loopback, genera le credenziali di prova e rimuove il container in uscita. Verifica le fasi DB-1–DB-9, incluso il caso in cui entrambe le letture di verifica falliscono dopo il commit del profilo. La risposta rimane un errore, la revisione avanza una sola volta e il successivo invio con revisione vecchia viene rifiutato.
+
+Per la regressione estesa usare la suite Go senza URL database esterni, i controlli frontend e le prove di integrazione dedicate.
+
+```sh
+go vet ./...
+go test -count=1 ./...
+npm run check
+npm run types:check
+node --test tests/*.test.mjs
+bash scripts/test-central-module.sh
+bash scripts/test-koala-module.sh
+bash scripts/test-shared-catalog.sh
+bash scripts/test-transfer.sh
+bash scripts/test-network-plan.sh
+bash scripts/test-network-recovery.sh
+```
+
+Per un esito dubbio controllare prima il riferimento e lo stato sul primario, poi storico, movimenti, ricevute o stato del provider secondo il flusso. Evitare nuovi invii finché l'esito resta incerto. Le prove simulano guasti del driver e usano provider di test. Non coprono il failover fisico del cluster o la consegna esattamente una volta da parte di servizi esterni.
+
+Riferimento tecnico per la verifica delle transazioni recenti tramite pg_xact_status nella [documentazione PostgreSQL 17](https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-PG-SNAPSHOT).
+
+Nel collaudo DB-10 la suite Go ha superato 471 test principali e ne ha saltati 25. Le esecuzioni dedicate hanno coperto 18 dei 25, inclusi registro, recupero, moduli e trasferimenti. La selezione retry ha superato 19 test principali e il frontend 70. I conteggi si sovrappongono.
+
+Il laboratorio del catalogo condiviso usa 1.000 immagini PNG distinte temporanee se trova meno di 1.000 originali. Nel collaudo erano disponibili 117 originali. La prova con immagini generate ha verificato 1.000 prodotti per ciascuno di tre negozi, nessun duplicato al replay, 1.000 contenuti distinti e 3.000 richieste immagini senza errori. Questi dati verificano la funzionalità e non stimano le prestazioni con fotografie reali.

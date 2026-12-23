@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"go.laravel.com/laraveltest"
+	"image"
+	"image/color"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -26,13 +29,18 @@ import (
 
 func TestSharedCatalogLab(t *testing.T) {
 	if os.Getenv("SHARED_LAB") != "1" {
-		t.Skip("requires local catalog media and isolated PostgreSQL")
+		t.Skip("requires isolated PostgreSQL and Linux filesystem tools")
 	}
 	root := t.TempDir()
 	input := "../../storage/app/private/catalog-media"
 	folders, err := filepath.Glob(filepath.Join(input, "*", "original"))
-	if err != nil || len(folders) < 1000 {
-		t.Fatal(len(folders), err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	synthetic := len(folders) < 1000
+	if synthetic {
+		t.Logf("Only %d local originals, using 1000 generated test images", len(folders))
+		folders = sharedCatalogFixtures(t, 1000)
 	}
 	source := catalogimport.CentralSource{MediaRoot: filepath.Join(root, "central"), Archive: media.SharedArchive{Root: filepath.Join(root, "archive")}}
 	central := tests.New(t)
@@ -45,7 +53,15 @@ func TestSharedCatalogLab(t *testing.T) {
 		if err = os.CopyFS(filepath.Join(source.MediaRoot, key), os.DirFS(folder)); err != nil {
 			t.Fatal(err)
 		}
-		file, e := db.Table("media_files").InsertGetID(ctx, db.Values{"folder_id": 1, "name": key, "storage_key": key, "content_type": "image/jpeg", "width": 1, "height": 1, "byte_size": 1, "created_at": time.Now()})
+		metadata := db.Values{"folder_id": 1, "name": key, "storage_key": key, "content_type": "image/jpeg", "width": 1, "height": 1, "byte_size": 1, "created_at": time.Now()}
+		if synthetic {
+			stat, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			metadata["content_type"], metadata["width"], metadata["height"], metadata["byte_size"] = "image/png", 32, 32, stat.Size()
+		}
+		file, e := db.Table("media_files").InsertGetID(ctx, metadata)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -131,10 +147,37 @@ func TestSharedCatalogLab(t *testing.T) {
 	copies := diskBytes(t, control)
 	centralBytes := diskBytes(t, source.MediaRoot)
 	bundles, err := filepath.Glob(filepath.Join(source.Archive.Root, "v1", "*", "*", "original"))
-	if err != nil || len(bundles) == 0 || len(bundles) > 1000 || before >= centralBytes+copies {
+	if err != nil || len(bundles) == 0 || len(bundles) > 1000 || (synthetic && len(bundles) != 1000) || before >= centralBytes+copies {
 		t.Fatal(len(bundles), before, copies, err)
 	}
 	t.Logf("bundles=%d source=%d shared_total=%d control_copies=%d saved=%d", len(bundles), centralBytes, before, copies, centralBytes+copies-before)
+}
+
+func sharedCatalogFixtures(t *testing.T, count int) []string {
+	t.Helper()
+	root := t.TempDir()
+	paths := make([]string, count)
+	for i := range paths {
+		dir := filepath.Join(root, fmt.Sprintf("fixture%019d", i))
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		paths[i] = filepath.Join(dir, "original")
+		img := image.NewRGBA(image.Rect(0, 0, 32, 32))
+		img.SetRGBA(0, 0, color.RGBA{R: uint8(i), G: uint8(i >> 8), A: 255})
+		f, err := os.Create(paths[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = png.Encode(f, img)
+		if closeErr := f.Close(); closeErr != nil {
+			t.Fatal(closeErr)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return paths
 }
 
 func diskBytes(t *testing.T, root string) int64 {

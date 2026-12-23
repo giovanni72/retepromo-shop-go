@@ -56,3 +56,17 @@ func TestFirstStepsLostCommit(t *testing.T) {
 		admin.PostJSON("/admin/first-steps", map[string]string{"action": "welcome"}).AssertOK().AssertJSONPath("changed", changed)
 	}
 }
+
+func TestProfileLostCommitWithoutVerification(t *testing.T) {
+	fault := &lostReply{prefix: "commit-target", commitOn: "update customers set", blockStatus: true}
+	shop := commercialFixture(t, fault)
+	customer := createVerifiedCustomer(t, shop, "no-verification@example.test", models.PrivateCustomer)
+	browser := shop.NewBrowser().ActingAs(&customer)
+	input := map[string]any{"revision": 0, "customer_type": "private", "first_name": "Ada", "last_name": "Verdi"}
+	browser.PutJSON("/en/account/profile", input).AssertStatus(500)
+	if fault.calls.Load() != 1 || fault.statusReads.Load() != 2 {
+		t.Fatalf("writes=%d verification reads=%d", fault.calls.Load(), fault.statusReads.Load())
+	}
+	shop.AssertDatabaseHas("customers", db.Values{"id": customer.ID, "revision": 1, "last_name": "Verdi"})
+	browser.PutJSON("/en/account/profile", input).AssertUnprocessable().AssertInvalid("revision")
+}
