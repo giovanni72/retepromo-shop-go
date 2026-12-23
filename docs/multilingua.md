@@ -239,3 +239,7 @@ Il configuratore include solo voci comuni, di vetrina, delle coppie statiche e d
 ### Audit multilingua 1/6 — Checkout e notifiche
 
 Il modello di stato usa {cliente}, {ordine}, {stato}. Sono accettati anche {client}, {order}, {state}, in un solo passaggio. Per la conferma di registrazione e l'ordine vale la lingua del cliente, mantenendo la preferenza storica del negozio se lingua primaria e lingua corrente sono entrambe italiane. Gli errori di caricamento delle grafiche e di indisponibilità del pagamento online usano il dizionario della vetrina. Verifiche mirate in support/checkout/localization_test.go e nei test delle notifiche, del checkout e degli allegati.
+
+### Audit multilingua 2/6 — Messaggi della vetrina
+
+Le coppie statiche di registrazione, indirizzi, documenti, allegati, paginazione, popup ed errori HTTP sono indicizzate in locales/pairs.json, incluso nel configuratore. Il server risolve le validazioni dei campi cliente nel contesto della richiesta. La simulazione IT/EN nell’editor dei popup resta esplicita. Eseguire i test Node delle traduzioni e le prove Go di registrazione, indirizzi e clienti. I contenuti liberi inseriti dal negozio rimangono a cura del gestore.

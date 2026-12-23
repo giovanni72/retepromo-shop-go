@@ -6,7 +6,7 @@ import { jsonRequest } from '../types/requests';
 import type { Popup } from '../types/popups';
 import PopupMessage from './PopupMessage.vue';
 const page = usePage();
-const { locale } = useStoreLanguage();
+const { locale, text } = useStoreLanguage();
 const now = ref(0);
 const expired = (p: Popup, time: number) => !!p.expires_at && p.expires_at * 1000 <= time;
 const fixed = computed(() => page.props.popups?.find((p) => p.kind === 'fixed' && !expired(p, now.value)));
@@ -104,7 +104,7 @@ onUnmounted(() => {
             v-if="p.kind === 'modal'"
             :ref="(el) => (modal = el as HTMLDialogElement)"
             class="m-auto w-[min(92vw,34rem)] rounded-2xl bg-transparent shadow-xl backdrop:bg-zinc-950/60"
-            :aria-label="p.title || (locale === 'en' ? 'Notice' : 'Avviso')"
+            :aria-label="p.title || text('Avviso', 'Notice')"
             @cancel.prevent="close(p)"
         >
             <PopupMessage :item="p" :image="image(p)" :english="locale === 'en'" @close="close(p)" />

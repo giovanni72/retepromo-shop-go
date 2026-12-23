@@ -3,7 +3,7 @@ import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
 import { useForm } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import Card from '../Card.vue';
 import Button from '../Button.vue';
 import FormFile from '../FormFile.vue';
@@ -25,14 +25,12 @@ const props = defineProps<{
     revision: number;
     admin?: boolean;
     writable?: boolean;
-    english?: boolean;
 }>();
-const t = (it: string, en: string) => (props.english ? en : it);
-const labels = {
-    invoice: t('Fattura', 'Invoice'),
-    delivery: t('Documento di trasporto', 'Delivery note'),
-    other: t('Altro documento', 'Other document'),
-};
+const labels = computed(() => ({
+    invoice: tr('Fattura', 'Invoice'),
+    delivery: tr('Documento di trasporto', 'Delivery note'),
+    other: tr('Altro documento', 'Other document'),
+}));
 const upload = useForm({ kind: 'other', revision: props.revision, shared: false, file: undefined as File | undefined });
 const remove = useForm({});
 const selected = ref<number>();
@@ -52,7 +50,7 @@ function send() {
 <template>
     <Card
         v-if="admin || files?.length"
-        :title="t('Documenti commerciali', 'Commercial documents')"
+        :title="tr('Documenti commerciali', 'Commercial documents')"
         icon="document"
         class="print:hidden"
     >

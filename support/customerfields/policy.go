@@ -6,7 +6,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/models"
-	"app/support/shoplocale"
+	texts "app/resources/translations"
 )
 
 type Mode string
@@ -74,20 +74,20 @@ var fields = []Field{
 type Choices map[models.CustomerType]map[string]Mode
 
 type Policy struct {
-	locale    string
+	translate func(string) string
 	Revision  int64            `json:"revision"`
 	Overrides db.JSON[Choices] `json:"-"`
 }
 
 func Load(ctx context.Context) (Policy, error) {
 	policy, err := db.Table("customer_field_policy").WhereEq("id", 1).First[Policy](ctx)
-	policy.locale = shoplocale.Current(ctx)
+	policy.translate = func(key string) string { return texts.Get(ctx, key) }
 	return policy, err
 }
 
 func (p Policy) text(italian, english string) string {
-	if p.locale == "en" {
-		return english
+	if p.translate != nil {
+		return p.translate(english)
 	}
 	return italian
 }

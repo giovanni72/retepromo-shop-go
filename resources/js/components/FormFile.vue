@@ -1,20 +1,25 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
+import { translator } from '../composables/translator';
 import { useId, useTemplateRef } from 'vue';
 import Icon from './Icon.vue';
 
-const props = withDefaults(
-    defineProps<{
-        label: string;
-        accept?: string;
-        required?: boolean;
-        locale?: import('../composables/storeLanguage').StoreLocale;
-    }>(),
-    { locale: 'it' },
-);
+const props = defineProps<{
+    label: string;
+    accept?: string;
+    required?: boolean;
+    locale?: import('../composables/storeLanguage').StoreLocale;
+}>();
 const file = defineModel<File>();
 const input = useTemplateRef<HTMLInputElement>('input');
 const id = useId();
-const t = (it: string, en: string) => (props.locale === 'en' ? en : it);
+const page = usePage();
+const { text: t } = translator(
+    () => props.locale ?? page.props.adminLocale ?? page.props.storeLocale ?? 'it',
+    undefined,
+    undefined,
+    () => page.props.languageFallback,
+);
 function remove() {
     file.value = undefined;
     if (input.value) {

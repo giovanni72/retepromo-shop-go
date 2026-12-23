@@ -2,11 +2,13 @@
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import type { Popup } from '../types/popups';
+import { translator } from '../composables/translator';
 import { useStoreLanguage } from '../composables/storeLanguage';
 import Icon from './Icon.vue';
 const props = defineProps<{ item: Popup; english: boolean; preview?: boolean; image?: string }>();
 defineEmits<{ close: [] }>();
-const { bannerPath } = useStoreLanguage();
+const { bannerPath, locale } = useStoreLanguage();
+const { text: t } = translator(() => (props.preview ? (props.english ? 'en' : 'it') : locale.value));
 const strip = computed(() => ['banner', 'fixed'].includes(props.item.kind));
 const tones = {
     light: 'bg-white text-zinc-900',
@@ -30,7 +32,7 @@ const tones = {
             type="button"
             class="sticky top-0 float-right -mr-3 -mt-2 grid size-10 place-items-center rounded-full bg-white text-zinc-900 shadow-sm"
             :class="strip && '-mr-10!'"
-            :aria-label="english ? 'Close message' : 'Chiudi messaggio'"
+            :aria-label="t('Chiudi messaggio', 'Close message')"
             @click="$emit('close')"
         >
             <Icon name="close" />
@@ -39,7 +41,7 @@ const tones = {
             <img
                 v-if="image"
                 :src="image"
-                :alt="item.title || (english ? 'Notice' : 'Avviso')"
+                :alt="item.title || t('Avviso', 'Notice')"
                 class="max-w-full rounded-lg object-contain"
                 :class="strip ? 'max-h-14' : 'max-h-[40dvh]'"
             />
@@ -51,7 +53,7 @@ const tones = {
                 :href="preview ? undefined : bannerPath(item.href)"
                 class="font-semibold underline underline-offset-4"
                 @click="$emit('close')"
-                >{{ english ? 'Learn more' : 'Scopri di più' }} →</component
+                >{{ t('Scopri di più', 'Learn more') }} →</component
             >
         </div>
     </section>

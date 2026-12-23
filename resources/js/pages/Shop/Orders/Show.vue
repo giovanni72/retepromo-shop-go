@@ -203,7 +203,6 @@ function printReceipt() {
         </div>
         <OrderDocuments
             :files="documents"
-            :english="tr('en') === 'en'"
             :revision="order.commercial_revision"
             :endpoint="receiptPath + '/documents'"
         />

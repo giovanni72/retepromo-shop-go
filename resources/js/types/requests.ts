@@ -1,3 +1,4 @@
+import { translator } from '../composables/translator';
 import { HttpResponseError } from '@inertiajs/core';
 import { http } from '@inertiajs/vue3';
 
@@ -17,26 +18,25 @@ export async function jsonRequest<T>(
         });
         return response.data ? (JSON.parse(response.data) as T) : (undefined as T);
     } catch (error) {
-        const english = typeof document !== 'undefined' && document.documentElement.lang === 'en';
+        const { text } = translator(() => (typeof document === 'undefined' ? 'it' : document.documentElement.lang));
         if (error instanceof HttpResponseError) {
             if ([401, 403, 419].includes(error.response.status))
                 throw new Error(
-                    english
-                        ? 'Access is unavailable. Reload the page or sign in again.'
-                        : 'Accesso non disponibile. Ricarica la pagina o accedi di nuovo.',
+                    text(
+                        'Accesso non disponibile. Ricarica la pagina o accedi di nuovo.',
+                        'Access is unavailable. Reload the page or sign in again.',
+                    ),
                 );
             if (error.response.status === 413)
-                throw new Error(
-                    english ? 'The file exceeds the allowed size.' : 'Il file supera il limite consentito.',
-                );
+                throw new Error(text('Il file supera il limite consentito.', 'The file exceeds the allowed size.'));
             if (error.response.status === 404)
-                throw new Error(english ? 'This item is no longer available.' : 'La risorsa non è più disponibile.');
+                throw new Error(text('La risorsa non è più disponibile.', 'This item is no longer available.'));
             if (error.response.status === 422 && error.response.headers['content-type']?.includes('application/json')) {
                 const { errors } = JSON.parse(error.response.data) as { errors?: Record<string, string[]> };
                 const message = Object.values(errors ?? {}).flat()[0];
                 if (message) throw new Error(message);
             }
         }
-        throw new Error(english ? 'The operation failed. Try again.' : 'Operazione non riuscita. Riprova.');
+        throw new Error(text('Operazione non riuscita. Riprova.', 'The operation failed. Try again.'));
     }
 }

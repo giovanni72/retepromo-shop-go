@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -17,7 +18,7 @@ const props = withDefaults(
     }>(),
     { preserveScroll: true, pageKey: 'page' },
 );
-const english = computed(() => props.locale === 'en');
+const t = useInterfaceLanguage({});
 const steps = computed(() => {
     const { current_page: current, last_page: last } = props.page;
     const start = Math.max(2, Math.min(current - 1, last - 3));
@@ -32,8 +33,8 @@ function href(n: number) {
     return url.pathname + url.search + url.hash;
 }
 const controls = computed(() => [
-    { url: props.page.prev_page_url, title: english.value ? 'Previous' : 'Precedente', side: 'prev' },
-    { url: props.page.next_page_url, title: english.value ? 'Next' : 'Successiva', side: 'next' },
+    { url: props.page.prev_page_url, title: t('Precedente', 'Previous'), side: 'prev' },
+    { url: props.page.next_page_url, title: t('Successiva', 'Next'), side: 'next' },
 ]);
 </script>
 <template>
@@ -73,7 +74,7 @@ const controls = computed(() => [
                         <span
                             v-else-if="n === page.current_page"
                             aria-current="page"
-                            :aria-label="(english ? 'Page ' : 'Pagina ') + n"
+                            :aria-label="t('Pagina', 'Page') + ' ' + n"
                             class="pager-number border-brand-800 text-brand-800"
                             >{{ n }}</span
                         >
@@ -82,7 +83,7 @@ const controls = computed(() => [
                             :href="href(n)"
                             :preserve-state="preserveState"
                             :preserve-scroll="preserveScroll"
-                            :aria-label="(english ? 'Page ' : 'Pagina ') + n"
+                            :aria-label="t('Pagina', 'Page') + ' ' + n"
                             class="pager-number border-transparent text-zinc-500 hover:border-brand-200 hover:text-brand-800"
                             >{{ n }}</Link
                         >
@@ -94,7 +95,7 @@ const controls = computed(() => [
             class="text-xs text-zinc-500 tabular-nums"
             :class="compact ? 'text-left md:col-start-1 md:row-start-1' : 'mt-2 text-center'"
         >
-            {{ page.from }}–{{ page.to }} {{ english ? 'of' : 'di' }} {{ page.total }}
+            {{ page.from }}–{{ page.to }} {{ t('di', 'of') }} {{ page.total }}
         </p>
     </nav>
 </template>

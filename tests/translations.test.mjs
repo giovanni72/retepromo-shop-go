@@ -158,3 +158,20 @@ test('Regional fallback and protected imports keep local overrides and intention
     assert.equal(skipped, 2);
     assert.deepEqual(result, { one: 'Local', two: '', three: 'Shared', four: 'Specific' });
 });
+
+import { emailError, passwordError, addressLabelError } from '../resources/js/composables/formValidation.ts';
+
+test('Registration, addresses and uploads follow the customer language', () => {
+    for (const [locale, email, file] of [
+        ['fr', 'Saisissez votre adresse e-mail.', 'Sélectionner un fichier'],
+        ['de', 'Geben Sie Ihre E-Mail-Adresse ein.', 'Datei auswählen'],
+        ['es', 'Introduce tu correo electrónico.', 'Seleccionar archivo'],
+    ]) {
+        const { text } = translator(() => locale);
+        assert.equal(emailError('', text), email);
+        assert.equal(text('Seleziona file', 'Select file'), file);
+        assert.notEqual(emailError('x', text), emailError('x'));
+        assert.notEqual(passwordError('short', '', text), passwordError('short', ''));
+        assert.notEqual(addressLabelError('', text), addressLabelError(''));
+    }
+});
