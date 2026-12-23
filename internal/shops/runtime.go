@@ -329,6 +329,10 @@ func (n *Network) LogTraffic(ctx context.Context, central Pools) {
 					site.traffic.report(host, site.Pools, child)
 				}
 			}
+			if n.registry != nil {
+				stats := n.registry.Stat()
+				slog.InfoContext(ctx, "SaaS registry pool", "limit", stats.MaxConns(), "open", stats.TotalConns(), "busy", stats.AcquiredConns(), "canceled_total", stats.CanceledAcquireCount(), "waits_total", stats.EmptyAcquireCount())
+			}
 			if n.limits.budget > 0 {
 				level := slog.LevelInfo
 				if usage.limit >= n.limits.budget {

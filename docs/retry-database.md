@@ -51,3 +51,11 @@ Le prove ShopCartAcceptsNativeFormsLostCommit, ShopCartMergeLostCommit e Configu
 Profilo cliente, stato della guida iniziale, eliminazione delle bozze e dei documenti ordine eseguono ciascuna scrittura in transazione. RETURNING acquisisce l'identificativo completo della transazione e l'istante di avvio del server. Se la conferma manca, si accetta il risultato positivo solo quando il primario ha lo stesso istante di avvio e pg_xact_status conferma il commit. Un rollback, una verifica impossibile o il cambio di istanza mantengono l'errore. Nessuna riscrittura automatica.
 
 Se il comando completato non ha trovato righe, rimangono valide le risposte per revisione obsoleta, documento assente e benvenuto già visto. Le prove LostCommit coprono anche il documento di un altro ordine, la seconda eliminazione, il rollback del profilo e il successivo invio volontario.
+
+## DB-9 — Registro SaaS e monitoraggio
+
+Il registro centrale usa pgx direttamente. I retry del query builder Laravel non si applicano a queste connessioni. La creazione dei negozi verifica già identità e dominio prima di compensare un errore, mentre i contratti confrontano versione e operazione. I trasferimenti mantengono le proprie procedure di recupero.
+
+Bozza del piano, pubblicazione, impostazioni e archiviazione verificano un COMMIT dubbio tramite identificativo della transazione e avvio del primario, con un limite di tre secondi per la lettura. Il codice non ripete la vendita o la pubblicazione. Il ritiro delle credenziali iniziali e la voce di storico avvengono in un solo comando. Una nuova verifica recupera la data salvata senza produrre un secondo evento.
+
+Ogni 30 secondi il messaggio `SaaS registry pool` riporta limite, connessioni aperte e occupate, acquisizioni annullate e attese cumulative del pool pgx. Si tratta di dati separati dai pool applicativi e dalle sessioni dedicate ai lock. I messaggi `SaaS registry commit recovered` e `SaaS registry commit unconfirmed` identificano l'operazione senza includere query o credenziali. In caso di esito incerto verificare prima versione e storico. La suite TestPlanRegistry copre registri nuovi e preesistenti, rollback, conferma persa e ritiro ripetuto.

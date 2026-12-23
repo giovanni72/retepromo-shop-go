@@ -60,16 +60,33 @@ func (n *Network) finishDelivery(domain string) {
 	if err != nil || !done {
 		return
 	}
-	tag, err := n.registry.Exec(ctx, `UPDATE public.managed_shops SET assisted_secret=NULL, assisted_owner_id=0,delivered_at=coalesce(delivered_at,now()) WHERE id=$1 AND removal=''`, s.ID)
-	if err != nil || tag.RowsAffected() != 1 {
+	delivered, err := n.recordDelivery(ctx, s)
+	if err != nil {
 		return
 	}
-	n.Record(domain, 0, "Credenziali iniziali ritirate", "")
-	now := time.Now().UTC()
-	s.DeliveredAt = &now
+	s.DeliveredAt = &delivered
 	s.AssistedOwnerID = 0
 	s.assistedSecret = nil
 	n.mu.Lock()
 	n.stores[domain] = s
 	n.mu.Unlock()
+}
+
+// A later poll can recover the timestamp after a lost reply. Only the
+// transition from the expected owner produces an activity entry.
+func (n *Network) recordDelivery(ctx context.Context, s Store) (time.Time, error) {
+	var delivered time.Time
+	err := n.registry.QueryRow(ctx, `WITH changed AS (
+ UPDATE public.managed_shops SET assisted_secret=NULL, assisted_owner_id=0,delivered_at=coalesce(delivered_at,now())
+ WHERE id=$1 AND domain=$2 AND removal='' AND assisted_owner_id=$3 AND assisted_owner_id>0
+ RETURNING domain, delivered_at
+ ), logged AS (
+ INSERT INTO public.managed_activity(domain,actor,action,detail)
+ SELECT domain,0,'Credenziali iniziali ritirate','' FROM changed
+ )
+ SELECT delivered_at FROM changed
+ UNION ALL SELECT delivered_at FROM public.managed_shops
+ WHERE id=$1 AND domain=$2 AND removal='' AND assisted_owner_id=0 AND delivered_at IS NOT NULL AND assisted_secret IS NULL`,
+		s.ID, s.Domain, s.AssistedOwnerID).Scan(&delivered)
+	return delivered, err
 }

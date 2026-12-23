@@ -104,23 +104,26 @@ func (n *Network) SavePlanDraft(ctx context.Context, code string, version int64,
 		return 0, err
 	}
 	var id int64
-	var err error
-	if version == 0 {
-		err = n.registry.QueryRow(ctx, `INSERT INTO public.managed_plans(code,draft,changed_by) VALUES($1,$2,$3) ON CONFLICT(code) DO NOTHING RETURNING id`, code, d, actor).Scan(&id)
-	} else {
-		err = n.registry.QueryRow(ctx, `UPDATE public.managed_plans SET draft=$2,changed_by=$3,version=version+1,changed_at=now() WHERE code=$1 AND version=$4 AND NOT archived RETURNING id`, code, d, actor, version).Scan(&id)
-	}
+	err := n.planTransaction(ctx, "plans.draft", func(tx pgx.Tx) error {
+		if version == 0 {
+			return tx.QueryRow(ctx, `INSERT INTO public.managed_plans(code,draft,changed_by) VALUES($1,$2,$3) ON CONFLICT(code) DO NOTHING RETURNING id`, code, d, actor).Scan(&id)
+		}
+		return tx.QueryRow(ctx, `UPDATE public.managed_plans SET draft=$2,changed_by=$3,version=version+1,changed_at=now() WHERE code=$1 AND version=$4 AND NOT archived RETURNING id`, code, d, actor, version).Scan(&id)
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, ErrPlanConflict
 	}
-	return id, err
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 func (n *Network) PublishPlan(ctx context.Context, id, version, actor int64) error {
 	if actor <= 0 {
 		return ErrPlan
 	}
-	err := pgx.BeginFunc(ctx, n.registry, func(tx pgx.Tx) error {
+	err := n.planTransaction(ctx, "plans.publish", func(tx pgx.Tx) error {
 		var minimum int64
 		if err := tx.QueryRow(ctx, `SELECT minimum_cents FROM public.managed_plan_settings FOR SHARE`).Scan(&minimum); err != nil {
 			return err
@@ -168,7 +171,7 @@ func (n *Network) SavePlanSettings(ctx context.Context, s PlanSettings, actor in
 	if actor <= 0 || s.MinimumCents < BundleMinimumCents || s.MinimumCents > maxPlanAmount/12 {
 		return ErrPlan
 	}
-	return pgx.BeginFunc(ctx, n.registry, func(tx pgx.Tx) error {
+	return n.planTransaction(ctx, "plans.settings", func(tx pgx.Tx) error {
 		// Acquire the same lock as ArchivePlan before reading the candidate default.
 		if _, err := tx.Exec(ctx, `SELECT singleton FROM public.managed_plan_settings FOR UPDATE`); err != nil {
 			return err
@@ -203,7 +206,7 @@ func (n *Network) ArchivePlan(ctx context.Context, id, version, actor int64) err
 	if actor <= 0 {
 		return ErrPlan
 	}
-	err := pgx.BeginFunc(ctx, n.registry, func(tx pgx.Tx) error {
+	err := n.planTransaction(ctx, "plans.archive", func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT singleton FROM public.managed_plan_settings FOR UPDATE`); err != nil {
 			return err
 		}

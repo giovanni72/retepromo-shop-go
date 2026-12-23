@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -65,6 +66,29 @@ func TestPlanRegistry(t *testing.T) {
 					t.Fatal(err, ok)
 				}
 			}
+			t.Run("delivery_replay", func(t *testing.T) {
+				shop := Store{ID: "delivery", Domain: "delivery.test", AssistedOwnerID: 42}
+				exec("INSERT INTO managed_shops(domain,id,name,email,modules,assisted_owner_id) VALUES('delivery.test','delivery','Shop','test@example.test','{}',42)")
+				stale := shop
+				stale.AssistedOwnerID++
+				if _, err := n.recordDelivery(ctx, stale); !errors.Is(err, pgx.ErrNoRows) {
+					t.Fatal(err)
+				}
+				first, err := n.recordDelivery(ctx, shop)
+				if err != nil {
+					t.Fatal(err)
+				}
+				next, err := n.recordDelivery(ctx, shop)
+				if err != nil || !next.Equal(first) {
+					t.Fatal(next, first, err)
+				}
+				var total int
+				if err := pool.QueryRow(ctx, "SELECT count(*) FROM managed_activity WHERE domain='delivery.test'").Scan(&total); err != nil || total != 1 {
+					t.Fatal(total, err)
+				}
+				exec("DELETE FROM managed_shops WHERE id='delivery'")
+			})
+			t.Run("commit_reply", func(t *testing.T) { checkRegistryReply(t, pool) })
 			d := PlanDraft{Terms: proTerms(), Visible: true}
 			d.Terms.Description = "Descrizione visibile esempio"
 			checkLanding := func(visible bool) {
@@ -201,5 +225,49 @@ func TestPlanRegistry(t *testing.T) {
 			}
 
 		})
+	}
+}
+
+type missingPlanReply struct {
+	pgx.Tx
+	abort bool
+}
+
+func (tx missingPlanReply) Commit(ctx context.Context) error {
+	var err error
+	if tx.abort {
+		err = tx.Tx.Rollback(ctx)
+	} else {
+		err = tx.Tx.Commit(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	return io.ErrUnexpectedEOF
+}
+
+func checkRegistryReply(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	ctx := t.Context()
+	if _, err := pool.Exec(ctx, "CREATE TABLE plan_probe(n integer)"); err != nil {
+		t.Fatal(err)
+	}
+	for _, abort := range []bool{false, true} {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		if _, err := tx.Exec(ctx, "INSERT INTO plan_probe VALUES(1)"); err != nil {
+			t.Fatal(err)
+		}
+		err = commitPlan(ctx, pool, missingPlanReply{tx, abort}, "plans.draft")
+		if abort && !errors.Is(err, io.ErrUnexpectedEOF) || !abort && err != nil {
+			t.Fatalf("abort=%t error=%v", abort, err)
+		}
+		var count int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM plan_probe").Scan(&count); err != nil || count != 1 {
+			t.Fatalf("rows=%d err=%v", count, err)
+		}
 	}
 }
