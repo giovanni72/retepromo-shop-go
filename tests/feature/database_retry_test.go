@@ -2,9 +2,11 @@ package feature_test
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"database/sql/driver"
 	"io"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,14 +19,16 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
+	"app/database/migrations"
 	"app/tests"
 )
 
 // Only the first matching statement loses its acknowledgement.
 type lostReply struct {
-	prefix string
-	before bool
-	calls  atomic.Int32
+	prefix   string
+	commitOn string
+	before   bool
+	calls    atomic.Int32
 }
 
 type retryDriver struct {
@@ -53,15 +57,28 @@ func (c retryConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &retryConn{conn.(*stdlib.Conn), c.fault}, nil
+	return &retryConn{Conn: conn.(*stdlib.Conn), fault: c.fault}, nil
 }
 
 type retryConn struct {
 	*stdlib.Conn
-	fault *lostReply
+	marked bool
+	fault  *lostReply
+}
+
+func (c *retryConn) mark(q string) {
+	if target := c.fault.commitOn; target != "" && strings.Contains(strings.ToLower(strings.ReplaceAll(q, `"`, "")), target) {
+		c.marked = true
+	}
+}
+
+func (c *retryConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	c.mark(q)
+	return c.Conn.QueryContext(ctx, q, args)
 }
 
 func (c *retryConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
+	c.mark(q)
 	lose := strings.HasPrefix(strings.ToLower(strings.TrimSpace(q)), c.fault.prefix) && c.fault.calls.Add(1) == 1
 	if lose && c.fault.before {
 		return nil, io.ErrUnexpectedEOF
@@ -78,17 +95,18 @@ func (c *retryConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.
 	if err != nil {
 		return nil, err
 	}
-	return retryTx{tx, c.fault}, nil
+	c.marked = false
+	return retryTx{tx, c}, nil
 }
 
 type retryTx struct {
 	driver.Tx
-	fault *lostReply
+	conn *retryConn
 }
 
 func (tx retryTx) Commit() error {
 	err := tx.Tx.Commit()
-	if err == nil && tx.fault.prefix == "commit" && tx.fault.calls.Add(1) == 1 {
+	if err == nil && (tx.conn.fault.prefix == "commit" || tx.conn.marked) && tx.conn.fault.calls.Add(1) == 1 {
 		return io.ErrUnexpectedEOF
 	}
 	return err
@@ -177,4 +195,49 @@ func TestConcurrentRetryReceipt(t *testing.T) {
 	if err != nil || n != 1 || fault.calls.Load() != 9 {
 		t.Fatalf("rows=%d calls=%d err=%v", n, fault.calls.Load(), err)
 	}
+}
+
+// Real commits must never escape into the shared rollback fixture.
+func commercialShop(t *testing.T, statement string) *laraveltest.Client {
+	t.Helper()
+	base := tests.New(t)
+	u, err := url.Parse(config.From(base.Context()).Database.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pgx.Connect(t.Context(), u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close(context.Background()) })
+	name := "retry_" + strings.ToLower(rand.Text())
+	if _, err := conn.Exec(t.Context(), "CREATE DATABASE "+name); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := conn.Exec(context.Background(), "DROP DATABASE "+name); err != nil {
+			t.Error(err)
+		}
+	})
+	u.Path = "/" + name
+	fault := &lostReply{prefix: "commit-target", commitOn: statement}
+	pool, err := db.Open(db.Config{URL: u.String()}, retryDriver{postgres.Driver, fault})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pool.Close() })
+	options := bootstrap.ShopOptions()
+	options.DB = pool
+	shop := laraveltest.New(t, options, laraveltest.Env(map[string]string{
+		"APP_ENV": "testing", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory", "FEATURE_STORE": "memory", "OTEL_SDK_DISABLED": "true", "QUEUE_CONNECTION": "sync", "INERTIA_SSR": "false", "MAIL_MAILER": "log", "BCRYPT_ROUNDS": "4",
+	}))
+	if _, err := (db.Migrator{DB: pool, Migrations: migrations.All}).Migrate(shop.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if fault.calls.Load() == 0 {
+			t.Errorf("missing commit fault for %s", statement)
+		}
+	})
+	return shop
 }

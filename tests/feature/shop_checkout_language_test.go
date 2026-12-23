@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 
 	"app/database/factories"
@@ -19,7 +20,14 @@ import (
 )
 
 func TestEnglishCheckoutKeepsGuestCartAndPaymentReturn(t *testing.T) {
-	shop := tests.New(t)
+	t.Run("regular", func(t *testing.T) { checkEnglishCheckoutKeepsGuestCartAndPaymentReturn(t, tests.New(t)) })
+	t.Run("lost_commit", func(t *testing.T) {
+		checkEnglishCheckoutKeepsGuestCartAndPaymentReturn(t, commercialShop(t, "insert into shop_orders "))
+	})
+}
+
+func checkEnglishCheckoutKeepsGuestCartAndPaymentReturn(t *testing.T, shop *laraveltest.Client) {
+	t.Helper()
 	emails := mailtest.New(shop)
 	admin := tests.AdminOnSharedDatabase(t, shop)
 	operator := admin.Create(factories.User.State(factories.Admin))

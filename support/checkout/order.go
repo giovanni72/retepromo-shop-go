@@ -232,23 +232,26 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 	if err != nil {
 		return "", err
 	}
-	return retryCommercialTransaction(ctx, operationlog.TransactionValue, func(ctx context.Context) (string, error) {
+	guestOrder := review.CustomerID == 0
+	replay := Orders.WhereEq("cart_id", review.CartID).WhereEq("cart_revision", review.Revision)
+	if guestOrder {
+		if guestToken == "" {
+			return "", staleReview(ctx)
+		}
+		replay = replay.WhereEq("guest_token", guestToken).WhereNull("customer_id")
+	} else {
+		replay = replay.WhereEq("customer_id", review.CustomerID)
+	}
+	verify := func(writer context.Context, reference string) (bool, error) {
+		return replay.WhereEq("reference", reference).Exists(writer)
+	}
+	return confirmedOrder(ctx, verify, func(ctx context.Context) (string, error) {
 		operationlog.Observe(ctx, "checkout.place", review.CartID)
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {
 			return "", err
 		}
 		owner := cart.Owner{CustomerID: review.CustomerID, GuestToken: guestToken}
-		guestOrder := review.CustomerID == 0
-		replay := Orders.WhereEq("cart_id", review.CartID).WhereEq("cart_revision", review.Revision)
-		if guestOrder {
-			if guestToken == "" {
-				return "", staleReview(ctx)
-			}
-			replay = replay.WhereEq("guest_token", guestToken)
-		} else {
-			replay = replay.WhereEq("customer_id", review.CustomerID)
-		}
 		current, err := owner.Lock(ctx, review.CartID)
 		if err != nil && !(guestOrder && errors.Is(err, sql.ErrNoRows)) {
 			return "", err

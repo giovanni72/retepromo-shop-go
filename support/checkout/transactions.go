@@ -39,3 +39,26 @@ func retryOrderWrite(ctx context.Context, write func(context.Context) error) err
 	})
 	return err
 }
+
+// A lost COMMIT reply is recoverable only with evidence from the writer.
+func confirmedOrder[T any](ctx context.Context, verify func(context.Context, T) (bool, error), work func(context.Context) (T, error)) (T, error) {
+	var observer *db.TransactionObserver
+	var expected T
+	result, err := retryCommercialTransaction(ctx, operationlog.TransactionValue, func(tx context.Context) (T, error) {
+		observer = nil
+		value, err := work(tx)
+		if err == nil && !db.From(ctx).InTransaction() {
+			observer, _ = db.ObserveTransaction(tx)
+			expected = value
+		}
+		return value, err
+	})
+	if err != nil && observer != nil && ctx.Err() == nil {
+		if outcome, ready := observer.Outcome(); ready && outcome == db.TransactionUnknown {
+			if ok, checkErr := verify(db.Writer(ctx), expected); checkErr == nil && ok {
+				return expected, nil
+			}
+		}
+	}
+	return result, err
+}

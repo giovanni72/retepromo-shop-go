@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 
 	"app/database/factories"
@@ -58,7 +59,14 @@ func TestCheckoutQuotesAvailableMethodsAgainstCurrentCart(t *testing.T) {
 }
 
 func TestCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T) {
-	shop := tests.New(t)
+	t.Run("regular", func(t *testing.T) { checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t, tests.New(t)) })
+	t.Run("lost_commit", func(t *testing.T) {
+		checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t, commercialShop(t, "insert into shop_orders "))
+	})
+}
+
+func checkCheckoutOrderRechecksTotalAndCommitsOnlyOnce(t *testing.T, shop *laraveltest.Client) {
+	t.Helper()
 	emails := mailtest.New(shop)
 	admin := tests.AdminOnSharedDatabase(t, shop)
 	owner := admin.Create(factories.User.State(factories.Admin))

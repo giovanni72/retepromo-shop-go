@@ -83,7 +83,14 @@ func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, e
 			return 0, err
 		}
 	}
-	return retryCommercialTransaction(ctx, operationlog.TransactionValue, func(ctx context.Context) (int64, error) {
+	verify := func(writer context.Context, id int64) (bool, error) {
+		published, err := AdminDrafts.WhereEq("id", review.DraftID).WhereEq("revision", review.Revision).WhereEq("published_order_id", id).Exists(writer)
+		if err != nil || !published {
+			return false, err
+		}
+		return CommercialHistory.WhereEq("order_id", id).WhereEq("draft_id", review.DraftID).WhereEq("admin_id", review.AdminID).Exists(writer)
+	}
+	return confirmedOrder(ctx, verify, func(ctx context.Context) (int64, error) {
 		operationlog.Observe(ctx, "orders.publish", review.DraftID)
 		settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
 		if err != nil {

@@ -25,7 +25,14 @@ import (
 )
 
 func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
-	shop := tests.New(t)
+	t.Run("regular", func(t *testing.T) { checkAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t, tests.New(t)) })
+	t.Run("lost_commit", func(t *testing.T) {
+		checkAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t, commercialShop(t, "insert into shop_orders "))
+	})
+}
+
+func checkAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T, shop *laraveltest.Client) {
+	t.Helper()
 	emails := mailtest.New(shop)
 	admin := tests.AdminOnSharedDatabase(t, shop, laraveltest.FakeDisk(media.Disk))
 	owner := admin.Create(factories.User.State(factories.Admin))

@@ -25,3 +25,9 @@ Le notifiche ordine conservano il registro dei tentativi, la prenotazione e lo s
 La ricevuta DB-2 protegge sia il risveglio immediato sia i job media differiti. L'ID di pubblicazione cambia per un nuovo dispatch, anche se riprende lo stesso lotto. Il lock applicativo per negozio, lotto e slot continua a coordinare scheduler e pannello. Generazione, lease e ricevute di import restano responsabili dello stato del lotto. Koala rimane riservato al centrale.
 
 In `TestKoalaConcurrentWakeLostReply` sedici richieste concorrenti e una conferma persa producono un job contenuti. I due slot media mantengono un job ciascuno dopo i rispettivi retry. Il worker rispetta il ritardo e la pausa. `TestKoalaQueuePauseAndRecovery` verifica il recupero del lotto e le ricevute prodotto. Per verificare anche import, modifiche locali e trasferimenti eseguire `bash scripts/test-central-module.sh` e `bash scripts/test-koala-module.sh` con i servizi di prova isolati.
+
+## DB-5 — Conferma degli ordini
+
+Solo quando Laravel segnala TransactionUnknown dopo il completamento del lavoro, il checkout interroga il writer per riferimento, carrello, revisione e proprietario. Per un ospite occorrono il token corrispondente e l'assenza di un cliente associato. La pubblicazione amministrativa verifica bozza, revisione, ordine pubblicato e storico dello stesso amministratore. Senza riscontro, in caso di cancellazione del contesto o di errore di lettura resta l'errore originale. Nessuna seconda esecuzione per commit incerto. I retry per deadlock e conflitti di serializzazione restano separati.
+
+Le prove di checkout registrato, ospite e amministrativo vengono eseguite sia normalmente sia con perdita della risposta dopo il commit reale su database temporanei dedicati. Il ruolo PostgreSQL di test deve poter creare database. Verificare anche la ripetizione della richiesta, lo stock e lo storico commerciale.
