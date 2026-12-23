@@ -26,6 +26,9 @@ import (
 
 func TestAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T) {
 	t.Run("regular", func(t *testing.T) { checkAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t, tests.New(t)) })
+	t.Run("delete_document_lost_commit", func(t *testing.T) {
+		checkAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t, commercialFixture(t, &lostReply{prefix: "commit-target", commitOn: "delete from shop_order_documents", everyCommit: true}))
+	})
 	t.Run("lost_commit", func(t *testing.T) {
 		checkAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t, commercialShop(t, "insert into shop_orders "))
 	})
@@ -171,6 +174,10 @@ func checkAdminOrderDraftsConfirmAndReviseWithStockAndHistory(t *testing.T, shop
 	admin.Get(order).AssertProp("order.commercial_revision", 1).AssertProp("order.snapshot.locale", "en").AssertProp("history.total", 2)
 	admin.Get(newDraft(orderID)).AssertProp("draft.details.locale", "en")
 	shop.ActingAs(&customer).Get(docPath).AssertNotFound()
+	document := fmt.Sprintf("%s/documents/%d", order, docID)
+	admin.DeleteJSON(fmt.Sprintf("/admin/orders/%d/documents/%d", orderID+1, docID), nil).AssertNotFound()
+	admin.DeleteJSON(document, nil).AssertRedirect(order)
+	admin.DeleteJSON(document, nil).AssertNotFound()
 	admin.WithHeader("Accept", "application/json").Upload(order+"/documents", docForm, docFile).AssertUnprocessable()
 	checkDocument(t, "current", admin.Get(order+"/documents/pdf").AssertDownload("order.pdf").Body)
 	checkDocument(t, "rev0", admin.Get(order+"/history/0/pdf").AssertDownload("order.pdf").Body)

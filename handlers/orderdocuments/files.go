@@ -7,6 +7,7 @@ import (
 	"app/support/checkout"
 	"app/support/documents"
 	"app/support/media"
+	"app/support/operationlog"
 	"bytes"
 	"context"
 	"go.laravel.com/db"
@@ -126,7 +127,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	count, err := files.WhereEq("id", id).WhereEq("order_id", order).Delete(r)
+	count, err := operationlog.DeleteOne(r, files.WhereEq("id", id).WhereEq("order_id", order))
 	if err != nil {
 		return web.Fail(err)
 	}

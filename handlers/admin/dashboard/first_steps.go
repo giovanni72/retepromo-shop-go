@@ -13,6 +13,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/checkout"
+	"app/support/operationlog"
 	"app/support/storecontent"
 )
 
@@ -65,7 +66,7 @@ func (FirstSteps) Store(r *web.Request) *web.Response {
 	default:
 		return web.Invalid("action", lang.Get(r, "Operation not valid."))
 	}
-	count, err := query.Update(r, changes)
+	count, err := operationlog.UpdateOne(r, query, changes)
 	if err != nil {
 		return web.Fail(err)
 	}

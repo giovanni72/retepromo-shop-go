@@ -15,6 +15,7 @@ import (
 	"app/support/catalog"
 	"app/support/checkout"
 	"app/support/customerfields"
+	"app/support/operationlog"
 	"app/support/shoplocale"
 )
 
@@ -185,7 +186,7 @@ func Destroy(r *web.Request) *web.Response {
 	if !input.Confirm || input.Revision == nil {
 		return web.Invalid("review", lang.Get(r, "Confirm deletion of the draft."))
 	}
-	deleted, err := checkout.AdminDrafts.WhereEq("id", id).WhereEq("revision", *input.Revision).WhereNull("published_order_id").Delete(r)
+	deleted, err := operationlog.DeleteOne(r, checkout.AdminDrafts.WhereEq("id", id).WhereEq("revision", *input.Revision).WhereNull("published_order_id"))
 	if err != nil {
 		return web.Fail(err)
 	}

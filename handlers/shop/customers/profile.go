@@ -18,6 +18,7 @@ import (
 	"app/support/checkout"
 	"app/support/customerfields"
 	"app/support/customerrecords"
+	"app/support/operationlog"
 	"app/support/shoplocale"
 )
 
@@ -175,8 +176,8 @@ func Update(r *web.Request) *web.Response {
 	values["customer_type"] = form.CustomerType
 	values["revision"] = *form.Revision + 1
 	values["updated_at"] = date.Now(r)
-	updated, err := db.Table("customers").WhereEq("id", customer.ID).WhereEq("active", true).
-		WhereEq("revision", *form.Revision).Update(r, values)
+	updated, err := operationlog.UpdateOne(r, db.Table("customers").WhereEq("id", customer.ID).WhereEq("active", true).
+		WhereEq("revision", *form.Revision), values)
 	if err != nil {
 		return web.Fail(err)
 	}

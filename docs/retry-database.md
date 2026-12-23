@@ -45,3 +45,9 @@ Le variazioni di stock e la scrittura dei movimenti richiedono una transazione. 
 Per aggiunte, modifiche, eliminazioni, coupon, configurazioni e unione dei carrelli, il salvataggio della revisione restituisce anche xmin della riga PostgreSQL. Se la risposta al commit si perde, la richiesta verifica sul writer identificativo, proprietario, revisione e versione fisica della riga. Per gli ospiti si verifica anche la validità del carrello. Il controllo vale per la singola transazione. Se la riga è già cambiata di nuovo o la prova manca, il sistema conserva l'errore senza ripetere la modifica. Due nuove richieste di aggiunta ordinaria rimangono distinte.
 
 Le prove ShopCartAcceptsNativeFormsLostCommit, ShopCartMergeLostCommit e ConfiguratorNativeLostCommit coprono anche le modifiche successive, il carrello ospite, le quantità e gli allegati. L'iniezione del guasto parte dopo le migrazioni del database di test.
+
+## DB-8 — Revisioni ed eliminazioni condizionali
+
+Profilo cliente, stato della guida iniziale, eliminazione delle bozze e dei documenti ordine eseguono ciascuna scrittura in transazione. RETURNING acquisisce l'identificativo completo della transazione e l'istante di avvio del server. Se la conferma manca, si accetta il risultato positivo solo quando il primario ha lo stesso istante di avvio e pg_xact_status conferma il commit. Un rollback, una verifica impossibile o il cambio di istanza mantengono l'errore. Nessuna riscrittura automatica.
+
+Se il comando completato non ha trovato righe, rimangono valide le risposte per revisione obsoleta, documento assente e benvenuto già visto. Le prove LostCommit coprono anche il documento di un altro ordine, la seconda eliminazione, il rollback del profilo e il successivo invio volontario.
