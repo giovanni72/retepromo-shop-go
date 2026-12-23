@@ -87,3 +87,29 @@ Riferimento tecnico per la verifica delle transazioni recenti tramite pg_xact_st
 Nel collaudo DB-10 la suite Go ha superato 471 test principali e ne ha saltati 25. Le esecuzioni dedicate hanno coperto 18 dei 25, inclusi registro, recupero, moduli e trasferimenti. La selezione retry ha superato 19 test principali e il frontend 70. I conteggi si sovrappongono.
 
 Il laboratorio del catalogo condiviso usa 1.000 immagini PNG distinte temporanee se trova meno di 1.000 originali. Nel collaudo erano disponibili 117 originali. La prova con immagini generate ha verificato 1.000 prodotti per ciascuno di tre negozi, nessun duplicato al replay, 1.000 contenuti distinti e 3.000 richieste immagini senza errori. Questi dati verificano la funzionalità e non stimano le prestazioni con fotografie reali.
+
+## Prove di pre-produzione
+
+Queste prove sono da eseguire prima di chiudere la [checklist database](rete-operativa.md#checklist-database-di-pre-produzione). La CI esegue `scripts/test-database-retries.sh` nel job `integration` con PostgreSQL temporaneo e guasti simulati nel driver. Per verificare anche il trasporto di pgx servono le prove seguenti.
+
+### Preparazione
+
+Usare un cluster dedicato con dati sintetici, pagamenti in modalità test e posta intercettata. Escludere la preview 8000 e la produzione. Annotare commit, versioni di pgx e PostgreSQL, modalità di replica, soglie concordate di fermo e perdita dati, stato iniziale e procedura di ripristino verificata. Eseguire prima la suite sui retry come riferimento.
+
+Per ogni scenario usare riferimenti univoci per un checkout con movimento di magazzino, una modifica profilo con revisione e un cambio piano nel registro SaaS. Conservare il riferimento originale per ogni reinvio. Registrare tempi e risposte senza credenziali o dati personali.
+
+### Interruzione TCP
+
+1. Inserire un proxy di prova fra applicazione e database. In due esecuzioni distinte chiudere la connessione prima di inoltrare COMMIT e dopo aver ricevuto la conferma dal server, trattenendola prima che arrivi al client. Documentare il punto di interruzione effettivo.
+2. Verificare da una connessione indipendente sul primario il rollback nel primo caso e la singola scrittura nel secondo. Se il punto di interruzione non è dimostrabile, ripetere la prova con un nuovo riferimento.
+3. Ripristinare la rete. Controllare il recupero del pool e confrontare risposta, ricevute e stato persistito. Se la verifica fallisce, l'applicazione deve segnalare l'incertezza. Riconciliare prima di autorizzare il reinvio.
+
+### Failover PostgreSQL
+
+1. Verificare la replica e annotare le posizioni WAL prima della prova. Durante un commit con risposta trattenuta, impedire al vecchio primario di accettare scritture e confermare l'isolamento prima di promuovere la replica.
+2. Spostare l'endpoint di scrittura sul nuovo primario. Verificare che esista un solo nodo scrivibile e che web, code e registro si riconnettano. Dopo il cambio di server usare riferimenti applicativi e storico per riconciliare gli esiti incerti. Il solo identificativo di transazione non basta.
+3. Misurare il tempo fino alla prima nuova scrittura riuscita e confrontare i dati confermati prima del guasto con quelli presenti dopo la promozione. Registrare eventuali perdite anche con replica asincrona. Riallineare il vecchio nodo come replica prima di riammetterlo e verificare la topologia finale.
+
+### Criteri di chiusura
+
+Confrontare prima e dopo il reinvio controllato ordine, addebito di prova, giacenza, revisioni, storico dei piani e messaggi in coda. Ogni operazione completata deve avere un solo effetto previsto, ogni rollback nessun effetto residuo. Bloccare la chiusura per duplicati, successi non confermati, esiti irrisolti, perdita di scritture confermate o superamento delle soglie concordate. Allegare al verbale evidenze, tempi, anomalie e risultato della ripetizione dopo eventuali correzioni.

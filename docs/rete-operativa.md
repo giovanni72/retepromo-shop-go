@@ -392,6 +392,15 @@ pilota e il comportamento al rifiuto della release. Il test locale non
 certifica questi scenari di produzione. Non eseguire un cambio di release
 del coordinatore durante una migrazione in corso.
 
+### Checklist database di pre-produzione
+
+Eseguire entrambe le prove sulla release candidata in un laboratorio PostgreSQL isolato.
+Seguire il [protocollo di interruzione e failover](retry-database.md#prove-di-pre-produzione).
+Le due VPS della preview hanno registri indipendenti e non costituiscono una coppia primaria e replica.
+
+- [ ] **Interruzione TCP durante il commit.** Interrompere la connessione prima e dopo la persistenza della scrittura. Verificare che ogni operazione produca al massimo un effetto e che un esito incerto sia riconciliato prima di riprovare.
+- [ ] **Failover PostgreSQL.** Isolare il vecchio primario, promuovere la replica e verificare riconnessione, integrità e ripresa delle scritture. Allegare tempi, eventuali perdite e risultati del ripristino al verbale.
+
 ### Checklist SSR di pre-produzione
 
 Le quattro fasi sono rinviate alla pre-produzione. Usare la release candidata e
