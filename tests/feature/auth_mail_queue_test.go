@@ -93,3 +93,51 @@ func (w withDeliveryTransport) Install(_ testing.TB, options *laravel.Options) {
 		return nil
 	}
 }
+
+func TestAuthMailLostReply(t *testing.T) {
+	fault := &lostReply{prefix: `insert into "jobs"`}
+	options := bootstrap.ShopOptions()
+	options.DB = retryPool(t, fault)
+	env := laraveltest.Env(map[string]string{
+		"APP_ENV": "testing", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC), "SHOP_APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
+		"QUEUE_CONNECTION": "database", "MAIL_MAILER": "test-capture", "CACHE_STORE": "memory", "SESSION_DRIVER": "memory", "OTEL_SDK_DISABLED": "true", "BCRYPT_ROUNDS": "4",
+	})
+	transport := &captureDelivery{}
+	capture := withDeliveryTransport{transport}
+	shop := laraveltest.New(t, options, env, capture)
+	admin := tests.AdminOnSharedDatabase(t, shop, env, capture)
+	workerOptions := bootstrap.QueueWorkerOptions()
+	workerOptions.DB = options.DB
+	worker := laraveltest.New(t, workerOptions, env, capture)
+	user := admin.Create(factories.User.State(factories.Admin))
+	const email = "retry-mail@example.test"
+	cleanup := func(table, address string) {
+		if _, err := db.Table(table).WhereEq("email", address).Delete(shop.Context()); err != nil {
+			t.Error(err)
+		}
+	}
+	defer cleanup("users", user.Email)
+	check := func(recipient, path string) {
+		t.Helper()
+		if n := fault.calls.Swap(0); n != 2 {
+			t.Fatalf("expected two INSERT attempts, got %d", n)
+		}
+		shop.AssertDatabaseCount("jobs", 1)
+		worker.Command("queue:work --stop-when-empty").AssertSuccessful()
+		shop.AssertDatabaseCount("jobs", 0)
+		shop.AssertDatabaseCount("failed_jobs", 0)
+		if len(transport.sent) != 1 || !transport.sent[0].HasTo(recipient) || !strings.Contains(transport.sent[0].HTML, path) {
+			t.Fatalf("unexpected delivery for %s (%d messages)", path, len(transport.sent))
+		}
+		transport.sent = nil
+	}
+	admin.NewBrowser().Post("/admin/forgot-password", url.Values{"email": {user.Email}}).AssertRedirect("/admin/forgot-password")
+	check(user.Email, "/admin/reset-password")
+	shop.Post("/en/register", url.Values{"first_name": {"Ada"}, "last_name": {"Rossi"}, "email": {email}, "password": {"Long-password-123"}, "password_confirmation": {"Long-password-123"}}).AssertRedirect("/en/verify-email")
+	defer cleanup("customers", email)
+	check(email, "/en/verify-email/")
+	shop.Post("/en/verify-email", nil).AssertRedirect("/en/verify-email")
+	check(email, "/en/verify-email/")
+	shop.NewBrowser().Post("/en/forgot-password", url.Values{"email": {email}}).AssertRedirect("/en/forgot-password")
+	check(email, "/en/reset-password")
+}
