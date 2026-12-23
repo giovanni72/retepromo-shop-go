@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/mails"
 	"app/models"
@@ -58,26 +59,26 @@ func RecordManualPayment(ctx context.Context, id int64, administrator *models.Us
 			if previous.Reference == reference {
 				return nil
 			}
-			return catalog.Invalid("payment_reference", "Per questo ordine è già stato registrato un incasso con un altro riferimento.")
+			return catalog.Invalid("payment_reference", lang.Get(ctx, "Payment for this order was already recorded under a different reference."))
 		}
 		if order.Status != "placed" {
-			return catalog.Invalid("action", "L’ordine è già annullato.")
+			return catalog.Invalid("action", lang.Get(ctx, "The order has already been cancelled."))
 		}
 		if order.GrossCents == 0 {
-			return catalog.Invalid("action", "Nessun importo da incassare.")
+			return catalog.Invalid("action", lang.Get(ctx, "There is no amount to collect."))
 		}
 		if commercialRevision == nil || *commercialRevision != order.CommercialRevision {
-			return catalog.Invalid("commercial_revision", "Il totale dell’ordine è cambiato. Ricarica la pagina e riprova.")
+			return catalog.Invalid("commercial_revision", lang.Get(ctx, "The order total changed. Reload the page and try again."))
 		}
 		if statusRevision == nil || *statusRevision != order.StatusRevision {
-			return staleOrderStatus()
+			return staleOrderStatus(ctx)
 		}
 		method := order.Snapshot.V.Payment.Kind
 		if !IsPayment(method) {
-			return catalog.Invalid("action", "Puoi registrare manualmente solo bonifici e contrassegni.")
+			return catalog.Invalid("action", lang.Get(ctx, "Only bank transfers and cash on delivery payments can be recorded manually."))
 		}
 		if order.PaymentStatus != "pending" {
-			return catalog.Invalid("action", "Il pagamento è già registrato.")
+			return catalog.Invalid("action", lang.Get(ctx, "This payment is already recorded."))
 		}
 		currency := order.Snapshot.V.Currency
 		if currency == "" {

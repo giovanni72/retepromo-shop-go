@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/models"
 	"app/services"
@@ -34,7 +35,7 @@ func (recovery OnlineSessionRecovery) Apply(ctx context.Context, administrator *
 		return auth.Allow(false)
 	}
 	if !validRecoveryIdentifier(recovery.SessionID) {
-		return catalog.Invalid("session_id", "Inserisci l’identificativo della sessione di pagamento.")
+		return catalog.Invalid("session_id", lang.Get(ctx, "Enter the payment session ID."))
 	}
 	attempt := PaymentAttempts.WhereEq("id", recovery.AttemptID).WhereEq("order_id", recovery.OrderID)
 	ctx = db.Writer(ctx)
@@ -51,17 +52,17 @@ func (recovery OnlineSessionRecovery) Apply(ctx context.Context, administrator *
 	}
 	gateway := services.From(ctx).PaymentGateways[item.ProviderID]
 	if gateway == nil || gateway.Scope() != item.ProviderScope {
-		return catalog.Invalid("session_id", "Il provider originale del tentativo non è disponibile.")
+		return catalog.Invalid("session_id", lang.Get(ctx, "The original provider for this payment attempt is unavailable."))
 	}
 	result, err := gateway.Inspect(ctx, recovery.SessionID)
 	if err != nil {
-		return catalog.Invalid("session_id", "Il provider non ha confermato la sessione. Controlla l’identificativo e riprova.")
+		return catalog.Invalid("session_id", lang.Get(ctx, "The provider did not confirm the session. Check the ID and try again."))
 	}
 	if result.State == paymentgateways.Approved {
 		result.State = paymentgateways.Processing
 	}
 	if result.ID != recovery.SessionID {
-		return invalidRecoveredSession()
+		return invalidRecoveredSession(ctx)
 	}
 
 	err = operationlog.Transaction(operationlog.WithActor(ctx, administrator.ID), func(ctx context.Context) error {
@@ -81,12 +82,12 @@ func (recovery OnlineSessionRecovery) Apply(ctx context.Context, administrator *
 		}
 		if current.ProviderID != item.ProviderID || current.ProviderScope != item.ProviderScope ||
 			paymentResultIssue(order, current, result) != "" {
-			return invalidRecoveredSession()
+			return invalidRecoveredSession(ctx)
 		}
 		return savePaymentResult(ctx, order, current, result, false)
 	})
 	if db.IsUniqueViolation(err) {
-		return invalidRecoveredSession()
+		return invalidRecoveredSession(ctx)
 	}
 	return err
 }
@@ -96,16 +97,16 @@ func (recovery OnlineSessionRecovery) check(ctx context.Context, order Order, it
 		if *item.SessionID == recovery.SessionID {
 			return false, nil
 		}
-		return false, catalog.Invalid("session_id", "Il tentativo è già collegato a un’altra sessione.")
+		return false, catalog.Invalid("session_id", lang.Get(ctx, "This attempt is already linked to another session."))
 	}
 	if recovery.Revision != order.StatusRevision {
-		return false, staleOrderStatus()
+		return false, staleOrderStatus(ctx)
 	}
 	if !item.CanRecoverSession(order) {
-		return false, catalog.Invalid("session_id", "Il tentativo non può più essere recuperato.")
+		return false, catalog.Invalid("session_id", lang.Get(ctx, "This attempt can no longer be recovered."))
 	}
 	if item.LeaseUntil != nil && item.LeaseUntil.After(date.Now(ctx)) {
-		return false, catalog.Invalid("session_id", "È in corso una verifica del provider. Riprova tra poco.")
+		return false, catalog.Invalid("session_id", lang.Get(ctx, "The provider is running a check. Try again shortly."))
 	}
 	return true, nil
 }
@@ -116,6 +117,6 @@ func validRecoveryIdentifier(id string) bool {
 	})
 }
 
-func invalidRecoveredSession() error {
-	return catalog.Invalid("session_id", "La sessione non corrisponde al tentativo di pagamento.")
+func invalidRecoveredSession(ctx context.Context) error {
+	return catalog.Invalid("session_id", lang.Get(ctx, "The session does not match the payment attempt."))
 }

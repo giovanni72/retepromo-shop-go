@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/catalog"
@@ -49,7 +50,7 @@ func updateChargeClasses(r *web.Request, dedicated bool) *web.Response {
 					return err
 				}
 				if inUse {
-					return catalog.Invalid(ref.field, "Un metodo attivo con costo usa questa classe predefinita.")
+					return catalog.Invalid(ref.field, lang.Get(r, "An active method with a fee uses this default class."))
 				}
 			}
 			values[ref.field] = ref.id

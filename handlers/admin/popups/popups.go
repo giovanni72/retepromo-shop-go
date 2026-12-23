@@ -128,7 +128,7 @@ func save(r *web.Request, id int64) *web.Response {
 				return err
 			}
 			if p.Revision == nil || *old.Revision != *p.Revision {
-				return stale()
+				return stale(r)
 			}
 		}
 		if p.MediaID != nil && (old.MediaID == nil || *p.MediaID != *old.MediaID) && !role.Has(adminaccess.MediaRead) {
@@ -158,7 +158,9 @@ func save(r *web.Request, id int64) *web.Response {
 	return web.Redirect(path)
 }
 
-func stale() error { return catalog.Invalid("revision", "Messaggio modificato. Ricarica la pagina.") }
+func stale(ctx context.Context) error {
+	return catalog.Invalid("revision", lang.Get(ctx, "The message changed. Reload the page."))
+}
 
 func Destroy(r *web.Request) *web.Response {
 	id, err := r.PathInt("popup")
@@ -181,7 +183,7 @@ func Destroy(r *web.Request) *web.Response {
 		}
 		n, err := storecontent.Popups.WhereEq("id", id).WhereEq("revision", *input.Revision).Delete(ctx)
 		if err == nil && n == 0 {
-			return stale()
+			return stale(r)
 		}
 		return err
 	})

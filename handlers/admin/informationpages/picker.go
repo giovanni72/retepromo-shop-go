@@ -46,7 +46,7 @@ func (input *editorInput) applyPicker(r *web.Request) (*imagePicker, error) {
 		body, rich, field = &input.BodyEN, input.RichEN, "body_en"
 	}
 	if !rich {
-		return nil, catalog.Invalid(field, "Attiva il contenuto HTML per inserire un’immagine.")
+		return nil, catalog.Invalid(field, lang.Get(r, "Enable HTML content to insert an image."))
 	}
 
 	picker := &imagePicker{Locale: input.PickerLocale, Search: input.ImageSearch, Alt: input.ImageAlt}

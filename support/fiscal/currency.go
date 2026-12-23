@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/support/catalog"
 )
@@ -15,9 +16,9 @@ func Currencies() []string { return slices.Clone(currencies) }
 
 func ValidCurrency(code string) bool { return slices.Contains(currencies, code) }
 
-func (s Settings) CheckCurrency(entered string) error {
+func (s Settings) CheckCurrency(ctx context.Context, entered string) error {
 	if entered != "" && entered != s.Currency {
-		return catalog.Invalid("currency", "La valuta del negozio è cambiata. Ricarica la pagina e ricontrolla gli importi.")
+		return catalog.Invalid("currency", lang.Get(ctx, "The store currency changed. Reload the page and check the amounts again."))
 	}
 	return nil
 }

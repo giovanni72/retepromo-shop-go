@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -58,20 +59,20 @@ func (s Settings) PreviewOwner(r *web.Request, user *models.User) string {
 
 func Save(ctx context.Context, user *models.User, input Input) error {
 	if input.Mode != Panel && input.Mode != CLI {
-		return catalog.Invalid("mode", "Scegli una modalità di installazione disponibile.")
+		return catalog.Invalid("mode", lang.Get(ctx, "Select an available installation mode."))
 	}
 	current, err := query().LockForUpdate().Find[Settings](ctx, 1)
 	if err != nil {
 		return err
 	}
 	if input.Revision == nil || *input.Revision != current.Revision {
-		return catalog.Invalid("revision", "La modalità di installazione è cambiata. Riapri le impostazioni.")
+		return catalog.Invalid("revision", lang.Get(ctx, "The installation mode changed. Reopen the settings."))
 	}
 	if current.Mode == input.Mode {
 		return nil
 	}
 	if len(input.Password) == 0 || len(input.Password) > 1024 {
-		return catalog.Invalid("password", "Inserisci la password attuale del proprietario.")
+		return catalog.Invalid("password", lang.Get(ctx, "Enter the owner’s current password."))
 	}
 	if err := adminaccess.ConfirmOwner(ctx, user, input.Password); err != nil {
 		return err

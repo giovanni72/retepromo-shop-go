@@ -9564,7 +9564,8 @@
     "support/cart/cart.go"
   ],
   "The quote changed. Refresh it and try again.": [
-    "handlers/shop/cartitems/configurations.go"
+    "handlers/shop/cartitems/configurations.go",
+    "support/checkout/draft_configurations.go"
   ],
   "The quote terms changed. Refresh your quote and try again.": [
     "handlers/shop/cartitems/configurations.go"

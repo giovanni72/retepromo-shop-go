@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -53,11 +54,11 @@ func Start(ctx context.Context, actor *models.User, source koalasource.Settings,
 		var ftpKey *string
 		if selection.ImportImages {
 			if !role.Has(adminaccess.MediaWrite) {
-				return 0, catalog.Invalid("import_images", "Serve il permesso di modifica della libreria immagini.")
+				return 0, catalog.Invalid("import_images", lang.Get(ctx, "You need permission to edit the image library."))
 			}
 			ftp, err := services.From(ctx).Koala.FTP(ctx)
 			if errors.Is(err, koalasource.ErrNotConfigured) || errors.Is(err, koalasource.ErrKey) {
-				return 0, catalog.Invalid("import_images", "Configura la sorgente FTPS prima di importare le immagini.")
+				return 0, catalog.Invalid("import_images", lang.Get(ctx, "Configure the FTPS source before importing images."))
 			}
 			if err != nil {
 				return 0, err
@@ -69,21 +70,21 @@ func Start(ctx context.Context, actor *models.User, source koalasource.Settings,
 			return 0, err
 		}
 		if !current.Configured || current.Revision != source.Revision {
-			return 0, catalog.Invalid("brand_id", "La sorgente Koala è cambiata. Ricarica i marchi.")
+			return 0, catalog.Invalid("brand_id", lang.Get(ctx, "The Koala source changed. Reload the brands."))
 		}
 		settings, err := fiscal.Lock(ctx)
 		if err != nil {
 			return 0, err
 		}
 		if settings.Currency != source.Currency {
-			return 0, catalog.Invalid("brand_id", "La valuta della sorgente Koala differisce da quella del negozio.")
+			return 0, catalog.Invalid("brand_id", lang.Get(ctx, "The Koala source currency differs from the store currency."))
 		}
 		fields := catalog.ProductFields{BrandID: &selection.TargetBrandID, CategoryID: selection.CategoryID, TaxClassID: &selection.TaxClassID}
 		if err := catalog.ValidateProductReferences(ctx, &fields, true); err != nil {
 			if selection.TargetBrandID > 0 {
 				var reason *web.InputError
 				if errors.As(err, &reason) && len(reason.Fields) > 0 && reason.Fields[0].Field == "brand_id" {
-					return 0, catalog.Invalid("target_brand_id", "Scegli un marchio locale attivo.")
+					return 0, catalog.Invalid("target_brand_id", lang.Get(ctx, "Choose an active local brand."))
 				}
 			}
 			return 0, err
@@ -100,7 +101,7 @@ func Start(ctx context.Context, actor *models.User, source koalasource.Settings,
 			return 0, err
 		}
 		if existing {
-			return 0, catalog.Invalid("brand_id", "Esiste già un lotto attivo per questo marchio Koala.")
+			return 0, catalog.Invalid("brand_id", lang.Get(ctx, "A batch is already active for this Koala brand."))
 		}
 		jobID, err := catalogimport.CreateExternal(ctx, key, "Koala · "+brand.Name, actor.ID, settings, selection.TaxClassID, rate, selection.ImportImages)
 		if err != nil {

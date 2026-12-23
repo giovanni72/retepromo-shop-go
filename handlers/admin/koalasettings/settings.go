@@ -38,7 +38,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	input.Settings.Normalize()
 	if field := input.Settings.Check(); field != "" {
-		return web.Invalid(field, "Controlla questo campo della sorgente Koala.")
+		return web.Invalid(field, lang.Get(r, "Check this field in the Koala source settings."))
 	}
 	if len(input.Password) > 1024 || strings.ContainsAny(input.Password, "\x00\r\n") {
 		return web.Invalid("password", lang.Get(r, "The source password is not valid."))

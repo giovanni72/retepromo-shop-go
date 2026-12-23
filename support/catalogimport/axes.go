@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 
 	"app/support/catalog"
@@ -15,13 +16,13 @@ func resolveNamedOptions(ctx context.Context, product *Product, kinds []string) 
 		return nil
 	}
 	if len(product.OptionIDs) != 0 || len(product.NamedAxes) > 3 || len(product.Variants) == 0 {
-		return catalog.Invalid("option_ids", "Le opzioni sorgente non sono valide.")
+		return catalog.Invalid("option_ids", lang.Get(ctx, "The source options are invalid."))
 	}
 	options := db.Table("catalog_options")
 	values := db.Table("catalog_option_values")
 	labels := make([]map[string]int64, len(product.NamedAxes))
 	for i, name := range product.NamedAxes {
-		if err := checkAxisLabel(name); err != nil {
+		if err := checkAxisLabel(ctx, name); err != nil {
 			return err
 		}
 		kind := catalog.OptionKind(name)
@@ -38,10 +39,10 @@ func resolveNamedOptions(ctx context.Context, product *Product, kinds []string) 
 	for i := range product.Variants {
 		variant := &product.Variants[i]
 		if len(variant.ValueIDs) != 0 || len(variant.ValueNames) != len(labels) {
-			return catalog.Invalid("value_ids", "Le combinazioni sorgente non sono valide.")
+			return catalog.Invalid("value_ids", lang.Get(ctx, "The source combinations are invalid."))
 		}
 		for position, name := range variant.ValueNames {
-			if err := checkAxisLabel(name); err != nil {
+			if err := checkAxisLabel(ctx, name); err != nil {
 				return err
 			}
 			key := strings.ToLower(name)
@@ -62,11 +63,11 @@ func resolveNamedOptions(ctx context.Context, product *Product, kinds []string) 
 	return nil
 }
 
-func checkAxisLabel(name string) error {
+func checkAxisLabel(ctx context.Context, name string) error {
 	var errors validation.Errors
 	catalog.CheckText(&errors, "value_ids", name, 80, true, false)
 	if len(errors) != 0 {
-		return catalog.Invalid("value_ids", "Un’opzione o un valore sorgente non è valido.")
+		return catalog.Invalid("value_ids", lang.Get(ctx, "A source option or value is invalid."))
 	}
 	return nil
 }

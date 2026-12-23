@@ -5,6 +5,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"fmt"
 	"go.laravel.com/lang"
 	"go.laravel.com/web"
 )
@@ -37,7 +38,7 @@ func (Backups) Store(r *web.Request) *web.Response {
 		name, err = n.Snapshot(r, input.Domain, input.Reference, user.ID)
 	}
 	if err == shops.ErrRestart {
-		return web.Invalid("archive", "Backup creato in deleted-backups/"+name+". Il negozio non è ripartito. Consulta lo storico.")
+		return web.Invalid("archive", fmt.Sprintf(lang.Get(r, "Backup created in deleted-backups/%s. The store did not restart. Check the history."), name))
 	}
 	if err != nil {
 		return web.Invalid("archive", lang.Get(r, "Non-completed operation. Domain verification, free destination, archive, key and module versions."))

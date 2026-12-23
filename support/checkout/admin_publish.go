@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/mails"
 	"app/support/adminaccess"
@@ -96,7 +97,7 @@ func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, e
 			return *draft.PublishedOrderID, nil
 		}
 		if draft.Revision != review.Revision || !date.Now(ctx).Before(review.ExpiresAt) {
-			return 0, invalidDraft()
+			return 0, invalidDraft(ctx)
 		}
 		order, err := previousOrder(ctx, draft, true)
 		if err != nil {
@@ -109,7 +110,7 @@ func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, e
 			}
 			_, err := db.Table("customers").WhereEq("active", true).WhereEq("id", *details.CustomerID).SharedLock().Value[int64](ctx, "id")
 			if errors.Is(err, sql.ErrNoRows) {
-				return 0, catalog.Invalid("details.customer_id", "Il cliente selezionato non è più attivo.")
+				return 0, catalog.Invalid("details.customer_id", lang.Get(ctx, "The selected customer is no longer active."))
 			}
 			if err != nil {
 				return 0, err
@@ -144,7 +145,7 @@ func PublishAdminDraft(ctx context.Context, review AdminReview, reason string, e
 		}
 		changes, movements, err := applyOrderStock(ctx, debits, snapshot.Lines, nextRevision, source)
 		if errors.Is(err, sql.ErrNoRows) {
-			return 0, catalog.Invalid("review", "La giacenza di una riga non può essere aggiornata. Controlla il catalogo.")
+			return 0, catalog.Invalid("review", lang.Get(ctx, "Stock could not be updated for one of the lines. Check the catalogue."))
 		}
 		if err != nil {
 			return 0, err
@@ -202,7 +203,7 @@ func previousOrder(ctx context.Context, draft AdminDraft, lock bool) (Order, err
 		return Order{}, err
 	}
 	if !order.Revisable() || order.CommercialRevision != draft.BaseRevision {
-		return Order{}, catalog.Invalid("review", "L’ordine è cambiato o non è più modificabile. Apri una nuova bozza dall’ordine.")
+		return Order{}, catalog.Invalid("review", lang.Get(ctx, "The order changed or can no longer be edited. Open a new draft from the order."))
 	}
 	if err := order.checkEditable(ctx); err != nil {
 		return Order{}, err
@@ -212,7 +213,7 @@ func previousOrder(ctx context.Context, draft AdminDraft, lock bool) (Order, err
 
 func draftSnapshot(ctx context.Context, draftID int64, draft DraftDetails, order Order, settings fiscal.Settings, debits []StockMovement, plan cart.PrintPlan) (Snapshot, error) {
 	if draft.PriceMode != settings.PriceMode {
-		return Snapshot{}, catalog.Invalid("review", "Il regime di inserimento prezzi è cambiato. Apri una nuova bozza per continuare.")
+		return Snapshot{}, catalog.Invalid("review", lang.Get(ctx, "The price entry mode changed. Open a new draft to continue."))
 	}
 	if err := draft.check(ctx); err != nil {
 		return Snapshot{}, err
@@ -239,7 +240,7 @@ func draftSnapshot(ctx context.Context, draftID int64, draft DraftDetails, order
 	} else if draft.CouponCode != "" {
 		terms.CouponCode = &draft.CouponCode
 	}
-	items, previous, err := draftItems(draft, snapshot)
+	items, previous, err := draftItems(ctx, draft, snapshot)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -280,7 +281,7 @@ func draftSnapshot(ctx context.Context, draftID int64, draft DraftDetails, order
 			}
 		}
 		if line.Issue != "" {
-			return Snapshot{}, catalog.Invalid("details.lines", fmt.Sprintf("Riga %d: %s", i+1, line.Issue))
+			return Snapshot{}, catalog.Invalid("details.lines", fmt.Sprintf(lang.Get(ctx, "Line %d: %s"), i+1, line.Issue))
 		}
 	}
 	quote := Quote{PriceMode: settings.PriceMode, Cart: merchandise}
@@ -297,7 +298,7 @@ func draftSnapshot(ctx context.Context, draftID int64, draft DraftDetails, order
 		return Snapshot{}, err
 	}
 	if !IsPayment(result.Payment.Kind) {
-		return Snapshot{}, catalog.Invalid("review", "Scegli bonifico o contrassegno per un ordine amministrativo.")
+		return Snapshot{}, catalog.Invalid("review", lang.Get(ctx, "Choose bank transfer or cash on delivery for an order placed in the admin panel."))
 	}
 	result.Locale = draft.Locale
 	if result.Locale == "" {
@@ -317,7 +318,7 @@ func retainedCoupon(ctx context.Context, terms coupons.Applied) (coupons.Coupon,
 	}
 	coupon, err := coupons.Coupons.WhereEq("revision", terms.Revision).Find[coupons.Coupon](ctx, terms.ID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return coupons.Coupon{}, catalog.Invalid("review", "Le condizioni originali del coupon non sono disponibili per questa revisione.")
+		return coupons.Coupon{}, catalog.Invalid("review", lang.Get(ctx, "The original coupon terms are unavailable for this revision."))
 	}
 	return coupon, err
 }
@@ -377,7 +378,7 @@ func saveCommercialOrder(ctx context.Context, order Order, customerID *int64, sn
 }
 
 // A historical charge can be reused only for the exact original SKU split.
-func draftItems(draft DraftDetails, snapshot Snapshot) ([]cart.Item, map[string][]cart.Line, error) {
+func draftItems(ctx context.Context, draft DraftDetails, snapshot Snapshot) ([]cart.Item, map[string][]cart.Line, error) {
 	prior := map[cart.ConfiguredKey]cart.Line{}
 	previous := map[string][]cart.Line{}
 	for _, line := range snapshot.Lines {
@@ -396,7 +397,7 @@ func draftItems(draft DraftDetails, snapshot Snapshot) ([]cart.Item, map[string]
 			if line.Configured && !found {
 				old.Prints = line.Prints
 			} else if !found {
-				return nil, nil, catalog.Invalid("details.lines", "Configurazione non presente nell’ordine originale.")
+				return nil, nil, catalog.Invalid("details.lines", lang.Get(ctx, "This configuration is missing from the original order."))
 			}
 			items[i].ConfigurationID = line.ConfigurationID
 			choices := make([]cart.PrintChoice, 0, len(old.Prints))
@@ -426,7 +427,7 @@ func prepareDraft(ctx context.Context, draft AdminDraft) (cart.PrintPlan, error)
 	if err != nil {
 		return cart.PrintPlan{}, err
 	}
-	items, previous, err := draftItems(draft.Details.V, order.Snapshot.V)
+	items, previous, err := draftItems(ctx, draft.Details.V, order.Snapshot.V)
 	if err != nil {
 		return cart.PrintPlan{}, err
 	}

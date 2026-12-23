@@ -99,7 +99,7 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 		if err != nil {
 			return 0, err
 		}
-		if err := checkRevision(settings, form.Revision, native); err != nil {
+		if err := checkRevision(r, settings, form.Revision, native); err != nil {
 			return 0, err
 		}
 
@@ -242,9 +242,9 @@ func updateSettings(ctx context.Context, settings customergroups.Settings) error
 	return err
 }
 
-func checkRevision(settings customergroups.Settings, revision *int64, required bool) error {
+func checkRevision(ctx context.Context, settings customergroups.Settings, revision *int64, required bool) error {
 	if (required && revision == nil) || (revision != nil && *revision != settings.Revision) {
-		return catalog.Invalid("revision", "I gruppi cliente sono cambiati. Riapri la scheda prima di salvare.")
+		return catalog.Invalid("revision", lang.Get(ctx, "Customer groups changed. Reopen the form before saving."))
 	}
 	return nil
 }

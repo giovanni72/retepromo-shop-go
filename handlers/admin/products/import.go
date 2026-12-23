@@ -158,7 +158,7 @@ func ImportStore(r *web.Request) *web.Response {
 	if jobID != 0 {
 		return web.RedirectRoute("catalog.import.jobs.show", "job", jobID)
 	}
-	inertia.Flash(r, "toast", fmt.Sprintf("Importati %d prodotti in bozza.", count))
+	inertia.Flash(r, "toast", fmt.Sprintf(lang.Get(r, "Products imported as drafts: %d."), count))
 	return web.RedirectRoute("catalog.products")
 }
 

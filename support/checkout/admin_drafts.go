@@ -80,7 +80,7 @@ func OpenAdminDraft(ctx context.Context, adminID, orderID int64) (int64, error) 
 				return 0, err
 			}
 			if !order.Revisable() {
-				return 0, catalog.Invalid("review", "Puoi modificare solo ordini con pagamento offline, ancora da pagare e da evadere.")
+				return 0, catalog.Invalid("review", lang.Get(ctx, "You can only edit unpaid, unfulfilled orders with an offline payment method."))
 			}
 			if err := order.checkEditable(ctx); err != nil {
 				return 0, err
@@ -107,7 +107,7 @@ func saveDraft(ctx context.Context, id, revision, adminID int64, details DraftDe
 			return err
 		}
 		if draft.Revision != revision || draft.PublishedOrderID != nil {
-			return invalidDraft()
+			return invalidDraft(ctx)
 		}
 		if code := details.Locale; code != "" && code != shoplocale.Base(code) && code != draft.Details.V.Locale {
 			languages, err := shoplocale.Load(ctx)
@@ -134,7 +134,7 @@ func saveDraft(ctx context.Context, id, revision, adminID int64, details DraftDe
 				return err
 			}
 			if !exists {
-				return catalog.Invalid("details.customer_id", "Seleziona un cliente attivo.")
+				return catalog.Invalid("details.customer_id", lang.Get(ctx, "Select an active customer."))
 			}
 		}
 		if err := preserveDraftConfigurations(ctx, draft, &details); err != nil {
@@ -221,7 +221,7 @@ func (d *DraftDetails) check(ctx context.Context) error {
 		d.Lines = []DraftLine{}
 	}
 	if len(d.Lines) > cart.ItemLimit {
-		return catalog.Invalid("details.lines", "L’ordine contiene troppi articoli.")
+		return catalog.Invalid("details.lines", lang.Get(ctx, "The order contains too many items."))
 	}
 	seen := map[cart.ConfiguredKey]bool{}
 	for i := range d.Lines {
@@ -289,6 +289,6 @@ func convertPrice(cents, basisPoints int64, from, to string) int64 {
 
 func priceText(cents int64) string { return fmt.Sprintf("%d,%02d", cents/100, cents%100) }
 
-func invalidDraft() error {
-	return catalog.Invalid("review", "La bozza è cambiata o è già stata confermata. Riaprila per continuare.")
+func invalidDraft(ctx context.Context) error {
+	return catalog.Invalid("review", lang.Get(ctx, "The draft changed or was already confirmed. Reopen it to continue."))
 }

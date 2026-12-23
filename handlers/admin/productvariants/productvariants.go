@@ -70,7 +70,7 @@ func save(r *web.Request, variantID int64) *web.Response {
 		if err != nil {
 			return err
 		}
-		if err := settings.CheckCurrency(form.Currency); err != nil {
+		if err := settings.CheckCurrency(r, form.Currency); err != nil {
 			return err
 		}
 		if form.Native && form.Currency == "" {

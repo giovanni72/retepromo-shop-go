@@ -52,7 +52,7 @@ func ApplyPreferences(ctx context.Context, current fiscal.Settings, input Prefer
 	if input.Currency != "" && !fiscal.ValidCurrency(input.Currency) {
 		return catalog.Invalid("currency", lang.Get(ctx, "Choose a currency available."))
 	}
-	if err := current.CheckCurrency(input.ExpectedCurrency); err != nil {
+	if err := current.CheckCurrency(ctx, input.ExpectedCurrency); err != nil {
 		return err
 	}
 	if input.Currency == "" {

@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/support/cart"
 	"app/support/catalog"
@@ -134,7 +136,7 @@ func restoreStock(ctx context.Context, order Order, source string) ([]string, er
 				return nil, err
 			}
 			if exists {
-				return nil, catalog.Invalid("action", "La giacenza supererebbe il limite del catalogo. Controlla l’articolo "+debit.Code+".")
+				return nil, catalog.Invalid("action", fmt.Sprintf(lang.Get(ctx, "Stock would exceed the catalogue limit. Check item %s."), debit.Code))
 			}
 			skipped = append(skipped, debit.Code)
 			continue

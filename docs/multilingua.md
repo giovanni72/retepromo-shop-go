@@ -254,7 +254,7 @@ Le chiavi storiche restano invariate. Per esempio, Mindful and Answers identific
 
 ### Audit multilingua 5/6 — Controlli automatici
 
-npm run translations:check controlla anche le chiavi UI, i parametri posizionali, i ritorni a capo dei dizionari aggiuntivi e le chiamate letterali a web.Invalid, catalog.Invalid e inertia.Flash per toast. scripts/translation_literals.txt censisce le 165 occorrenze preesistenti rimaste, soprattutto in amministrazione ordini e import. Ogni occorrenza rimossa va tolta anche dall’elenco. Il controllo statico non interpreta gli errori costruiti in variabili e non valuta la qualità linguistica.
+Il comando `npm run translations:check` controlla anche le chiavi UI, i parametri posizionali, i ritorni a capo dei dizionari aggiuntivi e le chiamate letterali a `web.Invalid`, `catalog.Invalid` e `inertia.Flash` per toast.
 
 TestMultilingualCheckoutMessagesAndShipment verifica con richieste HTTP nelle cinque lingue registrazione, stesso carrello, checkout ospite, errore sui campi obbligatori e oggetto della mail di spedizione. Usa servizi locali, senza pagamenti o invii reali. Eseguire anche python3 -B scripts/test_translations.py, node --test tests/translations.test.mjs e npm run check.
 
@@ -265,3 +265,11 @@ In Lingue e traduzioni → Vetrina cercare `:count products`. Le sei chiavi con 
 La lettura per richiesta usa un limite di una revisione per area richiesta tramite LATERAL e la chiave primaria esistente. Nessuna cache condivisa tra negozi. L’editor mantiene l’accesso allo storico. Prova locale EXPLAIN (ANALYZE, BUFFERS) su PostgreSQL 17 isolato, 5 aree con 2.000 revisioni francesi ciascuna e valore JSON di 200 caratteri. Per le tre aree di vetrina il vecchio DISTINCT ON con filtro successivo ha impiegato 5,864 ms con 343 accessi ai buffer locali. La nuova lettura ha impiegato 0,058 ms con 9 accessi. Singola misura sintetica della query, esclusi rete e rendering.
 
 Durante il collaudo sono stati rivisti anche i colori, i controlli dell’editor e la lingua delle email dei mockup. Verifiche con TestLanguageRegistryRegional, TestMockupMailUsesOrderLanguage e tests/translations.test.mjs. La suite Go completa, i controlli frontend, la build SSR e i test Python e Node completano l’audit.
+
+### Messaggi di validazione e notifiche del pannello
+
+Le 165 occorrenze censite in precedenza usano ora il catalogo della lingua attiva. Dei 155 testi distinti, 151 hanno una nuova chiave e 4 riutilizzano chiavi esistenti. In aggiunta, anche il dettaglio sul conflitto di codice modello, URL o SKU durante l’import viene tradotto. Le traduzioni coprono italiano, inglese, francese, tedesco e spagnolo.
+
+Per aggiungere un messaggio usare `lang.Get` con il contesto della richiesta o del job. Per i messaggi dinamici tradurre il formato completo prima di chiamare `fmt.Sprintf`, mantenendo ordine e formato dei parametri, inclusi gli zeri iniziali di `%02d`. Rigenerare con `npm run translations`. Il controllo non ammette più eccezioni per le stringhe dirette, comprese quelle tra backtick. Non interpreta i messaggi composti in variabili e non valuta la qualità linguistica.
+
+Il test `go test ./tests/feature -run TestAdminPermissionAndImportMessagesFollowProfile` cambia la lingua del profilo e verifica in tutte e cinque le lingue gli errori per un permesso sconosciuto e per un prodotto senza identificativo sorgente.

@@ -172,7 +172,7 @@ func writeFiscal(r *web.Request, revision *int64, change func(context.Context, f
 		if err != nil {
 			return err
 		}
-		if err := settings.CheckRevision(revision); err != nil {
+		if err := settings.CheckRevision(r, revision); err != nil {
 			return err
 		}
 		return change(ctx, settings)
@@ -197,7 +197,7 @@ func savedFiscal(r *web.Request, err error) *web.Response {
 func requireActive(ctx context.Context, table *db.Query, id int64, field string) error {
 	found, err := table.WhereEq("id", id).WhereEq("active", true).Exists(ctx)
 	if err == nil && !found {
-		return catalog.Invalid(field, "Scegli una voce esistente e attiva.")
+		return catalog.Invalid(field, lang.Get(ctx, "Select an existing active entry."))
 	}
 	return err
 }

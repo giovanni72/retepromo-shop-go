@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"slices"
 	"strconv"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	protocol "app/internal/configprotocol"
 	"app/support/adminaccess"
@@ -38,7 +40,7 @@ func (s DraftSelection) Quantities(ctx context.Context, id, product int64) (Draf
 		return q, err
 	}
 	if s.Revision == nil || *s.Revision != draft.Revision || draft.PublishedOrderID != nil {
-		return q, invalidDraft()
+		return q, invalidDraft(ctx)
 	}
 	if draft.OrderID != nil {
 		q.CustomerID = draft.Details.V.CustomerID
@@ -59,11 +61,11 @@ func (s DraftSelection) Quantities(ctx context.Context, id, product int64) (Draf
 		}
 	}
 	if q.Remaining < 1 {
-		return q, catalog.Invalid("lines", "L’ordine contiene troppi articoli.")
+		return q, catalog.Invalid("lines", lang.Get(ctx, "The order contains too many items."))
 	}
 	for _, line := range s.Existing {
 		if line.Quantity <= 0 || line.Quantity > catalog.MaxQuantity {
-			return q, catalog.Invalid("lines", "Controlla le quantità in bozza.")
+			return q, catalog.Invalid("lines", lang.Get(ctx, "Check the draft quantities."))
 		}
 		if line.ProductID == product {
 			q.Existing[line.VariantID] += line.Quantity
@@ -86,7 +88,7 @@ type DraftConfiguration struct {
 }
 
 func SaveConfiguredDraft(ctx context.Context, id, revision, adminID int64, details DraftDetails, config DraftConfiguration) error {
-	invalid := catalog.Invalid("configuration", "Controlla le varianti e le quantità selezionate.")
+	invalid := catalog.Invalid("configuration", lang.Get(ctx, "Check the selected variants and quantities."))
 	if len(config.Lines) == 0 || len(config.Lines)+len(details.Lines) > cart.ItemLimit || config.ProductID <= 0 || len(config.Prints) > cart.ItemLimit {
 		return invalid
 	}
@@ -127,7 +129,7 @@ func SaveConfiguredDraft(ctx context.Context, id, revision, adminID int64, detai
 		}
 		country := d.Customer.Shipping["shipping_country"]
 		if country != "" && !fiscal.ValidCountry(country) {
-			return catalog.Invalid("configuration", "Controlla il paese di consegna.")
+			return catalog.Invalid("configuration", lang.Get(ctx, "Check the delivery country."))
 		}
 		quote, err := cart.QuoteItems(ctx, items, country, cart.QuoteTerms{CustomerID: d.CustomerID, StockCredits: q.Credits, PrintPlan: plan, PreviousPrintRuns: map[string][]cart.Line{}})
 		if err != nil {
@@ -158,7 +160,7 @@ func SaveConfiguredDraft(ctx context.Context, id, revision, adminID int64, detai
 			return err
 		}
 		if len(ids) != len(config.Lines) || settings.Currency != config.Currency || strconv.FormatInt(gross, 10) != config.TotalGross || customization.Revision(snapshot, quantities, versions) != config.Revision {
-			return catalog.Invalid("configuration", "Il preventivo è cambiato. Ricalcolalo e riprova.")
+			return catalog.Invalid("configuration", lang.Get(ctx, "The quote changed. Refresh it and try again."))
 		}
 		return SaveArtwork(ctx, 0, id, group, config.Prints, config.Files)
 	})
@@ -181,7 +183,7 @@ func preserveDraftConfigurations(ctx context.Context, draft AdminDraft, details 
 		}
 		old, ok := stored[cart.ConfiguredKey{ItemKey: l.ItemKey, ConfigurationID: l.ConfigurationID}]
 		if !ok {
-			return catalog.Invalid("details.lines", "Configurazione non presente in questa bozza.")
+			return catalog.Invalid("details.lines", lang.Get(ctx, "This configuration is missing from the draft."))
 		}
 		l.Configured, l.Prints = old.Configured, old.Prints
 		if l.Configured {
@@ -218,7 +220,7 @@ func checkDraftArtwork(ctx context.Context, id int64, lines []DraftLine) error {
 		return err
 	}
 	if len(issues) > 0 {
-		return catalog.Invalid("details.lines", "Ricrea la configurazione per aggiornare la grafica di "+issues[0].Name+".")
+		return catalog.Invalid("details.lines", fmt.Sprintf(lang.Get(ctx, "Recreate the configuration to update the artwork for %s."), issues[0].Name))
 	}
 	return nil
 }

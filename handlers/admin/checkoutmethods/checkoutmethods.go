@@ -99,19 +99,19 @@ type MethodRevisionInput struct {
 	PaymentRevision  *int64 `json:"payment_revision"`
 }
 
-func (input MethodRevisionInput) check(revisions checkout.MethodRevisions, kind string) error {
+func (input MethodRevisionInput) check(ctx context.Context, revisions checkout.MethodRevisions, kind string) error {
 	selected, current := input.PaymentRevision, revisions.Payment
 	if checkout.IsShipping(kind) {
 		selected, current = input.ShippingRevision, revisions.Shipping
 	}
 	if selected == nil || *selected != current {
-		return staleMethods()
+		return staleMethods(ctx)
 	}
 	return nil
 }
 
-func staleMethods() error {
-	return catalog.Invalid("method_revision", "La configurazione del metodo è cambiata. Ricarica la pagina prima di proseguire.")
+func staleMethods(ctx context.Context) error {
+	return catalog.Invalid("method_revision", lang.Get(ctx, "Method settings changed. Reload the page before continuing."))
 }
 
 type methodInput struct {
@@ -139,7 +139,7 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 			return web.Abort(404)
 		}
 	}
-	if err := input.validate(); err != nil {
+	if err := input.validate(r); err != nil {
 		return methodFailure(r, family, id, newKind, &input, err)
 	}
 	savedID := id
@@ -151,17 +151,17 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 		if err != nil {
 			return err
 		}
-		if err := settings.CheckCurrency(input.Currency); err != nil {
+		if err := settings.CheckCurrency(r, input.Currency); err != nil {
 			return err
 		}
 		if input.Currency == "" || input.PriceMode != settings.PriceMode {
-			return staleMethods()
+			return staleMethods(r)
 		}
 		revisions, err := checkout.LoadMethodRevisions(ctx)
 		if err != nil {
 			return err
 		}
-		if err := input.check(revisions, input.Kind); err != nil {
+		if err := input.check(r, revisions, input.Kind); err != nil {
 			return err
 		}
 		if id == 0 && input.Kind == checkout.OnlineCheckout {
@@ -177,7 +177,7 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 				return sql.ErrNoRows
 			}
 			if checkout.IsShipping(current.Kind) != checkout.IsShipping(input.Kind) {
-				if err := input.check(revisions, current.Kind); err != nil {
+				if err := input.check(r, revisions, current.Kind); err != nil {
 					return err
 				}
 			}
@@ -304,7 +304,7 @@ func (input methodInput) bankDetails(current checkout.Method) (checkout.BankDeta
 	return bank, nil
 }
 
-func (input *methodInput) validate() error {
+func (input *methodInput) validate(ctx context.Context) error {
 	var invalid validation.Errors
 	catalog.CheckText(&invalid, "name", input.Name, 100, true, false)
 	catalog.CheckText(&invalid, "instructions", input.Instructions, 2000, false, true)
@@ -338,7 +338,7 @@ func (input *methodInput) validate() error {
 	if input.Active && checkout.IsShipping(input.Kind) && len(input.Countries) == 0 {
 		invalid.Add("countries", "Scegli almeno un paese servito.")
 	}
-	countries, err := validCountries(input.Countries)
+	countries, err := validCountries(ctx, input.Countries)
 	if err != nil {
 		invalid.Add("countries", "Scegli paesi validi.")
 	} else {
@@ -395,7 +395,7 @@ func destroy(r *web.Request, family Family) *web.Response {
 		if err != nil {
 			return err
 		}
-		if err := input.check(revisions, method.Kind); err != nil {
+		if err := input.check(r, revisions, method.Kind); err != nil {
 			return err
 		}
 		if method.ProviderID != nil {

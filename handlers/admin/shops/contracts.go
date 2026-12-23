@@ -75,7 +75,7 @@ func (Contracts) Store(r *web.Request) *web.Response {
 		return web.Invalid("contract", err.Error())
 	}
 	if err != nil {
-		return web.Invalid("domain", "Scheda non aggiornata. Ricarica l’elenco.")
+		return web.Invalid("domain", lang.Get(r, "This record is out of date. Reload the list."))
 	}
 	return web.JSON(c).WithHeader("Cache-Control", "no-store")
 }
@@ -140,7 +140,7 @@ func (Offers) Store(r *web.Request) *web.Response {
 	sub, err := services.From(r).Network.PreviewOffer(r, o)
 	if errors.Is(err, shops.ErrPlanMinimum) {
 		q := sub.Quote
-		return web.Invalid("offer", fmt.Sprintf("Minimo %d,%02d € per periodo. Mancano %d,%02d €.", q.MinimumCents/100, q.MinimumCents%100, (q.MinimumCents-q.TotalCents)/100, (q.MinimumCents-q.TotalCents)%100))
+		return web.Invalid("offer", fmt.Sprintf(lang.Get(r, "Minimum per period: €%d.%02d. Shortfall: €%d.%02d."), q.MinimumCents/100, q.MinimumCents%100, (q.MinimumCents-q.TotalCents)/100, (q.MinimumCents-q.TotalCents)%100))
 	}
 	if err != nil {
 		return offerError(err)

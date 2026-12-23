@@ -101,7 +101,7 @@ func Update(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", fmt.Sprintf("Operazione completata su %d prodotti.", len(ids)))
+	inertia.Flash(r, "toast", fmt.Sprintf(lang.Get(r, "Products successfully processed: %d."), len(ids)))
 	if returnTo != "" {
 		return web.Redirect(returnTo)
 	}
@@ -126,7 +126,7 @@ func (form bulkForm) validateAction(ctx context.Context) error {
 
 func selection(ctx context.Context, entries []selectedProduct) ([]int64, map[int64]int64, error) {
 	if len(entries) < 1 || len(entries) > catalog.ProductBatchLimit {
-		return nil, nil, catalog.Invalid("products", fmt.Sprintf("Seleziona da 1 a %d prodotti.", catalog.ProductBatchLimit))
+		return nil, nil, catalog.Invalid("products", fmt.Sprintf(lang.Get(ctx, "Select between 1 and %d products."), catalog.ProductBatchLimit))
 	}
 	revisions := make(map[int64]int64, len(entries))
 	ids := make([]int64, 0, len(entries))

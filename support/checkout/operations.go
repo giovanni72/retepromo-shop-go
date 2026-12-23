@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/mails"
 	"app/models"
@@ -80,7 +81,7 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 	action, tracking, reason := operation.Action, operation.TrackingDetails, operation.Reason
 	fulfillment := operation.Fulfillment()
 	if !fulfillment && action != CancelOrder {
-		return catalog.Invalid("action", "Seleziona un’operazione valida.")
+		return catalog.Invalid("action", lang.Get(ctx, "Select a valid operation."))
 	}
 	if !fulfillment {
 		operation.RequestKey = ""
@@ -104,13 +105,13 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 				if operation.matches(previous) {
 					return nil
 				}
-				return catalog.Invalid("request_key", "Questa richiesta è già associata a un’altra operazione.")
+				return catalog.Invalid("request_key", lang.Get(ctx, "This request is already linked to another operation."))
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
 			if tracking.Revision == nil || *tracking.Revision != order.TrackingRevision {
-				return catalog.Invalid("tracking_revision", "Il tracciamento è cambiato. Ricarica la pagina e riprova.")
+				return catalog.Invalid("tracking_revision", lang.Get(ctx, "Tracking details changed. Reload the page and try again."))
 			}
 		} else {
 			done, err := Events.WhereEq("order_id", id).WhereEq("action", action).Exists(ctx)
@@ -118,11 +119,11 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 				return err
 			}
 		}
-		if err := order.checkRevisions(operation.StatusRevision, operation.CommercialRevision); err != nil {
+		if err := order.checkRevisions(ctx, operation.StatusRevision, operation.CommercialRevision); err != nil {
 			return err
 		}
 		if order.Status != "placed" {
-			return catalog.Invalid("action", "L’ordine è già annullato.")
+			return catalog.Invalid("action", lang.Get(ctx, "The order has already been cancelled."))
 		}
 		if action == UpdateTracking {
 			status, err := OrderStatuses.Find[OrderStatus](ctx, order.DisplayStatusID)
@@ -130,7 +131,7 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 				return err
 			}
 			if status.Role == StatusCompleted {
-				return catalog.Invalid("action", "Ordine già completato.")
+				return catalog.Invalid("action", lang.Get(ctx, "The order is already complete."))
 			}
 			return updateTracking(ctx, order, actor, tracking, reason, operation.RequestKey)
 		}
@@ -140,16 +141,16 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 		switch action {
 		case RecordPreparation:
 			if order.FulfillmentStatus != "pending" || order.PaymentStatus == StatusRefunded {
-				return catalog.Invalid("action", "L’ordine non può essere messo in preparazione.")
+				return catalog.Invalid("action", lang.Get(ctx, "Order preparation cannot be started."))
 			}
 			nextRole = StatusPreparing
 			values = db.Values{"fulfillment_status": nextRole}
 		case RecordShipment:
 			if order.FulfillmentStatus != StatusPreparing {
-				return catalog.Invalid("action", "Avvia la preparazione prima della spedizione.")
+				return catalog.Invalid("action", lang.Get(ctx, "Start order preparation before shipping."))
 			}
 			if order.Snapshot.V.Payment.Kind == OnlineCheckout && order.PaymentStatus != "paid" {
-				return catalog.Invalid("action", "Attendi la conferma del pagamento online prima della spedizione.")
+				return catalog.Invalid("action", lang.Get(ctx, "Wait for online payment confirmation before shipping."))
 			}
 			if order.Snapshot.V.Payment.Kind == OnlineCheckout {
 				attemptIDs := PaymentAttempts.WhereEq("order_id", id).Select("id")
@@ -158,7 +159,7 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 					return err
 				}
 				if refundHold {
-					return catalog.Invalid("action", "Attendi l’esito del rimborso prima di spedire.")
+					return catalog.Invalid("action", lang.Get(ctx, "Wait for the refund result before shipping."))
 				}
 			}
 			if err := order.checkWork(ctx, true, operation.Override, reason); err != nil {
@@ -172,7 +173,7 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 				return err
 			}
 			if settings.OrderRules.V.TrackingRequired && strings.TrimSpace(tracking.Code) == "" {
-				return catalog.Invalid("tracking", "Inserisci il codice di tracking.")
+				return catalog.Invalid("tracking", lang.Get(ctx, "Enter the tracking number."))
 			}
 			nextRole = StatusShipped
 			order.TrackingCode, order.TrackingCarrier, order.TrackingURL = tracking.Code, tracking.Carrier, tracking.URL
@@ -180,16 +181,16 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 				"tracking_carrier": tracking.Carrier, "tracking_url": tracking.URL}
 		case RecordDelivery:
 			if order.FulfillmentStatus != "shipped" {
-				return catalog.Invalid("action", "Registra prima la spedizione.")
+				return catalog.Invalid("action", lang.Get(ctx, "Record the shipment first."))
 			}
 			nextRole = StatusDelivered
 			values = db.Values{"fulfillment_status": nextRole, "delivered_at": now}
 		case CancelOrder:
 			if order.Snapshot.V.Payment.Kind == OnlineCheckout {
-				return catalog.Invalid("action", "L’ordine online viene annullato quando il provider conferma la scadenza.")
+				return catalog.Invalid("action", lang.Get(ctx, "The online order will be cancelled when the provider confirms expiry."))
 			}
 			if order.PaymentStatus != "pending" || !order.Unshipped() {
-				return catalog.Invalid("action", "Puoi annullare da qui soltanto un ordine non pagato e non spedito.")
+				return catalog.Invalid("action", lang.Get(ctx, "You can only cancel unpaid, unshipped orders here."))
 			}
 			skipped, err := restoreStock(ctx, order, stockCancelled)
 			if err != nil {
@@ -258,7 +259,7 @@ func AddOrderNote(ctx context.Context, id int64, actor EventActor, key, body str
 			if previous.Action == RecordNote && previous.AdministratorID != nil && *previous.AdministratorID == actor.ID && previous.Note == body {
 				return nil
 			}
-			return catalog.Invalid("request_key", "Questa richiesta è già associata a un’altra operazione.")
+			return catalog.Invalid("request_key", lang.Get(ctx, "This request is already linked to another operation."))
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -289,7 +290,7 @@ func recordOrderEvent(ctx context.Context, order Order, actor EventActor, action
 
 func updateTracking(ctx context.Context, order Order, actor EventActor, tracking TrackingDetails, reason, key string) error {
 	if order.Status != "placed" || (order.FulfillmentStatus != StatusShipped && order.FulfillmentStatus != StatusDelivered) {
-		return catalog.Invalid("action", "Registra prima la spedizione.")
+		return catalog.Invalid("action", lang.Get(ctx, "Record the shipment first."))
 	}
 	if order.TrackingCode == tracking.Code && order.TrackingCarrier == tracking.Carrier && order.TrackingURL == tracking.URL {
 		return nil

@@ -2,10 +2,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from translations import catalogs
+from translations import catalogs, direct_message, placeholders
 
 
 class CatalogTest(unittest.TestCase):
+    def test_literal_and_format_guards(self):
+        self.assertNotEqual(placeholders("%02d"), placeholders("%d"))
+        self.assertRegex('catalog.Invalid("id", fmt.Sprintf(`Row %02d`, n))', direct_message)
+        self.assertNotRegex('web.Invalid("id", lang.Get(ctx, "Invalid ID"))', direct_message)
+
     def test_invalid_messages(self):
         for data in [
             '{"Save":"Salva","Save":"Registra"}',

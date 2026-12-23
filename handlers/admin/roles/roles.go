@@ -37,7 +37,7 @@ func Index(r *web.Request) *web.Response {
 		row.Protected = row.Owner()
 		row.Editable = actor.Has(adminaccess.RolesWrite) && !row.Owner() && actor.MayGrant(row.Role)
 	}
-	templates, err := actor.Templates()
+	templates, err := actor.Templates(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -71,7 +71,7 @@ func save(r *web.Request, id int64) *web.Response {
 	if len(invalid) != 0 {
 		return web.InvalidErrors(invalid)
 	}
-	permissions, err := adminaccess.NormalizePermissions(input.Permissions)
+	permissions, err := adminaccess.NormalizePermissions(r, input.Permissions)
 	if err != nil {
 		return web.Fail(err)
 	}

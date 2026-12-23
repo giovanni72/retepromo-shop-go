@@ -2113,7 +2113,7 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 func assertInitialShopRoles(t *testing.T, ctx context.Context, tenant *pgx.Conn) {
 	t.Helper()
 	owner := adminaccess.Role{ID: models.OwnerRoleID}
-	templates, err := owner.Templates()
+	templates, err := owner.Templates(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

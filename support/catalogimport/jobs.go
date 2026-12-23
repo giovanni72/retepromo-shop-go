@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/models"
 	"app/support/adminaccess"
@@ -158,29 +159,29 @@ func SetPaused(ctx context.Context, operator *models.User, id, generation int64,
 			return err
 		}
 		if job.Generation != generation {
-			return catalog.Invalid("generation", "Il lotto è cambiato. Ricarica la pagina.")
+			return catalog.Invalid("generation", lang.Get(ctx, "The batch changed. Reload the page."))
 		}
 		next, reason := "queued", ""
 		if paused {
 			if job.State != "queued" && job.State != "running" {
-				return catalog.Invalid("generation", "Questo lotto non può essere sospeso.")
+				return catalog.Invalid("generation", lang.Get(ctx, "This batch cannot be paused."))
 			}
 			next, reason = "paused", "operator"
 		} else {
 			if job.State != "paused" {
-				return catalog.Invalid("generation", "Questo lotto non è in pausa.")
+				return catalog.Invalid("generation", lang.Get(ctx, "This batch is not paused."))
 			}
 			allowed, err := CheckWorker(ctx, job)
 			if err != nil {
 				return err
 			}
 			if !allowed {
-				return catalog.Invalid("generation", "L’operatore che ha avviato il lotto ha perso un permesso necessario.")
+				return catalog.Invalid("generation", lang.Get(ctx, "The operator who started the batch no longer has a required permission."))
 			}
 			if conflict, err := activeKoalaConflict(ctx, job); err != nil {
 				return err
 			} else if conflict {
-				return catalog.Invalid("generation", "Esiste già un lotto attivo per questa importazione Koala.")
+				return catalog.Invalid("generation", lang.Get(ctx, "A batch is already running for this Koala import."))
 			}
 			if job.Kind == Products {
 				settings, err := fiscal.SettingsTable.SharedLock().Find[fiscal.Settings](ctx, 1)
@@ -192,7 +193,7 @@ func SetPaused(ctx context.Context, operator *models.User, id, generation int64,
 					return err
 				}
 				if !matches {
-					return catalog.Invalid("generation", "Le impostazioni fiscali del lotto sono cambiate. Verifica una nuova importazione.")
+					return catalog.Invalid("generation", lang.Get(ctx, "The batch tax settings changed. Review a new import."))
 				}
 			}
 		}
@@ -400,7 +401,7 @@ func processItem(ctx context.Context, job Job, item Item, product Product, canRe
 			return id, receipts.Insert(tx, db.Values{"source": job.Source, "source_id": item.SourceID, "product_id": id, "received_at": date.Now(tx)})
 		})
 		if err != nil {
-			if problem, ok := importProblem(err); ok {
+			if problem, ok := importProblem(ctx, err); ok {
 				values["state"], values["problem"] = "failed", problem
 			} else {
 				return err

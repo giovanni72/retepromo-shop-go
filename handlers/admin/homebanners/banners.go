@@ -115,7 +115,7 @@ func save(r *web.Request, id int64, input BannerInput) (int64, error) {
 				return 0, err
 			}
 			if !sameRevision(input.Revision, current.Revision) {
-				return 0, staleBanner()
+				return 0, staleBanner(r)
 			}
 		}
 		if current.MediaID != input.MediaID {
@@ -167,7 +167,7 @@ func removeBanner(r *web.Request, id int64, input deleteInput) error {
 		}
 		count, err := storecontent.Banners.WhereEq("id", id).WhereEq("revision", *input.Revision).Delete(ctx)
 		if err == nil && count == 0 {
-			return staleBanner()
+			return staleBanner(r)
 		}
 		return err
 	})
@@ -189,6 +189,6 @@ func sameRevision(input, current *int64) bool {
 	return input != nil && current != nil && *input == *current
 }
 
-func staleBanner() error {
-	return catalog.Invalid("revision", "Il banner è cambiato. Riapri la scheda prima di continuare.")
+func staleBanner(ctx context.Context) error {
+	return catalog.Invalid("revision", lang.Get(ctx, "The banner changed. Reopen the form before continuing."))
 }

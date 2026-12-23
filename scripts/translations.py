@@ -18,7 +18,7 @@ def unique(pairs):
 
 def placeholders(text):
     named = sorted(re.findall(r":[A-Za-z_][A-Za-z_0-9]*", text))
-    ordered = re.findall(r"%(?:[.][0-9]+)?[sdvqfg%]|%", text)
+    ordered = re.findall(r"%[0-9]*(?:[.][0-9]+)?[sdvqfg%]|%", text)
     return named + ordered
 
 
@@ -56,7 +56,7 @@ def catalogs(source):
 # Match literal error arguments, including formatted messages and multiline calls.
 direct_message = re.compile(
     r'\b(?:(?:web|catalog)\.Invalid\(\s*[^,]+,|inertia\.Flash\(\s*[^,]+,\s*"toast",)'
-    r'\s*(?:fmt\.Sprintf\(\s*)?("(?:[^"\\]|\\.)*")'
+    r'\s*(?:fmt\.Sprintf\(\s*)?("(?:[^"\\]|\\.)*"|`[^`]*`)'
 )
 
 
@@ -70,14 +70,9 @@ def direct_messages():
 
 
 def check_direct_messages():
-    from collections import Counter
-    known = Counter((ROOT / "scripts/translation_literals.txt").read_text(encoding="utf8").splitlines())
-    current = Counter(direct_messages())
-    added = current - known
-    if added:
-        raise ValueError("Messaggi da tradurre con lang.Get o texts.Get:\n" + "\n".join(added))
-    if known - current:
-        raise ValueError("Rimuovi le eccezioni risolte da translation_literals.txt: " + str(list(known - current)))
+    messages = list(direct_messages())
+    if messages:
+        raise ValueError("Messaggi da tradurre con lang.Get o texts.Get:\n" + "\n".join(messages))
 
 
 def check_handlers(messages):

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 
 	"app/mails"
@@ -391,10 +392,10 @@ func QueueCurrentReceipt(ctx context.Context, id int64) error {
 			return err
 		}
 		if order.Status != "placed" {
-			return catalog.Invalid("email", "Il riepilogo è disponibile per gli ordini confermati.")
+			return catalog.Invalid("email", lang.Get(ctx, "The summary is available for confirmed orders."))
 		}
 		if order.Snapshot.V.Payment.Kind == OnlineCheckout && order.PaymentStatus != "paid" {
-			return catalog.Invalid("email", "Attendi la conferma del pagamento online.")
+			return catalog.Invalid("email", lang.Get(ctx, "Wait for online payment confirmation."))
 		}
 		return updateCommercialNotices(ctx, id, order.CommercialRevision, true)
 	})
@@ -415,7 +416,7 @@ func updateCommercialNotices(ctx context.Context, id, revision int64, emailCusto
 		return err
 	}
 	if !settings.OrderReceiptEnabled {
-		return catalog.Invalid("email", "Abilita il riepilogo ordine nelle impostazioni email.")
+		return catalog.Invalid("email", lang.Get(ctx, "Enable the order summary in email settings."))
 	}
 	order, err := Orders.Find[Order](ctx, id)
 	if err != nil {

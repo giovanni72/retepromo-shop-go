@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/internal/shopmodules"
 	"app/services"
@@ -66,24 +67,24 @@ func RequestOnlineRefund(ctx context.Context, orderID, revision, adminID int64, 
 			return nil
 		}
 		if existing.ID != 0 && existing.State != paymentgateways.RefundFailed {
-			return catalog.Invalid("reason", "Verifica il rimborso già rilevato prima di richiederne uno nuovo.")
+			return catalog.Invalid("reason", lang.Get(ctx, "Check the previously detected refund before requesting another one."))
 		}
 		if order.Status != "placed" || order.PaymentStatus != "paid" || !order.Unshipped() ||
 			attempt.State != paymentgateways.Paid || attempt.IntentID == nil {
-			return catalog.Invalid("reason", "Il rimborso da qui è disponibile per gli ordini online pagati e ancora da spedire.")
+			return catalog.Invalid("reason", lang.Get(ctx, "Only paid online orders awaiting shipment can be refunded here."))
 		}
 		if revision != order.StatusRevision {
-			return staleOrderStatus()
+			return staleOrderStatus(ctx)
 		}
 		gateway := services.From(ctx).PaymentGateways[attempt.ProviderID]
 		if gateway == nil || gateway.Scope() != attempt.ProviderScope {
-			return catalog.Invalid("reason", "Il conto o ambiente originale non è collegato. Verifica e rimborsa dal conto originale presso il provider.")
+			return catalog.Invalid("reason", lang.Get(ctx, "The original account or environment is disconnected. Check and refund through the original provider account."))
 		}
 		now := date.Now(ctx)
 		values := db.Values{"admin_id": adminID, "reason": reason, "requested_at": now, "next_check_at": now, "state": "queued"}
 		if existing.ID != 0 {
 			if existing.IntentID != *attempt.IntentID && existing.ProviderRefundID != nil {
-				return catalog.Invalid("reason", "Il precedente esito del rimborso richiede verifica.")
+				return catalog.Invalid("reason", lang.Get(ctx, "The previous refund result needs verification."))
 			}
 			values["intent_id"] = *attempt.IntentID
 			values["provider_refund_id"] = nil

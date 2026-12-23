@@ -4,6 +4,7 @@ import (
 	"app/support/shoplocale"
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/models"
 	"app/support/catalog"
@@ -45,14 +47,14 @@ func (p *CentralProduct) preparePrices(ctx context.Context, settings fiscal.Sett
 		return nil
 	}
 	if p.Currency != settings.Currency {
-		return catalog.Invalid("currency", "La valuta del catalogo centrale ("+p.Currency+") è diversa da quella del negozio ("+settings.Currency+"). Non è prevista la conversione valutaria.")
+		return catalog.Invalid("currency", fmt.Sprintf(lang.Get(ctx, "The central catalogue currency (%s) differs from the store currency (%s). Currency conversion is not supported."), p.Currency, settings.Currency))
 	}
 	if p.PriceMode == settings.PriceMode {
 		return nil
 	}
 	rate := p.TaxClass.BasisPoints
 	if p.TaxClass.Name == "" || rate < 0 || rate > 10000 || (p.PriceMode != fiscal.Inclusive && p.PriceMode != fiscal.Exclusive) {
-		return catalog.Invalid("price", "Dati IVA del catalogo centrale incompleti. Impossibile convertire i prezzi.")
+		return catalog.Invalid("price", lang.Get(ctx, "The central catalogue VAT data is incomplete. Prices cannot be converted."))
 	}
 	if current != nil {
 		matches, err := activeTaxClasses.WhereEq("c.id", current.TaxClassID).WhereEq("r.basis_points", rate).SharedLock().Pluck[int64](ctx, "c.id")
@@ -60,14 +62,14 @@ func (p *CentralProduct) preparePrices(ctx context.Context, settings fiscal.Sett
 			return err
 		}
 		if len(matches) == 0 {
-			return catalog.Invalid("tax_class_id", "Prezzi non sincronizzati. Assegna al prodotto una classe IVA attiva con la stessa aliquota del centrale.")
+			return catalog.Invalid("tax_class_id", lang.Get(ctx, "Prices not synced. Assign an active VAT class with the same rate as the central catalogue to the product."))
 		}
 	}
 	tariff := fiscal.Tariff{PriceMode: p.PriceMode, BasisPoints: rate}
 	convert := func(field *string) error {
 		cents, ok := catalog.PriceCents(*field)
 		if !ok {
-			return catalog.Invalid("price", "Prezzo centrale non valido.")
+			return catalog.Invalid("price", lang.Get(ctx, "Invalid central catalogue price."))
 		}
 		amounts := tariff.Line(cents, 1)
 		converted := amounts.Net
@@ -75,7 +77,7 @@ func (p *CentralProduct) preparePrices(ctx context.Context, settings fiscal.Sett
 			converted = amounts.Gross
 		}
 		if converted > catalog.MaxPrice {
-			return catalog.Invalid("price", "Il prezzo convertito supera il massimo consentito. Riduci il ricarico.")
+			return catalog.Invalid("price", lang.Get(ctx, "The converted price exceeds the limit. Reduce the markup."))
 		}
 		*field = price(converted)
 		return nil
@@ -128,14 +130,14 @@ func (p CentralProduct) Sync(ctx context.Context, opts SyncOptions) error {
 		base := link.Baseline.V
 		next := p.Item
 		if current.Model != base.Model || base.Model != next.Model || !slices.Equal(base.NamedAxes, next.NamedAxes) {
-			return catalog.Invalid("variants", "Sincronizzazione annullata. Codice o opzioni modificati.")
+			return catalog.Invalid("variants", lang.Get(ctx, "Sync cancelled. The code or options changed."))
 		}
 		axes, err := db.Select[string](tx, `SELECT o.name FROM catalog_product_options po JOIN catalog_options o ON o.id=po.option_id WHERE po.product_id=? ORDER BY po.position`, current.ID)
 		if err != nil {
 			return err
 		}
 		if !slices.EqualFunc(axes, base.NamedAxes, strings.EqualFold) {
-			return catalog.Invalid("variants", "Sincronizzazione annullata. Opzioni locali modificate.")
+			return catalog.Invalid("variants", lang.Get(ctx, "Sync cancelled. Local options changed."))
 		}
 		if opts.Translations {
 			if err = syncRelated(tx, current.ID, &base.Related, next.Related, opts); err != nil {
@@ -312,7 +314,7 @@ func syncVariants(ctx context.Context, p models.CatalogProduct, base, next []Var
 		previous[v.SKU] = &base[i]
 	}
 	if len(incoming) != len(previous) {
-		return catalog.Invalid("variants", "Sincronizzazione annullata. Varianti centrali modificate.")
+		return catalog.Invalid("variants", lang.Get(ctx, "Sync cancelled. Central catalogue variants changed."))
 	}
 	for _, v := range local {
 		old := previous[v.SKU]
@@ -320,16 +322,16 @@ func syncVariants(ctx context.Context, p models.CatalogProduct, base, next []Var
 			continue
 		}
 		if len(v.ValueIDs.V) != len(old.ValueNames) {
-			return catalog.Invalid("variants", "Sincronizzazione annullata. Combinazione locale modificata.")
+			return catalog.Invalid("variants", lang.Get(ctx, "Sync cancelled. The local combination changed."))
 		}
 		for i, value := range v.ValueIDs.V {
 			if !strings.EqualFold(names[value], old.ValueNames[i]) {
-				return catalog.Invalid("variants", "Sincronizzazione annullata. Combinazione locale modificata.")
+				return catalog.Invalid("variants", lang.Get(ctx, "Sync cancelled. The local combination changed."))
 			}
 		}
 		n, ok := incoming[v.SKU]
 		if !ok || !slices.Equal(n.ValueNames, old.ValueNames) {
-			return catalog.Invalid("variants", "Sincronizzazione annullata. Combinazione modificata.")
+			return catalog.Invalid("variants", lang.Get(ctx, "Sync cancelled. The combination changed."))
 		}
 		values := db.Values{"revision": v.Revision + 1, "updated_at": now}
 		if opts.Images {
@@ -347,7 +349,7 @@ func syncVariants(ctx context.Context, p models.CatalogProduct, base, next []Var
 		delete(incoming, v.SKU)
 	}
 	if len(incoming) > 0 {
-		return catalog.Invalid("variants", "Sincronizzazione annullata. Varianti locali modificate.")
+		return catalog.Invalid("variants", lang.Get(ctx, "Sync cancelled. Local variants changed."))
 	}
 	return nil
 }

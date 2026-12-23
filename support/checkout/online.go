@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/mail"
 
 	"app/internal/shopmodules"
@@ -154,7 +155,7 @@ func RecheckOnlinePayment(ctx context.Context, orderID int64) error {
 		}
 		gateway := services.From(ctx).PaymentGateways[item.ProviderID]
 		if gateway == nil || gateway.Scope() != item.ProviderScope {
-			return catalog.Invalid("payment", "Il provider originale del tentativo non è disponibile.")
+			return catalog.Invalid("payment", lang.Get(ctx, "The original provider for this payment attempt is unavailable."))
 		}
 		if item.State == paymentgateways.Expired {
 			return nil
@@ -167,7 +168,7 @@ func RecheckOnlinePayment(ctx context.Context, orderID int64) error {
 				return err
 			}
 			if refund.Issue == "capture-reversed" {
-				return catalog.Invalid("payment", "Incasso stornato da PayPal. Verifica la transazione sul conto del negozio.")
+				return catalog.Invalid("payment", lang.Get(ctx, "PayPal reversed the payment. Check the transaction in the store account."))
 			}
 			if refund.State == paymentgateways.RefundSucceeded {
 				return nil
@@ -182,7 +183,7 @@ func RecheckOnlinePayment(ctx context.Context, orderID int64) error {
 			return err
 		}
 		if item.SessionID == nil && !now.Add(35*time.Minute).Before(item.ExpiresAt) {
-			return catalog.Invalid("payment", "La sessione non è stata confermata. Cerca il riferimento nel pannello del provider.")
+			return catalog.Invalid("payment", lang.Get(ctx, "The session was not confirmed. Look up the reference in the provider dashboard."))
 		}
 		values := db.Values{"next_check_at": now}
 		if item.State == "review" {
@@ -218,10 +219,10 @@ func RequestOnlineCancellation(ctx context.Context, orderID, revision, adminID i
 			return nil
 		}
 		if order.Status != "placed" || order.PaymentStatus != "pending" || !order.Unshipped() {
-			return catalog.Invalid("reason", "L’ordine deve essere ancora da pagare e da spedire.")
+			return catalog.Invalid("reason", lang.Get(ctx, "The order must still be unpaid and unshipped."))
 		}
 		if revision != order.StatusRevision {
-			return staleOrderStatus()
+			return staleOrderStatus(ctx)
 		}
 		now := date.Now(ctx)
 		item.CancelRequestedAt, item.CancelReason, item.CancelAdminID = &now, reason, &adminID
@@ -234,10 +235,10 @@ func RequestOnlineCancellation(ctx context.Context, orderID, revision, adminID i
 		} else {
 			gateway := services.From(ctx).PaymentGateways[item.ProviderID]
 			if gateway == nil || gateway.Scope() != item.ProviderScope {
-				return catalog.Invalid("reason", "Il provider originale non è disponibile.")
+				return catalog.Invalid("reason", lang.Get(ctx, "The original provider is unavailable."))
 			}
 			if item.SessionID == nil && !now.Add(35*time.Minute).Before(item.ExpiresAt) {
-				return catalog.Invalid("reason", "Verifica l’effettiva chiusura della sessione con il provider.")
+				return catalog.Invalid("reason", lang.Get(ctx, "Verify that the provider has closed the session."))
 			}
 			fields["next_check_at"] = now
 			if item.State == "review" {

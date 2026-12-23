@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -183,7 +184,7 @@ func (role Role) Keys() []Permission {
 	return keys
 }
 
-func NormalizePermissions(input []Permission) ([]Permission, error) {
+func NormalizePermissions(ctx context.Context, input []Permission) ([]Permission, error) {
 	selected := make(map[Permission]bool, len(Areas)*2)
 	for _, permission := range input {
 		for {
@@ -197,7 +198,7 @@ func NormalizePermissions(input []Permission) ([]Permission, error) {
 		if !slices.ContainsFunc(Areas, func(area Area) bool {
 			return area.Read == permission || (area.Write != "" && area.Write == permission)
 		}) {
-			return nil, catalog.Invalid("permissions", "Scegli permessi disponibili.")
+			return nil, catalog.Invalid("permissions", lang.Get(ctx, "Select available permissions."))
 		}
 		selected[permission] = true
 		if strings.HasSuffix(string(permission), ".write") {

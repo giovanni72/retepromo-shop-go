@@ -90,7 +90,7 @@ func Destroy(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		if err := checkRevision(settings, form.Revision, true); err != nil {
+		if err := checkRevision(r, settings, form.Revision, true); err != nil {
 			return err
 		}
 		if !form.Confirm {

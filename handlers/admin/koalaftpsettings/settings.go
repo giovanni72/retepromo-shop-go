@@ -27,7 +27,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	input.FTPSettings.Normalize()
 	if field := input.FTPSettings.Check(); field != "" {
-		return web.Invalid(field, "Controlla questo campo della sorgente immagini Koala.")
+		return web.Invalid(field, lang.Get(r, "Check this field in the Koala image source settings."))
 	}
 	if len(input.Password) > 1024 || strings.ContainsFunc(input.Password, unicode.IsControl) {
 		return web.Invalid("password", lang.Get(r, "The image source password is not valid."))

@@ -30,7 +30,7 @@ func (p *promotionInput) apply(ctx context.Context, values db.Values, variable b
 	for key, s := range map[string]string{"from": p.From, "to": p.To} {
 		if s != "" {
 			if _, err := time.Parse(time.DateOnly, s); err != nil || s < "0001-01-01" {
-				return catalog.Invalid("promotion."+key, "Inserisci una data valida.")
+				return catalog.Invalid("promotion."+key, lang.Get(ctx, "Enter a valid date."))
 			}
 		}
 	}

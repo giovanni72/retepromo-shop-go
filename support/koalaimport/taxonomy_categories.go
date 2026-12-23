@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/support/catalog"
 	"app/support/catalogimport"
@@ -107,7 +108,7 @@ func saveCategories(ctx context.Context, job catalogimport.Job, rows []categoryR
 			if row.ParentID != nil {
 				parent = new(local[*row.ParentID])
 				if *parent == 0 {
-					return catalog.Invalid("source", fmt.Sprintf("La categoria locale superiore per la voce Koala %d non è più disponibile.", row.ID))
+					return catalog.Invalid("source", fmt.Sprintf(lang.Get(ctx, "The local parent category for Koala entry %d is no longer available."), row.ID))
 				}
 				parentDepth := depths[*parent]
 				if parentDepth == 0 {
@@ -120,13 +121,13 @@ func saveCategories(ctx context.Context, job catalogimport.Job, rows []categoryR
 				depth = parentDepth + 1
 			}
 			if depth > categoryDepth {
-				return catalog.Invalid("source", fmt.Sprintf("La categoria Koala %d supererebbe %d livelli nella gerarchia locale.", row.ID, categoryDepth))
+				return catalog.Invalid("source", fmt.Sprintf(lang.Get(ctx, "Koala category %d would exceed the limit of %d levels in the local hierarchy."), row.ID, categoryDepth))
 			}
 			id, err = db.Table("catalog_categories").InsertGetID(ctx, db.Values{"name": row.Name, "slug": referenceSlug(job.Source, row.Name, row.ID),
 				"description": row.Description, "parent_id": parent, "sort_order": row.SortOrder, "active": row.Active})
 			if err != nil {
 				if db.IsUniqueViolation(err) {
-					return catalog.Invalid("source", fmt.Sprintf("L’indirizzo della categoria Koala %d è già usato nel catalogo.", row.ID))
+					return catalog.Invalid("source", fmt.Sprintf(lang.Get(ctx, "The URL of Koala category %d is already in use in the catalogue."), row.ID))
 				}
 				return err
 			}

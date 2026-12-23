@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/models"
 	"app/support/catalog"
@@ -38,12 +39,12 @@ func HiddenProductColumns(ctx context.Context, userID int64, configurator bool) 
 
 func SaveProductColumns(ctx context.Context, user *models.User, hidden []string, configurator bool) error {
 	if len(hidden) > len(productColumns) {
-		return catalog.Invalid("hidden", "Scegli le colonne da nascondere tra quelle della lista prodotti.")
+		return catalog.Invalid("hidden", lang.Get(ctx, "Select the columns to hide from the product list."))
 	}
 	requested := make(map[string]bool, len(hidden))
 	for _, column := range hidden {
 		if !slices.Contains(productColumns, column) || requested[column] || (column == "print_code" && !configurator) {
-			return catalog.Invalid("hidden", "Scegli le colonne da nascondere tra quelle della lista prodotti.")
+			return catalog.Invalid("hidden", lang.Get(ctx, "Select the columns to hide from the product list."))
 		}
 		requested[column] = true
 	}

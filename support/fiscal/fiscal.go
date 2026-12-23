@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/support/catalog"
 	"app/support/customerfields"
@@ -37,9 +38,9 @@ type RevisionInput struct {
 	FiscalRevision *int64 `json:"fiscal_revision"`
 }
 
-func (s Settings) CheckRevision(revision *int64) error {
+func (s Settings) CheckRevision(ctx context.Context, revision *int64) error {
 	if revision == nil || *revision != s.Revision {
-		return catalog.Invalid("fiscal_revision", "La configurazione fiscale è cambiata. Ricarica la pagina prima di salvare.")
+		return catalog.Invalid("fiscal_revision", lang.Get(ctx, "Tax settings changed. Reload the page before saving."))
 	}
 	return nil
 }

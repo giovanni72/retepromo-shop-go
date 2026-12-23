@@ -151,12 +151,12 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 		}
 	}
 	if input.Taxes != nil {
-		if err := current.CheckRevision(input.Taxes.FiscalRevision); err != nil {
+		if err := current.CheckRevision(ctx, input.Taxes.FiscalRevision); err != nil {
 			return inSection("taxes", err)
 		}
 	}
 	if input.Destinations != nil {
-		if err := current.CheckRevision(input.Destinations.FiscalRevision); err != nil {
+		if err := current.CheckRevision(ctx, input.Destinations.FiscalRevision); err != nil {
 			return inSection("destinations", err)
 		}
 	}

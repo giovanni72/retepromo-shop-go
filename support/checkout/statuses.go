@@ -162,12 +162,12 @@ func (o Order) Unshipped() bool {
 	return o.FulfillmentStatus == "pending" || o.FulfillmentStatus == StatusPreparing
 }
 
-func (order Order) checkRevisions(status, commercial *int64) error {
+func (order Order) checkRevisions(ctx context.Context, status, commercial *int64) error {
 	if status == nil || *status != order.StatusRevision {
-		return staleOrderStatus()
+		return staleOrderStatus(ctx)
 	}
 	if commercial == nil || *commercial != order.CommercialRevision {
-		return catalog.Invalid("commercial_revision", "L’ordine è cambiato. Ricarica la pagina e riprova.")
+		return catalog.Invalid("commercial_revision", lang.Get(ctx, "The order changed. Reload the page and try again."))
 	}
 	return nil
 }
@@ -193,34 +193,34 @@ func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercia
 		if err != nil {
 			return err
 		}
-		if err := order.checkRevisions(revision, commercial); err != nil {
+		if err := order.checkRevisions(ctx, revision, commercial); err != nil {
 			return err
 		}
 		target, err := OrderStatuses.SharedLock().Find[OrderStatus](ctx, statusID)
 		if errors.Is(err, sql.ErrNoRows) {
-			return catalog.Invalid("status_id", "Seleziona uno stato disponibile.")
+			return catalog.Invalid("status_id", lang.Get(ctx, "Select an available status."))
 		}
 		if err != nil {
 			return err
 		}
 		if target.Role == StatusCompleted {
 			if order.Status != "placed" || order.FulfillmentStatus != StatusDelivered || target.Disabled {
-				return catalog.Invalid("status_id", "Registra prima la consegna.")
+				return catalog.Invalid("status_id", lang.Get(ctx, "Record delivery first."))
 			}
 			if order.GrossCents > 0 && order.PaymentStatus != "paid" {
-				return catalog.Invalid("status_id", "Registra prima l’incasso.")
+				return catalog.Invalid("status_id", lang.Get(ctx, "Record receipt of payment first."))
 			}
 		} else if order.Status != "placed" || !order.Unshipped() || !target.Manual() {
-			return catalog.Invalid("status_id", "Per questo stato usa l’operazione corrispondente sull’ordine.")
+			return catalog.Invalid("status_id", lang.Get(ctx, "Use the corresponding order action for this status."))
 		}
 		if target.Role == StatusAwaiting && order.PaymentStatus != "pending" {
-			return catalog.Invalid("status_id", "Il pagamento è già registrato.")
+			return catalog.Invalid("status_id", lang.Get(ctx, "This payment is already recorded."))
 		}
 		if change.Notify && (!target.Notify || target.Hidden || order.Snapshot.V.Email == "") {
-			return catalog.Invalid("status_id", "Notifica non disponibile per questo stato o destinatario.")
+			return catalog.Invalid("status_id", lang.Get(ctx, "Notifications are unavailable for this status or recipient."))
 		}
 		if order.DisplayStatusID == target.ID {
-			return catalog.Invalid("status_id", "Seleziona uno stato diverso.")
+			return catalog.Invalid("status_id", lang.Get(ctx, "Select a different status."))
 		}
 		if target.Production {
 			if err := order.checkWork(ctx, false, change.Override, change.Comment); err != nil {
@@ -235,7 +235,7 @@ func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercia
 		preparing := (target.Role == StatusPreparing || target.Production) && order.FulfillmentStatus == "pending"
 		if preparing {
 			if order.PaymentStatus == StatusRefunded {
-				return catalog.Invalid("status_id", "L’ordine non può essere messo in preparazione.")
+				return catalog.Invalid("status_id", lang.Get(ctx, "Order preparation cannot be started."))
 			}
 			values["fulfillment_status"] = StatusPreparing
 		}
@@ -282,7 +282,7 @@ func insertOrder(ctx context.Context, values db.Values, payment Option, adminID 
 		return 0, err
 	}
 	if !target.Manual() || target.Production {
-		return 0, catalog.Invalid("review", "Lo stato iniziale del metodo di pagamento non è disponibile.")
+		return 0, catalog.Invalid("review", lang.Get(ctx, "The initial status for this payment method is unavailable."))
 	}
 	values["display_status_id"] = target.ID
 	if target.Role == StatusPreparing {
@@ -314,8 +314,8 @@ func recordOrderStatus(ctx context.Context, orderID, revision int64, status Orde
 		"name_it": status.NameIT, "name_en": status.NameEN, "color": status.Color, "created_at": date.Now(ctx)})
 }
 
-func staleOrderStatus() error {
-	return catalog.Invalid("status_revision", "Lo stato dell’ordine è cambiato. Ricarica la pagina e riprova.")
+func staleOrderStatus(ctx context.Context) error {
+	return catalog.Invalid("status_revision", lang.Get(ctx, "The order status changed. Reload the page and try again."))
 }
 
 func ValidStatusColor(color string) bool {

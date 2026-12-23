@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/support/catalog"
 )
@@ -43,10 +44,10 @@ type ChargesQuote struct {
 func QuoteCharges(ctx context.Context, country string, shipping, payment int64) (ChargesQuote, error) {
 	var quote ChargesQuote
 	if country != "" && !ValidCountry(country) {
-		return quote, catalog.Invalid("charge_country", "Scegli un paese esistente.")
+		return quote, catalog.Invalid("charge_country", lang.Get(ctx, "Choose an existing country."))
 	}
 	if shipping < 0 || shipping > catalog.MaxPrice || payment < 0 || payment > catalog.MaxPrice {
-		return quote, catalog.Invalid("charge_amount", "Controlla gli importi.")
+		return quote, catalog.Invalid("charge_amount", lang.Get(ctx, "Check the amounts."))
 	}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		settings, err := SettingsTable.SharedLock().Find[Settings](ctx, 1)
@@ -61,14 +62,14 @@ func QuoteCharges(ctx context.Context, country string, shipping, payment int64) 
 
 		quote.Shipping, err = QuoteCharge(ctx, settings.ShippingClassID, shipping, country)
 		if errors.Is(err, ErrChargeClass) {
-			return catalog.Invalid("shipping", "Assegna una classe fiscale attiva alla spedizione.")
+			return catalog.Invalid("shipping", lang.Get(ctx, "Assign an active tax class to shipping."))
 		}
 		if err != nil {
 			return err
 		}
 		quote.Payment, err = QuoteCharge(ctx, settings.PaymentClassID, payment, country)
 		if errors.Is(err, ErrChargeClass) {
-			return catalog.Invalid("payment", "Assegna una classe fiscale attiva alla commissione.")
+			return catalog.Invalid("payment", lang.Get(ctx, "Assign an active tax class to the fee."))
 		}
 		if err != nil {
 			return err

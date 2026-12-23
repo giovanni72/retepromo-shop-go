@@ -140,12 +140,12 @@ func TestAdminPermissionMatrix(t *testing.T) {
 		"email.read": "/settings/email", "taxes.read": "/settings/taxes",
 	}
 	for _, area := range adminaccess.Areas {
-		permissions, err := adminaccess.NormalizePermissions([]adminaccess.Permission{area.Read})
+		permissions, err := adminaccess.NormalizePermissions(t.Context(), []adminaccess.Permission{area.Read})
 		if err != nil || len(permissions) != 1 || permissions[0] != area.Read {
 			t.Fatalf("lettura %s: %v", area.Read, err)
 		}
 		if area.Write != "" {
-			both, err := adminaccess.NormalizePermissions([]adminaccess.Permission{area.Write})
+			both, err := adminaccess.NormalizePermissions(t.Context(), []adminaccess.Permission{area.Write})
 			if err != nil || !slices.Equal(both, []adminaccess.Permission{area.Read, area.Write}) {
 				t.Fatalf("modifica %s: %v", area.Write, both)
 			}
@@ -187,7 +187,7 @@ func TestSpecificAdminActionsAreIndependent(t *testing.T) {
 	editor.PostJSON("/admin/media/maintenance", nil).AssertForbidden()
 	editor.PostJSON("/admin/catalog/customers/1/access", nil).AssertForbidden()
 	for _, action := range adminaccess.Actions {
-		keys, err := adminaccess.NormalizePermissions([]adminaccess.Permission{action.Key})
+		keys, err := adminaccess.NormalizePermissions(t.Context(), []adminaccess.Permission{action.Key})
 		if err != nil || !slices.Contains(keys, action.Requires) || !slices.Contains(keys, action.Key) {
 			t.Fatalf("%s: %v %v", action.Key, keys, err)
 		}

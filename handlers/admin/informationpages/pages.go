@@ -153,7 +153,7 @@ func checkPublicBody(ctx context.Context, input storecontent.Page) error {
 	if primary == "en" {
 		field = "body_en"
 	}
-	return catalog.Invalid(field, "Inserisci il contenuto della pagina prima di pubblicarla.")
+	return catalog.Invalid(field, lang.Get(ctx, "Enter the page content before publishing."))
 }
 
 func validate(input storecontent.Page) error {
@@ -184,7 +184,7 @@ func menuCapacity(ctx context.Context, id int64, column string, enabled bool) er
 	}
 	count, err := storecontent.Pages.Where("id", "<>", id).WhereEq("published", true).WhereEq(column, true).Count(ctx)
 	if err == nil && count >= 20 {
-		return catalog.Invalid(column, "Il menu può contenere fino a 20 pagine pubblicate.")
+		return catalog.Invalid(column, lang.Get(ctx, "The menu can contain up to 20 published pages."))
 	}
 	return err
 }

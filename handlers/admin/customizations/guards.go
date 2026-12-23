@@ -74,7 +74,7 @@ func (g PriceGuard) protect(ctx context.Context, write func() error) error {
 		}
 	}
 	if lost != g.ConfirmedLoss {
-		return catalog.Invalid("confirmed_loss", fmt.Sprintf("Disponibilità cambiata. Lavorazioni che diventeranno indisponibili: %d. Ricarica la pagina e verifica gli scaglioni.", lost))
+		return catalog.Invalid("confirmed_loss", fmt.Sprintf(lang.Get(ctx, "Availability changed. Print operations that will become unavailable: %d. Reload the page and check the quantity tiers."), lost))
 	}
 	return nil
 }

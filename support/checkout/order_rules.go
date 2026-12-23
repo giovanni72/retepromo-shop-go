@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/support/adminaccess"
 	"app/support/catalog"
@@ -36,7 +37,7 @@ func (order Order) checkWork(ctx context.Context, shipping, override bool, reaso
 	}
 	if override {
 		if !rules.AllowOverride || !adminaccess.Current(ctx).Owner() || strings.TrimSpace(reason) == "" {
-			return catalog.Invalid(field, "La deroga richiede autorizzazione del titolare e motivazione.")
+			return catalog.Invalid(field, lang.Get(ctx, "An override requires the owner’s approval and a reason."))
 		}
 		return nil
 	}
@@ -44,18 +45,18 @@ func (order Order) checkWork(ctx context.Context, shipping, override bool, reaso
 		switch order.Snapshot.V.Payment.Kind {
 		case BankTransfer:
 			if shipping && rules.BankShipping {
-				return catalog.Invalid(field, "Registra il bonifico prima della spedizione.")
+				return catalog.Invalid(field, lang.Get(ctx, "Record the bank transfer before shipping."))
 			}
 			if !shipping && rules.BankProduction {
-				return catalog.Invalid(field, "Registra il bonifico prima della produzione.")
+				return catalog.Invalid(field, lang.Get(ctx, "Record the bank transfer before production."))
 			}
 		case CashOnDelivery:
 			if shipping && rules.CodShipping || !shipping && rules.CodProduction {
-				return catalog.Invalid(field, "Registra l’incasso del contrassegno prima di procedere.")
+				return catalog.Invalid(field, lang.Get(ctx, "Record receipt of the cash on delivery payment before continuing."))
 			}
 		case OnlineCheckout:
 			if !shipping && rules.OnlineProduction {
-				return catalog.Invalid(field, "Attendi la conferma del pagamento prima della produzione.")
+				return catalog.Invalid(field, lang.Get(ctx, "Wait for payment confirmation before production."))
 			}
 		}
 	}
@@ -67,7 +68,7 @@ func (order Order) checkWork(ctx context.Context, shipping, override bool, reaso
 			return err
 		}
 		if len(blocked) > 0 {
-			return catalog.Invalid(field, "Il mockup della revisione corrente deve essere confermato.")
+			return catalog.Invalid(field, lang.Get(ctx, "The proof for the current revision must be approved."))
 		}
 	}
 	return nil
@@ -79,7 +80,7 @@ func (order Order) checkEditable(ctx context.Context) error {
 		return err
 	}
 	if status.LockEdits {
-		return catalog.Invalid("review", "Lo stato dell’ordine blocca le modifiche commerciali.")
+		return catalog.Invalid("review", lang.Get(ctx, "The order status prevents changes to commercial terms."))
 	}
 	return nil
 }

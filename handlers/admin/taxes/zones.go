@@ -145,7 +145,7 @@ func validateZoneReferences(ctx context.Context, id int64, input zoneInput) erro
 		return err
 	}
 	if len(overlap) > 0 {
-		return catalog.Invalid("countries", fmt.Sprintf("Paesi già assegnati a un’altra zona: %s.", strings.Join(overlap, ", ")))
+		return catalog.Invalid("countries", fmt.Sprintf(lang.Get(ctx, "Countries already assigned to another zone: %s."), strings.Join(overlap, ", ")))
 	}
 	if len(input.Rules) == 0 {
 		return nil

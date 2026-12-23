@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -40,7 +41,7 @@ func UpdateSettings(r *web.Request) *web.Response {
 	var countries []string
 	if input.Countries != nil {
 		var err error
-		countries, err = validCountries(*input.Countries)
+		countries, err = validCountries(r, *input.Countries)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -57,7 +58,7 @@ func UpdateSettings(r *web.Request) *web.Response {
 			return err
 		}
 		if input.Countries != nil || input.GuestEnabled.Present {
-			if err := fiscalSettings.CheckRevision(input.FiscalRevision); err != nil {
+			if err := fiscalSettings.CheckRevision(r, input.FiscalRevision); err != nil {
 				return err
 			}
 		}
@@ -109,7 +110,7 @@ func SaveCountries(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		if err := settings.CheckRevision(input.FiscalRevision); err != nil {
+		if err := settings.CheckRevision(r, input.FiscalRevision); err != nil {
 			return err
 		}
 		return StoreCountries(ctx, input.Countries)
@@ -125,7 +126,7 @@ func SaveCountries(r *web.Request) *web.Response {
 }
 
 func StoreCountries(ctx context.Context, selected []string) error {
-	countries, err := validCountries(selected)
+	countries, err := validCountries(ctx, selected)
 	if err != nil {
 		return err
 	}
@@ -160,13 +161,13 @@ func renderCountries(r *web.Request, pending *[]string, issues validation.Errors
 	return response
 }
 
-func validCountries(countries []string) ([]string, error) {
+func validCountries(ctx context.Context, countries []string) ([]string, error) {
 	countries = slices.Clone(countries)
 	slices.Sort(countries)
 	countries = slices.Compact(countries)
 	for _, country := range countries {
 		if !fiscal.ValidCountry(country) {
-			return nil, catalog.Invalid("countries", "Scegli paesi validi.")
+			return nil, catalog.Invalid("countries", lang.Get(ctx, "Select valid countries."))
 		}
 	}
 	return countries, nil

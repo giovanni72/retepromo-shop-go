@@ -20,7 +20,7 @@ func InitializeShopRoles(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		templates, err := owner.Templates()
+		templates, err := owner.Templates(ctx)
 		if err != nil {
 			return err
 		}
@@ -47,7 +47,7 @@ func InitializeShopRoles(ctx context.Context) error {
 	})
 }
 
-func (role Role) Templates() ([]RoleTemplate, error) {
+func (role Role) Templates(ctx context.Context) ([]RoleTemplate, error) {
 	available := []RoleTemplate{}
 	if !role.Has(RolesWrite) {
 		return available, nil
@@ -64,7 +64,7 @@ func (role Role) Templates() ([]RoleTemplate, error) {
 		{"Assistenza clienti", []Permission{CustomersRead, OrdersRead}},
 		{"Lettore", []Permission{OverviewRead, ProductsRead, CategoriesRead, BrandsRead}},
 	} {
-		keys, err := NormalizePermissions(template.Permissions)
+		keys, err := NormalizePermissions(ctx, template.Permissions)
 		if err != nil {
 			return nil, err
 		}

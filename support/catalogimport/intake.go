@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -77,14 +78,14 @@ type ReviewRow struct {
 func Review(ctx context.Context, payload, source string, canReadMedia bool) ([]ReviewRow, error) {
 	var input []Product
 	if len(payload) > PayloadLimit || jsonv2.Unmarshal([]byte(payload), &input, jsonv2.RejectUnknownMembers(true)) != nil || len(input) < 1 || len(input) > 100 {
-		return nil, catalog.Invalid("payload", "Inserisci un array JSON valido da 1 a 100 prodotti, fino a 512 KiB. Controlla i nomi e i tipi dei campi.")
+		return nil, catalog.Invalid("payload", lang.Get(ctx, "Enter a valid JSON array of 1 to 100 products, up to 512 KiB. Check the field names and types."))
 	}
 	sourceIDs := map[string]bool{}
 	modelsSeen, slugs, skus := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	result := make([]ReviewRow, 0, len(input))
 	for i, item := range input {
 		if len(item.NamedAxes) > 0 {
-			return nil, catalog.Invalid("payload", "Usa gli ID delle opzioni e dei valori nel file JSON.")
+			return nil, catalog.Invalid("payload", lang.Get(ctx, "Use option and value IDs in the JSON file."))
 		}
 		item.SourceID = strings.TrimSpace(item.SourceID)
 		item.Name = strings.TrimSpace(item.Name)
@@ -93,7 +94,7 @@ func Review(ctx context.Context, payload, source string, canReadMedia bool) ([]R
 		row := ReviewRow{SourceID: item.SourceID, Name: item.Name, Model: item.Model, Variants: len(item.Variants), State: "pending", product: item}
 		if source != "" {
 			if !validSourceID(item.SourceID) || sourceIDs[item.SourceID] {
-				return nil, catalog.Invalid("payload", fmt.Sprintf("Prodotto %d: inserisci un source_id valido e univoco nella sorgente.", i+1))
+				return nil, catalog.Invalid("payload", fmt.Sprintf(lang.Get(ctx, "Product %d: enter a valid source_id that is unique within the source."), i+1))
 			}
 			sourceIDs[item.SourceID] = true
 			receipt, err := findReceipt(ctx, source, item.SourceID)
@@ -106,21 +107,21 @@ func Review(ctx context.Context, payload, source string, canReadMedia bool) ([]R
 				continue
 			}
 		} else if item.SourceID != "" {
-			return nil, catalog.Invalid("payload", "Scegli una sorgente per importare righe con source_id.")
+			return nil, catalog.Invalid("payload", lang.Get(ctx, "Choose a source to import rows with a source_id."))
 		}
 		var err error
 		if modelsSeen[item.Model] || slugs[item.Slug] {
-			err = catalog.Invalid("model", "Codice modello o indirizzo ripetuto nel file.")
+			err = catalog.Invalid("model", lang.Get(ctx, "Duplicate model code or URL in the file."))
 		} else {
 			row.plan, err = planProduct(ctx, item, skus, canReadMedia)
 		}
 		if err != nil {
-			problem, invalid := importProblem(err)
+			problem, invalid := importProblem(ctx, err)
 			if !invalid {
 				return nil, err
 			}
 			if source == "" {
-				return nil, catalog.Invalid("payload", fmt.Sprintf("Prodotto %d (%s), %s", i+1, item.Model, problem))
+				return nil, catalog.Invalid("payload", fmt.Sprintf(lang.Get(ctx, "Product %d (%s), %s"), i+1, item.Model, problem))
 			}
 			row.State, row.Problem = "failed", problem
 		} else {
@@ -163,7 +164,7 @@ func createProduct(ctx context.Context, plan productPlan) (int64, error) {
 	}
 	for code, value := range plan.Product.Translations {
 		if code == "en" {
-			return 0, catalog.Invalid("locale", "Usa il campo inglese.")
+			return 0, catalog.Invalid("locale", lang.Get(ctx, "Use the English field."))
 		}
 		if err := catalog.SaveTranslation(ctx, id, code, &value); err != nil {
 			return 0, err
@@ -210,7 +211,7 @@ func createProduct(ctx context.Context, plan productPlan) (int64, error) {
 func planProduct(ctx context.Context, item Product, skus map[string]bool, canReadMedia bool) (productPlan, error) {
 	row := productPlan{Product: item}
 	if !catalog.ValidCode(item.Model) || !catalog.ValidSlug(item.Slug) {
-		return row, catalog.Invalid("model", "Inserisci un codice modello e un indirizzo prodotto validi.")
+		return row, catalog.Invalid("model", lang.Get(ctx, "Enter a valid model code and product URL."))
 	}
 	exists, err := products.WhereGroup(func(q *db.Query) *db.Query {
 		return q.WhereEq("model", item.Model).OrWhere("slug", "=", item.Slug)
@@ -219,7 +220,7 @@ func planProduct(ctx context.Context, item Product, skus map[string]bool, canRea
 		return row, err
 	}
 	if exists {
-		return row, catalog.Invalid("model", "Esiste già un prodotto con questo codice o indirizzo.")
+		return row, catalog.Invalid("model", lang.Get(ctx, "A product with this code or URL already exists."))
 	}
 	if err := catalog.ValidateProductOptions(ctx, 0, nil, item.OptionIDs); err != nil {
 		return row, err
@@ -243,13 +244,13 @@ func planProduct(ctx context.Context, item Product, skus map[string]bool, canRea
 		row.Values[key] = value
 	}
 	if len(item.Variants) > 2000 {
-		return row, catalog.Invalid("variants", "Puoi importare fino a 2000 varianti per prodotto.")
+		return row, catalog.Invalid("variants", lang.Get(ctx, "You can import up to 2000 variants per product."))
 	}
 	combinations, itemSKUs := map[string]bool{}, map[string]bool{}
 	for _, variant := range item.Variants {
 		sku := strings.ToUpper(strings.TrimSpace(variant.SKU))
 		if !catalog.ValidCode(sku) || skus[sku] || itemSKUs[sku] {
-			return row, catalog.Invalid("variants.sku", "Lo SKU è invalido o ripetuto nel file.")
+			return row, catalog.Invalid("variants.sku", lang.Get(ctx, "The SKU is invalid or duplicated in the file."))
 		}
 		itemSKUs[sku] = true
 		record, err := planVariant(ctx, item.OptionIDs, variant, sku, combinations, canReadMedia)
@@ -267,26 +268,26 @@ func planVariant(ctx context.Context, options []int64, variant Variant, sku stri
 		return nil, err
 	}
 	if exists {
-		return nil, catalog.Invalid("variants.sku", "Lo SKU "+sku+" esiste già.")
+		return nil, catalog.Invalid("variants.sku", fmt.Sprintf(lang.Get(ctx, "SKU %s already exists."), sku))
 	}
 	if err := catalog.CheckVariantValues(ctx, options, variant.ValueIDs); err != nil {
 		return nil, err
 	}
 	combination, _ := json.Marshal(variant.ValueIDs)
 	if combinations[string(combination)] {
-		return nil, catalog.Invalid("variants.value_ids", "La combinazione è ripetuta nel file.")
+		return nil, catalog.Invalid("variants.value_ids", lang.Get(ctx, "Duplicate combination in the file."))
 	}
 	combinations[string(combination)] = true
 	price, ok := catalog.PriceCents(variant.Price)
 	if !ok {
-		return nil, catalog.Invalid("variants.price", "Inserisci un prezzo valido per "+sku+".")
+		return nil, catalog.Invalid("variants.price", fmt.Sprintf(lang.Get(ctx, "Enter a valid price for %s."), sku))
 	}
 	if variant.Stock < 0 || variant.Stock > catalog.MaxQuantity {
-		return nil, catalog.Invalid("variants.stock", "Inserisci una giacenza valida per "+sku+".")
+		return nil, catalog.Invalid("variants.stock", fmt.Sprintf(lang.Get(ctx, "Enter a valid stock quantity for %s."), sku))
 	}
 	reference, ok := media.ParseReference(variant.ImageKey, catalog.ValidImage)
 	if !ok {
-		return nil, catalog.Invalid("variants.image_key", "Inserisci un’immagine valida per "+sku+".")
+		return nil, catalog.Invalid("variants.image_key", fmt.Sprintf(lang.Get(ctx, "Enter a valid image for %s."), sku))
 	}
 	if reference.MediaID != nil && !canReadMedia {
 		return nil, auth.Allow(false)
@@ -299,9 +300,9 @@ func planVariant(ctx context.Context, options []int64, variant Variant, sku stri
 	return values, nil
 }
 
-func importProblem(err error) (string, bool) {
+func importProblem(ctx context.Context, err error) (string, bool) {
 	if db.IsUniqueViolation(err) {
-		return "Un codice modello, indirizzo o SKU è già presente.", true
+		return lang.Get(ctx, "A model code, URL or SKU already exists."), true
 	}
 	var invalid *web.InputError
 	if errors.As(err, &invalid) && len(invalid.Fields) > 0 && len(invalid.Fields[0].Messages) > 0 {

@@ -138,7 +138,7 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 			return catalog.Invalid("currency", lang.Get(r, "Reload the card to check the store currency."))
 		}
 		if native || form.Kind == "fixed" {
-			if err := settings.CheckCurrency(form.Currency); err != nil {
+			if err := settings.CheckCurrency(r, form.Currency); err != nil {
 				return err
 			}
 		}

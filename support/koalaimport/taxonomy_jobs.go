@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -37,7 +38,7 @@ type taxonomyClaim struct {
 func StartTaxonomy(ctx context.Context, actor *models.User, kind string, revision int64, logos bool) (int64, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (int64, error) {
 		if kind != catalogimport.Categories && kind != catalogimport.Brands {
-			return 0, catalog.Invalid("kind", "Scegli categorie o marchi.")
+			return 0, catalog.Invalid("kind", lang.Get(ctx, "Choose categories or brands."))
 		}
 		role, err := adminaccess.LockActor(ctx, actor, catalogimport.WritePermission(kind))
 		if err != nil {
@@ -52,16 +53,16 @@ func StartTaxonomy(ctx context.Context, actor *models.User, kind string, revisio
 			return 0, err
 		}
 		if !source.Configured || source.Revision != revision {
-			return 0, catalog.Invalid("source_revision", "Controlla la configurazione Koala e ricarica la pagina.")
+			return 0, catalog.Invalid("source_revision", lang.Get(ctx, "Check the Koala settings and reload the page."))
 		}
 		var ftpKey *string
 		if kind == catalogimport.Brands && logos {
 			if !role.Has(adminaccess.MediaWrite) {
-				return 0, catalog.Invalid("import_logos", "Serve il permesso di modifica della libreria immagini.")
+				return 0, catalog.Invalid("import_logos", lang.Get(ctx, "You need permission to edit the image library."))
 			}
 			ftp, err := store.FTP(ctx)
 			if errors.Is(err, koalasource.ErrKey) || errors.Is(err, koalasource.ErrNotConfigured) {
-				return 0, catalog.Invalid("import_logos", "Configura la sorgente FTPS prima di importare i loghi.")
+				return 0, catalog.Invalid("import_logos", lang.Get(ctx, "Configure the FTPS source before importing logos."))
 			}
 			if err != nil {
 				return 0, err
@@ -73,7 +74,7 @@ func StartTaxonomy(ctx context.Context, actor *models.User, kind string, revisio
 			return 0, err
 		}
 		if exists {
-			return 0, catalog.Invalid("kind", "C’è già un lotto attivo per questa sorgente e questo tipo.")
+			return 0, catalog.Invalid("kind", lang.Get(ctx, "A batch is already active for this source and type."))
 		}
 		label := "Koala · Categorie"
 		if kind == catalogimport.Brands {
