@@ -59,10 +59,10 @@ func Update(r *web.Request) *web.Response {
 		}
 		form.Products, returnTo = preview.Products, preview.ReturnTo
 	}
-	if err := form.validateAction(); err != nil {
+	if err := form.validateAction(r); err != nil {
 		return web.Fail(err)
 	}
-	ids, revisions, err := selection(form.Products)
+	ids, revisions, err := selection(r, form.Products)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -81,7 +81,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		if err := checkSelection(rows, revisions); err != nil {
+		if err := checkSelection(ctx, rows, revisions); err != nil {
 			return err
 		}
 		if form.Delete {
@@ -108,23 +108,23 @@ func Update(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (form bulkForm) validateAction() error {
+func (form bulkForm) validateAction(ctx context.Context) error {
 	if (form.Delete && (form.Status != "" || form.CategoryID != nil)) || (!form.Delete && form.Status == "" && form.CategoryID == nil) {
-		return catalog.Invalid("action", "Scegli un’operazione. Esegui l’eliminazione separatamente.")
+		return catalog.Invalid("action", lang.Get(ctx, "Choose an action. Delete products separately."))
 	}
 	if form.Status != "" && form.Status != models.CatalogDraft && form.Status != models.CatalogPublished {
-		return catalog.Invalid("status", "Scegli uno stato valido.")
+		return catalog.Invalid("status", lang.Get(ctx, "Choose a valid state."))
 	}
 	if form.CategoryID != nil && *form.CategoryID < 1 {
-		return catalog.Invalid("category_id", "Scegli una categoria esistente.")
+		return catalog.Invalid("category_id", lang.Get(ctx, "Choose an existing category."))
 	}
 	if !form.Confirm {
-		return catalog.Invalid("confirm", "Conferma le azioni sui prodotti selezionati.")
+		return catalog.Invalid("confirm", lang.Get(ctx, "Confirm the actions on the selected products."))
 	}
 	return nil
 }
 
-func selection(entries []selectedProduct) ([]int64, map[int64]int64, error) {
+func selection(ctx context.Context, entries []selectedProduct) ([]int64, map[int64]int64, error) {
 	if len(entries) < 1 || len(entries) > catalog.ProductBatchLimit {
 		return nil, nil, catalog.Invalid("products", fmt.Sprintf("Seleziona da 1 a %d prodotti.", catalog.ProductBatchLimit))
 	}
@@ -133,7 +133,7 @@ func selection(entries []selectedProduct) ([]int64, map[int64]int64, error) {
 	for _, entry := range entries {
 		_, duplicate := revisions[entry.ID]
 		if entry.ID < 1 || entry.Revision == nil || *entry.Revision < 0 || duplicate {
-			return nil, nil, catalog.Invalid("products", "La selezione dei prodotti non è valida.")
+			return nil, nil, catalog.Invalid("products", lang.Get(ctx, "Invalid product selection."))
 		}
 		ids = append(ids, entry.ID)
 		revisions[entry.ID] = *entry.Revision
@@ -142,13 +142,13 @@ func selection(entries []selectedProduct) ([]int64, map[int64]int64, error) {
 	return ids, revisions, nil
 }
 
-func checkSelection(rows []models.CatalogProduct, revisions map[int64]int64) error {
+func checkSelection(ctx context.Context, rows []models.CatalogProduct, revisions map[int64]int64) error {
 	if len(rows) != len(revisions) {
-		return catalog.Invalid("products", "Un prodotto selezionato non è più disponibile.")
+		return catalog.Invalid("products", lang.Get(ctx, "A selected product is no longer available."))
 	}
 	for _, row := range rows {
 		if revisions[row.ID] != row.Revision {
-			return catalog.Invalid("products", "Il prodotto "+row.Model+" è cambiato. Ricarica l’elenco.")
+			return catalog.Invalid("products", fmt.Sprintf(lang.Get(ctx, "Product %s has changed. Reload the list."), row.Model))
 		}
 	}
 	return nil

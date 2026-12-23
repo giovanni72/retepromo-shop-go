@@ -11,7 +11,6 @@ import type { PrintAssignment, PrintCatalog } from '../../../types/printAssignme
 import FormSwitch from '../../../components/FormSwitch.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import { useAdminLanguage } from '../../../composables/adminLanguage';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
@@ -129,7 +128,6 @@ const path = '/admin/catalog/products';
 const editing = props.product.id !== 0;
 const productUrl = `${path}/${props.product.id}`;
 const title = editing ? tr('Edit product') : tr('New product');
-const { t } = useAdminLanguage();
 const numberLocale = formats.locale;
 const commerce = computed(() => {
     if (!enhanced.value) return props.variantCommerce;
@@ -1036,12 +1034,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             formnovalidate
                                             class="basis-full justify-start"
                                             variant="text"
-                                            :aria-label="
-                                                t(
-                                                    `Usa l’immagine ${index + 1} come principale`,
-                                                    `Use image ${index + 1} as primary`,
-                                                )
-                                            "
+                                            :aria-label="tr('Use image :number as primary', { number: index + 1 })"
                                             :value="'gallery-promote:' + index"
                                             @click="enhanced && makePrimaryImage(index)"
                                         >

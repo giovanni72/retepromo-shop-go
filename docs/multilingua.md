@@ -247,3 +247,7 @@ Le coppie statiche di registrazione, indirizzi, documenti, allegati, paginazione
 ### Audit multilingua 3/6 — Lessico commerciale
 
 Esaminate le 464 righe di ui/shop.json, le 116 di storefront.json (incluse 18 nuove) e le 75 di emails.json in FR/DE/ES. Conteggio per file, con alcune chiavi condivise. Corrette anche le azioni di pagamento e uscita, stampa neutra, preventivo, ritiro, tracking, il riferimento IBAN e i codici di formato numerico. Il glossario fissa 19 voci. Verificati parametri, ritorni a capo e spazi terminali delle righe commerciali, test delle email e del checkout. Revisione assistita, senza certificazione madrelingua. Le personalizzazioni pubblicate conservano la precedenza.
+
+### Audit multilingua 4/6 — Pannello amministrativo
+
+Le chiavi storiche restano invariate. Per esempio, Mindful and Answers identifica ora la coppia Mittente e risposte / Sender and replies. Le voci contestuali separano il testo inglese dall’identificatore, così le personalizzazioni locali continuano ad avere precedenza. Rivisti anche stati ordine, revoche, SEO, catalogo, promozioni, errori del registro e pubblicazione. Le stringhe dinamiche della libreria media usano parametri. La conferma della lingua usa il nuovo profilo. La revisione amministrativa è mirata ai flussi segnalati, senza certificazione linguistica di ogni messaggio interno.

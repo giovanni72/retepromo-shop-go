@@ -28,13 +28,17 @@
     ": the main action, one per area (Save, New..., Filter or Search in the filter bar of a list).": ": l’azione principale, una per area (Salva, Nuovo…, Filtra o Cerca nella barra filtri di un elenco).",
     ": the top bar shows only the path. The slot": ": la barra in alto mostra solo il percorso. Lo slot",
     ": they also activate the necessary permits.": ": attivano anche i permessi necessari.",
+    ":changed processed, :skipped skipped, :failed errors.": ":changed elaborati, :skipped ignorati, :failed errori.",
+    ":count files uploaded.": ":count file caricati.",
+    ":count images selected": ":count immagini selezionate",
+    ":count images uploaded.": ":count immagini caricate.",
     "A private plan remains assignable from the central panel. The link to the public page is expected in phase 6.": "Un piano privato resta assegnabile dal centrale. Il collegamento alla pagina pubblica è previsto nella fase 6.",
     "A reserved place for the initial invitation.": "Un posto riservato per l’invito iniziale.",
     "Abandoned intervention": "Abbandona intervento",
     "Access": {
-        "it": "Accessi",
         "en": "Access",
-        "id": "adminPanel.access"
+        "id": "adminPanel.access",
+        "it": "Accessi"
     },
     "Access [2]": {
         "en": "Access",
@@ -58,14 +62,14 @@
     "Activate at checkout": "Attiva al checkout",
     "Activation": "Attivazione",
     "Active": {
-        "it": "Attivo",
         "en": "Active",
-        "id": "adminPanel.active"
+        "id": "adminPanel.active",
+        "it": "Attivo"
     },
     "Active [2]": {
         "en": "Active",
-        "it": "Attivi",
-        "id": "adminPanel.active_2"
+        "id": "adminPanel.active_2",
+        "it": "Attivi"
     },
     "Active access": "Accesso attivo",
     "Active access [2]": {
@@ -174,7 +178,10 @@
     "Average use · 0–100% · intervals": "Utilizzo medio · 0–100% · intervalli di",
     "Awaiting fulfilment": "Da evadere",
     "Awaiting payment": "Da incassare",
-    "Azzera research": { "it": "Azzera ricerca", "en": "Clear search" },
+    "Azzera research": {
+        "en": "Clear search",
+        "it": "Azzera ricerca"
+    },
     "Back to Primi steps": "Torna a Primi passi",
     "Back to email recovery": "Torna al recupero via email",
     "Back to overview": "Torna alla panoramica",
@@ -217,9 +224,9 @@
     "Cancellation": "Annullamento",
     "Cancellation Confirmation": "Conferma annullamento",
     "Cancelled": {
-        "it": "Annullato",
         "en": "Cancelled",
-        "id": "adminPanel.cancelled"
+        "id": "adminPanel.cancelled",
+        "it": "Annullato"
     },
     "Canonical absent": "Canonical assente",
     "Canonical present": "Canonical presente",
@@ -304,7 +311,10 @@
     "Client code": "Codice cliente",
     "Close": "Chiudi",
     "Close contract": "Chiudi contratto",
-    "Close it all": { "it": "Chiudi tutto", "en": "Collapse all" },
+    "Close it all": {
+        "en": "Collapse all",
+        "it": "Chiudi tutto"
+    },
     "Close menu": "Chiudi menu",
     "Code": "Codice",
     "Code, discount value, validity and limit of use.": "Codice, valore dello sconto, validità e limite di utilizzi.",
@@ -440,6 +450,7 @@
     "Delete store": "Elimina negozio",
     "Delete the draft": "Elimina la bozza",
     "Delete the file?": "Eliminare il file?",
+    "Delete the folder “:name”?": "Eliminare la cartella «:name»?",
     "Delete variant": "Elimina variante",
     "Delete variant ": "Elimina variante ",
     "Delete without backup": "Elimina senza backup",
@@ -455,9 +466,9 @@
     "Description": "Descrizione",
     "Desktops": "Desktop",
     "Destination": {
-        "it": "Destinazione",
         "en": "Destination",
-        "id": "adminPanel.destination"
+        "id": "adminPanel.destination",
+        "it": "Destinazione"
     },
     "Destination [2]": {
         "en": "Destination",
@@ -467,9 +478,9 @@
     "Destinations for orders": "Destinazioni per gli ordini",
     "Detail or instrument": "Dettaglio o strumento",
     "Details": {
-        "it": "Dettagli",
         "en": "Details",
-        "id": "adminPanel.details"
+        "id": "adminPanel.details",
+        "it": "Dettagli"
     },
     "Details of the role": "Dettagli del ruolo",
     "Details update": "Dettagli aggiornamento",
@@ -479,14 +490,14 @@
     "Direct links to the topic": "Link diretto all’argomento",
     "Disable ·": "Disattivati ·",
     "Disabled": {
-        "it": "Disabilitato",
         "en": "Disabled",
-        "id": "adminPanel.disabled"
+        "id": "adminPanel.disabled",
+        "it": "Disabilitato"
     },
     "Disabled [2]": {
         "en": "Disabled",
-        "it": "Disattivata",
-        "id": "adminPanel.disabled_2"
+        "id": "adminPanel.disabled_2",
+        "it": "Disattivata"
     },
     "Discount": "Sconto",
     "Discount codes that can be used by customers at checkout.": "Codici sconto utilizzabili dai clienti al checkout.",
@@ -537,9 +548,9 @@
     "Enable at least one periodicity.": "Abilita almeno una periodicità.",
     "Enable ·": "Attivati ·",
     "Enabled": {
-        "it": "Abilitato",
         "en": "Enabled",
-        "id": "adminPanel.enabled"
+        "id": "adminPanel.enabled",
+        "it": "Abilitato"
     },
     "Enabled countries": "Paesi abilitati",
     "Enabled languages": "Lingue attive",
@@ -740,7 +751,10 @@
     "Incomplete configuration": "Configurazione incompleta",
     "Increases price list": "Aumenta il prezzo di listino",
     "Index of chapters": "Indice dei capitoli",
-    "Indicates the folder that contains the recorded image paths in Koala.": "Indica la cartella che contiene i percorsi immagine registrati in Koala.",
+    "Indicates the folder that contains the recorded image paths in Koala.": {
+        "en": "Specify the folder containing the image paths recorded in Koala.",
+        "it": "Indica la cartella che contiene i percorsi immagine registrati in Koala."
+    },
     "Information": "Informazione",
     "Information thresholds report consumption without blocking operations. Those blockers prevent only increments. Shared images excluded from private share.": "Le soglie informative segnalano il consumo senza bloccare le operazioni. Quelle bloccanti impediscono solo gli incrementi. Immagini condivise escluse dalla quota privata.",
     "Infrastructure": "Infrastruttura",
@@ -781,6 +795,7 @@
     "Last 90 days": "Ultimi 90 giorni",
     "Last Verification": "Ultima verifica",
     "Last backup": "Ultimo backup",
+    "Last error on file :id.": "Ultimo errore sul file :id.",
     "Last operation completed.": "Ultima operazione completata.",
     "Last reading": "Ultima lettura",
     "Last successful verification": "Ultima verifica riuscita",
@@ -855,7 +870,10 @@
     "Messages always pass by": "I messaggi passano sempre da",
     "Methods of delivery": "Metodi di consegna",
     "MiB · Conservation 30 days": "MiB · Conservazione 30 giorni",
-    "Mindful and Answers": "Mittente e risposte",
+    "Mindful and Answers": {
+        "en": "Sender and replies",
+        "it": "Mittente e risposte"
+    },
     "Minimo monthly configurator and catalog": "Minimo mensile configuratore e catalogo",
     "Minimum ": "Minimo ",
     "Minimum amount": "Quantità minima",
@@ -887,7 +905,6 @@
     "Necessary": "Necessario",
     "Network Integrity Check": "Verifica integrità rete",
     "Network integrity check": "Verifica integrità della rete",
-    "RetePromo SaaS": "RetePromo SaaS",
     "Never published": "Mai pubblicato",
     "New": "Nuovo",
     "New Administrator": "Nuovo amministratore",
@@ -963,12 +980,11 @@
     "No variant. Add the first combination.": "Nessuna variante. Aggiungi la prima combinazione.",
     "Node": "Nodo",
     "Nodes and transfers": "Nodi e trasferimenti",
-    "Stripe is unavailable. Check the package and credentials.": "Stripe non operativo. Controlla pacchetto e credenziali.",
     "Non-reachable service": "Servizio non raggiungibile",
     "None": {
-        "it": "Nessuno",
         "en": "None",
-        "id": "adminPanel.none"
+        "id": "adminPanel.none",
+        "it": "Nessuno"
     },
     "Not assignable at the moment": "Non assegnabile al momento",
     "Not available (": "Non disponibili (",
@@ -1018,9 +1034,9 @@
     },
     "Options": "Opzioni",
     "Order": {
-        "it": "Ordine",
         "en": "Order",
-        "id": "adminPanel.order"
+        "id": "adminPanel.order",
+        "it": "Ordine"
     },
     "Order drafts": "Bozze ordini",
     "Order of display": "Ordine di visualizzazione",
@@ -1049,6 +1065,7 @@
     "Packages": "Pacchetti",
     "Packing is not available at the moment.": "Il caricamento dei pacchetti non è disponibile al momento.",
     "Page": "Paginazione",
+    "Page :page of :total": "Pagina :page di :total",
     "Page Notices": "Avvisi di pagina",
     "Page [2]": {
         "en": "Page",
@@ -1115,9 +1132,9 @@
     "Previous operations": "Operazioni precedenti",
     "Price": "Prezzo",
     "Price (excluding VAT)": {
-        "it": "Prezzi IVA esclusa",
         "en": "Price (excluding VAT)",
-        "id": "adminPanel.price_excluding_vat"
+        "id": "adminPanel.price_excluding_vat",
+        "it": "Prezzi IVA esclusa"
     },
     "Price and availability": "Prezzo e disponibilità",
     "Price insert": "Inserimento prezzi",
@@ -1130,9 +1147,9 @@
     "Print codes": "Codici Stampa",
     "Print price lists": "Listini di stampa",
     "Priority": {
-        "it": "Es. prioritaria",
         "en": "Priority",
-        "id": "adminPanel.priority"
+        "id": "adminPanel.priority",
+        "it": "Es. prioritaria"
     },
     "Privacy Policy": "Informativa privacy",
     "Problems": "Problemi",
@@ -1162,9 +1179,9 @@
     "Public version": "Pubblica versione",
     "Publication": "Pubblicazione",
     "Published": {
-        "it": "Pubblicati",
         "en": "Published",
-        "id": "adminPanel.published"
+        "id": "adminPanel.published",
+        "it": "Pubblicati"
     },
     "Published [2]": {
         "en": "Published",
@@ -1184,9 +1201,9 @@
     "Reading in progress…": "Lettura in corso…",
     "Reason": "Motivo",
     "Reason for annulment": {
-        "it": "Motivo annullamento",
         "en": "Reason for annulment",
-        "id": "adminPanel.reason_for_annulment"
+        "id": "adminPanel.reason_for_annulment",
+        "it": "Motivo annullamento"
     },
     "Reason for intervention (without confidential data)": "Motivo dell’intervento (senza dati riservati)",
     "Recent creations": "Creazioni recenti",
@@ -1264,12 +1281,16 @@
     "Resume change": "Riprendi cambio",
     "Resume customizations on the current list": "Riprendi le personalizzazioni sul listino attuale",
     "Resume transfer ": "Riprendi il trasferimento di ",
+    "RetePromo SaaS": "RetePromo SaaS",
     "RetePromo · Operating Manual": "RetePromo · Manuale operativo",
     "Retry": "Riprova",
     "Return to administrators": "Torna agli amministratori",
     "Review first steps": "Rivedi Primi passi",
     "Revision": "Revisione",
-    "Revoca assistance": "Revoca assistenza",
+    "Revoca assistance": {
+        "en": "Revoke support access",
+        "it": "Revoca assistenza"
+    },
     "Revocation confirmation": "Conferma revoca",
     "Revoke": "Revoca",
     "Role": "Ruolo",
@@ -1391,9 +1412,9 @@
     "Shared library": "Libreria condivisa",
     "Shipments and fees": "Spedizioni e commissioni",
     "Shipping": {
-        "it": "Spedizioni",
         "en": "Shipping",
-        "id": "adminPanel.shipping"
+        "id": "adminPanel.shipping",
+        "it": "Spedizioni"
     },
     "Shipping VAT class": "Classe IVA della spedizione",
     "Shipping [2]": {
@@ -1401,9 +1422,9 @@
         "it": "Spedizione"
     },
     "Shipping and payment": {
-        "it": "Spedizione e pagamento",
         "en": "Shipping and payment",
-        "id": "adminPanel.shipping_and_payment"
+        "id": "adminPanel.shipping_and_payment",
+        "it": "Spedizione e pagamento"
     },
     "Shipping cost": "Costo di spedizione",
     "Shop &amp; Service": "Negozio e assistenza",
@@ -1475,6 +1496,7 @@
     "Stores": "Negozi",
     "Strikethrough": "Barrato",
     "Stripe account ID": "ID account Stripe",
+    "Stripe is unavailable. Check the package and credentials.": "Stripe non operativo. Controlla pacchetto e credenziali.",
     "Subheading": "Sottotitolo",
     "Subscription plan": "Piano di abbonamento",
     "Subscription plans": "Piani di abbonamento",
@@ -1492,9 +1514,9 @@
     "Suspended shipment": "Invio sospeso",
     "Switch to the thumbnail or select it to enlarge it.": "Passa sulla miniatura o selezionala per ingrandirla.",
     "Synchronized": {
-        "it": "Sincronizzati",
         "en": "Synchronized",
-        "id": "adminPanel.synchronized"
+        "id": "adminPanel.synchronized",
+        "it": "Sincronizzati"
     },
     "System": "Sistema",
     "System notices": "Avvisi di sistema",
@@ -1618,9 +1640,9 @@
     "To send a proof of the saved template, use the Preview tab.": "Per inviare una prova del template salvato usa la scheda Anteprime.",
     "To set up": "Da configurare",
     "Total": {
-        "it": "Quota totale",
         "en": "Total",
-        "id": "adminPanel.total"
+        "id": "adminPanel.total",
+        "it": "Quota totale"
     },
     "Total [2]": {
         "en": "Total",
@@ -1629,9 +1651,9 @@
     "Total agreed": "Totale concordato",
     "Total products": "Prodotti totali",
     "Tracking code": {
-        "it": "Codice tracking",
         "en": "Tracking code",
-        "id": "adminPanel.tracking_code"
+        "id": "adminPanel.tracking_code",
+        "it": "Codice tracking"
     },
     "Trade Note": "Nota commerciale",
     "Transfer confirmation": "Conferma trasferimento",
@@ -1647,9 +1669,9 @@
     "Trial days · from plan": "Giorni di prova · da piano",
     "Try again the gearbox": "Riprova il cambio in attesa",
     "Type": {
-        "it": "Digita",
         "en": "Type",
-        "id": "adminPanel.type"
+        "id": "adminPanel.type",
+        "it": "Digita"
     },
     "Type of discount": "Tipo di sconto",
     "Type of document": "Tipo di documento",
@@ -1793,7 +1815,10 @@
     "e.g. pro": "es. pro",
     "e.g. space-10gb": "es. spazio-10gb",
     "failed": "falliti",
-    "for a special role (Predefinite),": "per un ruolo speciale (Predefinito),",
+    "for a special role (Predefinite),": {
+        "en": "for a special role (Default),",
+        "it": "per un ruolo speciale (Predefinito),"
+    },
     "for active or published,": "per attivo o pubblicato,",
     "for neutral information.": "per informazioni neutre.",
     "for subsections.": "per le sottosezioni.",
@@ -1855,9 +1880,9 @@
     "· Contractual Fee": "· Canone contrattuale",
     "· Deadline": "· Scadenza",
     "· Disabled": {
-        "it": "· Disattivata",
         "en": "· Disabled",
-        "id": "adminPanel.inline_disabled"
+        "id": "adminPanel.inline_disabled",
+        "it": "· Disattivata"
     },
     "· Disposable Link valid 24 hours": "· Link monouso valido 24 ore",
     "· End display detected the": "· Fine allestimento rilevata il",

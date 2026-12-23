@@ -52,15 +52,15 @@ func Create(r *web.Request) *web.Response {
 func Brands(r *web.Request) *web.Response {
 	store := services.From(r).Koala
 	if !store.ModuleEnabled() {
-		return sourceFailure(koalasource.ErrModuleDisabled)
+		return sourceFailure(r, koalasource.ErrModuleDisabled)
 	}
 	source, err := store.Source(r)
 	if err != nil {
-		return sourceFailure(err)
+		return sourceFailure(r, err)
 	}
 	brands, err := source.Brands(r)
 	if err != nil {
-		return sourceFailure(err)
+		return sourceFailure(r, err)
 	}
 	return web.JSON(map[string]any{"brands": brands, "revision": source.Revision}).WithHeader("Cache-Control", "no-store")
 }
@@ -87,18 +87,18 @@ func Store(r *web.Request) *web.Response {
 	}
 	store := services.From(r).Koala
 	if !store.ModuleEnabled() {
-		return sourceFailure(koalasource.ErrModuleDisabled)
+		return sourceFailure(r, koalasource.ErrModuleDisabled)
 	}
 	source, err := store.Source(r)
 	if err != nil {
-		return sourceFailure(err)
+		return sourceFailure(r, err)
 	}
 	if source.Revision != *input.Revision {
 		return web.Invalid("brand_id", lang.Get(r, "The Koala source has changed. Reloads the brands."))
 	}
 	brands, err := source.Brands(r)
 	if err != nil {
-		return sourceFailure(err)
+		return sourceFailure(r, err)
 	}
 	brand := slices.IndexFunc(brands, func(brand koalasource.Brand) bool { return brand.ID == input.BrandID })
 	if brand < 0 {
@@ -114,12 +114,12 @@ func Store(r *web.Request) *web.Response {
 	return web.RedirectRoute("catalog.import.jobs.show", "job", id)
 }
 
-func sourceFailure(err error) *web.Response {
+func sourceFailure(r *web.Request, err error) *web.Response {
 	switch {
 	case errors.Is(err, koalasource.ErrModuleDisabled), errors.Is(err, koalasource.ErrUnavailable), errors.Is(err, koalasource.ErrLanguages), errors.Is(err, koalasource.ErrBrandLimit):
 		return web.Invalid("brand_id", err.Error())
 	case errors.Is(err, koalasource.ErrNotConfigured), errors.Is(err, koalasource.ErrKey):
-		return web.Invalid("brand_id", "Configura la sorgente Koala e ricarica i marchi.")
+		return web.Invalid("brand_id", lang.Get(r, "Configure the Koala source and reload the brands."))
 	default:
 		return web.Fail(err)
 	}

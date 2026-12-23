@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"go.laravel.com/lang"
 	"net/url"
 	"slices"
 	"time"
@@ -189,17 +190,17 @@ func Update(r *web.Request) *web.Response {
 		return web.Abort(403)
 	}
 	if input.Revision == nil || *input.Revision < 0 || len(input.Data) > 1<<20 {
-		return web.Invalid("payload", "Controlla versione e dimensione del file.")
+		return web.Invalid("payload", lang.Get(r, "Check the file version and size."))
 	}
 	var entries []entry
 	if json.Unmarshal([]byte(input.Data), &entries) != nil || entries == nil {
-		return web.Invalid("payload", "Formato non valido.")
+		return web.Invalid("payload", lang.Get(r, "Invalid format."))
 	}
 	values := texts.Lines{}
 	for _, e := range entries {
 		phrase, ok := texts.Standard()[input.Area][e.Key]
 		if !ok || values[e.Key] != "" || !texts.Valid(phrase.English, e.Value) {
-			return web.Invalid("payload", fmt.Sprintf("Controlla chiave, parametri e righe della voce %q.", e.Key))
+			return web.Invalid("payload", fmt.Sprintf(lang.Get(r, "Check the key, parameters and lines of entry %q."), e.Key))
 		}
 		values[e.Key] = e.Value
 	}
@@ -210,7 +211,7 @@ func Update(r *web.Request) *web.Response {
 			return err
 		}
 		if (input.Area == "emails" || input.Area == "admin") && !role.Owner() {
-			return catalog.Invalid("payload", "Operazione riservata al titolare.")
+			return catalog.Invalid("payload", lang.Get(r, "Only the owner can perform this action."))
 		}
 		if _, err = db.Table("store_identity").WhereEq("id", 1).LockForUpdate().Select("id").First[int64](ctx); err != nil {
 			return err
@@ -221,16 +222,16 @@ func Update(r *web.Request) *web.Response {
 			return err
 		}
 		if latest != *input.Revision {
-			return catalog.Invalid("payload", "Traduzioni aggiornate da un altro utente. Ricarica la pagina.")
+			return catalog.Invalid("payload", lang.Get(r, "Another user updated the translations. Reload the page."))
 		}
 		return input.apply(ctx, actor.ID, values, latest)
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	message := map[string]string{"draft": "Bozza salvata.", "discard": "Bozza eliminata.", "selected": "Selezione pubblicata."}[input.Action]
+	message := map[string]string{"draft": lang.Get(r, "Draft saved."), "discard": lang.Get(r, "Draft deleted."), "selected": lang.Get(r, "Selection published.")}[input.Action]
 	if message == "" {
-		message = "Traduzioni pubblicate."
+		message = lang.Get(r, "Translations published.")
 	}
 	inertia.Flash(r, "toast", message)
 	return web.Redirect("/admin/settings/translations?" + url.Values{"locale": {input.Locale}, "area": {input.Area}}.Encode())

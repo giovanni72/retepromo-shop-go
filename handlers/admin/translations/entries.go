@@ -4,6 +4,7 @@ import (
 	"app/support/storecontent"
 	"context"
 	"encoding/json"
+	"go.laravel.com/lang"
 	"net/url"
 	"strconv"
 	"strings"
@@ -163,7 +164,7 @@ func (Entries) Update(r *web.Request) *web.Response {
 	case "statuses":
 		maxName, maxBody = 120, 3000
 		if utf8.RuneCountInString(in.Subject) > 160 || strings.ContainsAny(in.Name+in.Subject, "\r\n") {
-			return web.Invalid("name", "Verifica il nome e l’oggetto della notifica.")
+			return web.Invalid("name", lang.Get(r, "Check the notification name and subject."))
 		}
 	case "home":
 		maxName, maxBody = 120, 500
@@ -172,16 +173,16 @@ func (Entries) Update(r *web.Request) *web.Response {
 	case "banners":
 		maxName, maxBody = 250, 2048
 		if len(in.Description) > 2048 || !storecontent.ValidBannerLink(in.Description) {
-			return web.Invalid("description", "Collegamento non valido.")
+			return web.Invalid("description", lang.Get(r, "Invalid link."))
 		}
 	case "popups":
 		maxName, maxBody = 160, 5000
 	}
 	if in.Kind != "pages" && (in.Rich || in.Kind != "home" && (in.SEOTitle != "" || in.SEODescription != "")) {
-		return web.Invalid("name", "Campi non disponibili.")
+		return web.Invalid("name", lang.Get(r, "Fields unavailable."))
 	}
 	if utf8.RuneCountInString(in.SEOTitle) > 120 || utf8.RuneCountInString(in.SEODescription) > 320 || utf8.RuneCountInString(in.Name) > maxName || utf8.RuneCountInString(in.Description) > maxBody || !d.description && in.Description != "" || in.ID <= 0 || in.Version == "" {
-		return web.Invalid("name", "Verifica il testo e la versione.")
+		return web.Invalid("name", lang.Get(r, "Check the text and version."))
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		role, err := adminaccess.LockActor(ctx, models.CurrentUser(r), d.write)
@@ -189,7 +190,7 @@ func (Entries) Update(r *web.Request) *web.Response {
 			return err
 		}
 		if !role.Has(adminaccess.SettingsWrite) || !role.Has(d.read) {
-			return catalog.Invalid("name", "Permessi insufficienti.")
+			return catalog.Invalid("name", lang.Get(r, "Insufficient permissions."))
 		}
 		q := scopeMethods(db.Table(d.table), in.Kind).WhereEq(d.id, in.ID).WhereRaw("xmin::text=?", in.Version)
 		if d.secondary != "" {
@@ -201,7 +202,7 @@ func (Entries) Update(r *web.Request) *web.Response {
 			page := storecontent.Page{Body: in.Description, Rich: in.Rich}
 			images, err = page.PrepareBodies()
 			if err != nil {
-				return catalog.Invalid("description", "Controlla HTML e immagini.")
+				return catalog.Invalid("description", lang.Get(r, "Check the HTML and images."))
 			}
 			for i := range images {
 				images[i].Locale = in.Locale
@@ -223,7 +224,7 @@ func (Entries) Update(r *web.Request) *web.Response {
 		}
 		n, err := q.Update(ctx, data)
 		if err == nil && n != 1 {
-			return catalog.Invalid("name", "Voce modificata. Ricarica la pagina.")
+			return catalog.Invalid("name", lang.Get(r, "The entry has changed. Reload the page."))
 		}
 		if err == nil && in.Kind == "pages" {
 			if err := storecontent.CheckPageImages(ctx, in.ID, images, role.Has(adminaccess.MediaRead)); err != nil {

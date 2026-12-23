@@ -64,10 +64,10 @@ func saveVariants(ctx context.Context, productID int64, axes []int64, changes []
 		}
 		prefix := fmt.Sprintf("variants.%d.", i)
 		if row.Active == nil {
-			return catalog.Invalid(prefix+"active", "Indica lo stato della variante.")
+			return catalog.Invalid(prefix+"active", lang.Get(ctx, "Specify the variant status."))
 		}
 		if manageStock && row.Stock == nil {
-			return catalog.Invalid(prefix+"stock", "Inserisci una giacenza intera da 0 a 999999.")
+			return catalog.Invalid(prefix+"stock", lang.Get(ctx, "Enter a whole stock quantity from 0 to 999999."))
 		}
 		stock := 0
 		if row.Stock != nil {

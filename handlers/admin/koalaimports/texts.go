@@ -12,11 +12,11 @@ type Texts struct{}
 func (Texts) Index(r *web.Request) *web.Response {
 	source, err := services.From(r).Koala.Source(r)
 	if err != nil {
-		return sourceFailure(err)
+		return sourceFailure(r, err)
 	}
 	languages, err := source.Languages(r)
 	if err != nil {
-		return sourceFailure(err)
+		return sourceFailure(r, err)
 	}
 	return web.JSON(map[string]any{"languages": languages, "revision": source.Revision}).WithHeader("Cache-Control", "no-store")
 }
@@ -32,7 +32,7 @@ func (Texts) Store(r *web.Request) *web.Response {
 	}
 	source, err := services.From(r).Koala.Source(r)
 	if err != nil {
-		return sourceFailure(err)
+		return sourceFailure(r, err)
 	}
 	l, err := shoplocale.Load(r)
 	if err != nil {
@@ -43,7 +43,7 @@ func (Texts) Store(r *web.Request) *web.Response {
 	}
 	rows, err := source.Texts(r, input.Language, input.Cursor)
 	if err != nil {
-		return sourceFailure(err)
+		return sourceFailure(r, err)
 	}
 	report, err := koalaimport.SaveTexts(r, source.Key(), input.Locale, input.Cursor, rows)
 	if err != nil {

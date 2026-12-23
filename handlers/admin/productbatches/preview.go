@@ -123,7 +123,7 @@ func listingURL(raw string) string {
 }
 
 func previewRows(ctx context.Context, selected []selectedProduct) ([]previewProduct, error) {
-	ids, revisions, err := selection(selected)
+	ids, revisions, err := selection(ctx, selected)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +132,7 @@ func previewRows(ctx context.Context, selected []selectedProduct) ([]previewProd
 	if err != nil {
 		return nil, err
 	}
-	if err := checkSelection(rows, revisions); err != nil {
+	if err := checkSelection(ctx, rows, revisions); err != nil {
 		return nil, err
 	}
 	summary := make([]previewProduct, 0, len(rows))

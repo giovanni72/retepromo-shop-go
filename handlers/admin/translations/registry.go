@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 )
 
@@ -29,11 +30,11 @@ func (Registry) Update(r *web.Request) *web.Response {
 		return web.Abort(403)
 	}
 	if input.Version == nil || input.Definitions == nil || len(input.Definitions) > 100 {
-		return web.Invalid("definitions", "Verifica il registro.")
+		return web.Invalid("definitions", lang.Get(r, "Check the registry."))
 	}
 	for code, d := range input.Definitions {
 		if !shoplocale.Dynamic(code) || !d.Valid() || input.Import && d.State == "draft" {
-			return web.Invalid("definitions", "Verifica codice, nome, stato e lingua di riserva.")
+			return web.Invalid("definitions", lang.Get(r, "Check the code, name, status and fallback language."))
 		}
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
@@ -42,7 +43,7 @@ func (Registry) Update(r *web.Request) *web.Response {
 			return err
 		}
 		if !role.Owner() {
-			return catalog.Invalid("definitions", "Operazione riservata al titolare.")
+			return catalog.Invalid("definitions", lang.Get(r, "Only the owner can perform this action."))
 		}
 		current, err := shoplocale.Load(ctx)
 		if err != nil {
@@ -53,7 +54,7 @@ func (Registry) Update(r *web.Request) *web.Response {
 			defs[k] = v
 		}
 		if len(defs) > 100 {
-			return catalog.Invalid("definitions", "Massimo 100 lingue aggiuntive.")
+			return catalog.Invalid("definitions", lang.Get(r, "A maximum of 100 additional languages is allowed."))
 		}
 		raw, err := json.Marshal(defs)
 		if err != nil {
@@ -61,7 +62,7 @@ func (Registry) Update(r *web.Request) *web.Response {
 		}
 		n, err := db.Table("store_identity").WhereEq("id", 1).WhereEq("locale_revision", *input.Version).Update(ctx, db.Values{"language_registry": string(raw), "locale_revision": *input.Version + 1})
 		if err == nil && n == 0 {
-			return catalog.Invalid("definitions", "Registro aggiornato. Ricarica la pagina.")
+			return catalog.Invalid("definitions", lang.Get(r, "Registry updated. Reload the page."))
 		}
 		return err
 	})

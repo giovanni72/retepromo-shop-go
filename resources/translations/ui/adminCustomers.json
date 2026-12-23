@@ -1,19 +1,19 @@
 {
     "Access": {
-        "it": "Accesso",
         "en": "Access",
-        "id": "adminCustomers.access"
+        "id": "adminCustomers.access",
+        "it": "Accesso"
     },
     "Activate the quantity bands": "Attiva le fasce di quantità",
     "Active": {
-        "it": "Attivo",
         "en": "Active",
-        "id": "adminCustomers.active"
+        "id": "adminCustomers.active",
+        "it": "Attivo"
     },
     "Active [2]": {
         "en": "Active",
-        "it": "Attive",
-        "id": "adminCustomers.active_2"
+        "id": "adminCustomers.active_2",
+        "it": "Attive"
     },
     "Active [3]": {
         "en": "Active",
@@ -59,14 +59,14 @@
     "Default group for new customers and for guest prices.": "Gruppo predefinito per i nuovi clienti e per i prezzi degli ospiti.",
     "Delete group": "Elimina gruppo",
     "Details": {
-        "it": "Anagrafica",
         "en": "Details",
-        "id": "adminCustomers.details"
+        "id": "adminCustomers.details",
+        "it": "Anagrafica"
     },
     "Disabled": {
-        "it": "Disattivate",
         "en": "Disabled",
-        "id": "adminCustomers.disabled"
+        "id": "adminCustomers.disabled",
+        "it": "Disattivate"
     },
     "Discount": "Sconto",
     "Email to check": "Email da verificare",
@@ -128,7 +128,10 @@
     "Remove Data": "Rimuovi dati",
     "Remove customer billing data?": "Rimuovere i dati di fatturazione del cliente?",
     "Reopen the form": "Riapri la scheda",
-    "Revoca sessions": "Revoca sessioni",
+    "Revoca sessions": {
+        "en": "Revoke sessions",
+        "it": "Revoca sessioni"
+    },
     "Save Invoicing": "Salva fatturazione",
     "Save analyst": "Salva anagrafica",
     "Save group": "Salva gruppo",
@@ -143,9 +146,9 @@
     "Tiers": "Fasce",
     "Turn off": "Fasce disattivate",
     "Type": {
-        "it": "Tipo",
         "en": "Type",
-        "id": "adminCustomers.type"
+        "id": "adminCustomers.type",
+        "it": "Tipo"
     },
     "Type of variation": "Tipo di variazione",
     "Use as default group": "Usa come gruppo predefinito",

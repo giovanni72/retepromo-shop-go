@@ -8,7 +8,6 @@ import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 
 import Button from '../Button.vue';
 import FormSelect from '../FormSelect.vue';
-import { useAdminLanguage } from '../../composables/adminLanguage';
 import { mediaRequest, type MediaMaintenanceRun } from '../../types/media';
 
 const tr = useInterfaceLanguage(messagesIT);
@@ -16,7 +15,6 @@ const props = defineProps<{ trash: boolean; libraryPath: string }>();
 const emit = defineEmits<{ completed: [] }>();
 const selectID = useId();
 const endpoint = `${props.libraryPath}/maintenance`;
-const { t } = useAdminLanguage();
 const operations = computed(() => ({
     purge: tr('Empty trash'),
     repair: tr('Repair missing or damaged copies [2]'),
@@ -153,18 +151,14 @@ onBeforeUnmount(() => {
         <span v-else>
             · {{ run.state === 'running' ? tr('In progress') : tr('Completed [2]') }} ·
             {{
-                t(
-                    `${run.changed} elaborati, ${run.skipped} saltati, ${run.failed} con errori.`,
-                    `${run.changed} processed, ${run.skipped} skipped, ${run.failed} failed.`,
-                )
+                tr(':changed processed, :skipped skipped, :failed errors.', {
+                    changed: run.changed,
+                    skipped: run.skipped,
+                    failed: run.failed,
+                })
             }}
             <template v-if="run.last_failed_file_id">
-                {{
-                    t(
-                        `Ultimo errore sul file ${run.last_failed_file_id}.`,
-                        `Last error on file ${run.last_failed_file_id}.`,
-                    )
-                }}</template
+                {{ tr('Last error on file :id.', { id: run.last_failed_file_id }) }}</template
             >
         </span>
     </p>

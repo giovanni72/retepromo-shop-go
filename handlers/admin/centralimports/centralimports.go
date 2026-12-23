@@ -163,7 +163,7 @@ func Store(r *web.Request) *web.Response {
 			return e
 		}
 		if f.RestoreTranslations && !role.Has(adminaccess.ProductsWrite) {
-			return catalog.Invalid("restore_translations", "Permessi insufficienti.")
+			return catalog.Invalid("restore_translations", lang.Get(r, "Insufficient permissions."))
 		}
 		if f.Restore && !role.Has(adminaccess.MediaRead) {
 			return catalog.Invalid("restore", lang.Get(r, "Media read permission is required."))

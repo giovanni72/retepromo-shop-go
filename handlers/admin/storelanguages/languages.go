@@ -46,7 +46,7 @@ func Save(ctx context.Context, input Input) error {
 	}
 	for _, code := range input.Ordered() {
 		if !current.Selectable(code) && (!current.Enabled(code) || input.Primary == code && current.Primary != code) {
-			return catalog.Invalid("primary", "Lingua non disponibile.")
+			return catalog.Invalid("primary", lang.Get(ctx, "Language unavailable."))
 		}
 	}
 	if input.Order != "" {

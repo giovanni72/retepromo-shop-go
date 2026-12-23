@@ -9,9 +9,9 @@
     "A product shows the color of its brand and, if it fails, the general color.": "Un prodotto mostra il colore del suo marchio e, se manca, il colore generale.",
     "Actions to be applied": "Azioni da applicare",
     "Active": {
-        "it": "Attive",
         "en": "Active",
-        "id": "adminCatalog.active"
+        "id": "adminCatalog.active",
+        "it": "Attive"
     },
     "Active change": "Variante attiva",
     "Active in the store": "Attivo nel negozio",
@@ -44,7 +44,10 @@
     "Attributes": "Attributi",
     "Automatic conversion from VAT": "Conversione automatica da IVA",
     "Availability is checked for each combination.": "La disponibilità si verifica per singola combinazione.",
-    "Azzera research": { "it": "Azzera ricerca", "en": "Clear search" },
+    "Azzera research": {
+        "en": "Clear search",
+        "it": "Azzera ricerca"
+    },
     "Brand": "Marchio",
     "Brand Koala": "Marchio Koala",
     "Brand and category": "Marchio e categoria",
@@ -115,14 +118,14 @@
     "Different values (": "Valute diverse (",
     "Direction": "Direzione",
     "Disabled": {
-        "it": "Disattivata",
         "en": "Disabled",
-        "id": "adminCatalog.disabled"
+        "id": "adminCatalog.disabled",
+        "it": "Disattivata"
     },
     "Disabled [2]": {
         "en": "Disabled",
-        "it": "Disattivate",
-        "id": "adminCatalog.disabled_2"
+        "id": "adminCatalog.disabled_2",
+        "it": "Disattivate"
     },
     "Discount": "Sconto",
     "Discount (%)": "Sconto (%)",
@@ -136,9 +139,9 @@
     "Enable": "Attiva",
     "Enable the Koala Import module to read the source.": "Abilita il modulo Importazione Koala per leggere la sorgente.",
     "Enabled": {
-        "it": "Abilitata",
         "en": "Enabled",
-        "id": "adminCatalog.enabled"
+        "id": "adminCatalog.enabled",
+        "it": "Abilitata"
     },
     "End date included": "Data fine inclusa",
     "English Description": "Descrizione inglese",
@@ -226,9 +229,9 @@
     "Logo from the library": "Logo dalla libreria",
     "Main image": "Immagine principale",
     "Major": {
-        "it": "Maggiore",
         "en": "Major",
-        "id": "adminCatalog.major"
+        "id": "adminCatalog.major",
+        "it": "Maggiore"
     },
     "Manage attributes": "Gestisci attributi",
     "Manage catalog options": "Gestisci le opzioni del catalogo",
@@ -281,9 +284,9 @@
     "No value yet entered.": "Nessun valore ancora inserito.",
     "No variant to show.": "Nessuna variante da mostrare.",
     "None": {
-        "it": "Nessuna",
         "en": "None",
-        "id": "adminCatalog.none"
+        "id": "adminCatalog.none",
+        "it": "Nessuna"
     },
     "Not managed": "Non gestita",
     "On the central price": "Sul prezzo centrale",
@@ -300,9 +303,9 @@
     "Options": "Opzioni",
     "Options are blocked while the product has variants.": "Le opzioni sono bloccate mentre il prodotto ha varianti.",
     "Order": {
-        "it": "Ordinamento",
         "en": "Order",
-        "id": "adminCatalog.order"
+        "id": "adminCatalog.order",
+        "it": "Ordinamento"
     },
     "Order in showcase": "Ordinamento in vetrina",
     "Organization": "Organizzazione",
@@ -325,9 +328,9 @@
     "Preview not available.": "Anteprima non disponibile.",
     "Price": "Prezzo",
     "Price (excluding VAT)": {
-        "it": "Prezzo unitario IVA esclusa",
         "en": "Price (excluding VAT)",
-        "id": "adminCatalog.price_excluding_vat"
+        "id": "adminCatalog.price_excluding_vat",
+        "it": "Prezzo unitario IVA esclusa"
     },
     "Price and availability": "Prezzo e disponibilità",
     "Price comparison": "Confronto prezzo",
@@ -357,9 +360,9 @@
     "Promotion": "In promozione",
     "Promotion on the goods": "Promozione sulla merce",
     "Published": {
-        "it": "Pubblicato",
         "en": "Published",
-        "id": "adminCatalog.published"
+        "id": "adminCatalog.published",
+        "it": "Pubblicato"
     },
     "Read trademarks from Koala": "Leggi marchi da Koala",
     "Reading in progress…": "Lettura in corso…",
@@ -430,9 +433,9 @@
     "Suspend": "Sospendi",
     "Synchronization": "Sincronizzazione",
     "Synchronized": {
-        "it": "Sincronizza",
         "en": "Synchronized",
-        "id": "adminCatalog.synchronized"
+        "id": "adminCatalog.synchronized",
+        "it": "Sincronizza"
     },
     "Synchronized [2]": {
         "en": "Synchronized",
@@ -462,9 +465,9 @@
     "Total stock across active variants": "Giacenza totale delle varianti attive",
     "Trademark logos": "Loghi dei marchi",
     "Type": {
-        "it": "Tipo",
         "en": "Type",
-        "id": "adminCatalog.type"
+        "id": "adminCatalog.type",
+        "it": "Tipo"
     },
     "Type of promotion": "Tipo di promozione",
     "Unsuccessful operation": "Operazione non riuscita",
@@ -476,6 +479,7 @@
     "Use": "Usa",
     "Use as primary": "Usa come principale",
     "Use general color": "Usa il colore generale",
+    "Use image :number as primary": "Usa l’immagine :number come principale",
     "VAT": "a IVA",
     "VAT class": "Classe IVA",
     "VAT classes": "Classi IVA",
@@ -501,9 +505,9 @@
     "variants": "varianti",
     "· Advisers": "· Avvisi",
     "· Disabled": {
-        "it": "· Disattivata",
         "en": "· Disabled",
-        "id": "adminCatalog.inline_disabled"
+        "id": "adminCatalog.inline_disabled",
+        "it": "· Disattivata"
     },
     "· Errors": "· Errori",
     "· amended here, import does not change it": "· modificato qui, l’importazione non lo cambia",

@@ -22,7 +22,10 @@
     "Configuration excluded from the total. Check the other variants.": "Configurazione esclusa dal totale. Controlla le altre varianti.",
     "Configuration not available. Check availability of variants.": "Configurazione non disponibile. Controlla la disponibilità delle varianti.",
     "Configuration not valid.": "Configurazione non valida.",
-    "Configuration of invalid attachments.": "Configurazione degli allegati non valida.",
+    "Configuration of invalid attachments.": {
+        "en": "Invalid attachment settings.",
+        "it": "Configurazione degli allegati non valida."
+    },
     "Configurator unavailable. Try again later or remove the configuration.": "Configuratore non disponibile. Riprova più tardi o rimuovi la configurazione.",
     "Configurator unavailable. You can remove the entire configuration.": "Configuratore non disponibile. Puoi rimuovere l’intera configurazione.",
     "Confirm that you want to place the order.": "Conferma di voler effettuare l’ordine.",
@@ -64,7 +67,10 @@
     "Reload the page to pay.": "Ricarica la pagina per pagare.",
     "Resolve the pending cart merge first.": "Completa prima l’unione dei carrelli.",
     "Results for ": "Risultati per ",
-    "Select a available variant.": "Seleziona una variante disponibile.",
+    "Select a available variant.": {
+        "en": "Select an available variant.",
+        "it": "Seleziona una variante disponibile."
+    },
     "Select a saved address.": "Scegli un indirizzo dalla rubrica.",
     "Select a valid country.": "Scegli un paese esistente.",
     "Select an address from your account.": "Scegli un indirizzo del tuo account.",

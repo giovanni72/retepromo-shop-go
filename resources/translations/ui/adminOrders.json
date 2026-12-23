@@ -2,7 +2,10 @@
     " piece": " pezzo",
     " pieces": " pezzi",
     "- Operator #": "· Operatore #",
-    "- Riga! #": "· Riga #",
+    "- Riga! #": {
+        "en": "· Line #",
+        "it": "· Riga #"
+    },
     "A new automatic verification is planned.": "È prevista una nuova verifica automatica.",
     "Add": "Aggiungi",
     "Add an internal note": "Aggiungi una nota interna",
@@ -190,7 +193,10 @@
     "Payments": "Pagamenti",
     "Per page": "Per pagina",
     "Position": "Posizione",
-    "Predefinite if the method does not specify an initial state": "Predefinito se il metodo non specifica uno stato iniziale",
+    "Predefinite if the method does not specify an initial state": {
+        "en": "Default if the method has no initial status",
+        "it": "Predefinito se il metodo non specifica uno stato iniziale"
+    },
     "Preview": "Anteprima",
     "Preview ·": "Anteprima ·",
     "Prices other than the price list": "Prezzi diversi dal listino",
@@ -306,8 +312,14 @@
         "it": "· Disattivato"
     },
     "· Internal": "· Interno",
-    "· Original Riga #": "· Riga originale #",
-    "· Predefinite": "· Predefinito",
+    "· Original Riga #": {
+        "en": "· Original line #",
+        "it": "· Riga originale #"
+    },
+    "· Predefinite": {
+        "en": "· Default",
+        "it": "· Predefinito"
+    },
     "· Revision Line": "· Riga della revisione",
     "· list": "· listino"
 }

@@ -5,7 +5,6 @@ import messagesIT from '../../../translations/ui/adminPanel.json';
 import Alert from '../Alert.vue';
 import { useMediaFolders } from '../../composables/mediaFolders';
 import FormCheckbox from '../FormCheckbox.vue';
-import { useAdminLanguage } from '../../composables/adminLanguage';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { Link } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useId } from 'vue';
@@ -40,7 +39,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ select: [files: MediaFile[]] }>();
 const uid = useId();
-const { t } = useAdminLanguage();
 const mediaPath = props.personal ? personalMediaPath : sharedMediaPath;
 const mediaFilePath = (id: number) => `${mediaPath}/files/${id}`;
 const preview = (id: number, original = false) => `${mediaFilePath(id)}/preview${original ? '?original=1' : ''}`;
@@ -239,10 +237,10 @@ function upload(event: Event) {
             notice.value = uploaded.every(isImage)
                 ? uploaded.length === 1
                     ? tr('Image uploaded.')
-                    : t(`${uploaded.length} immagini caricate.`, `${uploaded.length} images uploaded.`)
+                    : tr(':count images uploaded.', { count: uploaded.length })
                 : uploaded.length === 1
                   ? tr('File uploaded.')
-                  : t(`${uploaded.length} file caricati.`, `${uploaded.length} files uploaded.`);
+                  : tr(':count files uploaded.', { count: uploaded.length });
             page.value = 1;
             resetFilters();
             if (props.selectionLimit === 1) selectedFiles.value = uploaded.slice(0, 1);
@@ -319,7 +317,7 @@ function saveFolder() {
 
 function deleteFolder() {
     const name = currentFolder.value?.name;
-    if (!name || !window.confirm(t(`Eliminare la cartella «${name}»?`, `Delete the folder “${name}”?`))) return;
+    if (!name || !window.confirm(tr('Delete the folder “:name”?', { name }))) return;
     const parent = currentFolder.value?.parent_id ?? root.value;
     void mutate(async () => {
         await mediaRequest(`${mediaPath}/folders/${folder.value}`, 'delete');
@@ -639,7 +637,7 @@ const canWrite = () => props.personal || allowed('media.write');
                         @click="goToPage(page - 1)"
                         >{{ tr('Previous') }}</Button
                     >
-                    <span>{{ t(`Pagina ${page} di ${files.last_page}`, `Page ${page} of ${files.last_page}`) }}</span>
+                    <span>{{ tr('Page :page of :total', { page, total: files.last_page }) }}</span>
                     <Button
                         variant="secondary"
                         size="sm"
@@ -768,7 +766,7 @@ const canWrite = () => props.personal || allowed('media.write');
             <span class="text-sm text-zinc-700" aria-live="polite">{{
                 selection.length === 1
                     ? tr('1 image selected')
-                    : t(`${selection.length} immagini selezionate`, `${selection.length} images selected`)
+                    : tr(':count images selected', { count: selection.length })
             }}</span>
             <Button :disabled="!selection.length || busy" @click="emit('select', selectedFiles)">{{
                 selectionLimit === 1 ? tr('Use image') : tr('Add to gallery')

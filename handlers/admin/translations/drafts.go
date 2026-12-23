@@ -5,6 +5,7 @@ import (
 	"app/support/catalog"
 	"context"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"maps"
 )
 
@@ -25,10 +26,10 @@ func (input change) apply(ctx context.Context, actor int64, values translations.
 		old = rows[0]
 	}
 	if input.DraftVersion != old.Version {
-		return catalog.Invalid("payload", "Bozza modificata. Ricarica la pagina.")
+		return catalog.Invalid("payload", lang.Get(ctx, "The draft has changed. Reload the page."))
 	}
 	if old.Version > 0 && old.Revision != latest && input.Action != "discard" && !input.Reviewed {
-		return catalog.Invalid("payload", "Confronta la bozza con la revisione corrente.")
+		return catalog.Invalid("payload", lang.Get(ctx, "Compare the draft with the current revision."))
 	}
 	if _, err = q.Delete(ctx); err != nil {
 		return err
@@ -45,7 +46,7 @@ func (input change) apply(ctx context.Context, actor int64, values translations.
 	published := values
 	if input.Action == "selected" {
 		if len(input.Selected) == 0 {
-			return catalog.Invalid("payload", "Seleziona almeno una voce.")
+			return catalog.Invalid("payload", lang.Get(ctx, "Select at least one entry."))
 		}
 		published = translations.Lines{}
 		if latest > 0 {
@@ -57,7 +58,7 @@ func (input change) apply(ctx context.Context, actor int64, values translations.
 		}
 		for _, k := range input.Selected {
 			if _, ok := translations.Standard()[input.Area][k]; !ok {
-				return catalog.Invalid("payload", "Chiave sconosciuta.")
+				return catalog.Invalid("payload", lang.Get(ctx, "Unknown key."))
 			}
 			if v := values[k]; v != "" {
 				published[k] = v
@@ -71,7 +72,7 @@ func (input change) apply(ctx context.Context, actor int64, values translations.
 			}
 		}
 	} else if input.Action != "" && input.Action != "publish" {
-		return catalog.Invalid("payload", "Azione non valida.")
+		return catalog.Invalid("payload", lang.Get(ctx, "Invalid action."))
 	}
 	return db.Table("translation_revisions").Insert(ctx, db.Values{"actor": actor, "area": input.Area, "locale": input.Locale, "revision": latest + 1, "phrases": db.NewJSON(published)})
 }

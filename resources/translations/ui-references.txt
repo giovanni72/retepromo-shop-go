@@ -193,6 +193,19 @@
   ": they also activate the necessary permits.": [
     "resources/js/pages/Admin/Access/Roles.vue"
   ],
+  ":changed processed, :skipped skipped, :failed errors.": [
+    "resources/js/components/media/MediaLibraryForms.vue",
+    "resources/js/components/media/MediaMaintenance.vue"
+  ],
+  ":count files uploaded.": [
+    "resources/js/components/media/MediaBrowser.vue"
+  ],
+  ":count images selected": [
+    "resources/js/components/media/MediaBrowser.vue"
+  ],
+  ":count images uploaded.": [
+    "resources/js/components/media/MediaBrowser.vue"
+  ],
   ":value0 cart lines": [
     "resources/js/components/cart/MiniCart.vue"
   ],
@@ -2683,6 +2696,9 @@
   "Delete the file?": [
     "resources/js/components/orders/OrderDocuments.vue"
   ],
+  "Delete the folder “:name”?": [
+    "resources/js/components/media/MediaBrowser.vue"
+  ],
   "Delete trademark": [
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue"
   ],
@@ -4703,6 +4719,9 @@
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/components/admin/RemoteShopDetail.vue"
   ],
+  "Last error on file :id.": [
+    "resources/js/components/media/MediaMaintenance.vue"
+  ],
   "Last modified": [
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
@@ -6270,6 +6289,9 @@
   ],
   "Page 1": [
     "resources/js/pages/Admin/Catalog/Central.vue"
+  ],
+  "Page :page of :total": [
+    "resources/js/components/media/MediaBrowser.vue"
   ],
   "Page Notices": [
     "resources/js/pages/Admin/Components.vue"
@@ -10201,6 +10223,9 @@
   "Use image": [
     "resources/js/components/media/MediaBrowser.vue"
   ],
+  "Use image :number as primary": [
+    "resources/js/pages/Admin/Catalog/ProductForm.vue"
+  ],
   "Use model": [
     "resources/js/components/admin/PlanOverview.vue"
   ],
@@ -11342,7 +11367,6 @@
     "resources/js/pages/Admin/Plans.vue"
   ],
   "en": [
-    "handlers/admin/accountlocales/locales.go",
     "handlers/admin/catalogreferences/catalogreferences.go",
     "handlers/admin/catalogreferences/editor.go",
     "handlers/admin/customerdirectory/list.go",

@@ -193,10 +193,11 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
             {{ operationPending ? tr('Operation queued or in progress.') : tr('Last operation completed.') }}
             <span v-if="!operationPending">
                 {{
-                    t(
-                        `${maintenance.changed} elaborati, ${maintenance.skipped} ignorati, ${maintenance.failed} errori.`,
-                        `${maintenance.changed} processed, ${maintenance.skipped} skipped, ${maintenance.failed} errors.`,
-                    )
+                    tr(':changed processed, :skipped skipped, :failed errors.', {
+                        changed: maintenance.changed,
+                        skipped: maintenance.skipped,
+                        failed: maintenance.failed,
+                    })
                 }}
             </span>
             <Link :href="libraryURL(path)" class="font-medium text-mare-800 underline underline-offset-4">{{

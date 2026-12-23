@@ -60,14 +60,14 @@ type ProductForm struct {
 	OptionIDs            *[]int64                  `json:"option_ids"`
 }
 
-func (f ProductForm) applyDetails(values db.Values) error {
+func (f ProductForm) applyDetails(ctx context.Context, values db.Values) error {
 	if f.EAN.Present {
 		value := ""
 		if f.EAN.Value != nil {
 			value = *f.EAN.Value
 		}
 		if utf8.RuneCountInString(value) > 20 {
-			return catalog.Invalid("ean", "Inserisci al massimo 20 caratteri.")
+			return catalog.Invalid("ean", lang.Get(ctx, "Enter up to 20 characters."))
 		}
 		values["ean"] = value
 	}
@@ -77,7 +77,7 @@ func (f ProductForm) applyDetails(values db.Values) error {
 			value = *f.Location.Value
 		}
 		if utf8.RuneCountInString(value) > 100 {
-			return catalog.Invalid("location", "Inserisci al massimo 100 caratteri.")
+			return catalog.Invalid("location", lang.Get(ctx, "Enter up to 100 characters."))
 		}
 		values["location"] = value
 	}
@@ -85,14 +85,14 @@ func (f ProductForm) applyDetails(values db.Values) error {
 		values["weight"] = nil
 		if weight := f.Weight.Value; weight != nil && *weight != "" {
 			if !productWeight.MatchString(*weight) {
-				return catalog.Invalid("weight", "Inserisci un peso da 0 a 999999,9999 kg con al massimo quattro decimali.")
+				return catalog.Invalid("weight", lang.Get(ctx, "Enter a weight from 0 to 999999.9999 kg with up to four decimal places."))
 			}
 			values["weight"] = strings.Replace(*weight, ",", ".", 1)
 		}
 	}
 	if f.SortOrder != nil {
 		if *f.SortOrder < 0 || *f.SortOrder > 2147483647 {
-			return catalog.Invalid("sort_order", "Inserisci un intero da 0 a 2147483647.")
+			return catalog.Invalid("sort_order", lang.Get(ctx, "Enter an integer from 0 to 2147483647."))
 		}
 		values["sort_order"] = *f.SortOrder
 	}
@@ -363,10 +363,10 @@ func save(r *web.Request, id int64) *web.Response {
 		if err != nil {
 			return err
 		}
-		if err := form.Promotion.apply(values, variable); err != nil {
+		if err := form.Promotion.apply(ctx, values, variable); err != nil {
 			return err
 		}
-		if err := form.applyDetails(values); err != nil {
+		if err := form.applyDetails(ctx, values); err != nil {
 			return err
 		}
 		if form.DescriptionRich == nil && existing.Description == form.Description {
@@ -437,7 +437,7 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		for code, value := range form.Translations {
 			if code == "en" {
-				return catalog.Invalid("locale", "Usa il campo inglese.")
+				return catalog.Invalid("locale", lang.Get(r, "Use the English field."))
 			}
 			if err := catalog.SaveTranslation(ctx, productID, code, &value); err != nil {
 				return err
