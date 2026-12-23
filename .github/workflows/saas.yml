@@ -11,6 +11,8 @@ jobs:
     integration:
         runs-on: ubuntu-24.04
         timeout-minutes: 25
+        env:
+            APP_URL: http://localhost:8000
         steps:
             - uses: actions/checkout@v7
             - uses: actions/setup-go@v7
@@ -44,6 +46,7 @@ jobs:
             - run: bash scripts/test-central-module.sh
             - run: bash scripts/test-network-plan.sh
             - run: bash scripts/test-network-recovery.sh
+            - run: bash scripts/test-database-retries.sh
     configurator:
         runs-on: ubuntu-24.04
         timeout-minutes: 30
