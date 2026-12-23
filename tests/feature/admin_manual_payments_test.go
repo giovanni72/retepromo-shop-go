@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 
@@ -21,7 +22,18 @@ import (
 )
 
 func TestManualPaymentRecordsTheFrozenOrderAndIsIdempotent(t *testing.T) {
-	admin := tests.NewAdmin(t)
+	checkManualPayment(t, tests.NewAdmin(t), false)
+}
+func TestManualPaymentLostCommit(t *testing.T) {
+	for _, before := range []bool{false, true} {
+		t.Run(fmt.Sprintf("before=%t", before), func(t *testing.T) {
+			shop := commercialFixture(t, &lostReply{prefix: "commit-target", commitOn: "insert into shop_order_manual_payments", before: before})
+			checkManualPayment(t, tests.AdminOnSharedDatabase(t, shop), before)
+		})
+	}
+}
+func checkManualPayment(t *testing.T, admin *laraveltest.Client, rollback bool) {
+	t.Helper()
 	user := admin.Create(factories.User.State(factories.Admin))
 	admin = admin.ActingAs(&user)
 	ctx := admin.Context()
@@ -57,6 +69,11 @@ func TestManualPaymentRecordsTheFrozenOrderAndIsIdempotent(t *testing.T) {
 	form["commercial_revision"], form["status_revision"] = 2, 1
 	admin.PostJSON(endpoint, form).AssertUnprocessable().AssertJSONPath("errors.status_revision.0", "Lo stato dell’ordine è cambiato. Ricarica la pagina e riprova.")
 	form["status_revision"] = 3
+	if rollback {
+		admin.PostJSON(endpoint, form).AssertStatus(500)
+		admin.AssertDatabaseCount("shop_order_manual_payments", 0)
+		admin.AssertDatabaseHas("shop_orders", db.Values{"id": id, "payment_status": "pending"})
+	}
 	admin.PostJSON(endpoint, form).AssertRedirect(path)
 	receipt := db.Values{"order_id": id, "amount_cents": 2730, "currency": "USD", "method_code": checkout.BankTransfer,
 		"reference": "TRX-123", "administrator_id": user.ID, "administrator_name": user.Name}

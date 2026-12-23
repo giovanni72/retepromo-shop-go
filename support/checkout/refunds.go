@@ -48,7 +48,7 @@ func LoadOnlineRefund(ctx context.Context, attempt *PaymentAttempt) (*OnlineRefu
 }
 
 func RequestOnlineRefund(ctx context.Context, orderID, revision, adminID int64, reason string) error {
-	return operationlog.Transaction(ctx, func(ctx context.Context) error {
+	return paymentTransaction(ctx, operationlog.Transaction, func(ctx context.Context, confirm func(*db.Query)) error {
 		operationlog.Observe(ctx, "refunds.request", orderID)
 		order, err := Orders.LockForUpdate().Find[Order](ctx, orderID)
 		if err != nil {
@@ -81,6 +81,7 @@ func RequestOnlineRefund(ctx context.Context, orderID, revision, adminID int64, 
 			return catalog.Invalid("reason", lang.Get(ctx, "The original account or environment is disconnected. Check and refund through the original provider account."))
 		}
 		now := date.Now(ctx)
+		confirm(PaymentRefunds.WhereEq("attempt_id", attempt.ID).WhereEq("intent_id", *attempt.IntentID).WhereEq("admin_id", adminID).WhereEq("reason", reason).WhereNotNull("requested_at"))
 		values := db.Values{"admin_id": adminID, "reason": reason, "requested_at": now, "next_check_at": now, "state": "queued"}
 		if existing.ID != 0 {
 			if existing.IntentID != *attempt.IntentID && existing.ProviderRefundID != nil {
@@ -257,7 +258,7 @@ func deferRefund(ctx context.Context, item OnlineRefund, issue string, review bo
 }
 
 func applyRefundResult(ctx context.Context, claim OnlineRefund, attempt PaymentAttempt, result paymentgateways.Refund) error {
-	return operationlog.Transaction(ctx, func(ctx context.Context) error {
+	return paymentTransaction(ctx, operationlog.Transaction, func(ctx context.Context, confirm func(*db.Query)) error {
 		operationlog.Observe(ctx, "refunds.apply", attempt.OrderID)
 		order, err := Orders.LockForUpdate().Find[Order](ctx, attempt.OrderID)
 		if err != nil {
@@ -273,6 +274,7 @@ func applyRefundResult(ctx context.Context, claim OnlineRefund, attempt PaymentA
 		if issue := refundResultIssue(order, item, attempt, result); issue != "" {
 			return deferRefund(ctx, item, issue, true)
 		}
+		confirm(PaymentRefunds.WhereEq("id", item.ID).WhereEq("attempt_id", attempt.ID).WhereEq("reference", item.Reference).WhereEq("provider_refund_id", result.ID).WhereEq("state", result.State).WhereNull("lease_token"))
 		return saveRefundResult(ctx, order, item, result)
 	})
 }

@@ -41,7 +41,7 @@ func LoadManualPayment(ctx context.Context, id int64) (*ManualPayment, error) {
 }
 
 func RecordManualPayment(ctx context.Context, id int64, administrator *models.User, reference, note string, commercialRevision, statusRevision *int64) error {
-	return retryOrderWrite(ctx, func(ctx context.Context) error {
+	return paymentTransaction(ctx, retryOrderWrite, func(ctx context.Context, confirm func(*db.Query)) error {
 		operationlog.Observe(ctx, "payments.manual", id)
 		actor, err := lockOrderActor(ctx, administrator, adminaccess.PaymentsCollect)
 		if err != nil {
@@ -101,6 +101,7 @@ func RecordManualPayment(ctx context.Context, id int64, administrator *models.Us
 		if err := queueOrderNotices(ctx, order, mails.Payment); err != nil {
 			return err
 		}
+		confirm(manualPayments.WhereEq("order_id", id).WhereEq("administrator_id", actor.ID).WhereEq("reference", reference).WhereEq("amount_cents", order.GrossCents))
 		return recordOrderEvent(ctx, order, actor, RecordPayment, note, 0, "")
 	})
 }

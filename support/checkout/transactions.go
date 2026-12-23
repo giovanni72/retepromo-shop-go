@@ -62,3 +62,27 @@ func confirmedOrder[T any](ctx context.Context, verify func(context.Context, T) 
 	}
 	return result, err
 }
+
+// Keep provider calls outside this boundary. Only a completed local write
+// with its own durable evidence can resolve an uncertain commit.
+func paymentTransaction(ctx context.Context, run func(context.Context, func(context.Context) error) error, work func(context.Context, func(*db.Query)) error) error {
+	var observer *db.TransactionObserver
+	var proof *db.Query
+	err := run(ctx, func(tx context.Context) error {
+		observer, proof = nil, nil
+		err := work(tx, func(query *db.Query) { proof = query })
+		if err == nil && proof != nil && !db.From(ctx).InTransaction() {
+			observer, _ = db.ObserveTransaction(tx)
+		}
+		return err
+	})
+	if err == nil || observer == nil || ctx.Err() != nil {
+		return err
+	}
+	if outcome, ready := observer.Outcome(); ready && outcome == db.TransactionUnknown {
+		if found, readErr := proof.Exists(db.Writer(ctx)); readErr == nil && found {
+			return nil
+		}
+	}
+	return err
+}

@@ -206,7 +206,7 @@ func RecheckOnlinePayment(ctx context.Context, orderID int64) error {
 }
 
 func RequestOnlineCancellation(ctx context.Context, orderID, revision, adminID int64, reason string) error {
-	return operationlog.Transaction(ctx, func(ctx context.Context) error {
+	return paymentTransaction(ctx, operationlog.Transaction, func(ctx context.Context, confirm func(*db.Query)) error {
 		order, err := Orders.LockForUpdate().Find[Order](ctx, orderID)
 		if err != nil {
 			return err
@@ -245,6 +245,7 @@ func RequestOnlineCancellation(ctx context.Context, orderID, revision, adminID i
 				fields["state"] = paymentgateways.Processing
 			}
 		}
+		confirm(PaymentAttempts.WhereEq("id", item.ID).WhereEq("order_id", orderID).WhereEq("cancel_admin_id", adminID).WhereEq("cancel_reason", reason).WhereNotNull("cancel_requested_at"))
 		_, err = PaymentAttempts.WhereEq("id", item.ID).Update(ctx, fields)
 		return err
 	})
@@ -406,7 +407,7 @@ func deferPayment(ctx context.Context, item PaymentAttempt, issue string, review
 }
 
 func applyPaymentResult(ctx context.Context, claim PaymentAttempt, result paymentgateways.Session) error {
-	return operationlog.Transaction(ctx, func(ctx context.Context) error {
+	return paymentTransaction(ctx, operationlog.Transaction, func(ctx context.Context, confirm func(*db.Query)) error {
 		operationlog.Observe(ctx, "payments.apply", claim.OrderID)
 		order, err := Orders.LockForUpdate().Find[Order](ctx, claim.OrderID)
 		if err != nil {
@@ -422,6 +423,13 @@ func applyPaymentResult(ctx context.Context, claim PaymentAttempt, result paymen
 		if issue := paymentResultIssue(order, item, result); issue != "" {
 			return deferPayment(ctx, item, issue, true)
 		}
+		proof := PaymentAttempts.WhereEq("id", item.ID).WhereEq("order_id", order.ID).
+			WhereEq("provider_id", item.ProviderID).WhereEq("provider_scope", item.ProviderScope).
+			WhereEq("reference", item.Reference).WhereEq("session_id", result.ID).WhereEq("state", result.State).WhereNull("lease_token")
+		if result.State == paymentgateways.Paid {
+			proof = proof.WhereEq("intent_id", result.Intent)
+		}
+		confirm(proof)
 		return savePaymentResult(ctx, order, item, result, claim.CancelRequestedAt != nil)
 	})
 }
@@ -552,7 +560,7 @@ func expireOnlineOrder(ctx context.Context, order Order, attempt PaymentAttempt)
 var ErrPaymentNotReady = errors.New("payment not yet available")
 
 func RememberPaymentEvent(ctx context.Context, provider, scope string, event paymentgateways.Event) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
+	return paymentTransaction(ctx, db.Transaction, func(ctx context.Context, confirm func(*db.Query)) error {
 		query := PaymentAttempts.WhereEq("provider_id", provider).WhereEq("provider_scope", scope)
 		if event.Reference != "" {
 			query = query.WhereEq("reference", event.Reference)
@@ -578,6 +586,7 @@ func RememberPaymentEvent(ctx context.Context, provider, scope string, event pay
 			return nil
 		}
 		now := date.Now(ctx)
+		confirm(PaymentEvents.WhereEq("provider_id", provider).WhereEq("provider_scope", scope).WhereEq("event_id", event.ID).WhereEq("attempt_id", item.ID))
 		inserted, err := PaymentEvents.InsertOrIgnore(ctx, db.Values{"attempt_id": item.ID, "provider_id": provider,
 			"provider_scope": scope, "event_id": event.ID, "created_at": now})
 		if err != nil || inserted == 0 {

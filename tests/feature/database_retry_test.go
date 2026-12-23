@@ -105,8 +105,15 @@ type retryTx struct {
 }
 
 func (tx retryTx) Commit() error {
+	lose := (tx.conn.fault.prefix == "commit" || tx.conn.marked) && tx.conn.fault.calls.Add(1) == 1
+	if lose && tx.conn.fault.before {
+		if err := tx.Tx.Rollback(); err != nil {
+			return err
+		}
+		return io.ErrUnexpectedEOF
+	}
 	err := tx.Tx.Commit()
-	if err == nil && (tx.conn.fault.prefix == "commit" || tx.conn.marked) && tx.conn.fault.calls.Add(1) == 1 {
+	if err == nil && lose {
 		return io.ErrUnexpectedEOF
 	}
 	return err
@@ -200,6 +207,11 @@ func TestConcurrentRetryReceipt(t *testing.T) {
 // Real commits must never escape into the shared rollback fixture.
 func commercialShop(t *testing.T, statement string) *laraveltest.Client {
 	t.Helper()
+	return commercialFixture(t, &lostReply{prefix: "commit-target", commitOn: statement})
+}
+
+func commercialFixture(t *testing.T, fault *lostReply) *laraveltest.Client {
+	t.Helper()
 	base := tests.New(t)
 	u, err := url.Parse(config.From(base.Context()).Database.URL)
 	if err != nil {
@@ -220,7 +232,7 @@ func commercialShop(t *testing.T, statement string) *laraveltest.Client {
 		}
 	})
 	u.Path = "/" + name
-	fault := &lostReply{prefix: "commit-target", commitOn: statement}
+
 	pool, err := db.Open(db.Config{URL: u.String()}, retryDriver{postgres.Driver, fault})
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +248,7 @@ func commercialShop(t *testing.T, statement string) *laraveltest.Client {
 	}
 	t.Cleanup(func() {
 		if fault.calls.Load() == 0 {
-			t.Errorf("missing commit fault for %s", statement)
+			t.Errorf("missing commit fault for %s", fault.commitOn)
 		}
 	})
 	return shop

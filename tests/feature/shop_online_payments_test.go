@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 
 	"app/database/factories"
@@ -26,14 +27,24 @@ import (
 func TestOnlineCheckoutReconcilesVerifiedPaymentsAndReleasesExpiredStock(t *testing.T) {
 	for _, currency := range []string{"EUR", "GBP"} {
 		t.Run(currency, func(t *testing.T) {
-			testOnlineCheckout(t, currency)
+			testOnlineCheckout(t, currency, tests.New(t))
 		})
 	}
 }
 
-func testOnlineCheckout(t *testing.T, currency string) {
+func TestOnlineLostCommit(t *testing.T) {
+	for name, query := range map[string]string{
+		"webhook":       "insert into shop_payment_events",
+		"refund":        "insert into shop_payment_refunds",
+		"settlement":    "update shop_payment_attempts set failures",
+		"refund_result": "update shop_payment_refunds set failures",
+		"cancel":        "update shop_payment_attempts set cancel_admin_id",
+	} {
+		t.Run(name, func(t *testing.T) { testOnlineCheckout(t, "EUR", commercialShop(t, query)) })
+	}
+}
+func testOnlineCheckout(t *testing.T, currency string, shop *laraveltest.Client) {
 	t.Helper()
-	shop := tests.New(t)
 	admin := tests.AdminOnSharedDatabase(t, shop)
 	emails := mailtest.New(shop)
 	operator := admin.Create(factories.User.State(factories.Admin))
