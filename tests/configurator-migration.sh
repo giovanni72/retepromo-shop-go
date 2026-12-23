@@ -40,8 +40,8 @@ cp tests/feature/configurator_migration_test.go "$w/old/tests/feature/"
     go build -trimpath -o "$w/oldbin/" . ./cmd/shop-module
 )
 if ! "$forward_only"; then
-    # Pin a real previous shop build that understands the migrated schema.
-    previous=3d0306d34c8e3e27d3b18eeb23e1171d239fc1b7
+    # Preview 326 supports migration 160. Recheck this pin after schema changes.
+    previous=88a305dc730b7acc27ea79defafbef3c373e9f1d
     mkdir "$w/previous"
     git archive "$previous" | tar -xf - -C "$w/previous"
     cp tests/feature/configurator_migration_test.go "$w/previous/tests/feature/"
