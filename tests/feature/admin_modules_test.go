@@ -275,10 +275,20 @@ func TestAdminModuleChangesAndRetriesRequireOwnerAndCurrentPassword(t *testing.T
 
 func TestNodeMembershipRequiresOwnerPassword(t *testing.T) {
 	client := tests.NewAdmin(t)
-	owner := client.Create(factories.User.State(factories.Admin))
+	const password = "test-node-password"
+	hashed, err := hash.Make(client.Context(), password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := client.Create(factories.User.State(factories.Admin).State(func(_ *factory.Faker, user *models.User) {
+		user.Password = hashed
+	}))
 	admin := client.ActingAs(&owner)
 	services.From(admin.Context()).Network = &shops.Network{}
 	payload := map[string]any{"id": "second", "name": "Nodo", "password": "errata"}
 	admin.PostJSON("/admin/shops/nodes", payload).AssertUnprocessable().AssertJSONPath("errors.password.0", "Password non corretta.")
 	admin.DeleteJSON("/admin/shops/nodes", payload).AssertUnprocessable().AssertJSONPath("errors.password.0", "Password non corretta.")
+	payload["password"] = password
+	admin.PostJSON("/admin/shops/nodes", payload).AssertUnprocessable().AssertJSONPath("errors.id.0", "Verifica profilo del nodo, versione dell’agente, instradamento, negozi e trasferimenti in sospeso.")
+	admin.DeleteJSON("/admin/shops/nodes", payload).AssertUnprocessable().AssertJSONPath("errors.id.0", "Verifica profilo del nodo, versione dell’agente, instradamento, negozi e trasferimenti in sospeso.")
 }

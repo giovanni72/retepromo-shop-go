@@ -222,8 +222,10 @@ func (Nodes) Destroy(r *web.Request) *web.Response { return changeNode(r, false)
 
 func changeNode(r *web.Request, add bool) *web.Response {
 	input, err := r.Bind[struct {
-		ID, Name, Password string
-		Cents              int
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Password string `json:"password"`
+		Cents    int    `json:"cents"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
